@@ -276,12 +276,12 @@ A picture of the game in the row under the clock, on a 128-wide board. A single 
 
 #### Team records
 
-Each team's record sits under its logo on a 128-wide board before and after every game (a single 64x64 panel has no room for them). During a game it shares the row with the clock, so a long record like hockey's "16-11-3" can run into "12:30 3rd". **During games** picks what happens then:
+Each team's record sits under its logo on a 128-wide board before and after every game (a single 64x64 panel has no room for them). During a game it shares the row with the clock, so a long record like hockey's "16-11-3" sits right against "12:30 3rd". **During games** picks what happens then:
 
 | Choice | During the game |
 | --- | --- |
 | **At breaks** (the default) | Off while the clock runs, back when it stops between periods: the end of a quarter or period, halftime, a hockey intermission, between half innings in baseball and between sets in volleyball. |
-| **Always** | Up the whole game, beside the clock. |
+| **Always** | Up the whole game, beside the clock. A college hockey record of eight characters, like "10-10-10", still steps aside while the clock runs, since the two would overlap. |
 | **Never** | Off from the start until the final. |
 
 Football's timeout pips and soccer's red card marks stay under the logos either way.
@@ -388,13 +388,13 @@ The Game Day app gets the Clock's **Look** and **Show date** too. Until then, se
 - **Time zone** is used for kickoff times and the clock. While it follows your browser, opening the page from a browser in another zone moves the panel to that zone, and the page says **Timezone set** once the panel has it. A move the panel doesn't get is sent again a few seconds later. Tap **choose manually** to pick one from the list instead; the page then leaves it alone until you tap **follow this browser**. The list covers the US zones (Eastern, Central, Mountain, Arizona, Pacific, Alaska and Hawaii), Canada Atlantic and Newfoundland, Mexico City, UK and Ireland, Central Europe, Australia Eastern and UTC. A browser anywhere in the 50 states, Indiana and Kentucky included, gets the one that keeps its time; only the western Aleutian Islands have none. A new panel starts on US Central.
 - **Copy of your settings** is the backup. **Export settings** saves this panel's settings to a file, and **Import settings** loads a saved file back, onto this panel or another one. Wi-Fi networks, the WiZmote pairing and your pictures aren't in the file. See [Back up and restore settings](/using/backup/).
 - **Run setup again** opens the setup walkthrough: Quick start or Make it yours, a screen at a time. It opens by itself the first time the page loads on a panel nobody has set up yet. See [Set up on the device page](/get-started/setup/#set-up-on-the-device-page).
-- **Panel size**: only change it if you built your own panel. Click the picture that matches your panel, **128x64**, **64x64**, **256x64** or **128x128**. Two 64x64 panels side by side count as 128x64. On 256x64 and 128x128 there's also **Layout**, **One game, full screen** or **Game + other scores**, and on 128x128 **Serpentine**, for a build with one panel mounted upside down. Each change restarts the panel. If the page says **Device did not respond**, or that the panel didn't save the change, make it again. See [Panel sizes and layouts](/using/panel-sizes/).
+- **Panel size**: only change it if you built your own panel. Click the picture that matches your panel, **128x64**, **64x64**, **192x64**, **256x64** or **128x128**. Two 64x64 panels side by side count as 128x64, and three as 192x64. On 256x64 and 128x128 there's also **Layout**, **One game, full screen** or **Game + other scores**, and on 128x128 **Serpentine**, for a build with one panel mounted upside down. Each change restarts the panel. If the page says **Device did not respond**, or that the panel didn't save the change, make it again. See [Panel sizes and layouts](/using/panel-sizes/).
 
 ### Help
 
 #### Is everything working?
 
-What the panel can reach right now, one line each: **Wi-Fi**, **Internet**, **Scores from ESPN** and, once you've set a town, **Weather**. Each says **OK** or **Problem** and a few words on what to do, so you can tell a router problem from ESPN being down. The panel tells those two apart by the weather: when neither ESPN nor the weather service answers, it's the internet. With no town set, or the weather turned off, **Internet** may say **Can't tell yet** instead. **Not read yet** means the panel has just started and nothing has come back so far. When the page can't reach the panel at all, there's one line, **The panel**, instead.
+What the panel can reach right now, one line each: **Wi-Fi**, **Internet**, **Scores from ESPN** and, once you've set a town, **Weather**. Each says **OK** or **Problem** and a few words on what to do, so you can tell a router problem from ESPN being down. The panel tells those two apart by the weather: when neither ESPN nor the weather service answers, it's the internet. It reads the weather every half hour, but not while your team plays, so until the next read **Internet** may say **Can't tell yet**, and Home **No scores right now**. With no town set, or the weather turned off, it stays that way. **Not read yet** means the panel has just started and nothing has come back so far. When the page can't reach the panel at all, there's one line, **The panel**, instead.
 
 When the panel couldn't verify the server its scores, logos or forecast come from, a notice on the page says which. They still show. See [The device page says it couldn't verify a server](/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server).
 

@@ -106,6 +106,18 @@ test("Report a problem shows the whole report, and opening and closing it sends 
   expect(posted).toEqual([]);
 });
 
+// The report's panels is how many 64x64 modules wide the screen is.
+for (const [panels, name] of [[1, "64x64"], [3, "192x64"], [4, "256x64"]]) {
+  test("Report a problem names a " + name + " screen's size", async ({ page, request }) => {
+    await reset(request, { report: { panels } });
+    await helpDesk(page);
+    await open(page);
+    await page.locator("#reportSent summary").click();
+    await expect(page.locator("#reportStatus")).toHaveText("Everything below goes with your email and what you wrote.");
+    expect(await fact(page, "Panel size")).toBe(name);
+  });
+}
+
 test("Report a problem sends on Send and shows the ticket and when we'll answer", async ({ page, request }) => {
   await reset(request);
   const posted = await helpDesk(page, (route) => route.fulfill({ json: { ok: true, ticket: 412 } }));

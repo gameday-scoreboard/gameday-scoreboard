@@ -1,0 +1,1 @@
+- try: Follow a soccer team with Celebrations on Full and Big plays on. A second goal by one player shows the name and a late goal shows the minute, in the same small letters as before.

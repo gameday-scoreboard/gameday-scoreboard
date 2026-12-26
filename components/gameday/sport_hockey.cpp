@@ -33,21 +33,19 @@ template<size_t N> static void put(char (&dst)[N], const char *src, size_t len) 
 namespace detail {
 
 void fill_hockey_filter(JsonObject ev) {
-  ev["uid"] = true;
-  ev["season"]["type"] = true;
-  JsonObject comp = ev["competitions"][0];
-  comp["series"]["type"] = true;
-  comp["series"]["summary"] = true;
-  JsonObject stat = comp["competitors"][0]["statistics"].add<JsonObject>();
-  stat["name"] = true;
-  stat["displayValue"] = true;
+  keep(ev, {"uid"});
+  keep(keep_in(ev, "season"), {"type"});
+  JsonObject comp = keep_each(ev, "competitions");
+  keep(keep_in(comp, "series"), {"type", "summary"});
+  JsonObject c = keep_each(comp, "competitors");
+  keep(keep_each(c, "statistics"), {"name", "displayValue"});
   // The hat trick: who has how many goals (fill_leaders_filter keeps the
   // leader lists; this adds the player's id).
-  JsonObject list = comp["competitors"][0]["leaders"][0];
-  list["name"] = true;
-  JsonObject top = list["leaders"][0];
-  top["displayValue"] = true;
-  top["athlete"]["id"] = true;
+  JsonObject list = keep_each(c, "leaders");
+  keep(list, {"name"});
+  JsonObject top = keep_each(list, "leaders");
+  keep(top, {"displayValue"});
+  keep(keep_in(top, "athlete"), {"id"});
 }
 
 // Each side's players on two goals or more in this game, from ESPN's goal

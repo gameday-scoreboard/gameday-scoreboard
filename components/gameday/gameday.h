@@ -81,6 +81,7 @@
 #include "scroll_speed.h"
 #include "health.h"
 #include "hook.h"
+#include "last_live.h"
 #include "leaderboards.h"
 #include "keep_score.h"
 #include "league_prefs.h"
@@ -272,6 +273,8 @@ template<class T> T &psram_object() {
 // Favorite Teams mode holds up to this many teams. The WizMote's buttons 1-4
 // jump to the first four.
 static constexpr uint8_t FAV_MAX = 16;
+// sync_pick(): past the 1 s poll that saves a restored YAML global.
+static constexpr uint32_t PICK_SYNC_MS = 1100;
 
 #ifdef USE_CAPTIVE_PORTAL
 // Whether a request came in on the panel's own hotspot (hotspot_save.cpp).
@@ -692,6 +695,15 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool board_waits_read() const;
   void sync_soon() {
     this->defer("prefs_sync", [this]() { this->sync_prefs_(); });
+  }
+  // What Showing has up (the gd_*_pinned globals and gd_fx_list_at in the
+  // page YAML), into flash at once like every other setting. A restored global
+  // saves itself on a 1 s poll and ESPHome writes flash only every 60 s, so a
+  // power cut in that minute brought the panel back on the page before. Waits
+  // out the poll first. Another pick starts the wait over, and the one write
+  // has both. Main loop only.
+  void sync_pick() {
+    this->set_timeout("pick_sync", PICK_SYNC_MS, [this]() { this->sync_prefs_(); });
   }
   // Heat and power marks (guard.h). guard_brightness() is what the display
   // gets for the owner's Brightness, after the night schedule (night.h)
@@ -2699,6 +2711,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // Favorite Teams mode: which cached entry this cycle refreshes or polls
     int fav_index{-1};
     bool fav_side{false};  // a poll of a live favorite another favorite's game has the board over
+    bool last_live{false};  // a look at a game that was live a while ago (last_live.h)
     uint32_t our_id{0};
     // Soccer: the team's reads per competition (comps[0] the league's, then
     // its kCups in order), and the one cup this cycle reads (1.., -1 none).
@@ -3247,6 +3260,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t back_away_id{0};
     uint8_t back_away_rank{99}, back_home_rank{99};
     int back_fav{-1};
+    // Live games: the game the board last read live, looked at now and then
+    // once nothing is live (last_live.h).
+    ::espn::LastLive last;
   };
   RotateState &rot_{psram_object<RotateState>()};
   // Team up (team_up.h, team_up.cpp): the panels on this network that share
@@ -3535,6 +3551,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t poll_fails{0};    // this game's polls failed in a row, with the board or without it
     bool gone{false};         // ESPN didn't serve this game and the team was read again for it, once
     bool solo{false};         // a button-only team (playlists.h): plays only while its button is in use
+    ::espn::LastLive last;    // its game last read live, looked at now and then once it isn't
     // The next read is a short retry, not the six-hour refresh. A team read
     // that worked with a game read that failed leaves a schedule but no game
     // for it. Nothing else reads that game again (side polls skip a favorite
@@ -3621,6 +3638,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   const GameSnapshot &ha_game_() const;  // the game Home Assistant's sensors follow
   void start_fav_job_(uint32_t now);
   void apply_fav_job_(uint32_t now);
+  int fav_last_live_due_(uint32_t now);  // the favorite whose last live game is due a look, -1 for none
   void take_fav_read_(int index, GameSnapshot &g, bool team_read, int lookahead, const ::espn::FavPollEffect &fx);
   // The followed live game's away team, or with Favorites take over the
   // favorite's side, so the favorite is the board's own team.
@@ -3716,6 +3734,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void upcoming_ended_(bool stopped, uint32_t now);  // a read of it ended, or was written off
   // The wait before the board's next cycle: the list's, or the game's own.
   uint32_t board_wait_() const;
+  // Live games with nothing live: until the next look at the game last read
+  // live, UINT32_MAX for none.
+  uint32_t last_live_in_(uint32_t now) const;
+  void apply_last_live_(uint32_t now);
   // True while the demo build's scripted game owns the board. Always false
   // in release firmware, so the checks on it compile away.
   bool demo_playing_() const {

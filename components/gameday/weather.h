@@ -185,47 +185,22 @@ inline std::string forecast_url(float lat, float lon, const char *tz_iana) {
 namespace detail {
 
 inline void fill_geocode_filter(JsonDocument &f) {
-  JsonObject r = f["results"].add<JsonObject>();
-  r["name"] = true;
-  r["admin1"] = true;
-  r["country"] = true;
-  r["country_code"] = true;
-  r["latitude"] = true;
-  r["longitude"] = true;
+  keep(keep_each(f.to<JsonObject>(), "results"),
+       {"name", "admin1", "country", "country_code", "latitude", "longitude"});
 }
 
 inline void fill_where_filter(JsonDocument &f) {
-  f["cityName"] = true;
-  f["regionName"] = true;
-  f["countryName"] = true;
-  f["countryCode"] = true;
-  f["latitude"] = true;
-  f["longitude"] = true;
+  keep(f.to<JsonObject>(), {"cityName", "regionName", "countryName", "countryCode", "latitude", "longitude"});
 }
 
 inline void fill_forecast_filter(JsonDocument &f) {
-  f["utc_offset_seconds"] = true;
-  f["elevation"] = true;
-  JsonObject c = f["current"].to<JsonObject>();
-  c["temperature_2m"] = true;
-  c["weather_code"] = true;
-  c["is_day"] = true;
-  c["apparent_temperature"] = true;
-  c["relative_humidity_2m"] = true;
-  c["wind_speed_10m"] = true;
-  JsonObject d = f["daily"].to<JsonObject>();
-  d["time"] = true;
-  d["weather_code"] = true;
-  d["temperature_2m_max"] = true;
-  d["temperature_2m_min"] = true;
-  d["sunrise"] = true;
-  d["sunset"] = true;
-  JsonObject h = f["hourly"].to<JsonObject>();
-  h["time"] = true;
-  h["temperature_2m"] = true;
-  h["weather_code"] = true;
-  h["precipitation_probability"] = true;
-  h["is_day"] = true;
+  JsonObject root = f.to<JsonObject>();
+  keep(root, {"utc_offset_seconds", "elevation"});
+  keep(keep_in(root, "current"), {"temperature_2m", "weather_code", "is_day", "apparent_temperature",
+                                  "relative_humidity_2m", "wind_speed_10m"});
+  keep(keep_in(root, "daily"),
+       {"time", "weather_code", "temperature_2m_max", "temperature_2m_min", "sunrise", "sunset"});
+  keep(keep_in(root, "hourly"), {"time", "temperature_2m", "weather_code", "precipitation_probability", "is_day"});
 }
 
 // A temperature that could be real, in tenths of a degree. False for a

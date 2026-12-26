@@ -285,6 +285,8 @@ const homeColleges = (state) => {
     areas: {
       "64x64": { teams: [[0, 0, 50, 51], [50, 0, 50, 51]], clock: [[0, 51, 100, 14]], score: [[0, 65, 100, 22]], line: [[0, 87, 100, 13]], top: [[0, 0, 100, 87]] },
       "128x64": { teams: [[0, 0, 28, 72], [72, 0, 28, 72]], score: [[28, 0, 44, 54]], clock: [[28, 54, 44, 18]], field: [[0, 72, 100, 15]], line: [[0, 87, 100, 13]], top: [[0, 0, 100, 87]] },
+      // The 128x64 game on the left two thirds, your other teams' games beside it
+      "192x64": { teams: [[0, 0, 18.7, 72], [48, 0, 18.7, 72], [66.7, 0, 33.3, 100]], score: [[18.7, 0, 29.3, 54]], clock: [[18.7, 54, 29.3, 18]], field: [[0, 72, 66.7, 15]], line: [[0, 87, 66.7, 13]], top: [[0, 0, 66.7, 87], [66.7, 0, 33.3, 100]] },
       "256x64": { teams: [[0, 0, 25, 87], [75, 0, 25, 87]], score: [[25, 0, 50, 54]], clock: [[25, 54, 50, 18]], field: [[25, 72, 50, 15]], line: [[0, 87, 100, 13]], top: [[0, 0, 100, 87]] },
       "128x128": { teams: [[0, 0, 50, 50], [50, 0, 50, 50]], score: [[0, 50, 100, 27]], clock: [[0, 77, 100, 9]], field: [[0, 86, 100, 7.5]], line: [[0, 93.5, 100, 6.5]], top: [[0, 0, 100, 93.5]] },
     },
@@ -366,7 +368,7 @@ const homeColleges = (state) => {
           { id: "time", name: "Time zone", icon: "clock", say: "Sets the clock and game times.", words: "timezone hour", cards: ["tzCard"] },
           { id: "backup", name: "Copy of your settings", icon: "save", say: "Save them to a file, or load them on another panel.", words: "backup export import restore", cards: ["bkCard"] },
           { id: "setup", name: "Run setup again", icon: "redo", words: "wizard start over begin", go: true },
-          { id: "size", name: "Panel size", icon: "board", say: "Only change this if you built your own panel.", words: "64x64 128x64 256x64 128x128 layout wiring matrix", cards: ["matrixCard"] },
+          { id: "size", name: "Panel size", icon: "board", say: "Only change this if you built your own panel.", words: "64x64 128x64 192x64 256x64 128x128 layout wiring matrix", cards: ["matrixCard"] },
         ] },
         { name: "Help", rows: [
           { id: "check", name: "Is everything working?", icon: "check", say: "What the panel can reach right now.", words: "no scores stopped wrong old internet espn offline connection problem status", cards: ["checkCard"] },
@@ -1104,6 +1106,10 @@ const homeColleges = (state) => {
             <button class="panelpick" data-cols="1">
               <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="30" y="6" width="36" height="36" rx="3"/></svg>
               <span>64x64</span>
+            </button>
+            <button class="panelpick" data-cols="3">
+              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="9" y="10" width="78" height="26" rx="3"/></svg>
+              <span>192x64</span>
             </button>
             <button class="panelpick" data-cols="4">
               <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="4" y="14" width="88" height="22" rx="3"/><line x1="48" y1="14" x2="48" y2="36"/></svg>
@@ -5650,7 +5656,7 @@ const homeColleges = (state) => {
       const g = keepGame(K.game), names = K.sides.map((x) => x.name), pts = g[7];
       const to = K.to ? ", first to " + K.to : "";
       const head = keepBar((K.bags ? "Round " + (keepFix ? keepFix.at : K.round) : keepCalled(K)) + to, `<button class="btn" data-a="sheet" data-to="options">Options</button>`)
-        + (K.clock >= 0 ? `<div class="kclock"><b id="kTime" role="timer">${keepClock()}</b>${K.mins && !K.running && K.clock === 0 ? `<span>Time's up.${K.sides[0].score === K.sides[1].score ? " Next point wins." : ""}</span>`
+        + (K.clock >= 0 ? `<div class="kclock"><b id="kTime" role="timer">${keepClock()}</b>${K.mins && !K.running && K.clock === 0 ? `<span>Time's up.${K.bags && K.sides.some((x) => x.round) ? " Finish this round, it counts." : K.sides[0].score !== K.sides[1].score ? "" : K.bags ? " The next round decides it." : " Next point wins."}</span>`
           : `<button class="btn${K.running ? "" : " primary"}" data-a="clock">${K.running ? "Stop the clock" : "Start the clock"}</button>`}</div>` : "");
       const undo = `<button class="btn kundo" data-a="undo"${K.undo ? "" : " disabled"}>Undo</button>`;
       if (!K.bags) {
@@ -6878,8 +6884,8 @@ const homeColleges = (state) => {
 
   // ---- panel picker ------------------------------------------------------------
   // Picking a layout restarts the device; the page waits it out.
-  // The tiles' set values ("2", "1", "4", "2x2") and their names.
-  const PANEL_NAMES = { 2: "128x64", 1: "64x64", 4: "256x64", "2x2": "128x128" };
+  // The tiles' set values ("2", "1", "3", "4", "2x2") and their names.
+  const PANEL_NAMES = { 2: "128x64", 1: "64x64", 3: "192x64", 4: "256x64", "2x2": "128x128" };
   const BIG_NAMES = { game: "One game, full screen", scores: "Game + other scores" };
   // What a restart promised to show, read back from the panel's state:
   // panels as a tile's value, and the other keys as the state has them.
@@ -6914,6 +6920,8 @@ const homeColleges = (state) => {
     document.querySelectorAll(".only64").forEach((n) => (n.hidden = cur !== "1"));
     // Layout and Serpentine are for the bigger sizes only, and
     // Serpentine for two rows only: firmware from before them sends neither.
+    // Three in a row (192x64) always shows the game and a column of other
+    // scores, so it has no Layout.
     const bigger = rows > 1 || S.panels >= 4;
     const hasBig = bigger && typeof S.big === "string";
     const hasSerp = rows > 1 && typeof S.serpentine === "boolean";
@@ -8022,8 +8030,11 @@ const homeColleges = (state) => {
     const w = (S && S.wx) || {};
     const espnBad = !!S && ((S.misses || 0) >= 3 || (!!game && game.why === "Can't reach ESPN"));
     const wxBad = !!w.place && w.read !== undefined && w.read !== 200 && w.read !== -1 && !w.held;
-    // A forecast read lately is proof that the internet works.
-    const wxGood = w.read === 200 && w.read_s < 1800;
+    // A forecast read after ESPN went silent (health.espn_out) is proof that
+    // the internet works. An older one may be from before the internet went
+    // out. Before ESPN's first answer or miss, any forecast is.
+    const out = S && S.health ? S.health.espn_out : undefined;
+    const wxGood = w.read === 200 && w.read_s < 1800 && (out ? w.read_s < out : noneYet());
     // Any answer from ESPN, a refusal too, came over the internet. With none,
     // the weather service tells the internet from ESPN: it's somebody else's,
     // so both silent is the internet. No forecast to go by, and it can't say.
@@ -8102,7 +8113,9 @@ const homeColleges = (state) => {
     if (game.s !== "IN") return "next";
     // More than one game shows only while more than one is on.
     const on = String(S.mode) === "4" ? (S.next || []).filter((n) => n.s === "IN").length : 2;
-    return ((S.games || 1) > 1 || S.big === "scores") && on > 1 ? "games" : "game";
+    // The saved Layout counts only on a size that has one.
+    const beside = S.big === "scores" && ((S.rows || 1) > 1 || S.panels >= 4);
+    return ((S.games || 1) > 1 || beside) && on > 1 ? "games" : "game";
   };
   // The live picture in words, for a screen reader.
   const UP_WORDS = { keep: "the game you're keeping", message: "your message", picture: "a picture", race: "F1", golf: "golf", fight: "UFC", off: "nothing, its screen is off" };
@@ -9088,7 +9101,7 @@ const homeColleges = (state) => {
   // on both paths. A ready-made unit says the size the bench wrote, and
   // firmware from before it sends no built at all: neither is asked.
   const askSize = () => !!S && S.built === "";
-  // The size the panel runs at now, as a set value: "2", "1", "4" or "2x2".
+  // The size the panel runs at now, as a set value: "2", "1", "3", "4" or "2x2".
   const sizeNow = () => (S && (S.rows || 1) > 1 ? S.panels + "x" + S.rows : String(S ? S.panels : ""));
   const wizList = (path) => {
     const list = WIZ_PATHS[path];
@@ -9101,6 +9114,7 @@ const homeColleges = (state) => {
   const SIZES = [
     { v: "2", name: "128x64", box: [12, 6, 72, 36] },
     { v: "1", name: "64x64", box: [30, 6, 36, 36] },
+    { v: "3", name: "192x64", box: [9, 10, 78, 26] },
     { v: "4", name: "256x64", box: [4, 14, 88, 22], line: [48, 14, 48, 36] },
     { v: "2x2", name: "128x128", box: [26, 2, 44, 44], line: [26, 24, 70, 24] },
   ];
@@ -10227,7 +10241,7 @@ const homeColleges = (state) => {
     const add = (label, text) => { if (text !== "" && text != null) rows.push([label, String(text)]); };
     add("Panel", r.panel);
     add("Board", BOARD_NAMES[r.board] || r.board);
-    add("Panel size", r.panels === 2 ? "128x64" : r.panels === 1 ? "64x64" : r.panels);
+    add("Panel size", PANEL_NAMES[r.panels] || r.panels);
     add("Firmware", (h.version || "") + (h.channel ? " " + h.channel : "") + (h.built ? ", built " + dayTime(h.built) : ""));
     add("Panel clock", r.now ? dayTime(r.now) : "Not set yet");
     if (h.up != null) add("Last restart", restartName(h.start) + ", " + span(h.up) + " ago");
@@ -10263,7 +10277,7 @@ const homeColleges = (state) => {
     } else {
       add("Recent log", "Not included");
     }
-    const known = { up: 1, start: 1, boots: 1, fault: 1, fault_ago: 1, heap_kb: 1, block_kb: 1, psram_kb: 1, rssi: 1, espn: 1, espn_ago: 1,
+    const known = { up: 1, start: 1, boots: 1, fault: 1, fault_ago: 1, heap_kb: 1, block_kb: 1, psram_kb: 1, rssi: 1, espn: 1, espn_ago: 1, espn_out: 1,
       version: 1, built: 1, channel: 1, temp: 1, heat: 1, brownouts: 1, power: 1, weak: 1, drops: 1, causes: 1, hist: 1, step: 1, day: 1 };
     const top = { v: 1, panel: 1, board: 1, panels: 1, now: 1, min_kb: 1, mode: 1, favs: 1, health: 1, wifi: 1, crash: 1, log: 1 };
     const other = [];

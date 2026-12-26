@@ -58,6 +58,8 @@ With **Hot seat**:
 
 With **Color wall** and **Every field** the games are always the same size. Two are side by side on 256x64 and one over the other on the rest. Four are two by two on 128x64 and 256x64, and one over the other on 128x128. With Every field on 128x64 they are one line each.
 
+A 192x64 screen shows the 128x64 picture on its left two thirds, with the rest dark.
+
 Where Every field has no room for both, the clock and the quarter take turns every few seconds.
 
 ### Every field on 128x64

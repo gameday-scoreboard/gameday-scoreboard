@@ -422,7 +422,7 @@ INITIAL = {
     # GamedayComponent::health_json_(), added at the end of each read.
     "health": {"up": 7260, "start": "restart", "boots": 2, "fault": "crash", "fault_ago": 90000,
                "heap_kb": 143.2, "block_kb": 40.0, "psram_kb": 4100.5, "rssi": -58, "espn": 200,
-               "espn_ago": 9, "version": "1.5.4", "built": 1792285260, "channel": "stable",
+               "espn_ago": 9, "espn_out": 0, "version": "1.5.4", "built": 1792285260, "channel": "stable",
                # guard_json_keys() (components/gameday/guard.h): heat 1 while the
                # thermometer shows, power "dipped" while the plug does
                "temp": 46.5, "heat": 0, "brownouts": 0, "power": "ok"},
@@ -1031,7 +1031,8 @@ def keep_check():
     k = KEEP
     lead = 0 if k["score"][0] > k["score"][1] else 1
     ahead = k["score"][lead] - k["score"][1 - lead]
-    if k["over"] or ahead == 0 or not (k["to"] and k["score"][lead] >= k["to"] and ahead >= k["by"] or keep_buzzer()):
+    if k["over"] or ahead == 0 or not (k["to"] and k["score"][lead] >= k["to"] and ahead >= k["by"]
+                                      or keep_buzzer() and not any(k["round"])):
         return
     keep_stop()
     k["over"], k["winner"] = True, lead

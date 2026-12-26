@@ -76,4 +76,26 @@ inline bool records_on_board(const GameSnapshot &g, RecordsLive setting) {
   }
 }
 
+// The clock row of a wide board (gameday-live.yaml): the card is 128 px, the
+// clock's letters are 6 px and centered, a record's are 5 px. A record is
+// centered in the 36 px at its edge, or starts at the edge past 7 letters.
+constexpr int kRecordBox = 36;
+constexpr int record_box(size_t chars) { return chars * 5 > (size_t) kRecordBox ? 40 : kRecordBox; }
+constexpr bool record_clears_clock(size_t record, size_t clock) {
+  const int box = record_box(record), text = (int) record * 5;
+  return record <= 8 && clock <= 21 && (box + text + 1) / 2 < (128 - (int) clock * 6) / 2;
+}
+
+// Hockey's records are the long ones. When one would touch the clock row's
+// words, "End of 2nd" drops its "of"; when that isn't enough (a clock that is
+// running, with Always), the records step aside. Returns whether they stay.
+inline bool fit_hockey_records(std::string &clock, const std::string &team, const std::string &opp) {
+  const size_t longest = team.size() > opp.size() ? team.size() : opp.size();
+  if (longest == 0 || record_clears_clock(longest, clock.size()))
+    return true;
+  if (clock.compare(0, 7, "End of ") == 0)
+    clock.erase(4, 3);
+  return record_clears_clock(longest, clock.size());
+}
+
 }  // namespace espn

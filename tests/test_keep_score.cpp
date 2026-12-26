@@ -847,7 +847,7 @@ static void test_cases() {
       CHECK(ok);
     }
   }
-  CHECK(steps == 146);
+  CHECK(steps == 166);
 }
 
 // A game read from flash that a build never wrote is refused.

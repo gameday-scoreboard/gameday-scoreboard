@@ -264,7 +264,7 @@ esphome:
               const bool clock = page != nullptr && strcmp(page, "Clock") == 0 && !id(gameday_ctl).rotation_moving();
               if (clock != id(gd_clock_pinned)) {
                 id(gd_clock_pinned) = clock;
-                id(gd_clock_pin_sync).execute();
+                id(gameday_ctl).sync_pick();
               }
             });
             if (id(gd_clock_pinned)) {
@@ -554,12 +554,6 @@ wifi:
                  (unsigned) heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
 
 script:
-  # Into flash at once, as gd_sb_pin_sync does for the Smart board.
-  - id: gd_clock_pin_sync
-    mode: restart
-    then:
-      - delay: 1100ms
-      - lambda: 'id(gameday_ctl).sync_soon();'
   # The HUB75 driver turns itself off at brightness 0 and drops every pixel
   # write while it is off, LVGL's flushes included. LVGL has no idea: it marks
   # those areas clean, so when the panel comes back only what is invalidated

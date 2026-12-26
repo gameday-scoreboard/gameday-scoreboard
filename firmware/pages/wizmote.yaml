@@ -175,13 +175,13 @@ gameday:
                 // else, through a restart too.
                 if (want == K::SMART && !id(gd_sb_pinned)) {
                   id(gd_sb_pinned) = true;
-                  id(gd_sb_pin_sync).execute();
+                  id(gameday_ctl).sync_pick();
                 } else if (want == K::CLOCK && !id(gd_clock_pinned)) {
                   id(gd_clock_pinned) = true;
-                  id(gd_clock_pin_sync).execute();
+                  id(gameday_ctl).sync_pick();
                 } else if (want == K::EFFECTS && !id(gd_fx_pinned) && !id(gameday_ctl).fx_between_up()) {
                   id(gd_fx_pinned) = true;
-                  id(gd_fx_pin_sync).execute();
+                  id(gameday_ctl).sync_pick();
                 }
                 return;
               }

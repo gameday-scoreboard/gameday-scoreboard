@@ -42,6 +42,7 @@
 #include "regulatory.h"
 #include "score_log.h"
 #include "set_request.h"
+#include "last_live.h"
 #include "poll_timing.h"
 #include "prefs_sync.h"
 #include "settings_change.h"
@@ -108,6 +109,10 @@ static void test_urls() {
   CHECK_EQ(dark_logo("https://a.espncdn.com/i/teamlogos/nfl/500/scoreboard/sea.png"), std::string("https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500-dark/scoreboard/sea.png&w=64&h=64"));
   CHECK_EQ(team_logo_url(League::NFL, 6, "DAL"), std::string("https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500-dark/scoreboard/dal.png&w=64&h=64"));
   CHECK_EQ(team_logo_url(League::NCAA, 228, "CLEM"), std::string("https://a.espncdn.com/combiner/i?img=/i/teamlogos/ncaa/500-dark/228.png&w=64&h=64"));
+  // A small school's logo has an address of its own (JUS at GCU, 12/29/2026: 260 KB at full size).
+  CHECK_EQ(dark_logo("https://a.espncdn.com/guid/593f7eb2-a40e-34c5-9f07-a4e8d4da61b7/logos/default.png"),
+           std::string("https://a.espncdn.com/combiner/i?img=/guid/593f7eb2-a40e-34c5-9f07-a4e8d4da61b7/logos/"
+                       "default-dark.png&w=64&h=64"));
   CHECK_EQ(dark_logo(""), std::string(""));
   CHECK_EQ(dark_logo(nullptr), std::string(""));
   CHECK_EQ(dark_logo("https://example.com/500/a.png"), std::string("https://example.com/500-dark/a.png"));
@@ -2462,6 +2467,29 @@ static void test_live_games() {
     Schedule day;
     CHECK_EQ(parse_team_game(doc, 6, std::string(), day), -1);
   }
+  // A day is read one game at a time, so one that stops partway has given up
+  // some of its games by then. The read fails and leaves everything it was
+  // handed as it was. The recording's live games are near its end.
+  for (size_t len : {json.size() / 2, json.size() - 3, json.size() - 1}) {
+    std::string cut = json.substr(0, len);
+    LiveList live(2);
+    FinalList fin(1);
+    PendingList pend(1);
+    int64_t kick = 5, watched = 6, title = 7;
+    const std::vector<uint32_t> watch{kBoise};
+    CHECK(!parse_live_games(cut, live, &kick, &fin, &pend, &watch, &watched, 0, &title));
+    CHECK_EQ(live.size(), (size_t) 2);
+    CHECK_EQ(fin.size(), (size_t) 1);
+    CHECK_EQ(pend.size(), (size_t) 1);
+    CHECK(kick == 5 && watched == 6 && title == 7);
+  }
+  // An answer that isn't an object is a failed read, not a day with no games.
+  for (const char *body : {"", "[]", "null", "503", "<html><body>Service Unavailable</body></html>"}) {
+    std::string answer = body;
+    int64_t kick = 5;
+    CHECK(!parse_live_games(answer, none, &kick));
+    CHECK_EQ(kick, (int64_t) 5);
+  }
   CHECK(scan_url(League::NFL, parse_iso8601_z("2026-09-14T01:00Z")).find("dates=20260913") != std::string::npos);
   CHECK(scan_url(League::NCAA, 0).find("groups=80") != std::string::npos);
   // College basketball needs its group too, or the scan sees the Top 25 only.
@@ -2583,6 +2611,57 @@ static FavGame fav(GameState st, int64_t kick, int64_t final_at = 0) {
   g.kickoff_epoch = kick;
   g.final_epoch = final_at;
   return g;
+}
+
+// The game last read live, once ESPN stops calling it live (last_live.h).
+// The reads are counted a second at a time, as the panel's loop asks.
+static void test_last_live() {
+  const uint32_t minute = 60000, start = 0xFFFFFFFFu - 20 * minute;  // millis() starts over 20 minutes in
+  Schedule s;
+  s.valid = true;
+  s.event_id = "401810001";
+  GameSnapshot g;
+  g.valid = true;
+  g.event_id = s.event_id;
+  g.state = GameState::POST;
+  // The minutes after the last live read at which the game is looked at.
+  auto looks = [&](bool completed, int hours) {
+    LastLive l;
+    l.live(s, 7, start);
+    g.completed = completed;
+    l.read(g);
+    std::vector<int> at;
+    for (uint32_t t = 0; t < (uint32_t) hours * 60 * minute; t += 1000)
+      if (l.due(start + t)) {
+        at.push_back(t / minute);
+        l.look_ms = start + t;
+      }
+    CHECK(l.game.event_id.empty());  // forgotten, not back in 49 days
+    return at;
+  };
+  CHECK(looks(true, 12) == (std::vector<int>{3, 6, 9, 12, 22, 32, 42, 52}));
+  std::vector<int> off = looks(false, 12);  // suspended: on into the evening
+  CHECK_EQ(off.size(), 50u);
+  CHECK_EQ(off.back(), 472);
+
+  LastLive l;
+  CHECK_EQ(l.due_in(5000), UINT32_MAX);  // no game was live
+  CHECK(!l.due(5000));
+  l.live(s, 7, 5000);
+  CHECK_EQ(l.due_in(5000), 3 * minute);
+  CHECK_EQ(l.due_in(5000 + 2 * minute), minute);
+  // Another game's answer says nothing about this one; its own next live
+  // read starts over.
+  g.event_id = "401810002";
+  g.completed = false;
+  l.read(g);
+  CHECK(l.completed);
+  g.event_id = s.event_id;
+  l.read(g);
+  CHECK(!l.completed);
+  l.live(s, 7, 5000 + 100 * minute);
+  CHECK(l.completed);
+  CHECK_EQ(l.due_in(5000 + 100 * minute), 3 * minute);
 }
 
 // A favorite's team read: when it's due, and what a read whose answer was
@@ -5660,6 +5739,8 @@ static void test_logo_lru() {
            std::string("https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/436.png&w=64&h=64"));
   CHECK_EQ(espn::plain_logo_url(espn::dark_logo("https://a.espncdn.com/i/teamlogos/nfl/500/scoreboard/dal.png")),
            std::string("https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/scoreboard/dal.png&w=64&h=64"));
+  CHECK_EQ(espn::plain_logo_url(espn::dark_logo("https://a.espncdn.com/guid/593f7eb2/logos/default.png")),
+           std::string("https://a.espncdn.com/combiner/i?img=/guid/593f7eb2/logos/default.png&w=64&h=64"));
   CHECK_EQ(espn::plain_logo_url("https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/436.png&w=64&h=64"),
            std::string());
 }
@@ -8788,7 +8869,7 @@ static void test_health_json() {
   CHECK_EQ(std::string(buf),
            std::string("{\"up\":7260,\"start\":\"restart\",\"boots\":3,\"fault\":\"brownout\",\"fault_ago\":9000,"
                        "\"heap_kb\":143.2,\"block_kb\":40.0,\"psram_kb\":4100.5,\"rssi\":-58,\"espn\":200,"
-                       "\"espn_ago\":9,\"version\":\"2026.10.0\",\"built\":1792285260,"
+                       "\"espn_ago\":9,\"espn_out\":0,\"version\":\"2026.10.0\",\"built\":1792285260,"
                        "\"channel\":\"beta\"}"));
   // Parses, and the optional keys go when they mean nothing.
   JsonDocument doc;
@@ -8807,12 +8888,14 @@ static void test_health_json() {
   h.fault = Restart::NONE;
   h.espn_status = 0;  // no answer
   h.espn_ago = 30;
+  h.espn_out = 90;
   health_json(buf, sizeof(buf), h);
   doc.clear();
   CHECK(!deserializeJson(doc, buf));
   CHECK(doc["fault"].isNull());
   CHECK_EQ(doc["espn"].as<int>(), 0);
   CHECK_EQ(doc["espn_ago"].as<int>(), 30);
+  CHECK_EQ(doc["espn_out"].as<int>(), 90);
 }
 
 static void test_read_age() {
@@ -14163,6 +14246,43 @@ static void test_score_log() {
     CHECK_EQ(l[2], std::string("SO DAL wins shootout, DAL 2-1"));
   }
 
+  // Several goals in one read: each has the score it made
+  auto goals = [](int us, int them, int us2, int them2, int period, uint32_t team, const char *who,
+                  GameState state = GameState::IN) {
+    ScoreLog gl;
+    GameSnapshot h = log_read(us, them, period, "8:15");
+    h.sport = Sport::HOCKEY;
+    gl.update(h);
+    h.team_score = us2;
+    h.opp_score = them2;
+    h.display_clock = "7:40";
+    h.state = state;
+    h.play_value = team != 0 ? 1 : 0;
+    h.play_team = team;
+    h.play_athlete = who;
+    gl.update(h);
+    std::string all;
+    for (const auto &line : gl.lines("401"))
+      all += (all.empty() ? "" : " | ") + line;
+    return all;
+  };
+  CHECK_EQ(goals(0, 0, 1, 1, 2, 21, "M. Michkov"), std::string("P2 DAL goal, DAL 1-0 | P2 7:40 Michkov goal, PHI 1-1"));
+  CHECK_EQ(goals(0, 0, 1, 1, 2, 6, "J. Robertson"),
+           std::string("P2 PHI goal, PHI 1-0 | P2 7:40 Robertson goal, DAL 1-1"));
+  CHECK_EQ(goals(1, 2, 3, 2, 3, 6, "J. Robertson"),
+           std::string("P3 DAL goal, DAL 2-2 | P3 7:40 Robertson goal, DAL 3-2"));
+  // One each and nothing says which was first (college has no last play), or
+  // one each before the latest: only the last of them has a score.
+  CHECK_EQ(goals(0, 0, 1, 1, 2, 0, ""), std::string("P2 DAL goal | P2 PHI goal, PHI 1-1"));
+  CHECK_EQ(goals(0, 0, 2, 1, 2, 6, "J. Robertson"),
+           std::string("P2 DAL goal | P2 PHI goal, PHI 1-1 | P2 7:40 Robertson goal, DAL 2-1"));
+  // The tying goal and the shootout's in one read, and a tying goal alone
+  CHECK_EQ(goals(2, 3, 4, 3, 5, 0, "", GameState::POST), std::string("DAL goal, DAL 3-3 | SO DAL wins shootout, DAL 4-3"));
+  CHECK_EQ(goals(2, 2, 3, 4, 5, 0, "", GameState::POST), std::string("DAL goal | PHI goal, PHI 3-3 | SO PHI wins shootout, PHI 4-3"));
+  CHECK_EQ(goals(2, 3, 3, 3, 5, 0, ""), std::string("DAL goal, DAL 3-3"));
+  // A score that can't be is one line, not a line a goal
+  CHECK_EQ(goals(0, 0, 2000000000, 0, 2, 0, ""), std::string("P2 DAL scores, DAL 2000000000-0"));
+
   // Baseball: ESPN's play text, trimmed, with the half inning
   ScoreLog bl;
   GameSnapshot b = log_read(0, 0, 6, "0:00");
@@ -15388,6 +15508,29 @@ void test_tourney() {
   CHECK_EQ(recap_later_ticker(p, "Later today", "Today 3:00 PM"), std::string("Later today's college games | Today 3:00 PM | ESPN"));
 }
 
+// The hockey clock row's words and the records beside them, in columns worked
+// out by hand: "End of 2nd" is 34 to 93, a 7-letter record 0 to 35.
+static void test_hockey_records_fit() {
+  struct Case {
+    const char *clock, *team, *opp, *shown;
+    bool records;
+  };
+  static const Case kCases[] = {
+      {"End of 2nd", "12-10-2", "9-8-1", "End 2nd", true},     {"End of 2nd", "9-8-1", "12-10-2", "End 2nd", true},
+      {"End of 2nd", "10-9-2", "9-10-1", "End of 2nd", true},  {"End of OT", "12-10-2", "", "End of OT", true},
+      {"End of 1st", "100 pts", "70 pts", "End 1st", true},    {"End of 1st", "10-10-10", "7-4-2", "End 1st", true},
+      {"End of OT", "10-10-10", "7-4-2", "End OT", true},      {"End 2OT", "10-10-10", "7-4-2", "End 2OT", true},
+      {"12:30 3rd", "12-10-2", "16-11-3", "12:30 3rd", true},  {"12:30 3rd", "10-10-10", "7-4-2", "12:30 3rd", false},
+      {"End of 2nd", "", "", "End of 2nd", true},
+  };
+  for (const Case &c : kCases) {
+    std::string clock = c.clock;
+    CHECK(fit_hockey_records(clock, c.team, c.opp) == c.records);
+    CHECK_EQ(clock, std::string(c.shown));
+  }
+  CHECK(record_box(7) == 36 && record_box(8) == 40);
+}
+
 // Team records during games (records.h): the records under the logos show
 // before the start, after the final and at a break, and step aside while
 // the clock runs, unless the owner picked Always or Never. Each read is a
@@ -15497,6 +15640,7 @@ int main() {
   test_color();
   test_favorites();
   test_rival_favorites();
+  test_last_live();
   test_fav_read_due();
   test_fav_side_polled();
   test_fav_old_news();
@@ -15550,6 +15694,7 @@ int main() {
   test_nhl_team();
   test_nhl_live();
   test_nhl_late_intermission();
+  test_hockey_records_fit();
   test_records_on_board();
   test_nhl_pre_post();
   test_nhl_row();

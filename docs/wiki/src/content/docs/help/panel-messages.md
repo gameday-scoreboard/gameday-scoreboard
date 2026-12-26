@@ -110,7 +110,7 @@ These show on the board or in the ticker.
 | **Next: BOS at NYR Thu 6:00 PM** | No game is left today. This is the next one. | Nothing. |
 | **National Championship**, or a bowl or round, over two teams and a time | No game is left today in the [tournament](/using/favorites/#tournament-rows-bowl-games-nfl-playoffs-and-ncaa-volleyball) the panel is playing. This is the next one. | Nothing. |
 | A clock, with **Next:** and a date, or only the date | Your team is between seasons. The clock is in your team's colors, or gray with no team picked. Under it is the next game once it's on the schedule. | Nothing. See [Brightness and the clock](/using/brightness-and-clock/). |
-| **Postponed**, **Canceled** or **Suspended** | The game ended without being played out. | Nothing. |
+| **Postponed**, **Canceled** or **Suspended** | The game stopped without being played out. | Nothing. If it goes on later the same evening, the panel [picks it up again](/using/modes/#how-a-teams-game-is-shown). |
 | **Sat TBD** | ESPN hasn't set the game's start time yet. | Nothing. The time shows once ESPN has it. |
 
 Your own [message](/using/messages/) also steps aside while three reads from ESPN in a row have failed (**no update** in the ticker), while the Wi-Fi wants a sign-in, and while the panel says **No internet**.

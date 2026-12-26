@@ -18,6 +18,7 @@ The panel cycles through up to 16 favorite teams, and a favorite's game takes th
 - **Before the game** the board shows both logos and the matchup, and the ticker gives the kickoff day and time in the panel's timezone, plus the line, over/under, TV channel and venue when ESPN has them. Each sport has its own details; see [Football](/using/football/), [Baseball](/using/baseball/), [Basketball](/using/basketball/), [Hockey](/using/hockey/), [Soccer](/using/soccer/) and [Volleyball](/using/volleyball/).
 - **During the game** the panel reads ESPN every 10 seconds, about as often as ESPN updates.
 - **After the final** the score stays up for a while, then the panel moves on to the team's next game.
+- **A game that starts again**, like one ESPN called final a moment too early or one suspended for rain and finished later that night, gets the panel back. The panel looks at it a few times over the hour after it was last live, every 3 minutes at first and then every 10, and for up to 8 hours when ESPN says suspended or postponed. Live games does the same when nothing else is on.
 
 Far from kickoff the panel checks the game every 15 minutes, and every minute in the last hour before it starts. If a read from ESPN fails, it waits longer before each new try.
 

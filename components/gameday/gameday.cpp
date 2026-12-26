@@ -2833,17 +2833,18 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
   int side = refresh == -1 && !forced ? this->fav_side_due_(now, tnow) : -1;
   if (refresh == -1 && side < 0 && !forced)
     side = this->fav_look_due_(now, tnow);
+  const int last = refresh == -1 && side < 0 && !forced && !this->standby_ ? this->fav_last_live_due_(now) : -1;
   int cup = -1;
-  for (size_t i = 0; refresh == -1 && side < 0 && cup < 0 && i < this->fav_.size(); i++) {
+  for (size_t i = 0; refresh == -1 && side < 0 && last < 0 && cup < 0 && i < this->fav_.size(); i++) {
     const FavEntry &c = this->fav_[i];
     if (c.comp_next > 0 && c.comp_next < (int) c.comps.size())
       cup = (int) i;
   }
-  if ((refresh == -1 && side < 0 && cup < 0) || this->backing_off_()) {
+  if ((refresh == -1 && side < 0 && last < 0 && cup < 0) || this->backing_off_()) {
     this->schedule_next_(FAV_TICK);
     return;
   }
-  int index = cup >= 0 ? cup : refresh >= 0 ? refresh : side >= 0 ? side : this->fav_shown_;
+  int index = cup >= 0 ? cup : refresh >= 0 ? refresh : side >= 0 ? side : last >= 0 ? last : this->fav_shown_;
   FavEntry &e = this->fav_[index];
   ::espn::reset_in_place(j);
   j.generation = this->generation_;
@@ -2871,7 +2872,25 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
     e.side_ms = now == 0 ? 1 : now;
     j.fav_side = index == side;
   }
+  if (last >= 0) {
+    e.last.look_ms = now;
+    j.last_live = true;
+    j.schedule = e.last.game;
+  }
   this->start_worker_();
+}
+
+// The board's own game and one known to be live have their polls.
+int GamedayComponent::fav_last_live_due_(uint32_t now) {
+  int due = -1;
+  for (size_t i = 0; i < this->fav_.size(); i++) {
+    FavEntry &e = this->fav_[i];
+    const bool polled = e.game.valid && e.game.event_id == e.last.game.event_id &&
+                        (e.game.state == GameState::IN || (this->fav_locked_ && (int) i == this->fav_shown_));
+    if (e.last.due(now) && due < 0 && !polled && !this->fav_off_(e))
+      due = (int) i;
+  }
+  return due;
 }
 
 int GamedayComponent::fav_side_due_(uint32_t now, int64_t now_epoch) const {
@@ -2967,6 +2986,23 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
   // waits for the TV is the board's again and this read of it waits too.
   if (this->tv_delay() != 0 && this->tv_between_picks_())
     this->fav_choose_(tnow);
+  if (j.last_live) {
+    if (!j.game_ok || j.game.state != GameState::IN) {
+      if (j.game_ok)
+        e.last.read(j.game);
+      else if (j.throttled)
+        this->back_off_();  // start_fav_job_ waits it out
+      this->schedule_next_(0);
+      return;
+    }
+    ESP_LOGI(TAG, "ESPN has %s's game %s live again", e.team->abbr, j.schedule.event_id.c_str());
+    e.sched = j.schedule;
+    e.stale = false;
+    e.gone = false;
+    e.stuck_event.clear();
+    e.side_fails = 0;
+    j.fav_side = j.fav_index != this->fav_shown_;  // the board's own read when its card is up
+  }
   bool shown = j.fav_index == this->fav_shown_;
   bool board = shown || this->fav_shown_ < 0;
   // A cup read that did not poll the game leaves the poll timer alone.
@@ -3055,6 +3091,10 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     return;
   }
   e.gone = false;
+  if (j.game.state == GameState::IN)
+    e.last.live(j.schedule, j.our_id, now);
+  else
+    e.last.read(j.game);
   if (shown && this->tv_.hold.read(this->game_, j.game, now, j.need_schedule, j.lookahead)) {
     // The board's game waits out the owner's delay (tv_tick_). The read
     // itself is good now.
@@ -5245,6 +5285,7 @@ void GamedayComponent::reset_game_() {
   this->live_home_rank_ = 99;
   this->live_started_ms_ = 0;
   this->live_none_ = false;
+  ::espn::reset_in_place(this->rot_.last);
   this->live_rescan_ms_ = NO_LIVE_RESCAN;
   this->live_fallback_ = false;
   this->live_kept_ = false;
@@ -6130,7 +6171,41 @@ uint32_t GamedayComponent::board_wait_() const {
   // must not hurry the game's reads.
   if (this->live_mode_() && !this->live_fallback_)
     return ms;
-  return this->upcoming_due_.next_in(millis(), ms);
+  const uint32_t now = millis();
+  return std::min(this->upcoming_due_.next_in(now, ms), this->last_live_in_(now));
+}
+
+uint32_t GamedayComponent::last_live_in_(uint32_t now) const {
+  // Every two minutes a scan is as good as a look, and while the board's card
+  // is that same game its own polls are.
+  if (!this->live_mode_() || !this->live_none_ || this->standby_ || this->live_rescan_ms_ <= NO_LIVE_RESCAN ||
+      (this->live_fallback_ && this->game_.valid && this->game_.event_id == this->rot_.last.game.event_id))
+    return UINT32_MAX;
+  return this->rot_.last.due_in(now);
+}
+
+void GamedayComponent::apply_last_live_(uint32_t now) {
+  Job &j = this->job_;
+  if (j.game_ok && j.game.state == GameState::IN) {
+    ESP_LOGI(TAG, "ESPN has game %s live again: scanning", j.schedule.event_id.c_str());
+    this->live_started_ms_ = 0;  // the scan puts it up, as at any start
+    this->schedule_next_(0);
+    return;
+  }
+  if (j.game_ok)
+    this->rot_.last.read(j.game);
+  if (j.throttled) {
+    this->schedule_next_(this->back_off_());
+    return;
+  }
+  // What the board was waiting for before this look, no sooner and no later.
+  uint32_t wait = 0;
+  if (this->live_fallback_) {
+    const uint32_t card = this->interval_for_phase_();
+    const uint32_t age = now - this->game_read_ms_;
+    wait = std::min(age >= card ? 0 : card - age, this->last_live_in_(now));
+  }
+  this->schedule_next_(wait);
 }
 
 uint32_t GamedayComponent::rotate_switch_ms_(bool held, bool on_fav) const {
@@ -6285,6 +6360,15 @@ void GamedayComponent::start_job_() {
     this->start_worker_();
     return;
   }
+  if (!this->force_schedule_ && !take_due && this->last_live_in_(now) == 0 &&
+      !::espn::live_rescan_due(now, this->live_started_ms_, this->live_rescan_ms_, false)) {
+    this->rot_.last.look_ms = now;
+    j.last_live = true;
+    j.schedule = this->rot_.last.game;
+    j.our_id = this->rot_.last.our_id;
+    this->start_worker_();
+    return;
+  }
   if (this->live_mode_() && this->recap_on_) {
     // The finals rotation is up: rescan for a live game when the wait is
     // over, and in between read the days it still needs one by one.
@@ -6300,7 +6384,8 @@ void GamedayComponent::start_job_() {
       return;
     }
     if (next == ::espn::RecapRead::kWait) {
-      this->schedule_next_(this->live_rescan_ms_ - (now - this->live_started_ms_));
+      this->schedule_next_(
+          std::min(this->live_rescan_ms_ - (now - this->live_started_ms_), this->last_live_in_(now)));
       return;
     }
     j.need_scan = true;
@@ -6936,7 +7021,8 @@ void GamedayComponent::apply_job_() {
   // panel off during doesn't light it, and the automatic update doesn't wait
   // on it (followed_game_live_). On a picked page the night schedule and the
   // wake go by the game on the board instead (owner_live_night).
-  if ((kind == ::espn::JobKind::BOARD || kind == ::espn::JobKind::FAV_TEAM) && !this->job_away_) {
+  // Nor is a look at the last live game: it says nothing about the board's.
+  if ((kind == ::espn::JobKind::BOARD || kind == ::espn::JobKind::FAV_TEAM) && !this->job_away_ && !j.last_live) {
     this->game_read_ms_ = ::espn::ms_stamp(millis());
     // A job that read no game (a cup's team read, the season list, the
     // leaders, a day of finals, golf, a switch from the kept list) says
@@ -7035,6 +7121,10 @@ void GamedayComponent::apply_job_() {
   }
   if (j.fav_index >= 0) {
     this->apply_fav_job_(now);
+    return;
+  }
+  if (j.last_live) {
+    this->apply_last_live_(now);
     return;
   }
   if (j.need_recap) {
@@ -7430,6 +7520,12 @@ void GamedayComponent::apply_job_() {
   this->cache_unconfirmed_ = false;
   this->gone_event_.clear();
   this->upcoming_due_.game_read();
+  if (this->live_mode_()) {
+    if (j.game.state == GameState::IN)
+      this->rot_.last.live(this->schedule_, j.our_id, now);
+    else
+      this->rot_.last.read(j.game);
+  }
   if (this->tv_.hold.read(this->game_, j.game, now))
     this->tv_read_good_();  // the board gets it once the owner's delay is over (tv_tick_)
   else
@@ -7621,6 +7717,8 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
       f.opponent_record = ::espn::pwhl_board_record(g.opp_record, g.state == GameState::IN);
     }
 #endif
+    if (f.records && !f.clock_text.empty() && card_w() >= kCardMaxW && !this->big_game())
+      f.records = ::espn::fit_hockey_records(f.clock_text, f.team_record, f.opponent_record);
   }
   // The field strip on a wide board's situation row (game_viz.h), and the
   // text lines the row takes turns showing (row_text.h). The strip is off at
@@ -11373,6 +11471,8 @@ void GamedayComponent::health_json_(PsString &out) {
   const uint32_t at = this->espn_status_.shown_ms();
   h.espn_status = this->espn_status_.shown();
   h.espn_ago = at == 0 ? -1 : (int64_t) ((millis() - at) / 1000);
+  const uint32_t silent = this->espn_status_.silent_ms();
+  h.espn_out = silent == 0 ? 0 : (int64_t) ((millis() - silent) / 1000);
 #ifdef ESPHOME_PROJECT_VERSION
   h.version = ESPHOME_PROJECT_VERSION;
 #else
