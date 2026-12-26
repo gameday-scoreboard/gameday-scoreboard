@@ -242,6 +242,10 @@ On iPhone, **Matrix** becomes **Panel size**, with the same four sizes, **Layout
 :::
 
 :::note[Coming in the next app update]
+On iPhone, a panel on firmware newer than v2026.12.1 also has **192x64**, for three 64x64 panels side by side, in **Panel size** and in setup. It has no **Layout**.
+:::
+
+:::note[Coming in the next app update]
 On iPhone, **Device** comes in groups. Each row shows its setting, like the firmware version or the Wi-Fi network, and opens a short page:
 
 - **This panel**: **Name**, with **Rename**, then **Home** (your town and time zone) and **Updates**.
