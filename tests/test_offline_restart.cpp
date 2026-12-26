@@ -26,6 +26,8 @@ static const char *name(OfflineStep s) {
       return "CLEAR";
     case OfflineStep::SETUP_HOLD:
       return "SETUP_HOLD";
+    case OfflineStep::PLAY_HOLD:
+      return "PLAY_HOLD";
     case OfflineStep::COUNT:
       return "COUNT";
     case OfflineStep::RESTART:
@@ -61,7 +63,7 @@ int main() {
   // One tick: each set of facts and the count so far against what it gives.
   struct Row {
     const char *what;
-    OfflineFacts facts;  // connected, has_network, ever_connected, switching, app, pressed, hotspot
+    OfflineFacts facts;  // connected, has_network, ever_connected, switching, app, pressed, hotspot, playing
     int seconds;
     OfflineStep step;
     int counted;
@@ -90,6 +92,9 @@ int main() {
       {"back on Wi-Fi wins over the hotspot", {true, true, true, false, false, false, true}, 40, OfflineStep::CLEAR, 0, 0},
       {"no saved network, with a phone on the hotspot, never counts", {false, false, true, false, false, false, true}, 50, OfflineStep::CLEAR, 0, 0},
       {"a press on a panel not on its network yet is not a hold", {false, true, false, false, false, true, false}, 0, OfflineStep::CLEAR, 0, 0},
+      {"a game being scored holds it on the tick that would restart", {false, true, true, false, false, false, false, true}, 80, OfflineStep::PLAY_HOLD, 0, 0},
+      {"on Wi-Fi a game holds nothing", {true, true, true, false, false, false, false, true}, 0, OfflineStep::CLEAR, 0, 0},
+      {"a game and no saved network", {false, false, true, false, false, false, false, true}, 50, OfflineStep::CLEAR, 0, 0},
   };
   for (const Row &r : rows) {
     const OfflineTick t = offline_tick(r.facts, r.seconds);
@@ -150,6 +155,16 @@ int main() {
     check(p.seconds == 0, "the app left the count at 0");
     check(!p.run(outage(), 80), "80 s after the app leaves: not yet");
     check(p.tick(outage()).step == OfflineStep::RESTART, "a full 90 s after the app leaves: restart");
+  }
+  {
+    // The router goes down during a cornhole game: no restart until the
+    // people are done, then 90 s later.
+    Panel p;
+    OfflineFacts game = outage();
+    game.playing = true;
+    check(!p.run(game, 45 * 60), "45 minutes keeping score with no Wi-Fi: no restart");
+    check(!p.run(outage(), 80), "80 s after the game: not yet");
+    check(p.run(outage(), 10), "90 s after the game: restart");
   }
   {
     // The app comes and goes: each visit starts the 90 s over.

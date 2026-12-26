@@ -209,6 +209,15 @@ jobs:
           path: firmware/.esphome/external_components
           key: esphome-components-${{ env.ESPHOME_VERSION }}-${{ hashFiles('firmware/**/*.yaml') }}
           restore-keys: esphome-components-${{ env.ESPHOME_VERSION }}-
+      # Compiles only what changed since a recent build of dev. What panels
+      # install is compiled from nothing: the action does nothing on main,
+      # beta and release tags.
+      - name: Compiled files from dev
+        if: needs.changes.outputs.firmware == 'true'
+        uses: ./.github/actions/compile-cache
+        with:
+          variant: ${{ matrix.variant }}
+          save: "true"
       # On the beta branch this is also the beta channel for panels with
       # "Follow beta" on: the "-beta.<run>" version the Release notes job
       # worked out, and publish-beta puts it on the site. beta_version.py
@@ -809,6 +818,10 @@ jobs:
           path: firmware/.esphome/external_components
           key: esphome-components-${{ env.ESPHOME_VERSION }}-${{ hashFiles('firmware/**/*.yaml') }}
           restore-keys: esphome-components-${{ env.ESPHOME_VERSION }}-
+      - name: Compiled files from dev
+        uses: ./.github/actions/compile-cache
+        with:
+          variant: waveshare
       - name: buildkit from a mirror, pinned
         uses: ./.github/actions/docker-hub-mirror
       - name: Build firmware

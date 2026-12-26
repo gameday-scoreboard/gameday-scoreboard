@@ -360,6 +360,41 @@ static int lit(const std::vector<uint16_t> &buf) {
   return n;
 }
 
+// Every letter comes out as firmware/fonts/spleen-5x8.bdf draws it, a
+// character at a time, read here from the font file itself.
+static void test_caption_font() {
+  std::ifstream bdf("../firmware/fonts/spleen-5x8.bdf");
+  CHECK(bdf.good());
+  std::string line;
+  int code = -1, row = -1, letters = 0, wrong = 0;
+  std::vector<uint16_t> buf;
+  while (std::getline(bdf, line)) {
+    if (line.rfind("ENCODING ", 0) == 0) {
+      code = std::stoi(line.substr(9));
+    } else if (line.rfind("BITMAP", 0) == 0) {
+      row = 0;
+      buf.assign(16 * 16, 0);
+      if (code >= 32 && code <= 126)
+        celeb_caption_draw(buf.data(), 16, 16, 16, CelebCaption{4, 0, 1, false}, std::string(1, (char) code), 0, 0, 0,
+                           0, 1.0f);
+    } else if (line.rfind("ENDCHAR", 0) == 0) {
+      if (code >= 32 && code <= 126) {
+        CHECK_EQ(row, 8);
+        letters++;
+      }
+      row = -1;
+    } else if (row >= 0 && code >= 32 && code <= 126) {
+      // A caption 4 wide starts at (16 - 4) / 2; the outline's team color is black here
+      const int bits = std::stoi(line, nullptr, 16);
+      for (int x = 0; x < 5; x++)
+        wrong += (buf[(size_t) (4 + row) * 16 + 6 + x] == 0xFFFF) != ((bits & (0x80 >> x)) != 0);
+      row++;
+    }
+  }
+  CHECK_EQ(letters, 95);
+  CHECK_EQ(wrong, 0);
+}
+
 // The caption: it fits the board, waits for its frame, blinks, and stays
 // in its own rows.
 static void test_caption() {
@@ -398,6 +433,59 @@ static void test_caption() {
     on += lit(buf) > 0;
   }
   CHECK(on >= 4 && on <= 8);
+}
+
+// Every pixel of the caption, against the outline worked out the slow way: a
+// 3x3 square of the team's color stamped round each lit pixel, then the lit
+// pixels in white. At every scale, with the words running off the top and the
+// bottom of the board, and part way through a fade. '+' and 'T' fill the
+// column that is blank in the other letters; at the end of the words their
+// outline stops a pixel past them, as it always has.
+static void test_caption_outline() {
+  const int stride = 131;  // wider than the board, so a pixel past a row's end shows
+  const uint32_t team = 0xEF0107;
+  int captions = 0, wrong = 0;
+  for (const char *words : {"SAKA", "ALAN PATRICK", "O'NEILL-J.", "89'", "90'+4'", "A", "+"}) {
+    for (int fw : {64, 128}) {
+      for (uint8_t scale = 1; scale <= 3; scale++) {
+        for (int16_t top : {-20, -5, 0, 1, 21, 39, 55, 62, 63, 64, 66}) {
+          for (float fade : {1.0f, 0.4f}) {
+            const int fh = 64;
+            const CelebCaption c{top, 0, scale, false};
+            const std::vector<uint16_t> art((size_t) stride * fh, 0x1234);
+            std::vector<uint16_t> want = art, got = art;
+            const CelebCaptionFit fit = celeb_caption_fit(words, scale, fw);
+            const int left = (fw - celeb_caption_width(fit.words, fit.scale)) / 2;
+            const int y0 = top + (scale - fit.scale) * 4, k = (int) (fade * 256);
+            const int last = left + celeb_caption_width(fit.words, fit.scale);
+            auto put = [&](int x, int y, uint16_t color) {
+              if (x >= 0 && x < fw && x <= last && y >= 0 && y < fh)
+                want[(size_t) y * stride + x] = color;
+            };
+            for (bool white : {false, true})
+              for (int y = 0; y < 8 * fit.scale; y++)
+                for (int x = 0; x < celeb_caption_width(fit.words, fit.scale) + fit.scale; x++) {
+                  if (!espn::detail::caption_on(fit.words, fit.scale, x, y))
+                    continue;
+                  if (white) {
+                    put(left + x, y0 + y, espn::detail::caption565(0xFFFFFF, k));
+                    continue;
+                  }
+                  for (int oy = -1; oy <= 1; oy++)
+                    for (int ox = -1; ox <= 1; ox++)
+                      put(left + x + ox, y0 + y + oy, espn::detail::caption565(team, k));
+                }
+            celeb_caption_draw(got.data(), fw, fh, stride, c, words, 0, 0, team, 0, fade);
+            captions++;
+            if (got != want && wrong++ < 5)
+              printf("caption \"%s\" %d wide, scale %d, top %d, fade %.1f differs\n", words, fw, scale, top, fade);
+          }
+        }
+      }
+    }
+  }
+  CHECK_EQ(captions, 7 * 2 * 3 * 11 * 2);
+  CHECK_EQ(wrong, 0);
 }
 
 // Every soccer show plays at both widths, draws on every frame, puts its
@@ -477,7 +565,9 @@ static void test_shows() {
 int main() {
   test_levels();
   test_latch();
+  test_caption_font();
   test_caption();
+  test_caption_outline();
   test_shows();
   test_minutes();
   test_brace();

@@ -151,8 +151,7 @@ inline const char *iss_seen_text(const IssLook &l) {
 namespace detail {
 
 inline void fill_iss_filter(JsonDocument &f) {
-  for (const char *k : {"latitude", "longitude", "altitude", "visibility", "solar_lat", "solar_lon", "timestamp"})
-    f[k] = true;
+  keep(f.to<JsonObject>(), {"latitude", "longitude", "altitude", "visibility", "solar_lat", "solar_lon", "timestamp"});
 }
 
 }  // namespace detail

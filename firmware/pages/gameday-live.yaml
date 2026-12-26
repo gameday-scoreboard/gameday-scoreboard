@@ -734,6 +734,11 @@ script:
             lv_obj_set_hidden(id(tt_away_rec_lbl), true);
             lv_obj_set_hidden(id(tt_home_rec_lbl), true);
           } else {
+            // An 8-letter college hockey record ("10-10-10") needs 40 px.
+            const int aw = ::espn::record_box(team_record.size()), hw = ::espn::record_box(opponent_record.size());
+            lv_obj_set_width(id(tt_away_rec_lbl), aw);
+            lv_obj_set_width(id(tt_home_rec_lbl), hw);
+            lv_obj_set_x(id(tt_home_rec_lbl), W - hw);
             lv_obj_set_hidden(id(tt_away_rec_lbl), false);
             lv_obj_set_hidden(id(tt_home_rec_lbl), false);
           }

@@ -1,0 +1,5 @@
+- try: With Night schedule on Go dark (Screen at night off in the app), let a game of your team run past Starts at. The panel says Good night and goes dark during the game, and stays dark until Ends at.
+- try: With After the final on Stay on the scoreboard, press the top button during that game. The panel comes on at the game with its score current, and stays on for the rest of the night.
+- try: Let a game of your team start while the panel is dark for the night. It stays dark, and comes on at Ends at.
+- try: With Night schedule on Dim, a late game of your team still keeps the panel at its normal brightness until the final.
+- try: With Night schedule on Go dark, keep score of a game of your own past Starts at. The panel stays lit until you're done, then goes dark.

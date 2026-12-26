@@ -957,6 +957,10 @@ static void test_card_turns() {
   CHECK(card_turns(Showing::AUTO, SportUp::NONE, false) == CardTurns::NONE);
   CHECK(card_turns(Showing::AUTO, SportUp::NONE, true) == CardTurns::MESSAGE);
   CHECK(card_turns(Showing::BOARD, SportUp::NONE, true) == CardTurns::MESSAGE);
+  // Keep score is over the board: every card waits, the message with them
+  for (Showing showing : {Showing::BOARD, Showing::AUTO, Showing::PICKED})
+    for (bool fx : {false, true})
+      CHECK(card_turns(showing, SportUp::NONE, fx, true) == CardTurns::NONE);
 }
 
 static void test_fx_has_screen() {

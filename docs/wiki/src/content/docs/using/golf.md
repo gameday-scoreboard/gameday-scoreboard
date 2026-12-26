@@ -11,13 +11,13 @@ There are two ways to watch: the leaderboard card takes turns between games, and
 
 ## Follow a tour
 
-On the device page's **Display** tab, open **Golf leaderboard** under **Between games** and tap the tours you want: **PGA Tour**, **LPGA**, **DP World Tour**. Each one you pick shows its leaderboard between games. Tap a tour again to stop showing it.
+On the device page's **Display** tab, open **What takes turns**, then **Golf leaderboard**, and tap the tours you want: **PGA Tour**, **LPGA**, **DP World Tour**. Each one you pick shows its leaderboard between games. Tap a tour again to stop showing it.
 
 You don't need to follow any golfer for this. The card stays greyed out, with **Pick a tour below, or follow a golfer**, until there's a tour to show.
 
 ## Follow a golfer
 
-On the **Teams** tab, tap **Add a favorite**, then **Golf**, then **PGA Tour**, **LPGA** or **DP World Tour**, and type part of a name in the search box, like `schef`. Once you have teams, **Golf** is under **More leagues**. The page looks the name up with ESPN's player search and lists the golfers who match, each with their tour. Tap one to follow them, and tap again to stop. ESPN sends 25 golfers at most, so for a common name like `kim` the search says to type more of the name; `kim si`, for one, finds Si Woo Kim.
+On the **Teams** tab, tap **Add a team**, then **Golf**, then **PGA Tour**, **LPGA** or **DP World Tour**, and type part of a name in the search box, like `schef`. Once you have teams, **Golf** is under **More leagues**. The page looks the name up with ESPN's player search and lists the golfers who match, each with their tour. Tap one to follow them, and tap again to stop. ESPN sends 25 golfers at most, so for a common name like `kim` the search says to type more of the name; `kim si`, for one, finds Si Woo Kim.
 
 A golfer you follow:
 
@@ -36,7 +36,7 @@ The search needs the phone or computer you're using to reach ESPN. The panel kee
 
 ## When it shows
 
-The leaderboard shows between games, like the [College Top 25](/using/top-25/): it takes a turn every 10 minutes while no game is on, six seconds long (longer when you follow more than two golfers below the top three), and never covers a game in progress, a score splash or your [message card](/using/messages/). The other cards wait until its turn is over. With more than one tour, the tours take turns.
+The leaderboard shows between games, like the [College Top 25](/using/top-25/): it takes a turn every 10 minutes while no game is on, six seconds long (longer when you follow more than two golfers below the top three), and never covers a game in progress, a score splash or your [message](/using/messages/). The other cards wait until its turn is over. With more than one tour, the tours take turns.
 
 While a round is being played, the panel reads the tour's leaderboard every five minutes. Overnight between rounds, or while weather has stopped play, it reads every half hour. On the last day it keeps to five minutes after the round ends, so a playoff and the final show up soon. If ESPN answers with no tournament at all while one is being played, the panel keeps the leaderboard it has and reads again at the same pace.
 
@@ -95,15 +95,15 @@ Golf is a sport you follow, not a page under **Showing**. [Follow a golfer](#fol
 
 ### On the Scoreboard
 
-With a [golfer you follow](#follow-a-golfer) and the panel in **Favorite teams**, the Scoreboard puts the Golf page up by itself, with or without a team picked, while that golfer is on the course, from their first hole to their 18th, and goes back to the board after it, or when play stops for the night or for weather. **Showing** stays on **Scoreboard** the whole time. If one of your teams is playing at the same time, the game and the round take turns on the panel, each for **Switch every** (at least 30 seconds). A switch waits for a celebration or a [film](#moments) on the screen to finish, up to 15 seconds, so your team's win plays out before the round comes back. When more than one of F1, Golf and UFC is on, a bout comes first, then a race, then a golf round. Picking **Scoreboard** again under **Showing** while the round is up, from Home Assistant say, brings the round straight back. With **Game-day wake** on, a panel that is off comes on for it: see [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game).
+With a [golfer you follow](#follow-a-golfer) and the panel in **Favorite teams**, the Scoreboard puts the Golf page up by itself, with or without a team picked, while that golfer is on the course, from their first hole to their 18th, and goes back to the board after it, or when play stops for the night or for weather. **Showing** stays on **Scoreboard** the whole time. If one of your teams is playing at the same time, the game and the round take turns on the panel, each for **Switch every** (at least 30 seconds). A switch waits for a celebration or a [film](#moments) on the screen to finish, up to 15 seconds, so your team's win plays out before the round comes back. When more than one of F1, Golf and UFC is on, a bout comes first, then a race, then a golf round. Picking **Scoreboard** again under **Showing** while the round is up, from Home Assistant say, brings the round straight back. With **Turn on for the game** on, a panel that is off comes on for it: see [Turn on for the game](/using/brightness-and-clock/#turn-on-for-the-game).
 
-It shows the tours you picked on the **Golf leaderboard** card and the tours of the golfers you follow, or the PGA Tour when there are none. With more than one, it shows the tour with a round being played, then one with a golfer you follow on its board. You don't need the leaderboard card on **Between games** for the page.
+It shows the tours you picked on the **Golf leaderboard** card and the tours of the golfers you follow, or the PGA Tour when there are none. With more than one, it shows the tour with a round being played, then one with a golfer you follow on its board. The page works with **Golf leaderboard** off under **What takes turns** too.
 
 While the page is up, the panel reads the leaderboard as often as it does for the card: every five minutes while a round is being played.
 
 ### Picking the scenes
 
-The scenes are picked on the **Golf** card on the device page's Teams tab, which has a switch for each scene:
+The scenes are picked in **Golf** on the device page's Teams tab, which has a switch for each scene:
 
 - **Leaderboard**: the leader on a strip of course, as on the [card between games](#what-it-looks-like), with second and third racing under it. Each has a fairway with their surname and score, and their ball sits as far from the pin as they are strokes behind; a golfer tied for the lead has their ball at the pin. When scores change between two reads, you see it happen: a new leader rolls up into the strip and the old one drops into a lane, a birdie lights the golfer's name gold and a bogey flashes their score blue. When golfers tie for the lead, the one who got there first keeps the strip. In the final round, **How they got here** follows: the top five's places after each round drawn as lines climbing to where they stand now, with how many places each has climbed since round 1. Then **Movers today**: the top five with an arrow and the places they've moved since the round started, today's round beside their total, and a line along the bottom about the round: **LEADER THRU 14**, the best round today in the top ten, or **7 OF THE TOP 10 UNDER PAR**, one at a time, the next one each time Movers today comes round.
 - **Your golfer**: the first golfer you follow who is still in the tournament, in large type, with their place, their total, today's round and the hole they're through, or **F** once they've finished. A golfer who missed the cut or withdrew gives way to the next one you follow; when everyone you follow is out, the first of them shows, marked **CUT** or **OUT**. Below that is their round as a scorecard, each hole's strokes lighting up in the order they played them, colored by how the hole went: gold for an eagle or a hole in one, red for a birdie, blue for a bogey and purple for a double bogey or worse, with a par left plain. The par comes from ESPN's score against par for each hole, so a round on the second course of a week played on two is colored by that course's pars. Next to the scorecard is the hole they're on and its par, like **ON 10 P4**, in a week played on one course. ESPN leaves out the score against par for four or more over; the panel then takes that hole's par from the rest of the field, and in a week on two courses, where it can't tell which course's par fits, it leaves that round's cells plain.
@@ -131,7 +131,7 @@ The real courses and holes are map data © [OpenStreetMap](https://www.openstree
 
 ### Moments
 
-With **Moments** on (the switch on the **Golf** card, on to start with), a short film cuts in over the scene when a new read of the leaderboard on screen shows one of these (with two tours playing, the other tour's moments don't play over this one's leaders):
+With **Moments** on (the switch in **Golf** on the Teams tab, on to start with), a short film cuts in over the scene when a new read of the leaderboard on screen shows one of these (with two tours playing, the other tour's moments don't play over this one's leaders):
 
 - **Hole in one**: the tee shot, the ball dropping in the cup, then fireworks.
 - **Eagle** (or better): an eagle lands on the flag and the golfer's score ticks over, under their name (on a 64 wide panel, the name is on the top line).
@@ -155,4 +155,4 @@ If the leaderboard can't be read, the page keeps the last one it has. When that 
 
 ## Turning it off
 
-Remove **Golf leaderboard** from the **Between games** list to stop it altogether. Add it back with no tour picked and no golfer followed, and it starts with the PGA Tour. Golfers you follow stay in your favorites. Tapping off every tour on the card leaves only the tours of the golfers you follow.
+Remove **Golf leaderboard** under **What takes turns** to stop it altogether. Add it back with no tour picked and no golfer followed, and it starts with the PGA Tour. Golfers you follow stay in your favorites. Tapping off every tour on the card leaves only the tours of the golfers you follow.

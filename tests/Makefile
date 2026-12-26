@@ -43,6 +43,8 @@ TEST_PROGRAMS += build/test_saved_networks_slots
 TEST_PROGRAMS += build/test_saved_networks_asan
 # The golf card between games (golf_card_look.h).
 TEST_PROGRAMS += build/test_golf_card
+# Keep score (keep_score.h).
+TEST_PROGRAMS += build/test_keep_score
 TEST_PROGRAMS += build/test_champ_card
 # A league switched off below one that is on (league_gap.h).
 TEST_PROGRAMS += build/test_league_gap
@@ -62,6 +64,8 @@ TEST_PROGRAMS += build/test_many_leagues
 TEST_PROGRAMS += build/test_lacrosse
 # The fields each read keeps (the fill_*_filter functions).
 TEST_PROGRAMS += build/test_filters
+# The PNG decoder (components/gameday/pngle), under the address sanitizer.
+TEST_PROGRAMS += build/test_png
 # The PWHL and women's college hockey.
 TEST_PROGRAMS += build/test_womens_hockey
 # The soccer leagues past MLS, the Premier League and the NWSL.
@@ -83,6 +87,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_logo_cache
 	./build/test_logo_cache_asan
 	./build/test_picture
+	./build/test_png
 	./build/test_media_store
 	./build/test_media_store_asan
 	./build/test_celebrate
@@ -96,6 +101,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_womens_hockey
 	./build/test_college_diamond
 	./build/test_smart_board
+	./build/test_keep_score
 	./build/test_wake_day
 	./build/test_schedule_walk
 	./build/test_score_strip
@@ -303,6 +309,12 @@ build/test_sport_turn: test_sport_turn.cpp $(PARSER_OBJS) $(wildcard ../componen
 build/test_win_chart: test_win_chart.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_win_chart.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# Keep score: each game's rules, the remote, the requests and the picture
+# (keep_score.h, keep_score_draw.h).
+build/test_keep_score: test_keep_score.cpp ../components/gameday/keep_score.h ../components/gameday/keep_score_draw.h ../components/gameday/celebrate_fx.h ../components/gameday/celebrate.h ../components/gameday/pixel_font.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_keep_score.cpp -o $@ $(LDFLAGS)
 
 # The Smart board's rows: color tags, layout and font (smart_board.h).
 build/test_smart_board: test_smart_board.cpp ../components/gameday/smart_board.h ../components/gameday/panel_text.h ../components/gameday/showing.h ../components/gameday/favorites.h
@@ -689,6 +701,15 @@ build/test_media_store_asan: $(MEDIA_STORE_DEPS)
 build/test_picture: test_picture.cpp $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_picture.cpp -o $@ $(LDFLAGS)
+
+# The PNG decoder the firmware builds with. The library is C, so it is compiled
+# on its own and linked in.
+PNGLE = ../components/gameday/pngle/src
+build/test_png: test_png.cpp $(wildcard $(PNGLE)/*)
+	@mkdir -p build
+	$(CC) -O1 -g -fno-omit-frame-pointer -fsanitize=address -c $(PNGLE)/pngle.c -o build/pngle.o
+	$(CC) -O1 -g -fno-omit-frame-pointer -fsanitize=address -c $(PNGLE)/miniz.c -o build/pngle_miniz.o
+	$(CXX) $(CXXFLAGS) -g -fno-omit-frame-pointer -fsanitize=address -I$(PNGLE) test_png.cpp build/pngle.o build/pngle_miniz.o -o $@
 
 # The preview mode's GDPV reader (preview.h): files built byte by byte.
 build/test_preview: test_preview.cpp ../components/gameday/preview.h ../components/gameday/psram.h

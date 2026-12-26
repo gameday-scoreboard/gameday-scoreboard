@@ -79,13 +79,13 @@ Every message the scoreboard can show is on [What the panel is telling you](/hel
 ## Starting over
 
 - **New Wi-Fi only:** hold the top button. At 10 seconds it says **Let go to reset Wi-Fi**. Let go. Your teams and settings stay.
-- **Erase everything:** use **Factory reset** at the bottom of the settings page's Device tab, or hold the top button until it says **Let go to erase all** (20 seconds). It goes back to **Scan to set up**, like new.
+- **Erase everything:** use **Factory reset** under **Restart or reset** on the settings page's Device tab, or hold the top button until it says **Let go to erase all** (20 seconds). It goes back to **Scan to set up**, like new.
 
 See [Buttons and resets](/using/buttons-and-resets/).
 
 ## Updates
 
-It checks for new versions by itself. When one is ready, the app and the settings page show an **Install** button. It takes about a minute and keeps your teams and settings. To have it install updates overnight on its own, turn on **Install updates automatically** on the settings page's Device tab. See [Updates](/using/updates/).
+It checks for new versions by itself. When one is ready, the app and the settings page show an **Install** button. It takes about a minute and keeps your teams and settings. To have it install updates overnight on its own, turn on **Install updates automatically** under **Updates** on the settings page's Device tab. See [Updates](/using/updates/).
 
 ## Getting help
 

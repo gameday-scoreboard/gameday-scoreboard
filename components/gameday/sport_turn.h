@@ -386,9 +386,10 @@ inline bool fx_has_screen(bool between, bool want, bool ours, bool mark) { retur
 // They wait instead, places kept. fx_between: After the game has an effect
 // up, or its place on the board while the effect steps aside, which it does
 // for the message card alone of these (gameday.cpp, fx_between_check_).
+// keep: Keep score has the screen, over all of them.
 enum class CardTurns : uint8_t { NONE, MESSAGE, ALL };
-inline CardTurns card_turns(Showing showing, SportUp up, bool fx_between) {
-  if (showing == Showing::PICKED || up != SportUp::NONE)
+inline CardTurns card_turns(Showing showing, SportUp up, bool fx_between, bool keep = false) {
+  if (keep || showing == Showing::PICKED || up != SportUp::NONE)
     return CardTurns::NONE;
   if (fx_between)
     return CardTurns::MESSAGE;
