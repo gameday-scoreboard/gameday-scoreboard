@@ -221,15 +221,13 @@ std::string scan_url(League league, int64_t now_epoch, bool top25, uint32_t grou
 std::string dark_logo(const char *url) {
   if (url == nullptr)
     return "";
-#if LEAGUE_GLEAGUE() || LEAGUE_MCVB()
-  // ".../guid/<id>/logos/default.png", where ESPN keeps a few teams' logos.
+  // ".../guid/<id>/logos/default.png", where ESPN keeps some small schools' logos.
   const char *guid = strstr(url, "/guid/");
   const char *file = guid != nullptr ? strstr(guid, "/default.png") : nullptr;
   if (file != nullptr)
     return std::string("https://a.espncdn.com/combiner/i?img=")
         .append(guid, file - guid)
         .append("/default-dark.png&w=64&h=64");
-#endif
   // "/500/" becomes "/500-dark/", and a team logo goes through the resizer.
   const char *dark = strstr(url, "/500/");
   const char *path = strstr(url, "/i/teamlogos/");

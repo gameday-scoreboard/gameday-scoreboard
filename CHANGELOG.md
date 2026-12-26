@@ -91,6 +91,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 
 ### 🐛 Fixes
 
+- 🏀 Small colleges on a bigger school's schedule, like Justice at Grand Canyon, now show their logo. Many left an empty space, or froze the panel for most of a second, because ESPN sent the picture at full size
 - 📶 When your Wi-Fi is out for up to about a minute, as when a router restarts quickly, the panel rejoins without restarting itself. A longer outage still gets one restart, 90 seconds in, but never while your phone is connected to fix its Wi-Fi, or in the 3 minutes after you press the top button
 - 🖼️ Uploading a PNG while the panel loads a team logo or another PNG no longer leaves specks of the wrong color in it
 - 🕐 In Indianapolis, Louisville and some smaller US places, opening the device page now sets the panel to your timezone. It used to say your zone wasn't in the list and leave the panel on US Central, an hour off for most
@@ -150,6 +151,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 📶 **Wi-Fi networks**: switching to a saved network that doesn't answer goes back to the network the panel was on within the minute the page promises, where with other saved networks out of range the panel restarted instead
 - 🏈 In a college football game's third overtime, the final's ticker calls a two-point play a **2-pt play**. It used to call it a safety
 - 📶 A wrong name or password from the app, after you've forgotten every network under **Wi-Fi networks**, sends the panel back to the network it was on, where it kept trying only the app's network until it restarted
+- 🔁 A panel you put on another network while its Wi-Fi was out, like your phone's hotspot, goes back to a saved network in range within seconds once that one is gone. It used to look only for the last one until it restarted itself
 - 🧭 Setup on the device page: a choice under **What's this panel for?** or **Between games** that the panel never got is sent again after you tap **Next**, where a quick **Next** left the panel on its old setup while setup said **You're all set**; **Escape** in the team chooser closes only the chooser, where it closed setup too; and a size under **Which panels does it drive?** that the panel couldn't save says so and lets you try again, where setup said **Restarting** for five minutes with **Next** and **Skip** greyed out
 - ⛳ Setup no longer offers a golf playlist when you follow a golfer: golf has no games to play in one, so it came out empty
 - 🖼️ A picture the panel can't find room in memory for waits for its next turn, where the panel could restart
@@ -181,7 +183,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 📃 A **Message card** list address that opens a web page, like a share link or a Wi-Fi sign-in page, no longer puts the page's code on the panel. The list you had stays up, and the device page says to use the link to the file itself
 - 📱 Your phone stays on the panel's **Game Day** hotspot while you fix the Wi-Fi password. The panel's own tries to get back online could knock it off
 - 📝 On the device page, a Smart board row that's too long says so and keeps what you typed, where it used to close as if it had saved. The team chooser says when your phone or computer couldn't reach ESPN, where it used to say **No games today**
-- 🔁 A panel you put on another network while its Wi-Fi was out, like your phone's hotspot, goes back to a saved network in range within seconds once that one is gone. It used to look only for the last one until it restarted itself
+- 🔁 A live game that ESPN calls final, suspended or postponed by mistake or for a while comes back to the panel within minutes of going on again, where the panel could stay off it for 3 to 6 hours
 
 ## v2026.12.1
 

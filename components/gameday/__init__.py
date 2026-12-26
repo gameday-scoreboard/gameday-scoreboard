@@ -181,6 +181,16 @@ def _literals_beside_code():
     add_src_cmake("target_compile_options(${COMPONENT_LIB} PRIVATE -mtext-section-literals)\n")
 
 
+def _own_pngle():
+    """Build with the copy of the PNG decoder in pngle/ (see its README.md).
+
+    ESPHome 2026.12's runtime_image asks for kikuchan98/pngle 1.1.0 from the
+    registry, which can write past an array on a crafted picture. A library
+    with a repository wins over the same one without, whichever is added first.
+    """
+    cg.add_library("kikuchan98/pngle", None, (COMPONENT_DIR / "pngle").as_uri())
+
+
 async def to_code(config):
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)
@@ -217,6 +227,7 @@ async def to_code(config):
     cg.add_build_flag("-DNDEBUG=1")
     _literals_beside_code()
     runtime_image.enable_format("PNG")  # logo_cache.cpp decodes ESPN's PNG logos
+    _own_pngle()
     cg.add(var.set_http(await cg.get_variable(config[CONF_HTTP_REQUEST_ID])))
     cg.add(var.set_board(config[CONF_BOARD]))
     cg.add(var.set_time(await cg.get_variable(config[CONF_TIME_ID])))
