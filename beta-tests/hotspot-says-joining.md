@@ -1,0 +1,2 @@
+- try: Set up a panel from its Game Day hotspot page after a Factory Reset. The page says Joining and to keep it plugged in, and the panel ends on Connected.
+- bench: On a factory reset panel, type two networks on the hotspot page within a few seconds, the first one slow to hand out an address. The panel joins the first, and tries the second one first after a restart.

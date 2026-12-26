@@ -21,6 +21,7 @@ module.exports = defineConfig({
   // on a machine running other builds, a test that loads the page four times
   // needs over 30. Only a test that hangs waits it out.
   timeout: 90000,
+  expect: { timeout: 30000 }, // the same for one check: it waits for the page, however slow the machine
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [["list"], ["github"]] : "list",
   use: {
@@ -33,6 +34,7 @@ module.exports = defineConfig({
   webServer: Array.from({ length: WORKERS }, (_, i) => ({
     command: `${python} mock_device.py ${FIRST_PORT + i}`,
     url: `http://127.0.0.1:${FIRST_PORT + i}/gameday/state`,
+    env: { MOCK_TEXT_BOARD: "1" },
     reuseExistingServer: false,
     timeout: 20000,
   })),

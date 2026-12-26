@@ -1,0 +1,1 @@
+- try: Follow a soccer team with Celebrations on Full and Big plays on. A second goal by one player shows the name, a late goal shows the minute, each with a clean outline in the team's color.

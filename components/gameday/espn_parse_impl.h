@@ -683,6 +683,11 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
   return true;
 }
 
+namespace detail {
+template<typename TInput, typename F>
+bool each_event(TInput &input, JsonVariantConst filter, uint8_t limit, bool *listed, F fn);
+}
+
 // Every game of a day scoreboard for the ticker's other games
 // (score_strip.h), appended to out with league set: live, final and later
 // today. A postponed or canceled game is left out. A game later today gets
@@ -721,15 +726,9 @@ bool parse_strip_day(TInput &input, uint8_t league, StripList &out
   if (league == (uint8_t) League::CBASE || league == (uint8_t) League::CSOFT)
     c["team"]["location"] = true;
 #endif
-  JsonDocument doc(detail::json_allocator());
-  DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
-                                              DeserializationOption::NestingLimit(20));
-  if (err)
-    return false;
-  JsonArrayConst events = doc["events"];
-  if (events.isNull())
-    return false;
-  for (JsonObjectConst e : events) {
+  const size_t before = out.size();
+  bool listed = false;
+  const bool ok = detail::each_event(input, filter["events"][0], 20, &listed, [&](JsonObjectConst e) {
     std::string state = detail::str_or_empty(e["status"]["type"]["state"]);
 #if LEAGUE_PWHL()
     if (state == "post" && detail::pwhl_level_final(e, now))
@@ -748,13 +747,13 @@ bool parse_strip_day(TInput &input, uint8_t league, StripList &out
 #endif
     } else if (state == "post") {
       if (!(e["status"]["type"]["completed"] | false))
-        continue;
+        return;
       g.state = StripState::FINAL;
       snprintf(g.status, sizeof g.status, "%s", detail::str_or_empty(e["status"]["type"]["shortDetail"]).c_str());
     } else if (state == "pre") {
       g.state = StripState::LATER;
     } else {
-      continue;
+      return;
     }
     g.event = (uint32_t) strtoul(detail::str_or_empty(e["id"]).c_str(), nullptr, 10);
     g.kickoff = parse_iso8601_z(e["date"].as<const char *>());
@@ -795,8 +794,10 @@ bool parse_strip_day(TInput &input, uint8_t league, StripList &out
       g.interest = (int16_t) live_interest(live);
     if (g.away_id != 0 && g.home_id != 0 && g.away[0] != '\0' && g.home[0] != '\0')
       out.push_back(g);
-  }
-  return true;
+  });
+  if (!ok)
+    out.resize(before);
+  return ok && listed;
 }
 
 // Parses an AP poll from ESPN's core API (rankings.h): the ranks to
@@ -1036,6 +1037,35 @@ template<typename TInput> class JsonWalk {
   JsonDocument sink_;  // what a skipped value is read into: always empty
   JsonDocument all_;   // true: the filter that keeps everything, for a key
 };
+
+// Reads a scoreboard's or a schedule's "events" one at a time, each through
+// filter (what one event keeps), and hands it to fn: a college Saturday held
+// one game at a time. False when the document doesn't parse, and then fn may
+// have had some of its events: the caller drops what it took. listed: whether
+// the document had a list of events. limit as ArduinoJson's NestingLimit for
+// the whole document.
+template<typename TInput, typename F>
+bool each_event(TInput &input, JsonVariantConst filter, uint8_t limit, bool *listed, F fn) {
+  JsonWalk<TInput> w(input);
+  JsonDocument doc(json_allocator());
+  char key[8];
+  if (!w.enter('{', limit))
+    return false;
+  for (bool first = true; w.next_key(first, key, sizeof(key));) {
+    if (strcmp(key, "events") != 0 || w.peek() != '[') {
+      w.skip(limit);
+      continue;
+    }
+    if (listed != nullptr)
+      *listed = true;
+    uint8_t items = limit;
+    w.enter('[', items);
+    for (bool f = true; w.next_item(f);)
+      if (w.value(doc, filter, items))
+        fn(doc.as<JsonObjectConst>());
+  }
+  return !w.failed();
+}
 
 // The fields of one golfer that parse_golf reads.
 inline void fill_golf_competitor_filter(JsonObject c) {
@@ -1867,19 +1897,13 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
   if (tourney == kDiamondNames)
     filter["events"][0]["competitions"][0]["competitors"][0]["team"]["location"] = true;
 #endif
-  JsonDocument doc(detail::json_allocator());
-  DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
-                                              DeserializationOption::NestingLimit(40));
-  // A day with no games has an empty list. No list is an error in its place.
-  if (err || !doc["events"].is<JsonArrayConst>())
-    return false;
-  if (next_kickoff != nullptr)
-    *next_kickoff = 0;
-  if (watch_kickoff != nullptr)
-    *watch_kickoff = 0;
+  // Taken only when the whole document parses.
+  const size_t live_before = out.size(), finals_before = finals != nullptr ? finals->size() : 0;
+  int64_t next = 0, watched_at = 0, title = title_final != nullptr ? *title_final : 0;
   // Kept apart from *pending until the end, so the cap counts this document only.
   PendingList later;
-  for (JsonObjectConst ev : doc["events"].as<JsonArrayConst>()) {
+  bool listed = false;
+  const bool ok = detail::each_event(input, filter["events"][0], 40, &listed, [&](JsonObjectConst ev) {
     std::string state = detail::str_or_empty(ev["status"]["type"]["state"]);
 #if LEAGUE_PWHL()
     if (state == "post" && detail::pwhl_level_final(ev, now))
@@ -1901,8 +1925,8 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
         if (title_final != nullptr && state == "post" && (ev["status"]["type"]["completed"] | false) &&
             tourney_title(tourney, head)) {
           int64_t k = parse_iso8601_z(ev["date"].as<const char *>());
-          if (k > *title_final)
-            *title_final = k;
+          if (k > title)
+            title = k;
         }
       }
     }
@@ -1915,7 +1939,7 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
         watched = watched || (id != 0 && std::find(watch->begin(), watch->end(), id) != watch->end());
       }
     if (!counts && !watched)
-      continue;
+      return;
     uint32_t away = 0;
     if (finals != nullptr || pending != nullptr)
       for (JsonObjectConst c : ev["competitions"][0]["competitors"].as<JsonArrayConst>())
@@ -1923,13 +1947,13 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
           away = (uint32_t) atol(detail::str_or_empty(c["id"]).c_str());
     if (state == "pre" && !tbd) {
       int64_t k = parse_iso8601_z(ev["date"].as<const char *>());
-      if (k > 0 && counts && next_kickoff != nullptr && (*next_kickoff == 0 || k < *next_kickoff))
-        *next_kickoff = k;
-      if (k > 0 && watch != nullptr && watch_kickoff != nullptr && (*watch_kickoff == 0 || k < *watch_kickoff))
+      if (k > 0 && counts && (next == 0 || k < next))
+        next = k;
+      if (k > 0 && watch != nullptr && watch_kickoff != nullptr && (watched_at == 0 || k < watched_at))
         for (JsonObjectConst c : ev["competitions"][0]["competitors"].as<JsonArrayConst>()) {
           uint32_t id = (uint32_t) atol(detail::str_or_empty(c["id"]).c_str());
           if (id != 0 && std::find(watch->begin(), watch->end(), id) != watch->end()) {
-            *watch_kickoff = k;
+            watched_at = k;
             break;
           }
         }
@@ -1984,10 +2008,10 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
         fin.home_record = g.opp_record;
         finals->push_back(std::move(fin));
       }
-      continue;
+      return;
     }
     if (state != "in")
-      continue;
+      return;
     LiveGame g;
     g.event_id = detail::str_or_empty(ev["id"]);
     int period = ev["status"]["period"] | 0;
@@ -2016,7 +2040,19 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
     }
     if (!g.event_id.empty() && g.away_id != 0)
       out.push_back(g);
+  });
+  if (!ok || !listed) {
+    out.resize(live_before);
+    if (finals != nullptr)
+      finals->resize(finals_before);
+    return false;
   }
+  if (next_kickoff != nullptr)
+    *next_kickoff = next;
+  if (watch_kickoff != nullptr)
+    *watch_kickoff = watched_at;
+  if (title_final != nullptr)
+    *title_final = title;
   if (pending != nullptr)
     for (auto &p : later)
       pending->push_back(std::move(p));

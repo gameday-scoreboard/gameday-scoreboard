@@ -152,4 +152,13 @@ inline bool night_rule_on(bool qc, bool regulatory, const BootHold &hold, bool i
   return !qc && !regulatory && !hold.night_lit && !in_setup;
 }
 
+// Whether Keep score leaves the screen to something else: what
+// night_rule_on() lists, the button's countdown, and the address screen
+// (address_up: boot_show_address runs for its 20 seconds), which goes behind
+// the game once the button is up. A Wi-Fi drop on its own isn't one, so a
+// game goes on through it.
+inline bool keep_steps_aside(bool qc, bool regulatory, const BootHold &hold, bool address_up, bool in_setup) {
+  return !night_rule_on(qc, regulatory, hold, in_setup) || hold.counting() || address_up;
+}
+
 }  // namespace espn

@@ -695,6 +695,14 @@ inline bool team_can_play(bool dark, bool board_up, uint32_t splash_ms, uint32_t
   return !dark && board_up && (splash_ms == 0 || now_ms - splash_ms >= kTeamSplashMs);
 }
 
+// Whether the board's game is this panel's to say it has: not with nobody able
+// to see it, on a dark screen (standby), with another page picked, in a demo
+// or under a kept score, so another panel may have it. A sport's page or two
+// or four games in the board's place still count with the board's game.
+inline bool team_has_board(bool standby, bool board_picked, bool demo, bool keep) {
+  return !standby && board_picked && !demo && !keep;
+}
+
 inline const Team *team_up_team(uint8_t league, uint32_t id) {
   for (size_t i = 0; i < kTeamCount; i++)
     if ((uint8_t) kTeams[i].league == league && kTeams[i].espn_id == id)

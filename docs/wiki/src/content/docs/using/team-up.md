@@ -9,16 +9,16 @@ With two or more Game Day panels on the same Wi-Fi, **Team up** has them work to
 
 ## Turn it on
 
-The first time a panel's page finds another panel that can team up, it asks at the top of **Home**. Switch off any panel that isn't yours and press **Team them up**: that turns it on at every panel on the list, so you don't have to open each one's page. **Show me a touchdown** then runs one across all of them, unless a game is live or the panel you're on shows something other than its board, like a golf round or two games at once. It's asked once. **No thanks** counts for all of them, on every phone and computer.
+The first time a panel's page finds another panel that can team up, it asks on **Home**, under the picture of the panel. Switch off any panel that isn't yours and press **Team them up**: that turns it on at every panel on the list, so you don't have to open each one's page. **Show me a touchdown** then runs one across all of them, unless a game is live or the panel you're on shows something other than its board, like a golf round or two games at once. It's asked once. **No thanks** counts for all of them, on every phone and computer.
 
 Put another panel up later and its page asks to add it to your team. If your team has a **Team word**, set the same one on the new panel too.
 
 To turn it on or off yourself:
 
 - For all your panels at once, tap the button that says how many panels you have, like **2 panels**, and use the **Team up** switch under the list.
-- For one panel, open its page, go to the **Teams** tab and set **Together, they** on the **Team up** card.
+- For one panel, open its page, go to the **Teams** tab, open **Team up** and set **Together, they**.
 
-The **Team up** card then lists the other panels by name, each with the game it's showing. Give your panels names under **Device** to tell them apart.
+**Team up** then lists the other panels by name, each with the game it's showing. Give your panels names under **Name and address** on the Device tab to tell them apart.
 
 | Choice | What the panels do |
 | --- | --- |
@@ -33,11 +33,11 @@ The **Team up** card then lists the other panels by name, each with the game it'
 - **More panels than games?** The panels left over show final scores, each a different one, and one of them takes the next game that starts.
 - **In Favorite teams**, two panels following the same teams take different games when more than one of those teams is playing. When there's only one game to show, both show it: a panel never gives up its last game.
 
-A panel with **Games on screen** set to two or four counts with one game, the one its board follows. The others on it can be on another panel too, so mix that with **Team up** when you want one screen for an overview.
+A panel with **Games at once** set to two or four counts with one game, the one its board follows. The others on it can be on another panel too, so mix that with **Team up** when you want one screen for an overview.
 
 A panel with [F1](/using/f1/), [Golf](/using/golf/) or [UFC](/using/ufc/) up still counts with the game its board was on, so the others leave that game to it. With a team picked, or in **Live games**, the sport and the game take turns, and the game is back after **Switch every** (at least 30 seconds). A panel in **Favorite teams** that follows a driver, golfer or fighter and no team keeps them up until they're done, so the game behind them can be on no panel until then. Pick a team there, or set it to **Live games**, to have them take turns.
 
-A panel that turned to another page, like Weather, or whose screen is off, isn't showing a game, so another panel may take it.
+A panel that turned to another page, like Weather, that you're [keeping score](/using/keep-score/) on, or whose screen is off, isn't showing a game, so another panel may take it.
 
 ## Celebrations
 

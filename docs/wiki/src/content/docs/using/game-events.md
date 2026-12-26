@@ -26,7 +26,7 @@ Two blueprints do the most-asked things. Import one in Home Assistant under **Se
 - **Flash the lights in team colors on a score**: `https://docs.gameday-scoreboard.com/blueprints/gameday-score-lights.yaml`. Pick your lights, your team's scores or both, which plays count and how many flashes. The lights flash in the scoring team's color and then go back the way they were.
 - **Goal horn on a speaker**: `https://docs.gameday-scoreboard.com/blueprints/gameday-goal-horn.yaml`. Pick a speaker and a sound, and a second sound for a win if you like.
 
-Then press **Send a test event** in the device page's **Game events** card. It sends a made-up score for your team, so you can watch the lights flash or set the speaker's volume without waiting for a game.
+Then press **Send a test event** under **Home Assistant and webhooks** on the device page's Device tab. It sends a made-up score for your team, so you can watch the lights flash or set the speaker's volume without waiting for a game.
 
 :::tip
 A team whose color is very dark, like navy, looks dim on most bulbs. The blueprint turns the lights to full brightness, but a light strip shows dark colors better than a bulb does.
@@ -143,7 +143,7 @@ data:
 
 ## The heads-up before the start
 
-**Heads-up before the start** in the device page's **Game events** card sets how long before the start `esphome.gameday_pregame` goes out: off, or 5 minutes to 2 hours. It's 15 minutes until you change it. Use it to turn the panel, the TV or the room lights on:
+**Heads-up before the start**, under **Home Assistant and webhooks** on the device page's Device tab, sets how long before the start `esphome.gameday_pregame` goes out: off, or 5 minutes to 2 hours. It's 15 minutes until you change it. Use it to turn the panel, the TV or the room lights on:
 
 ```yaml
 - alias: "Game day lights before kickoff"
@@ -160,7 +160,7 @@ data:
 
 ## A webhook, without Home Assistant
 
-No Home Assistant? The panel can post the same events to an address on your network, for Node-RED, a script or anything else that takes a web request. Put the address in **Also post them to a web address** on the device page and press **Save**.
+No Home Assistant? The panel can post the same events to an address on your network, for Node-RED, a script or anything else that takes a web request. On the device page's Device tab, open **Home Assistant and webhooks**, put the address in **Also post them to a web address** and press **Save**.
 
 Each event is a `POST` with a small JSON body, the same fields as above with `event` and `panel` first:
 
@@ -171,8 +171,8 @@ Each event is a `POST` with a small JSON body, the same fields as above with `ev
 - The address starts with `http://`. The panel doesn't post over `https://`: it is meant for something on your home network, and a second secure connection beside ESPN's would cost the panel memory it needs for the board.
 - The address is plain letters, numbers and symbols, with no spaces. The device page says so when it has an accented letter or a curly quote; copy it from the browser's address bar, which writes those out in a form the panel takes.
 - Each event gets one try, with about 8 seconds to connect and answer. A listener that is down misses the event; the panel never holds up the board waiting for it, and never retries. Events wait while the panel's Wi-Fi is down, up to the last six. Posting leaves no memory behind, so a webhook can stay on through weeks of game days without a restart.
-- The card says how the last post went: delivered, an error code from your listener, or no answer. Only the status code of the answer matters; the panel ignores the rest.
-- Home Assistant has webhooks of its own: an automation with a **Webhook** trigger gives you an address like `http://homeassistant.local:8123/api/webhook/<id>` that works here too. A name ending in `.local` is looked up on your network the way your phone does it; if the card says the last post got no answer, use the IP address instead.
+- The page says how the last post went: delivered, an error code from your listener, or no answer. Only the status code of the answer matters; the panel ignores the rest.
+- Home Assistant has webhooks of its own: an automation with a **Webhook** trigger gives you an address like `http://homeassistant.local:8123/api/webhook/<id>` that works here too. A name ending in `.local` is looked up on your network the way your phone does it; if the page says the last post got no answer, use the IP address instead.
 
 ## Entities for the game
 

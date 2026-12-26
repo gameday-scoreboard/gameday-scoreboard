@@ -1,0 +1,71 @@
+name: Compile cache
+description: >
+  Hands esphome/build-action the compiled files an earlier build of dev left,
+  so a build compiles only what changed since. Only for a pull request into
+  dev and a push to dev; every other build compiles from nothing.
+inputs:
+  variant:
+    description: The board whose files to use
+    required: true
+  save:
+    description: "'true' lets a push to dev keep its files for later builds"
+    default: "false"
+# ESPHome runs every compile through ccache already, and build-action passes
+# CCACHE_DIR on to it. This keeps that folder between runs. ccache reuses a
+# file only when the compiler, the flags and everything the file includes are
+# the same as when it was compiled.
+#
+# Never for what goes on panels: main, beta, release tags and promotion pull
+# requests get no CCACHE_DIR.
+#
+# dev saves its files once a day (UTC), and again when an ESP-IDF option or a
+# pinned outside component changes: nearly every file includes the options, so
+# older files no longer match. Not on every push: a copy is about 90 MB a
+# board, dev has taken 76 merges in a day, and the repository has 10 GB for
+# every cache. Each copy starts from an empty folder, so files nothing uses
+# any more don't pile up.
+runs:
+  using: composite
+  steps:
+    - name: Whether this build may use it
+      id: use
+      shell: bash
+      env:
+        BASE_REF: ${{ github.base_ref }}
+        VARIANT: ${{ inputs.variant }}
+      run: |
+        set -euo pipefail
+        if [ "$GITHUB_EVENT_NAME $BASE_REF" = "pull_request dev" ] || [ "$GITHUB_EVENT_NAME $GITHUB_REF" = "push refs/heads/dev" ]; then
+          echo "yes=true" >> "$GITHUB_OUTPUT"
+          # The lines that set an option or pin a component. One this misses
+          # costs time, never a wrong file: ccache checks each file itself.
+          options=$(git ls-files -z firmware components | grep -zE '\.(yaml|py)$' |
+            xargs -0 grep -hE 'CONFIG_[A-Z0-9_]+:|sdkconfig_option\(|^ *(- source|[a-z0-9_]*ref): ' | sha256sum | cut -c1-12)
+          echo "key=compiled-$ESPHOME_VERSION-$VARIANT-$options" >> "$GITHUB_OUTPUT"
+          echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+          echo "CCACHE_DIR=$HOME/.cache/gameday-ccache" >> "$GITHUB_ENV"
+        else
+          echo "Compiling from nothing."
+        fi
+    - name: Keep this build's compiled files
+      if: steps.use.outputs.yes == 'true' && inputs.save == 'true' && github.event_name == 'push'
+      uses: actions/cache@v6
+      with:
+        path: ~/.cache/gameday-ccache
+        key: ${{ steps.use.outputs.key }}-${{ steps.use.outputs.day }}
+    # The day's own copy, or the newest one before it with the same options.
+    - name: Compiled files from dev
+      if: steps.use.outputs.yes == 'true' && !(inputs.save == 'true' && github.event_name == 'push')
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.cache/gameday-ccache
+        key: ${{ steps.use.outputs.key }}-${{ steps.use.outputs.day }}
+        restore-keys: ${{ steps.use.outputs.key }}-
+    # ccache tells compilers and specs files apart by date unless told to read
+    # them, and each build writes its specs file anew, so nothing would match.
+    - name: ccache's settings
+      if: steps.use.outputs.yes == 'true'
+      shell: bash
+      run: |
+        mkdir -p "$CCACHE_DIR"
+        echo "compiler_check = content" > "$CCACHE_DIR/ccache.conf"

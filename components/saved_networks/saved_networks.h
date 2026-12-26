@@ -22,7 +22,8 @@
 // slot, which "Reset Wi-Fi" wrote in older firmware, empties the list too.
 // Forgetting a network rewrites the slot to the new front one, so nothing
 // forgotten comes back from it and firmware rolled back to one network still
-// has one. Forgetting the last one leaves the slot alone (wifi_list::forget()).
+// has one. Forgetting the last one leaves it in the slot, so the panel stays on
+// it and saves it again at the next start (wifi_list::forget()).
 //
 // "Reset Wi-Fi" keeps the list and the slot. It saves a flag instead, and the
 // next boot reads and clears it and starts in setup mode with a blank network
@@ -349,7 +350,7 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   enum class Slot : uint8_t {
     WRITTEN,   // it holds a network, or did: every panel that has been on one
     NEVER,     // never written, and nothing saved
-    ON_JOIN,   // the same, and the hotspot page's network goes in once it joins
+    ON_JOIN,   // the same, and the hotspot page's network goes in at the first join
   };
   Slot slot_{Slot::WRITTEN};
   // Under mutex_: the HTTP task starts a try and reads it, the event task

@@ -205,6 +205,7 @@ struct WakeInputs {
   bool power_on{true};
   bool away{false};    // any page picked, Weather too, or a mode that isn't about the owner's teams
   bool others{false};  // Live games on somebody else's game, where kick can miss the owner's
+  bool keep{false};    // people keep score of a game of their own on the lit panel
   SportsOn sport;      // the races, golf rounds and bouts
 };
 
@@ -232,6 +233,7 @@ struct WakeFacts {
   bool scan_board{false};   // the last Live games scan had the owner's game on the board on
   bool scan_other{false};   // and another game of the owner's
   int64_t kick{0};          // the soonest start of a game of the owner's still ahead
+  bool keep{false};         // Keep score is up on a lit panel (keep_score.h)
 };
 
 // The picked Weather page reads the owner's games for its bottom row.
@@ -291,15 +293,17 @@ inline WakeInputs wake_inputs(const WakeFacts &f) {
   in.power_on = f.power_on;
   in.away = picked_away(f.showing, f.favorites || f.live);
   in.others = games.others;
+  in.keep = f.keep;
   in.sport = f.sport;
   return in;
 }
 
 // The night schedule's state now. A game of the owner's is only asked about
-// inside the hours, where it matters.
+// inside the hours, where it matters. A game people keep score of on the
+// panel holds the night off as the owner's does.
 inline Night night_now(const NightPrefs &n, const WakeFacts &f, bool skipped) {
   const bool owner_live = n.on && f.clock_valid && night_window(n.start, n.end, f.minute) &&
-                          owner_live_night(owner_games(f));
+                          (f.keep || owner_live_night(owner_games(f)));
   return night_state(n, f.clock_valid, f.minute, owner_live, skipped);
 }
 
@@ -312,6 +316,14 @@ inline void wake_unlit(WakeState &s) {
     return;
   s.lit = false;
   s.ended_at = 0;
+}
+
+// A game of the owner's is live: its final is what After the game waits for.
+inline void wake_saw_live(WakeState &s) {
+  s.lit = false;
+  s.was_live = true;
+  s.ended_at = 0;
+  s.held = false;
 }
 
 // Before wake_step: a session or bout that is due as the one before it ends
@@ -349,6 +361,14 @@ inline WakeStep wake_step(const WakePrefs &p, WakeState &s, const WakeInputs &in
     return WakeStep::NONE;
   }
   s.sport_woke &= (uint8_t) (in.sport.due | ~in.sport.read);
+  // After the game waits until they are done keeping score, and knows then
+  // that a game of the owner's was on meanwhile. A race, round or bout that
+  // came due is looked at then too, in case the panel goes back off.
+  if (in.keep) {
+    if (in.owner_live)
+      wake_saw_live(s);
+    return WakeStep::NONE;
+  }
   if (p.on && (in.sport.due & ~s.sport_woke) != 0) {
     // On a lit panel there is nothing to turn on, and the rest of the tick
     // still has the owner's games to look at.
@@ -366,10 +386,7 @@ inline WakeStep wake_step(const WakePrefs &p, WakeState &s, const WakeInputs &in
     if (!s.lit)
       s.ended_at = 0;
   } else if (in.owner_live) {
-    s.lit = false;
-    s.was_live = true;
-    s.ended_at = 0;
-    s.held = false;
+    wake_saw_live(s);
     // A panel After the game put to sleep comes back for a game that went
     // live with no start time to wake for (a TBD start, a restart mid-game).
     if (p.on && s.asleep) {
