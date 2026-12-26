@@ -6,8 +6,8 @@
 // says in the advert whether the panel has a saved network and why it can't
 // get back on it, sends the lost Wi-Fi fix's step (in the advert and on a
 // characteristic of its own), tells the app the saved networks' names after
-// the button press, and hangs up on
-// phones and counts open links so Bluetooth can be turned off without a stall.
+// the button press, and stops advertising, hangs up on phones and counts open
+// links so Bluetooth can be turned off without a stall or a crash.
 // Every change from upstream sits between "GAMEDAY: begin" and "GAMEDAY: end".
 
 #include "improv_ble_component.h"
@@ -23,6 +23,7 @@
 #endif
 // GAMEDAY: begin
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
+#include "esphome/components/saved_networks/app_handover.h"
 #include "esphome/components/saved_networks/saved_networks.h"
 #include "esphome/components/saved_networks/setup_network.h"
 #endif
@@ -636,6 +637,22 @@ void ImprovBLEComponent::process_incoming_data_() {
 void ImprovBLEComponent::on_wifi_connect_timeout_() {
   // GAMEDAY: begin
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
+  // Before anything below, which is for a panel still off Wi-Fi.
+  std::array<char, wifi::SSID_BUFFER_SIZE> now{};
+  wifi::global_wifi_component->wifi_ssid_to(now);
+  if (wifi_list::on_another_network(this->joined_since_handover_, wifi::global_wifi_component->is_connected(),
+                                    now.data(), this->connecting_sta_.get_ssid().c_str())) {
+    ESP_LOGI(TAG, "On another network since the app sent one; staying on it");
+    this->connecting_sta_ = {};
+    this->restore_sta_ = {};
+    // Bluetooth is off by now (gd_ble_off), unless a phone held its link.
+    // Left in PROVISIONING, saved_networks goes on waiting for this setup.
+    if (this->state_ == improv::STATE_PROVISIONING) {
+      this->set_state_(improv::STATE_PROVISIONED);
+      this->stop();
+    }
+    return;
+  }
   // The failed joins were the app's network. Back to the saved ones, with
   // nothing known about them yet, and the app's last try kept out a moment.
   this->lost_quiet_until_ = std::max<uint32_t>(millis() + wifi_list::HANDOVER_QUIET_MS, 1);
@@ -705,8 +722,12 @@ void ImprovBLEComponent::on_wifi_connect_timeout_() {
     // (WiFiComponent::loop(), has_sta()). On Wi-Fi that takes over 30 seconds
     // to let the panel in, the radio then got on unnoticed: nothing was saved
     // and the panel stayed in setup, on every try.
+    // Not over a network typed on the hotspot page during this try, which is
+    // in memory and nowhere else until it joins: restore_networks_() is true
+    // for that one. In step with give_up() in the host stub, as above.
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
-    wifi::global_wifi_component->set_sta(saved_networks::setup_network());
+    if (!this->restore_networks_ || !this->restore_networks_())
+      wifi::global_wifi_component->set_sta(saved_networks::setup_network());
 #else
     wifi::global_wifi_component->clear_sta();
 #endif
@@ -751,6 +772,10 @@ void ImprovBLEComponent::check_wifi_connection_() {
     this->connecting_sta_ = {};
     this->restore_sta_ = {};  // GAMEDAY
     this->cancel_timeout("wifi-connect-timeout");
+    // GAMEDAY: begin
+    if (this->on_saved_ != nullptr)
+      this->on_saved_();
+    // GAMEDAY: end
 
     // Build the URL list directly into a stack buffer with no heap allocation
     std::array<uint8_t, improv::RPC_RESPONSE_MAX_SIZE> buf;
@@ -824,6 +849,25 @@ uint16_t ImprovBLEComponent::open_links() {
   return BTM_GetNumAclLinks();
 }
 
+bool ImprovBLEComponent::pause_advertising() {
+  this->advertising_paused_ = true;
+  const bool was_on = this->advertising_requested_;
+  // Improv's request is the only one: ESPHome's BLE server asks for itself
+  // only when the YAML gives it services or manufacturer data. With none
+  // left, a dropped link or a new state in the advert doesn't start it again.
+  this->release_advertising_();
+  return was_on;
+}
+
+void ImprovBLEComponent::resume_advertising() {
+  if (!this->advertising_paused_)
+    return;
+  this->advertising_paused_ = false;
+  // Stopped, start() asks for it once the service runs again.
+  if (this->state_ != improv::STATE_STOPPED)
+    this->request_advertising_();
+}
+
 void ImprovBLEComponent::hang_up() {
   auto *server = esp32_ble_server::global_ble_server;
   if (server == nullptr)
@@ -890,7 +934,8 @@ void ImprovBLEComponent::update_advertising_type_() {
 }
 
 void ImprovBLEComponent::request_advertising_() {
-  if (this->advertising_requested_)
+  // GAMEDAY: not while pause_advertising() holds it off
+  if (this->advertising_requested_ || this->advertising_paused_)
     return;
   this->advertising_requested_ = true;
   esp32_ble::global_ble->advertising_start();

@@ -118,9 +118,24 @@ static void test_background_chunk(const char *name) {
   CHECK(decode(png(name, 8, 3, {10, 20, 30, 40, 50, 60}, {1}, {0, 1})) == solid);
 }
 
+// A background color ahead of the header chunk, before the decoder knows the
+// bit depth: refused, where it used to divide by zero.
+static void test_background_before_header() {
+  const Bytes signature = {137, 'P', 'N', 'G', 13, 10, 26, 10};
+  Bytes file = signature;
+  add_chunk(file, "BKGD", {0, 1, 0, 2, 0, 3});
+  const Bytes rest = png("bKGD", 8, 2, {}, {0, 1, 0, 2, 0, 3}, {10, 20, 30, 40, 50, 60});
+  file.insert(file.end(), rest.begin() + signature.size(), rest.end());
+  pngle_t *p = pngle_new();
+  CHECK(pngle_feed(p, file.data(), file.size()) < 0);
+  CHECK(std::string(pngle_error(p)) == "No IHDR chunk is found");
+  pngle_destroy(p);
+}
+
 int main() {
   test_background_chunk("bKGD");
   test_background_chunk("BKGD");
+  test_background_before_header();
   printf("%d checks, %d failed\n", checks, failures);
   return failures ? 1 : 0;
 }

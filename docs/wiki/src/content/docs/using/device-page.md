@@ -53,6 +53,8 @@ The list has a card for every Game Day panel on your network, this one first wit
 
 The **Team up** switch under the list has them all [split the live games and celebrate together](/using/team-up/), or each work alone again.
 
+A neighbor's panel on the same Wi-Fi shows up here too. Switch it off when Home asks to team up, and the list says **Not yours** on its card: the **Team up** switch, **Turn all off** and the count leave it alone. **It's mine** on the card brings it back in. Each browser remembers this for each panel's page, and a card you tap takes it along to that panel's page.
+
 Tap a card to open that panel's page, on the tab you were on. **Turn all off** at the top turns every panel off at once, and **Turn all on** turns them back on.
 
 A panel that stops answering stays at the end of the list, with **Not answering** and when it was last seen, so you can tell an unplugged one from a missing one. **Remove** takes it off the list; it comes back by itself if it answers again.
@@ -274,12 +276,12 @@ A picture of the game in the row under the clock, on a 128-wide board. A single 
 
 #### Team records
 
-Each team's record sits under its logo on a 128-wide board before and after every game (a single 64x64 panel has no room for them). During a game it shares the row with the clock, so a long record like hockey's "16-11-3" can run into "12:30 3rd". **During games** picks what happens then:
+Each team's record sits under its logo on a 128-wide board before and after every game (a single 64x64 panel has no room for them). During a game it shares the row with the clock, so a long record like hockey's "16-11-3" sits right against "12:30 3rd". **During games** picks what happens then:
 
 | Choice | During the game |
 | --- | --- |
 | **At breaks** (the default) | Off while the clock runs, back when it stops between periods: the end of a quarter or period, halftime, a hockey intermission, between half innings in baseball and between sets in volleyball. |
-| **Always** | Up the whole game, beside the clock. |
+| **Always** | Up the whole game, beside the clock. A college hockey record of eight characters, like "10-10-10", still steps aside while the clock runs, since the two would overlap. |
 | **Never** | Off from the start until the final. |
 
 Football's timeout pips and soccer's red card marks stay under the logos either way.
@@ -343,7 +345,7 @@ Every card is on to start except News headlines, the Game Day card and Weather (
 
 ### At night
 
-**Night schedule** is off to start. **Overnight, the panel should** has three choices: **Stay on**, **Dim** or **Go dark**. With Dim or Go dark, set **Starts at** and **Ends at**, and for Dim the **Night brightness**. A live game of your team or a favorite brings the panel to normal brightness. The remote, a team pick or **Panel on** turns the schedule off for the rest of the night. See [Night schedule](/using/brightness-and-clock/#night-schedule).
+**Night schedule** is off to start. **Overnight, the panel should** has three choices: **Stay on**, **Dim** or **Go dark**. With Dim or Go dark, set **Starts at** and **Ends at**, and for Dim the **Night brightness**. On Dim, a live game of your team or a favorite brings the panel to normal brightness. On Go dark, the panel stays dark during a live game too. The remote, a team pick or **Panel on** turns the schedule off for the rest of the night. See [Night schedule](/using/brightness-and-clock/#night-schedule).
 
 ### The other screens
 
@@ -394,7 +396,7 @@ The Game Day app gets the Clock's **Look** and **Show date** too. Until then, se
 
 What the panel can reach right now, one line each: **Wi-Fi**, **Internet**, **Scores from ESPN** and, once you've set a town, **Weather**. Each says **OK** or **Problem** and a few words on what to do, so you can tell a router problem from ESPN being down. The panel tells those two apart by the weather: when neither ESPN nor the weather service answers, it's the internet. It reads the weather every half hour, but not while your team plays, so until the next read **Internet** may say **Can't tell yet**, and Home **No scores right now**. With no town set, or the weather turned off, it stays that way. **Not read yet** means the panel has just started and nothing has come back so far. When the page can't reach the panel at all, there's one line, **The panel**, instead.
 
-When the panel couldn't verify the server its scores, logos or forecast come from, a notice on the page says which. They still show. See [The device page says it couldn't verify a server](/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server).
+When the panel couldn't verify the server its scores, logos or forecast come from, a notice on the page says which. They still show. The page also says when the panel has no time because it couldn't verify the server it would take it from, and then no scores show until its clock is set. See [The device page says it couldn't verify a server](/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server).
 
 While a new release waits, **Diagnostics** also shows **Update ready on the ticker**: when the ticker last started saying so. See [Update ready on the ticker](/using/updates/#update-ready-on-the-ticker).
 

@@ -22,7 +22,8 @@
 // slot, which "Reset Wi-Fi" wrote in older firmware, empties the list too.
 // Forgetting a network rewrites the slot to the new front one, so nothing
 // forgotten comes back from it and firmware rolled back to one network still
-// has one. Forgetting the last one leaves the slot alone (wifi_list::forget()).
+// has one. Forgetting the last one leaves it in the slot, so the panel stays on
+// it and saves it again at the next start (wifi_list::forget()).
 //
 // "Reset Wi-Fi" keeps the list and the slot. It saves a flag instead, and the
 // next boot reads and clears it and starts in setup mode with a blank network
@@ -38,8 +39,9 @@
 // takes the slot's network as its list, as before.
 //
 // A setup from the app narrows the live list to the new network the way
-// ESPHome always did; a failed one hands the whole list back (reapply(),
-// from improv_ble). Forgetting a network takes it out of flash and out of
+// ESPHome always did, and so does the hotspot page's Save. A failed one hands
+// the whole list back (reapply()), and so does one that joins, with its
+// network now first. Forgetting a network takes it out of flash and out of
 // the live list at once. Forgetting the one the panel is on, with another
 // saved network left, also takes it off that one a second later (time for
 // the HTTP reply to go out), and ESPHome scans and joins the rest the way it
@@ -300,6 +302,7 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
  protected:
   bool apply_();  // hands the list to the Wi-Fi component (false: nothing saved); main loop only
   bool app_gave_up_();  // improv_ble's hand-back after a failed setup; main loop only
+  void app_joined_();  // a setup from the app joined, and its save narrowed the live list; main loop only
   void save_();   // main loop only
   // note_connected() once it knows the network the driver joined.
   void note_joined_(const std::string &ssid, const std::string &password);
@@ -338,12 +341,16 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // The hotspot page saved a network while a setup from the app ran, and
   // nothing has joined since (app_gave_up_()). Main loop only.
   bool hotspot_during_app_{false};
+  // A save from the hotspot page or the app left the live list with only the
+  // network it saved. The next join hands the whole list back, or
+  // hotspot_timeout_() does. Main loop only.
+  bool narrowed_{false};
   // ESPHome's slot on a panel that has never been set up: nothing was ever
   // written to it. Main loop only.
   enum class Slot : uint8_t {
     WRITTEN,   // it holds a network, or did: every panel that has been on one
     NEVER,     // never written, and nothing saved
-    ON_JOIN,   // the same, and the hotspot page's network goes in once it joins
+    ON_JOIN,   // the same, and the hotspot page's network goes in at the first join
   };
   Slot slot_{Slot::WRITTEN};
   // Under mutex_: the HTTP task starts a try and reads it, the event task

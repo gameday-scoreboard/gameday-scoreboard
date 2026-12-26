@@ -65,7 +65,7 @@ share their source under the same license.
   is set in `firmware/pages/effects.yaml`.
 - **The PNG decoder is pngle.** `components/gameday/pngle` is a copy of
   [pngle](https://github.com/kikuchan/pngle) 1.1.0, Copyright (c) 2019
-  kikuchan, under the MIT license, with one fix (its `README.md` says
+  kikuchan, under the MIT license, with two fixes (its `README.md` says
   which). It includes miniz by Rich Geldreich, which is in the public domain.
 - **The firmware as built is GPLv3.** It is built on ESPHome, whose C++
   runtime is GPLv3, so a compiled Game Day Scoreboard firmware is a GPLv3

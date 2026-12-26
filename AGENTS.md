@@ -284,7 +284,8 @@ over is its own PR, never a side effect of another change.
   promotion PRs, and CI enforces that.
 - Name the branch after the change (`espn-gzip`, `power-cut-boot`). The
   name stays in the merge commit, so CI's Branch rules job refuses a head
-  branch with a tracker's ticket in it, like `card-123-...`.
+  branch with a tracker's ticket in it, like `card-123-...`, or one a tool
+  named, like `claude/...`.
 - Before opening a PR, commit, write its description to a file outside the
   checkout, run `git fetch --tags origin dev` and then
   `python3 scripts/pr_check.py --body-file <file>`. It checks the merge with

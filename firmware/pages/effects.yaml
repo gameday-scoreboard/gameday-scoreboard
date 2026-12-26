@@ -257,13 +257,13 @@ esphome:
                 id(gd_fx_restoring) = false;
               if (pin != id(gd_fx_pinned) && !id(gd_fx_installing)) {
                 id(gd_fx_pinned) = pin;
-                id(gd_fx_pin_sync).execute();
+                id(gameday_ctl).sync_pick();
               }
             });
             id(gd_fx_list_select).add_on_state_callback([](size_t index) {
               if ((int) index != id(gd_fx_list_at) && !id(gd_fx_installing)) {
                 id(gd_fx_list_at) = (int) index;
-                id(gd_fx_pin_sync).execute();
+                id(gameday_ctl).sync_pick();
               }
             });
             if (id(gd_fx_pinned)) {
@@ -274,25 +274,18 @@ esphome:
               if (why == ESP_RST_PANIC || why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT || why == ESP_RST_WDT) {
                 ESP_LOGW("effects", "Not back on Effects: the panel restarted from a crash or a freeze");
                 id(gd_fx_pinned) = false;
-                id(gd_fx_pin_sync).execute();
+                id(gameday_ctl).sync_pick();
               } else if (!id(gameday_ctl).display_on()) {
                 // Asleep after a game (the boot step at 300): Power off ends
                 // an effect, so the panel wakes on the Scoreboard.
                 id(gd_fx_pinned) = false;
-                id(gd_fx_pin_sync).execute();
+                id(gameday_ctl).sync_pick();
               } else {
                 id(gd_fx_restoring) = true;
               }
             }
 
 script:
-  # Into flash at once, as gd_sb_pin_sync does for the Smart board.
-  - id: gd_fx_pin_sync
-    mode: restart
-    then:
-      - delay: 1100ms
-      - lambda: 'id(gameday_ctl).sync_soon();'
-
   # Effects back after a restart, once the boot screen is done with the
   # panel on Wi-Fi (boot_hide in pages/boot.yaml). Until then the boot screen
   # has the setup QR code and the Wi-Fi messages, which an effect would
@@ -307,7 +300,7 @@ script:
           if (id(gameday_ctl).screen_dark()) {
             id(gd_fx_restoring) = false;
             id(gd_fx_pinned) = false;
-            id(gd_fx_pin_sync).execute();
+            id(gameday_ctl).sync_pick();
             return;
           }
           const int at = id(gd_fx_list_at);

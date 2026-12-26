@@ -37,7 +37,7 @@ No. Every time on the panel is 12-hour, like **7:05 PM**: the clock, kickoff tim
 
 ## Can it turn off at night?
 
-Yes. Open **Night schedule** on the device page's Display tab, pick **Dim** or **Go dark**, and set the hours. It can dim the panel to a night brightness or turn the screen off, and a live game for your team or a favorite keeps it bright until the game ends. See [Night schedule](/using/brightness-and-clock/#night-schedule).
+Yes. Open **Night schedule** on the device page's Display tab, pick **Dim** or **Go dark**, and set the hours. **Dim** takes the panel down to a night brightness, and a live game for your team or a favorite keeps it bright until the game ends. **Go dark** turns the screen off, and it stays dark during a game too. See [Night schedule](/using/brightness-and-clock/#night-schedule).
 
 ## Can I use it outside?
 
