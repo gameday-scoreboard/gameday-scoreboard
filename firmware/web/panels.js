@@ -39,7 +39,7 @@ const makePanelFinder = (changed) => {
 
   const rows = new Map();   // name -> {name, ip, nick, me, seen, misses, busy, self, holds}
   const maybe = new Set();  // addresses to try once, whose panel isn't known yet
-  const removed = new Set();  // names taken off the list, until they answer
+  const removed = new Map();  // name -> when it was taken off the list, until it answers
   let self = "";            // this panel's name, once it has answered
   let watching = false;
   let looking = true;
@@ -48,21 +48,41 @@ const makePanelFinder = (changed) => {
   let stopped = false;
   let scanning = null;      // {done, total, found, stop}
 
-  const load = () => {
-    let kept = [];
-    try { kept = JSON.parse(localStorage.getItem(KEY)) || []; } catch (_) {}
-    for (const k of Array.isArray(kept) ? kept : []) {
+  // What this browser has kept, by this tab or another one.
+  const stored = (key) => {
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem(key)); } catch (_) {}
+    return Array.isArray(list) ? list : [];
+  };
+  // Takes in what is kept: panels this tab doesn't have, and the ones another
+  // tab took off the list. The later word counts, so one that answered since it
+  // was taken off is back. Returns the panels to keep, by name.
+  const merge = () => {
+    for (const [name, at] of stored(REMOVED).filter(Array.isArray))
+      if (okName(name) && at > (removed.get(name) || 0)) removed.set(name, Math.min(at, Date.now()));
+    const all = new Map();
+    for (const k of stored(KEY)) {
       if (!k || !okName(k.name) || !okIp(k.ip) || !(Date.now() - k.seen < KEEP_MS)) continue;
-      rows.set(k.name, { name: k.name, ip: k.ip, nick: String(k.nick || ""), me: null, seen: k.seen, misses: 0 });
+      all.set(k.name, { name: k.name, ip: k.ip, nick: String(k.nick || ""), seen: Math.min(k.seen, Date.now()) });
     }
-    try { for (const n of JSON.parse(localStorage.getItem(REMOVED)) || []) if (okName(n)) removed.add(n); } catch (_) {}
+    for (const r of rows.values())
+      if (r.seen && !(r.seen < (all.get(r.name) || r).seen)) all.set(r.name, { name: r.name, ip: r.ip, nick: r.nick, seen: r.seen });
+    const byIp = new Map();  // an address has one panel, the last that answered there
+    for (const k of all.values()) if (k.ip && !(k.seen < (byIp.get(k.ip) || k).seen)) byIp.set(k.ip, k);
+    for (const k of [...all.values()]) {
+      if (k.seen > (removed.get(k.name) || 0)) removed.delete(k.name);
+      else all.delete(k.name);
+      if (k.ip && byIp.get(k.ip) !== k) all.delete(k.name);
+    }
+    for (const name of removed.keys()) rows.delete(name);
+    for (const k of all.values()) if (!rows.has(k.name)) rows.set(k.name, { ...k, me: null, misses: 0 });
+    return all;
   };
   const save = () => {
-    const keep = [...rows.values()].filter((r) => r.seen).sort((a, b) => b.seen - a.seen).slice(0, MAX)
-      .map((r) => ({ name: r.name, ip: r.ip, nick: r.nick, seen: r.seen }));
+    const keep = [...merge().values()].sort((a, b) => b.seen - a.seen).slice(0, MAX);
     try {
       localStorage.setItem(KEY, JSON.stringify(keep));
-      localStorage.setItem(REMOVED, JSON.stringify([...removed].slice(-MAX)));
+      localStorage.setItem(REMOVED, JSON.stringify([...removed].sort((a, b) => a[1] - b[1]).slice(-MAX)));
     } catch (_) {}
   };
 
@@ -172,7 +192,7 @@ const makePanelFinder = (changed) => {
     // request at a time, so asking before they're in would stand in line ahead
     // of them, and of a save made as the page opens.
     start(from, reads) {
-      load();
+      merge();
       for (const ip of from) if (okIp(ip) && maybe.size < MAX) maybe.add(ip);
       const begin = () => { if (!begun) round(true); };  // opening the list may have come first
       timer = setTimeout(begin, READS_MS);
@@ -204,7 +224,7 @@ const makePanelFinder = (changed) => {
     },
     forget(name) {
       rows.delete(name);
-      removed.add(name);
+      removed.set(name, Date.now());
       save();
       changed();
     },

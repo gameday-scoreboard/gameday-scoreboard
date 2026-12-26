@@ -26,7 +26,7 @@ On the device page's Home tab, under **Do something now**:
 
 For a game that isn't in the list, tap **Anything else** and answer **What's the game called?**, like Darts, up to 12 letters. The panel shows the name when the game has no end, and the game is in the list under its own name next time. Next time you can also skip all of this: **Cornhole again**, at the top of the list, starts the last game with the same two sides.
 
-If the panel is off, or the night schedule has it dark, starting a game lights it, and the night schedule waits until you're done. Then a panel that was off goes back off, unless a game of yours is on. Started with the remote, the panel stays on for the rest of the night, as after any press of it.
+If the panel is off, or the night schedule has it dark, starting a game lights it, and the night schedule waits until you're done. Then a panel that was off goes back off, unless a game of yours is on. On a night set to **Go dark** it goes back off either way, and stays off in the morning. Started with the remote, the panel stays on for the rest of the night, as after any press of it.
 
 | Game | Play to | How it scores |
 | --- | --- | --- |

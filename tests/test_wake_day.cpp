@@ -1329,6 +1329,52 @@ static void test_night_borrow() {
   CHECK(night_borrow(dim, Night::DAY).theirs && !night_borrow(dim, Night::DAY).skips);
 }
 
+// A panel turned off by hand, then lit for a kept game, as that one ends while
+// a favorite's game is live: 11 PM on a 10 PM to 7 AM schedule.
+static void test_keep_back_off() {
+  using Do = NightLightDo;
+  const uint32_t t = 5000;
+  const int eleven = 23 * 60, noon = 12 * 60;
+  NightPrefs n;
+  n.on = 1;
+  n.start = 22 * 60;
+  n.end = 7 * 60;
+  n.screen_off = 1;
+  WakeInputs live;
+  live.clock_valid = true;
+  live.owner_live = true;
+
+  // Go dark: off before the night is back, so the morning leaves it off.
+  NightLight l;
+  bool light = false;
+  CHECK(night_borrow(l, Night::DARK).theirs);
+  light = true;  // the kept game
+  if (keep_back_off(n, live, eleven, false))
+    light = false;
+  CHECK(!light);
+  CHECK(night_light_step(l, Night::DARK, light, false, t) == Do::NONE);
+  CHECK(night_light_step(l, Night::DAY, light, true, t) == Do::NONE);
+
+  // Where nothing else darkens it, the live game stays up: by day, on a night
+  // that dims, on one the owner skipped, with the schedule off or no clock.
+  CHECK(!keep_back_off(n, live, noon, false));
+  CHECK(!keep_back_off(n, live, eleven, true));
+  NightPrefs dims = n;
+  dims.screen_off = 0;
+  CHECK(!keep_back_off(dims, live, eleven, false));
+  NightPrefs none = n;
+  none.on = 0;
+  CHECK(!keep_back_off(none, live, eleven, false));
+  WakeInputs lost = live;
+  lost.clock_valid = false;
+  CHECK(!keep_back_off(n, lost, eleven, false));
+
+  // No game of theirs: back off at any hour.
+  WakeInputs quiet;
+  quiet.clock_valid = true;
+  CHECK(keep_back_off(n, quiet, eleven, false) && keep_back_off(n, quiet, noon, false));
+}
+
 // The wake and After the game on a panel the schedule has off.
 // A restart in the night that lost the clock: the light stays as it was until
 // the time is back, but not for good, and never in setup.
@@ -1639,6 +1685,7 @@ static void test_reset_lights_setup() {
 int main() {
   test_night_light();
   test_night_borrow();
+  test_keep_back_off();
   test_wake_light();
   test_night_wait_clock();
   test_night_late_clock();

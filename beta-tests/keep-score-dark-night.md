@@ -1,0 +1,2 @@
+- try: With Night schedule on Go dark and a favorite's game live, turn the panel off in the night hours, start Keep score and tap Stop. The panel goes off again, and is still off in the morning.
+- try: Open the device page in two tabs, unplug another panel and remove it from the list in one of them. It goes from the list in the other tab too, and stays gone.

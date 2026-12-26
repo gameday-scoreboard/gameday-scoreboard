@@ -10473,14 +10473,17 @@ const homeColleges = (state) => {
     if (!/^[A-Za-z0-9-]{1,31}$/.test(name) || !at || Math.abs(at) <= Math.abs(whose.get(name) || 0)) return;
     if (whose.has(name) || whose.size < WHOSE_MAX) whose.set(name, at);
   };
+  // Another tab may have written since this one read, so each write reads first.
+  const readWhose = () => { try { for (const [n, at] of JSON.parse(localStorage.getItem(WHOSE)) || []) heardWhose(n, at); } catch (_) {} };
   const saveWhose = () => { try { localStorage.setItem(WHOSE, JSON.stringify([...whose])); } catch (_) {} };
   const setMine = (name, mine) => {
+    readWhose();
     whose.delete(name);
     while (whose.size >= WHOSE_MAX) whose.delete(whose.keys().next().value);
     whose.set(name, mine ? -Date.now() : Date.now());
     saveWhose();
   };
-  try { for (const [n, at] of JSON.parse(localStorage.getItem(WHOSE)) || []) heardWhose(n, at); } catch (_) {}
+  readWhose();
   for (const word of (askedPans || "").split(",")) {
     const [, not, name, at] = /^(not|own):([A-Za-z0-9-]+):([0-9a-z]{1,9})$/.exec(word) || [];
     if (name) heardWhose(name, (not === "not" ? 1 : -1) * parseInt(at, 36));
@@ -10703,7 +10706,8 @@ const homeColleges = (state) => {
     said: "",         // "on" or "off" once answered here, until another tab opens
     turned: [],       // the ones it turned on, for Undo
     missed: [],       // the ones that didn't answer Team them up, or Undo
-    undo: false,      // Undo was pressed, and missed are the ones still on the team
+    undo: false,      // Undo was pressed, and missed are the ones it didn't reach
+    unsure: [],       // of those, the ones that never answered at all
     at: 0,            // when they were
     picking: false,   // a switch on the card was tapped, so it stays with every panel off
     busy: false,
@@ -10802,7 +10806,7 @@ const homeColleges = (state) => {
     if (offer.said === "on") {
       const missed = offer.missed, who = missed.map((p) => p.label).join(", ");
       const are = missed.length > 1 ? " are" : " is", they = missed.length > 1 ? "They" : "It";
-      $("#toTitle").textContent = !missed.length ? "Your panels are a team now" : who + are + (offer.undo ? " still on the team" : " not on the team yet");
+      $("#toTitle").textContent = !missed.length ? "Your panels are a team now" : who + (!offer.undo ? are + " not on the team yet" : missed.some((p) => offer.unsure.includes(p.name)) ? " may still be on the team" : are + " still on the team");
       $("#toText").textContent = missed.length ? they + " didn't answer. " + (offer.undo ? "Undo asks again." : "The others are a team now.")
         : heard ? "Change it any time on the Teams tab."
         : late ? "They haven't heard each other yet. If the others have a Team word, set the same one on the Teams tab. If not, your Wi-Fi may keep devices apart."
@@ -10820,6 +10824,11 @@ const homeColleges = (state) => {
         }));
       }
       acts.append(offerBtn("Undo", "", async () => {
+        // One that didn't answer Team them up may have joined all the same, so it's asked too
+        if (!offer.undo) {
+          offer.unsure = offer.missed.map((p) => p.name);
+          offer.turned = offer.turned.concat(offer.missed);
+        }
         // The card stays until every panel has answered, this one too
         const took = await teamSet(offer.turned, "off");
         offer.turned = offer.turned.filter((p) => !took.includes(p));

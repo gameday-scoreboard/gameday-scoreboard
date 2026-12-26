@@ -310,6 +310,15 @@ inline Night night_now(const NightPrefs &n, const WakeFacts &f, bool skipped) {
   return f.keep && night_holding(night) ? Night::GAME : night;
 }
 
+// Whether a panel somebody had off goes back off when the game kept on it ends
+// (keep_score_screen.cpp). A live game of the owner's keeps it on, but not into
+// a screen-off night: that goes dark over a live game too, and would take a lit
+// panel's light for its own to turn on in the morning. skipped: the owner
+// skipped the rest of the night, not the kept game's own lighting.
+inline bool keep_back_off(const NightPrefs &n, const WakeInputs &in, int minute, bool skipped) {
+  return !in.owner_live || night_state(n, in.clock_valid, minute, true, skipped) == Night::DARK;
+}
+
 enum class WakeStep : uint8_t { NONE, WAKE, SLEEP };
 
 // The owner took the panel back from the wake (turned it off, picked a page,

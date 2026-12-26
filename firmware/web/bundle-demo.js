@@ -24,7 +24,7 @@ const okName = (n) => typeof n === "string" && /^[A-Za-z0-9-]{1,31}$/.test(n);
 
 const rows = new Map();   // name -> {name, ip, nick, me, seen, misses, busy, self, holds}
 const maybe = new Set();  // addresses to try once, whose panel isn't known yet
-const removed = new Set();  // names taken off the list, until they answer
+const removed = new Map();  // name -> when it was taken off the list, until it answers
 let self = "";            // this panel's name, once it has answered
 let watching = false;
 let looking = true;
@@ -33,21 +33,37 @@ let begun = false;        // a round has run, or is running
 let stopped = false;
 let scanning = null;      // {done, total, found, stop}
 
-const load = () => {
-let kept = [];
-try { kept = JSON.parse(localStorage.getItem(KEY)) || []; } catch (_) {}
-for (const k of Array.isArray(kept) ? kept : []) {
+const stored = (key) => {
+let list = [];
+try { list = JSON.parse(localStorage.getItem(key)); } catch (_) {}
+return Array.isArray(list) ? list : [];
+};
+const merge = () => {
+for (const [name, at] of stored(REMOVED).filter(Array.isArray))
+if (okName(name) && at > (removed.get(name) || 0)) removed.set(name, Math.min(at, Date.now()));
+const all = new Map();
+for (const k of stored(KEY)) {
 if (!k || !okName(k.name) || !okIp(k.ip) || !(Date.now() - k.seen < KEEP_MS)) continue;
-rows.set(k.name, { name: k.name, ip: k.ip, nick: String(k.nick || ""), me: null, seen: k.seen, misses: 0 });
+all.set(k.name, { name: k.name, ip: k.ip, nick: String(k.nick || ""), seen: Math.min(k.seen, Date.now()) });
 }
-try { for (const n of JSON.parse(localStorage.getItem(REMOVED)) || []) if (okName(n)) removed.add(n); } catch (_) {}
+for (const r of rows.values())
+if (r.seen && !(r.seen < (all.get(r.name) || r).seen)) all.set(r.name, { name: r.name, ip: r.ip, nick: r.nick, seen: r.seen });
+const byIp = new Map();  // an address has one panel, the last that answered there
+for (const k of all.values()) if (k.ip && !(k.seen < (byIp.get(k.ip) || k).seen)) byIp.set(k.ip, k);
+for (const k of [...all.values()]) {
+if (k.seen > (removed.get(k.name) || 0)) removed.delete(k.name);
+else all.delete(k.name);
+if (k.ip && byIp.get(k.ip) !== k) all.delete(k.name);
+}
+for (const name of removed.keys()) rows.delete(name);
+for (const k of all.values()) if (!rows.has(k.name)) rows.set(k.name, { ...k, me: null, misses: 0 });
+return all;
 };
 const save = () => {
-const keep = [...rows.values()].filter((r) => r.seen).sort((a, b) => b.seen - a.seen).slice(0, MAX)
-.map((r) => ({ name: r.name, ip: r.ip, nick: r.nick, seen: r.seen }));
+const keep = [...merge().values()].sort((a, b) => b.seen - a.seen).slice(0, MAX);
 try {
 localStorage.setItem(KEY, JSON.stringify(keep));
-localStorage.setItem(REMOVED, JSON.stringify([...removed].slice(-MAX)));
+localStorage.setItem(REMOVED, JSON.stringify([...removed].sort((a, b) => a[1] - b[1]).slice(-MAX)));
 } catch (_) {}
 };
 
@@ -146,7 +162,7 @@ const label = (r) => r.nick || (/^gameday-[0-9a-f]{6}$/.test(r.name) ? "Game Day
 
 return {
 start(from, reads) {
-load();
+merge();
 for (const ip of from) if (okIp(ip) && maybe.size < MAX) maybe.add(ip);
 const begin = () => { if (!begun) round(true); };  // opening the list may have come first
 timer = setTimeout(begin, READS_MS);
@@ -174,7 +190,7 @@ return base(p.ip) + "/#" + tab + (ips.length ? ";p=" + ips.join(",") : "");
 },
 forget(name) {
 rows.delete(name);
-removed.add(name);
+removed.set(name, Date.now());
 save();
 changed();
 },
@@ -9395,14 +9411,16 @@ at = Math.sign(at) * Math.min(Math.abs(at), Date.now());
 if (!/^[A-Za-z0-9-]{1,31}$/.test(name) || !at || Math.abs(at) <= Math.abs(whose.get(name) || 0)) return;
 if (whose.has(name) || whose.size < WHOSE_MAX) whose.set(name, at);
 };
+const readWhose = () => { try { for (const [n, at] of JSON.parse(localStorage.getItem(WHOSE)) || []) heardWhose(n, at); } catch (_) {} };
 const saveWhose = () => { try { localStorage.setItem(WHOSE, JSON.stringify([...whose])); } catch (_) {} };
 const setMine = (name, mine) => {
+readWhose();
 whose.delete(name);
 while (whose.size >= WHOSE_MAX) whose.delete(whose.keys().next().value);
 whose.set(name, mine ? -Date.now() : Date.now());
 saveWhose();
 };
-try { for (const [n, at] of JSON.parse(localStorage.getItem(WHOSE)) || []) heardWhose(n, at); } catch (_) {}
+readWhose();
 for (const word of (askedPans || "").split(",")) {
 const [, not, name, at] = /^(not|own):([A-Za-z0-9-]+):([0-9a-z]{1,9})$/.exec(word) || [];
 if (name) heardWhose(name, (not === "not" ? 1 : -1) * parseInt(at, 36));
@@ -9616,7 +9634,8 @@ const offer = {
 said: "",         // "on" or "off" once answered here, until another tab opens
 turned: [],       // the ones it turned on, for Undo
 missed: [],       // the ones that didn't answer Team them up, or Undo
-undo: false,      // Undo was pressed, and missed are the ones still on the team
+undo: false,      // Undo was pressed, and missed are the ones it didn't reach
+unsure: [],       // of those, the ones that never answered at all
 at: 0,            // when they were
 picking: false,   // a switch on the card was tapped, so it stays with every panel off
 busy: false,
@@ -9707,7 +9726,7 @@ return;
 if (offer.said === "on") {
 const missed = offer.missed, who = missed.map((p) => p.label).join(", ");
 const are = missed.length > 1 ? " are" : " is", they = missed.length > 1 ? "They" : "It";
-$("#toTitle").textContent = !missed.length ? "Your panels are a team now" : who + are + (offer.undo ? " still on the team" : " not on the team yet");
+$("#toTitle").textContent = !missed.length ? "Your panels are a team now" : who + (!offer.undo ? are + " not on the team yet" : missed.some((p) => offer.unsure.includes(p.name)) ? " may still be on the team" : are + " still on the team");
 $("#toText").textContent = missed.length ? they + " didn't answer. " + (offer.undo ? "Undo asks again." : "The others are a team now.")
 : heard ? "Change it any time on the Teams tab."
 : late ? "They haven't heard each other yet. If the others have a Team word, set the same one on the Teams tab. If not, your Wi-Fi may keep devices apart."
@@ -9725,6 +9744,10 @@ await setGD({ celebnow: show.key });
 }));
 }
 acts.append(offerBtn("Undo", "", async () => {
+if (!offer.undo) {
+offer.unsure = offer.missed.map((p) => p.name);
+offer.turned = offer.turned.concat(offer.missed);
+}
 const took = await teamSet(offer.turned, "off");
 offer.turned = offer.turned.filter((p) => !took.includes(p));
 const mineOff = S.teamup === "off" || await setGD({ teamup: "off" });
