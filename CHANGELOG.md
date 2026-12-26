@@ -95,6 +95,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 🕐 In Indianapolis, Louisville and some smaller US places, opening the device page now sets the panel to your timezone. It used to say your zone wasn't in the list and leave the panel on US Central, an hour off for most
 - ⛈️ When it's storming or raining, the weather says so: the temperature and sky now come from the weather station nearest your town instead of a forecast
 - 🔌 With **Favorites take over** on, a panel back from a power cut during your favorite's game is locked on it again right away. Until its next look for a game, it used to celebrate the other team's scores as big as yours
+- 🏆 With **Favorites take over** on, Live games shows your team's final and its win before it moves on, where a game that ended between two looks at ESPN was left just before its final
 - 📆 When ESPN drops a game, as with one put back under a new number, the panel looks up your team again right away. It used to stay on that game until you tapped **Refresh scores**, and could miss your other favorites' games
 - 📡 In **Favorite teams** with no game near, a failed look at your team's next game is tried again within 15 minutes. It could wait six hours, and leave **no update for** on the ticker though ESPN was answering again
 - 📶 If the setup page doesn't open by itself on the panel's **Game Day** hotspot, type `192.168.4.1` in the browser: it opens the Wi-Fi setup page on every panel. On one that was set up before, it used to open the device page

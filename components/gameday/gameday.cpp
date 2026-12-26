@@ -7072,12 +7072,14 @@ void GamedayComponent::apply_job_() {
       this->scan_live_sides_.push_back({g.away_id, g.league});
       this->scan_live_sides_.push_back({g.home_id, g.league});
     }
-    // The board's game ended since its last read, with the owner's TV delay
-    // on: its waiting scores and its final go up before the next game.
+    // The board's game ended since its last read, and it is a favorite's or
+    // the owner's TV delay is on: its waiting scores, its final and its win go
+    // up before the next game.
     if (!part && !j.scan_cached && !j.scan_lost && !this->live_fallback_ &&
-        std::none_of(j.live.begin(), j.live.end(),
-                     [this](const ::espn::LiveGame &g) { return g.event_id == this->game_.event_id; }) &&
-        this->tv_.hold.stay_for_end(this->game_)) {
+        this->tv_.hold.stay_for_end(this->game_, had_fav >= 0 && !this->live_none_,
+                                    std::any_of(j.live.begin(), j.live.end(), [this](const ::espn::LiveGame &g) {
+                                      return g.event_id == this->game_.event_id;
+                                    }))) {
       ESP_LOGI(TAG, "Not live any more: staying on %s %s for its final", this->game_.team_abbr.c_str(),
                this->game_.opp_abbr.c_str());
       this->live_fav_ = had_fav;
