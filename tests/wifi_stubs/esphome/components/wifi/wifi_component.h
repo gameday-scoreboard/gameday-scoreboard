@@ -89,20 +89,25 @@ class WiFiComponent {
   WiFiAP slot;               // the one it saves
   std::string on_air;        // the network the radio is on, blank for none
   WiFiAP radio;              // what the driver was last told to join
+  void start_connecting(const WiFiAP &ap) { this->radio = ap; }
   int disconnects{0};
   int retries{0};
   void retry_connect() { this->retries++; }
   bool no_wait{false};       // the next join starts at once
+  // Between two tries, while it scans: no network is selected, and get_sta()
+  // is blank with the live list as it was.
+  bool rescanning{false};
 
   WiFiAP ap;                 // the setup hotspot
   WiFiAP get_ap() { return this->ap; }
   void set_ap(const WiFiAP &a) { this->ap = a; }
 
   bool has_sta() const { return !this->live.empty(); }
-  WiFiAP get_sta() const { return this->live.empty() ? WiFiAP{} : this->live[0]; }
+  WiFiAP get_sta() const { return this->live.empty() || this->rescanning ? WiFiAP{} : this->live[0]; }
   // The real one ends the wait before the next join.
   void set_sta(const WiFiAP &ap) {
     this->live = {ap};
+    this->rescanning = false;
     this->no_wait = true;
   }
 #ifdef WIFI_NETWORK_COUNT
