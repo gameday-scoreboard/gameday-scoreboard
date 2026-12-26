@@ -86,6 +86,13 @@ static_assert(::espn::kResetPowerOn == ESP_RST_POWERON && ::espn::kResetSoftware
                   ::espn::kResetPowerGlitch == ESP_RST_PWR_GLITCH && ::espn::kResetCpuLockup == ESP_RST_CPU_LOCKUP,
               "health.h reset reasons no longer match esp_reset_reason_t");
 
+// How a game of Keep score found the panel (keep_score.h, keep_found_word), kept
+// over a restart but not a power cut, as night_skip_rtc below is. Main loop only.
+// It stays above the other records: GCC 14.2 and 15.2 put the first one declared
+// last in RTC memory (seen in the ELF), so the update that brings it leaves the
+// rest where the last build wrote them, and a panel that was off stays off.
+RTC_NOINIT_ATTR static uint32_t keep_found_rtc;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+
 // Survives a restart, a crash and a watchdog (health.h)
 RTC_NOINIT_ATTR static ::espn::BootLog boot_log;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
@@ -140,10 +147,6 @@ static bool wake_mark_known(uint32_t mark) {
   return mark == WAKE_MARK || mark == WAKE_MARK_V3 || mark == WAKE_MARK_V2 || mark == WAKE_MARK_V1;
 }
 RTC_NOINIT_ATTR static WakeRtc wake_rtc;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
-
-// How a game of Keep score found the panel (keep_score.h, keep_found_word), the
-// same way. Main loop only.
-RTC_NOINIT_ATTR static uint32_t keep_found_rtc;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 // ESP-IDF never clears RTC_NOINIT memory, and a short power cut can leave a
 // mark whole (health.h, rtc_state_kept). A start from power drops the
