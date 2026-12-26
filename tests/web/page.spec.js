@@ -9896,9 +9896,14 @@ test("Keep score fits a small phone with nothing cut off", async ({ page, reques
   await page.locator("#keepOpen").click();
   const fits = async () => {
     expect(await keeper(page).evaluate((k) => k.scrollWidth - k.clientWidth)).toBe(0);
-    // Every button is big enough for a thumb and says something
-    const small = await keeper(page).locator("button:visible").evaluateAll((bs) => bs
-      .filter((b) => { const r = b.getBoundingClientRect(); return r.height < 32 || r.width < 32; }).map((b) => b.outerHTML.slice(0, 90)));
+    // Every button is big enough for a thumb. Found and measured in one step: an answer from the panel redraws
+    // them, and a button that was just replaced measures 0 by 0.
+    const [count, small] = await keeper(page).evaluate((k) => {
+      const bs = [...k.querySelectorAll("button")].filter((b) => b.checkVisibility());
+      return [bs.length, bs.filter((b) => { const r = b.getBoundingClientRect(); return r.height < 32 || r.width < 32; })
+        .map((b) => b.outerHTML.slice(0, 90))];
+    });
+    expect(count).toBeGreaterThan(0);
     expect(small).toEqual([]);
   };
   await fits();
