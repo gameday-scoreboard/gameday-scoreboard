@@ -120,15 +120,17 @@ class ReadPace {
   // link, and doubling past them overshoots by no more than that much
   // again.
   size_t ask(uint32_t now, size_t max) {
-    if (this->limit_ms_ != 0 && now - this->since_ms_ >= this->limit_ms_) {
-      this->timed_out_ = true;
-      return 0;
-    }
+    // The flags first: a read nobody wants anymore was stopped, not failed,
+    // though its time ran out too.
     for (const std::atomic<bool> *flag : this->abort_) {
       if (flag != nullptr && flag->load()) {
         this->aborted_ = true;
         return 0;
       }
+    }
+    if (this->limit_ms_ != 0 && now - this->since_ms_ >= this->limit_ms_) {
+      this->timed_out_ = true;
+      return 0;
     }
     this->asked_ms_ = now;
     if (this->limit_ms_ == 0 || max == 0)
@@ -163,8 +165,15 @@ class ReadPace {
     this->got_ += (size_t) n;
   }
 
+  // The socket gave out before the reply's end: its timeout, or a dropped
+  // connection.
+  void lost() { this->lost_ = true; }
+
   bool timed_out() const { return this->timed_out_; }
   bool aborted() const { return this->aborted_; }
+  // The link was too slow or gave out before the reply's end, not a document
+  // that ended early and not a read stopped by a flag.
+  bool cut() const { return this->lost_ || this->timed_out_; }
 
  private:
   uint32_t asked_ms_;           // when the last ask was made
@@ -177,6 +186,34 @@ class ReadPace {
   size_t got_{0};  // bytes since paced_from_ms_
   bool timed_out_{false};
   bool aborted_{false};
+  bool lost_{false};
+};
+
+// How the last ESPN read was answered: its HTTP status, 0 for no answer. The
+// job goes by job() to stop or go on. The status page shows shown() beside
+// the time since shown_ms(), so those two only change when a read was sent.
+class ReadStatus {
+ public:
+  // A read was sent and came back at `now`, or got no answer (status 0).
+  void answered(int status, uint32_t now) {
+    this->job_ = status;
+    this->shown_ = status;
+    this->shown_ms_ = now == 0 ? 1 : now;
+  }
+  // The job's time was up before this read was sent. For the job that is no
+  // answer; the page keeps the last read that was sent.
+  void not_sent() { this->job_ = 0; }
+
+  int job() const { return this->job_.load(); }
+  int shown() const { return this->shown_.load(); }
+  uint32_t shown_ms() const { return this->shown_ms_.load(); }  // millis(), 0 before the first
+
+ private:
+  // Written by the fetch task that runs the job. job_ is read there too, the
+  // other two by the web server task.
+  std::atomic<int> job_{0};
+  std::atomic<int> shown_{0};
+  std::atomic<uint32_t> shown_ms_{0};
 };
 
 }  // namespace espn

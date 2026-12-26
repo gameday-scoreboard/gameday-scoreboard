@@ -5,6 +5,7 @@
 //
 // Expected values come from the recordings read with Python's json module
 // (fixtures/f1/README), not from the code under test.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -20,6 +21,7 @@
 #include "racing.h"
 #include "racing_big.h"
 #include "racing_page.h"
+#include "read_pace.h"
 
 using namespace espn;
 
@@ -109,10 +111,9 @@ static void test_names() {
   CHECK(f1_flag("WHATEVER") == F1Flag::NONE);
 }
 
-struct StrSource : WxSource {
+struct StrSource : ByteSource {
   explicit StrSource(const std::string &s) : s(s) {}
-  int read() override { return i < s.size() ? (unsigned char) s[i++] : -1; }
-  size_t readBytes(char *dst, size_t n) override {
+  size_t next_block(char *dst, size_t n) override {
     size_t k = std::min(n, s.size() - i);
     memcpy(dst, s.data() + i, k);
     i += k;
@@ -691,6 +692,16 @@ static void test_reads() {
   CHECK_EQ(ids[0], 102u);
   CHECK_EQ(ids[18], 100u);
   CHECK_EQ(ids[19], 101u);
+  // The same for one stopped at the round's time limit, whose link still
+  // trickled: 102's reply is too slow to finish in 90 s
+  ReadPace pace(0);
+  pace.set_limit(0, 90 * 1000);
+  CHECK(pace.ask(90 * 1000, 1024) == 0);
+  CHECK(f1_round_stops(false, 200, pace.cut()));
+  n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, 20, pace.cut() ? 102 : 0);
+  CHECK_EQ(ids[0], 101u);
+  CHECK_EQ(ids[1], 103u);
+  CHECK_EQ(ids[19], 102u);
   // Your driver only: just the driver and the cars either side
   n = f1_pick_reads(r, 1 << (uint8_t) F1Scene::DRIVER, 8, 1000, ids, kF1StatReads);
   CHECK_EQ((int) n, 3);
@@ -871,7 +882,7 @@ static void test_second_series() {
   CHECK(f1_active(v, start + 3 * 3600) == -1);
   // Its rounds and how old one may get
   CHECK_EQ(f1_round_every(false, kOther), 60000u);
-  CHECK_EQ(f1_round_every(true, kOther), kF1OverMs);
+  CHECK_EQ(f1_round_every(true, kOther), 60000u);  // its order can move after the finish
   CHECK(f1_fresh(false, 1000, 1000 + 299999, kOther) && !f1_fresh(false, 1000, 1000 + 300000, kOther));
   // A race of 267 laps
   const std::string late = "{\"period\":267,\"type\":{\"state\":\"in\"}}";
@@ -1881,8 +1892,44 @@ static void test_letter_space() {
   CHECK_EQ((int) f.t[1].space, 0);
 }
 
+// Follow's drivers on a panel that has read nothing, and after a read.
+static void test_follow_codes() {
+  auto codes = [](const F1Weekend &w) {
+    std::vector<std::string> v;
+    f1_follow_codes(w, [&v](const char *c) { v.push_back(c); });
+    return v;
+  };
+  const std::vector<std::string> fresh = codes(F1Weekend{});
+  CHECK_EQ((int) fresh.size(), 22);
+  for (const std::string &c : fresh)
+    CHECK(f1_code_ok(c.c_str()) && c.size() == 3 && std::count(fresh.begin(), fresh.end(), c) == 1);
+
+  // ESPN's names for the recorded Qatar race make the same 22 codes, so a
+  // driver picked before any read is found in the race. The weekend adds one,
+  // FP1's reserve driver, and nobody is listed twice.
+  F1Weekend w;
+  std::string doc = slurp("fixtures/f1/weekend_qatar_race.json");
+  StrSource src(doc);
+  CHECK(parse_f1_weekend_from(src, kRaceNow, w));
+  const std::vector<std::string> read = codes(w);
+  CHECK_EQ((int) read.size(), 23);
+  for (const std::string &c : read)
+    CHECK_EQ((int) std::count(read.begin(), read.end(), c), 1);
+  for (const std::string &c : fresh)
+    CHECK_EQ((int) std::count(read.begin(), read.end(), c), 1);
+
+  // A driver new to the grid is listed once a read brings them.
+  F1Weekend one;
+  one.nn = 1;
+  strcpy(one.names[0].code, "ZZZ");
+  const std::vector<std::string> added = codes(one);
+  CHECK_EQ((int) added.size(), 23);
+  CHECK_STR(added[0], "ZZZ");
+}
+
 int main() {
   load_f8();
+  test_follow_codes();
   test_letter_space();
   test_names();
   test_parsers();

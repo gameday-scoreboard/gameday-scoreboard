@@ -6,7 +6,6 @@ const base = require("@playwright/test");
 const { expect } = base;
 const { stopClock } = require("./clock");
 
-const PORT = Number(process.env.MOCK_PORT) || 8791;
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "X-Frame-Seq, X-Frame-Size" };
 
 // Panels at other addresses: net[ip] is one's line, {down: true} one that
@@ -131,7 +130,7 @@ test("lists every panel: this one first, then by name, with what each shows and 
   await expect(card(page, "Game Day 500ebc").locator("canvas")).toBeHidden();
 });
 
-test("a card opens that panel on the same tab, and hands over the addresses known here", async ({ page, request, net }) => {
+test("a card opens that panel on the same tab, and hands over the addresses known here", async ({ page, request, net, baseURL }) => {
   net["192.168.1.21"] = panel("192.168.1.21", "gameday-61dd00", "Office");
   net["192.168.1.22"] = panel("192.168.1.22", "gameday-aba970", "Garage");
   await reset(request, { panels: [heard("192.168.1.21", "gameday-61dd00"), heard("192.168.1.22", "gameday-aba970")] });
@@ -139,7 +138,7 @@ test("a card opens that panel on the same tab, and hands over the addresses know
   await expect(page.locator("#pansPill")).toHaveText("3 panels");
   await open(page);
   await expect(page.getByRole("link", { name: "Office" }))
-    .toHaveAttribute("href", `http://192.168.1.21:${PORT}/#teams;p=127.0.0.1,192.168.1.22`);
+    .toHaveAttribute("href", `http://192.168.1.21:${new URL(baseURL).port}/#teams;p=127.0.0.1,192.168.1.22`);
   await expect(card(page, "Game Day 2f6a70").locator("a")).not.toHaveAttribute("href", /./);
 });
 
@@ -383,6 +382,24 @@ test("a panel put beside a team is asked to join it, the way the team plays", as
   await expect(offer(page).getByRole("heading")).toHaveText("Your panels are a team now");
   expect(await (await request.get("/gameday/state")).json()).toMatchObject({ teamup: "same" });
   expect(posts(asked)).toEqual([]);
+});
+
+test("a panel that hears nobody after joining is told about the Team word and the Wi-Fi", async ({ page, request, net }) => {
+  net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen", { teamup: "split", teamask: false });
+  await reset(request, { panels: [heard(KITCHEN, "gameday-61dd00")] });
+  // The others are signed with a word this panel doesn't have, so it hears none of them.
+  await page.route("**/gameday/state?*", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), team: [] } });
+  });
+  await page.clock.install();
+  await page.goto("/");
+  await offer(page).getByRole("button", { name: "Add it" }).click();
+  await expect(page.locator("#toText")).toHaveText("They find each other in a few seconds.");
+  await expect.poll(async () => {
+    await page.clock.runFor(5000);
+    return page.locator("#toText").textContent();
+  }).toBe("They haven't heard each other yet. If the others have a Team word, set the same one on the Teams tab. If not, your Wi-Fi may keep devices apart.");
 });
 
 test("a panel that doesn't take it is named, and this one stays off", async ({ page, request, net }) => {
