@@ -4,6 +4,7 @@
 // includes.
 #include "espn_parse.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 
@@ -128,6 +129,13 @@ void fill_soccer_filter(JsonObject ev) {
   JsonObject c = comp["competitors"][0];
   c["form"] = true;
   c["shootoutScore"] = true;
+#if SOCCER_TWO_LEGS()
+  comp["leg"]["value"] = true;
+  c["aggregateScore"] = true;
+#endif
+#if LEAGUE_LIGAMX()
+  ev["uid"] = true;
+#endif
   JsonObject stat = c["statistics"].add<JsonObject>();
   stat["name"] = true;
   stat["displayValue"] = true;
@@ -161,11 +169,36 @@ static std::string moneyline(JsonObjectConst ml, const char *side) {
   return v == "OFF" ? "" : v;
 }
 
+#if SOCCER_TWO_LEGS()
+// Who goes through after a second leg: the most goals over both, then the
+// shootout, then the side ESPN calls the winner (away goals settle a level
+// Concacaf tie). A level Liga MX tie goes to the better seed, the side at
+// home in the second leg, and ESPN can leave the winner out (UNAM 3-3
+// America, May 2026, 6-6); only its final has a shootout.
+static int8_t tie_through(const GameSnapshot &s, bool opp_winner, bool liga_mx) {
+  const Soccer &f = s.soc;
+  if (f.team_total != f.opp_total)
+    return f.team_total > f.opp_total ? 1 : -1;
+  if (shootout_decides(s))
+    return f.team_shootout > f.opp_shootout ? 1 : -1;
+  if (s.team_winner != opp_winner)
+    return s.team_winner ? 1 : -1;
+  if (liga_mx && !has(f.status, "FINAL_PEN"))
+    return s.team_home ? 1 : -1;
+  return 0;
+}
+#endif
+
 void soccer_from_event(JsonObjectConst ev, GameSnapshot &s) {
   Soccer &f = s.soc;
   f.status = str_or_empty(ev["status"]["type"]["name"]);
   JsonObjectConst comp = ev["competitions"][0];
   f.note = str_or_empty(comp["altGameNote"]);
+#if SOCCER_TWO_LEGS()
+  const int leg = comp["leg"]["value"] | 0;
+  f.leg = (uint8_t) (leg == 1 || leg == 2 ? leg : 0);
+  bool opp_winner = false;
+#endif
   for (JsonObjectConst c : comp["competitors"].as<JsonArrayConst>()) {
     bool ours = (uint32_t) atol(str_or_empty(c["id"]).c_str()) == s.team_id;
     // ESPN lists the newest result first; tables print it last.
@@ -173,6 +206,14 @@ void soccer_from_event(JsonObjectConst ev, GameSnapshot &s) {
     (ours ? f.team_form : f.opp_form) = std::string(form.rbegin(), form.rend());
     if (!c["shootoutScore"].isNull())
       (ours ? f.team_shootout : f.opp_shootout) = c["shootoutScore"] | 0;
+#if SOCCER_TWO_LEGS()
+    if (f.leg == 2) {
+      const float total = c["aggregateScore"] | -1.0f;
+      (ours ? f.team_total : f.opp_total) = (int8_t) (total >= 0 && total <= 99 ? total : -1.0f);
+      if (!ours)
+        opp_winner = c["winner"] | false;
+    }
+#endif
     for (JsonObjectConst st : c["statistics"].as<JsonArrayConst>()) {
       std::string name = str_or_empty(st["name"]);
       std::string value = str_or_empty(st["displayValue"]);
@@ -184,6 +225,17 @@ void soccer_from_event(JsonObjectConst ev, GameSnapshot &s) {
         (ours ? f.team_on_target : f.opp_on_target) = atoi(value.c_str());
     }
   }
+
+#if SOCCER_TWO_LEGS()
+  if (tie_decides(s) && s.state == GameState::POST && s.completed) {
+#if LEAGUE_LIGAMX()
+    const bool liga_mx = has(str_or_empty(ev["uid"]), "~l:760~");  // ESPN's number for Liga MX
+#else
+    const bool liga_mx = false;
+#endif
+    f.through = tie_through(s, opp_winner, liga_mx);
+  }
+#endif
 
   JsonObjectConst odds = comp["odds"][0];
   JsonObjectConst ml = odds["moneyline"];
@@ -305,6 +357,16 @@ std::string soccer_situation(const GameSnapshot &s, size_t max) {
   return (g.clock + " " + last).substr(0, max);
 }
 
+#if SOCCER_TWO_LEGS()
+std::string soccer_total(const GameSnapshot &s) {
+  if (!tie_decides(s) || s.state == GameState::PRE)
+    return "";
+  const int us = s.soc.team_total, them = s.soc.opp_total;
+  const std::string score = std::to_string(std::max(us, them)) + "-" + std::to_string(std::min(us, them)) + " agg";
+  return us == them ? score : (us > them ? s.team_abbr : s.opp_abbr) + " " + score;
+}
+#endif
+
 std::string soccer_board_record(const std::string &wdl) {
   if (wdl.size() <= 7)
     return wdl;
@@ -409,6 +471,31 @@ static std::string final_line(const GameSnapshot &s) {
   return w;
 }
 
+#if SOCCER_TWO_LEGS()
+// "1st leg"; before the second "2nd leg, ATM lead 5-2 on aggregate"; then
+// "ATM lead 7-5 on aggregate", and once it is over "ATM win 7-5 on aggregate"
+// or, level with no shootout, "UNAM advance, 6-6 on aggregate".
+static std::string leg_line(const GameSnapshot &s) {
+  const Soccer &f = s.soc;
+  if (f.leg == 1)
+    return "1st leg";
+  const bool pre = s.state == GameState::PRE;
+  if (!tie_decides(s))
+    return f.leg == 2 && pre ? "2nd leg" : "";
+  const int hi = std::max(f.team_total, f.opp_total), lo = std::min(f.team_total, f.opp_total);
+  const std::string score = std::to_string(hi) + "-" + std::to_string(lo) + " on aggregate";
+  if (hi != lo) {
+    const std::string &ahead = f.team_total > f.opp_total ? s.team_abbr : s.opp_abbr;
+    return (pre ? "2nd leg, " : "") + ahead + (f.through != 0 ? " win " : " lead ") + score;
+  }
+  if (shootout_decides(s))
+    return score;  // the line before it says who won on penalties
+  if (f.through != 0)
+    return (f.through > 0 ? s.team_abbr : s.opp_abbr) + " advance, " + score;
+  return (pre ? "2nd leg, level " : "Level ") + score;
+}
+#endif
+
 std::string soccer_status_text(const GameSnapshot &s, const TickerOptions &o, const std::string &kickoff_local) {
   const Soccer &f = s.soc;
   std::string out;
@@ -418,12 +505,18 @@ std::string soccer_status_text(const GameSnapshot &s, const TickerOptions &o, co
     case GameState::PRE:
       add_part(out, kickoff_local.empty() ? s.short_detail : kickoff_local);
       add_part(out, stage(f.note));
+#if SOCCER_TWO_LEGS()
+      add_part(out, leg_line(s));
+#endif
       add_part(out, pair_line("Form", s, f.team_form, f.opp_form));
       add_odds(out, s, o, odds_line(s));
       add_part(out, detail::venue_line(s, o));
       return ascii_fold(out);
     case GameState::POST:
       out = final_line(s);
+#if SOCCER_TWO_LEGS()
+      add_part(out, leg_line(s));
+#endif
       add_part(out, stage(f.note));
       add_part(out, goals_line(s));
       add_part(out, pair_line("Red cards", s, f.team_reds > 0 ? std::to_string(f.team_reds) : "",
@@ -435,12 +528,18 @@ std::string soccer_status_text(const GameSnapshot &s, const TickerOptions &o, co
   }
   if (half_time(s)) {
     out = "Half time";
+#if SOCCER_TWO_LEGS()
+    add_part(out, leg_line(s));
+#endif
     add_part(out, goals_line(s));
     add_part(out, pair_line("Cards", s, cards(f.team_yellows, f.team_reds), cards(f.opp_yellows, f.opp_reds)));
     add_part(out, stats_line(s));
     add_part(out, records_part(s));
     return ascii_fold(out);
   }
+#if SOCCER_TWO_LEGS()
+  add_part(out, leg_line(s));
+#endif
   if (o.soccer_stats) {
     add_part(out, goals_line(s));
     add_part(out, pair_line("Cards", s, cards(f.team_yellows, f.team_reds), cards(f.opp_yellows, f.opp_reds)));
@@ -494,6 +593,12 @@ Splash soccer_splash(const GameSnapshot &prev, const GameSnapshot &cur, bool opp
       us = cur.soc.team_shootout;
       them = cur.soc.opp_shootout;
     }
+#if SOCCER_TWO_LEGS()
+    if (tie_decides(cur)) {
+      us = cur.soc.through;
+      them = 0;
+    }
+#endif
     if (us > them)
       return Splash{cur.team_abbr + " WINS!", parse_color(cur.team_color)};
     if (neutral && them > us)

@@ -213,9 +213,11 @@ static void test_even_places() {
         Screen a(e.w, e.h);
         GamesCanvas c = a.canvas();
         kLooks[look](c, in);
-        const int w = e.w / e.cols, h = e.h / (e.n / e.cols);
+        // Every field's four on 128x64 are lines (test_lines)
+        const int cols = look == 2 && e.w == 128 && e.h == 64 ? 1 : e.cols;
+        const int w = e.w / cols, h = e.h / (e.n / cols);
         for (int i = 0; i < e.n; i++) {
-          const int n = a.mostly(0, i % e.cols * w, i / e.cols * h, w, h);
+          const int n = a.mostly(0, i % cols * w, i / cols * h, w, h);
           CHECK(i == red ? n > w * h / 20 : n == 0);
         }
       }
@@ -421,13 +423,179 @@ static void test_field_clock_clear() {
         }
 }
 
+// Every field's three or four games on 128x64 are a line each.
+static void test_lines() {
+  for (int n = 3; n <= 4; n++) {
+    const int top = n == 4 ? 0 : 8;  // three sit in the middle
+    for (int red = 0; red < n; red++) {
+      Spot s[kTilesMax];
+      for (int i = 0; i < (int) kTilesMax; i++)
+        s[i] = spot(i + 1, i == red ? 0xE00000 : 0x0000E0, i == red ? 0xE00000 : 0x0000E0);
+      GamesIn in;
+      in.spot = s;
+      in.n = (uint8_t) n;
+      Screen a(128, 64);
+      GamesCanvas c = a.canvas();
+      games_field_draw(c, in);
+      for (int i = 0; i < n; i++) {
+        const int y = top + i * 16;
+        // Both ends of its line are its color, and the line under it black
+        const int left = a.mostly(i == red ? 0 : 2, 0, y, 27, 15), right = a.mostly(i == red ? 0 : 2, 101, y, 27, 15);
+        CHECK(left > 27 * 15 / 2 && right > 27 * 15 / 2);
+        CHECK(a.mostly(i == red ? 2 : 0, 0, y, 128, 15) == 0);
+        bool black = true;
+        for (int x = 0; x < 128; x++)
+          black = black && a.at(x, y + 15) == 0;
+        CHECK(black);
+      }
+    }
+  }
+}
+
+// A line's middle: who has the ball, red near the goal, a long clock clear of
+// two and three digit scores, no score before the start, and a score's show.
+static void test_line_words() {
+  auto draw = [](const Spot &g) {
+    Spot s[kTilesMax] = {g, spot(2, 0, 0), spot(3, 0, 0), spot(4, 0, 0)};
+    GamesIn in;
+    in.spot = s;
+    in.n = 4;
+    Screen a(128, 64);
+    GamesCanvas c = a.canvas();
+    games_field_draw(c, in);
+    return a;
+  };
+  auto lit = [](const Screen &a, int x0, int x1) {
+    int n = 0;
+    for (int y = 0; y < 15; y++)
+      for (int x = x0; x < x1; x++)
+        n += a.at(x, y) != 0 ? 1 : 0;
+    return n;
+  };
+  Spot g = spot(1, 0xE00000, 0x0000E0);
+  const Screen none = draw(g);
+  for (int poss = 0; poss < 2; poss++)
+    for (bool near : {false, true}) {
+      g.poss = (int8_t) poss, g.threat = near;
+      const Screen a = draw(g);
+      const int left = lit(a, 49, 64) - lit(none, 49, 64), right = lit(a, 64, 79) - lit(none, 64, 79);
+      CHECK((poss == 0 ? left : right) >= 8 && (poss == 0 ? right : left) == 0);
+      int red = 0;
+      for (int y = 0; y < 8; y++)
+        for (int x = 49; x < 79; x++)
+          red += a.at(x, y) == 0xFA08 ? 1 : 0;
+      CHECK((red > 10) == near);
+    }
+  static const char *const kLong[][2] = {{"2OT", "15:00"}, {"", "90'+12'"}, {"SET", "5TH"}, {"BOT", "12TH"},
+                                           {"", "HALF"},   {"", "SUSPENDE"}, {"", "DELAYED"}, {"", "CANCELED"}};
+  static const int16_t kScores[] = {17, 88, 108, 188};
+  for (const auto &text : kLong)
+    for (int16_t score : kScores) {
+      Spot w = spot(1, 0xE00000, 0x0000E0);
+      w.side[0].score = w.side[1].score = score;
+      snprintf(w.when, sizeof(w.when), "%s", text[0]);
+      snprintf(w.clock, sizeof(w.clock), "%s", text[1]);
+      const Screen a = draw(w);
+      CHECK(lit(a, 49, 79) > 10);
+      CHECK(lit(a, 48, 49) == 0 && lit(a, 79, 80) == 0);  // a clear column each side
+    }
+  Spot end = spot(1, 0xE00000, 0x0000E0);
+  snprintf(end.when, sizeof(end.when), "END");
+  snprintf(end.clock, sizeof(end.clock), "Q1");
+  bool tail = false;
+  for (int x = 49; x < 79; x++)
+    tail = tail || draw(end).at(x, 15) != 0;
+  CHECK(tail);  // the Q is whole
+  Spot pre = spot(1, 0xE00000, 0x0000E0);
+  pre.state = TileState::PRE;
+  CHECK(lit(draw(pre), 28, 49) == 0 && lit(draw(pre), 79, 100) == 0 && lit(draw(pre), 49, 79) > 10);
+  Spot hit = spot(1, 0xE00000, 0x0000E0);
+  hit.hit = 1, hit.word = "TOUCHDOWN", hit.hit_ms = 1000;
+  for (uint32_t ms : {1000u, kGamesRowShowMs - 1}) {
+    hit.hit_ms = ms;
+    const Screen a = draw(hit);
+    int white = 0;
+    for (int y = 0; y < 15; y++)
+      for (int x = 0; x < 128; x++)
+        white += (a.at(x, y) >> 11) > 24 && (a.at(x, y) & 31) > 24 ? 1 : 0;
+    CHECK(a.mostly(2, 0, 0, 128, 15) > 800 && a.mostly(0, 0, 0, 128, 15) == 0 && white > 200);
+  }
+  hit.hit_ms = kGamesRowShowMs;
+  CHECK(draw(hit).mostly(0, 0, 0, 27, 15) > 200);
+}
+
+// `word` stands somewhere on the screen with every pixel of it lit in one color
+// and none of that color between its letters, in one of the boards' fonts.
+static bool reads_whole(const Screen &a, const char *word, uint32_t rgb) {
+  Screen ink(1, 1);
+  GamesCanvas one = ink.canvas();
+  one.put(0, 0, rgb);
+  const uint16_t lit = ink.at(0, 0);
+  for (GamesFont f : {GamesFont::F8, GamesFont::F12, GamesFont::F16}) {
+    const int w = games_text_w(word, f, GAMES_BOLD), h = f == GamesFont::F8 ? 8 : f == GamesFont::F12 ? 12 : 16;
+    Screen m(w + 2, h);
+    GamesCanvas c = m.canvas();
+    c.fill(0, 0, c.w, c.h, 0);
+    games_text(c, c.w / 2, 0, word, rgb, f, GAMES_BOLD);
+    for (int oy = 0; oy + m.h <= a.h; oy++)
+      for (int ox = -1; ox + m.w <= a.w + 1; ox++) {  // its empty columns may be off the screen
+        bool same = true;
+        for (int y = 0; y < m.h && same; y++)
+          for (int x = 0; x < m.w && same; x++)
+            same = (m.at(x, y) == lit) == (a.at(ox + x, oy + y) == lit);
+        if (same)
+          return true;
+      }
+  }
+  return false;
+}
+
+// A two-point score's word has room in every place of every look, for either
+// side. In Hot seat's narrow rows on 128x64, 48 wide, two letters more wouldn't.
+static void test_two_point_fits() {
+  std::vector<uint8_t> logo(64 * 64 * 3, 0x40);
+  for (const Size &z : kSizes)
+    for (int look = 0; look < 3; look++)
+      for (int n = 2; n <= 4; n++)
+        for (int place = 0; place < n; place++)
+          for (int side = 0; side < 2; side++) {
+            const auto draw = [&](const char *word) {
+              Spot s[kTilesMax];
+              for (int i = 0; i < (int) kTilesMax; i++) {
+                s[i] = spot(i + 1, 0xC00000, 0x0000C0);
+                s[i].side[0].pic = s[i].side[1].pic = SpotPic{logo.data(), 64, 64};
+              }
+              s[place].side[side].score = 108;
+              s[place].hit = (int8_t) side, s[place].word = word, s[place].hit_ms = 1000;
+              GamesIn in;
+              in.spot = s;
+              in.n = (uint8_t) n;
+              Screen scr(z.w, z.h);
+              GamesCanvas c = scr.canvas();
+              kLooks[look](c, in);
+              return scr;
+            };
+            const char *word = spot_score_word(Sport::FOOTBALL, 2);
+            const Screen a = draw(word);
+            const bool ok = reads_whole(a, word, kGamesWhite) || reads_whole(a, word, kGamesGold);
+            CHECK(ok);
+            if (!ok)
+              printf("  look %d, %dx%d, %d games, place %d, side %d\n", look, z.w, z.h, n, place, side);
+            if (look == 0 && z.w == 128 && z.h == 64 && n > 2 && place > 0)
+              CHECK(!reads_whole(draw("2-POINTER"), "2-POINTER", kGamesGold));  // cut off, and seen to be
+          }
+}
+
 int main() {
   test_every_board();
   test_bold_digits();
   test_row_ball();
   test_field_clock_clear();
   test_places();
+  test_lines();
+  test_line_words();
   test_two_games();
+  test_two_point_fits();
   test_even_places();
   test_grounds();
   test_colors();

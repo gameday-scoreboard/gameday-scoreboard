@@ -26,21 +26,23 @@ As an Amazon Associate I earn from qualifying purchases.
 1. Open the device page's Device tab and tap **Add a remote**.
 2. Press any button on the WiZmote within 30 seconds, close to the panel. The page says **Press any button on your WiZmote** while the panel listens.
 
-The panel pairs with that remote, and the full **Remote** section opens with the remote's status and buttons 1 to 4. The press that pairs the remote does nothing else, so pairing with **OFF** leaves the panel on.
+The panel pairs with that remote, and the row becomes **Remote**, with the remote's status and buttons 1 to 4. The press that pairs the remote does nothing else, so pairing with **OFF** leaves the panel on.
 
 If the panel hears no remote in 30 seconds, it stops listening and the page says **No remote heard**. Tap **Try again**. **Cancel** stops listening sooner.
 
 The panel listens only after you tap **Add a remote**, and only for those 30 seconds. A WiZmote pressed at any other time, yours or a neighbor's, does nothing, and nothing ever pops up offering to pair one. After a restart the panel isn't listening.
 
-The panel pairs with one remote at a time. **Pair a different remote** in the **Remote** section listens the same way, and the remote heard replaces the first; if none is heard, the first stays paired. **Unpair remote** forgets the paired remote, and **Remote** goes back to the **Add a remote** row. A pairing or an unpair is saved the moment it happens, so it stays through a power cut right after.
+The panel pairs with one remote at a time. **Pair a different remote** under **Remote** listens the same way, and the remote heard replaces the first; if none is heard, the first stays paired. **Unpair remote** forgets the paired remote, and **Remote** goes back to the **Add a remote** row. A pairing or an unpair is saved the moment it happens, so it stays through a power cut right after.
+
+In the Game Day app on Android, **Remote** (under **Device**) pairs the same way as the device page. With no remote paired it's one **Add a remote** row, with a **Get one** link to this page. Tap it and press any button on your WiZmote within 30 seconds. **Cancel** stops listening sooner, and if no remote is heard the app says **No remote heard** with **Try again**. When a remote pairs, the app says **Remote paired** and shows the full **Remote** section: the status, **Pair a different remote**, **Unpair remote** and buttons 1 to 4.
 
 :::note[Coming in the next app update]
-In the Game Day app, **Remote** pairs the same way as the device page. With no remote paired it's one **Add a remote** row, with a **Get one** link to this page. Tap it and press any button on your WiZmote within 30 seconds. **Cancel** stops listening sooner, and if no remote is heard the app says **No remote heard** with **Try again**. When a remote pairs, the app says **Remote paired** and shows the full **Remote** section: the status, **Pair a different remote**, **Unpair remote** and buttons 1 to 4. Until your app has it, the app's **Remote** (**Settings > Device**, then **Advanced** on iPhone or **Remote** on Android) shows **Discovery**: turn it on and press any button on the remote within 30 seconds.
+The iPhone app pairs the same way. Until then, its **Remote** (**Settings > Device**, then **Advanced**) shows **Discovery**: turn it on and press any button on the remote within 30 seconds.
 :::
 
 ### Pair from Home Assistant
 
-If you know the remote's address, you can pair it from [Home Assistant](/using/home-assistant/) without pressing anything. Set the panel's **WizMote MAC Address** text entity to it, written like `aa:bb:cc:dd:ee:ff`, and the panel pairs that remote at once, with no 30-second window. It replaces a remote that was paired before. **WizMote Status** then says **Paired:** and the address.
+If you know the remote's address, you can pair it from [Home Assistant](/using/home-assistant/) without pressing anything. Set the panel's **WizMote MAC Address** text entity to it, written like `aa:bb:cc:dd:ee:ff` (capitals and dashes work too), and the panel pairs that remote at once, with no 30-second window. It replaces a remote that was paired before. Anything that isn't an address is refused, and the remote you had stays paired. **WizMote Status** then says **Paired:** and the address.
 
 Two places show a remote's address: **WizMote Status** on a panel it's already paired with, and the panel's log, where a press from a remote that isn't paired writes **Unpaired WizMote** and its address.
 
@@ -71,7 +73,7 @@ To change what a button does, reorder your favorites on the device page or in th
 
 **Set each button yourself.** **Remote** on the device page's Device tab, and Remote in the Game Day app, has a picker for each of buttons 1 to 4. A button starts on its own favorite (button 1 is favorite 1, and so on) and stays there until you change it; making a playlist doesn't move the buttons.
 
-The picker starts with **Its own favorite**, then your playlists, then a group for each sport, with every league the panel follows: football (NFL and college), baseball, basketball (NBA, WNBA and men's and women's college), hockey (NHL and men's college), soccer (MLS, Premier League and NWSL) and volleyball (women's college). Under each sport, in this order:
+The picker starts with **Its own favorite**, then your playlists, then a group for each sport, with every league the panel follows: football (NFL and college), basketball (NBA, WNBA and men's and women's college), baseball, hockey (NHL and men's college), soccer (MLS, Premier League and NWSL) and volleyball (women's college). Under each sport, in this order:
 
 - **All NFL live games** (one for each league in the sport): Live games in that league only. See [One league's live games](#one-leagues-live-games).
 - **My football teams**: your favorites in that sport, the same as that sport's row under Playing. It's listed when you have two or more favorites in the sport and favorites in another sport too.
@@ -85,26 +87,23 @@ The rest of the choices:
 - **All favorites**: back to every favorite.
 - **Live games**: back to Live games, with your own leagues, and **Live games** shows on the board for a moment. In Live games it leaves the panel as it is. With one button on Live games, a favorite's button pressed during Live games is no longer a one-way trip into Favorite teams.
 - **Nothing**. The press changes nothing on the panel, and a dark panel stays dark.
-- A page under **Showing**: **Scoreboard**, **Clock**, **Smart board** or **Effects**. The button puts the panel on that page, the same as picking it under **Showing** in the app. Pressing it while that page is already up leaves it there.
+- A page under **Showing**: **Scoreboard**, **Clock**, **Smart board** or **Effects**. The button puts the panel on that page, the same as picking it under **Showing** in the app, so it stops [your list](/using/rotation/). Pressing it while that page is already up leaves it there.
+- **Keep score**: starts a game of your own on the panel, and turns the remote into its scorekeeper until the game ends. See [Keep score](/using/keep-score/#from-the-wizmote).
 - One of your [effect playlists](/using/effects/#effect-playlists), listed under **Showing** by name, like **Effect playlist: Party**. See [A button that plays an effect playlist](#a-button-that-plays-an-effect-playlist).
 
-The Game Day app on iPhone has all of these choices, the sports with **All NFL live games** and **Another NFL team...** included.
+The Game Day app has all of these choices except **Keep score**, the sports with **All NFL live games** and **Another NFL team...** included.
 
-:::note[Coming in the next app update]
-On Android, Remote gets the **Live games** choice, the **Showing** pages, an Effects button's own effect, the effect playlists and the sports. Until then, set them on the device page.
-:::
-
-A button set to a team, a playlist, a sport, a league, **All favorites** or **Live games** also brings the panel back to the scoreboard when another page is up, so the press always shows. If the [Clock](/using/brightness-and-clock/#showing-the-scoreboard-or-the-clock), the [Smart board](/using/smart-board/) or an [effect](/using/effects/) is up, the button switches **Showing** back to **Scoreboard** and shows what you pressed. If **After the game** has the clock, the Smart board or an effect up between games, the press ends that too: the panel stays on what you pressed, and the clock, Smart board or effect comes back only after your next game's final. A button set to **Nothing** still does nothing.
+A button set to a team, a playlist, a sport, a league, **All favorites** or **Live games** also brings the panel back to the scoreboard when another page is up, so the press always shows. If the [Clock](/using/brightness-and-clock/#showing-the-scoreboard-or-the-clock), the [Smart board](/using/smart-board/) or an [effect](/using/effects/) is up, the button switches **Showing** back to **Scoreboard** and shows what you pressed. If **After the final** has the clock, the Smart board or an effect up between games, the press ends that too: the panel stays on what you pressed, and the clock, Smart board or effect comes back only after your next game's final. A button set to **Nothing** still does nothing.
 
 ### One league's live games
 
-A button set to **All NFL live games** switches the panel to Live games and follows only NFL games, the same way Live games follows any league. **All NFL live games** shows on the board for a moment, so the press says what it picked. With no NFL game on, it shows what Live games shows between games: your first favorite's card, or recent NFL finals if you have no favorites. The leagues you picked for Live games stay as they are. The device page's Live games bar says **Remote button 2: NFL games only** while it's on.
+A button set to **All NFL live games** switches the panel to Live games and follows only NFL games, the same way Live games follows any league. **All NFL live games** shows on the board for a moment, so the press says what it picked. With no NFL game on, it shows what Live games shows between games: your first favorite's card, or recent NFL finals if you have no favorites. The leagues you picked for Live games stay as they are. **Live games** on the device page's Teams tab says **Remote button 2: NFL games only** while it's on.
 
 It stays on through a restart, and ends when you pick a mode, a playlist or another button that picks what the panel follows. A page button (Scoreboard, Clock, Smart board, Effects, an effect playlist) leaves it on. A button set to **Live games** goes back to your own leagues.
 
 ### A team on a button only
 
-Pick a team that isn't one of your favorites with **Another NFL team...** and the panel keeps it for that button only. It's saved with your favorites, so the panel can read its games, and it counts toward the 16 favorites the panel holds, but it's no favorite anywhere else: it stays out of All favorites, your playlists, the sport rows, Favorites take over and Game-day wake. Until you press its button the panel doesn't read its games, and the weather, the ticker's other scores and Flights update as they do without it.
+Pick a team that isn't one of your favorites with **Another NFL team...** and the panel keeps it for that button only. It's saved with your favorites, so the panel can read its games, and it counts toward the 16 favorites the panel holds, but it's no favorite anywhere else: it stays out of All favorites, your playlists, the sport rows, Favorites take over and Turn on for the game. Until you press its button the panel doesn't read its games, and the weather, the ticker's other scores and Flights update as they do without it.
 
 Press the button and the panel switches to Favorite teams and shows only that team: its game while it's on, its next or last game otherwise. Your other favorites don't take the panel over meanwhile. It stays on that team through a restart, and ends the same way as a league's live games.
 
@@ -122,6 +121,6 @@ When you pick **Effects** for a button, it saves what **Effects** is set to righ
 
 A button set to an effect playlist switches **Showing** to **Effects** and plays that playlist from its first effect, or from a random one when **Shuffle** is on. Pressing it again while the playlist plays starts it over. It's the same as tapping **Play** on the playlist: picking an effect, palette, speed or intensity yourself afterwards stops it and keeps what you picked, and so does anything that takes **Showing** off **Effects**, like a button set to a team.
 
-Under **Effect playlists** on the device page's Display tab, a playlist a button plays shows **Button 2** (or whichever) beside its name. The picker lists only effect playlists that have effects in them.
+Under **Effects** on the device page's Display tab, an effect playlist a button plays shows **Button 2** (or whichever) beside its name. The picker lists only effect playlists that have effects in them.
 
-A button set to a team you later remove, a playlist you delete or a sport you no longer have favorites in goes back to its own favorite for now, and **Remote** on the device page says so. So does a button on an effect playlist you delete or take every effect out of, and a button whose effect the panel's firmware doesn't have, after going back to an older version. Set it to something else, or bring the team or playlist back, and it works again. A button set to a playlist or an effect playlist follows it when you rename it. A settings backup carries the four buttons. A team on a button only comes back with its button when you restore one.
+A button set to a team you later remove, a playlist you delete or a sport you no longer have favorites in goes back to its own favorite for now, and **Remote** on the device page says so. So does a button on an effect playlist you delete or take every effect out of, and a button whose effect the panel's firmware doesn't have, after going back to an older version. Set it to something else, or bring the team or playlist back, and it works again. A button set to a playlist or an effect playlist follows it when you rename it. A settings backup carries the four buttons. A team on a button only comes back with its button when you restore one. A team that was one of your favorites when you saved the backup comes back as a favorite, even if the panel has it on a button only now.

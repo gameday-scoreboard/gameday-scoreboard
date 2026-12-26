@@ -67,6 +67,18 @@ static const uint32_t kAwayResumeMs = 60u * 60u * 1000u;
 // was away: the read now says whether it still is.
 inline bool board_resumes(uint32_t away_ms, bool live) { return live || away_ms < kAwayResumeMs; }
 
+// Whether the board's next read, set for next_ms (millis()), is due. A picked
+// page or a dark screen can leave a due read untaken for weeks, and a signed
+// compare calls a time more than 24.8 days old one still to come: back on the
+// Scoreboard, the panel then read nothing for up to 24.8 days. So a due read
+// moves up to now each time it is asked about and stays due until it is taken.
+inline bool board_read_due(uint32_t now, uint32_t &next_ms) {
+  if ((int32_t) (now - next_ms) < 0)
+    return false;
+  next_ms = now;
+  return true;
+}
+
 // A dark screen (Power off, or the night schedule's screen-off) reads only
 // what could light it again: night mode lights it for a live game of the
 // owner's (night_dark: the light is on, the night has the screen off), and

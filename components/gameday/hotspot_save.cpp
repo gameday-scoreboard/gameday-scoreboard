@@ -3,9 +3,9 @@
 #include "esphome/core/defines.h"
 #ifdef USE_CAPTIVE_PORTAL
 
-// The hotspot page's Save and its bare address, in a file of their own like
-// the problem report page (report_page.cpp), so gameday.cpp doesn't grow for
-// a handler that only runs during setup.
+// The hotspot page's Save, its bare address and its fix mode, in a file of
+// their own like the problem report page (report_page.cpp), so gameday.cpp
+// doesn't grow for handlers that only run on the hotspot.
 
 #include "gameday.h"
 
@@ -31,7 +31,7 @@ static const char *const TAG = "gameday";
 // Whether the request came in on the hotspot. Told by the panel's own address
 // on the connection, not by the phone's: some home routers hand out
 // 192.168.4.x too, but the panel is never the hotspot's .1 there.
-static bool on_hotspot(httpd_req_t *req) {
+bool on_hotspot(httpd_req_t *req) {
   sockaddr_storage local{};
   socklen_t len = sizeof(local);
   if (getsockname(httpd_req_to_sockfd(req), reinterpret_cast<sockaddr *>(&local), &len) != 0)
@@ -57,28 +57,69 @@ static bool path_is(const char *uri, const char *path) {
   return strncmp(uri, path, n) == 0 && (uri[n] == '\0' || uri[n] == '?');
 }
 
-// Answers two requests while the hotspot page is up: its Save, and "/" on the
-// hotspot, which gets the setup page where the web server would send the
-// device page. A handler of its own because it has to be asked first: the web
-// server claims "/" and is added before GamedayComponent's setup, and on a
-// panel with no network saved the captive portal, which claims every GET, is
-// added before both.
+static bool portal_up() {
+  return captive_portal::global_captive_portal != nullptr && captive_portal::global_captive_portal->is_active();
+}
+
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+// A page asked for on the hotspot of a panel that lost its saved network:
+// "/", and the single names the captive portal would answer with its own page
+// ("/wifi", a phone's "/generate_204"). The rest is the device page's:
+// "/0.js", "/0.css", "/events", and "/sensor/<name>" and "/gameday/<name>" in
+// two parts. /config.json is the portal's list of networks, which /wifi?list
+// shows.
+static bool is_hotspot_fix(AsyncWebServerRequest *request) {
+  auto *nets = saved_networks::global_saved_networks;
+  if (nets == nullptr || !(portal_up() || nets->hotspot_held()))
+    return false;
+  httpd_req_t *req = *request;
+  const char *uri = req->uri;
+  if (strcmp(uri, "/wifi?list") == 0) {
+    // The portal answers it, and it is part of fixing the Wi-Fi too.
+    nets->note_hotspot_list();
+    return false;
+  }
+  if (path_is(uri, "/config.json") || path_is(uri, "/events") ||
+      strncmp(uri, "/0.", 3) == 0)
+    return false;
+  const char *slash = uri[0] == '/' ? strchr(uri + 1, '/') : uri;
+  if (slash != nullptr && slash < uri + strcspn(uri, "?"))
+    return false;
+  return on_hotspot(req) && nets->hotspot_fix(false).active;
+}
+#endif
+
+// Answers the hotspot's requests: the page's Save, "/", which gets the setup
+// page where the web server would send the device page, and every page of a
+// panel that lost its saved network. A handler of its own because it has to
+// be asked first: the web server claims "/" and is added before
+// GamedayComponent's setup, and on a panel with no network saved the captive
+// portal, which claims every GET, is added before both.
 class HotspotHandler : public AsyncWebHandler {
  public:
   explicit HotspotHandler(GamedayComponent *parent) : parent_(parent) {}
   bool canHandle(AsyncWebServerRequest *request) const override {
-    if (request->method() != HTTP_GET || captive_portal::global_captive_portal == nullptr ||
-        !captive_portal::global_captive_portal->is_active())
+    if (request->method() != HTTP_GET)
       return false;
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+    if (is_hotspot_fix(request))
+      return true;
+#endif
     httpd_req_t *req = *request;
-    return path_is(req->uri, "/wifisave") || (path_is(req->uri, "/") && on_hotspot(req));
+    return portal_up() && (path_is(req->uri, "/wifisave") || (path_is(req->uri, "/") && on_hotspot(req)));
   }
   void handleRequest(AsyncWebServerRequest *request) override {
-    if (path_is(static_cast<httpd_req_t *>(*request)->uri, "/wifisave")) {
+    if (portal_up() && path_is(static_cast<httpd_req_t *>(*request)->uri, "/wifisave")) {
       this->parent_->handle_hotspot_save_(request);
-    } else {
-      captive_portal::global_captive_portal->handleRequest(request);
+      return;
     }
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+    if (is_hotspot_fix(request)) {
+      this->parent_->handle_hotspot_fix_(request);
+      return;
+    }
+#endif
+    captive_portal::global_captive_portal->handleRequest(request);
   }
 
  protected:
@@ -86,10 +127,49 @@ class HotspotHandler : public AsyncWebHandler {
 };
 
 // Called as the components are configured, before any setup, so it is first
-// in the web server's list.
+// in the web server's list after the site guard.
 void GamedayComponent::add_hotspot_handler_() {
   this->base_->add_handler_without_auth(new HotspotHandler(this));  // NOLINT(cppcoreguidelines-owning-memory)
 }
+
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+void GamedayComponent::handle_hotspot_fix_(AsyncWebServerRequest *request) {
+  using wifi_list::TryState;
+  auto *nets = saved_networks::global_saved_networks;
+  const bool asking = path_is(static_cast<httpd_req_t *>(*request)->uri, "/wifitry");
+  const auto fix = nets->hotspot_fix(asking);
+  if (asking) {
+    static const char *const STATES[] = {"none", "joining", "failed", "back"};
+    char answer[sizeof(fix.ssid) + 10];
+    snprintf(answer, sizeof(answer), "%s %s", STATES[(uint8_t) fix.state], fix.ssid);
+    // The page may have been opened under a captive check's address.
+    httpd_resp_set_hdr(*request, "Access-Control-Allow-Origin", "*");
+    request->send(200, "text/plain; charset=utf-8", answer);
+    return;
+  }
+  PsString page;
+  page.reserve(::espn::HOTSPOT_PAGE_MAX);
+  if (fix.state == TryState::JOINING || fix.state == TryState::BACK) {
+    ::espn::hotspot_joining_page(page, fix.ssid, this->hostname().c_str());
+  } else {
+    auto why = ::espn::FixReason::UNKNOWN;
+    if (fix.state == TryState::FAILED) {
+      why = ::espn::FixReason::DIDNT_JOIN;
+    } else if (fix.reason == wifi_list::LostReason::NOT_SEEN) {
+      why = ::espn::FixReason::NOT_SEEN;
+    } else if (fix.reason == wifi_list::LostReason::JOIN_FAILS) {
+      why = ::espn::FixReason::JOIN_FAILS;
+    }
+    // With the router off the page says the panel rejoins by itself, so it
+    // keeps looking.
+    if (why != ::espn::FixReason::NOT_SEEN)
+      nets->note_hotspot_page();
+    ::espn::hotspot_fix_form(page, fix.ssid, why);
+  }
+  httpd_resp_set_hdr(*request, "Cache-Control", "no-store");
+  request->send(200, "text/html", page.c_str());
+}
+#endif
 
 // The answer to a Save with no network picked, or a name or password too
 // long to keep: nothing was saved, and the button goes back to the list.
@@ -101,7 +181,7 @@ static const char NOT_SAVED_PAGE[] =
     "a.go{display:block;margin:26px auto;max-width:340px;padding:18px 12px;border-radius:14px;"
     "background:#ffd000;color:#000;font-size:21px;font-weight:700;text-decoration:none}"
     "</style></head><body><h1>Not saved</h1><p>Pick your Wi-Fi from the list, check its password, and tap Save "
-    "again.</p><a class=go href=\"/\">Back to the list</a></body></html>";
+    "again.</p><a class=go href=\"/wifi?list\">Back to the list</a></body></html>";
 
 // Saved the way ESPHome's own page saves it (captive_portal.cpp), on the
 // main loop, and through the saved networks when the build has them, which
@@ -123,6 +203,19 @@ void GamedayComponent::handle_hotspot_save_(AsyncWebServerRequest *request) {
     request->send(200, "text/html", NOT_SAVED_PAGE);
     return;
   }
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  if (nets->hotspot_fix(false).active) {
+    ESP_LOGI(TAG, "Hotspot page: trying '%s', and the page waits for it", ssid.c_str());
+    // This answer is the page's first question, so a join before its next one
+    // still finds it waiting
+    nets->hotspot_fix(true);
+    PsString page;
+    page.reserve(::espn::HOTSPOT_PAGE_MAX);
+    ::espn::hotspot_joining_page(page, ssid.c_str(), this->hostname().c_str());
+    request->send(200, "text/html", page.c_str());
+    return;
+  }
+#endif
   ESP_LOGI(TAG, "Hotspot page: saved '%s', answering with the button to the panel's page", ssid.c_str());
   request->send(200, "text/html", ::espn::hotspot_saved_page(ssid, this->hostname()).c_str());
 }

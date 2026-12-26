@@ -27,20 +27,23 @@ Tap a picture in the list, yours or a screen's, to put it on the panel and keep 
 
 A list with one thing in it keeps that one up too.
 
-While Weather, Flights, Effects or the Smart board stays up, its own settings show under the list: the town, the look, which effect.
+While Weather, Flights, Effects or the Smart board stays up, a line under the list opens its settings, like **Weather settings**: the look, which effect, the rows. Weather and Flights have the town there too. The same settings are on the Display tab at any time.
 
 ## When your team plays
 
 With **Games take over** on (it's on to start), a game of your own teams, the team the panel is set to or one of your favorites, takes the panel when its start is near: at the **Turns on** time before the start, 15 minutes unless you change it. The Scoreboard stays until the final has been up a while (30 minutes, 10 for baseball), then the list goes on.
 
-Turn **Games take over** off, under the list, to have it carry on through your games too. The Scoreboard then shows the game on its own turns.
+**When your team plays**, under the list, opens the page with **Games take over**. Turn it off to have the list carry on through your games too. The Scoreboard then shows the game on its own turns.
+
+[Golf](/using/golf/), [F1](/using/f1/) and [UFC](/using/ufc/) don't take the panel from the list, the same as with Weather or Flights. They come up when it's the Scoreboard's turn, and so do [two or four games at once](/using/games-on-screen/). Keep the Scoreboard up to watch a round, a race or a fight from start to end.
 
 ## Good to know
 
 - Picking a page somewhere else stops the list and leaves the panel on that page: **Select Page** in [Home Assistant](/using/home-assistant/), **Showing** in the app, or a [remote](/using/remote/) button that picks a page or a team. The list is kept: press play to start it again.
-- With more than the Scoreboard in it, the list takes the place of [**After the game**](/using/between-games/#a-page-that-takes-over-after-the-final), except **Turn off**, which still turns the panel off after the final.
+- With more than the Scoreboard in it, the list takes the place of [**After the final**](/using/between-games/#a-page-that-takes-over-after-the-final), except **Turn off**, which still turns the panel off after the final.
 - With a picture in your list, pictures don't also take turns on the Scoreboard between games. The other cards still do.
 - A picture you deleted is passed over, and so is Effects while the panel has something to tell you, like a message or a lost Wi-Fi.
 - A [message](/using/messages/) or the heat mark shows over a picture.
+- [Keep score](/using/keep-score/) covers the list while you play. The list waits, and goes on where it was once your game is over.
 - Time stands still while the panel is off or dark for the night. The list goes on where it was.
 - The panel keeps reading scores behind the list, so your next game is never missed. Home Assistant hears about games only while the Scoreboard is up.

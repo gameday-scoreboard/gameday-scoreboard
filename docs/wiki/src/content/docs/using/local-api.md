@@ -11,9 +11,10 @@ Everything the device page and the Game Day app do, they do with plain web reque
 
 You need the panel's address. Any of these works:
 
-- Its name on your network, `gameday-xxxxxx.local`, with your panel's six characters, like `gameday-2f6a70.local`. The **Name** row under **Panel** on the device page's Device tab shows it.
+- Its name on your network, `gameday-xxxxxx.local`, with your panel's six characters, like `gameday-2f6a70.local`. **Name and address** on the device page's Device tab shows it.
 - Its IP address, like `192.168.1.63`, from the **Address** row in the same place, or your router's list of devices.
 - Hold the button on top of the panel for about 1.5 seconds and the screen shows both.
+- A name of one word that you gave it in your router, like `scoreboard`. The panel refuses a name with a dot in it, other than its own `.local` one (see [A name from your router](/using/wifi/#a-name-from-your-router)).
 
 Some phones and Windows computers don't open `.local` names. If a command answers that it can't find the host, use the IP address. The examples below use `PANEL-IP`: put your panel's name or IP address in its place.
 
@@ -63,6 +64,8 @@ curl -X POST -d "" "http://PANEL-IP/gameday/set?panels=2x2"
 | `404`, `{"error":"unknown route"}` | The request went as a GET, which is what a browser's address bar sends, or the address has a typo. `/gameday/set` and `/gameday/action` only take a POST. | Use one of the commands above. Check the spelling after `/gameday/`. |
 | `400`, `{"error":"nothing to set"}` | The request named no key `/gameday/set` knows, like a misspelled key or one from the settings backup that isn't a set key. | Check the key against [the list below](#settings-gamedayset). |
 | `200`, `{"ok":true}`, but nothing changed | The key was right and its value wasn't: a word the panel doesn't have, a team it doesn't know or a number that isn't a whole number. The panel skips that one key and applies the rest. | Read the setting back from `/gameday/state` to see whether it took. |
+| `403`, `This panel doesn't answer to that name` | The address is a name with a dot in it that isn't the panel's own, like `scoreboard.lan`. | Use the panel's IP address or its `gameday-xxxxxx.local` name. |
+| `403` with no message, or `not from this network` | The request came from a web page that isn't the panel's own. | Send it from a script, a command or the device page. |
 | `Could not resolve host`, or another error saying the name wasn't found | The computer can't find `gameday-xxxxxx.local`. | Use the panel's IP address. |
 | The command waits, then times out | The panel isn't on, isn't on your network, or the IP address changed. | Open the device page in a browser at the same address. If that fails too, see [Wi-Fi](/using/wifi/). |
 
@@ -110,10 +113,10 @@ How it reads a request:
 | --- | --- | --- |
 | `mode` | `4` Favorite teams, `5` Live games | What the panel follows. See [Show: Favorite teams, Live games](/using/modes/). |
 | `favs` | Teams in order, like `nfl:6,ncaa:251` | Your favorites, up to 16. An empty value clears them. |
-| `live` | Leagues, like `nfl,nba`, or empty | The Live games league chips. Empty goes back to automatic, the leagues of your favorites. |
+| `live` | Leagues, like `nfl,nba`, or empty | The leagues of Live games. Empty goes back to automatic, the leagues of your favorites. |
 | `livesp` | Any of `f1`, `golf`, `ufc`, or empty | The F1, Golf and UFC chips in Live games. |
-| `games` | `1`, `2` or `4` | **How many games** under **Games on screen**. Anything else is refused, and a single 64x64 panel shows one game whatever it says. |
-| `gameslook` | `0` to `2` | **Look** under **Games on screen**: `0` Hot seat, `1` Color wall, `2` Every field. Anything else is refused. |
+| `games` | `1`, `2` or `4` | **How many games** under **Games at once**. Anything else is refused, and a single 64x64 panel shows one game whatever it says. |
+| `gameslook` | `0` to `2` | **Look** under **Games at once**: `0` Hot seat, `1` Color wall, `2` Every field. Anything else is refused. |
 | `lists` | Playlists, like `Football=nfl:6,ncaa:251;Hoops=nba:6` | Your playlists, all of them: one left out is deleted. See below. |
 | `list` | `0` to `16` | The playlist Favorite teams plays, counting from 1. `0` plays every favorite. |
 | `sport` | `football`, `baseball`, `basketball`, `hockey`, `soccer`, `volleyball`, `golf` or `none` | Plays one sport's row under **Playing**. `none` stops it. |
@@ -129,9 +132,13 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 
 | Key | Values | Sets |
 | --- | --- | --- |
-| `lockon` | Minutes, `5` to `120` | **Take over**: how long before the start a favorite's game takes the panel. |
-| `release` | Seconds, `30` to `3600` | **After the final**: how long a favorite's final stays up. |
-| `collide` | `1` alternate, `0` stick with the higher team | **Two games at once**. |
+| `lockon` | Minutes, `5` to `120` | **Game comes up before the start**: how long before the start a favorite's game takes the panel. |
+| `release` | Seconds, `30` to `3600` | **Stays after the final**: how long a favorite's final stays up. |
+| `tv_delay` | Seconds, `0` to `90` | [Sync with my TV](/using/modes/#sync-with-my-tv): how long the game on the board is held back. `0` is off. |
+| `tv_sync` | `1` or `0` | `1` is **My TV just showed it**: finds `tv_delay` from the newest play the panel read. `0` cancels a wait or a question. See below. |
+| `tv_pick` | `0` to `15`, or `-1` | Which play in the list your TV showed, or `-1` if it isn't there yet. |
+| `tv_reject` | `1` | Wrong play: undoes the match and lists the plays to choose from. |
+| `collide` | `1` take turns, `0` stay with the higher team | **Two teams at once**. |
 | `rotate` | Minutes, `1` to `30` | **Switch every**, in minutes. |
 | `rotsec` | Seconds, `5` to `1800` | **Switch every**, in seconds: 5, 10, 15, 30 and 45, then whole minutes. Other numbers go to the nearest step. |
 | `today` | `1` or `0` | **Only today's games**. |
@@ -139,6 +146,34 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | `banner` | `1` or `0` | **Score banner**. |
 | `best` | `1` or `0` | **Pick the best game**. |
 | `favtake` | `1` or `0` | **Favorites take over**. |
+| `teamup` | `off`, `split` or `same` | [Team up](/using/team-up/): the panels here split the live games, or only celebrate together. The state's `team` lists the other panels heard, each with its `name` and `game`. |
+| `teamask` | `0` or `1` | `0` says the owner answered the one-time offer of [Team up](/using/team-up/), and `1` offers it again. The state's `teamask` is `true` until somebody has answered. |
+| `teamword` | Up to 32 letters, numbers and signs, or empty | Team up's **Team word**. The panel never shows it back; the state's `teamword_set` says whether one is set. |
+
+Send `tv_sync=1` right after any play on your TV, then read the state's `tv_sync`. Its `result` is one of these:
+
+| `result` | What it means |
+| --- | --- |
+| `idle` | Not used since the panel started, or canceled. |
+| `set` | `tv_delay` is now the seconds since the panel read its newest play, and `matched` is that play. If your TV showed another one, send `tv_reject=1`. |
+| `pick` | After `tv_reject=1`. `tv_delay` is back to what it was, and `scores` lists the plays from the 90 seconds before, newest first. Send `tv_pick=0` for the first, `tv_pick=1` for the second, or `tv_pick=-1` if your TV's play isn't there yet. The question closes after five minutes. |
+| `waiting` | No play to go by yet. New plays are added to the end of `scores` as the panel reads them, up to 90 seconds from `tap`. Send its place in the list as `tv_pick` when your TV's play shows up, `0` for the first. |
+| `ahead` | The play you picked reached the panel `ahead_s` seconds after you sent `tv_sync=1`, so your TV is ahead of the panel. `tv_delay` is `0`, since a delay can't help. |
+| `none` | No play picked in 90 seconds, or no live game on the board. `tv_delay` is as it was. |
+
+Each play has:
+
+| Key | What it is |
+| --- | --- |
+| `kind` | `play`, `score`, or `period` for halftime, the end of a period and the final. |
+| `text` | The play in up to 48 characters, like `D.Prescott pass short right to C.Lamb`. |
+| `ago` | Seconds from the panel's read of it to `tv_sync=1`, below 0 for one that came after. |
+| `away`, `home` | The score after it. |
+| `clock` | The game clock, like `8:42 2nd`. Empty when `text` says it. |
+| `down` | Football plays: the down and the ball after it, like `1st & 10 at NYG 34`. |
+| `team` | A score: who scored. |
+
+Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv_sync=1`, and `at` is when the result came, both in seconds since 1970.
 
 ### On the board
 
@@ -153,27 +188,27 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | `scores` | `1` or `0` | **Other games' scores** on the ticker. |
 | `field` | `1` or `0` | **Field strip**. |
 | `winbar` | `1` or `0` | **Win chance**. |
-| `records` | `breaks`, `always` or `never` | **Team records during games**. |
+| `records` | `breaks`, `always` or `never` | **During games** under **Team records**. |
 | `opp` | `1` or `0` | **Opponent scores too**. |
 | `celebrate` | `0` off, `1` subtle, `2` full | **Celebrations**. |
 | `bigplays` | `1` or `0` | **Big plays**. |
-| `celebnow` | A team, like `nfl:6`, or `panel` | Plays that team's score celebration now, like **Try it**. `panel` plays the panel's own. While the panel can't play one (Celebrations off, the screen dark, a live game up, or another page up in place of the Scoreboard), it answers `409` with the reason. |
+| `celebnow` | A team, like `nfl:6`, or `panel` | Plays that team's score celebration now, like **Try it**. `panel` plays the panel's own. While the panel can't play one (Celebrations off, the screen dark, a live game up, or another page, a golf round, race or fight, or two or four games up in place of the board), it answers `409` with the reason. |
 
 ### Between games
 
 | Key | Values | Sets |
 | --- | --- | --- |
-| `cards` | Cards and `1` or `0`, like `news:1,clock:0` | Turns cards on or off in **Between games**. The cards are `next`, `clock`, `countdown`, `custom`, `message`, `picture`, `gameleaders`, `top25`, `schedule`, `seasonrecap`, `news`, `weather`, `gamedaycard` and `golf`. Cards left out keep their setting. |
-| `cdname` | Text | The date countdown's name. |
-| `cddate` | A date, like `2026-12-25`, or empty | The date countdown's day. Empty clears it. |
-| `msg` | Text | The message card's text. Each line is an entry; send a line break as `%0A`. Empty clears it. |
-| `msgurl` | An `http` or `https` address, or empty | The address the message card reads its list from. |
-| `msgevery` | Minutes, `0` to `30` | How often the message card takes its turn. `0` keeps it up between games. |
+| `cards` | Cards and `1` or `0`, like `news:1,clock:0` | Turns cards on or off under **What takes turns**. The cards are `next`, `clock`, `countdown`, `custom`, `message`, `picture`, `gameleaders`, `top25`, `schedule`, `seasonrecap`, `news`, `weather`, `gamedaycard` and `golf`. Cards left out keep their setting. |
+| `cdname` | Text | **Name** under **Countdown to a day**. |
+| `cddate` | A date, like `2026-12-25`, or empty | **Day** under **Countdown to a day**. Empty clears it. |
+| `msg` | Text | The text of **Message between games**. Each line is an entry; send a line break as `%0A`. Empty clears it. |
+| `msgurl` | An `http` or `https` address, or empty | The address **Message between games** reads its list from. |
+| `msgevery` | Minutes, `0` to `30` | **Show it**: how often your message takes its turn. `0` keeps it up between games. |
 | `town` | A town or ZIP code | The weather's town. Empty clears it and turns the Weather card off. |
 | `wxon` | `1` or `0` | The Weather card. |
 | `wxunit` | `0` auto, `1` °F, `2` °C | **Degrees**. |
 | `wxline` | `0` to `5` | **Bottom line** on the Weather page: `0` takes turns, then high and low, rain and wind, the next hours, humidity and sunset. |
-| `wxlook` | `0` to `3` | **Weather look**: `0` takes turns, `1` sky, `2` big picture, `3` day ahead. |
+| `wxlook` | `0` to `3` | **Look** on Weather: `0` takes turns, `1` sky, `2` big picture, `3` day ahead. |
 
 ### Pages: Flights, F1, Golf, UFC
 
@@ -200,23 +235,23 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 
 | Key | Values | Sets |
 | --- | --- | --- |
-| `night` | `1` or `0` | **Night schedule**. |
+| `night` | `1` or `0` | **Night schedule**. `0` is **Stay on**. |
 | `nightstart` | A time, like `23:00` | **Starts at**. |
 | `nightend` | A time, like `07:00` | **Ends at**. |
-| `nightscreen` | `1` lit, `0` dark | **Screen at night**. |
+| `nightscreen` | `1` lit, `0` dark | **Overnight, the panel should**: `1` is **Dim**, `0` is **Go dark**. |
 | `nightlevel` | `1` to `255` | **Night brightness**. |
-| `wake` | `1` or `0` | **Game-day wake**. |
+| `wake` | `1` or `0` | **Turn on for the game**. |
 | `wakelead` | Minutes, `5` to `120` | **Turns on**: how long before a game. |
-| `after` | `off`, `clock`, `smartboard`, `effects`, `flights`, `weather` or `scoreboard` | **After the game**. |
+| `after` | `off`, `clock`, `smartboard`, `effects`, `flights`, `weather` or `scoreboard` | **After the final**. |
 | `holidayfx` | `1` or `0` | **Holiday effects**. |
-| `takeover` | `1` or `0` | Lets a game take over a Flights or Weather page you picked. |
+| `takeover` | `1` or `0` | **Games take over**: lets a game take over a Flights or Weather page you picked. |
 
 ### The panel
 
 | Key | Values | Sets |
 | --- | --- | --- |
 | `nick` | Text, up to 32 characters | **Nickname**. Empty goes back to the panel's own name. |
-| `tz` | A zone, like `US Central` or `America/Chicago` | **Time**. The zones are the ones the device page lists. |
+| `tz` | A zone, like `US Central` or `America/Chicago` | **Time zone**. The zones are the ones the device page lists. |
 | `tzauto` | `1` or `0` | Whether the time zone follows the browser that opens the device page. |
 | `panels` | `1` to `4` panels in a row, or `2x2` | **Panel size**. The panel restarts with it. |
 | `big` | `game` or `scores` | **Layout** on 256x64 and 128x128: one game full screen, or the game plus other scores. The panel restarts with it. |
@@ -226,7 +261,7 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | `beta` | `1` or `0` | **Follow beta**. Beta versions are test builds for test panels; leave it off. |
 | `hook` | An `http` address, or empty | The web address the game events are posted to. See [Game events](/using/game-events/). |
 | `pregame` | Minutes, `0` to `120` | The heads-up event before the start. `0` sends none. |
-| `remote1`, `remote2`, `remote3`, `remote4` | `fav`, `all`, `none`, `live`, `scoreboard`, `clock`, `smartboard`, `team:nfl:6`, `list:<name>`, `sport:<sport>` and more | What each WiZmote button does. Easiest to set on the device page; `remote` in `/gameday/state` shows each button's value. |
+| `remote1`, `remote2`, `remote3`, `remote4` | `fav`, `all`, `none`, `live`, `scoreboard`, `clock`, `smartboard`, `keep`, `team:nfl:6`, `list:<name>`, `sport:<sport>` and more | What each WiZmote button does. Easiest to set on the device page; `remote` in `/gameday/state` shows each button's value. |
 | `fxlists` | Like `Party=Matrix\|Party\|128\|128\|15,@shuffle` | Your effect playlists: a name, then each effect as effect, palette, speed, intensity and seconds split by `\|`, and `@shuffle` to shuffle. Playlists are split by `;`. |
 | `fxlist` | `0` to `4` | Plays an effect playlist from the top, counting from 1. `0` stops it. |
 | `rots` | Like `My rotation=weather\|60,lib:12\|20,scoreboard\|60` | [Your rotation](/using/rotation/): a name, then up to 16 rows, each `scoreboard`, `clock`, `weather`, `flights`, `effects`, `smartboard`, `pic:` and the id of one of the four pictures (`pics` in the state) or `lib:` and the id of a picture in the library, with its seconds up, 5 to 3600. Empty clears it. |
@@ -242,7 +277,7 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 
 These still work so older apps keep working, but each has a newer way:
 
-- `fav1`, `fav2`, `fav3` and `fav4` set a remote button to a team. Use `remote1` to `remote4`.
+- `fav1`, `fav2`, `fav3` and `fav4` replace favorite 1 to 4. Use `favs`.
 - `countdown`, `top25`, `news` and `gameleaders` turn one between-games card on or off. Use `cards`.
 - `spark` and `flface` are accepted and do nothing.
 
@@ -252,7 +287,7 @@ These still work so older apps keep working, but each has a newer way:
 
 | Action | What it does |
 | --- | --- |
-| `say` | Puts `text` over the board as a banner for `secs` seconds (10 if left out, up to 600). An empty `text` takes the banner down. See [Your own messages](/using/messages/#a-banner). |
+| `say` | Puts `text` over the board as a banner for `secs` seconds (10 if left out, up to 600). An empty `text` takes the banner down. See [Your own messages](/using/messages/#show-a-message-now). |
 | `refresh` | Reads ESPN now, like **Refresh Now** in Home Assistant. |
 | `night_skip` | Turns the night schedule off for tonight, like **Turn on for tonight**. |
 | `night_resume` | Turns the night schedule back on tonight. |
@@ -269,6 +304,36 @@ Invoke-WebRequest -UseBasicParsing -Method Post "http://PANEL-IP/gameday/action?
 ```
 
 An action the panel doesn't have answers `404` with `unknown action`, and a request with no `do` answers `400`.
+
+## Keep score: `/gameday/keep`
+
+`GET /gameday/keep` is the game on the panel ([Keep score](/using/keep-score/)) as JSON: whether it's `on`, the `game`, its rules, the `clock` in seconds (-1 for none), and the two `sides`, left first, each with its `name`, `rgb`, `score`, points this `round`, bags in the `hole` of those, and games won in `wins`. `bags` is how many each side throws in a round, 0 for a game without rounds. `hist` has the rounds played, each as the left side's points, the right side's, and each one's bags in the hole; the first of them is round `first`. `undo` names what `undo` would take back, and is empty when there is nothing.
+
+`POST /gameday/keep` changes it, and answers with the game after the change. A request it refuses answers `400` with an `error` that says why, and changes nothing.
+
+| `do` | What it does |
+| --- | --- |
+| `start` | Starts `game`: `score`, `cornhole`, `pingpong`, `pickleball`, `horseshoes`, `volleyball`, `hoops` or `timed`. `to` (0 to 99), `by` (1 or 2) and `mins` (0 to 99) replace that game's own rules. It clears a game that is on, with its Undo; add `idle=1` and it answers `400` instead, and leaves that game alone. |
+| `bag` | A bag for `side`, in the hole with `hole=1` or on the board with `hole=0`. `n=1` adds it, `n=-1` takes it off. Cornhole and horseshoes only. |
+| `add` | `n` points, 1 to 9, to `side` 0 (left) or 1 (right). -1 to -9 takes them back. |
+| `round` | Ends the round in cornhole and horseshoes. With `at`, only if that is the round being played, so a request sent twice ends one round. |
+| `fix` | Changes round `at` after it ended. `l` and `r` are what the left and the right side made: `5,1` is 5 points with 1 bag in the hole. |
+| `undo` | Takes back the last change to the score, up to 24 of them. |
+| `clock` | Starts the clock with `on=1`, stops it with `on=0`, or turns it over with neither. |
+| `reset` | Puts the clock back to its start. |
+| `serve` | Gives the serve to `side`. |
+| `new` | The next game, keeping the games won. Does nothing to a game that hasn't begun: no points, no round ended and the clock not run. |
+| `swap` | Switches the two sides. |
+| `names` | Sets `left`, `right`, `lc` and `rc`: names of up to 10 letters, and colors like `E8303A`. `title` is what a `score` game is called, up to 12 letters, or `-` for no name. They work with any other `do` as well. |
+| `end` | Ends it. |
+
+```sh
+curl -X POST -d "do=start&game=cornhole&left=Dad&right=Uncle%20Ray" "http://PANEL-IP/gameday/keep"
+```
+
+```powershell
+Invoke-RestMethod -Method Post -Body "do=start&game=cornhole&left=Dad&right=Uncle%20Ray" "http://PANEL-IP/gameday/keep"
+```
 
 ## Wi-Fi networks: `/gameday/wifi`
 
@@ -313,11 +378,11 @@ The four slots are `/gameday/picture`: `GET ?slot=1` to `4` downloads one, a `PO
 
 ## The screen: `/gameday/screen`
 
-`GET /gameday/screen` is the picture on the screen right now, the one the device page draws on its board, marked **Live from your panel** (see [The live board](/using/device-page/#the-live-board)). It's raw pixels, 2 bytes each (RGB565, little-endian), row by row, with the size in the `X-Frame-Size` header, like `128x64`. While the screen is dark (**Panel on** off, or the night schedule's screen off) it answers `{"drawn":"dark"}` instead, and while **Effects** is up `{"drawn":"effects"}`, and the first request after a while can answer `409` while the panel starts copying. Ask again a second later.
+`GET /gameday/screen` is the picture on the screen right now, the one the device page draws at the top of Home, marked **Live from your panel** (see [The live picture](/using/device-page/#the-live-picture)). It's raw pixels, 2 bytes each (RGB565, little-endian), row by row, with the size in the `X-Frame-Size` header, like `128x64`. While the screen is dark (**Panel on** off, or the night schedule's screen off) it answers `{"drawn":"dark"}` instead, and while **Effects** is up `{"drawn":"effects"}`, and the first request after a while can answer `409` while the panel starts copying. Ask again a second later.
 
 ## Your panels: `/gameday/panels`
 
-`GET /gameday/panels` is what the device page's list of [your panels](/using/device-page/#your-panels) reads. `me` is this panel: its `name`, `nick`, `ip`, firmware `version`, the `update` waiting (empty for none), the `page` under **Showing**, the game in one `line`, its size as `w` and `h`, `on` for **Panel on**, and `dark` when nothing is on the screen. `panels` lists the other Game Day panels it has heard from, each with its `name`, `ip` and `age`, the seconds since it last answered.
+`GET /gameday/panels` is what the device page's list of [your panels](/using/device-page/#your-panels) reads. `me` is this panel: its `name`, `nick`, `ip`, firmware `version`, the `update` waiting (empty for none), the `page` under **Showing**, the game in one `line`, its size as `w` and `h`, `on` for **Panel on**, `dark` when nothing is on the screen, and `teamup` and `teamask` as in the state. `panels` lists the other Game Day panels it has heard from, each with its `name`, `ip` and `age`, the seconds since it last answered.
 
 ```sh
 curl "http://PANEL-IP/gameday/panels"
@@ -325,7 +390,7 @@ curl "http://PANEL-IP/gameday/panels"
 
 Asking is what makes the panel look for the others, so the first answer can be short: ask again a few seconds later while `looking` is `true`. Add `?me=1` to read `me` without starting a search.
 
-`POST /gameday/panels?on=0` turns the panel off and `on=1` turns it on.
+`POST /gameday/panels?on=0` turns the panel off and `on=1` turns it on. `teamup=split`, `same` or `off` sets **Team up**, and `teamask=0` ends its offer.
 
 A web page on another panel, or anywhere else on your home network, can use this address and `/gameday/screen`. The panel answers `403` to pages from the internet, and to other pages for every other address here.
 

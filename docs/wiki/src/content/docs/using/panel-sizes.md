@@ -43,19 +43,20 @@ A 256x64 or 128x128 screen is two 128x64 panels' worth. Some pages are laid out 
 
 These use the whole screen:
 
-- **Scoreboard**: what **Layout** under **Panel size** picks. **One game, full screen**, the first choice, draws one game across the whole screen, with the logos at 64 pixels: on 256x64 a logo sits at each end, with the scores, the abbreviations and the rest of the board between them; on 128x128 the two logos fill the top half side by side, and the scores, the abbreviations, the game clock and the rest of the board are under them. Before the start the game clock's place says when the game starts, like **7:20 PM** or **Sat 12:30P**, unless the kickoff forecast is there, and after the end it says how the game ended, like **Final** or **Final/OT**. **Game + other scores** draws the game as a 128x64 panel shows it, with the other favorites' scores in the room left, one game a row: to its right on 256x64, under it on 128x128. When none of your other favorites has a game to list, that room shows the time in big digits and the day and date under it, so it never sits dark. The ticker runs along the bottom.
+- **Scoreboard**: what **Layout** under **Panel size** picks. **One game, full screen**, the first choice, draws one game across the whole screen: on 256x64 a big logo sits at each end, with the scores, the abbreviations and the rest of the board between them, and the ticker runs the full width of the screen under it all; on 128x128 the two logos fill the top half side by side, and the scores, the abbreviations, the game clock and the rest of the board are under them. Before the start the game clock's place says when the game starts, like **7:20 PM** or **Sat 12:30P**, unless the kickoff forecast is there, and after the end it says how the game ended, like **Final** or **Final/OT**. **Game + other scores** draws the game as a 128x64 panel shows it, with the other favorites' scores in the room left, one game a row: to its right on 256x64, under it on 128x128. When none of your other favorites has a game to list, that room shows the time in big digits and the day and date under it, so it never sits dark. The ticker runs along the bottom.
 - **Clock**: on 128x128, the day, the time in big digits with a small AM or PM, and the date under it. On 256x64, the time in digits as tall as the screen, with AM or PM, the day and the date in a column to its right.
 - **Flights**: every look, Radar, Out the window, Flight board and The trip, is drawn for the whole screen.
-- **Banner**: your words take the biggest size that fits the whole screen, in its middle. See [Your own messages](/using/messages/#a-banner).
+- **Show a message**: your words take the biggest size that fits the whole screen, in its middle. See [Your own messages](/using/messages/#show-a-message-now).
 - **Smart board**: the rows spread over the whole screen in the biggest letters that fit, and a row too long for its letters scrolls. See [Smart board](/using/smart-board/).
 - **Celebrations** on 128x128, like a touchdown or the panel's own **GAME DAY!**: the show fills the whole screen, over the game or the card under it, with the words in bigger letters, on two lines when they don't fit one. The big plays, like a dunk or a pick six, draw their 64x64 pictures at twice the size.
 - **The scoreboard's messages between games**, like **Today's NFL scores** or **No upcoming game**, with **One game, full screen**: the words fill the whole screen in the biggest letters that fit, without breaking a word across two lines.
 - **[Two or four games at once](/using/games-on-screen/)**: two games are the same size, side by side on 256x64 and one over the other on 128x128. Four are one big game and three in rows, or all the same size with the **Color wall** or **Every field** look.
+- **The [Champions card](/using/favorites/#the-champions-card)** on 128x128: the champion's logo at 64 pixels, with each playoff game under the other team's logo.
 - **Weather**, **Golf**, **F1** and **UFC** have their own bigger-screen layouts: see [Weather](/using/weather/#bigger-screens), [Golf](/using/golf/#on-a-256x64-or-128x128-screen), [F1](/using/f1/#on-a-256x64-or-128x128-screen) and [UFC](/using/ufc/#on-a-256x64-or-128x128-screen).
 
 These keep the 128x64 picture:
 
-- **The cards that take turns between games**, like the countdown to your next game, your [message card](/using/messages/#a-message-card), [pictures](/using/pictures/), the news and Top 25: in the middle of the screen.
+- **The cards that take turns between games**, like the countdown to your next game, your [message](/using/messages/#a-message-between-games), [pictures](/using/pictures/), the news and Top 25: in the middle of the screen.
 - **Celebrations** on 256x64: in the middle of the screen, over the card or the game under them.
 
 ## Changing the panel size
@@ -72,7 +73,7 @@ On 256x64 or 128x128, **Panel size** also has **Layout**, **One game, full scree
 
 If the panel couldn't save a change, the page says so, whether the panel restarted or not, and you can make the change again. A size change that didn't save doesn't show up later either: the panel keeps the size it had through every restart and power cut.
 
-On a panel set to 64x64, the device page notes the things a single 64x64 panel has no room for, like **Live pictures** and the team records. On 128x64 it doesn't mention 64x64 at all until you open **Panel size**.
+On a panel set to 64x64, the device page notes the things a single 64x64 panel has no room for, like **Games at once** and the team records. On 128x64 it doesn't mention 64x64 at all until you open **Panel size**.
 
 Your team and settings stay as they were. A [factory reset](/using/buttons-and-resets/) brings a Game Day Scoreboard back at 128x64, the size it was made as. A panel you built comes back at the size its firmware starts on, 128x64 for the Waveshare build and 64x64 for the MoonHub75 build, and setup asks its size again. A MoonHub75 board installed with the installer's old 128x64 choice runs the MoonHub75 build after its first update, so a reset after that brings it back at 64x64; see [Panels and power](/diy/panels/#change-the-layout). Picking a size in setup or under **Panel size** doesn't change what a reset comes back to.
 

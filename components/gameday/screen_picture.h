@@ -47,20 +47,26 @@ inline ::espn::FrameRows &screen_picture_rows() {
   return *rows;
 }
 
-// Marks on the canvas showing the picture only the rows that changed since
-// the last frame sent; a frame the same as the one before sends nothing.
-inline void screen_picture_send(lv_obj_t *canvas) {
-  lv_draw_buf_t *buf = screen_picture();
+// Marks on a canvas only the rows of its w x h picture at px (stride pixels
+// from one row to the next) that changed since the last frame sent with rows;
+// a frame the same as the one before marks nothing. The picture starts at the
+// canvas's top left corner.
+inline void canvas_send_rows(lv_obj_t *canvas, ::espn::FrameRows &rows, const uint16_t *px, int stride, int w, int h) {
   ::espn::FrameBand band[::espn::kFrameBands];
-  const int n = ::espn::frame_rows_bands(screen_picture_rows(), reinterpret_cast<const uint16_t *>(buf->data),
-                                         (int) (buf->header.stride / 2), (int) buf->header.w, (int) buf->header.h,
-                                         band);
+  const int n = ::espn::frame_rows_bands(rows, px, stride, w, h, band);
   lv_area_t c;
   lv_obj_get_coords(canvas, &c);
   for (int i = 0; i < n; i++) {
     const lv_area_t a = {c.x1, c.y1 + band[i].y0, c.x2, c.y1 + band[i].y1};
     lv_obj_invalidate_area(canvas, &a);
   }
+}
+
+// canvas_send_rows for the canvas showing the shared picture.
+inline void screen_picture_send(lv_obj_t *canvas) {
+  lv_draw_buf_t *buf = screen_picture();
+  canvas_send_rows(canvas, screen_picture_rows(), reinterpret_cast<const uint16_t *>(buf->data),
+                   (int) (buf->header.stride / 2), (int) buf->header.w, (int) buf->header.h);
 }
 
 // lv_canvas_finish_layer, which draws the layer's texts into the picture,

@@ -41,6 +41,9 @@ enum class CelebKind : uint8_t {
   GOAL_LAMP,  // hockey: the red goal lamp spins
   THREE,      // basketball, three points in one read: the ball drops through the hoop
   WIN,        // the victory screen: the name, the final score, confetti
+#if SPORT_LACROSSE()
+  LAX_GOAL,   // lacrosse: the stick whips the ball into the net, which lights up
+#endif
   // The big plays: frame-by-frame pixel art (celeb_art.h), one kind a play,
   // picked by celeb_<sport>.h and drawn from celeb_art_index.h. New plays go
   // at the end, so every kind from DUNK on is art.
@@ -78,13 +81,14 @@ inline bool celeb_is_art(CelebKind k) { return k >= CelebKind::DUNK; }
 
 struct CelebPlan {
   CelebKind kind{CelebKind::NONE};
+  int8_t sweep{0};  // it comes in from the panel beside this one (Team up): 1 from the left, -1 from the right
   uint32_t color{0xFFFFFF};  // the celebrating team's color, lifted for the panel
   uint32_t alt{0xFFFFFF};    // its second color (white or gold when ESPN gives none)
   std::string text;          // the words, "TOUCHDOWN!" or "KC WINS!"
   std::string line2;         // the win's final score, "24-17"; empty otherwise
   uint32_t duration_ms{0};
   bool operator==(const CelebPlan &o) const {
-    return kind == o.kind && color == o.color && alt == o.alt && text == o.text && line2 == o.line2 &&
+    return kind == o.kind && sweep == o.sweep && color == o.color && alt == o.alt && text == o.text && line2 == o.line2 &&
            duration_ms == o.duration_ms;
   }
 };
@@ -99,6 +103,9 @@ constexpr uint32_t kCelebHomeRunMs = 4500;
 constexpr uint32_t kCelebGoalMs = 4500;
 constexpr uint32_t kCelebThreeMs = 3000;
 constexpr uint32_t kCelebWinMs = 10000;
+#if SPORT_LACROSSE()
+constexpr uint32_t kCelebLaxGoalMs = 3500;  // a game has 20 or more, four times hockey's
+#endif
 // The big plays: each art's frames / fps, so the last frame holds to the end.
 constexpr uint32_t kCelebDunkMs = 2500;
 constexpr uint32_t kCelebAlleyOopMs = 3500;

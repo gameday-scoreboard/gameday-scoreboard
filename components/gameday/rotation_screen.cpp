@@ -206,7 +206,7 @@ void GamedayComponent::rot_show_now_(int place, const std::string &what, bool ke
     this->rot_save_();
   }
   bool covered = false;
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
   covered = this->library_tapped_();  // a picture's own Show now is over it
 #endif
   if (keep && r->play.up && r->play.row == row && !covered) {
@@ -215,7 +215,7 @@ void GamedayComponent::rot_show_now_(int place, const std::string &what, bool ke
     return;
   }
   r->bad_id = 0;  // asked for: try it again
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
   this->library_untap_();  // the last tap wins, over a picture's own Show now too
 #endif
   this->rot_do_(::espn::rot_show_now(l, r->play, (uint8_t) row, millis(), r->game));
@@ -268,7 +268,7 @@ void GamedayComponent::rot_slot_down_() {
 
 void GamedayComponent::rot_picture_down_() {
   this->rot_slot_down_();
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
   this->library_rot_end_();
 #endif
 }
@@ -297,7 +297,7 @@ void GamedayComponent::rot_do_(RotDo what) {
   } else if (row.kind == (uint8_t) RotKind::PIC) {
     ESP_LOGI(TAG, "Row %u: picture %u, %u s", (unsigned) (r->play.row + 1), (unsigned) row.id, (unsigned) row.secs);
     this->picture_show_(-1);  // the picture card's, if it has one up
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
     this->library_rot_end_();
 #endif
     const int slot = this->rot_slot_(row.id);
@@ -321,7 +321,7 @@ void GamedayComponent::rot_do_(RotDo what) {
 // The slot of one of the four pictures by its id, -1 when it is gone or the
 // library has taken over from the four (picture_tick_).
 int GamedayComponent::rot_slot_(uint32_t id) const {
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
   if (this->library_playing_())
     return -1;
 #endif
@@ -346,7 +346,7 @@ bool GamedayComponent::rot_can_(const RotRow &row, uint32_t now) {
     case RotKind::PIC:
       return this->rot_slot_(row.id) >= 0;
     case RotKind::LIB:
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
       return this->library_rot_has_(row.id) != 0;
 #else
       return false;
@@ -376,11 +376,13 @@ void GamedayComponent::rotation_tick_() {
   in.now = now;
   in.game = r->game;
   in.keep = r->store.held;
-  in.hold = this->screen_dark() || this->demo_playing_() || this->preview_on() || this->walk_open() ||
+  // Keep score covers every page, so the row under it keeps its time.
+  in.hold = this->screen_dark() || this->keep_up() || this->demo_playing_() || this->preview_on() ||
+            this->walk_open() ||
             (!p.started && !this->board_ready_ && now < kRotBootMs);
   const RotRow row = row_of(l, p);
   const auto *page = ::espn::rot_page(row.kind);
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
   // A picture somebody tapped Show now on has the screen for its time. One
   // that took a library row's place ends that row.
   const bool tapped = this->library_tapped_();
@@ -394,7 +396,7 @@ void GamedayComponent::rotation_tick_() {
   } else if (p.up && row.kind == (uint8_t) RotKind::PIC) {
     in.lost = !r->slot_up;
   } else if (p.up) {
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
     if (this->library_rot_up_(row.id)) {
       r->tries = 0;
       this->rot_page_("Scoreboard");  // under it

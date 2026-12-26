@@ -23,9 +23,9 @@ In Favorite teams, your team has a row in the [Up next list](/using/device-page/
 - **Overtime** reads "OT". In the playoffs, where overtime goes on until someone scores, later periods read "2OT", "3OT" and so on.
 - **A shootout**, in the regular season, reads "SO".
 - **Intermissions** show ESPN's words, like "End of 1st", except after the second overtime and later ones, which read "End 2OT", "End 3OT" and so on to fit the clock row. The ticker shows the series, or the records outside the playoffs. That lasts until the puck drops, even once ESPN shows the next period at its full clock, like "20:00 - 3rd".
-- **The ticker** with the last play. Turn it off with **Last play** under **Ticker** on the device page's Display tab. See [The ticker](/using/ticker/).
+- **The ticker** with the last play. Turn it off with **Last play** under **Line at the bottom** on the device page's Display tab. See [The ticker](/using/ticker/).
 
-On a 128-wide board the records under the logos step aside while the clock runs, so "12:30 3rd" reads on its own, and come back for each intermission and at the final. **Team records during games** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
+On a 128-wide board the records under the logos step aside while the clock runs, so "12:30 3rd" reads on its own, and come back for each intermission and at the final. **Team records** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
 
 On a 128-wide board the row under the clock spells out **shots on goal**, like "Shots on goal 12-16", your team's shots first, the way the scores sit. After the first goal it adds **the latest goal**: when it went in and who scored it, like "Shots 12-16  12:04 Kane". A goal from an earlier period shows its period instead of the clock, like "Shots 21-19  1st Kane", since the clock row above already says which period it is now. A long name shows on its own, like "Shots 6-16  MacKinnon", and one too long to fit leaves the row to the shots. The goal stays on the row until the next one; a goal taken back on review comes off. Now and then ESPN never shows a goal on its own, often one that went to video review; the row then shows just the shots until the next goal. Shots come from ESPN's saves and goals, so shootout attempts don't count. Between periods and after the final the row is left to the line score and leaders cards. A panel that starts mid-game shows the shots right away and the goal from the next one on.
 
@@ -57,11 +57,11 @@ In the playoffs the series, like "CAR leads series 2-0", is in the ticker before
 
 ## The final
 
-The ticker says "Final", or "Final/OT", "Final/SO" or "Final/2OT", with the series or the records. In Favorite teams the final stays up for the **After the final** time (see [Favorite teams](/using/favorites/#when-a-game-is-on)). When Live games shows your first favorite with nothing live, the final stays up for half an hour, then the panel looks up the team's next game.
+The ticker says "Final", or "Final/OT", "Final/SO" or "Final/2OT", with the series or the records. In Favorite teams the final stays up for the **Stays after the final** time (see [Favorite teams](/using/favorites/#when-a-game-is-on)). When Live games shows your first favorite with nothing live, the final stays up for half an hour, then the panel looks up the team's next game.
 
 At the final the board takes turns, 10 seconds each, with the line score: each team's goals by period and the total, with one OT column after overtime (SO after a shootout). On a 64x64 panel the teams sit side by side under their abbreviations, with the periods down the left.
 
-A **Game leaders** card joins the turns: each team's logo and abbreviation with its goal and assist leaders, like "Johnson 2 goals" and "Werenski 2 assists". It shows once at the second intermission and takes its turn at the final. On a 64x64 panel it's the goal leader only, under each abbreviation. Turn it off under **Between games** on the [device page](/using/device-page/).
+A **Game leaders** card joins the turns: each team's logo and abbreviation with its goal and assist leaders, like "Johnson 2 goals" and "Werenski 2 assists". It shows once at the second intermission and takes its turn at the final. On a 64x64 panel it's the goal leader only, under each abbreviation. Turn it off under **What takes turns** on the [device page](/using/device-page/#what-takes-turns)'s Display tab.
 
 With **Last play** on, the final's ticker also runs the goals the panel saw, like "P2 12:04 Crosby goal, PIT 2-1", and ESPN's headline for the game when it has one.
 
@@ -69,7 +69,7 @@ A postponed, canceled or suspended game shows ESPN's word for it and gets no vic
 
 ## Men's college hockey
 
-Every Division I team is in the **NCAAH** tab of the team picker. The season runs from October to the Frozen Four in April. A college game uses the board above, with these differences:
+Every Division I team is in the team chooser: on the device page's Teams tab, tap **Add a team**, then **Hockey**, then **Men's college hockey**. The season runs from October to the Frozen Four in April. A college game uses the board above, with these differences:
 
 - **Rank**: a ranked team has its rank in the ticker in front of its abbreviation, like **#9 MSU**, before the game, between periods and at the final. The rank comes from ESPN with the game.
 - **Records** are wins, losses and ties, like **7-4-2**, the way ESPN writes them, and always show as they are, never as points.

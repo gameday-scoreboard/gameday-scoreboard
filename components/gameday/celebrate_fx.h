@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The celebration animations: fireworks, confetti, a light wave, a ball out
 // of the park, a rippling net, a spinning goal lamp, a three through the
-// hoop, drawn into an RGB565 frame. Pure, no ESPHome or LVGL includes: the
+// hoop, a lacrosse shot, drawn into an RGB565 frame. Pure, no ESPHome or LVGL includes: the
 // panel hands it the LVGL canvas buffer (celebrate_lvgl.h), the host tests
 // and tests/render_celebrations.cpp hand it a plain array, so the GIFs in a
 // review are the firmware's own frames. Fixed-size, no allocation after
@@ -149,6 +149,10 @@ struct CelebParticle {
   uint8_t size;  // 1 or 2 pixels
 };
 
+// How long a celebration takes to cross a panel on its way along a row of
+// them (Team up); the next one starts as it gets there (kTeamWaveMs).
+constexpr float kCelebSweepS = 0.35f;
+
 class Celebration {
  public:
   void start(const CelebPlan &plan, int w, int h, uint32_t seed = 0x9E3779B9) {
@@ -161,6 +165,9 @@ class Celebration {
     next_rocket_ = 0;
     cap_ = celeb_tall(w, h) ? 2 * kCelebParticles : kCelebParticles;
     ball_done_ = false;
+#if SPORT_LACROSSE()
+    lax_bursts_ = 0;
+#endif
     art_.reset();
     switch (plan.kind) {
       case CelebKind::TOUCHDOWN:
@@ -211,6 +218,11 @@ class Celebration {
         if (t_ < 0.05f)
           burst_(net_hit_x_(), net_hit_y_(), 30, plan_.color);
         break;
+#if SPORT_LACROSSE()
+      case CelebKind::LAX_GOAL:
+        lax_step_();
+        break;
+#endif
       default:
         break;
     }
@@ -271,12 +283,20 @@ class Celebration {
         f.clear();
         render_hoop_(f);
         break;
+#if SPORT_LACROSSE()
+      case CelebKind::LAX_GOAL:
+        f.clear();
+        render_lax_(f);
+        break;
+#endif
       case CelebKind::WIN:
       default:
         f.clear();
         break;
     }
     render_particles_(f);
+    if (plan_.sweep != 0)
+      render_sweep_(f);
   }
 
  private:
@@ -285,6 +305,9 @@ class Celebration {
   float t_{0};
   float next_rocket_{0};
   bool ball_done_{false};
+#if SPORT_LACROSSE()
+  uint8_t lax_bursts_{0};
+#endif
   CelebRng rng_;
   CelebParticle p_[2 * kCelebParticles];
   int cap_{kCelebParticles};  // the pool's room for this screen
@@ -445,6 +468,19 @@ class Celebration {
         c = u < 1.0f ? 0 : base;
       c = rgb_scale(c, (int) (256 * fade));
       f.vline(x, 0, h_ - 1, c);
+    }
+  }
+
+  // Coming in from the next panel: a block of the team's color with a white
+  // edge crosses the board, and the show starts behind it. Dark ahead of it.
+  void render_sweep_(CelebFrame &f) const {
+    const int tail = w_ / 3, head = (int) (t_ / kCelebSweepS * (float) (w_ + tail)) + 3;
+    for (int x = 0; x < w_ && head - tail < w_; x++) {
+      const int d = head - (plan_.sweep > 0 ? x : w_ - 1 - x);
+      if (d < 0)
+        f.vline(x, 0, h_ - 1, 0);
+      else if (d < tail)
+        f.vline(x, 0, h_ - 1, d < 3 ? 0xFFFFFF : plan_.color);
     }
   }
 
@@ -634,6 +670,162 @@ class Celebration {
       f.disc(hx, hy + 2 + (int) (d * 10), 1, rgb_scale(0xFF8C1A, (int) ((1 - d) * 256 * fade)));
     }
   }
+
+#if SPORT_LACROSSE()
+  // ---- lacrosse -------------------------------------------------------------
+  // Seen from behind the shooter: the stick whips over from the left, the ball
+  // flies into the top corner, the net bulges and lights up in the team's
+  // color.
+  static constexpr float kLaxWind = 0.18f, kLaxLeave = 0.42f, kLaxHit = 0.72f;  // seconds
+  static constexpr int kLaxCords = 14;  // the net's cords from the pipes to its back
+  struct LaxPoint {
+    float x, y;
+  };
+  struct LaxGoal {
+    int cx, ground, top, w, h;
+    LaxPoint hit;  // where the ball goes in
+    float bulge;   // how far it pushes the net now, in pixels
+  };
+
+  LaxGoal lax_goal_() const {
+    LaxGoal g;
+    g.h = h_ * 36 / 64;
+    g.w = g.h * 7 / 6 < w_ - 18 ? g.h * 7 / 6 : w_ - 18;
+    g.cx = w_ / 2;
+    g.ground = h_ - 1 - h_ / 13;
+    g.top = g.ground - g.h;
+    g.hit = {g.cx + g.w * 0.27f, g.top + g.h * 0.3f};
+    const float since = t_ - kLaxHit;
+    g.bulge = since > 0 ? g.h * 0.3f * expf(-2.6f * since) * cosf(since * 15.0f) : 0;
+    return g;
+  }
+  // Cord i's point k thirds of the way from the pipes to the net's back.
+  static LaxPoint lax_net_(const LaxGoal &g, int i, int k) {
+    const float along = (float) i / kLaxCords * (2 * g.h + g.w), left = g.cx - g.w * 0.5f, deep = k * 0.267f;
+    LaxPoint p;
+    if (along < g.h)
+      p = {left, g.ground - along};
+    else if (along < g.h + g.w)
+      p = {left + along - g.h, (float) g.top};
+    else
+      p = {left + g.w, g.top + along - g.h - g.w};
+    p.x += (g.cx - p.x) * deep;
+    p.y += (g.ground - g.h * 0.3f - p.y) * deep;
+    const float far = (fabsf(p.x - g.hit.x) + fabsf(p.y - g.hit.y)) / (g.h * 0.75f);
+    if (k > 0 && far < 1) {
+      const float push = (1 - far) * g.bulge * (0.3f + 0.15f * k);
+      p.x += push;
+      p.y -= push;
+    }
+    return p;
+  }
+  void lax_line_(CelebFrame &f, LaxPoint a, LaxPoint b, uint32_t rgb) const {
+    f.line((int) lroundf(a.x), (int) lroundf(a.y), (int) lroundf(b.x), (int) lroundf(b.y), rgb);
+  }
+  // The stick at t seconds: its hands, below the board, and where it points.
+  void lax_stick_(const LaxGoal &g, float t, LaxPoint &hands, LaxPoint &way) const {
+    float u = (t - kLaxWind) / kLaxLeave;
+    u = u < 0 ? 0 : u > 1 ? 1 : u;
+    const float a = 2.05f - 1.55f * u * u * (3 - 2 * u);
+    hands = {std::max(w_ * 0.05f, g.cx - g.w * 1.05f), h_ * 1.0625f};
+    way = {cosf(a), -sinf(a)};
+  }
+
+  void lax_step_() {
+    static constexpr float kAt[4][3] = {
+        {kLaxHit, 0, 0}, {1.15f, 0.16f, 0.36f}, {1.6f, 0.84f, 0.34f}, {2.1f, 0.3f, 0.3f}};
+    if (lax_bursts_ >= 4 || t_ < kAt[lax_bursts_][0])
+      return;
+    const LaxGoal g = lax_goal_();
+    const float *at = kAt[lax_bursts_];
+    if (lax_bursts_++ == 0)
+      burst_(g.hit.x, g.hit.y, 44, plan_.color);
+    else
+      burst_(at[1] * w_, at[2] * h_, 30, plan_.color);
+  }
+
+  void render_lax_(CelebFrame &f) const {
+    const float fade = fade_(), since = t_ - kLaxHit, s = h_ / 64.0f;
+    const LaxGoal g = lax_goal_();
+    auto lit = [&](uint32_t rgb, float k) { return rgb_scale(rgb, (int) (256 * k * fade)); };
+    // The crowd's cameras, more of them after the goal
+    for (int i = 0; i < w_ * h_ / 500; i++) {
+      uint32_t r = (uint32_t) i * 2654435761u + (uint32_t) (t_ * 7 + i * 0.37f) * 40503u;
+      r = (r ^ r >> 13) * 0x5BD1E995u;
+      r ^= r >> 15;
+      f.put((int) (r % (uint32_t) w_), (int) ((r >> 12) % (uint32_t) g.ground),
+            lit(0xFFFFFF, since > 0 ? 0.6f : 0.25f));
+    }
+    // Rings run out from where the ball hit
+    for (int k = 0; k < 3; k++) {
+      const float r = (since - k * 0.16f) * w_ * 0.75f;
+      if (r <= 0 || r >= w_ * 0.8f)
+        continue;
+      LaxPoint was{g.hit.x + r, g.hit.y};
+      for (int a = 1; a <= 32; a++) {
+        const LaxPoint now{g.hit.x + cosf(a * 0.19635f) * r, g.hit.y + sinf(a * 0.19635f) * r};
+        lax_line_(f, was, now, lit(plan_.color, 1 - r / (w_ * 0.8f)));
+        was = now;
+      }
+    }
+    f.rect(0, g.ground + 1, w_ - 1, h_ - 1, lit(plan_.color, 0.28f));
+    f.hline(g.cx - g.w * 4 / 5, g.cx + g.w * 4 / 5, h_ - 2, lit(0xFFFFFF, 0.6f));
+    // The net, light running out of its back to the pipes after the goal
+    for (int k = 1; k <= 3; k++) {
+      const float glow = since > 0 ? 0.5f + 0.5f * sinf(since * 9.0f + k * 1.4f) : 0;
+      const uint32_t cord = lit(rgb_mix(0x70707A, plan_.color, (int) (glow * 256)), 0.8f + 0.2f * glow);
+      LaxPoint was = lax_net_(g, 0, k);
+      for (int i = 0; i <= kLaxCords; i++) {
+        const LaxPoint p = lax_net_(g, i, k);
+        lax_line_(f, lax_net_(g, i, k - 1), p, cord);
+        lax_line_(f, was, p, cord);
+        was = p;
+      }
+    }
+    const uint32_t pipe = lit(since > 0 && since < 0.6f && (int) (since * 14) % 2 == 0 ? 0xFFFFFF : 0xFF5A00, 1);
+    const int l = g.cx - g.w / 2, r = g.cx + g.w / 2, thick = h_ >= 128 ? 2 : 1;
+    f.rect(l - thick, g.top - thick, r + thick, g.top, pipe);
+    f.rect(l - thick, g.top, l, g.ground, pipe);
+    f.rect(r, g.top, r + thick, g.ground, pipe);
+    LaxPoint hands, way;
+    if (t_ < 1.1f) {
+      lax_stick_(g, t_, hands, way);
+      if (t_ > 0.6f)
+        hands.y += (t_ - 0.6f) * (t_ - 0.6f) * h_ * 5;  // it drops out of sight
+      const LaxPoint neck{hands.x + way.x * h_ * 0.7f, hands.y + way.y * h_ * 0.7f};
+      for (int o = 0; o < 2; o++)
+        lax_line_(f, {hands.x + o, hands.y}, {neck.x + o, neck.y}, lit(0xB0B0B8, 1));
+      // The head, {along the shaft, to its side}, and the mesh across it
+      static constexpr int8_t kHead[10][2] = {{0, -1}, {5, -4}, {11, -6}, {16, -5}, {18, -2},
+                                              {18, 2}, {16, 5}, {11, 6},  {5, 4},   {0, 1}};
+      static constexpr uint8_t kMesh[7][2] = {{1, 8}, {2, 7}, {3, 6}, {1, 6}, {2, 6}, {2, 8}, {3, 7}};
+      LaxPoint head[10];
+      for (int i = 0; i < 10; i++)
+        head[i] = {neck.x + (kHead[i][0] * way.x - kHead[i][1] * way.y) * s,
+                   neck.y + (kHead[i][0] * way.y + kHead[i][1] * way.x) * s};
+      for (const auto &m : kMesh)
+        lax_line_(f, head[m[0]], head[m[1]], lit(0x707070, 1));
+      for (int i = 0; i < 10; i++)
+        lax_line_(f, head[i], head[(i + 1) % 10], lit(plan_.color, 1));
+    }
+    if (t_ >= kLaxHit + 0.25f)
+      return;
+    // The ball, in the stick until it leaves, then smaller as it goes
+    lax_stick_(g, t_ < kLaxLeave ? t_ : kLaxLeave, hands, way);
+    const float reach = h_ * 0.7f + 10 * s;
+    const LaxPoint from{hands.x + way.x * reach, hands.y + way.y * reach};
+    for (int k = 7; k >= 0; k--) {
+      float u = (t_ - kLaxLeave - k * 0.018f) / (kLaxHit - kLaxLeave);
+      if (u < 0 && k > 0)
+        continue;
+      u = u < 0 ? 0 : u > 1 ? 1 : u;
+      const float x = from.x + (g.hit.x - from.x) * u;
+      const float y = from.y + (g.hit.y - from.y) * u - sinf(u * 3.1416f) * h_ * 0.05f;
+      const int size = std::max(1, (int) lroundf((3 - 1.8f * u) * s));
+      f.disc((int) x, (int) y, k == 0 ? size : size - 1, k == 0 ? lit(0xFFFFFF, 1) : lit(plan_.color, 1 - k * 0.11f));
+    }
+  }
+#endif  // SPORT_LACROSSE()
 };
 
 }  // namespace espn

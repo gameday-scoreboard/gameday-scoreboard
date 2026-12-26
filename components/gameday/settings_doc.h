@@ -48,6 +48,7 @@
 #include "auto_update.h"
 #include "espn_parse.h"
 #include "fx_playlists.h"
+#include "league_switches.h"
 #include "playlists.h"
 #include "rotation.h"
 #include "scroll_speed.h"
@@ -61,9 +62,10 @@ constexpr int kSettingsSchema = 1;
 // The largest import the panel reads. A typical document is about 1 KB; one
 // with every favorite in all 16 playlists is about 6 KB, four full effect
 // playlists add about 3 KB, and 16 followed golfers with names at their cap
-// add about 1.5 KB (test_settings.cpp checks the fullest export fits). The
-// buffer is PSRAM, held only during an import.
-constexpr size_t kSettingsMaxBytes = 16384;
+// add about 1.5 KB. Each playlist can name every league, so a league switched
+// on adds up to about 200 bytes. test_settings.cpp checks the fullest export
+// fits. The buffer is PSRAM, held only during an import.
+constexpr size_t kSettingsMaxBytes = 20480;
 
 enum class SettingType : uint8_t { NONE, BOOL, INT, TEXT, LIST, PLAYLISTS, CARDS, FX_PLAYLISTS };
 
@@ -77,11 +79,18 @@ inline SettingType setting_type(const char *k) {
                                       "serpentine", "fliss"};
   static const char *const kInt[] = {"mode",  "rotate",   "rotsec",   "panels",    "lockon",
                                      "release", "collide", "msgevery", "nightlevel", "list", "pregame",
-                                     "wakelead", "celebrate", "wxunit", "wxline", "wxlook", "flrad", "flface", "fllook", "flrare", "flkind", "flempty", "f1look", "games", "gameslook"};
+                                     "wakelead", "celebrate", "wxunit", "wxline", "wxlook", "flrad", "flface", "fllook", "flrare", "flkind", "flempty", "f1look", "games", "gameslook", "tv_delay"};
   static const char *const kText[] = {"fav1", "fav2", "fav3",       "fav4",     "tz",   "msg",
                                       "msgurl", "nightstart", "nightend", "nick", "cdname", "cddate", "hook",
-                                      "sport", "livesp", "town", "after", "records", "remote1", "remote2", "remote3", "remote4", "flrx",
-                                      "f1scenes", "f1driver", "golfscenes", "leaderboards", "big", "ufccards", "ufcfighters", "rots"};
+                                      "sport", "livesp", "town", "after", "records", "teamup", "remote1", "remote2", "remote3", "remote4", "flrx",
+                                      "f1scenes", "f1driver", "golfscenes", "leaderboards", "big", "ufccards", "ufcfighters", "rots",
+#if LEAGUE_NASCAR()
+                                      "nascardriver",
+#endif
+#if LEAGUE_INDYCAR()
+                                      "indycardriver",
+#endif
+                                     };
   static const char *const kList[] = {"favs", "live"};
   for (const char *b : kBool)
     if (strcmp(k, b) == 0)
@@ -135,7 +144,7 @@ inline std::string fav_ref_text(JsonObjectConst t) {
 // are left out here too. sched is sched_backup's number: during a schedule's
 // hours the state's mode and playlist are the schedule's, and a restore would
 // make them the owner's.
-inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brightness, int scroll, JsonDocument &out,
+inline void settings_from_state(JsonObjectConst s, LeagueMask live_mask, int brightness, int scroll, JsonDocument &out,
                                 uint32_t sched = 0) {
   out.clear();
   out["schema"] = kSettingsSchema;
@@ -146,15 +155,22 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
   // In the device page's order. Ints, switches and text have the state's
   // key and type; the rest are converted.
   static const char *const kKeys[] = {"nick",     "mode",     "favs",     "rotate",      "rotsec",     "lockon",     "release",
-                                      "collide",  "today",    "jump",     "banner",      "favtake",    "live",       "livesp",     "games", "gameslook",
+                                      "tv_delay", "collide",  "today",    "jump",     "banner",      "favtake",    "live",       "livesp",     "games", "gameslook",
                                       "tz",       "tzauto",   "down",     "count",       "match",      "play",
-                                      "odds",     "leaders",  "scores",   "field",    "winbar",      "spark",      "records",    "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
+                                      "odds",     "leaders",  "scores",   "field",    "winbar",      "spark",      "records",    "teamup",   "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
                                       "nightstart", "nightend", "nightscreen", "nightlevel", "wake", "wakelead",
                                       "after",    "holidayfx",    "takeover", "cards",    "countdown",
                                       "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "wxline",   "wxlook",   "flrad",    "flface",   "fllook",   "flrare",   "flkind",   "flempty",  "fliss",    "flrx",     "f1scenes", "f1moments", "f1driver", "f1look", "golfscenes", "golfmoments", "ufccards", "ufcfighters", "gameleaders",
                                       "msg",      "msgurl",   "msgevery", "autoupd",     "beta",
                                       "lists",    "list",     "sport",    "hook",       "pregame",  "remote1",  "remote2",  "remote3",  "remote4",
-                                      "fxlists",  "rots",     "big",      "serpentine"};
+                                      "fxlists",  "rots",     "big",      "serpentine",
+#if LEAGUE_NASCAR()
+                                      "nascardriver",
+#endif
+#if LEAGUE_INDYCAR()
+                                      "indycardriver",
+#endif
+                                     };
   for (const char *k : kKeys) {
     if (strcmp(k, "favs") == 0) {
       // An empty slot is "", kept so the teams after it keep their buttons;
@@ -253,7 +269,7 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
     } else if (strcmp(k, "live") == 0) {
       JsonArray live = out["live"].to<JsonArray>();
       for (const auto &l : kLeagues)
-        if (live_mask_games(live_mask) & (1u << (uint8_t) l.league))
+        if (game_leagues(live_mask) & league_bit(l.league))
           live.add(l.key);
     } else if (strcmp(k, "tz") == 0) {
       if (s["tz_name"].is<const char *>())
@@ -324,6 +340,7 @@ struct SettingsTarget {
 
 struct SettingsImport {
   std::vector<SetOp> ops;  // in kSetKeys order, as apply_ops_ applies them
+  bool backup{false};      // a whole backup: it names a mode, known here or not. A playlist edit doesn't
   int brightness{-1};      // -1: leave it
   int scroll{-1};
   bool restart{false};  // the screen's shape, or what two rows show, changes, so the panel restarts
@@ -389,6 +406,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
     return detail::settings_fail(out, "Not a settings backup.");
   if (schema > kSettingsSchema)
     return detail::settings_fail(out, "This backup is from newer firmware. Update the panel, then restore it.");
+  out.backup = !doc["mode"].isNull();
   // Saved from this panel (after a factory reset, say), not from another one.
   bool same_panel = !target.name.empty() && doc["name"].is<const char *>() && target.name == doc["name"].as<const char *>();
   // A sport row only plays in Favorite teams, and putting one on switches
@@ -453,7 +471,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
         if (rows > 1)
           text += "x" + std::to_string(rows);
         in_range = in_range && parse_set(k, text, op, target.fav_max);
-        bool clamped = op.kind == SetKind::ROTATE || op.kind == SetKind::ROTSEC || op.kind == SetKind::LOCKON || op.kind == SetKind::RELEASE ||
+        bool clamped = op.kind == SetKind::ROTATE || op.kind == SetKind::ROTSEC || op.kind == SetKind::LOCKON || op.kind == SetKind::RELEASE || op.kind == SetKind::TV_DELAY ||
                        op.kind == SetKind::MSGEVERY || op.kind == SetKind::NIGHT_LEVEL ||
                        op.kind == SetKind::PREGAME || op.kind == SetKind::WAKE_LEAD;
         if (!in_range || (clamped && op.value != n)) {
@@ -492,6 +510,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
             (k == "hook" && !hook_url_ok(text)) ||
             (k == "sport" && text != "none" && sport_row_from_key(text.c_str()) == 0) ||
             (k == "after" && after_parse(text) < 0) || (k == "records" && records_live_parse(text) < 0) ||
+            (k == "teamup" && team_up_parse(text) < 0) ||
             (k == "big" && panel_shape::big_parse(text.c_str()) < 0) ||
             (k == "ufccards" && ufc_cards_from(text) < 0)) {
           out.skipped.push_back(k + "=" + text);
@@ -702,7 +721,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
           // (from newer firmware) is left out and listed. No lg at all (an
           // app or a backup from before sports): the playlist keeps the
           // sports it has now ('@lg').
-          uint16_t leagues = 0;
+          LeagueMask leagues = 0;
           std::string keep = e["lg"].isNull() ? ",@lg" : "";
           if (!e["lg"].isNull()) {
             if (!e["lg"].is<JsonArrayConst>())

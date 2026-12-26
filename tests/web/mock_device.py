@@ -44,11 +44,12 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          Effects. fail "screen" is firmware
                          without it (404), "screen_starting" a panel that hasn't
                          started copying yet (409). The reset body's "screen", "256x64"
-                         or "128x128", draws a bigger panel's screen
+                         or "128x128", draws a bigger panel's screen. See
+                         MOCK_TEXT_BOARD for the Scoreboard's own picture
   GET  /gameday/panels   this panel's line and the other panels it has heard from
                          (components/gameday/panels_near.h panels_json): the reset
                          body's "panels", [{"name", "ip", "age"}], none by default.
-  POST /gameday/panels   on=1|0, Panel on. These two and /gameday/screen answer a page
+  POST /gameday/panels   on=1|0, Panel on; teamup= and teamask=0, Team up. These two and /gameday/screen answer a page
                          on the home network at any address; every other route answers
                          403 to a page from another address, as ESPHome 2026.12 does
   GET  /gameday/report   the problem report (components/gameday/report_page.cpp): a
@@ -56,6 +57,12 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          tests/fixtures/report/report-waveshare.json
   POST /gameday/picture  a PNG or GIF body kept in the first free slot, or delete=N;
                          400 with "error" when refused (picture.h)
+  GET  /gameday/keep     Keep score (components/gameday/keep_score.h): the game as it is
+  POST /gameday/keep     do=start, bag, round, undo ... from a form body; the answer is
+                         the game after it, or 400 with "error". The rules here are
+                         checked against the panel's by tests/fixtures/keep_cases.json.
+                         404 with the reset body's "state": {"keep": null}, firmware
+                         from before it
   GET  /gameday/library  the picture library: {"present", "used", "total", "max", "w", "h",
                          "frames", "rules", "items"}; ?file=<id> is one file as uploaded.
                          404 (firmware without it) unless the reset body has "library"
@@ -104,6 +111,7 @@ least recently used one that isn't being answered, unanswered, as ESP-IDF's
 lru_purge does. GET /_serial is {"ms", "open": connections counted,
 "served": ["GET /gameday/state?_=...", ...]}, the requests answered since the
 reset, in order.
+GET /_leagues is every league this build has, as the page names it.
 GET /_log lists the /gameday/set, /gameday/action,
 /gameday/wifi and /gameday/settings requests seen since the last reset, and
 the entity posts (/select/Effect/set and the like), which change the entity
@@ -144,28 +152,33 @@ REPO = Path(__file__).resolve().parents[2]
 WEB = Path(os.environ.get("GAMEDAY_WEB", REPO / "firmware" / "web"))
 
 # Same tables the firmware and scripts/build_web.py read.
-TEAM_RE = re.compile(r'\{League::([A-Z]+),\s*(\d+),\s*"([^"]*)",\s*"([^"]*)",\s*(\d+)\}')
+TEAM_RE = re.compile(r'\{League::(\w+),\s*(\d+),\s*"([^"]*)",\s*"([^"]*)",\s*(\d+)\}')
 TZ_RE = re.compile(r'\{"([^"]+)",\s*"([^"]+)",\s*"([^"]+)"\}')
-TEAMS = {}
-for lg, tid, abbr, name, _ in TEAM_RE.findall((REPO / "components/gameday/teams.h").read_text(encoding="utf-8")):
-    TEAMS[(lg.lower(), int(tid))] = (abbr, name)
 # kLeagues order, which is the order the firmware lists live leagues in.
 sys.path.insert(0, str(REPO / "components" / "gameday"))
-from leagues_table import leagues  # noqa: E402
+from leagues_table import leagues, switches, without_off  # noqa: E402
 
 LEAGUES = [row["key"] for row in leagues()]
+# teams.h holds the leagues that are off too.
+TEAMS = {(lg.lower(), int(tid)): (abbr, name) for lg, tid, abbr, name, _ in TEAM_RE.findall(
+    (REPO / "components/gameday/teams.h").read_text(encoding="utf-8")) if lg.lower() in LEAGUES}
 LEAGUE_SPORT = {row["key"]: row["sport"].lower() for row in leagues()}
 # leagues.h leaderboard_sport(): golf ranks a field, so its tours have no Live games.
 LEADERBOARD_SPORTS = ("golf",)
 GAME_LEAGUES = [lg for lg in LEAGUES if LEAGUE_SPORT[lg] not in LEADERBOARD_SPORTS]
+# set_request.h kNoTeamLeagues: what a panel with nothing picked scans.
+NO_TEAM_LEAGUES = [lg.lower() for lg in re.findall(r"League::(\w+)", re.search(
+    r"kNoTeamLeagues\[\] = \{(.*?)\};",
+    (REPO / "components/gameday/set_request.h").read_text(encoding="utf-8"), re.S).group(1)) if lg.lower() in LEAGUES]
 # The state's lbleagues: each leaderboard league with its name (leaderboards.h leaderboard_name).
 LB_NAMES = {"pga": "PGA Tour", "lpga": "LPGA", "eur": "DP World Tour"}
 LB_LEAGUES = [{"key": lg, "name": LB_NAMES.get(lg, lg.upper()), "sport": LEAGUE_SPORT[lg]}
               for lg in LEAGUES if LEAGUE_SPORT[lg] in LEADERBOARD_SPORTS]
-# leagues.h kSportKeys: the sport rows' words, in Sport order.
-SPORT_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kSportKeys\[kSportCount\] = \{(.*?)\};",
-                                                    (REPO / "components/gameday/leagues.h").read_text(encoding="utf-8"),
-                                                    re.S).group(1)))
+# leagues.h kSportKeys: the sport rows' words, in Sport order. Lacrosse is a sport only with one of its leagues on.
+SPORT_KEYS = tuple(k for k in re.findall(r'"(\w+)"', re.search(r"kSportKeys\[kSportCount\] = \{(.*?)\};",
+                                                              (REPO / "components/gameday/leagues.h").read_text(encoding="utf-8"),
+                                                              re.S).group(1))
+                   if k != "lacrosse" or k in LEAGUE_SPORT.values())
 # tourney.h kTourneys: every tournament row's key, offered now or not.
 TOURNEY_KEYS = tuple(re.findall(r'^\s*\{"(\w+)",', re.search(
     r"kTourneys\[kTourneyCount\] = \{(.*?)\n\};",
@@ -176,12 +189,14 @@ TZ_ROWS = TZ_RE.findall(TZ_TEXT)
 TZS = [name for name, _posix, _iana in TZ_ROWS]
 
 # /gameday/set's keys in the order the firmware applies them, and its limits.
-SET_H = (REPO / "components/gameday/set_request.h").read_text(encoding="utf-8")
+SET_H = without_off((REPO / "components/gameday/set_request.h").read_text(encoding="utf-8"))
 # The F1 page's scenes in the panel's order (racing_settings.h), and the
 # drivers of the recorded Qatar race (tests/fixtures/f1) its state lists.
 F1_SCENES = ("track", "ribbon", "battle", "driver")
 # golf_settings.h kGolfSceneKeys, in the panel's order
 GOLF_SCENES = ("board", "golfer", "course", "holecam")
+BOARDS = tuple(s for s in ("nascar", "indycar") if switches()[s.upper()])  # racing_board.h kBoardSeries
+LIVE_SPORTS = ("f1", "golf", "ufc") + BOARDS
 F1_DRIVERS = ("ANT", "RUS", "PIA", "NOR", "VER", "LEC", "HAM", "ALO")
 SET_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kSetKeys\[\] = \{(.*?)\};", SET_H, re.S).group(1)))
 # celebnow's refusals (celeb_now.h celeb_now_words), by their "why".
@@ -194,8 +209,8 @@ LIMITS = {k: int(v) for k, v in re.findall(r"(?:constexpr|static const) (?:int|s
                                              SET_H + MESSAGE_H +
                                              (REPO / "components/gameday/startup.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/playlists.h").read_text(encoding="utf-8") +
-                                             (REPO / "components/gameday/fx_playlists.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/rotation.h").read_text(encoding="utf-8") +
+                                             (REPO / "components/gameday/fx_playlists.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/hook.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/weather.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/wake.h").read_text(encoding="utf-8"))}
@@ -215,6 +230,10 @@ BIG = ("game", "scores")
 # Team records during games (records.h records_live_word).
 RECORDS = tuple(re.findall(r'return "(\w+)";', re.search(r"records_live_word\(.*?\n}\n",
                            (REPO / "components/gameday/records.h").read_text(encoding="utf-8"), re.S).group(0)))
+# Team up (team_up.h team_up_word) and its longest team word.
+TEAM_UP_H = (REPO / "components/gameday/team_up.h").read_text(encoding="utf-8")
+TEAM_UP = tuple(re.findall(r'return "(\w+)";', re.search(r"team_up_word\(.*?\n}\n", TEAM_UP_H, re.S).group(0)))
+TEAM_WORD_MAX = int(re.search(r"kTeamWordMax = (\d+);", TEAM_UP_H)[1])
 FAV_MAX = int(re.search(r"FAV_MAX = (\d+);", (REPO / "components/gameday/gameday.h").read_text(encoding="utf-8"))[1])
 # The Flights page's distance steps (flights.h): miles, km and the default step.
 FLIGHTS_H = (REPO / "components/gameday/flights.h").read_text(encoding="utf-8")
@@ -256,7 +275,7 @@ CARDS = [(m[1], m[2], m[3] == "true", m[4]) for m in re.finditer(
 OWN_SWITCH_CARDS = {"countdown": "countdown", "top25": "top25", "news": "news", "gameleaders": "gameleaders",
                     "weather": "wxon"}
 # The settings backup's key types and export order (settings_doc.h).
-SETTINGS_H = (REPO / "components/gameday/settings_doc.h").read_text(encoding="utf-8")
+SETTINGS_H = without_off((REPO / "components/gameday/settings_doc.h").read_text(encoding="utf-8"))
 
 
 def _settings_list(name):
@@ -293,6 +312,15 @@ def athlete_abbr(name):
 UFC_CARDS = ("main", "maincard", "all", "off")  # ufc_settings.h kUfcCardsKeys
 
 
+def board_driver(v):
+    """racing_board.h board_driver_from(): an id and a name, "" for none. None for anything else."""
+    m = re.fullmatch(r"([0-9]{1,10}):(.*)", v)
+    name = message_clean(re.sub("[,;]", "", m[2]), 23, False) if m else ""
+    if v and (not name or not 0 < int(m[1]) < 2 ** 32):
+        return None
+    return f"{int(m[1])}:{name}" if v else ""
+
+
 def ufc_fighters(v):
     """ufc_settings.h ufc_fighters_from(): each an id and a name, a repeat
     dropped, at most 8. None for anything else."""
@@ -325,7 +353,7 @@ def team(lg, tid):
 
 INITIAL = {
     "name": "gameday-2f6a70", "version": "v1.5.4", "board": "waveshare", "setup": True, "panels": 2, "rows": 1, "big": "game", "serpentine": False, "built": "128x64",
-    "mode": 4, "rotate": 1, "rotsec": 60, "lockon": 15, "release": 30, "collide": 0,
+    "mode": 4, "rotate": 1, "rotsec": 60, "lockon": 15, "release": 30, "tv_delay": 0, "tv_sync": {"result": "idle", "tap": 0, "at": 0, "away": "", "home": "", "scores": []}, "collide": 0,
     "favs": [team("nfl", 6), team("nfl", 34), team("ncaa", 145), {}],
     "favmax": FAV_MAX, "lists": [], "list": 0, "listmax": LIMITS["kListMax"], "sports": [], "sport": "", "sched": 0,
     # Tournament rows (tourney.h): the ones offered now, {"k", "n"}, and the one
@@ -335,10 +363,11 @@ INITIAL = {
     # The WizMote's buttons (set_request.h RemoteTarget), each on its own favorite until set.
     "remote": [{"v": "fav"}, {"v": "fav"}, {"v": "fav"}, {"v": "fav"}],
     # Effect playlists (fx_playlists.h), the one playing (0 none), the limits and wait steps.
+    "keep": {"on": False},
     "fxlists": [], "fxlist": 0, "fxlistmax": LIMITS["kFxListMax"], "fxmax": LIMITS["kFxEntryMax"],
     "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True, "livesp": "", "games": 1, "gameslook": 0,
     "tz": 1, "tz_name": "US Central", "tz_auto": True,
-    "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "scores": False, "field": True, "winbar": True, "spark": True, "records": "breaks", "opp": True, "celebrate": 2, "walk": False, "bigplays": True, "best": False, "bootaddr": False,
+    "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "scores": False, "field": True, "winbar": True, "spark": True, "records": "breaks", "teamup": "off", "teamword_set": False, "teamask": True, "team": [], "opp": True, "celebrate": 2, "walk": False, "bigplays": True, "best": False, "bootaddr": False,
     "autoupd": False, "beta": False, "countdown": True, "top25": True, "news": False, "cdname": "", "cddate": "",
     "gameleaders": True,
     # cards.h: the Between games list, rebuilt by state_doc() from these choices.
@@ -572,10 +601,26 @@ def entity_post(path, q):
         state_doc()
     return True
 
+def send_pushed(write, sent):
+    """Writes the changes in PUSHED after the first `sent` to an open stream and
+    returns how many have gone out now. Counted as they are written: a post that
+    lands during the writes goes out on the next call, not never."""
+    # A reset empties the list under an open stream
+    sent = min(sent, len(PUSHED))
+    for e in PUSHED[sent:]:
+        write(("event: state\ndata: " + json.dumps(state_event(e)) + "\n\n").encode())
+        sent += 1
+    return sent
+
 STATE = copy.deepcopy(INITIAL)
 FAIL = set()
 # The /gameday/screen size: 128x64 unless the reset body asks for another layout.
 SCREEN = {"w": 128, "h": 64}
+# MOCK_TEXT_BOARD=1 (the page tests): the Scoreboard sends no picture unless the
+# reset body has "picture", so the page draws the game itself, as it does until
+# the first picture is in.
+TEXT_BOARD = os.environ.get("MOCK_TEXT_BOARD") == "1"
+PICTURE = [False]
 # The other panels this one has heard from, for GET /gameday/panels.
 PANELS = []
 # panels_near.h origin_at_home, near enough for the tests' addresses.
@@ -811,9 +856,11 @@ def lib_post(raw, q):
 
 # The adsb.lol key the page set: kept here, never in the state (set_key_secret).
 FL_KEY = [""]
+TEAM_WORD = [""]
 
 
 def reset_state(overrides):
+    keep_reset()
     PIC_FILES.clear()
     FAV_NAMES.clear()
     STATE.clear()
@@ -822,6 +869,9 @@ def reset_state(overrides):
     FL_KEY[0] = STATE.pop("flkey", "")
     if FL_KEY[0]:
         STATE["flkey_set"] = True
+    TEAM_WORD[0] = STATE.pop("teamword", "")
+    if TEAM_WORD[0]:
+        STATE["teamword_set"] = True
     # A null override drops the key, like firmware that doesn't send it.
     for k in [k for k, v in STATE.items() if v is None]:
         del STATE[k]
@@ -864,6 +914,292 @@ def set_rotate_seconds(v):
 
 # message.h's emoji(): left out of a message rather than drawn as '?'.
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE00-\uFE0F\u200D\u20E3\U000E0000-\U000E007F]")
+
+
+# Keep score's games: key, to, win by, the bags each side throws in a round, serve, minutes.
+KEEP_GAMES = [(k, int(to), int(by), int(bags), serve == "true", int(mins)) for k, to, by, bags, serve, mins in re.findall(
+    r'\{"(\w+)",\s*"[^"]*",\s*"[^"]*",\s*(\d+),\s*(\d+),\s*(\d+),\s*(true|false),\s*(\d+)\}',
+    (REPO / "components/gameday/keep_score.h").read_text(encoding="utf-8"))]
+KEEP_HIST, KEEP_UNDO = 48, 24  # kKeepHistMax, kKeepUndoMax
+KEEP = {}
+# What Undo gives back; names, colors and the clock stay as they are.
+KEEP_SCORE = ("score", "round", "hole", "wins", "round_n", "over", "winner", "serve", "hist")
+
+
+def keep_reset():
+    KEEP.clear()
+    KEEP.update(on=False, game=KEEP_GAMES[0], to=0, by=1, mins=0, score=[0, 0], round=[0, 0], hole=[0, 0], wins=[0, 0],
+                round_n=1, over=False, winner=0, serve=0, name=["Home", "Away"], rgb=["E8303A", "2F7BFF"], title="",
+                clock=-1, since=None, hist=[], undo=[])
+
+
+keep_reset()
+
+
+def keep_clock():
+    k = KEEP
+    ran = int(time.time() - k["since"]) if k["since"] is not None else 0
+    return k["clock"] if k["clock"] < 0 else max(0, k["clock"] - ran) if k["mins"] else min(5999, k["clock"] + ran)
+
+
+def keep_server():
+    k = KEEP
+    total, close = sum(k["score"]), 2 * (k["to"] - 1)
+    deuce = k["to"] > 0 and min(k["score"]) >= k["to"] - 1
+    return (k["serve"] + (close // 2 + total - close if deuce else total // 2)) % 2
+
+
+def keep_undo_next():
+    k = KEEP
+    if k["undo"]:
+        return k["undo"][-1][0]
+    if k["game"][3] and k["hist"] and not any(k["round"]):
+        return "round"
+    return "point" if k["over"] and not k["game"][3] else ""
+
+
+def keep_tick():
+    """keep_tick() in keep_score.h: the clock ran out."""
+    if KEEP["since"] is not None and KEEP["mins"] and keep_clock() == 0:
+        keep_stop()
+        keep_check()
+
+
+def keep_doc():
+    k = KEEP
+    keep_tick()
+    return {"on": k["on"], "game": k["game"][0], "title": k["title"], "to": k["to"], "by": k["by"], "mins": k["mins"],
+            "bags": k["game"][3], "round": k["round_n"], "undo": keep_undo_next(), "over": k["over"],
+            "winner": k["winner"] if k["over"] else -1,
+            "serve": keep_server() if k["game"][4] and not k["over"] else -1,
+            "clock": keep_clock(), "running": k["since"] is not None,
+            "sides": [{"name": k["name"][i], "rgb": k["rgb"][i], "score": k["score"][i], "round": k["round"][i],
+                       "hole": k["hole"][i], "wins": k["wins"][i]} for i in (0, 1)],
+            "first": k["round_n"] - len(k["hist"]), "hist": k["hist"]}
+
+
+def keep_stop():
+    KEEP["clock"], KEEP["since"] = keep_clock(), None
+
+
+def keep_buzzer():
+    return KEEP["mins"] > 0 and KEEP["clock"] == 0 and KEEP["since"] is None
+
+
+def keep_unwin():
+    KEEP["over"] = False
+    KEEP["wins"][KEEP["winner"]] -= 1
+
+
+def keep_net(row, sign):
+    k = KEEP
+    net = row[0] - row[1]
+    side = 0 if net > 0 else 1
+    score = k["score"][side] + sign * abs(net)
+    k["score"][side] = min(199, max(0, score))
+    if score > 199:
+        k["hist"] = []
+
+
+def keep_round_back():
+    k = KEEP
+    if not k["game"][3] or not k["hist"] or any(k["round"]):
+        return False
+    if k["over"]:
+        keep_unwin()
+    row = k["hist"].pop()
+    keep_net(row, -1)
+    k.update(round=row[:2], hole=row[2:], round_n=max(1, k["round_n"] - 1))
+    return True
+
+
+def keep_check():
+    k = KEEP
+    lead = 0 if k["score"][0] > k["score"][1] else 1
+    ahead = k["score"][lead] - k["score"][1 - lead]
+    if k["over"] or ahead == 0 or not (k["to"] and k["score"][lead] >= k["to"] and ahead >= k["by"] or keep_buzzer()):
+        return
+    keep_stop()
+    k["over"], k["winner"] = True, lead
+    k["wins"][lead] += 1
+
+
+def keep_new():
+    k = KEEP
+    k.update(score=[0, 0], round=[0, 0], hole=[0, 0], hist=[], round_n=1, over=False, serve=1 - k["serve"], since=None)
+    k["clock"] = k["mins"] * 60 if k["mins"] else 0 if k["clock"] >= 0 else -1
+
+
+def keep_add(side, n):
+    k = KEEP
+    bags = k["game"][3]
+    if bags:
+        if n < 0 and not k["round"][side]:
+            keep_round_back()
+            return
+        p = k["round"][side] = min(bags * 3, max(0, k["round"][side] + n))
+        k["hole"][side] = min(p // 3, max(k["hole"][side], (p - bags + 1) // 2 if p > bags else 0))
+        return
+    if k["over"]:
+        keep_unwin()
+    k["score"][side] = min(199, max(0, k["score"][side] + n))
+    keep_check()
+
+
+def keep_swap():
+    k = KEEP
+    for a in ("score", "round", "hole", "wins", "name", "rgb"):
+        k[a].reverse()
+    k["hist"] = [[b, a, d, c] for a, b, c, d in k["hist"]]
+    k["winner"], k["serve"] = 1 - k["winner"], 1 - k["serve"]
+
+
+def keep_undo():
+    k, did = KEEP, keep_undo_next()
+    if not did:
+        return False
+    if not k["undo"]:
+        if did == "round":
+            return keep_round_back()
+        keep_add(k["winner"], -1)
+        return True
+    _, was, clock = k["undo"].pop()
+    if did == "swap":
+        keep_swap()
+        return True
+    if did == "new":
+        k.update(clock=clock, since=None)
+    k.update(copy.deepcopy(was))
+    return True
+
+
+def keep_request(q):
+    """keep_request() and what it calls in keep_score.h: None, or why not."""
+    keep_tick()  # the panel's loop has, before a request gets here
+    k, act = KEEP, q.get("do", "")
+    q = {a: v for a, v in q.items() if v != ""}
+
+    def whole(a, lo, hi, default=None):
+        if a not in q:
+            return default
+        return int(q[a]) if re.fullmatch(r"-?[0-9]{1,4}", q[a]) and lo <= int(q[a]) <= hi else None
+
+    if not act:
+        return "do is required"
+    rgb = {i: q[a].lstrip("#").upper() for i, a in enumerate(("lc", "rc")) if a in q}
+    if any(not re.fullmatch("[0-9A-F]{6}", c) for c in rgb.values()):
+        return "A color is six hex digits, like E8303A."
+    was, was_clock, did = copy.deepcopy({a: k[a] for a in KEEP_SCORE}), keep_clock(), ""
+    if act == "start":
+        if k["on"] and q.get("idle") == "1":
+            return "A game is on already."
+        game = next((g for g in KEEP_GAMES if g[0] == q.get("game", k["game"][0])), None)
+        if game is None:
+            return "This panel doesn't know that game."
+        to, by, mins = whole("to", 0, 99, game[1]), whole("by", 1, 2, game[2]), whole("mins", 0, 99, game[5])
+        if to is None:
+            return "A game goes to 1 to 99 points, or 0 for no end."
+        if by is None:
+            return "Win by 1 or 2."
+        if mins is None:
+            return "The clock counts down from 1 to 99 minutes, or 0 for no clock."
+        k.update(on=True, game=game, to=to, by=by, mins=mins, wins=[0, 0], serve=1, clock=-1, undo=[])
+        keep_new()
+    elif act != "names":
+        if not k["on"]:
+            return "Start a game first."
+        side, n = whole("side", 0, 1), whole("n", -9, 9)
+        if act in ("add", "serve", "bag") and side is None:
+            return "side is 0 or 1."
+        at, on = whole("at", 1, 99), whole("on", 0, 1)
+        if "at" in q and at is None:
+            return "at is a round, 1 to 99."
+        if "on" in q and on is None:
+            return "on is 1 or 0."
+        on = None if on is None else on == 1
+        if act == "add":
+            if not n:
+                return "n is 1 to 9, or -1 to -9 to take points back."
+            if k["over"] and n > 0:
+                return "This game is over. Start the next one, or take the last point back."
+            keep_add(side, n)
+            did = "point"
+        elif act == "bag":
+            hole = whole("hole", 0, 1)
+            if not k["game"][3] or hole is None or n not in (1, -1):
+                return "A bag is hole=1 or 0, and n=1 or -1."
+            if k["over"]:
+                return "This game is over. Start the next one, or undo the last round."
+            board = k["round"][side] - 3 * k["hole"][side]
+            if n > 0 and k["hole"][side] + board >= k["game"][3]:
+                return "That's both shoes." if k["game"][3] == 2 else "That's all 4 bags."
+            if n > 0 or (k["hole"][side] if hole else board):
+                k["hole"][side] += n * hole
+                k["round"][side] += n * (3 if hole else 1)
+            did = "bag"
+        elif act == "fix":
+            rows = [re.fullmatch(r"([0-9]{1,2}),([0-9])", q.get(a, "")) for a in ("l", "r")]
+            rows = [tuple(int(x) for x in m.groups()) if m else None for m in rows]
+            if "at" not in q or any(m is None or m[1] * 3 > m[0] or m[0] - 2 * m[1] > k["game"][3] for m in rows):
+                return "That isn't a round this game can have."
+            i = at - (k["round_n"] - len(k["hist"]))
+            if not 0 <= i < len(k["hist"]):
+                return "The panel doesn't have that round any more."
+            if k["over"]:
+                keep_unwin()
+            keep_net(k["hist"][i], -1)
+            k["hist"][i] = [rows[0][0], rows[1][0], rows[0][1], rows[1][1]]
+            keep_net(k["hist"][i], 1)
+            keep_check()
+            did = "fix"
+        elif act == "serve":
+            k["serve"] ^= keep_server() != side
+        elif act == "round":
+            if k["game"][3] and not k["over"] and at in (None, k["round_n"]):
+                row = k["round"] + k["hole"]
+                k["hist"] = (k["hist"] + [row])[-KEEP_HIST:] if k["round_n"] < 99 else []
+                k.update(round=[0, 0], hole=[0, 0], round_n=min(99, k["round_n"] + 1))
+                keep_net(row, 1)
+                keep_check()
+            did = "round"
+        elif act == "undo":
+            if not keep_undo():
+                return "There's nothing to undo."
+        elif act == "clock":
+            if on == (k["since"] is not None):
+                pass
+            elif k["since"] is not None:
+                keep_stop()
+            elif not k["over"]:
+                k["clock"] = max(0, k["clock"])
+                if not k["mins"] or k["clock"]:
+                    k["since"] = time.time()
+        elif act == "reset":
+            k.update(since=None, clock=k["mins"] * 60 if k["mins"] else min(0, k["clock"]))
+        elif act == "new":
+            fresh = k["round_n"] == 1 and not any(k["score"] + k["round"]) and k["clock"] in (-1, k["mins"] * 60)
+            if k["over"] or k["since"] is not None or not fresh:
+                keep_new()
+                k["undo"].append(("new", was, was_clock))
+        elif act == "swap":
+            keep_swap()
+            k["undo"].append(("swap", was, was_clock))
+        elif act == "end":
+            keep_stop()
+            k["on"] = False
+        else:
+            return "unknown do"
+        if did and any(was[a] != k[a] for a in KEEP_SCORE):
+            k["undo"].append((did, was, was_clock))
+        del k["undo"][:-KEEP_UNDO]
+    clean = lambda a, most: "".join(c for c in q.get(a, "") if " " <= c <= "~").lstrip(" ")[:most].rstrip(" ")
+    for i, a in enumerate(("left", "right")):
+        k["name"][i] = clean(a, 10) or k["name"][i]
+        k["rgb"][i] = rgb.get(i, k["rgb"][i])
+    if "title" in q:
+        k["title"] = "" if q["title"] == "-" else clean("title", 12)
+    STATE["keep"] = {"on": k["on"]}
+    return None
 
 
 def message_clean(v, cap, lines):
@@ -920,10 +1256,10 @@ def counts(t):
 
 
 def live_auto_leagues():
-    """live_leagues() with a mask of 0: the favorites' leagues, every league
-    with none (as no_team_leagues())."""
+    """live_leagues() with a mask of 0: the favorites' leagues,
+    no_team_leagues() with none."""
     used = {t["l"] for t in STATE["favs"] if counts(t)}
-    return [lg for lg in GAME_LEAGUES if lg in used] or list(GAME_LEAGUES)
+    return [lg for lg in GAME_LEAGUES if lg in used] or list(NO_TEAM_LEAGUES)
 
 
 def no_team_default():
@@ -944,8 +1280,8 @@ def tourney_keys():
 
 
 def state_doc():
-    """rebuild_state_() works the leagues out each time: every league with no
-    favorite picked (no_team_leagues()), else the auto leagues from the favorites.
+    """rebuild_state_() works the leagues out each time: no_team_leagues() with
+    no favorite picked, else the auto leagues from the favorites.
     The sport rows come from the favorites too."""
     if "sport" in STATE:
         STATE["sports"] = sport_rows()
@@ -955,7 +1291,7 @@ def state_doc():
     if STATE.get("tourney") and STATE["tourney"] not in tourney_keys():
         STATE["tourney"] = ""
     if no_team_default():
-        STATE["live"] = list(GAME_LEAGUES)
+        STATE["live"] = list(NO_TEAM_LEAGUES)
     elif STATE.get("live_auto"):
         STATE["live"] = live_auto_leagues()
     else:
@@ -1048,10 +1384,12 @@ def state_view():
     return {k: v for k, v in s.items() if k not in ("shown", "locked")}
 
 
-# Which of F1, Golf and UFC the Scoreboard has up (sport_turn.h), "" for the
-# board itself: the firmware works it out from what's on; here a test sets it
-# with POST /_sportup?s=f1|golf|ufc (s= for none).
+# Which of F1, Golf, UFC and two or four games the Scoreboard has up
+# (sport_turn.h), "" for the board itself: the firmware works it out from
+# what's on; here a test sets it with POST /_sportup?s=f1|golf|ufc|games (s=
+# for none).
 SPORT_UP = [""]
+SPORTS_UP = ("f1", "golf", "ufc", "games")
 
 
 def board_has(sport, light):
@@ -1183,7 +1521,7 @@ def remote_fx_parse(v):
 
 def remote_parse(v):
     """remote_parse(): the text of a button's target, canonical, or None when the panel refuses it."""
-    if v in ("fav", "all", "live", "none", "scoreboard", "clock", "smartboard"):
+    if v in ("fav", "all", "live", "none", "scoreboard", "clock", "smartboard", "keep"):
         return v
     if v.startswith("fx:"):
         return remote_fx_parse(v[3:])
@@ -1496,6 +1834,7 @@ def wx_lookup(town):
     place = "Coppell, Texas" if town == "75019" else f"{town}, Texas"
     STATE["wx"] = {"place": place, "lat": 32.95, "lon": -97.02, "lookup": 200, "read": 200, "read_s": 60,
                    "unit": "F", "temp": 71, "hi": 81, "lo": 61, "code": 3, "cond": "Cloudy", "night": False,
+                   "src": "nws", "nws": 200,
                    "days": [{"d": "Thu", "hi": 80, "lo": 66, "code": 61}, {"d": "Fri", "hi": 75, "lo": 67, "code": 2}]}
     wx_units()
 
@@ -1556,6 +1895,35 @@ def apply_set(kv):
         elif k == "release":
             if whole_int(v):
                 STATE["release"] = clamp(int(v), "kReleaseMinSeconds", "kReleaseMaxSeconds")
+        elif k == "tv_delay":
+            if whole_int(v):
+                STATE["tv_delay"] = clamp(int(v), "kTvDelayMinSeconds", "kTvDelayMaxSeconds")
+        elif k == "tv_sync":
+            # No play ever comes in here: waiting in a live game, none
+            # outside one. A test sets the other results in the reset body,
+            # with the plays Wrong play? lists in "plays".
+            if v == "1":
+                now, on = int(time.time()), (STATE.get("game") or {}).get("s") == "IN"
+                STATE["tv_sync"] = {**STATE["tv_sync"], "result": "waiting" if on else "none", "tap": now,
+                                    "at": 0 if on else now, "scores": []}
+            elif v == "0":
+                STATE["tv_sync"] = {**STATE["tv_sync"], "result": "idle", "at": 0, "scores": []}
+        elif k == "tv_pick":
+            sync = STATE["tv_sync"]
+            if sync["result"] in ("pick", "waiting") and whole_int(v) and -1 <= int(v) < len(sync["scores"]):
+                if int(v) >= 0:
+                    got = sync["scores"][int(v)]
+                    late = sync["result"] == "waiting"  # it came after the tap: the TV is ahead
+                    STATE["tv_delay"] = 0 if late else got["ago"]
+                    STATE["tv_sync"] = {**sync, "result": "ahead" if late else "set", "at": int(time.time()),
+                                        "scores": [], "matched": got, **({"ahead_s": -got["ago"]} if late else {})}
+                elif sync["result"] == "pick":
+                    STATE["tv_sync"] = {**sync, "result": "waiting", "at": 0, "scores": []}
+        elif k == "tv_reject":
+            if v == "1" and STATE["tv_sync"]["result"] == "set":
+                STATE["tv_delay"] = 0
+                STATE["tv_sync"] = {n: x for n, x in STATE["tv_sync"].items() if n != "matched"}
+                STATE["tv_sync"].update(result="pick", at=0, scores=STATE["tv_sync"].get("plays", []))
         elif k == "collide":
             STATE["collide"] = 1 if v == "1" else 0
         elif k == "favs":
@@ -1648,6 +2016,8 @@ def apply_set(kv):
                 elif at < 0 and n <= len(STATE["fxlists"]) and STATE["fxlists"][n - 1]["fx"] and \
                         same(before, STATE["fxlists"][n - 1]):
                     STATE["fxlist"] = n
+        elif k in ("rots", "rot", "rotgo", "rothold") and "rots" not in STATE:
+            pass  # a reset with "rots": null is firmware from before the list
         elif k == "rots":
             # set_rotations_(): the row up stays up, wherever it moved to.
             was = [r for r in STATE["rots"].partition("=")[2].split(",") if r]
@@ -1717,9 +2087,9 @@ def apply_set(kv):
             STATE["live_auto"] = not keys
             LIVE_LIST[0] = keys
         elif k == "livesp":
-            # live_sports.h: f1, golf and ufc in the chips' order, the rest skipped
+            # live_sports.h: the sports in the chips' order, the rest skipped
             words = [w.strip() for w in v.split(",")]
-            STATE["livesp"] = ",".join(sp for sp in ("f1", "golf", "ufc") if sp in words)
+            STATE["livesp"] = ",".join(sp for sp in LIVE_SPORTS if sp in words)
         elif k == "games":
             if v in ("1", "2", "4"):
                 STATE["games"] = int(v)
@@ -1788,7 +2158,7 @@ def apply_set(kv):
             if whole_int(v) and 0 <= int(v) <= 4:
                 STATE["fllook"] = int(v)
         elif k in ("flrare", "flkind"):
-            if whole_int(v) and 0 <= int(v) <= 1:
+            if whole_int(v) and 0 <= int(v) <= (2 if k == "flrare" and "watch" in STATE.get("fl", {}) else 1):
                 STATE[k] = int(v)
         elif k == "flempty":
             if whole_int(v) and 0 <= int(v) <= 2:
@@ -1831,6 +2201,9 @@ def apply_set(kv):
             # f1_code_ok: two or three letters, lower case read as upper, "" for none
             if re.fullmatch(r"([A-Za-z]{2,3})?", v):
                 STATE["f1driver"] = v.upper()
+        elif k in ("nascardriver", "indycardriver"):
+            if board_driver(v) is not None:
+                STATE[k] = board_driver(v)
         elif k == "nick":
             # utf8_only(): parse_qs turns bytes that aren't UTF-8 into U+FFFD; the firmware drops them.
             STATE["nick"] = message_clean(v.replace("\ufffd", ""), LIMITS["kNickMax"], False)
@@ -1898,6 +2271,20 @@ def apply_set(kv):
         elif k == "records":
             if v in RECORDS:
                 STATE["records"] = v
+        elif k == "teamup":
+            if v in TEAM_UP:
+                STATE["teamup"] = v
+                if v != "off":
+                    STATE["teamask"] = False
+                # One other panel hears this one, as in a house with two.
+                STATE["team"] = [] if v == "off" else [{"name": "Garage", "game": "DAL vs PHI"}]
+        elif k == "teamask":
+            if v in ("0", "1"):
+                STATE["teamask"] = v == "1" and STATE["teamup"] == "off"
+        elif k == "teamword":
+            if len(v.encode()) <= TEAM_WORD_MAX and re.fullmatch(r"[ -~]*", v):
+                TEAM_WORD[0] = v
+                STATE["teamword_set"] = bool(v)
         elif k == "big":
             if v in BIG:
                 STATE["big"] = v
@@ -1962,14 +2349,15 @@ def screen_dark():
 def celeb_now_block():
     """celeb_now.h celeb_now_block for the mock panel: the "why" it won't play
     a celebration now, "" when it will. Off, a dark screen (the light off or
-    the night's screen-off), a live game on the board, another page up."""
+    the night's screen-off), a live game on the board, another page up, Golf's
+    or two or four games' in the board's place included."""
     if STATE.get("celebrate") == 0:
         return "off"
     if screen_dark():
         return "dark"
     if (STATE.get("game") or {}).get("s") == "IN":
         return "live"
-    if entity("Select Page")["value"] != "Scoreboard":
+    if entity("Select Page")["value"] != "Scoreboard" or SPORT_UP[0]:
         return "page"
     return ""
 
@@ -2018,7 +2406,7 @@ def settings_doc():
                     e["lg"] = list(pl["lg"])
                 out["lists"].append(e)
         elif k == "live":
-            # Live games' own list, not the state's (every league with no favorite picked).
+            # Live games' own list, not the state's (no_team_leagues() with no favorite picked).
             out["live"] = list(LIVE_LIST[0])
         elif k == "tz":
             out["tz"] = s["tz_name"]
@@ -2104,6 +2492,7 @@ def import_settings(doc):
     same_panel = isinstance(doc.get("name"), str) and doc["name"] == STATE.get("name")
     ranges = {"rotate": ("kRotateMinMinutes", "kRotateMaxMinutes"), "lockon": ("kLockonMinMinutes", "kLockonMaxMinutes"),
               "release": ("kReleaseMinSeconds", "kReleaseMaxSeconds"),
+              "tv_delay": ("kTvDelayMinSeconds", "kTvDelayMaxSeconds"),
               "wakelead": ("kWakeLeadMin", "kWakeLeadMax")}
     # A sport row only plays in Favorite teams (settings_doc.h).
     favorites = not is_int(doc.get("mode")) or doc["mode"] == 4
@@ -2111,7 +2500,7 @@ def import_settings(doc):
         if k not in doc or doc[k] is None:
             continue
         # set_key_once: no setting to restore; set_key_secret: never in a backup
-        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey"):
+        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "tv_sync", "tv_pick", "tv_reject", "flkey", "teamword"):
             continue
         v, kind = doc[k], SETTINGS_TYPES.get(k)
         if k == "lists":
@@ -2248,7 +2637,7 @@ def import_settings(doc):
             lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
                       "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5), "wxlook": (0, 3),
-                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 4), "flrare": (0, 1), "flkind": (0, 1), "flempty": (0, 2), "f1look": (0, 2), "gameslook": (0, 2),
+                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 4), "flrare": (0, 2 if "watch" in STATE.get("fl", {}) else 1), "flkind": (0, 1), "flempty": (0, 2), "f1look": (0, 2), "gameslook": (0, 2),
                       "list": (0, LIMITS["kListMax"]), "fxlist": (0, LIMITS["kFxListMax"])}.get(k, (None, None))
             if k in ranges:
                 lo, hi = LIMITS[ranges[k][0]], LIMITS[ranges[k][1]]
@@ -2284,7 +2673,7 @@ def import_settings(doc):
                 kv.append((k, v if r == 1 else "none"))
             elif (k == "tz" and timezone_index(v) < 0) or (k == "msgurl" and not msg_url_ok(v)) or (
                     k == "hook" and not hook_url_ok(v)) or (k == "sport" and v != "none" and v not in SPORT_KEYS) or (
-                    k == "after" and v not in AFTER) or (k == "records" and v not in RECORDS) or (k == "big" and v not in BIG) or (
+                    k == "after" and v not in AFTER) or (k == "records" and v not in RECORDS) or (k == "teamup" and v not in TEAM_UP) or (k == "big" and v not in BIG) or (
                     k == "ufccards" and v not in UFC_CARDS) or (
                     re.fullmatch(r"remote[1-4]", k) and remote_parse(v) is None):
                 skipped.append(f"{k}={v}")
@@ -2351,7 +2740,7 @@ def import_settings(doc):
                 skipped.append(f"{name}={doc[name]}")
                 continue
             numbers[ent] = doc[name]
-    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey", "rot", "rotgo", "rothold"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
+    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "tv_sync", "tv_pick", "tv_reject", "flkey", "teamword", "rot", "rotgo", "rothold"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
     skipped += [k for k in doc if k not in known]
     restart = any(k == "panels" and parse_shape(v) != (STATE.get("panels"), STATE.get("rows", 1)) for k, v in kv) or any(
         k == "big" and v != STATE.get("big") and (STATE.get("rows", 1) >= 2 or STATE.get("panels", 1) >= 4) for k, v in kv) or any(
@@ -2413,7 +2802,8 @@ def selftest():
                 for t in favs if t and athlete_league(t["l"]) and t.get("name")}
 
     bad = 0
-    for case in fx["cases"]:
+    cases = [c for c in fx["cases"] if switches().get(c.get("if"), True)]
+    for case in cases:
         start = {**fx["base"], **case.get("start", {})}
         names = start.pop("favnames", {})
         solo = start.pop("favbtn", [])
@@ -2435,22 +2825,30 @@ def selftest():
         light = next(e for e in ENTITIES if e["domain"] == "light")
         if any(k == "celebnow" for k, _ in kv):
             # What the panel is doing ("panel" in the case): a dark screen, a
-            # live game on the board, another page up. None unless it says.
+            # live game on the board, another page up, "up" for one in the
+            # board's place. None unless it says.
             panel = case.get("panel", {})
             light["state"] = "OFF" if panel.get("dark") else "ON"
             STATE["game"] = {"s": "IN" if panel.get("live") else "PRE"}
             entity("Select Page")["value"] = "Clock" if panel.get("page") else "Scoreboard"
+            SPORT_UP[0] = panel.get("up", "")
+            if SPORT_UP[0] and SPORT_UP[0] not in SPORTS_UP:
+                bad += 1
+                print(f"FAIL {case['name']}: {SPORT_UP[0]} is no page the Scoreboard puts up")
             why = celeb_now_block()
             status = 409 if why else 200
         if status == 200 and kv:
             apply_set(kv)
         light["state"] = "ON"
         entity("Select Page")["value"] = "Scoreboard"
+        SPORT_UP[0] = ""
         got = state_doc()
         if status != case.get("status", 200) or why != case.get("why", ""):
             bad += 1
             print(f"FAIL {case['name']}: status {status} {why}")
         for key, want in case["expect"].items():
+            if want == "every":
+                want = [k for k in fx["every"] if switches()[k.upper()]]
             if key == "favnames":
                 have = favnames(got["favs"])
             elif key == "favbtn":
@@ -2461,7 +2859,24 @@ def selftest():
                 bad += 1
                 print(f"FAIL {case['name']}: {key} is {json.dumps(have)}, expected {json.dumps(want)}")
     reset_state({})
-    print(f"{len(fx['cases'])} set cases, {bad} failures")
+    print(f"{len(cases)} set cases, {bad} failures")
+
+    # Keep score's cases, the table tests/test_keep_score.cpp checks the panel's rules against.
+    games = json.loads((REPO / "tests/fixtures/keep_cases.json").read_text(encoding="utf-8"))["cases"]
+    for case in games:
+        reset_state({})
+        for i, (post, want) in enumerate(case["steps"]):
+            why = keep_request({a: v[0] for a, v in parse_qs(post, keep_blank_values=True).items()})
+            doc = keep_doc()
+            have = {"refused": True} if why else {}
+            # "points" is each side's points in the round; "round" is which round it is
+            have.update({a: [x["round" if a == "points" else a] for x in doc["sides"]]
+                         if a in ("score", "points", "hole", "wins", "name", "rgb") else doc[a] for a in want if a != "refused"})
+            if have != want:
+                bad += 1
+                print(f"FAIL {case['name']}, step {i + 1} ({post}): {json.dumps(have)}, expected {json.dumps(want)}")
+    reset_state({})
+    print(f"{len(games)} Keep score cases, {bad} failures")
 
     # The export of the API fixture's state is the API fixture's backup, as in
     # tests/test_settings.cpp, and the backup comes back with nothing left out.
@@ -2544,6 +2959,16 @@ def selftest():
         print("FAIL an empty key didn't clear it")
     reset_state({})
 
+    # So does Team up's team word.
+    apply_set([("teamword", "back bar"), ("teamup", "split")])
+    if not state_doc()["teamword_set"] or "back bar" in json.dumps(state_doc()) or "back bar" in json.dumps(settings_doc()):
+        bad += 1
+        print("FAIL the team word wasn't kept, or came back in the state or the backup")
+    if state_doc()["teamup"] != "split" or settings_doc()["teamup"] != "split" or not state_doc()["team"]:
+        bad += 1
+        print("FAIL Team up wasn't kept, or isn't in the backup")
+    reset_state({})
+
     for path, want in (("/button/Reset%20Wi-Fi/press", True), ("/light/Game%20Day%20Scoreboard%202f6a70/turn_off", True),
                        ("/number/Scroll%20Speed/set", True), ("/update/Firmware/install", True),
                        ("/button/Reset%20WiFi/press", False), ("/button/Reboot/turn_on", False),
@@ -2588,6 +3013,21 @@ def selftest():
         e.update(copy.deepcopy(next(x for x in ENTITIES_INITIAL if x["id"] == e["id"])))
     PUSHED.clear()
     print(f"entity URLs: {bad} failures in all")
+    # A post that lands while a stream is writing the one before it still goes out.
+    wrote = []
+
+    def write_as_a_post_lands(data):
+        wrote.append(data)
+        if len(wrote) == 1:
+            entity_post("/number/Effect%20Speed/set", {"value": "41"})
+    entity_post("/number/Effect%20Speed/set", {"value": "40"})
+    send_pushed(write_as_a_post_lands, send_pushed(write_as_a_post_lands, 0))
+    if len(wrote) != 2 or b'"41"' not in wrote[-1]:
+        bad += 1
+        print(f"FAIL a change made while a stream was writing: {len(wrote)} of 2 sent")
+    next(e for e in ENTITIES if e["name"] == "Effect Speed").update(
+        copy.deepcopy(next(x for x in ENTITIES_INITIAL if x["name"] == "Effect Speed")))
+    PUSHED.clear()
     # The picture library: add, rename (a long name cut to 31 bytes, quotes dropped), delete two at once.
     lib_reset({"present": True, "items": [{"n": "Old"}]})
     gif = (PICS / "box_d2.gif").read_bytes()
@@ -2666,7 +3106,8 @@ def panels_doc(ip):
     return {"me": {"name": STATE["name"], "nick": STATE.get("nick", ""), "ip": ip, "version": STATE["version"].lstrip("v"),
                    "update": fw.get("latest_version", "") if fw.get("state") == "UPDATE AVAILABLE" else "",
                    "page": entity("Select Page")["value"], "line": line, "w": SCREEN["w"], "h": SCREEN["h"],
-                   "on": on, "dark": not on or STATE.get("night_now") == "off"},
+                   "on": on, "dark": not on or STATE.get("night_now") == "off",
+                   "teamup": STATE.get("teamup", "off"), "teamask": STATE.get("teamask", False)},
             "panels": [p for p in PANELS if p["name"] != STATE["name"]], "looking": False}
 
 
@@ -2746,7 +3187,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _gone(self, path):
         """True when the panel is set to not answer this path; the connection closes unanswered."""
-        if path in ("/_reset", "/_log", "/_push", "/_serial"):
+        if path in ("/_reset", "/_log", "/_leagues", "/_push", "/_serial"):
             return False
         if "down" in FAIL or ("events" in FAIL and path == "/events") or time.time() < DOWN_UNTIL[0]:
             self.close_connection = True
@@ -2814,6 +3255,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, state_view())
         if u.path == "/update/Firmware":
             return self._json(200, FIRMWARE)
+        if u.path == "/gameday/keep" and "keep" in STATE:
+            return self._json(200, keep_doc())
         if u.path == "/gameday/settings":
             if "settings" in FAIL:
                 return self._json(404, {"error": "unknown route"})
@@ -2847,6 +3290,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"drawn": "dark"})
             if entity("Select Page")["value"] == "Effects":
                 return self._json(200, {"drawn": "effects"})
+            if TEXT_BOARD and not PICTURE[0] and entity("Select Page")["value"] == "Scoreboard":
+                return self._json(409, {"error": "starting"})
             seq = str(int(time.time() * 2))
             if parse_qs(u.query).get("seq", [""])[0] == seq:
                 self.send_response(204)
@@ -2889,6 +3334,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._events()
         if u.path == "/_log":
             return self._json(200, LOG)
+        if u.path == "/_leagues":
+            return self._json(200, [{"key": r["key"], "tab": r["prefix"], "name": r["live_name"][0].upper() + r["live_name"][1:],
+                                     "sport": LEAGUE_SPORT[r["key"]], "games": r["key"] in GAME_LEAGUES,
+                                     "college": r["logo_dir"] == "ncaa"} for r in leagues()])
         if u.path == "/_serial":
             with CONNS_LOCK:
                 return self._json(200, {"ms": SERIAL["ms"], "open": len(CONNS), "served": list(SERVED)})
@@ -2931,11 +3380,7 @@ class Handler(BaseHTTPRequestHandler):
                     if dropped or self._peer_closed():
                         return
                     conn_used(conn)
-                # A reset empties the list under an open stream
-                sent = min(sent, len(PUSHED))
-                for e in PUSHED[sent:]:
-                    self.wfile.write(("event: state\ndata: " + json.dumps(state_event(e)) + "\n\n").encode())
-                sent = len(PUSHED)
+                sent = send_pushed(self.wfile.write, sent)
                 if tick % 10 == 9:
                     self.wfile.write(b"event: ping\ndata: \n\n")
                 self.wfile.flush()
@@ -2961,6 +3406,7 @@ class Handler(BaseHTTPRequestHandler):
             SERIAL["ms"] = SERIAL_MS_DEFAULT if serial is True else int(serial or 0)
             with CONNS_LOCK:
                 SERVED.clear()
+            PICTURE[0] = bool(body.get("picture"))
             SCREEN["w"], SCREEN["h"] = (int(n) for n in (body.get("screen") or "128x64").split("x"))
             REPORT.clear()
             REPORT.update(copy.deepcopy(REPORT_INITIAL))
@@ -2980,6 +3426,10 @@ class Handler(BaseHTTPRequestHandler):
             # A rotation that is on starts with its first row up.
             if STATE.get("rot") and not STATE["rotrow"] and not STATE["rotgame"]:
                 rot_put(1)
+            # Rare planes over any screen, for the page alone: this firmware has no
+            # such setting, so "takeover": true adds the state key that says so.
+            if body.get("takeover"):
+                STATE["fl"]["watch"] = False
             WIZMOTE["mac"] = "7C:DF:A1:00:00:01"
             if "wizmote" in body:
                 wiz = entity("WizMote Status")
@@ -2990,7 +3440,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"ok": True})
         if u.path == "/_sportup":
             s = pairs.get("s", [""])[0]
-            SPORT_UP[0] = s if s in ("f1", "golf", "ufc") else ""
+            SPORT_UP[0] = s if s in SPORTS_UP else ""
             return self._json(200, {"ok": True, "up": SPORT_UP[0]})
         if u.path == "/_wizmote":
             n = int(self.headers.get("Content-Length") or 0)
@@ -3082,6 +3532,12 @@ class Handler(BaseHTTPRequestHandler):
             q = {k: v[0] for k, v in pairs.items()}
             LOG.append({"path": u.path, "q": q, "bytes": n, "type": self.headers.get("Content-Type", "")})
             return self._json(*lib_post(raw, q))
+        if u.path == "/gameday/keep" and "keep" in STATE:
+            n = int(self.headers.get("Content-Length") or 0)
+            q = {k: v[0] for k, v in parse_qs(self.rfile.read(n).decode("utf-8", "replace"), keep_blank_values=True).items()}
+            LOG.append({"path": u.path, "q": q})
+            why = keep_request(q)
+            return self._json(400, {"error": why}) if why else self._json(200, keep_doc())
         if u.path == "/gameday/settings":
             n = int(self.headers.get("Content-Length") or 0)
             raw = self.rfile.read(n)
@@ -3119,6 +3575,13 @@ class Handler(BaseHTTPRequestHandler):
             apply_set(kv)
             return self._json(200, {"ok": True})
         if u.path == "/gameday/panels":
+            team = {k: pairs[k][0] for k in ("teamup", "teamask") if pairs.get(k, [""])[0]}
+            if team:
+                LOG.append({"path": u.path, "q": team})
+                if team.get("teamup", "off") not in TEAM_UP or team.get("teamask", "0") != "0":
+                    return self._json(400, {"error": "teamup is off, split or same, and teamask is 0"})
+                apply_set([("teamask", "0")] + [(k, v) for k, v in team.items() if k == "teamup"])
+                return self._json(200, {"ok": True})
             on = (pairs.get("on") or [""])[0]
             LOG.append({"path": u.path, "q": {"on": on}})
             if on not in ("0", "1"):

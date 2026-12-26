@@ -213,6 +213,31 @@ static void test_hold() {
   b.in.hold = false;
   b.run(1);
   CHECK(b.on == 0);
+  // Keep score covers the list for an hour, and a team's game starts under it:
+  // the game has the panel once the score is put away, the next row after it
+  Panel c("A=weather|60,clock|60");
+  c.run(10);
+  c.in.hold = true;
+  c.run(1800);
+  c.in.game = true;
+  c.run(1800);
+  CHECK(c.on == 0 && c.moves == 1);
+  c.in.hold = false;
+  c.run(1);
+  CHECK(c.on == -1 && c.moves == 2);
+  c.in.game = false;
+  c.run(1);
+  CHECK(c.on == 1);
+  // One that starts and ends under it costs the row up nothing
+  Panel d("A=weather|60,clock|60");
+  d.run(10);
+  d.in.hold = d.in.game = true;
+  d.run(3600);
+  d.in.hold = d.in.game = false;
+  d.run(48);
+  CHECK(d.on == 0 && d.moves == 1);
+  d.run(4);
+  CHECK(d.on == 1);
 }
 
 static void test_game() {

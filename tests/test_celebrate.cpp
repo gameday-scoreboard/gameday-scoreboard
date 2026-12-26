@@ -16,6 +16,7 @@
 #include "celeb_now.h"
 #include "celebrate.h"
 #include "celebrate_fx.h"
+#include "frame_rows.h"
 
 using namespace espn;
 
@@ -1052,6 +1053,108 @@ static void test_celeb_now() {
   CHECK(celeb_words_rgb(CelebKind::FLASH, 0xFFFF00) == 0x000000);
 }
 
+// Coming in from the panel beside this one: a block of the team's color
+// crosses in the direction it travels, nothing shows ahead of it, and once it
+// has left the show is the one a panel on its own plays.
+static void test_sweep() {
+  for (int w : {64, 128}) {
+    std::vector<uint16_t> a(w * 64), b(w * 64), alone(w * 64);
+    CelebFrame fa{a.data(), w, 64, w}, fb{b.data(), w, 64, w}, f0{alone.data(), w, 64, w};
+    CelebPlan p;
+    p.kind = CelebKind::TOUCHDOWN;
+    p.color = 0x00E070;
+    p.duration_ms = kCelebTouchdownMs;
+    Celebration right, left, plain;
+    plain.start(p, w, 64);
+    p.sweep = 1;
+    right.start(p, w, 64);
+    p.sweep = -1;
+    left.start(p, w, 64);
+    int before = -1, frames = 0;
+    for (int i = 0; i < 14; i++) {
+      right.render(fa);
+      left.render(fb);
+      plain.render(f0);
+      if (i * 40 >= 360) {
+        CHECK(a == alone && b == alone);
+      } else {
+        // The white edge: the column of the top row it has got to.
+        int edge = -1;
+        for (int x = 0; x < w; x++)
+          if (a[x] == 0xFFFF && b[w - 1 - x] == 0xFFFF)
+            edge = x;
+        if (edge >= 0) {
+          CHECK(edge > before);
+          before = edge;
+          frames++;
+          for (int x = edge + 1; x < w; x++)
+            for (int y = 0; y < 64; y++)
+              CHECK(a[y * w + x] == 0 && b[y * w + w - 1 - x] == 0);
+        }
+      }
+      right.step(0.04f);
+      left.step(0.04f);
+      plain.step(0.04f);
+    }
+    CHECK(frames >= 5);
+  }
+}
+
+// Every show on every size, with only the rows marked as changed copied from
+// the canvas to the screen (celebrate_lvgl.h, canvas_send_rows): after each
+// frame the screen holds the canvas's whole picture. The canvas is 128 wide
+// whatever the panel, frames come 25 to 50 ms apart, and each show takes over
+// from the one before with that one's last frame still on the screen.
+static void test_changed_rows_make_the_frame() {
+  static uint16_t canvas[128 * 128], screen[128 * 128];
+  const int sizes[][2] = {{64, 64}, {128, 64}, {128, 128}};
+  for (const auto &z : sizes) {
+    const int w = z[0], h = z[1];
+    // Another picture on the screen before the first show.
+    for (int i = 0; i < 128 * 128; i++)
+      screen[i] = (uint16_t) (i * 40503u + 1);
+    FrameRows rows;
+    int all_sent = 0, all_rows = 0;
+    for (int k = (int) CelebKind::TOUCHDOWN; k <= (int) CelebKind::LATE_GOAL; k++) {
+      CelebPlan p = sample((CelebKind) k);
+      p.line2 = (CelebKind) k == CelebKind::LATE_GOAL ? "89'" : "SAKA";
+      p.sweep = (int8_t) (k % 3 - 1);  // alone, and in from either side
+      Celebration c;
+      c.start(p, w, h, 5 + k);
+      CelebFrame f{canvas, w, h, 128};
+      frame_rows_reset(rows);
+      int frames = 0, sent = 0, still = 0, wrong = 0, first = 0;
+      // The panel stops drawing with the show; cut every fourth short.
+      for (bool more = true; more && !(k % 4 == 0 && frames == 40); frames++) {
+        more = c.step((25 + frames * 7 % 26) / 1000.0f);
+        c.render(f);
+        FrameBand band[kFrameBands];
+        const int n = frame_rows_bands(rows, canvas, 128, w, h, band);
+        int marked = 0;
+        for (int b = 0; b < n; b++) {
+          for (int y = band[b].y0; y <= band[b].y1; y++, marked++)
+            memcpy(screen + y * 128, canvas + y * 128, (size_t) w * 2);
+        }
+        if (frames == 0)
+          first = marked;
+        sent += marked;
+        still += n == 0;
+        for (int y = 0; y < h; y++)
+          wrong += memcmp(screen + y * 128, canvas + y * 128, (size_t) w * 2) != 0;
+      }
+      CHECK(frames >= 40);
+      CHECK_EQ(first, h);
+      CHECK_EQ(wrong, 0);
+      printf("  kind %2d %3dx%d: %d%% of the rows sent, %d of %d frames nothing\n", k, w, h,
+             sent * 100 / (frames * h), still, frames);
+      all_sent += sent;
+      all_rows += frames * h;
+    }
+    printf("  all shows %3dx%d: %d%% of the rows sent\n", w, h, all_sent * 100 / all_rows);
+    CHECK(all_sent * 10 < all_rows * 7);
+  }
+}
+
 int main() {
   test_celeb_now();
   test_levels();
@@ -1069,9 +1172,11 @@ int main() {
   test_square_words();
   test_big_glyphs_match_font();
   test_frame();
+  test_sweep();
   test_particles();
   test_square_shows();
   test_every_kind_runs();
+  test_changed_rows_make_the_frame();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

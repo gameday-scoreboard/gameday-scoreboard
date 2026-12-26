@@ -125,6 +125,13 @@ inline bool join_failure(uint16_t reason) {
   }
 }
 
+// The ones a wrong password gives. The others can also be a weak signal or a
+// router starting up.
+inline bool password_failure(uint16_t reason) {
+  return reason == REASON_MIC_FAILURE || reason == REASON_4WAY_HANDSHAKE_TIMEOUT || reason == REASON_AUTH_FAIL ||
+         reason == REASON_HANDSHAKE_TIMEOUT;
+}
+
 // Which events count, given what else the panel is doing:
 // - While the app hands the panel a network (improv_ble's 30 seconds), a
 //   failed join is the app's network, not a saved one.

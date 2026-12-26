@@ -22,7 +22,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 DEPENDENCIES = ["network", "http_request", "time"]
-AUTO_LOAD = ["json", "runtime_image", "select", "web_server_base"]
+AUTO_LOAD = ["json", "runtime_image", "select", "socket", "web_server_base"]
 CODEOWNERS = ["@bharvey88"]
 
 CONF_HTTP_REQUEST_ID = "http_request_id"
@@ -157,6 +157,10 @@ CONFIG_SCHEMA = cv.All(cv.Schema(
         ),
     }
 ).extend(cv.COMPONENT_SCHEMA), _not_demo_and_beta)
+# Team up's socket (team_up.cpp) isn't counted with socket.consume_sockets():
+# each one counted takes 32 bytes of static internal RAM. It is only open on
+# Wi-Fi, and the captive portal's four, which are counted, are only in use
+# while the panel's hotspot is up.
 
 
 def _literals_beside_code():
@@ -203,6 +207,8 @@ async def to_code(config):
         )
     # web_stack.cpp raises the web server task's stack above ESPHome's fixed size.
     cg.add_build_flag("-Wl,--wrap=httpd_start")
+    # cert_trust.cpp decides what happens with a server the panel can't verify.
+    cg.add_build_flag("-Wl,--wrap=esp_crt_bundle_attach")
     # Every release since the first fireworks has been built with NDEBUG: the
     # fireworks component set it for its physics library, and it reaches all
     # of ESP-IDF, so assert() in FreeRTOS, the ring buffers and the queues
