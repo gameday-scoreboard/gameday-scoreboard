@@ -2696,7 +2696,7 @@ uint32_t GamedayComponent::alt_flip_in_ms_() const {
 // from what is up. Returns true on a switch.
 bool GamedayComponent::fav_choose_(int64_t now_epoch) {
   // The final of the game on the board has its ten seconds first (win_turn.h)
-  if (this->fav_shown_ >= 0 && this->sport_.wins.keeps(::espn::spot_event(this->game_.event_id), millis()))
+  if (this->fav_shown_ >= 0 && this->sport_.wins.keeps(::espn::spot_event(this->game_.event_id)))
     return false;
   std::vector<::espn::FavGame> games = this->fav_games_();
   ::espn::FavChoice c = ::espn::pick_favorite(games, now_epoch, this->fav_rules_(), this->fav_base_,
@@ -8251,7 +8251,7 @@ void GamedayComponent::clock_next_line_(UpdateFields &f, const GameSnapshot &g) 
   if (this->demo_playing_() || !this->clock_set_() || !this->board_ready_)
     return CountdownCard::NONE;
   const GameSnapshot &g = this->game_;
-  if ((g.valid && g.state == GameState::IN) || this->sport_.wins.plain_up(millis()))
+  if ((g.valid && g.state == GameState::IN) || this->sport_.wins.plain_up())
     return CountdownCard::NONE;
   bool custom = this->card_on(::espn::Card::CUSTOM) && this->countdown_.ymd != 0 && now < this->custom_end_();
   // After the game's clock keeps the screen between games; the owner's own
@@ -11724,7 +11724,7 @@ bool GamedayComponent::board_between_(uint32_t now, bool message) const {
   const bool trouble = ::espn::msg_trouble(this->misses_, this->captive_,
                                            ::espn::clock_late(this->clock_set_(), this->since_join_ms_()));
   return !this->demo_playing_() && this->last_fields_.game_state != "IN" && !trouble && !this->sport_.wins.on &&
-         !this->sport_.wins.plain_up(now) &&
+         !this->sport_.wins.plain_up() &&
          (this->splash_ms_ == 0 || now - this->splash_ms_ >= this->splash_hold_ms_);
 }
 

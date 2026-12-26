@@ -664,14 +664,14 @@ static void test_final_and_what_is_due() {
         games[0].state = GameState::POST;
         games[0].final_epoch = kNow + now / 1000;
         r.wins.add_plain(11, r.t.up, false, now);
-        CHECK(r.wins.keeps(11, now) && !r.wins.keeps(12, now));
+        CHECK(r.wins.keeps(11) && !r.wins.keeps(12));
       }
-      if (now >= c.final_ms && flip_ms == 0 && !r.wins.keeps(11 + shown, now)) {
+      if (now >= c.final_ms && flip_ms == 0 && !r.wins.keeps(11 + shown)) {
         shown = pick_favorite(games, kNow + now / 1000, rules, 0, since, -1).index;
         if (shown == 1)
           flip_ms = now;
       }
-      const bool between = now >= c.final_ms && !r.wins.on && !r.wins.plain_up(now);
+      const bool between = now >= c.final_ms && !r.wins.on && !r.wins.plain_up();
       if (msg_turn(true, between, card, now, 0, kMsgPageMs) == MsgTurn::SHOW && card_ms == 0) {
         card = true;
         card_ms = now;
@@ -681,10 +681,10 @@ static void test_final_and_what_is_due() {
       if (now >= c.done_ms - 10000 && now < c.done_ms)
         CHECK(r.page() == SportUp::NONE);
     }
-    // The page's step runs after the pick, so one that had the screen is over a tick later
-    const uint32_t free_ms = c.up == SportUp::NONE ? c.done_ms : c.done_ms + kTick;
-    CHECK(flip_ms == free_ms);
-    CHECK(card_ms == free_ms);
+    // Only once the page's step has put up what comes next, and that step runs
+    // after the picks here: a card before it would flash up in between
+    CHECK(flip_ms == c.done_ms + kTick);
+    CHECK(card_ms == c.done_ms + kTick);
   }
 
   // The owner picks another game: the last one's final has nothing left to show
@@ -695,12 +695,12 @@ static void test_final_and_what_is_due() {
   queued.wins.board_game(11);
   CHECK(queued.wins.n == 2);
   queued.wins.board_game(12);
-  CHECK(queued.wins.n == 1 && !queued.wins.plain_up(1000));  // another favorite's win stays
+  CHECK(queued.wins.n == 1 && !queued.wins.plain_up());  // another favorite's win stays
   WinRun playing;
   playing.t.up = SportUp::GOLF;
   playing.wins.add_plain(11, SportUp::GOLF, false, 1000);
   playing.tick(1000, SportUp::GOLF, true);
-  CHECK(playing.wins.plain_up(1000) && !playing.wins.over(1500));
+  CHECK(playing.wins.plain_up() && !playing.wins.over(1500));
   playing.wins.board_game(12);
   CHECK(playing.wins.over(1500));
   WinTurns held;
@@ -712,7 +712,7 @@ static void test_final_and_what_is_due() {
   win.wins.add(a_win("GB WINS!"), 1000);
   win.tick(1000, SportUp::NONE, true);
   win.wins.board_game(12);
-  CHECK(win.wins.on && !win.wins.over(1500) && !win.wins.plain_up(1500));
+  CHECK(win.wins.on && !win.wins.over(1500) && !win.wins.plain_up());
 }
 
 // A favorite wins with two or four games up, and a second one right after it.

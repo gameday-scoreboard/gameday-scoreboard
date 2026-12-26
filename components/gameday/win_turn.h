@@ -76,15 +76,16 @@ struct WinTurns {
   bool holds(uint32_t now) const { return this->held_ms != 0 && now - this->held_ms < kPlainFinalMs; }
 
   // A plain final waits for the screen, has it or holds the board: the cards
-  // stay down, and Favorite teams stays on its game (keeps).
-  bool plain_up(uint32_t now) const {
-    bool up = this->holds(now) || (this->on && this->plain_on);
+  // stay down, and Favorite teams stays on its game (keeps). Until step() has
+  // taken it down, so no card flashes up before the page that comes next.
+  bool plain_up() const {
+    bool up = this->held_ms != 0 || (this->on && this->plain_on);
     for (uint8_t i = 0; i < this->n; i++)
       up = up || this->next[i].kind == CelebKind::NONE;
     return up;
   }
 
-  bool keeps(uint32_t event, uint32_t now) const { return event == this->plain_event && this->plain_up(now); }
+  bool keeps(uint32_t event) const { return event == this->plain_event && this->plain_up(); }
 
   // The game on the board now. Another one, picked by the owner, has no use
   // for the plain final of the last.
