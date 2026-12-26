@@ -2945,6 +2945,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // A summary read is due: the board's game is at a stage the card reads at,
   // that stage hasn't been read for it, and a failed read's minute is up.
   bool leaders_due_() const;
+  const ::espn::GameLeaders *leaders_card_() const;
   // And it fits before a Live games switch on the plain timer.
   bool leaders_fit_(uint32_t now) const;
   // The league of the game on the board: the followed live game's, the shown
@@ -3660,15 +3661,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void recap_tick_();
   void recap_show_();
 
-  // This game's leaders (game_leaders.h): the last summary read, the read
-  // being tried (event and stage, how many times and when last), and whether
-  // the halftime card has had its one turn. The summary is in PSRAM.
-  ::espn::GameLeaders &leaders_{psram_object<::espn::GameLeaders>()};
-  std::string leaders_try_event_;
-  ::espn::LeadersStage leaders_try_stage_{::espn::LeadersStage::NONE};
-  uint8_t leaders_tries_{0};
-  uint32_t leaders_tried_ms_{0};
-  bool leaders_half_shown_{false};
+  // The board's games' leaders (game_leaders.h): each one's summary as read
+  // at halftime or the final, and the tries for it.
+  ::espn::LeadersBook &leaders_{psram_object<::espn::LeadersBook>()};
   Schedule &schedule_{psram_object<Schedule>()};  // in PSRAM
   uint32_t schedule_fetched_ms_{0};
   // Soccer: the fallback team's reads per competition (as Job::comps), the cup
