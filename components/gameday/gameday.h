@@ -1856,6 +1856,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t fl_route_backoff_ms_{0};
   ::espn::Backoff fl_route_fail_;
   std::atomic<uint64_t> fl_bytes_{0};
+  void fl_new_home_();  // the town's place was just stored
   void fl_tick_();      // from loop(): whether the page is up, and its turn
   uint8_t fl_due_();    // the Job's need_fl for a read due now, 0 for none
   void start_fl_job_(uint8_t kind);

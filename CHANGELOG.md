@@ -144,6 +144,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - ⏱️ Between overtimes the clock row reads **End 2OT**, **End 3OT** and so on, where ESPN's "End of 2nd OT" ran past both edges of a 128-wide board and lost a letter on a 64x64 panel
 - 📶 A network name typed wrong on the panel's hotspot page, while your router is down or in setup after **Reset Wi-Fi**, is no longer saved when the panel restarts before joining it. It's tried for a minute, then left off **Wi-Fi networks**, where it was tried first at every start and pushed the bottom network off a full list
 - ✈️ **Flights**, **Out the window** on a 192x64 screen: a long airline name, like **Air Wisconsin**, is left out where it would run into the route, where the two were drawn over each other
+- 📍 **Flights**: a new town says **Looking for planes** and reads the sky there right away, where the page could say **No planes within 10 mi** for up to a minute before it had looked
 - 📡 **ADS-B receiver** takes the address of a map that ends in its page file, like `http://192.168.1.50/dump1090/gmap.html`, where the panel quietly read adsb.lol instead
 - 📶 **Wi-Fi networks**: switching to a saved network that doesn't answer goes back to the network the panel was on within the minute the page promises, where with other saved networks out of range the panel restarted instead
 - 🏈 In a college football game's third overtime, the final's ticker calls a two-point play a **2-pt play**. It used to call it a safety
