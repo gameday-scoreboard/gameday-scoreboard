@@ -13,6 +13,7 @@
 // and the same on every run of the same code, so CI can compare them with a
 // budget and with the base branch. scripts/size_budget.py reads the output.
 //   make -C tests heap
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -22,6 +23,7 @@
 #include <string>
 #include <vector>
 
+#include "champ_card.h"
 #include "espn_parse.h"
 #include "espn_parse_impl.h"
 #include "flights.h"
@@ -32,6 +34,7 @@
 #include "nws.h"
 #include "pirate.h"
 #include "racing.h"
+#include "racing_board.h"
 #include "ufc.h"
 #include "ufc_result.h"
 #include "ufc_week.h"
@@ -135,7 +138,7 @@ static const struct {
     {"scan_ncaa_live", 39}, {"scan_ncaa_day", 7},    {"scan_nba_day", 4},       {"scan_nhl_day", 6},
     {"poll_ncaa_scoreboard", 8}, {"poll_nfl_event", 11}, {"poll_mlb_event", 9}, {"poll_nba_event", 9},
     {"poll_nhl_event", 10}, {"poll_soccer_event", 17}, {"summary_nfl", 8},      {"summary_mlb", 228},
-    {"poll_golf", 15},      {"poll_golf_field", 38}, {"schedule_nfl", 5},
+    {"poll_golf", 15},      {"poll_golf_field", 38}, {"schedule_nfl", 5},     {"champ_road", 9},
 };
 
 static size_t max_allocs(const char *name) {
@@ -319,11 +322,10 @@ int main() {
       return parse_nws_grid(json, g);
     });
   }
-  struct Source : WxSource {
+  struct Source : ByteSource {
     explicit Source(const std::string &s) : s(s) {}
-    int read() override { return pos < s.size() ? (unsigned char) s[pos++] : -1; }
-    size_t readBytes(char *dst, size_t n) override {
-      const size_t take = s.copy(dst, n, pos);
+    size_t next_block(char *buf, size_t n) override {
+      const size_t take = s.copy(buf, n, pos);
       pos += take;
       return take;
     }
@@ -430,6 +432,55 @@ int main() {
       return parse_f1_stat(json, x);
     });
   }
+#if LEAGUE_NASCAR()
+  // The same page's NASCAR reads (racing_board.h; fixtures/nascar/README.md):
+  // four races with their entries, a round's order of 45 cars, the points.
+  {
+    std::string json = slurp("fixtures/nascar/races_daytona_2026.json");
+    measure("nascar_races", [&] {
+      F1Weekend w;
+      return parse_board_races(json, 1771180200, w, kNascarSeries) && w.valid;  // 2026-02-15 18:30 UTC
+    });
+  }
+  {
+    std::string json = slurp("fixtures/nascar/order_daytona_2026.json");
+    measure("nascar_order", [&] {
+      F1Order o;
+      return parse_f1_order(json, o) && o.n == 45;
+    });
+  }
+  {
+    std::string json = slurp("fixtures/nascar/points_2026.json");
+    measure("nascar_points", [&] {
+      BoardPoints p;
+      return parse_board_points(json, 0, p) && p.n > 0;
+    });
+  }
+#endif
+#if LEAGUE_INDYCAR()
+  // And IndyCar's: the Indianapolis 500 and the next two.
+  {
+    std::string json = slurp("fixtures/indycar/races_indy_500_2026.json");
+    measure("indycar_races", [&] {
+      F1Weekend w;
+      return parse_board_races(json, 1779638400, w, kIndycarSeries) && w.valid;  // 2026-05-24 16:00 UTC
+    });
+  }
+  {
+    std::string json = slurp("fixtures/indycar/order_indy_500_2026.json");
+    measure("indycar_order", [&] {
+      F1Order o;
+      return parse_f1_order(json, o) && o.n == 33;
+    });
+  }
+  {
+    std::string json = slurp("fixtures/indycar/points_2026.json");
+    measure("indycar_points", [&] {
+      BoardPoints p;
+      return parse_board_points(json, 0, p) && p.n > 0;
+    });
+  }
+#endif
   // The UFC page's reads (ufc.h): the card during the 12/5/2026 main event
   // (fixtures/ufc/README.md), every 20 s while a bout is on, and the bout on
   // the board's own document, once per bout.
@@ -485,6 +536,30 @@ int main() {
     measure("schedule_nfl", [&] {
       std::vector<Upcoming> up;
       return parse_upcoming(json, 6, 4, up);
+    });
+  }
+  {
+    // The Champions card's road (champ_card.h): Indiana's 2025 postseason.
+    std::string json = slurp("fixtures/schedule_ncaa_ind_2025_post.json");
+    GameSnapshot title;
+    if (!parse_scoreboard_str(slurp("fixtures/scoreboard_ncaa_cfp_final.json"), "401769076", 84, title))
+      failures++;
+    const Champ won = champ_from_final(title);
+    struct Text : ByteSource {
+      const std::string &s;
+      size_t at{0};
+      explicit Text(const std::string &str) : s(str) {}
+      size_t next_block(char *dst, size_t n) override {
+        const size_t k = std::min(n, s.size() - at);
+        memcpy(dst, s.data() + at, k);
+        at += k;
+        return k;
+      }
+    };
+    measure("champ_road", [&] {
+      Champ c = won;
+      Text src(json);
+      return parse_champ_road(src, c) && c.n == 3;
     });
   }
   {

@@ -50,7 +50,7 @@ FX_PLAYLISTS = REPO / "components/gameday/fx_playlists.h"
 MOCK = REPO / "tests/web/mock_device.py"
 
 # The wled_fx the Effect Palette options in the fixture were read from.
-WLED_FX = "github://bharvey88/esphome-wled-fx@v0.7.0"
+WLED_FX = "github://bharvey88/esphome-wled-fx@v0.7.1"
 
 # ESPHome's entity domains, the blocks a `name:` can sit under.
 DOMAINS = {"alarm_control_panel", "binary_sensor", "button", "climate", "cover", "datetime", "event", "fan",

@@ -32,9 +32,22 @@
 
 namespace espn {
 
+// strftime's %l and %e pad with a space: upper case, single spaces.
+inline void f1_when_text(char *out, size_t n, const char *raw) {
+  size_t o = 0;
+  for (size_t i = 0; raw[i] != '\0' && o + 1 < n; i++) {
+    const char c = raw[i] >= 'a' && raw[i] <= 'z' ? (char) (raw[i] - 'a' + 'A') : raw[i];
+    if (c == ' ' && (o == 0 || out[o - 1] == ' '))
+      continue;
+    out[o++] = c;
+  }
+  out[o] = '\0';
+}
+
 // ---- The frame -------------------------------------------------------------
 
-constexpr uint8_t kF1Texts = 40;  // the running order's twelve rows on a bigger screen take 39
+// F1's twelve rows on a bigger screen take 39, a board's twelve with their makes 50
+constexpr uint8_t kF1Texts = kRacingBoards ? 52 : 40;
 // Spleen 5x8, 6x12, 8x16 and 16x32: the page's spleen_8, _12, _16, _32.
 enum class F1Font : uint8_t { F8, F12, F16, F32 };
 inline int f1_cell_w(F1Font f) { return f == F1Font::F8 ? 5 : f == F1Font::F12 ? 6 : f == F1Font::F16 ? 8 : 16; }
@@ -59,7 +72,7 @@ struct F1Frame {
 // A bigger screen than one or two modules: two rows of two, or four in a row.
 inline bool f1_big(const F1Frame &f) { return f.w >= 256 || f.h >= 128; }
 
-inline uint16_t f1_565(uint32_t rgb) {
+constexpr uint16_t f1_565(uint32_t rgb) {
   return (uint16_t) (((rgb >> 8) & 0xF800) | ((rgb >> 5) & 0x07E0) | ((rgb >> 3) & 0x001F));
 }
 

@@ -172,8 +172,8 @@ bool parse_pirate(TInput &input, float lat, float lon, int64_t at, WxForecast &o
   return true;
 }
 
-// Compiled once for the HTTP reply, in espn_parse.cpp (weather.h WxSource).
-bool parse_pirate_from(WxSource &input, float lat, float lon, int64_t at, WxForecast &out, WxUtcOffset offset);
+// Compiled once for the HTTP reply, in espn_parse.cpp (weather.h says why).
+bool parse_pirate_from(ByteSource &input, float lat, float lon, int64_t at, WxForecast &out, WxUtcOffset offset);
 
 // How the owner's source is doing. In PSRAM, main loop only.
 struct WxOwnReads {

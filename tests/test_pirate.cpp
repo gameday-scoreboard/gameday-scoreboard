@@ -46,12 +46,10 @@ static std::string slurp(const char *path) {
 }
 
 // Reads as the panel does, off the socket.
-struct StringSource : WxSource {
+struct StringSource : ByteSource {
   explicit StringSource(std::string s) : s(std::move(s)) {}
-  int read() override { return pos < s.size() ? (unsigned char) s[pos++] : -1; }
-  size_t readBytes(char *dst, size_t n) override {
-    size_t take = std::min(n, s.size() - pos);
-    memcpy(dst, s.data() + pos, take);
+  size_t next_block(char *buf, size_t n) override {
+    const size_t take = s.copy(buf, n, pos);
     pos += take;
     return take;
   }

@@ -83,6 +83,7 @@
    ],
    "competitors": [
     {
+     "aggregateScore": true,
      "curatedRank": {
       "current": true
      },
@@ -134,6 +135,7 @@
       "abbreviation": true,
       "alternateColor": true,
       "color": true,
+      "location": true,
       "logo": true
      },
      "winner": true
@@ -174,6 +176,9 @@
      "shortLinkText": true
     }
    ],
+   "leg": {
+    "value": true
+   },
    "neutralSite": true,
    "notes": [
     {
@@ -387,6 +392,7 @@
         "conferenceId": true,
         "displayName": true,
         "id": true,
+        "location": true,
         "logo": true,
         "shortDisplayName": true
        },
@@ -395,6 +401,9 @@
      ],
      "date": true,
      "id": true,
+     "leg": {
+      "value": true
+     },
      "neutralSite": true,
      "notes": [
       {
@@ -492,7 +501,8 @@
     "cutCount": true,
     "cutRound": true,
     "cutScore": true
-   }
+   },
+   "uid": true
   }
  ],
  "flag": true,
@@ -635,7 +645,8 @@
         "homeAway": true,
         "id": true,
         "team": {
-         "abbreviation": true
+         "abbreviation": true,
+         "location": true
         }
        }
       ],
