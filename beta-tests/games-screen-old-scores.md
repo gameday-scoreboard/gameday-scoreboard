@@ -1,2 +1,2 @@
-- try: With Games on screen on Two games or Four games and two or more games on, unplug your router's internet cable and leave its Wi-Fi on. About three to five minutes later the games leave the screen and the normal board is back, with "no update for" in its ticker. Plug the cable back in and the games come back by themselves.
+- try: With Games on screen on Two games and two games live, unplug your router's internet cable but not the router. In about five minutes the normal board is back. Plug it in again and both games return.
 - bench: With two live favorites on Alternate and one of their games unreadable, its old score never comes back on the two-game page.
