@@ -3191,7 +3191,7 @@ const homeColleges = (state) => {
       setOn(sw, picked.includes(sw.dataset.f1), "aria-checked");
       sw.closest(".ctl").hidden = big;
     });
-    // This weekend's drivers, and the one followed even when it isn't listed
+    // The drivers the panel lists, and the one followed even when it isn't among them
     const codes = (f.drivers || []).slice().sort();
     if (S.f1driver && !codes.includes(S.f1driver)) codes.unshift(S.f1driver);
     const sig = codes.join(",");

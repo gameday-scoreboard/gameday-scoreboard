@@ -10998,8 +10998,8 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // since the last round that read, -1 for none. over: the session is over
   // and its result read (racing.h f1_over); the page shows it however old
   // read_s is. fails: failed reads in a row. scene: the scene on screen, "track", "ribbon", "battle", "driver",
-  // or "" for the running order or a moment. drivers: this weekend's
-  // drivers' codes, for picking the one to follow.
+  // or "" for the running order or a moment. drivers: the codes to pick the
+  // one to follow from (f1_follow_codes), there before any read.
   {
     char scenes[40];
     ::espn::f1_scenes_text(this->f1_data_.prefs.scenes, scenes, sizeof(scenes));
@@ -11021,8 +11021,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     f1["fails"] = std::max(this->f1_data_.fail.b.streak, this->f1_data_.week_fail.b.streak);
     f1["scene"] = d.dir.scene != ::espn::F1Scene::COUNT ? ::espn::f1_scene_key(d.dir.scene) : "";
     JsonArray drivers = f1["drivers"].to<JsonArray>();
-    for (uint8_t i = 0; i < d.week.nn; i++)
-      drivers.add((const char *) d.week.names[i].code);
+    ::espn::f1_follow_codes(d.week, [&drivers](const char *code) { drivers.add(code); });
   }
 #if RACING_BOARDS()
   for (const BoardData &d : this->boards_.of)

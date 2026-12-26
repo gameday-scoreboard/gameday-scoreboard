@@ -191,6 +191,9 @@ GOLF_SCENES = ("board", "golfer", "course", "holecam")
 BOARDS = tuple(s for s in ("nascar", "indycar") if switches()[s.upper()])  # racing_board.h kBoardSeries
 LIVE_SPORTS = ("f1", "golf", "ufc") + BOARDS
 F1_DRIVERS = ("ANT", "RUS", "PIA", "NOR", "VER", "LEC", "HAM", "ALO")
+# What the panel lists for Follow before it has read a weekend (racing.h kF1Grid).
+F1_GRID = tuple(re.findall(r'"(\w+)"', re.search(
+    r"kF1Grid\[\]\[4\] = \{(.*?)\};", (REPO / "components/gameday/racing.h").read_text(encoding="utf-8"), re.S).group(1)))
 SET_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kSetKeys\[\] = \{(.*?)\};", SET_H, re.S).group(1)))
 # celebnow's refusals (celeb_now.h celeb_now_words), by their "why".
 CELEB_NOW_WORDS = {why.lower(): words for why, words in re.findall(
@@ -389,7 +392,7 @@ INITIAL = {
     # state_doc() while it is up.
     "f1scenes": "track,ribbon,battle,driver", "f1moments": True, "f1driver": "", "f1look": 0,
     "f1": {"on": False, "gp": "", "session": "", "lap": 0, "cars": 0, "read_s": -1, "over": False, "fails": 0, "scene": "",
-           "drivers": []},
+           "drivers": list(F1_GRID)},
     # The golf page (golf_page.h): the scenes picked in the panel's order, and
     # golfpage, what the page is doing: rebuilt by state_doc().
     "golfscenes": "board,golfer,course,holecam",
@@ -1041,7 +1044,7 @@ def state_doc():
         f1["on"] = board_has("f1", light)
         if f1["on"] and not f1["gp"] and f1["read_s"] < 0 and f1["fails"] == 0:
             f1.update(gp="QATAR GRAND PRIX", session="RACE", lap=34, cars=22, read_s=4,
-                      scene=STATE["f1scenes"].split(",")[0], drivers=list(F1_DRIVERS))
+                      scene=STATE["f1scenes"].split(",")[0], drivers=list(F1_DRIVERS + tuple(c for c in F1_GRID if c not in F1_DRIVERS)))
     gp = STATE.get("golfpage")
     if gp is not None:
         light = next(e for e in ENTITIES if e["domain"] == "light")
