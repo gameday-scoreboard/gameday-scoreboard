@@ -181,6 +181,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 📃 A **Message card** list address that opens a web page, like a share link or a Wi-Fi sign-in page, no longer puts the page's code on the panel. The list you had stays up, and the device page says to use the link to the file itself
 - 📱 Your phone stays on the panel's **Game Day** hotspot while you fix the Wi-Fi password. The panel's own tries to get back online could knock it off
 - 📝 On the device page, a Smart board row that's too long says so and keeps what you typed, where it used to close as if it had saved. The team chooser says when your phone or computer couldn't reach ESPN, where it used to say **No games today**
+- 🏒 **Hockey**: a long record like 12-10-2 no longer touches **End of 2nd** between periods, a men's college team's record stays a record on its final and coming-up cards, where it could turn into NHL points, and goals that arrive together each get their own line and score in the final's goal list
 
 ## v2026.12.1
 

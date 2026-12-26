@@ -14163,6 +14163,43 @@ static void test_score_log() {
     CHECK_EQ(l[2], std::string("SO DAL wins shootout, DAL 2-1"));
   }
 
+  // Several goals in one read: each has the score it made
+  auto goals = [](int us, int them, int us2, int them2, int period, uint32_t team, const char *who,
+                  GameState state = GameState::IN) {
+    ScoreLog gl;
+    GameSnapshot h = log_read(us, them, period, "8:15");
+    h.sport = Sport::HOCKEY;
+    gl.update(h);
+    h.team_score = us2;
+    h.opp_score = them2;
+    h.display_clock = "7:40";
+    h.state = state;
+    h.play_value = team != 0 ? 1 : 0;
+    h.play_team = team;
+    h.play_athlete = who;
+    gl.update(h);
+    std::string all;
+    for (const auto &line : gl.lines("401"))
+      all += (all.empty() ? "" : " | ") + line;
+    return all;
+  };
+  CHECK_EQ(goals(0, 0, 1, 1, 2, 21, "M. Michkov"), std::string("P2 DAL goal, DAL 1-0 | P2 7:40 Michkov goal, PHI 1-1"));
+  CHECK_EQ(goals(0, 0, 1, 1, 2, 6, "J. Robertson"),
+           std::string("P2 PHI goal, PHI 1-0 | P2 7:40 Robertson goal, DAL 1-1"));
+  CHECK_EQ(goals(1, 2, 3, 2, 3, 6, "J. Robertson"),
+           std::string("P3 DAL goal, DAL 2-2 | P3 7:40 Robertson goal, DAL 3-2"));
+  // One each and nothing says which was first (college has no last play), or
+  // one each before the latest: only the last of them has a score.
+  CHECK_EQ(goals(0, 0, 1, 1, 2, 0, ""), std::string("P2 DAL goal | P2 PHI goal, PHI 1-1"));
+  CHECK_EQ(goals(0, 0, 2, 1, 2, 6, "J. Robertson"),
+           std::string("P2 DAL goal | P2 PHI goal, PHI 1-1 | P2 7:40 Robertson goal, DAL 2-1"));
+  // The tying goal and the shootout's in one read, and a tying goal alone
+  CHECK_EQ(goals(2, 3, 4, 3, 5, 0, "", GameState::POST), std::string("DAL goal, DAL 3-3 | SO DAL wins shootout, DAL 4-3"));
+  CHECK_EQ(goals(2, 2, 3, 4, 5, 0, "", GameState::POST), std::string("DAL goal, DAL 3-2 | PHI goal, PHI 3-3 | SO PHI wins shootout, PHI 4-3"));
+  CHECK_EQ(goals(2, 3, 3, 3, 5, 0, ""), std::string("DAL goal, DAL 3-3"));
+  // A score that can't be is one line, not a line a goal
+  CHECK_EQ(goals(0, 0, 2000000000, 0, 2, 0, ""), std::string("P2 DAL scores, DAL 2000000000-0"));
+
   // Baseball: ESPN's play text, trimmed, with the half inning
   ScoreLog bl;
   GameSnapshot b = log_read(0, 0, 6, "0:00");
@@ -15392,6 +15429,29 @@ void test_tourney() {
 // before the start, after the final and at a break, and step aside while
 // the clock runs, unless the owner picked Always or Never. Each read is a
 // recorded ESPN document; the break or play in it is ESPN's own status.
+// The hockey clock row's words and the records beside them, in columns worked
+// out by hand: "End of 2nd" is 34 to 93, a 7-letter record 0 to 35.
+static void test_hockey_records_fit() {
+  struct Case {
+    const char *clock, *team, *opp, *shown;
+    bool records;
+  };
+  static const Case kCases[] = {
+      {"End of 2nd", "12-10-2", "9-8-1", "End 2nd", true},     {"End of 2nd", "9-8-1", "12-10-2", "End 2nd", true},
+      {"End of 2nd", "10-9-2", "9-10-1", "End of 2nd", true},  {"End of OT", "12-10-2", "", "End of OT", true},
+      {"End of 1st", "100 pts", "70 pts", "End 1st", true},    {"End of 1st", "10-10-10", "7-4-2", "End 1st", true},
+      {"End of OT", "10-10-10", "7-4-2", "End OT", true},      {"End 2OT", "10-10-10", "7-4-2", "End 2OT", true},
+      {"12:30 3rd", "12-10-2", "16-11-3", "12:30 3rd", true},  {"12:30 3rd", "10-10-10", "7-4-2", "12:30 3rd", false},
+      {"End of 2nd", "", "", "End of 2nd", true},
+  };
+  for (const Case &c : kCases) {
+    std::string clock = c.clock;
+    CHECK(fit_hockey_records(clock, c.team, c.opp) == c.records);
+    CHECK_EQ(clock, std::string(c.shown));
+  }
+  CHECK(record_box(7) == 36 && record_box(8) == 40);
+}
+
 static void test_records_on_board() {
   const RecordsLive kBreaks = RecordsLive::BREAKS, kAlways = RecordsLive::ALWAYS, kNever = RecordsLive::NEVER;
   auto check = [&](const GameSnapshot &g, bool at_breaks, const char *what) {
@@ -15550,6 +15610,7 @@ int main() {
   test_nhl_team();
   test_nhl_live();
   test_nhl_late_intermission();
+  test_hockey_records_fit();
   test_records_on_board();
   test_nhl_pre_post();
   test_nhl_row();

@@ -305,9 +305,7 @@ static void hockey_snapshot([[maybe_unused]] League league, [[maybe_unused]] Gam
 #if LEAGUE_PWHL()
   g.nhl.pwhl = league == League::PWHL;
 #endif
-#if LEAGUE_WCHK()
-  g.nhl.college = league == League::WCHK;
-#endif
+  g.nhl.college = college_hockey(league);
 }
 
 GameSnapshot final_snapshot(const Final &f) {
