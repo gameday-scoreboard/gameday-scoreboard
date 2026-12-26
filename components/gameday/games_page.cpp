@@ -9,6 +9,7 @@
 #include "card_size.h"
 #include "gameday.h"
 #include "games_field.h"
+#include "games_list.h"
 #include "in_place.h"
 
 #include <algorithm>
@@ -122,18 +123,11 @@ void GamedayComponent::games_list_() {
   }
   if (only)
     return;
-  for (const ::espn::StripGame &g : this->strip_.games) {
-    ::espn::GamesCand c;
-    c.t.event = g.event;
-    c.t.state = g.state == ::espn::StripState::LIVE    ? ::espn::TileState::LIVE
-                : g.state == ::espn::StripState::LATER ? ::espn::TileState::PRE
-                                                       : ::espn::TileState::FINAL;
-    c.t.start = g.kickoff;
-    c.league = g.league;
-    c.away_id = g.away_id;
-    c.home_id = g.home_id;
-    add(c, g.interest);
-  }
+  uint16_t followed = ::espn::scan_league_bit((uint8_t) this->board_league_());
+  for (uint8_t i = 0; i < FAV_MAX; i++)
+    if (this->fav_counts_(i))
+      followed |= ::espn::scan_league_bit((uint8_t) this->fav_league_(i));
+  ::espn::games_from_days(this->strip_.games, followed, add);
 }
 
 // The board reads its own game more often than this would: that read counts
