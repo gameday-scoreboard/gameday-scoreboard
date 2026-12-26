@@ -4617,6 +4617,24 @@ for (const [city, timezoneId] of [["Indianapolis", "America/Indiana/Indianapolis
   });
 }
 
+// British Columbia stopped changing its clocks in 2026, so US Pacific is an hour off all winter.
+test.describe("in Vancouver", () => {
+  test.use({ timezoneId: "America/Vancouver" });
+  test("the panel gets British Columbia's own zone", async ({ page, request }) => {
+    await reset(request);  // US Central, following the browser
+    await page.goto("/");
+    await expectSet(request, { tz: "14" });
+    await expect(page.locator("#toast")).toHaveText("Timezone set to British Columbia and Yukon from this browser");
+    await expect(page.locator("#toast")).toBeVisible();
+    await page.goto("/#device/time");
+    await expect(page.locator("#tzline")).toBeVisible();
+    await expect(page.locator("#tzline")).toContainText("British Columbia and Yukon · set from this browser");
+    await page.getByRole("button", { name: "choose manually" }).click();
+    await expect(page.locator("#tzsel")).toBeVisible();
+    await expect(page.locator("#tzsel option", { hasText: /British Columbia|Alberta|Manitoba/ })).toHaveText(["British Columbia and Yukon", "Alberta and Saskatchewan", "Manitoba"]);
+  });
+});
+
 test.describe("in New York", () => {
   test.use({ timezoneId: "America/New_York" });
   test("a browser zone the panel never got isn't called set, and goes again once the panel answers", async ({ page, request }) => {

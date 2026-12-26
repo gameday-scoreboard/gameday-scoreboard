@@ -5938,7 +5938,9 @@ static void test_timezone_index() {
   // Positions still work for the device page, which is built from this list.
   CHECK_EQ(espn::timezone_index("0"), 0);
   CHECK_EQ(espn::timezone_index("13"), 13);
-  CHECK_EQ(espn::timezone_index("14"), -1);
+  CHECK_EQ(espn::timezone_index("America/Vancouver"), 14);
+  CHECK_EQ(espn::timezone_index("16"), 16);
+  CHECK_EQ(espn::timezone_index("17"), -1);
   CHECK_EQ(espn::timezone_index("99999999999999999999"), -1);
   // Nothing close enough to guess at.
   CHECK_EQ(espn::timezone_index("us central"), -1);
@@ -5956,7 +5958,8 @@ static void test_timezone_index() {
   static const char *const kSaved[] = {"US Eastern",  "US Central",      "US Mountain",         "US Arizona",
                                        "US Pacific",  "US Alaska",       "US Hawaii",           "Canada Atlantic",
                                        "Canada Newfoundland", "Mexico City", "UK and Ireland", "Central Europe",
-                                       "Australia Eastern", "UTC"};
+                                       "Australia Eastern", "UTC", "British Columbia and Yukon",
+                                       "Alberta and Saskatchewan", "Manitoba"};
   CHECK(espn::kTimezoneCount >= sizeof(kSaved) / sizeof(kSaved[0]));
   for (size_t i = 0; i < sizeof(kSaved) / sizeof(kSaved[0]) && i < espn::kTimezoneCount; i++)
     CHECK_EQ(std::string(espn::kTimezones[i].name), std::string(kSaved[i]));
@@ -5971,6 +5974,28 @@ static void test_timezone_index() {
   // Ojinaga keeps US Central time since tzdata 2022g; Ciudad Juarez keeps Mountain.
   CHECK_EQ(aliases["America/Ojinaga"], std::string("America/Chicago"));
   CHECK_EQ(aliases["America/Ciudad_Juarez"], std::string("America/Denver"));
+  // Western Canada, with the rule its clocks keep: British Columbia, Alberta
+  // and Manitoba stopped changing them in 2026, Yukon and Saskatchewan
+  // earlier. Copied from tzdata 2026f, the last line of each zone's file.
+  static const struct {
+    const char *name, *posix;
+  } kWest[] = {
+      {"America/Vancouver", "MST7"},     {"America/Creston", "MST7"},     {"America/Dawson_Creek", "MST7"},
+      {"America/Fort_Nelson", "MST7"},   {"America/Whitehorse", "MST7"},  {"America/Dawson", "MST7"},
+      {"America/Edmonton", "CST6"},      {"America/Yellowknife", "CST6"}, {"America/Inuvik", "CST6"},
+      {"America/Regina", "CST6"},        {"America/Swift_Current", "CST6"},
+      {"America/Winnipeg", "EST5"},      {"America/Rainy_River", "EST5"},
+      {"Canada/Pacific", "MST7"},        {"Canada/Yukon", "MST7"},        {"Canada/Mountain", "CST6"},
+      {"Canada/Saskatchewan", "CST6"},   {"Canada/Central", "EST5"},
+  };
+  for (const auto &z : kWest) {
+    const auto to = aliases.find(z.name);
+    const int i = espn::timezone_index(to != aliases.end() ? to->second.c_str() : z.name);
+    const std::string got = i >= 0 ? espn::kTimezones[i].posix : "no zone";
+    if (got != z.posix)
+      printf("a browser on %s: want %s, the page picks %s\n", z.name, z.posix, got.c_str());
+    CHECK_EQ(got, std::string(z.posix));
+  }
 }
 
 // Every name a browser in the US can report, with the rule its clocks keep:

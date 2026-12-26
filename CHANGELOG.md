@@ -99,6 +99,7 @@ The device page is new, with a live picture of your panel you can tap to change 
 - 📱 A panel no longer restarts itself now and then as its Wi-Fi comes back while the Game Day app is connected over Bluetooth
 - 🖼️ Uploading a PNG while the panel loads a team logo or another PNG no longer leaves specks of the wrong color in it
 - 🕐 In Indianapolis, Louisville and some smaller US places, opening the device page now sets the panel to your timezone. It used to say your zone wasn't in the list and leave the panel on US Central, an hour off for most
+- 🍁 British Columbia, Alberta and Manitoba stopped changing their clocks this year, which left a panel there an hour slow all winter. Each has its own **Timezone** now, and a panel that follows your browser picks it up when you open the device page
 - ⛈️ When it's storming or raining, the weather says so: the temperature and sky now come from the weather station nearest your town instead of a forecast
 - 🔌 With **Favorites take over** on, a panel back from a power cut during your favorite's game is locked on it again right away. Until its next look for a game, it used to celebrate the other team's scores as big as yours
 - 🏆 With **Favorites take over** on, Live games shows your team's final and its win before it moves on, where a game that ended between two looks at ESPN was left just before its final

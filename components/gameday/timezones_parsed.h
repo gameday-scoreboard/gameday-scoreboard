@@ -39,6 +39,9 @@ constexpr TzParsed kTimezonesParsed[] = {
     {-3600, -7200, {7200, 0, 1, 3, 5, 0}, {10800, 0, 1, 10, 5, 0}},  // Central Europe: CET-1CEST,M3.5.0,M10.5.0/3
     {-36000, -39600, {7200, 0, 1, 10, 1, 0}, {10800, 0, 1, 4, 1, 0}},  // Australia Eastern: AEST-10AEDT,M10.1.0,M4.1.0/3
     {0, 0, {0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}},  // UTC: UTC0
+    {25200, 0, {0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}},  // British Columbia and Yukon: MST7
+    {21600, 0, {0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}},  // Alberta and Saskatchewan: CST6
+    {18000, 0, {0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}},  // Manitoba: EST5
 };
 
 constexpr size_t kTimezonesParsedCount = sizeof(kTimezonesParsed) / sizeof(kTimezonesParsed[0]);
