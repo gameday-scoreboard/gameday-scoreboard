@@ -93,6 +93,7 @@
 #include "tourney.h"
 #include "walk.h"
 #include "win_chart.h"
+#include "clock_looks.h"
 #include "offseason.h"
 #include "recap.h"
 #include "records.h"
@@ -817,6 +818,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // What the Weather page draws now (weather_page.h), for a w x h screen.
   // Main loop only.
   void weather_view(::espn::WxPageView &v, int w, int h) const;
+  // The Clock page's look (clock_look.h), and the time for it
+  // (firmware/pages/clock_big.yaml); false until the clock is set.
+  uint8_t clock_look() const { return this->wake_.clock_look; }
+  bool clock_now(::espn::ClkNow &t) const;
   // The Weather page came up: with the looks taking turns, the next one.
   // Once until the page goes down again (pages/weather.yaml's on_load).
   void weather_page_up();
@@ -1830,6 +1835,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Flights is up and needs the forecast: the owner picked the weather for
   // an empty sky, or the town's height isn't known yet.
   bool fl_wants_wx_() const { return this->fl_on_ && (this->fl_.empty == 1 || !this->fl_home_known_()); }
+  // The Clock page's Ballpark sky is up with no forecast to take today's
+  // sunrise and sunset from: one read gives it two days of them.
+  bool clock_wants_wx_() const;
   // The town's height above sea level, from its forecast, for how high a
   // plane is in the owner's sky. Saved with the coordinates it is for, so a
   // new town's is not the old one's, and with the Weather card off one read
