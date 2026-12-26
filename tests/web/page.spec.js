@@ -9980,6 +9980,41 @@ test("Keep score: a second tap on it, answered late, leaves the setup alone", as
   await expect(page.locator("#kn0")).toHaveValue("Sam");
 });
 
+test("Keep score: points at the buzzer go on a game the clock ended", async ({ page, request }) => {
+  await reset(request, {});
+  await request.post("/gameday/keep", { form: { do: "start", game: "timed", mins: "1", left: "Sam", right: "Alex" } });
+  await request.post("/gameday/keep", { form: { do: "add", side: "0", n: "3" } });
+  await request.post("/gameday/keep", { form: { do: "add", side: "1", n: "2" } });
+  await request.post("/gameday/keep", { form: { do: "clock", on: "1" } });
+  await page.goto("/#keep");
+  await expect(keeper(page).getByRole("button", { name: "Stop the clock" })).toBeVisible();
+  await request.post("/_keep?wait=60");
+  await expect(page.locator(".kwin h2")).toHaveText("Sam wins");
+  // The shot that beat it: Alex was a point behind, and wins by one
+  await keepTap(page, "Add points at the buzzer");
+  await expect(keeper(page)).toContainText("For a shot that beat the clock.");
+  await keepTap(page, "2 points for Alex");
+  await expect(page.locator(".kwin h2")).toHaveText("Alex wins");
+  await expect(page.locator(".kfinal")).toHaveText("4 to 3");
+  await expect(page.locator("#kSheet")).toBeHidden();
+  await expect(page.locator(".kwin p")).toHaveText("Games: Sam 0, Alex 1");
+  // Not theirs after all. One point instead ties it, and it plays on
+  await keepTap(page, "That's not right, go back");
+  await expect(page.locator(".kwin h2")).toHaveText("Sam wins");
+  await keepTap(page, "That's not right, go back");
+  await expect(page.locator(".kclock span")).toHaveText("Time's up.");
+  await keepTap(page, "A point for Alex, now 0");
+  await expect(page.locator(".kwin h2")).toHaveText("Sam wins");
+  await keepTap(page, "Add points at the buzzer");
+  await keepTap(page, "2 points for Alex");
+  await expect(page.locator(".kclock span")).toHaveText("Time's up. Next point wins.");
+  // Won by its points, clock or not: over
+  await request.post("/gameday/keep", { form: { do: "start", game: "hoops", to: "2", mins: "1" } });
+  await request.post("/gameday/keep", { form: { do: "add", side: "0", n: "2" } });
+  await expect(page.locator(".kwin h2")).toHaveText("Sam wins");
+  await expect(keeper(page).getByRole("button", { name: "Add points at the buzzer" })).toHaveCount(0);
+});
+
 test("Keep score says why the panel refused, and a remote button can start it", async ({ page, request }) => {
   await reset(request, {});
   await request.post("/gameday/keep", { form: { do: "start", game: "hoops", to: "2" } });

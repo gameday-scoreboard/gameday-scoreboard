@@ -1,5 +1,5 @@
 {
-  "about": "Keep score, step by step: what a phone posts to /gameday/keep, and what the panel's answer then says. tests/test_keep_score.cpp runs it through the firmware's rules (components/gameday/keep_score.h) and tests/web/mock_device.py --selftest through the mock's. score, points (this round's), hole (its bags in the hole), wins, name and rgb are [left, right]; hist is a row a round: left's points, right's, and each one's bags in the hole; refused is a 400. Worked out by hand from each game's rules.",
+  "about": "Keep score, step by step: what a phone posts to /gameday/keep, and what the panel's answer then says. tests/test_keep_score.cpp runs it through the firmware's rules (components/gameday/keep_score.h) and tests/web/mock_device.py --selftest through the mock's. score, points (this round's), hole (its bags in the hole), wins, name and rgb are [left, right]; hist is a row a round: left's points, right's, and each one's bags in the hole; refused is a 400. A step wait=60 is 60 seconds going by. Worked out by hand from each game's rules.",
   "cases": [
     {"name": "cornhole counts the difference of a round, and wins at the end of one", "steps": [
       ["do=start&game=cornhole", {"on": true, "game": "cornhole", "to": 21, "by": 1, "round": 1, "bags": 4, "serve": -1, "clock": -1}],
@@ -129,6 +129,35 @@
       ["do=new", {"serve": 1, "wins": [1, 0]}],
       ["do=add&side=1&n=1", {"score": [0, 1]}],
       ["do=new", {"serve": 0, "score": [0, 0]}]
+    ]},
+    {"name": "points at the buzzer count, whoever they put ahead", "steps": [
+      ["do=start&game=timed&mins=1", {"clock": 60, "to": 0}],
+      ["do=add&side=0&n=2", {"score": [2, 0]}],
+      ["do=add&side=1&n=1", {"score": [2, 1]}],
+      ["do=clock&on=1", {"running": true}],
+      ["wait=60", {"clock": 0, "running": false, "over": true, "winner": 0, "wins": [1, 0]}],
+      ["do=add&side=1&n=2", {"score": [2, 3], "over": true, "winner": 1, "wins": [0, 1]}],
+      ["do=undo", {"score": [2, 1], "over": true, "winner": 0, "wins": [1, 0]}],
+      ["do=add&side=1&n=1", {"score": [2, 2], "over": false, "winner": -1, "wins": [0, 0]}],
+      ["do=add&side=0&n=3", {"score": [5, 2], "over": true, "winner": 0, "wins": [1, 0]}],
+      ["do=add&side=0&n=1", {"score": [6, 2], "over": true, "winner": 0, "wins": [1, 0]}],
+      ["do=new", {"score": [0, 0], "over": false, "clock": 60, "wins": [1, 0]}]
+    ]},
+    {"name": "a game its points ended is over, with a clock too", "steps": [
+      ["do=start&game=hoops&to=2&mins=1", {"clock": 60}],
+      ["do=clock&on=1", {"running": true}],
+      ["wait=10", {"clock": 50}],
+      ["do=add&side=0&n=2", {"over": true, "winner": 0, "running": false}],
+      ["do=add&side=1&n=3", {"refused": true, "score": [2, 0], "winner": 0}]
+    ]},
+    {"name": "cornhole against the clock: Undo opens the round, a point doesn't", "steps": [
+      ["do=start&game=cornhole&mins=1", {"clock": 60}],
+      ["do=add&side=0&n=3", {"points": [3, 0]}],
+      ["do=round", {"score": [3, 0], "over": false}],
+      ["do=clock&on=1", {"running": true}],
+      ["wait=60", {"over": true, "winner": 0}],
+      ["do=add&side=1&n=1", {"refused": true, "points": [0, 0]}],
+      ["do=undo", {"over": false, "score": [0, 0], "points": [3, 0]}]
     ]},
     {"name": "refused, and nothing changes", "steps": [
       ["", {"refused": true}],

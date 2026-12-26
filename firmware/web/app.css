@@ -425,6 +425,9 @@ body.keeping .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); 
 .ksheet .btn { display: block; width: 100%; margin-top: 8px; text-align: left; }
 .ksheet .btn small { color: var(--muted); }
 .ksheet .kmid { text-align: center; }
+.klate { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.klate b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ksheet .klate .btn { flex: none; width: 56px; margin: 0; padding-left: 0; padding-right: 0; }
 .ksheet .kaddr { color: var(--text); font-size: 18px; font-weight: 700; overflow-wrap: anywhere; user-select: all; }
 @media (min-width: 900px) { .ksheet { align-items: center; } .ksheet > div { border-radius: 20px; } }
 @media (max-width: 560px) { .grid { columns: 1; } .team img { width: 64px; height: 64px; } .score { font-size: 42px; } .mid { min-width: 120px; } }

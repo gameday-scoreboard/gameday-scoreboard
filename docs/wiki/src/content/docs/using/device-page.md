@@ -387,7 +387,7 @@ The settings for the screens you pick under **Showing** on Home. Each change sho
 
 #### Is everything working?
 
-What the panel can reach right now, one line each: **Wi-Fi**, **Internet**, **Scores from ESPN** and, once you've set a town, **Weather**. Each says **OK** or **Problem** and a few words on what to do, so you can tell a router problem from ESPN being down. **Not read yet** means the panel has just started and nothing has come back so far. When the page can't reach the panel at all, there's one line, **The panel**, instead.
+What the panel can reach right now, one line each: **Wi-Fi**, **Internet**, **Scores from ESPN** and, once you've set a town, **Weather**. Each says **OK** or **Problem** and a few words on what to do, so you can tell a router problem from ESPN being down. The panel tells those two apart by the weather: when neither ESPN nor the weather service answers, it's the internet. With no town set, or the weather turned off, **Internet** may say **Can't tell yet** instead. **Not read yet** means the panel has just started and nothing has come back so far. When the page can't reach the panel at all, there's one line, **The panel**, instead.
 
 When the panel couldn't verify the server its scores, logos or forecast come from, a notice on the page says which. They still show. See [The device page says it couldn't verify a server](/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server).
 

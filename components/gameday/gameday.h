@@ -1234,7 +1234,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool lit{false};  // it lit a panel that was off, and nobody has turned it off since
     bool asleep{false};  // and After the final had turned that one off
     bool busy{false};  // a held button, the FCC information or setup has the screen
-    bool was_over{false};
+    uint8_t was_won{0};  // the winner's side + 1 as last drawn, 0 while a game is on
     uint32_t saved_ms{0};  // save_keep_ last looked
     uint32_t asked_ms{0};
     uint32_t px_tried_ms{0};

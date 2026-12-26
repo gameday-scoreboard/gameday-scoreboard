@@ -5589,7 +5589,7 @@ const homeColleges = (state) => {
       const g = keepGame(K.game), names = K.sides.map((x) => x.name), pts = g[7];
       const to = K.to ? ", first to " + K.to : "";
       const head = keepBar((K.bags ? "Round " + (keepFix ? keepFix.at : K.round) : keepCalled(K)) + to, `<button class="btn" data-a="sheet" data-to="options">Options</button>`)
-        + (K.clock >= 0 ? `<div class="kclock"><b id="kTime" role="timer">${keepClock()}</b>${K.mins && !K.running && K.clock === 0 ? "<span>Time's up. Next point wins.</span>"
+        + (K.clock >= 0 ? `<div class="kclock"><b id="kTime" role="timer">${keepClock()}</b>${K.mins && !K.running && K.clock === 0 ? `<span>Time's up.${K.sides[0].score === K.sides[1].score ? " Next point wins." : ""}</span>`
           : `<button class="btn${K.running ? "" : " primary"}" data-a="clock">${K.running ? "Stop the clock" : "Start the clock"}</button>`}</div>` : "");
       const undo = `<button class="btn kundo" data-a="undo"${K.undo ? "" : " disabled"}>Undo</button>`;
       if (!K.bags) {
@@ -5612,9 +5612,11 @@ const homeColleges = (state) => {
     win: () => {
       const w = K.sides[K.winner], l = K.sides[1 - K.winner];
       return `<div class="kwin" style="${keepTint(w)}"><h2 id="kTitle" tabindex="-1">${esc(w.name)} wins</h2><div class="kfinal">${w.score} to ${l.score}</div><p>Games: ${esc(K.sides[0].name)} ${K.sides[0].wins}, ${esc(K.sides[1].name)} ${K.sides[1].wins}</p>`
-        + `<button class="btn kgo" data-a="new">Play again</button><button class="btn" data-a="undo">That's not right, go back</button><button class="btn" data-a="end">Done playing</button></div>`;
+        + `<button class="btn kgo" data-a="new">Play again</button>${keepBuzzer() ? `<button class="btn" data-a="sheet" data-to="late">Add points at the buzzer</button>` : ""}<button class="btn" data-a="undo">That's not right, go back</button><button class="btn" data-a="end">Done playing</button></div>`;
     }
   };
+  // The clock ended the game: a shot that beat it still counts.
+  const keepBuzzer = () => K.over && !K.bags && K.mins > 0 && K.clock === 0;
   const keepOption = (a, text, small, more) => `<button class="btn" data-a="${a}" ${more || ""}>${text}${small ? `<small>${small}</small>` : ""}</button>`;
   const KEEP_SHEETS = {
     options: () => `<h2>Options</h2>` + keepOption("sheet", "Names and colors", "", 'data-to="names"')
@@ -5627,6 +5629,9 @@ const homeColleges = (state) => {
     names: () => `<h2>Names and colors</h2>` + K.sides.map((x, i) => keepPlayer(i, x)).join("") + `<button class="btn primary kmid" data-a="shut">Done</button>`,
     side0: () => keepPlayer(0, K.sides[0]) + `<button class="btn primary kmid" data-a="shut">Done</button>`,
     side1: () => keepPlayer(1, K.sides[1]) + `<button class="btn primary kmid" data-a="shut">Done</button>`,
+    late: () => `<h2>Points at the buzzer</h2><p>For a shot that beat the clock. A tie plays on, and the next point wins.</p>`
+      + K.sides.map((x, i) => `<div class="klate"><b>${esc(x.name)}</b>${keepGame(K.game)[7].map((n) => `<button class="btn kmid" data-a="late" data-side="${i}" data-n="${n}" aria-label="${n === 1 ? "1 point" : n + " points"} for ${esc(x.name)}">+${n}</button>`).join("")}</div>`).join("")
+      + `<button class="btn kmid" data-a="shut">Cancel</button>`,
     share: () => `<h2>Score from another phone</h2><p>On the same Wi-Fi, open this address on the other phone. Both run the same game.</p><p class="kaddr">${esc(location.host)}/#keep</p><button class="btn primary kmid" data-a="shut">OK</button>`,
     over: () => `<h2>Start this game over?</h2><p>The score goes back to 0 to 0. Games already won stay, and Undo brings the score back.</p><button class="btn danger kmid" data-a="new">Start over</button><button class="btn kmid" data-a="shut">Keep playing</button>`,
     stop: () => `<h2>Stop keeping score?</h2><p>The panel goes back to what it was showing. It's ${K.sides[0].score} to ${K.sides[1].score} now.</p><button class="btn danger kmid" data-a="end">Stop</button><button class="btn kmid" data-a="shut">Keep playing</button>`
@@ -5779,6 +5784,11 @@ const homeColleges = (state) => {
       return keepStart(post);
     },
     add: (d) => keepPost({ do: "add", side: d.side, n: d.n }),
+    late: (d) => {
+      const still = keepBuzzer();  // another phone may have started the next game under it
+      keepShow("");
+      if (still) keepPost({ do: "add", side: d.side, n: d.n });
+    },
     bag: (d) => {
       const i = Number(d.side), now = keepNow();
       if (now.hole[i] + now.on[i] >= K.bags) return toast(K.bags === 2 ? "That's both shoes" : "That's all " + K.bags + " bags");
@@ -7942,25 +7952,30 @@ const homeColleges = (state) => {
   // Nothing from ESPN since the panel started.
   const noneYet = () => !!S && S.espn_kb === 0;
   // Each step on the way from the panel to the scores: ok true, false, or
-  // null while there's nothing to go on. S.link names the step that broke, for
-  // a panel that can tell; without it the page works it out from the reads.
+  // null while there's nothing to go on.
   const checks = () => {
     const w = (S && S.wx) || {};
     const espnBad = !!S && ((S.misses || 0) >= 3 || (!!game && game.why === "Can't reach ESPN"));
     const wxBad = !!w.place && w.read !== undefined && w.read !== 200 && w.read !== -1 && !w.held;
     // A forecast read lately is proof that the internet works.
     const wxGood = w.read === 200 && w.read_s < 1800;
-    const link = (S && S.link) || (S && S.captive ? "wifi" : espnBad ? (wxGood ? "espn" : "unsure") : "");
+    // Any answer from ESPN, a refusal too, came over the internet. With none,
+    // the weather service tells the internet from ESPN: it's somebody else's,
+    // so both silent is the internet. No forecast to go by, and it can't say.
+    const heard = !!S && !!S.health && S.health.espn > 0;
+    const wxSilent = wxBad && w.read === 0 && (S.wxon || S.wxpage);
+    const link = !S ? "" : S.captive ? "wifi" : game && game.why === "No internet" ? "internet"
+      : espnBad ? (wxGood || heard ? "espn" : wxSilent ? "internet" : "unsure") : "";
     const up = connected && !downSince;
     const past = link === "wifi" || link === "internet";
     // stale_s counts from the start until the first score, so it can't say this.
     const unread = !link && noneYet();
     const list = [
-      { name: "Wi-Fi", ok: link !== "wifi", text: S && S.captive ? "This Wi-Fi needs a sign-in. Use a home network or a hotspot." : link === "wifi" ? "The panel isn't on your Wi-Fi." : S && S.wifi && S.wifi.weak ? "Connected, but the signal is weak." : "Connected." },
+      { name: "Wi-Fi", ok: link !== "wifi", text: link === "wifi" ? "This Wi-Fi needs a sign-in. Use a home network or a hotspot." : S && S.wifi && S.wifi.weak ? "Connected, but the signal is weak." : "Connected." },
       { name: "Internet", ok: link === "wifi" || link === "unsure" || (unread && !wxGood) ? null : link !== "internet", text: link === "wifi" ? "Waiting for Wi-Fi." : link === "internet" ? "Your Wi-Fi works, but the internet doesn't. Check your router." : link === "unsure" || (unread && !wxGood) ? "Can't tell yet." : "Working." },
       { name: "Scores from ESPN", say: unread ? "Not read yet" : "", ok: past || unread ? null : link !== "espn" && link !== "unsure", text: past ? "Waiting for the internet." : link === "espn" || link === "unsure" ? "ESPN isn't answering. The panel keeps trying." : unread ? "Waiting for the first answer." : S && S.stale_s !== undefined && game && game.s !== "NOT_FOUND" ? "Read " + ago(S.stale_s) + "." : "Working." },
     ];
-    if (S && S.town) list.push({ name: "Weather", ok: past || (w.read_s === undefined && !wxBad && link !== "weather") ? null : !(wxBad || link === "weather"), say: past ? "" : "Not read yet", text: past ? "Waiting for the internet." : wxBad || link === "weather" ? "The weather service isn't answering. The panel keeps trying." : w.read_s !== undefined ? "Read " + ago(w.read_s) + "." : "Read when it's on screen." });
+    if (S && S.town) list.push({ name: "Weather", ok: past || (w.read_s === undefined && !wxBad) ? null : !wxBad, say: past ? "" : "Not read yet", text: past ? "Waiting for the internet." : wxBad ? "The weather service isn't answering. The panel keeps trying." : w.read_s !== undefined ? "Read " + ago(w.read_s) + "." : "Read when it's on screen." });
     if (!up) return [{ name: "The panel", ok: false, text: "It isn't answering. Check that it's plugged in and on the same Wi-Fi as you." }];
     return list;
   };
@@ -7975,7 +7990,7 @@ const homeColleges = (state) => {
     const list = checks();
     const bad = list.find((c) => c.ok === false);
     const unsure = list.some((c) => c.name === "Internet" && c.ok === null && c.text === "Can't tell yet.");
-    const key = !bad || bad.name === "The panel" ? "" : bad.name === "Wi-Fi" ? "wifi" : bad.name === "Internet" ? "internet" : bad.name === "Weather" ? (entValue("Select Page") === "Weather" || (S && S.link) ? "weather" : "") : unsure ? "unsure" : "espn";
+    const key = !bad || bad.name === "The panel" ? "" : bad.name === "Wi-Fi" ? "wifi" : bad.name === "Internet" ? "internet" : bad.name === "Weather" ? (entValue("Select Page") === "Weather" ? "weather" : "") : unsure ? "unsure" : "espn";
     $("#trouble").hidden = !key;
     if (key) { $("#troubleName").textContent = TROUBLE[key][0]; $("#troubleText").textContent = TROUBLE[key][1]; }
     const host = $("#checkList");
