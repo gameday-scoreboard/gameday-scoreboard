@@ -3,6 +3,7 @@
 // and number of games drawn whole, inside its own picture, with the right
 // team where the layout says, and the sweep when two games trade places.
 // Build with `make` in tests/.
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -316,6 +317,38 @@ static void test_digits() {
       }
 }
 
+// No two scores from 100 to 199 look alike, in any place of any look on any
+// screen.
+static void test_hundreds() {
+  for (const Size &z : kSizes)
+    for (int look = 0; look < 3; look++)
+      for (int n = 2; n <= 4; n++)
+        for (int place = 0; place < n; place++) {
+          std::vector<std::vector<uint16_t>> seen;
+          for (int v = 100; v < 200; v++) {
+            Spot s[kTilesMax];
+            for (int i = 0; i < (int) kTilesMax; i++) {
+              s[i] = spot(i + 1, 0xC00000, 0x0000C0);
+              s[i].sport = Sport::BASKETBALL;
+            }
+            s[place].side[place % 2].score = (int16_t) v;
+            GamesIn in;
+            in.spot = s;
+            in.n = (uint8_t) n;
+            Screen scr(z.w, z.h);
+            GamesCanvas c = scr.canvas();
+            kLooks[look](c, in);
+            seen.push_back(std::move(scr.px));
+          }
+          std::sort(seen.begin(), seen.end());
+          const int same = (int) (seen.end() - std::unique(seen.begin(), seen.end()));
+          CHECK(same == 0);
+          if (same != 0)
+            printf("  look %d, %dx%d, %d games, place %d: %d scores look like another\n", look, z.w, z.h, n, place + 1,
+                   same);
+        }
+}
+
 // The small letters in bold keep their holes: a 0 isn't an 8, and a 4 is open.
 static void test_bold_digits() {
   bool px[10][8][8] = {};
@@ -600,6 +633,7 @@ int main() {
   test_grounds();
   test_colors();
   test_digits();
+  test_hundreds();
   printf("games board: %d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }
