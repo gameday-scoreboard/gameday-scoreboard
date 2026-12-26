@@ -102,25 +102,25 @@ A change to the leagues, or to the favorites they follow, takes effect right awa
 
 Scores showing up before your TV? A streaming service or IPTV often runs 30 seconds or more behind the game, so the panel can give away a touchdown before you see it. **Sync with my TV** holds the game on the board back to match, by up to 90 seconds. It's off until you turn it on.
 
-Set it from [Home Assistant](/using/home-assistant/):
+On the [device page](/using/device-page/), it's on the Teams tab:
 
 1. Watch a live game that's on the panel.
-2. Right after any play on your TV, press **My TV just showed it**. A score, a timeout and halftime count too.
-3. **TV delay** changes to the number of seconds your TV is behind. From then on, the two match.
+2. Right after any play on your TV, tap **My TV just showed it**. A score, a timeout and halftime count too.
+3. The page says which play it matched, and **Scores wait** shows how many seconds your TV is behind. From then on, the two match.
 
-A second or two off? Change **TV delay** by hand. `0` turns it off.
+If it matched another play, tap **Wrong play?** and pick yours from the list. The wait counts from your tap, so there's no rush. If yours isn't there, tap **Not here yet**, then tap it when it comes in. That means your TV is ahead of the panel, so there's nothing to hold back and the wait goes to **Off**.
 
-With no Home Assistant, a script can do the same with `tv_sync` and `tv_delay` on the [Local API](/using/local-api/#when-games-are-on).
+A second or two off? Move **Scores wait** by hand. **Turn off** shows scores as they come again.
 
-The button goes by the newest play the panel has read. If your TV runs far behind, the panel may already be a play or two further on. Press it on the first play after a break, or change **TV delay** by hand. A script on the Local API can say which play it was.
+[Home Assistant](/using/home-assistant/) has the same **My TV just showed it** button, and the seconds as **TV delay**. A script can do all of it on the [Local API](/using/local-api/#when-games-are-on).
 
-If the panel hasn't read a play in the last 90 seconds, **TV delay** stays as it is. Try again after the next one. College hockey, volleyball and soccer have no play-by-play, so there it goes by scores and breaks.
+If the panel hasn't read a play in the last 90 seconds, it waits up to 90 seconds for one, and the page lists each play as it comes in. College hockey, volleyball and soccer have no play-by-play, so there it goes by scores and breaks.
 
 **What waits:** everything about the game on the board. The score, the clock, the celebration, the last play, the final, and what Home Assistant and your [game events](/using/game-events/) get all come late together, and the clock keeps moving. In Live games, the panel stays on a game that ended until its final has been up.
 
 **What doesn't:** other games. Other games' scores on the ticker, another favorite's score banner and the cards between games stay live. When the board moves to another game, that game shows right away as it is now, and the delay starts again from its next update.
 
-**Switch every gets longer.** A game's first update is up only after the delay, so each turn lasts **Switch every** plus **TV delay**: with 1 minute and a delay of 60, a game stays up for 2 minutes and starts to move about halfway through. **Alternate** in Favorite teams works the same way. With **Switch every** under 15 seconds, the panel moves on before that first update.
+**Switch every gets longer.** A game's first update is up only after the delay, so each turn lasts **Switch every** plus **Scores wait** (**TV delay** in Home Assistant): with 1 minute and a wait of 60 seconds, a game stays up for 2 minutes and starts to move about halfway through. **Alternate** in Favorite teams works the same way. With **Switch every** under 15 seconds, the panel moves on before that first update.
 
 ## Remote buttons and modes
 

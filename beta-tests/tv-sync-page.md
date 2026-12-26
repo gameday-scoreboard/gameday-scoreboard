@@ -1,0 +1,2 @@
+- try: During a live game on the panel, tap My TV just showed it on the device page right after a play on your TV. The page names that play, and from then on the panel shows each play when your TV does.
+- try: Open the device page in Safari on an iPhone and drag Scores wait out and back to Off. The number follows your finger, and the slider ends on Off.

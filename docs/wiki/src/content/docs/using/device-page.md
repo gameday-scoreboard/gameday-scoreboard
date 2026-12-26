@@ -156,6 +156,10 @@ Groups your favorites into named playlists you can switch between. **New playlis
 | **Pick the best game** | Off to start. Off, the panel picks a random live game and moves to another every **Switch every**; on, it follows the closest game with the least time left and never leaves it mid-play, moving only at a break. See [Live games](/using/modes/#live-games). |
 | **Favorites take over** | Off to start. On, a game one of your favorites is playing gets the panel until it ends, and **Two favorites at once** picks between two of them. See [Favorites take over](/using/modes/#favorites-take-over). |
 
+### Sync with my TV
+
+For a stream that runs behind the scores. Tap **My TV just showed it** right after a play on your TV, or set **Scores wait** yourself, up to 90 seconds. See [Sync with my TV](/using/modes/#sync-with-my-tv).
+
 ### Team up
 
 For two or more panels on the same Wi-Fi, off to start. **Split the games** keeps any two from showing the same live game, and either choice has them celebrate together. While it's on, the card lists the other panels and the game each is showing, and **Team word** keeps a neighbor's panels out. See [Team up](/using/team-up/).

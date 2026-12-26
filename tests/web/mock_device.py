@@ -598,10 +598,9 @@ def send_pushed(write, sent):
     """Writes the changes in PUSHED after the first `sent` to an open stream and
     returns how many have gone out now. Counted as they are written: a post that
     lands during the writes goes out on the next call, not never."""
-    # A reset empties the list under an open stream
-    sent = min(sent, len(PUSHED))
     for e in PUSHED[sent:]:
-        write(("event: state\ndata: " + json.dumps(state_event(e)) + "\n\n").encode())
+        if e is not None:  # a reset blanks what came before it
+            write(("event: state\ndata: " + json.dumps(state_event(e)) + "\n\n").encode())
         sent += 1
     return sent
 
@@ -2983,7 +2982,9 @@ class Handler(BaseHTTPRequestHandler):
                 wiz = entity("WizMote Status")
                 wiz["state"] = wiz["value"] = body["wizmote"]
                 WIZMOTE["mac"] = body["wizmote"][len("Paired: "):] if body["wizmote"].startswith("Paired: ") else ""
-            PUSHED.clear()
+            # Blanked, not emptied: an open stream counts its place in the list,
+            # and would take the first push after this for one it has sent.
+            PUSHED[:] = [None] * len(PUSHED)
             SPORT_UP[0] = ""
             return self._json(200, {"ok": True})
         if u.path == "/_sportup":
