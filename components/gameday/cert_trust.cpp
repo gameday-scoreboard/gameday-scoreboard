@@ -55,6 +55,8 @@ static int verify(void *buf, mbedtls_x509_crt *crt, int depth, uint32_t *flags) 
   const int ret = t_check.step(esp_crt_verify_callback(buf, crt, depth, flags), depth, flags, source);
   if (t_check.refused() && on_update_task())
     s_update_refused = true;
+  if (t_check.refused() && source == espn::Source::CLOCK && espn::clock_refusal.refused())
+    ESP_LOGW(TAG, "Couldn't verify ESPN's server, so the clock isn't set from it");
   if (depth == 0 && t_check.unverified()) {
     const uint32_t now = now_s();
     if (!espn::unverified_lately(s_unverified_at[(int) source].exchange(now), now))
@@ -68,7 +70,7 @@ extern "C" esp_err_t __wrap_esp_crt_bundle_attach(void *conf) {
   if (err != ESP_OK || conf == nullptr)
     return err;
   t_check = {};
-  // Home Assistant can start an update check of its own, without look_for_update_
+  // This look got as far as the server, so its own answer counts now
   if (on_update_task())
     s_update_refused = false;
   mbedtls_ssl_conf_verify(static_cast<mbedtls_ssl_config *>(conf), verify, nullptr);
@@ -77,16 +79,17 @@ extern "C" esp_err_t __wrap_esp_crt_bundle_attach(void *conf) {
 
 namespace espn {
 
-Unverified unverified_now() {
+Unverified unverified_now(bool clock_set) {
   // Each time is read before the clock: one a read sets in between would be
   // ahead of it, and look long past.
   const auto lately = [](Source s) {
     const uint32_t at = s_unverified_at[(int) s].load();
     return unverified_lately(at, now_s());
   };
-  return {lately(Source::SCORES), lately(Source::LOGOS), lately(Source::FORECAST), s_update_refused.load()};
+  return {lately(Source::SCORES), lately(Source::LOGOS), lately(Source::FORECAST),
+          clock_refusal.last_read() && !clock_set, s_update_refused.load()};
 }
-void update_look_starts() { s_update_refused = false; }
+void forget_update_refusal() { s_update_refused = false; }
 
 }  // namespace espn
 

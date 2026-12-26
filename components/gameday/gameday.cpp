@@ -4867,20 +4867,15 @@ void GamedayComponent::set_follow_beta(bool on) {
   this->forget_update_();
   this->channel_switched_ = true;
   // Read the new manifest now, so the page shows what this channel offers.
-  if (this->beta_update_ != nullptr)
-    this->look_for_update_();
+  if (this->beta_update_ != nullptr) {
+    ::espn::forget_update_refusal();
+    this->beta_update_->update();
+  }
   this->rebuild_state_(&this->last_fields_);
 #else
   (void) on;  // no beta channel in this build
 #endif
 }
-
-#ifdef GAMEDAY_BETA_CHANNEL
-void GamedayComponent::look_for_update_() {
-  ::espn::update_look_starts();
-  this->beta_update_->update();
-}
-#endif
 
 void GamedayComponent::check_for_update() {
 #ifdef GAMEDAY_BETA_CHANNEL
@@ -4890,7 +4885,8 @@ void GamedayComponent::check_for_update() {
   this->update_check_ms_ = millis();
   this->set_update_check_(::espn::UpdateCheck::RUNNING);
   this->drop_kept_conns_();
-  this->look_for_update_();
+  ::espn::forget_update_refusal();
+  this->beta_update_->update();
 #elif defined(USE_UPDATE)
   for (auto *u : App.get_updates())
     u->check();
@@ -4940,7 +4936,7 @@ void GamedayComponent::update_schedule_tick_() {
   if (this->beta_update_->state == update::UPDATE_STATE_INSTALLING)
     return;
   this->drop_kept_conns_();
-  this->look_for_update_();
+  this->beta_update_->update();
 }
 
 void GamedayComponent::set_update_check_(::espn::UpdateCheck c) {
@@ -4993,7 +4989,7 @@ void GamedayComponent::check_channel_result_() {
   ESP_LOGI(TAG, "Follow beta: dropped %s, read from the other channel before the switch",
            u->update_info.latest_version.c_str());
   this->forget_update_();
-  this->defer([this]() { this->look_for_update_(); });
+  this->defer([this]() { this->beta_update_->update(); });
 }
 #endif
 
@@ -6816,6 +6812,7 @@ void GamedayComponent::run_job_() {
     // Any status will do, a 404 or a 503 carries the date just the same.
     std::vector<http_request::Header> headers = {{"User-Agent", USER_AGENT}};
     this->espn_requests_++;
+    ::espn::ClockRead clock_read;
     auto container = this->http_->get(HTTP_CLOCK_URL, headers, {"date"});
     if (container == nullptr) {
       ESP_LOGW(TAG, "Request failed: %s", HTTP_CLOCK_URL);
@@ -13493,7 +13490,7 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
       body += ::espn::keep_state_json(this->keep_up());
       // Other tasks set these and a day clears them, with no rebuild for either.
       char unverified[::espn::kUnverifiedJsonMax];
-      ::espn::unverified_json(unverified, ::espn::unverified_now());
+      ::espn::unverified_json(unverified, ::espn::unverified_now(this->clock_set_()));
       if (unverified[0] != '\0') {
         body += ",\"unverified\":";
         body += unverified;

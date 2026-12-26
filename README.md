@@ -107,7 +107,7 @@ The parser and game logic have host tests: `make -C tests` (needs g++). The devi
 ## Notes
 
 - ESPN's API is unofficial and can change without notice. The device sends a curl-style User-Agent because ESPN's edge rejects unfamiliar ones.
-- Every HTTPS server's certificate is checked against the ESP-IDF bundle and the roots in `firmware/certs/trusted-roots.pem`. If a server moves to a certificate authority outside that list, as can happen to a panel that skips updates for years, scores, logos and the forecast are still read, and the device page says the panel couldn't verify them. Anyone on the network path could then fake them. A certificate made out to another name is still refused, and so is everything else from a server the panel can't verify: firmware updates, flights and message lists.
+- Every HTTPS server's certificate is checked against the ESP-IDF bundle and the roots in `firmware/certs/trusted-roots.pem`. If a server moves to a certificate authority outside that list, as can happen to a panel that skips updates for years, scores, logos and the forecast are still read, and the device page says the panel couldn't verify them. Anyone on the network path could then fake them. A certificate made out to another name is still refused, and so is everything else from a server the panel can't verify: firmware updates, the clock, flights and message lists.
 - Team logos are ESPN's and are fetched at runtime, not bundled.
 - Fetching runs on its own task, so the panel animation keeps going while a document downloads.
 

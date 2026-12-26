@@ -5111,6 +5111,26 @@ test("a panel that couldn't verify a server says which, and what it did", async 
   await expect(page.locator("#trustText")).toHaveText("It won't install an update from a server it can't verify.");
 });
 
+test("a panel with no time says it refused to take it from a server it couldn't verify", async ({ page, request }) => {
+  const NAME = "Couldn't verify where the time comes from";
+  const WHY = "The panel needs the time before it can show scores. No time server has answered, and it won't take the time from a server it can't verify.";
+  await reset(request, { unverified: ["clock"] });
+  await page.goto("/");
+  await expect(page.locator("#trustName")).toHaveText(NAME);
+  await expect(page.locator("#trustText")).toHaveText(WHY);
+  await expect(page.locator("#trust a")).toBeVisible();
+
+  await reset(request, { unverified: ["clock", "updates"] });
+  await page.reload();
+  await expect(page.locator("#trustName")).toHaveText(NAME);
+  await expect(page.locator("#trustText")).toHaveText(WHY + " It won't install an update from a server it can't verify.");
+
+  // The clock is set: the panel leaves the word out
+  await reset(request, { unverified: ["updates"] });
+  await page.reload();
+  await expect(page.locator("#trustName")).toHaveText("Couldn't verify the update server");
+});
+
 test("Check for updates says so when the panel couldn't verify the update server", async ({ page, request }) => {
   const fw = { id: "update/Firmware", domain: "update", name: "Firmware", state: "NO UPDATE", summary: "", release_url: "",
     value: "2026.10.0", current_version: "2026.10.0" };

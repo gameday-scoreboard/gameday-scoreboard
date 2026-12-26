@@ -3325,8 +3325,6 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t update_auto_ms_{0};          // millis() of the last one, 0 = none yet this boot
   bool update_auto_no_clock_{false};    // the first one ran before the clock was set
   void update_schedule_tick_();
-  // Every look for an update goes through here: it forgets how the last one went.
-  void look_for_update_();
 #endif
   void auto_update_tick_();
   bool followed_game_live_() const;

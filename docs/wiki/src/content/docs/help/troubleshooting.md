@@ -94,6 +94,8 @@ Check that other devices on the same network can get online, then restart the ro
 
 **Why:** the panel joined your Wi-Fi, but 30 seconds later neither a time server nor ESPN had answered, so the network isn't reaching the internet. The panel needs the time from the internet before it can read any scores.
 
+On a panel that hasn't been updated in years, or on a work or school network, look at the device page too. If it says **Couldn't verify where the time comes from**, the internet may be fine. See [The device page says it couldn't verify a server](#the-device-page-says-it-couldnt-verify-a-server).
+
 ## Half the board is blank, or the picture shows twice
 
 Open the device page, go to the Device tab and open **Panel size**. Tap the size that matches your panel:
@@ -210,11 +212,14 @@ The panel carries a list of the companies that vouch for websites' certificates,
 - **Scores, logos and the forecast** still show. The panel can't be sure they're real: someone on your network, or between you and the internet, could send it wrong ones. The panel sends no password or key with them. The forecast request does carry your town's place on the map, and looking up a town you type sends what you typed.
 - **Updates** are never installed from a server the panel can't verify. The page says **Couldn't verify the update server, so nothing was installed.**
 - **Flights and a [message list](/using/messages/)** at an `https://` address stop working when the panel can't verify the server, because they can carry a key or something private.
+- **The time** is never set from a server the panel can't verify, because someone on the network could send it a false date. This only matters on a network that blocks time servers, where the panel would take the time from ESPN instead. It then has no clock, so it can't show scores, logos or the forecast. The panel says **No internet**, and the device page says **Couldn't verify where the time comes from**.
 
 What to do:
 
-1. Check the panel's network. A work, school or hotel network that inspects traffic causes the same notice. Try a phone hotspot or your home Wi-Fi.
+1. Check the panel's network. A work, school or hotel network that inspects traffic causes the same notice. Try a phone hotspot or your home Wi-Fi. If the notice is about the time, you can also let the panel reach UDP port 123 (NTP) in your router's firewall.
 2. Tap **Check for updates** on the **Device** tab. If an update is out, install it: it brings the newer list.
 3. If the page says it couldn't verify the update server, the panel can't update itself. On a panel you built, [install the firmware over USB](/get-started/install-firmware/), which erases its settings. For a Game Day Scoreboard you bought, don't open the case: use **Report a problem** under **Help** on the **Device** tab, or [contact support](https://support.gameday-scoreboard.com/).
 
-The notice about scores, logos and the forecast goes away within a day of the last time the panel couldn't verify a server. The one about updates goes away when the panel next checks for an update and that problem is gone. A restart clears both.
+The notice about scores, logos and the forecast goes away within a day of the last time the panel couldn't verify a server. The one about the time goes away as soon as the panel's clock is set, or when the panel can't reach ESPN at all, as when your internet is out.
+
+The one about updates stays up while the panel's own checks can't reach the update server. It goes away when one of them connects to the server, and comes back if the panel still can't verify it. Tapping **Check for updates** or switching **Follow beta** also clears it before the new check, even if that check then can't reach the server. So a missing notice doesn't mean the server is verified: look for the answer the check gives. A restart clears all three until the panel next runs into the problem.
