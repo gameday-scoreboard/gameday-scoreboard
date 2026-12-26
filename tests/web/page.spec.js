@@ -3543,6 +3543,7 @@ test("pictures: adds a PNG and a GIF as they are, fits a big still, refuses a wi
 // picture card never gets a turn. Every other Show it does.
 const PIC_NEXT = "Added. It's up next between games.";
 const PIC_HELD = "Added, but your message holds the board between games, so the picture won't come up. Under Message between games, change Show it from Whenever no game is on to a time, like Every 2 minutes, to give pictures a turn.";
+const PIC_OFF = "Added. Turn on Show between games to give it a turn.";
 
 const LIST = "http://192.168.1.5/names.txt";
 for (const [what, state, note] of [
@@ -3550,6 +3551,7 @@ for (const [what, state, note] of [
   ["a message on Whenever no game is on", { msg: "Wings $5", msgevery: 0 }, PIC_HELD],
   ["no message on Whenever no game is on", { msg: "", msgevery: 0 }, PIC_NEXT],
   ["the message card off on Whenever no game is on", { msg: "Wings $5", msgevery: 0, off: "message" }, PIC_NEXT],
+  ["pictures off", { msg: "Wings $5", msgevery: 1, off: "picture" }, PIC_OFF],
   ["a list that was read", { msgurl: LIST, msgevery: 0, msgread: { status: 200, entries: 412 } }, PIC_HELD],
   ["a list on its first page", { msgurl: LIST, msgevery: 0, msgread: { status: 200 } }, PIC_HELD],
   ["a list read before whose last read failed", { msgurl: LIST, msgevery: 0, msgread: { status: 0, entries: 412 } }, PIC_HELD],

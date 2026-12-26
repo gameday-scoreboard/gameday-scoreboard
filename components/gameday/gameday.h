@@ -1236,9 +1236,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ESPPreferenceObject pref;
     bool unsaved{false};
     bool running{false};  // the clock, as of the last loop
-    bool night{false};  // lighting the panel skipped the rest of the night
-    bool lit{false};  // it lit a panel that was off, and nobody has turned it off since
-    bool asleep{false};  // and After the final had turned that one off
+    ::espn::KeepFound found;  // how it found the panel; every change goes through keep_found_set_
     bool busy{false};  // a held button, the FCC information or setup has the screen
     uint8_t was_won{0};  // the winner's side + 1 as last drawn, 0 while a game is on
     uint32_t saved_ms{0};  // save_keep_ last looked
@@ -1253,6 +1251,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   KeepScreen &keep_{psram_object<KeepScreen>()};
   void load_keep_();
   void save_keep_();
+  void keep_found_set_(const ::espn::KeepFound &f);  // and into RTC memory, for a restart during the game
   void keep_changed_();
   void handle_keep_(AsyncWebServerRequest *request);
   void keep_start_remote_();

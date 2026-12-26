@@ -184,6 +184,7 @@ The device page is new, with a live picture of your panel you can tap to change 
 - 📱 Your phone stays on the panel's **Game Day** hotspot while you fix the Wi-Fi password. The panel's own tries to get back online could knock it off
 - 📝 On the device page, a Smart board row that's too long says so and keeps what you typed, where it used to close as if it had saved. The team chooser says when your phone or computer couldn't reach ESPN, where it used to say **No games today**
 - 🔁 A live game that ESPN calls final, suspended or postponed by mistake or for a while comes back to the panel within minutes of going on again, where the panel could stay off it for 3 to 6 hours
+- 🖼️ On the device page, adding a picture while **Show between games** is off under **Pictures** says to turn it on, where it said the picture was up next
 
 ## v2026.12.1
 
