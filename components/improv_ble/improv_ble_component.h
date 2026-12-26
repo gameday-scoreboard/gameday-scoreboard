@@ -127,6 +127,10 @@ class ImprovBLEComponent final : public Component,
   // It returns false when it left the live list alone (nothing saved), and
   // the network put back becomes the list.
   void set_restore_networks(std::function<bool()> &&restore) { this->restore_networks_ = std::move(restore); }
+  // Called once a handover has joined and been saved, which leaves the Wi-Fi
+  // component with that network alone (components/saved_networks). A plain
+  // pointer: 4 bytes of internal RAM, where a std::function takes 16.
+  void set_on_saved(void (*on_saved)()) { this->on_saved_ = on_saved; }
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
   // A Wi-Fi scan finished while off Wi-Fi; seen: one of the saved networks
   // was in it; hidden: a network that hides its name was. From
@@ -204,6 +208,7 @@ class ImprovBLEComponent final : public Component,
   uint32_t failed_ms_{0};            // see failed_ms()
   std::string failed_ssid_;          // see failed_ssid()
   std::function<bool()> restore_networks_;  // see set_restore_networks()
+  void (*on_saved_)(){nullptr};      // see set_on_saved()
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
   // Why the panel can't get back on (components/saved_networks/lost_reason.h),
   // as a wifi_list::lost_step() state. Stepped by note_lost_scan() and the

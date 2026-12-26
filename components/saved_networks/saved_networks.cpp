@@ -95,8 +95,10 @@ void SavedNetworks::setup() {
 #ifdef USE_IMPROV_BLE
   // A failed setup from the app hands the whole list back, not just the
   // network it was on.
-  if (improv_ble::global_improv_component != nullptr)
+  if (improv_ble::global_improv_component != nullptr) {
     improv_ble::global_improv_component->set_restore_networks([this]() { return this->app_gave_up_(); });
+    improv_ble::global_improv_component->set_on_saved([]() { global_saved_networks->app_joined_(); });
+  }
 #endif
   if (this->list_.count == 0 && !w->has_sta())
     this->slot_ = Slot::NEVER;
@@ -206,6 +208,23 @@ bool SavedNetworks::app_gave_up_() {
   return true;
 }
 
+// ESPHome 2026.12.2 is connected a pass of the loop before on_connect runs, so
+// the save comes first as a rule and note_joined_() has the hand-back to do.
+// The list handed back before that has the old password of a network whose
+// password changed, which is then all the next drop tries.
+void SavedNetworks::app_joined_() {
+  this->narrowed_ = true;
+  bool noted;
+  {
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    const wifi::WiFiAP saved = wifi::global_wifi_component->get_sta();
+    noted = this->list_.count > 0 && saved.get_ssid().str() == this->list_.nets[0].ssid &&
+            saved.get_password().str() == this->list_.nets[0].password;
+  }
+  if (noted)
+    this->reapply();
+}
+
 // The network or password from the slot has had its minute and the panel
 // is not on it: back to the saved networks. Not in the middle of a setup from the app, which owns
 // the live list until it ends.
@@ -288,6 +307,7 @@ bool SavedNetworks::apply_() {
   for (size_t i = 0; i < n; i++)
     w->add_sta(ap_at(i));
 #endif
+  this->narrowed_ = false;
   char names[NAMES_SIZE];
   names_to(list, names, sizeof(names));
   ESP_LOGI(TAG, "Saved networks (%u), in order: %s", list.count, names);
@@ -460,7 +480,9 @@ void SavedNetworks::note_joined_(const std::string &ssid, const std::string &pas
       this->save_();
     }
   }
-  if (switched || was_setup || fell_back)
+  // A fix made during an outage narrowed the live list to its network. Left
+  // that way, a panel that lost this network later never looked for the rest.
+  if (switched || was_setup || fell_back || this->narrowed_)
     this->apply_();
 }
 
@@ -502,6 +524,7 @@ bool SavedNetworks::hotspot_save(const std::string &ssid, const std::string &pas
         this->try_.begin(ssid.c_str(), password.c_str());
     }
     trying_unsaved(true);
+    this->narrowed_ = true;
     this->hotspot_during_app_ = app_provisioning();  // see app_gave_up_()
     if (this->slot_ != Slot::WRITTEN && this->count() == 0) {
       // The first network of a panel that has never been set up. In the slot
@@ -532,8 +555,14 @@ void SavedNetworks::hotspot_timeout_() {
   if (w == nullptr || w->is_connected() || this->switching_) {
     // On a network, or a switch has the live list now.
     trying_unsaved(false);
-    std::lock_guard<std::mutex> lock(this->mutex_);
-    this->try_.fail(millis());
+    {
+      std::lock_guard<std::mutex> lock(this->mutex_);
+      this->try_.fail(millis());
+    }
+    // Saved as the panel got back on: the network typed is still the only
+    // one in use, a typo as it may be.
+    if (this->narrowed_ && !this->switching_ && w != nullptr && !app_provisioning())
+      this->reapply();
     return;
   }
   if (app_provisioning()) {
