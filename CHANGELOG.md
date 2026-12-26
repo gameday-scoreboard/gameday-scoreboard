@@ -176,6 +176,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 💬 In Home Assistant, a long **Message** with accents now shows, a mistyped **WizMote MAC Address** keeps your remote paired, and a playlist you named **All favorites** can be picked
 - 🏷️ Naming a playlist, an effect playlist, the panel or a countdown with only emoji on the device page no longer deletes the playlist or wipes the old name. The page says the panel can't show emoji and keeps the name you had
 - 📱 Your phone stays on the panel's **Game Day** hotspot while you fix the Wi-Fi password. The panel's own tries to get back online could knock it off
+- 📝 On the device page, a Smart board row that's too long says so and keeps what you typed, where it used to close as if it had saved. The team chooser says when your phone or computer couldn't reach ESPN, where it used to say **No games today**
 
 ## v2026.12.1
 

@@ -5425,6 +5425,28 @@ test("on firmware without the live screen the board shows the Smart board's rows
   await expect(page.locator("#tA")).toBeVisible();
 });
 
+test("a Smart board row over the panel's 255 bytes keeps the editor open and says so", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await pickPage(page, "Smart board");
+  await page.getByRole("button", { name: "Add row 1" }).click();
+  const text = page.getByRole("textbox", { name: "Row 1 text" });
+  const long = page.getByText("Too long. Shorten it a little.").filter({ visible: true });
+  const words = "a".repeat(233) + "\u00e9".repeat(7);  // 240 letters, 247 bytes, 256 with the color
+  await text.fill(words);
+  await expect(long).toBeHidden();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(long).toBeVisible();
+  await expect(text).toHaveValue(words);
+  expect((await (await request.get("/_log")).json()).some((p) => p.path.startsWith("/text/"))).toBe(false);
+  // One letter fewer fits
+  await text.fill(words.slice(1));
+  await expect(long).toBeHidden();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(text).toBeHidden();
+  await expect(page.getByRole("button", { name: "Edit row 1" })).toBeVisible();
+});
+
 test("Smart board rows show in their colors and edit with words and a color, no tags", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
