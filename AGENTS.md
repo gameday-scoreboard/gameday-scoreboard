@@ -37,7 +37,8 @@ people; this file is the short version.
   keep it in step with `firmware/controllers/` and the README's Hardware
   section.
 - `docs/wiki`: the documentation site (Astro + Starlight). The
-  gameday-scoreboard/docs repo publishes this repo's `main` to
+  gameday-scoreboard/docs repo publishes this repo's `main`, or
+  `docs-current` (`main` plus early docs fixes), to
   docs.gameday-scoreboard.com on GitHub Pages. Pages are markdown under
   `docs/wiki/src/content/docs/`; `docs/wiki/README.md` has the
   conventions.

@@ -95,6 +95,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 🕐 In Indianapolis, Louisville and some smaller US places, opening the device page now sets the panel to your timezone. It used to say your zone wasn't in the list and leave the panel on US Central, an hour off for most
 - ⛈️ When it's storming or raining, the weather says so: the temperature and sky now come from the weather station nearest your town instead of a forecast
 - 🔌 With **Favorites take over** on, a panel back from a power cut during your favorite's game is locked on it again right away. Until its next look for a game, it used to celebrate the other team's scores as big as yours
+- 🏆 With **Favorites take over** on, Live games shows your team's final and its win before it moves on, where a game that ended between two looks at ESPN was left just before its final
 - 📆 When ESPN drops a game, as with one put back under a new number, the panel looks up your team again right away. It used to stay on that game until you tapped **Refresh scores**, and could miss your other favorites' games
 - 📡 In **Favorite teams** with no game near, a failed look at your team's next game is tried again within 15 minutes. It could wait six hours, and leave **no update for** on the ticker though ESPN was answering again
 - 📶 If the setup page doesn't open by itself on the panel's **Game Day** hotspot, type `192.168.4.1` in the browser: it opens the Wi-Fi setup page on every panel. On one that was set up before, it used to open the device page
@@ -102,11 +103,13 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 🔎 Typing a team without its period, accent or apostrophe on the device page finds it, like `st louis`, `hawaii` or `san jose state`. It used to say **No team matches**
 - 💡 **Reset Wi-Fi** and **Factory reset** from the app, the device page or Home Assistant always bring the setup screen up lit. With **After the game** on **Turn off**, the panel could come back dark, or go dark partway through setup
 - 🔤 On a single 64x64 panel, a banner like **NCAA volleyball is over** keeps each word on one line, in smaller letters when it has to. It used to break a long word in two
+- 📜 With **Score banner** and **Jump to the action** both off, the ticker keeps up with the other games while two of your favorites play at once. Their scores used to go old and drop off
 - 🤼 When two of your favorites play each other, the teams keep their places on the board for the whole game, and each score and the final are celebrated once. They used to swap sides every **Switch every** and celebrate again
 - 🏆 Back in **Favorite teams** after a while in **Live games** or on a playlist, the panel no longer celebrates a favorite's win from hours or days ago, or sends it to Home Assistant as a new event
 - 📶 On a new panel's **Game Day** hotspot, **Save** now ends on the page with the big **Open my scoreboard** button, as it already did on a panel that was set up before
 - 🐢 On a very slow connection, a read from ESPN or for a card that can't finish in time stops and is tried again, where it could run on into the next read and restart the panel, mix two reads on the board, or stop every read for minutes
 - ⭐ On the device page, a tap on your favorites, playlists or Live games leagues changes only that one thing. It could undo what someone had just changed on another phone or, on slow Wi-Fi, replace the whole list with the new one
+- 📋 On the device page, moving a playlist, playing an effect playlist, and moving or removing one of its effects always goes for the one you tapped. With a box on that card still open, or after a change on another phone, it could move, start or remove a different one
 - 📋 When ESPN sends an error in place of the day's games, the panel tries again within minutes. It used to take it as a day with no games, and in **Live games** could wait three hours to look again
 - 🏷️ A panel nickname typed with two spaces in a row no longer freezes the device page. It is saved with one
 - 💬 On the device page, a long **Message card** or **Banner** with accents or curly quotes no longer loses its end while the page says it saved. The box counts what is left and says when the text is too long for the panel
@@ -141,6 +144,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - ⏱️ Between overtimes the clock row reads **End 2OT**, **End 3OT** and so on, where ESPN's "End of 2nd OT" ran past both edges of a 128-wide board and lost a letter on a 64x64 panel
 - 📶 A network name typed wrong on the panel's hotspot page, while your router is down or in setup after **Reset Wi-Fi**, is no longer saved when the panel restarts before joining it. It's tried for a minute, then left off **Wi-Fi networks**, where it was tried first at every start and pushed the bottom network off a full list
 - ✈️ **Flights**, **Out the window** on a 192x64 screen: a long airline name, like **Air Wisconsin**, is left out where it would run into the route, where the two were drawn over each other
+- 📍 **Flights**: a new town says **Looking for planes** and reads the sky there right away, where the page could say **No planes within 10 mi** for up to a minute before it had looked
 - 📡 **ADS-B receiver** takes the address of a map that ends in its page file, like `http://192.168.1.50/dump1090/gmap.html`, where the panel quietly read adsb.lol instead
 - 📶 **Wi-Fi networks**: switching to a saved network that doesn't answer goes back to the network the panel was on within the minute the page promises, where with other saved networks out of range the panel restarted instead
 - 🏈 In a college football game's third overtime, the final's ticker calls a two-point play a **2-pt play**. It used to call it a safety
@@ -167,12 +171,15 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 🔌 A new panel that got a wrong password on its **Game Day** hotspot page and was then unplugged shows **Scan to set up** again. It used to wait for your router, then say **Lost Wi-Fi**
 - 🏈 A blocked field goal run back for a touchdown says **blocked FG return** in the ticker's list of scores, not a field goal
 - 💾 Restoring a settings backup brings every favorite back, where a team that was a favorite in the backup but only on a remote button on the panel went missing, or stayed on the button only
+- ⛳ **Golf** page: when the first golfer you follow missed the cut, **Your golfer** and the **Course map** show the next one you follow who is still playing
 - ⛳ **Golf**: when five or more golfers share the lead and one drops back, the **New leader** film no longer plays for a golfer who was already tied for it
 - 🩺 The recent log in **Report a problem** has the reason when the panel couldn't join your Wi-Fi, so support can tell a wrong password from a router that's off
 - 📣 **Update ready** on the ticker waits for the panel to be on and showing the scoreboard. A panel that turns on only for its games, or shows an effect or Flights between them, could go months without ever saying it
 - 💬 In Home Assistant, a long **Message** with accents now shows, a mistyped **WizMote MAC Address** keeps your remote paired, and a playlist you named **All favorites** can be picked
 - 🏷️ Naming a playlist, an effect playlist, the panel or a countdown with only emoji on the device page no longer deletes the playlist or wipes the old name. The page says the panel can't show emoji and keeps the name you had
+- 📃 A **Message card** list address that opens a web page, like a share link or a Wi-Fi sign-in page, no longer puts the page's code on the panel. The list you had stays up, and the device page says to use the link to the file itself
 - 📱 Your phone stays on the panel's **Game Day** hotspot while you fix the Wi-Fi password. The panel's own tries to get back online could knock it off
+- 📝 On the device page, a Smart board row that's too long says so and keeps what you typed, where it used to close as if it had saved. The team chooser says when your phone or computer couldn't reach ESPN, where it used to say **No games today**
 
 ## v2026.12.1
 

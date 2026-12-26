@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
-// NASCAR's page during a race: three scenes taking turns, 15 s each.
+// A racing board's page during a race: three scenes taking turns, 15 s each.
 //
 // - The field: the camera drops back a car at a time from the leader, then
 //   to the followed driver. Before the green the cars stand on the grid.
@@ -23,10 +23,7 @@
 
 #include "racing_board.h"
 
-#if LEAGUE_NASCAR()
-
-#include "nascar_tracks.h"
-#include "racing_cars.h"
+#if RACING_BOARDS()
 
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC push_options
@@ -47,20 +44,21 @@ enum class ShowScene : uint8_t { FIELD, SPEEDWAY, CAR };
 // The speedway as drawn: the outline in units of half its length, x to the
 // right and y away, seen from above the grandstand.
 struct ShowTrack {
-  const void *src{nullptr};
-  bool road{false};
-  int x0{0}, y0{0}, w{0}, h{0};
-  int row{0};  // rows of `ground` painted so far
-  uint8_t n{0};  // points, the first again at the end
-  float x[kShowPts + 1]{}, y[kShowPts + 1]{}, cum[kShowPts + 1]{};
-  float cx{0}, cy{0}, sc{1}, tilt{kShowTilt};
-  uint16_t ground[kShowGround]{};
+  const void *src;
+  bool road;
+  int x0, y0, w, h;
+  int row;    // rows of `ground` painted so far
+  uint8_t n;  // points, the first again at the end
+  float x[kShowPts + 1], y[kShowPts + 1], cum[kShowPts + 1];
+  float cx, cy, sc, tilt;
+  uint16_t ground[kShowGround];
 };
 
-// What the scenes keep between frames; big, so it lives in PSRAM.
+// What the scenes keep between frames; big, so it lives in PSRAM. All zero to
+// start with, ShowState(): with no values of its own that is one memset.
 struct ShowState {
   PaintedCar car[kShowPainted];
-  uint32_t used[kShowPainted]{}, uses{0};  // when each was last drawn, counted in cars
+  uint32_t used[kShowPainted], uses;  // when each was last drawn, counted in cars
   ShowTrack track;
 };
 
@@ -83,9 +81,9 @@ inline void show_shade(F1Frame &f, int x0, int y0, int x1, int y1, int k) {
       f1_mix(f, x, y, 0x000000, k);
 }
 
-inline const PaintedCar &show_painted(ShowState &s, const F1Car &c) {
+inline const PaintedCar &show_painted(ShowState &s, const BoardIn &b, const F1Car &c) {
   // In its colors already, else in the place of the one not drawn for longest
-  const CarPaint paint = car_paint(c.num, c.make);
+  const CarPaint paint = board_paint(b, c);
   const uint32_t key = car_paint_key(paint);
   int at = 0;
   for (int i = 0; i < kShowPainted; i++) {
@@ -97,7 +95,7 @@ inline const PaintedCar &show_painted(ShowState &s, const F1Car &c) {
       at = i;
   }
   s.used[at] = ++s.uses;
-  car_paint_table(s.car[at], paint);
+  car_paint_table(s.car[at], *b.series->art, paint);
   return s.car[at];
 }
 
@@ -203,7 +201,7 @@ inline int field_stop(const F1PageIn &in, int n) {
   return n < in.race->n ? n : in.race->n - 1;
 }
 
-inline void show_field(F1Frame &f, const F1PageIn &in, ShowState &st, uint32_t ms) {
+inline void show_field(F1Frame &f, const F1PageIn &in, const BoardIn &b, ShowState &st, uint32_t ms) {
   const bool narrow = f.w < 128, rolling = in.race->state != F1State::PRE;
   const int h = 64, wall = 23, road = 27, end = narrow ? h - 9 : h - 13;
   const uint32_t t = rolling ? ms : 0;
@@ -212,7 +210,8 @@ inline void show_field(F1Frame &f, const F1PageIn &in, ShowState &st, uint32_t m
   const int k = (int) (ms / (kFieldHoldMs + kFieldGoMs));
   const uint32_t in_stop = ms % (kFieldHoldMs + kFieldGoMs);
   const float go = in_stop > kFieldHoldMs ? (float) (in_stop - kFieldHoldMs) / kFieldGoMs : 0;
-  const NascarSprite &near = narrow ? kNascarSide50 : kNascarSide62, &far = narrow ? kNascarSide50 : kNascarSide56;
+  const CarArt &art = *b.series->art;
+  const CarSprite &near = narrow ? *art.side64 : *art.near, &far = narrow ? *art.side64 : *art.far;
   const int gap = narrow ? 45 : 54;
   const int from = field_stop(in, k), to = field_stop(in, k + 1);
   const float cam = (from + (to - from) * show_ease(go)) * gap;
@@ -237,13 +236,13 @@ inline void show_field(F1Frame &f, const F1PageIn &in, ShowState &st, uint32_t m
       const int i = field_car(in, s);
       if (i < 0 || (s & 1) == lane)
         continue;
-      const NascarSprite &a = lane == 0 ? far : near;
+      const CarSprite &a = lane == 0 ? far : near;
       const float sway = rolling ? 1.6f * f1_wave(ms * 0.0014f + s * 1.7f) : 0;
       const int x = (int) std::lround(f.w / 2 - (s * gap - cam) + sway) - a.w / 2;
       const int bump = rolling && (ms / 90 + s * 3) % 9 == 0;
       const F1Car &c = in.race->car[i];
       if (x > -a.w && x < f.w)
-        car_draw(f, a, x, end - (lane == 0 ? 9 : 0) - a.h + bump, show_painted(st, c), c.num);
+        car_draw(f, a, x, end - (lane == 0 ? 9 : 0) - a.h + bump, show_painted(st, b, c), c.num);
     }
   f1_rect(f, 0, end, f.w - 1, h - 1, 0x000000);
   const int slot = field_stop(in, go > 0.5f ? k + 1 : k), i = field_car(in, slot);
@@ -254,7 +253,7 @@ inline void show_field(F1Frame &f, const F1PageIn &in, ShowState &st, uint32_t m
 
 constexpr uint32_t kCarStopMs = kShowSceneMs / 5;
 
-inline void show_car(F1Frame &f, const F1PageIn &in, ShowState &st, uint32_t ms) {
+inline void show_car(F1Frame &f, const F1PageIn &in, const BoardIn &b, ShowState &st, uint32_t ms) {
   const F1Race &r = *in.race;
   const bool narrow = f.w < 128, over = r.state == F1State::POST;
   const int h = 64, wall = 26, end = narrow ? h - 9 : h;
@@ -283,15 +282,15 @@ inline void show_car(F1Frame &f, const F1PageIn &in, ShowState &st, uint32_t ms)
   int i = k == 4 && in.follow > 4 ? in.follow : k;
   i = i < r.n ? i : r.n - 1;
   const uint32_t t = over ? ms : ms % kCarStopMs;
-  const NascarSprite &a = narrow ? kNascarHero66 : kNascarHero104;
+  const CarSprite &a = narrow ? *b.series->art->hero64 : *b.series->art->hero;
   const float slide = f.w + 22;
   float x = f.w - a.w + (narrow ? 1 : 3) + 0.8f * f1_wave(ms * 0.005f);
   if (t < 500)
     x -= (1 - show_ease(t / 500.0f)) * slide;
   if (!over && t > kCarStopMs - 400)
     x += show_ease((t - (kCarStopMs - 400)) / 400.0f) * slide;
-  car_draw(f, a, (int) std::lround(x), end - (narrow ? 0 : 2) - a.h + ((ms / 83) % 7 == 0), show_painted(st, r.car[i]),
-           r.car[i].num);
+  car_draw(f, a, (int) std::lround(x), end - (narrow ? 0 : 2) - a.h + ((ms / 83) % 7 == 0),
+           show_painted(st, b, r.car[i]), r.car[i].num);
   if (narrow) {
     f1_rect(f, 0, end, f.w - 1, h - 1, 0x000000);
     show_bar(f, in, i, end);
@@ -398,7 +397,7 @@ inline void track_fit(ShowTrack &t, const F1Outline &o, bool road, int x0, int y
 // outline, so they are painted a few a frame while another scene plays.
 inline void track_paint(ShowTrack &t, int rows) {
   const float half = t.road ? kRoadHalf : kOvalHalf;
-  auto over = [](float v[3], uint32_t rgb, float k) {
+  auto over = [](float v[3], uint32_t rgb, float k) __attribute__((noinline)) {
     k = k < 0 ? 0 : k > 1 ? 1 : k;
     for (int c = 0; c < 3; c++)
       v[c] += ((float) (rgb >> (16 - 8 * c) & 0xFF) - v[c]) * k;
@@ -457,7 +456,7 @@ inline void track_spot(const ShowTrack &t, float u, float side, float &px, float
   track_at(t, t.x[i - 1] + dx * k - dy * off, t.y[i - 1] + dy * k + dx * off, px, py);
 }
 
-inline void track_field(F1Frame &f, const ShowTrack &t, const F1PageIn &in, uint32_t ms) {
+inline void track_field(F1Frame &f, const ShowTrack &t, const F1PageIn &in, const BoardIn &b, uint32_t ms) {
   if (t.n == 0)
     return;
   float px, py;
@@ -491,7 +490,7 @@ inline void track_field(F1Frame &f, const ShowTrack &t, const F1PageIn &in, uint
       const float u = 0.25f + ms / 9000.0f - (k + (i != k ? 1.5f : 0)) * 0.034f - tail * 0.007f;
       track_spot(t, u, k % 2 == 0 ? -0.35f : 0.35f, px, py);
       const int x = (int) std::lround(px), y = (int) std::lround(py);
-      const uint32_t rgb = car_dot_rgb(car_paint(r.car[i].num, r.car[i].make));
+      const uint32_t rgb = car_dot_rgb(board_paint(b, r.car[i]));
       if (tail > 0) {
         f1_mix(f, x, y, rgb, 11 - 2 * tail);
         continue;
@@ -507,7 +506,7 @@ inline void show_speedway(F1Frame &f, const F1PageIn &in, const BoardIn &b, Show
   if (f.px != nullptr)
     for (int y = 0; y < t.row; y++)
       memcpy(f.px + (t.y0 + y) * (f.stride > 0 ? f.stride : f.w) + t.x0, t.ground + y * t.w, sizeof(uint16_t) * t.w);
-  track_field(f, t, in, ms);
+  track_field(f, t, in, b, ms);
   const F1Race &r = *in.race;
   char lap[12], age[16];
   board_lap_text(lap, age, in, b);
@@ -526,7 +525,7 @@ inline void show_speedway(F1Frame &f, const F1PageIn &in, const BoardIn &b, Show
   const int cols = f.w >= 192 ? 2 : 1, wide = f.w >= 256 ? 78 : 27, pitch = f.w >= 256 ? 80 : 29;
   for (int k = 0; k < cols * 6 && k < r.n; k++) {
     const int x = k / 6 * pitch;
-    board_row(f, in, board_row_car(in, k, cols * 6), x, x + wide - 1, 10 + k % 6 * 9);
+    board_row(f, in, b, board_row_car(in, k, cols * 6), x, x + wide - 1, 10 + k % 6 * 9);
   }
   const int edge = cols * pitch - 1;
   for (int y = 0; y < f.h; y++) {
@@ -550,11 +549,10 @@ inline void show_speedway(F1Frame &f, const F1PageIn &in, const BoardIn &b, Show
 }
 
 // Where the speedway goes on a screen this size.
-inline void show_track_fit(const F1Frame &f, ShowTrack &t, const char *race) {
+inline void show_track_fit(const F1Frame &f, ShowTrack &t, const BoardIn &b) {
   const int x0 = f.w >= 256 ? 162 : f.w >= 192 ? 60 : f.h >= 128 || f.w < 128 ? 0 : 31;
-  bool road;
-  const F1Outline o = nascar_track(race, road);
-  track_fit(t, o, road, x0, 9, f.w - x0, f.h >= 128 ? 55 : f.w < 128 ? 45 : 46);
+  const RaceTrack &r = race_track(b.series->track, b.race);
+  track_fit(t, F1Outline{r.pt, r.n}, r.road, x0, 9, f.w - x0, f.h >= 128 ? 55 : f.w < 128 ? 45 : 46);
 }
 
 // One of the scenes, `ms` into it.
@@ -562,15 +560,15 @@ inline void show_draw(F1Frame &f, const F1PageIn &in, const BoardIn &b, ShowStat
   // The last scene is still there, and the speedway doesn't cover all of it
   for (int y = 0; f.px != nullptr && y < f.h; y++)
     memset(f.px + y * (f.stride > 0 ? f.stride : f.w), 0, sizeof(uint16_t) * f.w);
-  show_track_fit(f, st.track, b.race);
+  show_track_fit(f, st.track, b);
   track_paint(st.track, scene == ShowScene::SPEEDWAY ? kShowRows : 2);
   if (scene == ShowScene::SPEEDWAY) {
     show_speedway(f, in, b, st, ms);
   } else {
     if (scene == ShowScene::FIELD)
-      show_field(f, in, st, ms);
+      show_field(f, in, b, st, ms);
     else
-      show_car(f, in, st, ms);
+      show_car(f, in, b, st, ms);
     char lap[12], age[16];
     board_lap_text(lap, age, in, b);
     board_header(f, b.race, lap, age, in.now_ms);
@@ -578,7 +576,7 @@ inline void show_draw(F1Frame &f, const F1PageIn &in, const BoardIn &b, ShowStat
   // Four modules in a square have room for the order too
   if (f.h >= 128)
     for (int k = 0; k < 6 && k < in.race->n; k++)
-      board_row(f, in, board_row_car(in, k, 6), 0, f.w - 1, 68 + k * 10);
+      board_row(f, in, b, board_row_car(in, k, 6), 0, f.w - 1, 68 + k * 10);
 }
 
 }  // namespace detail
@@ -627,4 +625,4 @@ inline F1Screen board_page_draw(F1Frame &f, F1PageIn in, const BoardIn &b, uint3
 #pragma GCC pop_options
 #endif
 
-#endif  // LEAGUE_NASCAR()
+#endif  // RACING_BOARDS()
