@@ -361,7 +361,7 @@ The settings for the screens you add under **Showing** on Home. Each change show
 ### This panel
 
 - **Name and address**
-  - **Nickname**: give each panel a name, like "Living room" or "Garage", so you can tell them apart. Setup asks for it first, as [Where is this scoreboard?](/get-started/setup/#name-the-panel). The page's header and the browser tab show it, and so does the panel list in the iPhone app. Up to 32 characters (fewer with accents); emoji are left out, and a name of emoji alone isn't saved. Clear the box to go back to the panel's own name. The nickname doesn't change the panel's network name, its address, its Wi-Fi hotspot or its name in Home Assistant.
+  - **Nickname**: give each panel a name, like "Living room" or "Garage", so you can tell them apart. Setup asks for it first, as [Where is this scoreboard?](/get-started/setup/#name-the-panel). The page's header and the browser tab show it, and so does the panel list in the iPhone app. Up to 32 characters (fewer with accents), and a full box takes no more; emoji are left out, and a name of emoji alone isn't saved. Clear the box to go back to the panel's own name. The nickname doesn't change the panel's network name, its address, its Wi-Fi hotspot or its name in Home Assistant.
   - **Address** and **Name**: the panel's IP address and its name on your network.
   - **Show how to connect when the panel starts**: off unless you turn it on. When it's on, the panel shows its address for about 8 seconds after it joins Wi-Fi, then the scoreboard. Holding the top button shows the address any time, with a QR code for this page.
 - **Updates**

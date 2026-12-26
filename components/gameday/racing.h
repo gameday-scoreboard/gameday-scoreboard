@@ -476,6 +476,30 @@ bool parse_f1_weekend(TInput &input, int64_t now, F1Weekend &out, const RacingSe
   return true;
 }
 
+// ---- The drivers to follow -------------------------------------------------
+
+// The grid's codes, so Follow has drivers to pick before any read: the panel
+// reads the weekend only once F1 is followed, and ESPN names nobody until a
+// weekend's first session. ESPN's 22 at Abu Dhabi 2026, the season's last
+// race, who are also the 2027 grid Formula 1 announced on 2026-11-26. Each
+// is what f1_code makes of ESPN's name, so the race finds the driver by it.
+inline constexpr char kF1Grid[][4] = {"ALB", "ALO", "ANT", "BEA", "BOR", "BOT", "CAM", "COL", "GAS", "HAD", "HAM",
+                                      "HUL", "LAW", "LEC", "LIN", "NOR", "PER", "PIA", "RUS", "SAI", "STR", "VER"};
+
+// The codes Follow lists, each once: add(const char *) for this weekend's
+// drivers, then for the rest of the grid.
+template<typename F> void f1_follow_codes(const F1Weekend &w, F &&add) {
+  for (uint8_t i = 0; i < w.nn; i++)
+    add((const char *) w.names[i].code);
+  for (const char *code : kF1Grid) {
+    bool listed = false;
+    for (uint8_t i = 0; i < w.nn && !listed; i++)
+      listed = strcmp(w.names[i].code, code) == 0;
+    if (!listed)
+      add(code);
+  }
+}
+
 // ---- A session's reads -----------------------------------------------------
 
 // Who built the car, in a series that says.

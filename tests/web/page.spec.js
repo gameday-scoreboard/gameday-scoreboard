@@ -98,6 +98,11 @@ const choose = async (sel, option) => {
   await sel.focus();
   await sel.selectOption(option);
 };
+// For what the page does after a fresh read or two of the panel: on a busy
+// machine that can pass the usual 5 seconds.
+const patient = expect.configure({ timeout: 30000 });
+// A tap that leaves the focus in the box or dropdown that has it, as Safari does.
+const tapHeld = (host, name) => host.getByRole("button", { name, exact: true }).evaluate((b) => b.click());
 // The page the panel is on: picked as Home Assistant or the app does, and as
 // the Home tab names it.
 const home = async (page) => { if (!(await page.locator("#showCard").isVisible())) await tab(page, "board"); };
@@ -1037,6 +1042,101 @@ test("effect playlists: an effect just changed stays through Move and Delete", a
   await expect.poll(last).toEqual(["B Matrix 15", "A Drift 60"]);
 });
 
+// The focus stays in the dropdown, as Safari leaves it when a button is tapped.
+test.describe("effect playlists: a card that hasn't redrawn acts on what it shows", () => {
+  const fx = (e) => ({ e, p: "Default", s: 128, i: 128, w: 15 });
+  const text = (...es) => es.map((e) => e + "|Default|128|128|15").join(",");
+  const card = (page) => page.locator("#fxCard");
+  const last = (request) => async () => ((await lastFx(request)) || []).map((l) => l.n + ": " + l.fx.map((e) => e.e).join());
+  const open = async (page, request, fxlists) => {
+    await reset(request, { fxlists });
+    await page.goto("/#display/effects");
+    await patient(card(page).locator(".fxlist")).toHaveCount(fxlists.length);
+  };
+  // Party's effect n gets another palette, and the panel has it: a save from
+  // elsewhere sent before that would be overwritten by it.
+  const sunset = async (page, request, n) => {
+    await choose(card(page).getByRole("combobox", { name: "Palette " + n + " in Party" }), "Sunset");
+    await patient.poll(async () => (await deviceState(request)).fxlists[0].fx[n - 1].p).toBe("Sunset");
+  };
+  // Saved on another phone; the Home tab's picker isn't held back, so its
+  // names say when the page has read it.
+  const elsewhere = async (page, request, fxlists, picker) => {
+    await request.post("/gameday/set?fxlists=" + encodeURIComponent(fxlists));
+    await push(request);
+    await patient(page.locator("#fxPick option")).toHaveText(["None"].concat(picker));
+  };
+
+  test("Move up twice moves an effect up two places", async ({ page, request }) => {
+    await open(page, request, [{ n: "Party", shuffle: false, fx: [fx("Matrix"), fx("Drift"), fx("DNA")] }]);
+    await sunset(page, request, 2);
+    // Move up on the row that shows DNA, wherever the card has it.
+    const up = () => card(page).locator(".fxentry").evaluateAll((rows) =>
+      rows.find((r) => r.querySelector("select").value === "DNA").querySelector('[title="Move up"]').click());
+    await up();
+    await patient.poll(last(request)).toEqual(["Party: Matrix,DNA,Drift"]);
+    await up();
+    await patient.poll(last(request)).toEqual(["Party: DNA,Matrix,Drift"]);
+  });
+
+  test("Remove takes the effect on that row", async ({ page, request }) => {
+    await open(page, request, [{ n: "Party", shuffle: false, fx: [fx("Matrix"), fx("Drift"), fx("DNA")] }]);
+    await sunset(page, request, 2);
+    await elsewhere(page, request, "Party=Drift|Sunset|128|128|15," + text("DNA") + ";New=", ["Party", "New"]);
+    await patient(card(page).getByRole("combobox", { name: "Effect 3 in Party" })).toHaveValue("DNA");
+    await tapHeld(card(page), "Remove effect 2 in Party");
+    await patient.poll(last(request)).toEqual(["Party: DNA", "New: "]);
+  });
+
+  test("an effect changed on another phone is left alone, and the card shows it", async ({ page, request }) => {
+    await open(page, request, [{ n: "Party", shuffle: false, fx: [fx("Matrix"), fx("Drift")] }]);
+    await sunset(page, request, 1);
+    await elsewhere(page, request, "Party=" + text("Matrix", "Fireworks") + ";New=", ["Party", "New"]);
+    await tapHeld(card(page), "Remove effect 2 in Party");
+    await patient(page.locator("#toast")).toHaveText("That effect isn't in Party anymore");
+    await patient(card(page).getByRole("combobox", { name: "Effect 2 in Party" })).toHaveValue("Fireworks");
+    expect((await deviceState(request)).fxlists[0].fx.map((e) => e.e)).toEqual(["Matrix", "Fireworks"]);
+  });
+
+  // A deleted on another phone, B and C still drawn second and third. One page
+  // load per test.
+  const behind = async (page, request) => {
+    await open(page, request, ["A", "B", "C"].map((n) => ({ n, shuffle: false, fx: [fx("Matrix")] })));
+    await choose(card(page).getByRole("combobox", { name: "Effect 1 in B" }), "Drift");
+    await patient.poll(last(request)).toEqual(["A: Matrix", "B: Drift", "C: Matrix"]);
+    await elsewhere(page, request, "B=" + text("Drift") + ";C=" + text("Matrix"), ["B", "C"]);
+    await patient(card(page).locator(".fxlist")).toHaveCount(3);
+  };
+
+  test("Play after another phone deleted one", async ({ page, request }) => {
+    await behind(page, request);
+    await tapHeld(card(page), "Play B");
+    await patient.poll(() => sets(request)).toContainEqual({ fxlist: "1" });
+  });
+
+  test("Move down after another phone deleted one", async ({ page, request }) => {
+    await behind(page, request);
+    await tapHeld(card(page), "Move down B");
+    await patient.poll(last(request)).toEqual(["C: Matrix", "B: Drift"]);
+  });
+
+  test("Delete after another phone deleted one", async ({ page, request }) => {
+    await behind(page, request);
+    let asked = "";
+    page.once("dialog", (d) => { asked = d.message(); d.accept(); });
+    await tapHeld(card(page), "Delete B");
+    await patient.poll(last(request)).toEqual(["C: Matrix"]);
+    expect(asked).toBe("Delete the effect playlist B?");
+  });
+
+  test("Play on the one another phone deleted starts nothing and says so", async ({ page, request }) => {
+    await behind(page, request);
+    await tapHeld(card(page), "Play A");
+    await patient(page.locator("#toast")).toHaveText("The playlist A isn't on the panel anymore");
+    expect((await sets(request)).filter((q) => q.fxlist !== undefined)).toEqual([]);
+  });
+});
+
 test("effect playlists: four at most, eight effects each, and none on older firmware", async ({ page, request }) => {
   const fx = (e) => ({ e, p: "Default", s: 128, i: 128, w: 15 });
   const eight = Array.from({ length: 8 }, () => fx("Matrix"));
@@ -1299,6 +1399,29 @@ test("a playlist the panel leaves out shows a message", async ({ page, request }
   await expect(page.locator("#listCtls .plist")).toHaveCount(16);
 });
 
+test("a playlist the panel keeps without one of its teams isn't called gone", async ({ page, request }) => {
+  await reset(request, { lists: [{ n: "Football", f: [0] }, { n: "Hoops", f: [1] }] });
+  await page.goto("/");
+  await tab(page, "teams");
+  await open(page, "teams/playlists");
+  // The panel's own words for each, settings_doc.h.
+  let skipped = [];
+  await page.route("**/gameday/settings", (route) => route.fulfill({ json: { ok: true, restart: false, skipped } }));
+  const name = page.locator("#listCtls .pname").first();
+  for (const [left, says] of [
+    [["lists=Football:nfl:99"], "The panel didn't keep part of the playlist Football"],
+    [["lists=NFL: Sundays"], "The panel didn't keep the playlist NFL: Sundays"],
+    [["lists="], "The panel didn't keep a playlist"],
+    [["msgurl=https://example.com/a", "tz"], "The panel didn't keep a setting (msgurl) and 1 more"],
+  ]) {
+    skipped = left;
+    await name.fill("Sundays");
+    await name.press("Enter");
+    await expect(page.locator("#toast")).toHaveText(says);
+    await expect(name).toHaveValue("Football");
+  }
+});
+
 // Safari leaves the focus in the box when a button is tapped. click() from
 // script does the same here.
 test("Remove taken twice while a time box keeps the focus removes the two playlists tapped", async ({ page, request }) => {
@@ -1313,6 +1436,83 @@ test("Remove taken twice while a time box keeps the focus removes the two playli
   await expectLists(request, "Hoops=nfl:34;Rebels=ncaa:145");
   await tap("Remove Hoops");
   await expectLists(request, "Rebels=ncaa:145");
+});
+
+// Another phone or computer changes the playlists while a box on this page has
+// the focus, so the card stays as it was drawn.
+test.describe("a playlist card behind another phone's change acts on the playlist it shows", () => {
+  const list = (page) => page.locator("#listCtls .plist");
+  const names = (page) => page.locator("#listCtls .pname").evaluateAll((ns) => ns.map((n) => n.value));
+  // Football, Kids and Weekend drawn, the focus in Kids' "from", then `lists` saved elsewhere.
+  const behind = async (page, request, lists, picker) => {
+    await reset(request, { lists: [{ n: "Football", f: [0] }, { n: "Kids", f: [1], days: "0" }, { n: "Weekend", f: [2] }] });
+    await page.goto("/");
+    await tab(page, "teams");
+    await open(page, "teams/playlists");
+    await page.getByLabel("from Kids").fill("11:00");
+    await expectLists(request, "Football=nfl:6;Kids=nfl:34,@d:0,@t:11:00-00:00;Weekend=ncaa:145");
+    await request.post("/gameday/set?lists=" + encodeURIComponent(lists));
+    await push(request);
+    // The Playing picker isn't held back, so it says when the page has read them.
+    await patient(page.locator("#favList option:not([value^='s:'])")).toHaveText(["All favorites"].concat(picker));
+    expect(await names(page)).toEqual(["Football", "Kids", "Weekend"]);
+  };
+  const KIDS = "Kids=nfl:34,@d:0,@t:11:00-00:00";
+  const left = KIDS + ";Weekend=ncaa:145";
+
+  test("Remove", async ({ page, request }) => {
+    await behind(page, request, left, ["Kids", "Weekend"]);
+    await tapHeld(list(page).nth(1), "Remove Kids");
+    await expectLists(request, "Weekend=ncaa:145");
+    await patient.poll(() => names(page)).toEqual(["Weekend"]);
+  });
+
+  test("rename", async ({ page, request }) => {
+    await behind(page, request, left, ["Kids", "Weekend"]);
+    // Set from script, so the focus never leaves the time box and the card stays behind.
+    await list(page).nth(1).locator(".pname").evaluate((n) => { n.value = "Children"; n.dispatchEvent(new Event("change")); });
+    await expectLists(request, "Children=nfl:34,@d:0,@t:11:00-00:00;Weekend=ncaa:145");
+  });
+
+  test("Move down", async ({ page, request }) => {
+    await behind(page, request, left, ["Kids", "Weekend"]);
+    await tapHeld(list(page).nth(1), "Move down Kids");
+    await expectLists(request, "Weekend=ncaa:145;" + KIDS);
+    await patient.poll(() => names(page)).toEqual(["Weekend", "Kids"]);
+  });
+
+  test("Move down on a playlist deleted there changes nothing and says so", async ({ page, request }) => {
+    await behind(page, request, "Football=nfl:6;Weekend=ncaa:145", ["Football", "Weekend"]);
+    const before = (await sets(request)).length;
+    await tapHeld(list(page).nth(1), "Move down Kids");
+    await patient(page.locator("#toast")).toHaveText("The playlist Kids isn't on the panel anymore");
+    expect(await names(page)).toEqual(["Football", "Weekend"]);
+    expect((await sets(request)).length).toBe(before);
+  });
+});
+
+// Typing a name and then tapping Remove ends the typing first in Safari: the
+// rename goes out, and Remove still takes that playlist.
+test("Remove tapped while a new name is still in the box removes that playlist", async ({ page, request }) => {
+  await reset(request, { lists: [{ n: "Sundays", f: [0] }, { n: "Hoops", f: [1] }] });
+  await page.goto("/");
+  await tab(page, "teams");
+  await open(page, "teams/playlists");
+  await page.locator("#listCtls .pname").nth(0).focus();
+  await page.keyboard.type("X");
+  await tapHeld(page.locator("#listCtls .plist").nth(0), "Remove Sundays");
+  await expectLists(request, "Hoops=nfl:34");
+});
+
+test("Move up tapped while an effect playlist's new name is still in the box moves that one", async ({ page, request }) => {
+  const fx = [{ e: "Matrix", p: "Default", s: 128, i: 128, w: 15 }];
+  await reset(request, { fxlists: [{ n: "Calm", shuffle: false, fx }, { n: "Party", shuffle: false, fx }] });
+  await page.goto("/#display/effects");
+  await page.locator("#fxCard .pname").nth(1).focus();
+  await page.keyboard.press("End");
+  await page.keyboard.type("X");
+  await tapHeld(page.locator("#fxCard .fxlist").nth(1), "Move up Party");
+  await patient.poll(async () => ((await lastFx(request)) || []).map((l) => l.n)).toEqual(["PartyX", "Calm"]);
 });
 
 test("the playlists card has no One per sport button", async ({ page, request }) => {
@@ -3362,6 +3562,8 @@ for (const [what, state, note] of [
   ["a list read before whose last read failed", { msgurl: LIST, msgevery: 0, msgread: { status: 0, entries: 412 } }, PIC_HELD],
   ["a list not read yet", { msgurl: LIST, msgevery: 0 }, PIC_HELD],
   ["a list that can't be reached, with old text behind it", { msg: "Wings $5", msgurl: LIST, msgevery: 0, msgread: { status: 0 } }, PIC_NEXT],
+  ["a list address that opens a web page", { msgurl: LIST, msgevery: 0, msgread: { status: 0, page: true } }, PIC_NEXT],
+  ["a list read before whose address opens a web page now", { msgurl: LIST, msgevery: 0, msgread: { status: 0, page: true, entries: 412 } }, PIC_HELD],
   ["a list that answers an error", { msgurl: LIST, msgevery: 0, msgread: { status: 404 } }, PIC_NEXT],
   ["an empty list", { msgurl: LIST, msgevery: 0, msgread: { status: 200, entries: 0 } }, PIC_NEXT],
   ["a list on Every 5 minutes", { msgurl: LIST, msgevery: 5, msgread: { status: 200, entries: 412 } }, PIC_NEXT],
@@ -5642,6 +5844,27 @@ test("on firmware without the live screen the board shows the Smart board's rows
   await expect(page.locator("#tA")).toBeVisible();
 });
 
+test("a Smart board row over the panel's 255 bytes keeps the editor open and says so", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/#display/board");
+  await page.getByRole("button", { name: "Add row 1" }).click();
+  const text = page.getByRole("textbox", { name: "Row 1 text" });
+  const long = page.getByText("Too long. Shorten it a little.").filter({ visible: true });
+  const words = "a".repeat(233) + "\u00e9".repeat(7);  // 240 letters, 247 bytes, 256 with the color
+  await text.fill(words);
+  await expect(long).toBeHidden();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(long).toBeVisible();
+  await expect(text).toHaveValue(words);
+  expect((await (await request.get("/_log")).json()).some((p) => p.path.startsWith("/text/"))).toBe(false);
+  // One letter fewer fits
+  await text.fill(words.slice(1));
+  await expect(long).toBeHidden();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(text).toBeHidden();
+  await expect(page.getByRole("button", { name: "Edit row 1" })).toBeVisible();
+});
+
 // Smart board's rows with the first one filled, open on the Display tab.
 const openSbRows = async (page, request) => {
   await reset(request);
@@ -5955,7 +6178,8 @@ test("a nickname of emoji alone is refused and the old one stays; emoji beside w
   await open(page, "device/name");
   const nick = page.locator("#nick");
   await expect(nick).toHaveValue("Garage");
-  for (const typed of ["🏈", "★★★"]) {
+  // The last has a non-breaking space, as pasted text can.
+  for (const typed of ["🏈", "★★★", "\u00a0🏈"]) {
     await nick.fill(typed);
     await nick.press("Enter");
     await expect(page.locator("#toast")).toHaveText(NO_EMOJI);
@@ -6358,6 +6582,14 @@ test("the message card says how the list's last read went, and hides on firmware
   await tab(page, "display");
   await open(page, "display/message");
   await expect(page.locator("#msgRead")).toHaveText("The panel couldn't reach that address. It tries again in a few minutes.");
+  // A share link's page or a Wi-Fi sign-in page, with a list read before it or not.
+  for (const msgread of [{ status: 0, page: true }, { status: 0, page: true, entries: 412 }]) {
+    await reset(request, { msgurl: url, msgread });
+    await page.goto("/");
+    await tab(page, "display");
+    await open(page, "display/message");
+    await expect(page.locator("#msgRead")).toHaveText("That address opens a web page, not a text file. Use the link to the file itself. It tries again in a few minutes.");
+  }
 
   await reset(request, { msg: null, msgurl: null, msgevery: null, msgread: null });
   await page.goto("/");
@@ -8069,6 +8301,22 @@ test("f1: Follow lists the weekend's drivers and keeps one that isn't listed", a
   await expectSet(request, { f1driver: "" });
 });
 
+test("f1: a panel that follows nobody and has read nothing lists the grid to pick from", async ({ page, request }) => {
+  await reset(request);
+  const s = await deviceState(request);
+  expect(s.f1driver).toBe("");
+  expect(s.f1.gp).toBe("");
+  await page.goto("/");
+  await tab(page, "teams");
+  await open(page, "teams/f1");
+  const follow = page.locator("#f1Driver");
+  await expect(follow).toHaveValue("");
+  await expect(follow.locator("option")).toHaveCount(23);  // Nobody and the 22 drivers
+  await follow.selectOption("VER");
+  await expectSet(request, { f1driver: "VER" });
+  await expect.poll(async () => (await deviceState(request)).f1driver).toBe("VER");
+});
+
 test("f1: the status line says what the page is doing", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
@@ -9244,6 +9492,46 @@ test("the Settings nickname box keeps to the panel's 32 bytes too", async ({ pag
   await expect(page.locator("#nick")).toHaveValue("ü".repeat(16));
   await page.locator("#nick").press("Enter");
   await expectSet(request, { nick: "ü".repeat(16) });
+});
+
+test("a name box that refused an emoji, renamed elsewhere while it was typed in, follows the next rename too", async ({ page, request }) => {
+  await reset(request, { nick: "Garage", cdname: "Christmas" });
+  await page.clock.install();
+  await page.goto("/");
+  for (const [on, id, key, was] of [["device/name", "#nick", "nick", "Garage"], ["display/countdown", "#cdname", "cdname", "Christmas"]]) {
+    await open(page, on);
+    const box = page.locator(id);
+    await expect(box).toHaveValue(was);
+    // Another device's rename, and the page's next read of the panel.
+    const rename = async (to) => {
+      await request.post(`/gameday/set?${key}=${to}`);
+      const read = page.waitForResponse(async (r) => r.url().includes("/gameday/state") && (await r.json())[key] === to);
+      await page.clock.fastForward(15000);
+      await read;
+    };
+    await box.focus();
+    await box.fill("🏈");
+    await rename("Den");
+    await expect(box).toHaveValue("🏈");
+    await box.blur();
+    await expect(page.locator("#toast")).toHaveText(NO_EMOJI);
+    await expect(box).toHaveValue("Den");
+    await rename("Attic");
+    await expect(box).toHaveValue("Attic");
+  }
+});
+
+test("a letter typed in the middle of a full name is refused, and the cursor stays there", async ({ page, request }) => {
+  await reset(request, { nick: "The big bar beside the back door" });
+  await page.goto("/");
+  await tab(page, "device");
+  await open(page, "device/name");
+  const nick = page.locator("#nick");
+  await expect(nick).toHaveValue("The big bar beside the back door");
+  await nick.evaluate((b) => { b.focus(); b.setSelectionRange(3, 3); });
+  await page.keyboard.type("x");
+  await expect(nick).toHaveValue("The big bar beside the back door");
+  expect(await nick.evaluate((b) => b.selectionStart)).toBe(3);
 });
 
 // Coppell's home teams and Texas's college football schools, from
