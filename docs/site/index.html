@@ -48,7 +48,11 @@
     .card { background: #151b23; border: 1px solid #262e38; border-radius: 12px; padding: 20px 24px; margin: 0 0 20px; }
     .card h2 { margin: 0 0 6px; font-size: 1.2rem; }
     .card p { margin: 0 0 14px; color: #c3ccd6; }
-    esp-web-install-button { --esp-tools-button-color: #f2b632; --esp-tools-button-text-color: #0b0f14; }
+    /* Until its script has loaded, the element would show all its messages at once. */
+    esp-web-install-button:not(:defined) { display: none; }
+    esp-web-install-button button { font: inherit; font-weight: 600; padding: 10px 18px; border: 0; border-radius: 8px; background: #f2b632; color: #0b0f14; cursor: pointer; }
+    esp-web-install-button button:hover { background: #ffc74d; }
+    .warn { border-left: 3px solid #f2b632; padding-left: 12px; }
     ol li { margin: 6px 0; }
     code { background: #1f2731; padding: 1px 6px; border-radius: 4px; }
     .note { font-size: 0.9rem; color: #9da7b3; }
@@ -66,22 +70,40 @@
     .boardpick span { font-weight: 600; overflow-wrap: anywhere; }
     .boardpick small { margin-top: 0; }
     @media (max-width: 480px) { #boards { grid-template-columns: 1fr; } }
-    footer { margin-top: 40px; font-size: 0.85rem; color: #6f7a86; }
-    .demo { display: block; width: 100%; border-radius: 12px; border: 1px solid #262e38; background: #000; margin: 0 0 6px; }
+    footer { margin-top: 40px; font-size: 0.85rem; color: #9da7b3; }
+    .demo { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid #262e38; background: #000; margin: 0 0 6px; }
     .demo-note { margin: 0 0 28px; }
   </style>
+  <script>
+    // The installer's script may be blocked or fail to load, before or after
+    // a board is picked. The page says so in the script under the boards.
+    let installerMissing = false;
+    function installerFailed() {
+      installerMissing = true;
+      document.dispatchEvent(new Event("installerfailed"));
+    }
+  </script>
   <!-- Pinned with an integrity hash. To move versions: fetch the new file, compute
        sha384 (openssl dgst -sha384 -binary | openssl base64 -A) and update both. -->
   <script type="module" src="https://unpkg.com/esp-web-tools@10.4.0/dist/web/install-button.js?module"
           integrity="sha384-f+fR3K1mnKB2tVps4hdEh+qJvLgH2bKw81Yn+eNE3+gE8YpqocjkxQON4k19I3e/"
-          crossorigin="anonymous"></script>
+          crossorigin="anonymous" onerror="installerFailed()"></script>
 </head>
 <body>
 <main>
   <h1>Game Day Scoreboard</h1>
   <p class="sub">Live scoreboard for HUB75 LED matrix panels: NFL, college football, MLB, NBA, WNBA, college basketball, women's college volleyball, NHL, men's college hockey, soccer, golf, F1 and UFC. Version __VERSION__.</p>
 
-  <video class="demo" src="media/demo.mp4" poster="media/demo-poster.jpg" autoplay muted loop playsinline preload="metadata"></video>
+  <video class="demo" id="demo" src="media/demo.mp4" poster="media/demo-poster.jpg" width="640" height="360" controls muted loop playsinline preload="none" aria-label="A scripted game on a panel, with its score celebrations. It has no sound."></video>
+  <script>
+    // It plays by itself, except for someone who asked their device for less
+    // motion or less data. The controls stop it.
+    (() => {
+      const lessMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const lessData = navigator.connection && navigator.connection.saveData;
+      if (!lessMotion && !lessData) document.getElementById("demo").play().catch(() => {});
+    })();
+  </script>
   <p class="note demo-note">What it looks like during a game: a scripted game recorded on a panel, with the real celebrations.</p>
 
   <div class="card" id="buy">
@@ -91,6 +113,7 @@
 
   <div class="card">
     <h2>1. Install</h2>
+    <p class="warn" id="no-usb" hidden>Installing needs Chrome or Edge on a computer. Open this page there.</p>
     <p>Which controller board is it? Click the one you have.</p>
     <div class="panels" id="boards">
       <button type="button" class="panelpick boardpick" data-board="waveshare" aria-pressed="false">
@@ -103,7 +126,7 @@
       </button>
     </div>
     <p class="note" id="layout-note" hidden>It starts laid out for <span id="layout-size">one 128x64 panel</span>. Once it's on WiFi, setup on its page asks which panels it drives, from one 64x64 panel up to 256x64 or 128x128.</p>
-    <p id="install-hint" hidden>Then plug the controller into this computer over USB and click Install.</p>
+    <p id="install-hint" role="status"></p>
     <p id="install" hidden>
       <esp-web-install-button manifest="firmware/moonhub75/manifest.json">
         <button slot="activate">Install Game Day Scoreboard</button>
@@ -117,12 +140,31 @@
       (() => {
         const boards = document.querySelectorAll("#boards .boardpick");
         const installer = document.querySelector("#install esp-web-install-button");
+        const hint = document.getElementById("install-hint");
+        // Android's Chrome can have serial too, but the controller plugs into a computer.
+        const usb = "serial" in navigator && !/Android/.test(navigator.userAgent);
+        document.getElementById("no-usb").hidden = usb;
+        // What to do once a board is picked, or why Install isn't there.
+        let picked = "";
+        const tell = () => {
+          if (!picked) return;
+          const ready = !!customElements.get("esp-web-install-button");
+          document.getElementById("install").hidden = !usb || !ready;
+          hint.textContent = !usb ? `${picked} picked. Installing it needs Chrome or Edge on a computer.`
+            : installerMissing ? `${picked} picked, but the installer didn't load. Check your connection and any ad blocker, then reload this page.`
+            : !ready ? `${picked} picked. Loading the installer...`
+            : `${picked} picked. Plug the controller into this computer over USB, then click Install.`;
+        };
+        document.addEventListener("installerfailed", tell);
+        customElements.whenDefined("esp-web-install-button").then(tell);
         boards.forEach((b) => b.addEventListener("click", () => {
           boards.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
           const waveshare = b.dataset.board === "waveshare";
           installer.setAttribute("manifest", waveshare ? "firmware/waveshare/manifest.json" : "firmware/moonhub75/manifest.json");
           document.getElementById("layout-size").textContent = waveshare ? "one 128x64 panel" : "one 64x64 panel";
-          for (const id of ["layout-note", "install", "install-hint"]) document.getElementById(id).hidden = false;
+          document.getElementById("layout-note").hidden = false;
+          picked = waveshare ? "Waveshare" : "MoonHub75";
+          tell();
         }));
       })();
     </script>
@@ -145,7 +187,7 @@
       <li>The timezone follows the phone or computer you opened the page on, so kickoff times read right without setting anything.</li>
       <li>Optional: the ticker parts, opponent celebrations, more favorites up to 16 (the first four on a <a href="https://docs.gameday-scoreboard.com/using/remote/">WiZmote remote</a>), or <strong>Live games</strong>, which follows a random game in progress in the leagues you pick.</li>
     </ol>
-    <p class="note">The panel shows the next game with the line, TV network and start time, switches to the live board at the start, celebrates scores, and lingers on the final. The page mirrors it, lists the next three games in football and soccer, and updates the firmware when a new version is out, by itself if you turn that on. The panel gets its scores from ESPN by itself. No Home Assistant needed, though the device does show up there if you want it.</p>
+    <p class="note">The panel shows the next game with the line, TV network and start time, switches to the live board at the start, celebrates scores, and lingers on the final. The page mirrors it, lists each favorite's next game, and updates the firmware when a new version is out, by itself if you turn that on. The panel gets its scores from ESPN by itself. No Home Assistant needed, though the device does show up there if you want it.</p>
   </div>
 
   <footer>
