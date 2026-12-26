@@ -403,6 +403,7 @@ off: [["display/night", "", "all"]],
 areas: {
 "64x64": { teams: [[0, 0, 50, 51], [50, 0, 50, 51]], clock: [[0, 51, 100, 14]], score: [[0, 65, 100, 22]], line: [[0, 87, 100, 13]], top: [[0, 0, 100, 87]] },
 "128x64": { teams: [[0, 0, 28, 72], [72, 0, 28, 72]], score: [[28, 0, 44, 54]], clock: [[28, 54, 44, 18]], field: [[0, 72, 100, 15]], line: [[0, 87, 100, 13]], top: [[0, 0, 100, 87]] },
+"192x64": { teams: [[0, 0, 18.7, 72], [48, 0, 18.7, 72], [66.7, 0, 33.3, 100]], score: [[18.7, 0, 29.3, 54]], clock: [[18.7, 54, 29.3, 18]], field: [[0, 72, 66.7, 15]], line: [[0, 87, 66.7, 13]], top: [[0, 0, 66.7, 87], [66.7, 0, 33.3, 100]] },
 "256x64": { teams: [[0, 0, 25, 87], [75, 0, 25, 87]], score: [[25, 0, 50, 54]], clock: [[25, 54, 50, 18]], field: [[25, 72, 50, 15]], line: [[0, 87, 100, 13]], top: [[0, 0, 100, 87]] },
 "128x128": { teams: [[0, 0, 50, 50], [50, 0, 50, 50]], score: [[0, 50, 100, 27]], clock: [[0, 77, 100, 9]], field: [[0, 86, 100, 7.5]], line: [[0, 93.5, 100, 6.5]], top: [[0, 0, 100, 93.5]] },
 },
@@ -479,7 +480,7 @@ device: [
 { id: "time", name: "Time zone", icon: "clock", say: "Sets the clock and game times.", words: "timezone hour", cards: ["tzCard"] },
 { id: "backup", name: "Copy of your settings", icon: "save", say: "Save them to a file, or load them on another panel.", words: "backup export import restore", cards: ["bkCard"] },
 { id: "setup", name: "Run setup again", icon: "redo", words: "wizard start over begin", go: true },
-{ id: "size", name: "Panel size", icon: "board", say: "Only change this if you built your own panel.", words: "64x64 128x64 256x64 128x128 layout wiring matrix", cards: ["matrixCard"] },
+{ id: "size", name: "Panel size", icon: "board", say: "Only change this if you built your own panel.", words: "64x64 128x64 192x64 256x64 128x128 layout wiring matrix", cards: ["matrixCard"] },
 ] },
 { name: "Help", rows: [
 { id: "check", name: "Is everything working?", icon: "check", say: "What the panel can reach right now.", words: "no scores stopped wrong old internet espn offline connection problem status", cards: ["checkCard"] },
@@ -1203,6 +1204,10 @@ document.body.innerHTML = `
 <button class="panelpick" data-cols="1">
 <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="30" y="6" width="36" height="36" rx="3"/></svg>
 <span>64x64</span>
+</button>
+<button class="panelpick" data-cols="3">
+<svg viewBox="0 0 96 48" aria-hidden="true"><rect x="9" y="10" width="78" height="26" rx="3"/></svg>
+<span>192x64</span>
 </button>
 <button class="panelpick" data-cols="4">
 <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="4" y="14" width="88" height="22" rx="3"/><line x1="48" y1="14" x2="48" y2="36"/></svg>
@@ -6170,7 +6175,7 @@ saveBoxes([$("#nick")], { nick }).then((ok) => { if (ok) toast(nick ? "Nickname 
 };
 enterResends($("#nick"));
 
-const PANEL_NAMES = { 2: "128x64", 1: "64x64", 4: "256x64", "2x2": "128x128" };
+const PANEL_NAMES = { 2: "128x64", 1: "64x64", 3: "192x64", 4: "256x64", "2x2": "128x128" };
 const BIG_NAMES = { game: "One game, full screen", scores: "Game + other scores" };
 const shapeOf = (st) => ((st.rows || 1) > 1 ? st.panels + "x" + st.rows : String(st.panels));
 const landedAs = (want) => (st) => Object.keys(want).every((k) => (k === "panels" ? shapeOf(st) : st[k]) === want[k]);
@@ -7249,7 +7254,8 @@ if (S.ufc && S.ufc.on) return "fight";
 if (!game || game.s === "NOT_FOUND") return "none";
 if (game.s !== "IN") return "next";
 const on = String(S.mode) === "4" ? (S.next || []).filter((n) => n.s === "IN").length : 2;
-return ((S.games || 1) > 1 || S.big === "scores") && on > 1 ? "games" : "game";
+const beside = S.big === "scores" && ((S.rows || 1) > 1 || S.panels >= 4);
+return ((S.games || 1) > 1 || beside) && on > 1 ? "games" : "game";
 };
 const UP_WORDS = { keep: "the game you're keeping", message: "your message", picture: "a picture", race: "F1", golf: "golf", fight: "UFC", off: "nothing, its screen is off" };
 $("#parts").onanimationend = () => $("#parts").classList.remove("intro");
@@ -8111,6 +8117,7 @@ return askSize() && path !== "more" ? ["Z"].concat(list) : list;
 const SIZES = [
 { v: "2", name: "128x64", box: [12, 6, 72, 36] },
 { v: "1", name: "64x64", box: [30, 6, 36, 36] },
+{ v: "3", name: "192x64", box: [9, 10, 78, 26] },
 { v: "4", name: "256x64", box: [4, 14, 88, 22], line: [48, 14, 48, 36] },
 { v: "2x2", name: "128x128", box: [26, 2, 44, 44], line: [26, 24, 70, 24] },
 ];
@@ -9097,7 +9104,7 @@ const rows = [];
 const add = (label, text) => { if (text !== "" && text != null) rows.push([label, String(text)]); };
 add("Panel", r.panel);
 add("Board", BOARD_NAMES[r.board] || r.board);
-add("Panel size", r.panels === 2 ? "128x64" : r.panels === 1 ? "64x64" : r.panels);
+add("Panel size", PANEL_NAMES[r.panels] || r.panels);
 add("Firmware", (h.version || "") + (h.channel ? " " + h.channel : "") + (h.built ? ", built " + dayTime(h.built) : ""));
 add("Panel clock", r.now ? dayTime(r.now) : "Not set yet");
 if (h.up != null) add("Last restart", restartName(h.start) + ", " + span(h.up) + " ago");

@@ -7,5 +7,5 @@
 - try: Keep score of cornhole with a 1 minute clock, and let it run out with bags in the round. The phone says to finish the round, and Round done decides who won.
 - try: While keeping score, hold the button on top until the address comes up, then let go. The address stays up for 20 seconds and the score comes back after it.
 - try: With a town set, unplug your router from the internet but leave its Wi-Fi on. Within minutes the device page says No scores right now, then No internet within half an hour. It never says ESPN is down.
-- bench: Every part of the live picture opens its page on a 256x64 and a 128x128 screen, from a real iPhone too.
+- bench: Every part of the live picture opens its page on a 192x64, a 256x64 and a 128x128 screen, from a real iPhone too.
 - bench [memory]: Free memory holds steady with the device page left open on Home for an evening.

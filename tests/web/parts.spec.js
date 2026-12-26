@@ -30,10 +30,11 @@ const live = async (request, state, more) => {
 
 // An LED in the middle of each part, by the panel's size. One module never
 // shows two games, so it has no Games at once and its score opens the teams.
-const MODULES = { "64x64": [1, 1], "128x64": [2, 1], "256x64": [4, 1], "128x128": [4, 2] };
+const MODULES = { "64x64": [1, 1], "128x64": [2, 1], "192x64": [3, 1], "256x64": [4, 1], "128x128": [4, 2] };
 const SPOTS = {
   "64x64": { "teams/favorites": [[14, 14], [50, 14], [32, 48]], "display/field": [[32, 36]], "display/line": [[32, 60]] },
   "128x64": { "teams/favorites": [[16, 24], [112, 24]], "display/games": [[64, 20]], "display/field": [[64, 40], [64, 50]], "display/line": [[64, 60]] },
+  "192x64": { "teams/favorites": [[16, 24], [112, 24], [160, 10], [160, 60]], "display/games": [[64, 20]], "display/field": [[64, 40], [64, 50]], "display/line": [[64, 60], [120, 60]] },
   "256x64": { "teams/favorites": [[30, 32], [226, 52]], "display/games": [[128, 16]], "display/field": [[128, 40], [128, 50]], "display/line": [[128, 60], [20, 60], [236, 60]] },
   "128x128": { "teams/favorites": [[30, 30], [98, 30]], "display/games": [[64, 80]], "display/field": [[64, 104], [64, 114]], "display/line": [[64, 124]] },
 };
@@ -65,6 +66,15 @@ for (const [device, use] of [["phone", { viewport: { width: 390, height: 844 }, 
         }
       });
     }
+  });
+}
+
+// A Layout saved on a bigger screen stays saved on a size without one, where the panel draws the one game.
+for (const [panels, parts] of [[2, 4], [3, 4], [4, 3]]) {
+  test(`Game + other scores saved on ${64 * panels}x64 gives ${parts} parts`, async ({ page, request }) => {
+    await live(request, { mode: 0, panels, rows: 1, big: "scores" }, { screen: 64 * panels + "x64" });
+    await page.goto("/");
+    await expect(names(page)).toHaveCount(parts);
   });
 }
 

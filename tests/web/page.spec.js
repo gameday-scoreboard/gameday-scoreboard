@@ -4711,18 +4711,18 @@ test("a 128x64 panel shows no 64x64 or bigger size wording until Panel size is o
     await tab(page, t);
     await expect(page.locator("#pane-" + t)).toBeVisible();
     const text = await visibleText(page);
-    for (const w of ["64x64", "256x64", "128x128", "Serpentine", "Layout", "One game, full screen", "Game + other scores"]) expect(text, "tab " + t).not.toContain(w);
+    for (const w of ["64x64", "192x64", "256x64", "128x128", "Serpentine", "Layout", "One game, full screen", "Game + other scores"]) expect(text, "tab " + t).not.toContain(w);
   }
   await expect(page.locator("#row-device-size .rn")).toHaveText("Panel size");
   await expect(page.locator("#row-device-size .rv")).toHaveText("128x64");
   await expect(page.locator(".only64")).toHaveCount(2);
   for (const n of await page.locator(".only64").all()) await expect(n).toBeHidden();
 
-  // Opened: four tiles and no new rows.
+  // Opened: five tiles and no new rows.
   await open(page, "device/size");
   const body = page.locator("#matrixCard .cbody");
   await expect(page.locator("#page-device-size > .say").first()).toHaveText("Only change this if you built your own panel.");
-  await expect(body.locator("#panels .panelpick")).toHaveText(["128x64", "64x64", "256x64", "128x128"]);
+  await expect(body.locator("#panels .panelpick")).toHaveText(["128x64", "64x64", "192x64", "256x64", "128x128"]);
   await expect(page.locator("#bigRows")).toBeHidden();
   await expect(body.locator(".hint").last()).toHaveText("Two 64x64 side by side count as 128x64. Changing it restarts the panel.");
 });
@@ -4760,7 +4760,7 @@ test("a 128x128 panel picks its Layout and Serpentine", async ({ page, request }
   await expectSet(request, { serpentine: "1" });
   await expect(page.locator("#toast")).toHaveText("Restarting with Serpentine on");
   // Every choice waits for the panel to come back.
-  await expect(page.locator("#matrixCard .panelpick:disabled")).toHaveCount(6);
+  await expect(page.locator("#matrixCard .panelpick:disabled")).toHaveCount(7);
   await expect(page.locator("#serpSw")).toBeDisabled();
 });
 
@@ -4780,6 +4780,32 @@ test("a 256x64 panel shows Layout without Serpentine, and a tile changes the siz
   await page.getByRole("button", { name: "128x128", exact: true }).click();
   await expectSet(request, { panels: "2x2" });
   await expect(page.locator("#toast")).toHaveText("Restarting as 128x128");
+});
+
+// Three 64x64 panels in a row: the game and a column of other scores
+// always, so neither Layout nor Serpentine shows.
+test("a 192x64 panel has its own tile and no Layout, and a tile changes the size", async ({ page, request }) => {
+  await reset(request, { panels: 3, rows: 1, big: "game" });
+  await page.goto("/");
+  await tab(page, "device");
+  await expect(page.locator("#row-device-size .rv")).toHaveText("192x64");
+  await open(page, "device/size");
+  await expect(page.locator("#panels .panelpick.on")).toHaveText("192x64");
+  await expect(page.locator("#panels .panelpick.on")).toHaveAttribute("data-cols", "3");
+  await expect(page.locator("#bigRows")).toBeHidden();
+  await expect(page.locator("#panelsHint")).toHaveText("Two 64x64 side by side count as 128x64. Changing it restarts the panel.");
+  await page.getByRole("button", { name: "256x64", exact: true }).click();
+  await expectSet(request, { panels: "4" });
+  await expect(page.locator("#toast")).toHaveText("Restarting as 256x64");
+  expect(await sets(request)).toEqual([{ panels: "4" }]);
+
+  await reset(request, { panels: 2, rows: 1 });
+  await page.goto("/");
+  await open(page, "device/size");
+  await page.getByRole("button", { name: "192x64", exact: true }).click();
+  await expectSet(request, { panels: "3" });
+  await expect(page.locator("#toast")).toHaveText("Restarting as 192x64");
+  await expect(page.locator("#gone")).toHaveText(/^Restarting as 192x64/);
 });
 
 // The panel answers a set before it saves, and a layout save that fails
@@ -9105,13 +9131,15 @@ test("a panel built at home is asked which panels it drives first, and setup goe
   await expect(page.locator("#wizStep")).toHaveText("Quick start · 1 of 5");
   await expect(page.locator("#wizBody > p.hint").first()).toHaveText(
     "Pick the picture that matches the panels on this board, so the scoreboard draws right.");
-  await expect(page.locator("#wizBody .panelpick")).toHaveText(["128x64", "64x64", "256x64", "128x128"]);
+  await expect(page.locator("#wizBody .panelpick")).toHaveText(["128x64", "64x64", "192x64", "256x64", "128x128"]);
   // Nothing picked to start, even the size it runs at, so Next waits for a tap.
   await expect(page.locator('#wizBody .panelpick[aria-checked="true"]')).toHaveCount(0);
   await expect(page.locator("#wizSizeLine")).toHaveText("Go by the total size. It doesn't matter how many panels make it.");
   await expect(page.locator("#wizNext")).toBeDisabled();
   await page.locator('#wizBody .panelpick[data-v="2x2"]').click();
   await expect(page.locator("#wizSizeLine")).toHaveText("Next restarts the panel as 128x128.");
+  await page.locator('#wizBody .panelpick[data-v="3"]').click();
+  await expect(page.locator("#wizSizeLine")).toHaveText("Next restarts the panel as 192x64.");
   await page.locator('#wizBody .panelpick[data-v="2"]').click();
   await expect(page.locator('#wizBody .panelpick[aria-checked="true"]')).toHaveText("128x64");
   await expect(page.locator("#wizSizeLine")).toHaveText("Next restarts the panel as 128x64.");
