@@ -90,16 +90,22 @@ inline bool ufc_finish_time_in(const UfcBout &b, const UfcResult *r) {
   }
 }
 
+namespace detail {
+
+inline void fill_ufc_result_filter(JsonDocument &f) {
+  JsonObject root = f.to<JsonObject>();
+  keep(keep_in(root, "type"), {"name"});
+  keep(keep_in(root, "result"), {"name", "displayName", "displayDescription"});
+}
+
+}  // namespace detail
+
 // One bout's status document. The bout comes from the caller: the document
 // names it only in its own address. True for a status document, with method
 // NONE while ESPN hasn't put the result in.
 template<typename TInput> bool parse_ufc_result(TInput &input, uint32_t bout, UfcResult &out) {
   JsonDocument filter(detail::json_allocator());
-  filter["type"]["name"] = true;
-  JsonObject f = filter["result"].to<JsonObject>();
-  f["name"] = true;
-  f["displayName"] = true;
-  f["displayDescription"] = true;
+  detail::fill_ufc_result_filter(filter);
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                              DeserializationOption::NestingLimit(10));
