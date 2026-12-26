@@ -685,10 +685,12 @@ static int pngle_handle_chunk(pngle_t *pngle, const uint8_t *buf, size_t len)
 			}
 			if (len < consume) return 0;
 
-			uint16_t v[4];
+			uint16_t v[4] = {0};
 			size_t ridx = 0;
 			int bitcount = 0;
-			for (size_t c = 0; c < consume; c++) {
+			// Game Day Scoreboard: values, not bytes; six bytes ran past v[4]
+			const size_t n_values = consume == 2 * 3 ? 3 : 1;
+			for (size_t c = 0; c < n_values; c++) {
 				v[c] = read_pixel_value(buf, &ridx, &bitcount, pngle->hdr.depth, len);
 			}
 
