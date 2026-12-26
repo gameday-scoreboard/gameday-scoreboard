@@ -2,11 +2,13 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The picture the size of the screen that the pages drawn as one picture
 // draw into: the Flights radar (pages/flights.yaml), the Weather page's sky
-// (pages/weather.yaml) and F1 (pages/f1.yaml). RGB565 in PSRAM, made the
-// first time a page needs it, so a panel that never shows one pays nothing.
-// Only one page is up at a time and each draws every pixel of every frame
-// before it is shown, so they share the one picture, each on a canvas of
-// its own.
+// (pages/weather.yaml), F1 (pages/f1.yaml) and the Clock's looks
+// (pages/clock_big.yaml). RGB565 in PSRAM, made the first time a page needs
+// it, so a panel that never shows one pays nothing.
+// Only one page is up at a time, so they share the one picture, each on a
+// canvas of its own. Each draws every pixel of every frame before it is
+// shown, except the Clock, which draws what changed and starts over when the
+// picture isn't its own (screen_picture_by).
 // A frame goes to the screen through screen_picture_send, which marks only
 // the rows that changed (frame_rows.h). Anything else that makes LVGL draw
 // the canvas (a page opening, the canvas shown, the screen lit) draws it from
@@ -47,6 +49,12 @@ inline ::espn::FrameRows &screen_picture_rows() {
   return *rows;
 }
 
+// The canvas the picture was last drawn for. Compared, never drawn on.
+inline const lv_obj_t *&screen_picture_by() {
+  static const lv_obj_t *by = nullptr;
+  return by;
+}
+
 // Marks on a canvas only the rows of its w x h picture at px (stride pixels
 // from one row to the next) that changed since the last frame sent with rows;
 // a frame the same as the one before marks nothing. The picture starts at the
@@ -65,6 +73,7 @@ inline void canvas_send_rows(lv_obj_t *canvas, ::espn::FrameRows &rows, const ui
 // canvas_send_rows for the canvas showing the shared picture.
 inline void screen_picture_send(lv_obj_t *canvas) {
   lv_draw_buf_t *buf = screen_picture();
+  screen_picture_by() = canvas;
   canvas_send_rows(canvas, screen_picture_rows(), reinterpret_cast<const uint16_t *>(buf->data),
                    (int) (buf->header.stride / 2), (int) buf->header.w, (int) buf->header.h);
 }
