@@ -311,6 +311,156 @@ static void test_afternoon() {
   CHECK(full);
 }
 
+// Live games: the list is what the last look at the leagues found, and that
+// has only games in progress. A game that ends is never listed as over.
+struct LiveSunday : Sunday {
+  std::array<uint32_t, 7> list{};
+  void look() {
+    for (size_t i = 0; i < this->g.size(); i++)
+      this->list[i] = this->g[i].state == TileState::LIVE ? this->g[i].event : 0;
+  }
+  void tick() {
+    this->now += 250;
+    this->feed->clear();
+    for (uint32_t e : this->list) {
+      if (e == 0)
+        continue;
+      GamesCand c;
+      c.t.event = e;
+      c.t.interest = this->at(e).interest;
+      c.t.fav = this->at(e).fav;
+      c.t.start = kNoon;
+      this->feed->add(c);
+    }
+    this->feed->add_left(this->now);
+    this->feed->step(this->spots, this->equal, this->now);
+    if (GamesRead *r = this->feed->due(this->own, this->now, kNoon)) {
+      Game &x = this->at(r->c.t.event);
+      if (x.fails)
+        this->feed->read_failed(x.event, this->now);
+      else
+        this->feed->read_ok(x.event, spot(x), this->now);
+    }
+  }
+  void run(uint32_t seconds) {
+    for (uint32_t i = 0; i < seconds * 4; i++)
+      this->tick();
+  }
+  // Its final is on the screen, with the score it ended on
+  bool final_up(uint32_t event) const {
+    const GamesRead *r = this->feed->find(event);
+    return this->feed->up && this->feed->shown(event) && r->spot.state == TileState::FINAL &&
+           r->spot.side[1].score == this->g[event - 101].home;
+  }
+};
+
+// A game ends on a late score and the next look finds it gone, before its own
+// read: its final is seen, for the time the docs give it.
+static void test_live_final() {
+  // Another live game waits for the place: 30 seconds
+  LiveSunday s;
+  s.look();
+  s.run(10);
+  CHECK(s.feed->up && s.feed->shown(102) && !s.feed->shown(104));
+  const Place before = s.feed->place;
+  s.at(102).home = 7;
+  s.at(102).state = TileState::FINAL;
+  s.look();
+  s.tick();
+  CHECK(s.feed->place == before);  // still up, and its own read is next
+  int up = 0;
+  for (int i = 0; i < 4 * 60; i++) {
+    s.tick();
+    up += s.final_up(102) ? 1 : 0;
+  }
+  CHECK(up >= 4 * 29 && up <= 4 * 32);
+  CHECK(!s.feed->shown(102) && s.feed->shown(104) && s.feed->n == 4);
+
+  // Nothing waits: two minutes, then three are left
+  LiveSunday w;
+  w.at(104).state = TileState::PRE;
+  w.look();
+  w.run(10);
+  CHECK(w.feed->up && w.feed->n == 4);
+  w.at(102).home = 7;
+  w.at(102).state = TileState::FINAL;
+  w.look();
+  w.run(2);
+  CHECK(w.final_up(102));
+  w.run(115);
+  CHECK(w.final_up(102));
+  w.run(10);
+  CHECK(w.feed->up && w.feed->n == 3 && !w.feed->shown(102));
+
+  // One of two ends: its final keeps the page up, then the board is back
+  LiveSunday two;
+  for (uint32_t e : {101u, 104u, 105u})
+    two.at(e).state = TileState::PRE;
+  two.look();
+  two.run(10);
+  CHECK(two.feed->up);
+  two.at(102).state = TileState::FINAL;
+  two.look();
+  two.run(100);
+  CHECK(two.final_up(102));
+  two.run(30);
+  CHECK(!two.feed->up);
+
+  // Its own read saw the end five minutes before the look: its time is over
+  LiveSunday late;
+  late.at(104).state = TileState::PRE;
+  late.look();
+  late.run(10);
+  late.at(102).state = TileState::FINAL;
+  late.run(300);
+  CHECK(late.final_up(102));
+  late.look();
+  late.run(1);
+  CHECK(!late.feed->shown(102) && late.feed->n == 3);
+}
+
+// Gone from the list and not over: it doesn't stay.
+static void test_live_gone() {
+  // ESPN stops serving it, or goes on calling it live
+  for (bool fails : {true, false}) {
+    LiveSunday s;
+    s.look();
+    s.run(10);
+    s.at(102).fails = fails;
+    for (uint32_t &e : s.list)
+      e = e == 102 ? 0 : e;
+    s.run(130);
+    CHECK(s.feed->up && !s.feed->shown(102) && s.feed->shown(104));
+    // Back on the list, it is a live game like the rest
+    s.at(102).fails = false;
+    s.at(104).state = TileState::FINAL;
+    s.look();
+    s.run(180);
+    CHECK(s.feed->shown(102) && s.feed->find(102)->spot.state == TileState::LIVE);
+  }
+  // Missing from one look only: it never leaves
+  LiveSunday once;
+  once.look();
+  once.run(10);
+  for (uint32_t &e : once.list)
+    e = e == 102 ? 0 : e;
+  once.run(60);
+  CHECK(once.feed->shown(102));
+  once.look();
+  once.run(200);
+  CHECK(once.feed->shown(102));
+  // The owner picked other leagues: the list starts over, and what was up goes
+  LiveSunday other;
+  other.look();
+  other.run(10);
+  other.list = {};
+  other.tick();
+  CHECK(!other.feed->up && other.feed->n == 0);
+  other.list = {104, 105};
+  other.run(10);
+  CHECK(other.feed->up && other.feed->n == 2 && other.feed->shown(104) && other.feed->shown(105));
+}
+
 static void test_list() {
   GamesFeed &f = *std::unique_ptr<GamesFeed>(new GamesFeed()).release();
   GamesCand c;
@@ -403,6 +553,8 @@ int main() {
   test_old_score();
   test_replaced();
   test_afternoon();
+  test_live_final();
+  test_live_gone();
   test_list();
   test_more_than_it_keeps();
 #if LEAGUE_UFL()

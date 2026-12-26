@@ -2126,7 +2126,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::SportUp sport_page_() const;   // which page that is
   bool board_page_up_() const;  // the board's own page is up, where a celebration plays
   bool games_step_(uint32_t now);  // two or four games: which are up; true when the page goes up or down
-  void games_list_();
+  void games_list_(uint32_t now);
   void games_take_board_(uint32_t now);
   void games_took_(::espn::GamesRead &r, const GameSnapshot &g, uint32_t now);
   void games_frame_();

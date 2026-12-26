@@ -61,6 +61,7 @@ struct GamesRead {
   uint32_t read_ms{0};     // the last try
   uint32_t scored_ms{0};   // the last score seen, 0 for none
   uint32_t final_ms{0};    // when it was seen to end, 0 if it was over at its first read
+  uint32_t left_ms{0};     // when Live games' list lost it while it was up (add_left), 0 for not
   char logo[2][160]{};     // the two logos' addresses, made at the first read
 };
 
@@ -222,6 +223,31 @@ struct GamesFeed {
       return;
     r->read_ms = now == 0 ? 1 : now;
     r->fails += r->fails < 255 ? 1 : 0;
+  }
+
+  // After the adds in Live games, whose list has only the games in progress: a
+  // game on the screen that the list lost has most likely ended. It is listed
+  // as over, so its own read goes next and its final gets its time. One that
+  // is never read as over (ESPN stopped serving it) goes after the same time.
+  // An empty list means nothing is on, or the leagues followed just changed.
+  void add_left(uint32_t now) {
+    const size_t listed = this->cands;
+    for (GamesRead &r : this->pool) {
+      bool gone = listed != 0 && this->shown(r.c.t.event);
+      for (size_t i = 0; i < listed && gone; i++)
+        gone = this->cand[i].t.event != r.c.t.event;
+      if (!gone) {
+        r.left_ms = 0;
+        continue;
+      }
+      if (r.left_ms == 0)
+        r.left_ms = now == 0 ? 1 : now;
+      if (now - (r.final_ms != 0 ? r.final_ms : r.left_ms) >= kTileFinalHoldS * 1000)
+        continue;
+      GamesCand c = r.c;
+      c.t.state = TileState::FINAL;
+      this->add(c);
+    }
   }
 
   // What the board draws: spot i is the game at place i.
