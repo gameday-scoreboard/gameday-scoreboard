@@ -70,7 +70,9 @@ inline bool f1_on_for(const F1Weekend &w, int64_t now, bool follows_driver) {
 }
 
 // Golf: a round is being played and a golfer the owner follows is on the
-// course: started the round (thru 1 to 17) and not cut or out.
+// course: started the round (thru 1 to 17) and not cut or out. The PGA Tour's
+// golfers only: the LPGA's and the DP World Tour's documents list no holes,
+// so thru stays 0 there.
 inline bool golf_on_for(const GolfBoard &b) {
   if (!b.valid || !b.round_live)
     return false;

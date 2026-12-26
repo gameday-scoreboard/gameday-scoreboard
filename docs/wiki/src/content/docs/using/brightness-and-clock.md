@@ -31,7 +31,7 @@ A race, a golf round or a bout you follow does the same while **Showing** is on 
 
 - **[F1](/using/f1/)**, for the driver you follow: a race, a sprint or qualifying, until the session ends. Its result stays up after that at the night brightness.
 - **[UFC](/using/ufc/)**, for a fighter you follow: their bout, until its result comes down.
-- **[Golf](/using/golf/#the-golf-page)**, for a golfer you follow: while they're on the course. Tours in Asia and Europe play through the night in the US, so a golfer you follow there can keep a dimmed panel bright at 3 AM. Pick another page, like the clock, to have the night brightness back.
+- **[Golf](/using/golf/#the-golf-page)**, for a golfer you follow on the PGA Tour: while they're on the course. Some of its tournaments are in Asia and Europe and play through the night in the US, so a golfer you follow there can keep a dimmed panel bright at 3 AM. Pick another page, like the clock, to have the night brightness back. The LPGA and the DP World Tour don't send the holes a golfer has played, so a golfer you follow there leaves the panel at the night brightness.
 
 In Live games the sport's chip has to be on too, and a chip with nobody followed stays at the night brightness.
 

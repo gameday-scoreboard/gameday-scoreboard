@@ -10,6 +10,9 @@
 // Switch every.
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
 
 #include "golf_page.h"
 #include "live_sports.h"
@@ -109,6 +112,42 @@ static void test_golf() {
   // Overnight, or stopped for weather
   CHECK(!golf_on_for(golf_board(false, true, 5, GolfGone::NO)));
   CHECK(!golf_on_for(GolfBoard{}));
+}
+
+static std::string slurp(const char *path) {
+  std::ifstream f(path, std::ios::binary);
+  std::stringstream ss;
+  ss << f.rdbuf();
+  return ss.str();
+}
+
+// Recorded documents, each with a golfer who has a score in the round and is
+// still in the tournament. Only the PGA Tour's lists the holes played, so only
+// its golfer brings the page up and brightens a dimmed night, as
+// using/brightness-and-clock.md says. The LPGA's and the DP World Tour's were
+// recorded after play ended for the day, so the round is set live by hand.
+static void test_golf_tours() {
+  const struct {
+    const char *path;
+    League league;
+    uint32_t id;
+    bool on;
+  } tours[] = {
+      {"fixtures/scoreboard_pga_20261106.json", League::PGA, 5077389, true},
+      {"fixtures/scoreboard_lpga_20261106.json", League::LPGA, 10484, false},
+      {"fixtures/scoreboard_eur_20261106.json", League::EUR, 5553, false},
+  };
+  for (const auto &t : tours) {
+    GolfBoard b;
+    std::string json = slurp(t.path);
+    CHECK(parse_golf(json, t.league, &t.id, 1, b));
+    b.round_live = true;
+    bool found = false;
+    for (const GolfRow &r : b.rows)
+      found = found || (r.favorite && r.id == t.id && r.gone == GolfGone::NO && r.today[0] != '\0');
+    CHECK(found);
+    CHECK(golf_on_for(b) == t.on);
+  }
 }
 
 static UfcCard ufc_card(UfcState state, uint32_t red) {
@@ -1105,6 +1144,7 @@ int main() {
   test_turn_length();
   test_f1();
   test_golf();
+  test_golf_tours();
   test_ufc();
   test_live_chips();
   test_by_chips();
