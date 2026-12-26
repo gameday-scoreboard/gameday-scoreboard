@@ -1398,7 +1398,7 @@ test("a playlist the panel leaves out shows a message", async ({ page, request }
 test("a playlist the panel keeps without one of its teams isn't called gone", async ({ page, request }) => {
   await reset(request, { lists: [{ n: "Football", f: [0] }, { n: "Hoops", f: [1] }] });
   await page.goto("/");
-  await tab(page, "teams");
+  await open(page, "teams/playlists");
   // The panel's own words for each, settings_doc.h.
   let skipped = [];
   await page.route("**/gameday/settings", (route) => route.fulfill({ json: { ok: true, restart: false, skipped } }));
@@ -1442,7 +1442,7 @@ test.describe("a playlist card behind another phone's change acts on the playlis
   const behind = async (page, request, lists, picker) => {
     await reset(request, { lists: [{ n: "Football", f: [0] }, { n: "Kids", f: [1], days: "0" }, { n: "Weekend", f: [2] }] });
     await page.goto("/");
-    await tab(page, "teams");
+    await open(page, "teams/playlists");
     await page.getByLabel("from Kids").fill("11:00");
     await expectLists(request, "Football=nfl:6;Kids=nfl:34,@d:0,@t:11:00-00:00;Weekend=ncaa:145");
     await request.post("/gameday/set?lists=" + encodeURIComponent(lists));
@@ -1490,7 +1490,7 @@ test.describe("a playlist card behind another phone's change acts on the playlis
 test("Remove tapped while a new name is still in the box removes that playlist", async ({ page, request }) => {
   await reset(request, { lists: [{ n: "Sundays", f: [0] }, { n: "Hoops", f: [1] }] });
   await page.goto("/");
-  await tab(page, "teams");
+  await open(page, "teams/playlists");
   await page.locator("#listCtls .pname").nth(0).focus();
   await page.keyboard.type("X");
   await tapHeld(page.locator("#listCtls .plist").nth(0), "Remove Sundays");
@@ -4697,7 +4697,7 @@ test("Display is one short list in the order of a game day, and the banner is on
   await expect(list.locator(".row:visible .rn")).toHaveText(["Turn on for the game",
     "Games at once", "Line at the bottom", "Field and win chance", "Team records", "Celebrations",
     "After the final", "What takes turns", "Message between games", "Pictures", "Countdown to a day",
-    "Night schedule", "Weather", "Flights", "Effects", "Smart board"]);
+    "Night schedule", "Clock", "Weather", "Flights", "Effects", "Smart board"]);
   await open(page, "display/line");
   await expect(page.getByRole("slider", { name: "Speed", exact: true })).toBeVisible();
   // When the pictures play is only for a panel with a picture library.
@@ -8374,7 +8374,7 @@ test("f1: a panel that follows nobody and has read nothing lists the grid to pic
   expect(s.f1driver).toBe("");
   expect(s.f1.gp).toBe("");
   await page.goto("/");
-  await tab(page, "teams");
+  await open(page, "teams/f1");
   const follow = page.locator("#f1Driver");
   await expect(follow).toHaveValue("");
   await expect(follow.locator("option")).toHaveCount(23);  // Nobody and the 22 drivers
@@ -9564,8 +9564,8 @@ test("a name box that refused an emoji, renamed elsewhere while it was typed in,
   await reset(request, { nick: "Garage", cdname: "Christmas" });
   await page.clock.install();
   await page.goto("/");
-  for (const [on, id, key, was] of [["device", "#nick", "nick", "Garage"], ["display", "#cdname", "cdname", "Christmas"]]) {
-    await tab(page, on);
+  for (const [on, id, key, was] of [["device/name", "#nick", "nick", "Garage"], ["display/countdown", "#cdname", "cdname", "Christmas"]]) {
+    await open(page, on);
     const box = page.locator(id);
     await expect(box).toHaveValue(was);
     // Another device's rename, and the page's next read of the panel.
