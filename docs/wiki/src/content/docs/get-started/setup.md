@@ -67,7 +67,7 @@ On iPhone, until a team or a mode is picked, the panel's Board shows **Make it y
 
 If the panel can't join, it says **Can't join**, the network's name and **Check the name and password in the app** for 30 seconds, and the app asks for them again.
 
-On Wi-Fi that's slow to let the panel in, the panel, a brand new one too, can still finish joining a few seconds after it says **Can't join**. It keeps that network and its password, and tries it first after a drop or a restart, like any network it joins.
+On slow Wi-Fi, even a brand new panel can still finish joining a few seconds after it says **Can't join**. It keeps that network and its password, and tries it first after a drop or a restart, like any network it joins.
 
 When that happens, the Android app sees the panel join and moves on to it by itself, so you don't type the password again.
 
@@ -107,7 +107,7 @@ While it shows **Scan to set up**, the panel also starts its own Wi-Fi network, 
 
 If the setup page doesn't open by itself, which is common on laptops and on phones with a VPN on, stay on the **Game Day** network, open a browser and go to `http://192.168.4.1`. It's the same page: the networks the panel can see, then **SSID** and **Password** boxes and **Save**.
 
-The page says **Saved**, names the network the panel is joining and what the panel shows once it's on, **Connected**, and ends with a big **Open my scoreboard** button. As the panel joins your Wi-Fi it turns its hotspot off, and your phone goes back to your own Wi-Fi. Once the panel shows **Connected**, tap **Open my scoreboard**: it opens the panel's device page, where you [pick your team](/get-started/pick-your-team/). Nothing to type.
+The page says **Joining**, names the network, and ends with a big **Open my scoreboard** button. Keep the panel plugged in until it shows **Connected**: a new panel keeps the network only once it has joined it. As the panel joins your Wi-Fi it turns its hotspot off, and your phone goes back to your own Wi-Fi. Once the panel shows **Connected**, tap **Open my scoreboard**: it opens the panel's device page, where you [pick your team](/get-started/pick-your-team/). Nothing to type.
 
 While it joins, the panel shows **Joining** and the network's name. If it can't join within 30 seconds, it says **Can't join**, the name and **Check the name and password** for another 30 seconds. Join the panel's **Game Day** network again and type them again.
 
@@ -244,7 +244,7 @@ On iPhone and Android, the app's Home tab says the panel can't find or can't joi
 
 Moving the panel to a new network while the old one still works, or the app can't find the panel? Hold the top button past 10 seconds and let go when the screen says **Let go to reset Wi-Fi**. The panel goes back to **Scan to set up**, and your team and settings stay. See [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi).
 
-If the app hands the panel a wrong password while it's in an outage, the panel goes back to the network it had. Without the app, join the panel's **Game Day** hotspot as above. It comes up within a few minutes of the panel losing Wi-Fi. Press the top button first: the screen then shows the hotspot's password. The page that opens asks for your network's password. Type it and tap **Save**, and keep the page open: it says **Back on** and your network when the panel has joined, or **Couldn't join** so you can type it again. New router with a new name? Tap **Use a different network** and pick it. The hotspot's password is new each time the panel loses its Wi-Fi, so if your phone remembers the hotspot from last time and can't join, forget that network on the phone and join again with the password on the screen.
+If the app hands the panel a wrong password while it's in an outage, the panel goes back to the network it had. If you've put it on a network from its hotspot page by then, it stays on that one. Without the app, join the panel's **Game Day** hotspot as above. It comes up within a few minutes of the panel losing Wi-Fi. Press the top button first: the screen then shows the hotspot's password. The page that opens asks for your network's password. Type it and tap **Save**, and keep the page open: it says **Back on** and your network when the panel has joined, or **Couldn't join** so you can type it again. New router with a new name? Tap **Use a different network** and pick it. The hotspot's password is new each time the panel loses its Wi-Fi, so if your phone remembers the hotspot from last time and can't join, forget that network on the phone and join again with the password on the screen.
 
 A panel that can't get back on its Wi-Fi restarts itself once, 90 seconds into the outage, and not again however long the outage lasts. It never does that while you're connected to it from the app or on its hotspot, or in the 3 minutes after you press the top button.
 

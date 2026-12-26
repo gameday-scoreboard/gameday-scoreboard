@@ -10,6 +10,7 @@
 #include <functional>
 #include <string>
 
+#include "app_handover.h"
 #include "esphome/components/wifi/wifi_component.h"
 #include "lost_reason.h"
 #include "setup_network.h"
@@ -56,15 +57,25 @@ class ImprovBLEComponent {
       this->restore_ = w->get_sta();
     w->set_sta(this->connecting_);
     w->radio = this->connecting_;  // start_connecting()
+    this->joined_since_ = false;
     this->state_ = improv::STATE_PROVISIONING;
   }
+  // The panel joined a network, the app's or another (on_wifi_connect_state()).
+  void joined() { this->joined_since_ = true; }
   // Keep in step with on_wifi_connect_timeout_() in
   // components/improv_ble/improv_ble_component.cpp.
   void give_up() {
     auto *w = wifi::global_wifi_component;
+    if (wifi_list::on_another_network(this->joined_since_, w->is_connected(), w->on_air.c_str(),
+                                      this->connecting_.get_ssid().c_str())) {
+      this->state_ = improv::STATE_PROVISIONED;
+      return;
+    }
     if (this->restore_.get_ssid().empty()) {
-      // A new panel: the setup network, and the join under way goes on.
-      w->set_sta(saved_networks::setup_network());
+      // A new panel: the setup network, unless the hotspot page got one
+      // during the try, and the join under way goes on.
+      if (!this->restore_networks_ || !this->restore_networks_())
+        w->set_sta(saved_networks::setup_network());
       this->state_ = improv::STATE_AUTHORIZED;
       return;
     }
@@ -94,6 +105,7 @@ class ImprovBLEComponent {
   improv::State state_{improv::STATE_AUTHORIZED};
   wifi::WiFiAP connecting_;
   wifi::WiFiAP restore_;
+  bool joined_since_{false};
   std::function<bool()> restore_networks_;
 };
 

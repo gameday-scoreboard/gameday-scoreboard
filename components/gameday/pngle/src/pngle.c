@@ -818,6 +818,11 @@ static int pngle_feed_internal(pngle_t *pngle, const uint8_t *buf, size_t len)
 			pngle->n_trans_palettes = 0;
 			break;
 
+		case PNGLE_CHUNK_bKGD:
+			// Game Day Scoreboard: with no IHDR the depth is 0, and adjust_color() divides by the largest value it allows
+			if (pngle->channels == 0) return PNGLE_ERROR("No IHDR chunk is found");
+			break;
+
 		default:
 			break;
 		}

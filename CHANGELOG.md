@@ -108,6 +108,7 @@ The device page is new, with a live picture of your panel you can tap to change 
 - 🔤 On a single 64x64 panel, a banner like **NCAA volleyball is over** keeps each word on one line, in smaller letters when it has to. It used to break a long word in two
 - 📜 With **Score banner** and **Jump to the action** both off, the ticker keeps up with the other games while two of your favorites play at once. Their scores used to go old and drop off
 - 🤼 When two of your favorites play each other, the teams keep their places on the board for the whole game, and each score and the final are celebrated once. They used to swap sides every **Switch every** and celebrate again
+- 🏒 **Hockey**: a long record like 12-10-2 no longer touches **End of 2nd** between periods, a men's college team's record stays a record on its final and coming-up cards, where it could turn into NHL points, and goals that arrive together each get their own line and score in the final's goal list
 - 🏆 Back in **Favorite teams** after a while in **Live games** or on a playlist, the panel no longer celebrates a favorite's win from hours or days ago, or sends it to Home Assistant as a new event
 - 📶 On a new panel's **Game Day** hotspot, **Save** now ends on the page with the big **Open my scoreboard** button, as it already did on a panel that was set up before
 - 🐢 On a very slow connection, a read from ESPN or for a card that can't finish in time stops and is tried again, where it could run on into the next read and restart the panel, mix two reads on the board, or stop every read for minutes
@@ -152,6 +153,7 @@ The device page is new, with a live picture of your panel you can tap to change 
 - 📶 **Wi-Fi networks**: switching to a saved network that doesn't answer goes back to the network the panel was on within the minute the page promises, where with other saved networks out of range the panel restarted instead
 - 🏈 In a college football game's third overtime, the final's ticker calls a two-point play a **2-pt play**. It used to call it a safety
 - 📶 A wrong name or password from the app, after you've forgotten every network under **Wi-Fi networks**, sends the panel back to the network it was on, where it kept trying only the app's network until it restarted
+- 📶 A panel that joins a network from its **Game Day** hotspot page stays on it when the app had just sent it another one that didn't work. It used to drop off again up to 30 seconds after the app's try
 - 🧭 Setup on the device page: a choice under **What's this panel for?** or **Between games** that the panel never got is sent again after you tap **Next**, where a quick **Next** left the panel on its old setup while setup said **You're all set**; **Escape** in the team chooser closes only the chooser, where it closed setup too; and a size under **Which panels does it drive?** that the panel couldn't save says so and lets you try again, where setup said **Restarting** for five minutes with **Next** and **Skip** greyed out
 - ⛳ Setup no longer offers a golf playlist when you follow a golfer: golf has no games to play in one, so it came out empty
 - 🖼️ A picture the panel can't find room in memory for waits for its next turn, where the panel could restart
@@ -171,7 +173,7 @@ The device page is new, with a live picture of your panel you can tap to change 
 - ⛳ **Golf** films play only for what just happened: when the screen was off or on another page for more than 15 minutes of a round, eagles and lead changes from then no longer play as new. One that lands while your team's game has the screen plays when Golf is back up, where it was lost
 - 🏈 **Season recap** names a college team's bowl behind a long sponsor, like **won Gasparilla Bowl**, where it said **won Union Home Mortgage**
 - 🌍 **Later today**, **Today's** and **Yesterday's** over games and final scores go by your own time zone, and games after your midnight come under **Tomorrow**, where they went by the time in New York
-- 🔌 A new panel that got a wrong password on its **Game Day** hotspot page and was then unplugged shows **Scan to set up** again. It used to wait for your router, then say **Lost Wi-Fi**
+- 🔌 On a new panel, a wrong password on the **Game Day** hotspot page and an unplug bring back **Scan to set up**, where the panel waited for your router and then said **Lost Wi-Fi**. After **Save** the page says **Joining**, and a network typed there is kept when the app's own try fails
 - 🏈 A blocked field goal run back for a touchdown says **blocked FG return** in the ticker's list of scores, not a field goal
 - 💾 Restoring a settings backup brings every favorite back, where a team that was a favorite in the backup but only on a remote button on the panel went missing, or stayed on the button only
 - ⛳ **Golf** page: when the first golfer you follow missed the cut, **Your golfer** and the **Course map** show the next one you follow who is still playing

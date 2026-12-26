@@ -242,6 +242,12 @@ class ScoreLog {
       was_opp = take_back_(*g, cur, cur.opp_abbr, back_opp);
     }
     g->back_since_set = false;
+    const int64_t goals = (int64_t) cur.team_score - was_team + cur.opp_score - was_opp;
+    if (cur.sport == Sport::HOCKEY && goals > 0 && goals <= (int) kLines) {
+      add_goals_(*g, cur, was_team, was_opp);
+      was_team = cur.team_score;
+      was_opp = cur.opp_score;
+    }
     bool both = cur.team_score > was_team && cur.opp_score > was_opp;
     if (cur.team_score > was_team)
       this->add_(*g, cur, true, cur.team_score - was_team, both);
@@ -260,14 +266,17 @@ class ScoreLog {
     g->opp_score = cur.opp_score;
   }
 
-  // The game's lines, oldest first: "Q1 7:12 Lamb 12 yd pass, DAL 7-0".
+  // The game's lines, oldest first: "Q1 7:12 Lamb 12 yd pass, DAL 7-0". A
+  // goal whose score at the time isn't known (add_goals_) has none: "P2 DAL goal".
   std::vector<std::string> lines(const std::string &event_id) const {
     std::vector<std::string> out;
     for (const auto &g : this->games_) {
       if (g.event_id != event_id)
         continue;
       for (const auto &e : g.entries)
-        out.push_back(e.what + ", " + e.abbr + " " + std::to_string(e.score) + "-" + std::to_string(e.other));
+        out.push_back(e.unsure ? e.what
+                               : e.what + ", " + e.abbr + " " + std::to_string(e.score) + "-" +
+                                     std::to_string(e.other));
     }
     return out;
   }
@@ -282,6 +291,7 @@ class ScoreLog {
     int score{0}, other{0};
     int16_t points{0};    // what this line put on the side's score, the try included
     bool try_due{false};  // football: a touchdown whose extra point or two-point try is still to come
+    bool unsure{false};   // hockey: other isn't known for this goal, so the line has no score
     int period{0};        // and the touchdown's period and clock, to tell when the try is past
     std::string clock;
   };
@@ -379,16 +389,6 @@ class ScoreLog {
         e.clock = cur.display_clock;
         clock = cur.display_clock;
         break;
-      case Sport::HOCKEY: {
-        if (detail::score_period(cur) == "SO") {
-          what = abbr + " wins shootout";
-          break;
-        }
-        std::string who = play_is_it ? detail::last_name(cur.play_athlete) : "";
-        what = who.empty() ? abbr + " goal" : who + " goal";
-        clock = cur.display_clock;
-        break;
-      }
       case Sport::BASEBALL:
         if (play_is_it)
           what = detail::baseball_score_play(cur);
@@ -399,7 +399,60 @@ class ScoreLog {
         what = abbr + " scores";
         break;
     }
-    std::string period = detail::score_period(cur);
+    push_(g, std::move(e), detail::score_period(cur), clock, what);
+  }
+
+  // One read's hockey goals, a line each. Several can arrive together (a slow
+  // read, a goal ESPN posts late). The latest is the shootout winner's, the
+  // side ESPN's last play names, or the only side that scored; it gets the
+  // read's clock and the scorer. With goals from both sides before it the
+  // order isn't known, so only the last of those has a score.
+  static void add_goals_(Game &g, const GameSnapshot &cur, int team, int opp) {
+    const int ours = cur.team_score - team, theirs = cur.opp_score - opp;
+    const std::string period = detail::score_period(cur);
+    const bool so = period == "SO";
+    const bool play = cur.play_value > 0;
+    enum { NOBODY, OURS, THEIRS } last = NOBODY;
+    if (ours == 0 || theirs == 0)
+      last = ours > 0 ? OURS : THEIRS;
+    else if (so && cur.team_score != cur.opp_score)
+      last = cur.team_score > cur.opp_score ? OURS : THEIRS;
+    else if (!so && play && cur.play_team != 0 && cur.play_team == cur.team_id)
+      last = OURS;
+    else if (!so && play && cur.play_team != 0 && cur.play_team == cur.opp_id)
+      last = THEIRS;
+
+    auto goal = [&](bool our, bool unsure, bool latest) {
+      Entry e;
+      e.abbr = our ? cur.team_abbr : cur.opp_abbr;
+      e.score = our ? ++team : ++opp;
+      e.other = our ? opp : team;
+      e.points = 1;
+      e.unsure = unsure;
+      if (latest && so && e.score > e.other) {
+        const std::string what = e.abbr + " wins shootout";
+        push_(g, std::move(e), period, "", what);
+        return;
+      }
+      std::string who;
+      if (latest && play && !so &&
+          (cur.play_team == (our ? cur.team_id : cur.opp_id) ||
+           (cur.play_team != cur.team_id && cur.play_team != cur.opp_id)))
+        who = detail::last_name(cur.play_athlete);
+      const std::string what = (who.empty() ? e.abbr : who) + " goal";
+      // A goal read once the shootout is on went in before it.
+      push_(g, std::move(e), so ? "" : period, latest && !so ? cur.display_clock : "", what);
+    };
+    const int our_first = ours - (last == OURS), their_first = theirs - (last == THEIRS);
+    for (int i = 0; i < our_first; i++)
+      goal(true, their_first > 0, false);
+    for (int i = 0; i < their_first; i++)
+      goal(false, our_first > 0 && i + 1 < their_first, false);
+    if (last != NOBODY)
+      goal(last == OURS, false, true);
+  }
+
+  static void push_(Game &g, Entry e, const std::string &period, const std::string &clock, const std::string &what) {
     e.what = period;
     if (!clock.empty() && clock != "0:00" && clock != "0.0")
       e.what += (e.what.empty() ? "" : " ") + clock;

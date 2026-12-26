@@ -123,41 +123,31 @@ static const size_t kMaxGoals = 16;
 namespace detail {
 
 void fill_soccer_filter(JsonObject ev) {
-  ev["status"]["type"]["name"] = true;
-  JsonObject comp = ev["competitions"][0];
-  comp["altGameNote"] = true;
-  JsonObject c = comp["competitors"][0];
-  c["form"] = true;
-  c["shootoutScore"] = true;
+  keep(keep_in(keep_in(ev, "status"), "type"), {"name"});
+  JsonObject comp = keep_each(ev, "competitions");
+  keep(comp, {"altGameNote"});
+  JsonObject c = keep_each(comp, "competitors");
+  keep(c, {"form", "shootoutScore"});
 #if SOCCER_TWO_LEGS()
-  comp["leg"]["value"] = true;
-  c["aggregateScore"] = true;
+  keep(keep_in(comp, "leg"), {"value"});
+  keep(c, {"aggregateScore"});
 #endif
 #if LEAGUE_LIGAMX()
-  ev["uid"] = true;
+  keep(ev, {"uid"});
 #endif
-  JsonObject stat = c["statistics"].add<JsonObject>();
-  stat["name"] = true;
-  stat["displayValue"] = true;
-  JsonObject d = comp["details"].add<JsonObject>();
-  d["type"]["text"] = true;
-  d["clock"]["displayValue"] = true;
-  d["team"]["id"] = true;
-  d["scoringPlay"] = true;
-  d["redCard"] = true;
-  d["yellowCard"] = true;
-  d["penaltyKick"] = true;
-  d["ownGoal"] = true;
-  d["shootout"] = true;
-  JsonObject who = d["athletesInvolved"].add<JsonObject>();
-  who["id"] = true;
-  who["shortName"] = true;
-  JsonObject odds = comp["odds"][0];
-  odds["drawOdds"]["moneyLine"] = true;
-  for (const char *side : {"home", "away", "draw"}) {
-    odds["moneyline"][side]["close"]["odds"] = true;
-    odds["moneyline"][side]["open"]["odds"] = true;
-  }
+  keep(keep_each(c, "statistics"), {"name", "displayValue"});
+  JsonObject d = keep_each(comp, "details");
+  keep(d, {"scoringPlay", "redCard", "yellowCard", "penaltyKick", "ownGoal", "shootout"});
+  keep(keep_in(d, "type"), {"text"});
+  keep(keep_in(d, "clock"), {"displayValue"});
+  keep(keep_in(d, "team"), {"id"});
+  keep(keep_each(d, "athletesInvolved"), {"id", "shortName"});
+  JsonObject odds = keep_each(comp, "odds");
+  keep(keep_in(odds, "drawOdds"), {"moneyLine"});
+  JsonObject lines = keep_in(odds, "moneyline");
+  for (const char *side : {"home", "away", "draw"})
+    for (const char *when : {"close", "open"})
+      keep(keep_in(keep_in(lines, side), when), {"odds"});
 }
 
 // Before kickoff the three-way line is in open and close. "OFF" means the

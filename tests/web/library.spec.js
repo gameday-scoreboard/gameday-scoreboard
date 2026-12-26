@@ -203,6 +203,7 @@ test("a picture that lands without its answer arriving shows in the list", async
   await page.clock.install();
   await page.goto("/#pictures");
   await libShown(page);
+  await stopClock(page);
   let kept = 0;
   await page.route("**/gameday/library?name=*", async (route) => { await route.fetch(); kept++; });  // and no answer
   // Nor to the first read after it: the panel is still off Wi-Fi.

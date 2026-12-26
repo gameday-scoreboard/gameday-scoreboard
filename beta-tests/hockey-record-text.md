@@ -1,0 +1,2 @@
+- try: On a 128-wide board, put on an NHL game between two teams with long records (like 12-10-2) and look at it between periods. The break reads End 1st or End 2nd, with a gap to the record on each side.
+- bench: A men's college final and a coming-up game with a record of eight characters show the whole record on one line, on 128x64 and 192x64.

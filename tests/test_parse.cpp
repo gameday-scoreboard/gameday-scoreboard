@@ -2467,6 +2467,29 @@ static void test_live_games() {
     Schedule day;
     CHECK_EQ(parse_team_game(doc, 6, std::string(), day), -1);
   }
+  // A day is read one game at a time, so one that stops partway has given up
+  // some of its games by then. The read fails and leaves everything it was
+  // handed as it was. The recording's live games are near its end.
+  for (size_t len : {json.size() / 2, json.size() - 3, json.size() - 1}) {
+    std::string cut = json.substr(0, len);
+    LiveList live(2);
+    FinalList fin(1);
+    PendingList pend(1);
+    int64_t kick = 5, watched = 6, title = 7;
+    const std::vector<uint32_t> watch{kBoise};
+    CHECK(!parse_live_games(cut, live, &kick, &fin, &pend, &watch, &watched, 0, &title));
+    CHECK_EQ(live.size(), (size_t) 2);
+    CHECK_EQ(fin.size(), (size_t) 1);
+    CHECK_EQ(pend.size(), (size_t) 1);
+    CHECK(kick == 5 && watched == 6 && title == 7);
+  }
+  // An answer that isn't an object is a failed read, not a day with no games.
+  for (const char *body : {"", "[]", "null", "503", "<html><body>Service Unavailable</body></html>"}) {
+    std::string answer = body;
+    int64_t kick = 5;
+    CHECK(!parse_live_games(answer, none, &kick));
+    CHECK_EQ(kick, (int64_t) 5);
+  }
   CHECK(scan_url(League::NFL, parse_iso8601_z("2026-09-14T01:00Z")).find("dates=20260913") != std::string::npos);
   CHECK(scan_url(League::NCAA, 0).find("groups=80") != std::string::npos);
   // College basketball needs its group too, or the scan sees the Top 25 only.
@@ -14223,6 +14246,43 @@ static void test_score_log() {
     CHECK_EQ(l[2], std::string("SO DAL wins shootout, DAL 2-1"));
   }
 
+  // Several goals in one read: each has the score it made
+  auto goals = [](int us, int them, int us2, int them2, int period, uint32_t team, const char *who,
+                  GameState state = GameState::IN) {
+    ScoreLog gl;
+    GameSnapshot h = log_read(us, them, period, "8:15");
+    h.sport = Sport::HOCKEY;
+    gl.update(h);
+    h.team_score = us2;
+    h.opp_score = them2;
+    h.display_clock = "7:40";
+    h.state = state;
+    h.play_value = team != 0 ? 1 : 0;
+    h.play_team = team;
+    h.play_athlete = who;
+    gl.update(h);
+    std::string all;
+    for (const auto &line : gl.lines("401"))
+      all += (all.empty() ? "" : " | ") + line;
+    return all;
+  };
+  CHECK_EQ(goals(0, 0, 1, 1, 2, 21, "M. Michkov"), std::string("P2 DAL goal, DAL 1-0 | P2 7:40 Michkov goal, PHI 1-1"));
+  CHECK_EQ(goals(0, 0, 1, 1, 2, 6, "J. Robertson"),
+           std::string("P2 PHI goal, PHI 1-0 | P2 7:40 Robertson goal, DAL 1-1"));
+  CHECK_EQ(goals(1, 2, 3, 2, 3, 6, "J. Robertson"),
+           std::string("P3 DAL goal, DAL 2-2 | P3 7:40 Robertson goal, DAL 3-2"));
+  // One each and nothing says which was first (college has no last play), or
+  // one each before the latest: only the last of them has a score.
+  CHECK_EQ(goals(0, 0, 1, 1, 2, 0, ""), std::string("P2 DAL goal | P2 PHI goal, PHI 1-1"));
+  CHECK_EQ(goals(0, 0, 2, 1, 2, 6, "J. Robertson"),
+           std::string("P2 DAL goal | P2 PHI goal, PHI 1-1 | P2 7:40 Robertson goal, DAL 2-1"));
+  // The tying goal and the shootout's in one read, and a tying goal alone
+  CHECK_EQ(goals(2, 3, 4, 3, 5, 0, "", GameState::POST), std::string("DAL goal, DAL 3-3 | SO DAL wins shootout, DAL 4-3"));
+  CHECK_EQ(goals(2, 2, 3, 4, 5, 0, "", GameState::POST), std::string("DAL goal | PHI goal, PHI 3-3 | SO PHI wins shootout, PHI 4-3"));
+  CHECK_EQ(goals(2, 3, 3, 3, 5, 0, ""), std::string("DAL goal, DAL 3-3"));
+  // A score that can't be is one line, not a line a goal
+  CHECK_EQ(goals(0, 0, 2000000000, 0, 2, 0, ""), std::string("P2 DAL scores, DAL 2000000000-0"));
+
   // Baseball: ESPN's play text, trimmed, with the half inning
   ScoreLog bl;
   GameSnapshot b = log_read(0, 0, 6, "0:00");
@@ -15448,6 +15508,29 @@ void test_tourney() {
   CHECK_EQ(recap_later_ticker(p, "Later today", "Today 3:00 PM"), std::string("Later today's college games | Today 3:00 PM | ESPN"));
 }
 
+// The hockey clock row's words and the records beside them, in columns worked
+// out by hand: "End of 2nd" is 34 to 93, a 7-letter record 0 to 35.
+static void test_hockey_records_fit() {
+  struct Case {
+    const char *clock, *team, *opp, *shown;
+    bool records;
+  };
+  static const Case kCases[] = {
+      {"End of 2nd", "12-10-2", "9-8-1", "End 2nd", true},     {"End of 2nd", "9-8-1", "12-10-2", "End 2nd", true},
+      {"End of 2nd", "10-9-2", "9-10-1", "End of 2nd", true},  {"End of OT", "12-10-2", "", "End of OT", true},
+      {"End of 1st", "100 pts", "70 pts", "End 1st", true},    {"End of 1st", "10-10-10", "7-4-2", "End 1st", true},
+      {"End of OT", "10-10-10", "7-4-2", "End OT", true},      {"End 2OT", "10-10-10", "7-4-2", "End 2OT", true},
+      {"12:30 3rd", "12-10-2", "16-11-3", "12:30 3rd", true},  {"12:30 3rd", "10-10-10", "7-4-2", "12:30 3rd", false},
+      {"End of 2nd", "", "", "End of 2nd", true},
+  };
+  for (const Case &c : kCases) {
+    std::string clock = c.clock;
+    CHECK(fit_hockey_records(clock, c.team, c.opp) == c.records);
+    CHECK_EQ(clock, std::string(c.shown));
+  }
+  CHECK(record_box(7) == 36 && record_box(8) == 40);
+}
+
 // Team records during games (records.h): the records under the logos show
 // before the start, after the final and at a break, and step aside while
 // the clock runs, unless the owner picked Always or Never. Each read is a
@@ -15611,6 +15694,7 @@ int main() {
   test_nhl_team();
   test_nhl_live();
   test_nhl_late_intermission();
+  test_hockey_records_fit();
   test_records_on_board();
   test_nhl_pre_post();
   test_nhl_row();
