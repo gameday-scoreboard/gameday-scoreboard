@@ -1,2 +1,2 @@
-- try: On a 256x64 or 128x128 screen, follow a fight card with the UFC board up. When there's a knockdown, a gold burst flares behind KNOCK DOWN and the screen shakes for about a second, then the word turns gold and the bout comes back.
+- try: With a UFC bout on a 256x64 or 128x128 screen, wait for a knockdown. A gold burst flares behind KNOCK DOWN, the screen shakes for about a second, then the bout comes back.
 - bench: A recorded knockdown on the MoonHub75 and Waveshare boards at 256x64 and 128x128. The shake is smooth, the burst then holds still, and the panel doesn't restart.
