@@ -10,7 +10,7 @@
 #include <cstring>
 #include <string>
 
-#include "celeb_caption_font.h"
+#include "pixel_font.h"
 
 namespace espn {
 
@@ -66,7 +66,7 @@ inline bool caption_on(const std::string &w, int scale, int x, int y) {
   if (ch < 32 || ch > 126)
     return false;
   const int gx = (x % cell) / scale, gy = y / scale;
-  return (kCaptionFont5x8[ch - 32][gy] & (0x80 >> gx)) != 0;
+  return (kSpleen5x8[ch - 32][gy] & (0x80 >> gx)) != 0;
 }
 }  // namespace detail
 

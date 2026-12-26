@@ -102,6 +102,10 @@ If the app loses its connection to the panel for a moment while the panel still 
 On Android, a panel that stops answering after **Home** has loaded, because it was unplugged or your phone left home, keeps its last scores up under **Reconnecting…** for about 45 seconds. Then **Home** says **Can't reach** and the panel's name, with what to check, **Last read** and the time the panel last answered, and **Retry**. The live picture of the panel's screen goes a few seconds after the panel stops answering, so an old picture is never called live. **Home** comes back by itself once the panel answers. If that panel is close by and was reset, **Home** says so, with **Set it up again** in place of **Retry**; if it lost its Wi-Fi, the button is **Set up Wi-Fi again**. On the demo panel, **Unplug the demo** in the menu under its name shows this, and **Plug the demo back in** brings it back.
 
 :::note[Coming in the next app update]
+On Android, **Display**, **Device** and the pages you open from them show **Reconnecting…** at the top too, until the panel answers again. If you change a setting while the panel is gone, the setting goes back to what the panel has.
+:::
+
+:::note[Coming in the next app update]
 On iPhone too, a panel that stops answering keeps its last scores up for about 45 seconds, then **Home** says **Can't reach** with **Last read** and **Retry**.
 
 On iPhone and Android, if the panel lost its Wi-Fi, see [A panel that lost its Wi-Fi](#a-panel-that-lost-its-wi-fi). If your phone's Bluetooth is on and doesn't hear the panel either, **Home** says the panel **isn't answering** and asks **Is it plugged in?** On iPhone, with Bluetooth off or not allowed for Game Day, it says **Can't reach** as before, since the app can't tell an unplugged panel from one that lost its Wi-Fi.
@@ -201,6 +205,12 @@ Each setting has one short line saying what it does. The longer rules are on the
 - **Display**: [The ticker](/using/ticker/), [Celebrations](/using/device-page/#celebrations), [What takes turns](/using/device-page/#what-takes-turns), [Countdowns](/using/countdowns/), and [Brightness and the clock](/using/brightness-and-clock/) for the night schedule.
 - **Device**: [Wi-Fi](/using/wifi/), [WiZmote remote](/using/remote/), [Firmware updates](/using/updates/) and [Back up and restore settings](/using/backup/).
 
+:::note[Coming in the next app update]
+On Android, a setting can read **New option**, with **Update the app to see it.** under it. The panel has updated to firmware with a choice this version of the app doesn't have a name for yet. The panel keeps that choice until you pick another one. Update the app to see its name. For **After the game**, the line under it says only what the setting is for.
+
+In the same way, a mode the app doesn't know lights neither **Favorite teams** nor **Live games**, and a league it doesn't know shows a short name, like "XFL". Changing your **Live games** leagues in the app keeps the ones it doesn't know.
+:::
+
 On iPhone, **Settings > Display** has ticker speed, the night schedule, the ticker, celebrations and **Between games**. **Settings > Customize** has the banner, the message card, your pictures, the date countdown, F1 and Flights. **Settings > Device** has the nickname, address and firmware first, then **Setup** (the timezone, and the walkthrough again), **Backup**, **Game events**, Wi-Fi networks, **Remote**, **Matrix** (the panel size) and **Diagnostics**, with the panel's memory, **Free PSRAM**. **Reboot**, **Reset Wi-Fi** and **Factory reset** are near the bottom, and **FCC information** is last.
 
 The [device page](/using/device-page/) has its own tabs, **Home**, **Teams**, **Display** and **Device**, with **Pictures** too on a panel with a picture library.
@@ -229,6 +239,10 @@ On Android, **Panel size** is one row showing the size, like **128x64**. Tap it 
 
 :::note[Coming in the next app update]
 On iPhone, **Matrix** becomes **Panel size**, with the same four sizes, **Layout** and **Serpentine**.
+:::
+
+:::note[Coming in the next app update]
+On iPhone, a panel on firmware newer than v2026.12.1 also has **192x64**, for three 64x64 panels side by side, in **Panel size** and in setup. It has no **Layout**.
 :::
 
 :::note[Coming in the next app update]

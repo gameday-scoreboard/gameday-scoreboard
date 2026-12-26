@@ -368,25 +368,24 @@ namespace detail {
 // leaders). Everything else, the plays and drives that make up most of the
 // document, is skipped as it streams.
 inline void fill_summary_filter(JsonObject f, Sport sport) {
-  f["header"]["id"] = true;
+  keep(keep_in(f, "header"), {"id"});
   if (sport == Sport::BASEBALL) {
-    JsonObject p = f["boxscore"]["players"].add<JsonObject>();
-    p["team"]["id"] = true;
-    JsonObject s = p["statistics"].add<JsonObject>();
-    s["type"] = true;
-    s["labels"] = true;
-    JsonObject a = s["athletes"].add<JsonObject>();
-    a["athlete"]["shortName"] = true;
-    a["stats"] = true;
+    JsonObject p = keep_each(keep_in(f, "boxscore"), "players");
+    keep(keep_in(p, "team"), {"id"});
+    JsonObject s = keep_each(p, "statistics");
+    keep(s, {"type", "labels"});
+    JsonObject a = keep_each(s, "athletes");
+    keep(a, {"stats"});
+    keep(keep_in(a, "athlete"), {"shortName"});
     return;
   }
-  JsonObject l = f["leaders"].add<JsonObject>();
-  l["team"]["id"] = true;
-  JsonObject cat = l["leaders"].add<JsonObject>();
-  cat["name"] = true;
-  JsonObject top = cat["leaders"].add<JsonObject>();
-  top["displayValue"] = true;
-  top["athlete"]["shortName"] = true;
+  JsonObject l = keep_each(f, "leaders");
+  keep(keep_in(l, "team"), {"id"});
+  JsonObject cat = keep_each(l, "leaders");
+  keep(cat, {"name"});
+  JsonObject top = keep_each(cat, "leaders");
+  keep(top, {"displayValue"});
+  keep(keep_in(top, "athlete"), {"shortName"});
 }
 
 // One side's top entry in a leaders category, null when it has none.

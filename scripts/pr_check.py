@@ -41,6 +41,10 @@ import showing_check  # noqa: E402
 # tracker.
 TICKET = re.compile(r"(^|[/_.-])card-[0-9]", re.I)
 
+# A coding tool's own branch names (claude/project-thread-1a2b3c) say which
+# tool made the change, not what it does.
+TOOL_NAME = re.compile(r"^claude/", re.I)
+
 # Work lands in dev, beta only takes dev, and main only takes beta.
 PROMOTED_FROM = {"beta": "dev", "main": "beta"}
 
@@ -151,6 +155,9 @@ def branch_name(pr):
     if TICKET.search(pr.head_name):
         raise Bad(f"The branch {pr.head_name} names a ticket. Push the change to a branch named after it, "
                   "like espn-gzip, and open the PR from there.")
+    if TOOL_NAME.search(pr.head_name):
+        raise Bad(f"The branch {pr.head_name} is named by the tool that made it. Push the change to a branch "
+                  "named after it, like espn-gzip, and open the PR from there.")
     return pr.head_name
 
 
@@ -396,6 +403,10 @@ def selftest():
         assert TICKET.search(b), b
     for b in ("dev", "espn-gzip", "scorecard-2x", "power-cut-boot", "Scorecard-2x"):
         assert not TICKET.search(b), b
+    for b in ("claude/project-thread-1a2b3c", "claude/espn-gzip", "Claude/x"):
+        assert TOOL_NAME.search(b), b
+    for b in ("dev", "beta", "espn-gzip", "claude-md-rules", "docs/claude/setup"):
+        assert not TOOL_NAME.search(b), b
     for f in ("firmware-HANDOFF.md", "HANDOFF.md", "SESSION-2026-10-14.md", "CLAUDE.local.md",
               "firmware/CLAUDE.local.md", "plans/x.md", "reviews/x.md", "specs/x.md", "notes/x.md",
               "docs/plans/x.md", "docs/superpowers/x.md", "handoff.md", "session-notes.md", "docs/Reviews/x.md"):
@@ -480,6 +491,7 @@ def selftest():
         ("allowlist deleted", {dc.ALLOW: None}, ok, {}, []),
         ("private note", {"plans/x.md": "x\n"}, "", {}, ["private-notes"]),
         ("ticket branch", doc, "", {"head_name": "card-12-x"}, ["branch-name"]),
+        ("tool-named branch", doc, "", {"head_name": "claude/project-thread-1a2b3c"}, ["branch-name"]),
         ("Showing option", {**fw, "firmware/pages/f1.yaml": page.replace("Clock", "F1")}, none, {}, ["showing"]),
         ("Showing option, OK'd", {**fw, "firmware/pages/f1.yaml": page.replace("Clock", "F1")}, none,
          {"labels": ["showing-ok"]}, []),
