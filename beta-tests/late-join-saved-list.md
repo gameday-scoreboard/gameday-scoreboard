@@ -1,0 +1,1 @@
+- bench: With two networks saved, set the panel up over USB from the installer page, once with a wrong password. It is back on a saved network by itself and Wi-Fi networks still lists both.
