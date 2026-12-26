@@ -5603,7 +5603,7 @@ test("a game whose score stopped keeps it up, with the reason in the corner", as
   }
 });
 
-test("weather page: no forecast says whose problem it is, under the board and in the settings", async ({ page, request }) => {
+test("weather page: no forecast says whose problem it is, above the picture and in the settings", async ({ page, request }) => {
   const wx = { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 0, wait_s: 290 };
   for (const t of [NO_WX, NO_NET]) {
     await reset(request, { town: "75019", wxon: true, wx: { ...wx, trouble: t } });
@@ -5614,23 +5614,23 @@ test("weather page: no forecast says whose problem it is, under the board and in
     await expect(page.locator("#troubleName")).toHaveText(t.head);
     await expect(page.locator("#troubleText")).toHaveText(t.text);
     await expect(page.locator("#pageStatus")).toBeHidden();  // said once
-    await tab(page, "display");
-    await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
+    await open(page, "display/weather");
+    await expect(page.locator("#wxRead")).toBeVisible();
     await expect(page.locator("#wxRead")).toHaveText(t.head + ". " + t.text);
   }
   // An old forecast is still shown there, and why no newer one came
   await reset(request, { town: "75019", wxon: true, wx: { ...wx, read_s: 4 * 3600, temp: 60, hi: 70, lo: 50, unit: "F", trouble: NO_NET } });
   await page.goto("/");
   await page.reload();
-  await tab(page, "display");
-  await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
+  await open(page, "display/weather");
+  await expect(page.locator("#wxRead")).toBeVisible();
   await expect(page.locator("#wxRead")).toContainText("high 70, low 50. " + NO_NET.head + ". " + NO_NET.text);
   // Not read once since the panel started, for want of the internet
   await reset(request, { town: "75019", wxon: true, wx: { ...wx, read: -1, wait_s: 0, trouble: NO_NET } });
   await page.goto("/");
   await page.reload();
-  await tab(page, "display");
-  await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
+  await open(page, "display/weather");
+  await expect(page.locator("#wxRead")).toBeVisible();
   await expect(page.locator("#wxRead")).toHaveText(NO_NET.head + ". " + NO_NET.text);
   // A Wi-Fi with a sign-in page isn't the weather service's trouble
   await reset(request, { town: "75019", wxon: true, captive: true, wx });
@@ -6809,6 +6809,9 @@ test("night schedule: off by default, its times, screen and brightness post, hid
   await expectSet(request, { night: "1", nightscreen: "0" });
   await expect(page.locator("#nightLevelRow")).toBeHidden();
   await expect(page.locator("#nightHint")).toHaveText("The screen stays dark, even during a live game.");
+  await pick("Dim").click();
+  await expect(page.locator("#nightHint")).toHaveText("A live game, or a race, round or bout you follow, brings it back to full brightness.");
+  await expect(page.locator("#nightHint")).toBeVisible();
 
   await reset(request, { night: null, night_now: null });
   await page.goto("/");
@@ -6920,12 +6923,15 @@ test("night mode says it is on, until when, and when a live game holds it off", 
   await page.reload();
   await expect(page.locator("#nightName")).toHaveText("Night mode until 6:30 AM");
   await expect(page.locator("#nightText")).toContainText("dimmed for the night");
+  await expect(page.locator("#nightText")).toContainText("or a race, round or bout you follow, brings it back");
+  await expect(page.locator("#nightText")).toBeVisible();
 
   await reset(request, { night: true, night_now: "game" });
   await page.reload();
   await expect(page.locator("#nightName")).toHaveText("Night mode paused");
   await expect(page.locator("#nightText")).toContainText("until 7:00 AM");
   await expect(page.locator("#nightText")).toContainText("Your live game, race, round or bout");
+  await expect(page.locator("#nightText")).toBeVisible();
 
   await reset(request, { night: true, night_now: "" });
   await page.reload();
@@ -9555,6 +9561,7 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   await slide(page.locator("#wizNightLevel"), 40);
   await expectSet(request, { nightlevel: "40" });
   await expect(page.locator("#wizNightLate")).toHaveText("A game, race, round or bout of yours that runs late stays at full brightness until it ends.");
+  await expect(page.locator("#wizNightLate")).toBeVisible();
   await page.getByRole("radio", { name: "Go dark" }).click();
   await expectSet(request, { nightscreen: "0" });
   await expect(page.locator("#wizNightLevelRow")).toBeHidden();
