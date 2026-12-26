@@ -43,7 +43,7 @@ The back of the setup sheet is a paper template the true size of the scoreboard.
 
 **Print the wall template.** If you don't have the setup sheet, download the template and print it at home:
 
-- [Setup guide with the wall template, Letter paper (PDF)](https://app.gameday-scoreboard.com/setup/guide.pdf): the whole setup sheet on two 8.5 x 11 in pages. Page 2 is the template, with both pin marks.
+- [Setup guide with the wall template, Letter paper (PDF)](/setup-guide.pdf): the whole setup sheet on two 8.5 x 11 in pages. Page 2 is the template, with both pin marks.
 - [Wall template, Letter paper (PDF)](/wall-template/game-day-wall-template-letter.pdf): one 8.5 x 11 in page with both pin marks. The scoreboard is wider than the paper, so it reaches about an inch past each side. It also prints on A4.
 - [Wall template, legal paper (PDF)](/wall-template/game-day-wall-template-legal.pdf): one 8.5 x 14 in page with the scoreboard's whole outline.
 
