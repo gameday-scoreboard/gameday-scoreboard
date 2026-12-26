@@ -1077,6 +1077,11 @@ void GamedayComponent::save_old_lists_() {
 }
 
 void GamedayComponent::write_prefs_() {
+  if (!this->hook_saved_) {
+    this->save_hook_();
+    if (this->hook_saved_)
+      this->rebuild_state_(&this->last_fields_);
+  }
   // sync() writes in the order each setting was first saved, and saving one
   // again keeps its place. Read in ESPHome 2026.12.2; look again when the
   // version changes.
@@ -11242,16 +11247,26 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     gp["scene"] = this->golf_page_.on && sc != ::espn::GolfScene::COUNT ? ::espn::golf_scene_key(sc) : "";
   }
   // The game events (ha_events.h): the webhook's address, "" for none, the
-  // reminder's lead in minutes, and with an address, how the posts went:
-  // the last one's HTTP status (0 for no answer), the posts that got a 2xx
-  // and the events dropped because the queue was full.
+  // reminder's lead in minutes, whether flash took the two, and with an
+  // address, how the posts went: the last one's HTTP status (0 for no
+  // answer), the posts that got a 2xx, the events never posted, and whether
+  // the last one had a task to post it (hook.h HookPosts).
   doc["hook"] = this->hook_url_;
   doc["pregame"] = this->pregame_min_;
-  if (!this->hook_url_.empty() && this->hook_status_ >= 0) {
+  doc["hooksaved"] = this->hook_saved_;
+  if (!this->hook_url_.empty() && this->hook_posts_.status >= 0) {
     JsonObject hr = doc["hookpost"].to<JsonObject>();
-    hr["status"] = this->hook_status_;
-    hr["sent"] = this->hook_sent_;
-    hr["dropped"] = this->hook_dropped_;
+    hr["status"] = this->hook_posts_.status;
+    hr["sent"] = this->hook_posts_.sent;
+    hr["dropped"] = this->hook_posts_.dropped;
+    hr["started"] = this->hook_posts_.started;
+  }
+  // The test events since boot, and whether Home Assistant was connected for
+  // the last one. Left out until there is one.
+  if (this->event_tests_ != 0) {
+    JsonObject et = doc["eventtest"].to<JsonObject>();
+    et["n"] = this->event_tests_;
+    et["ha"] = this->event_test_ha_;
   }
   doc["misses"] = this->misses_;
   // The Wi-Fi wants a sign-in (captive.h); the page and the app say how to

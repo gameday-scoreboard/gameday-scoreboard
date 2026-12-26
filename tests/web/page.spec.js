@@ -6608,6 +6608,64 @@ test("the game events card saves the heads-up and the webhook, refuses https, an
 
   await page.locator("#evTest").click();
   await expect.poll(() => actions(request)).toContainEqual({ do: "event_test" });
+  await expect(page.locator("#toast")).toHaveText("Test event sent to Home Assistant, and on its way to your address");
+});
+
+test("a test event says it wasn't sent to Home Assistant when none is connected", async ({ page, request }) => {
+  await reset(request, {}, ["noha"]);
+  await page.goto("/");
+  await tab(page, "device");
+  await open(page, "device/events");
+  await toastLog(page);
+  const said = () => page.evaluate(() => window.toastLog);
+  await page.locator("#evTest").click();
+  await expect.poll(said).toEqual(["Not sent: Home Assistant isn't connected"]);
+  // With a web address too, and after a test already on the panel's count.
+  await page.locator("#evHook").fill("http://192.168.1.20:1880/gameday");
+  await page.locator("#evSave").click();
+  await expect.poll(said).toContain("Events go to that address too");
+  await page.locator("#evTest").click();
+  await expect.poll(said).toContain("Home Assistant isn't connected, so only your address gets the test event");
+  // Connected again
+  await reset(request);
+  await page.reload();
+  await open(page, "device/events");
+  await toastLog(page);
+  await page.locator("#evTest").click();
+  await expect.poll(said).toEqual(["Test event sent to Home Assistant"]);
+});
+
+test("a webhook or heads-up the panel couldn't write to flash isn't called saved, and Save tries again", async ({ page, request }) => {
+  const LOST = "The panel couldn't save this. It works until the panel restarts, then the old setting is back. Press Save to try again.";
+  await reset(request, {}, ["nosave_hook"]);
+  await page.goto("/");
+  await tab(page, "device");
+  await open(page, "device/events");
+  await toastLog(page);
+  const said = () => page.evaluate(() => window.toastLog);
+  await page.locator("#evHook").fill("http://192.168.1.20:1880/gameday");
+  await page.locator("#evSave").click();
+  await expect.poll(said).toEqual(["The panel couldn't save this"]);
+  await expect(page.locator("#evHookRead")).toHaveText(LOST);
+
+  // The flash takes it on the second try, with the same address.
+  await reset(request, { hook: "http://192.168.1.20:1880/gameday", hooksaved: false });
+  await page.reload();
+  await open(page, "device/events");
+  await expect(page.locator("#evHookRead")).toHaveText(LOST);
+  await toastLog(page);
+  await page.locator("#evSave").click();
+  await expect.poll(said).toEqual(["Events go to that address too"]);
+  await expect(page.locator("#evHookRead")).toHaveText("Nothing posted yet. The next event goes there.");
+
+  // The heads-up is in the same record, with or without an address.
+  await reset(request, {}, ["nosave_hook"]);
+  await page.reload();
+  await open(page, "device/events");
+  await toastLog(page);
+  await page.locator("#evPregame").selectOption("30");
+  await expect.poll(said).toEqual(["The panel couldn't save this"]);
+  await expect(page.locator("#evHookRead")).toHaveText(LOST);
 });
 
 test("the game events card says how the last post went, and hides on firmware without it", async ({ page, request }) => {
@@ -6619,6 +6677,10 @@ test("the game events card says how the last post went, and hides on firmware wi
   await reset(request, { hook: "http://192.168.1.20/a", hookpost: { status: 0, sent: 0, dropped: 0 } });
   await page.reload();
   await expect(page.locator("#evHookRead")).toHaveText("The last post got no answer. Check the address and that the listener is running.");
+  // No memory for the task that posts: status 0 too, but nothing was sent.
+  await reset(request, { hook: "http://192.168.1.20/a", hookpost: { status: 0, sent: 0, dropped: 1, started: false } });
+  await page.reload();
+  await expect(page.locator("#evHookRead")).toHaveText("The panel was too low on memory to post the last event, so it's lost. The next event tries again.");
   await reset(request, { pregame: null, hook: null });
   await page.reload();
   await open(page, "device/name");

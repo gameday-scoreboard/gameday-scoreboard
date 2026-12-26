@@ -3123,10 +3123,17 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void load_hook_();
   // Either; a null url or a negative pregame leaves that one as it is.
   void set_hook_(const std::string *url, int pregame);
+  // Writes both to flash now. False in hook_saved_ when the write failed:
+  // the page says so, and write_prefs_ tries again with the next setting.
+  void save_hook_();
+  bool hook_saved_{true};
   std::string ha_league_() const;  // the league key of the game Home Assistant follows
   void ha_track_();                // reads ha_game_() for new events and sends them
-  void send_game_event_(const ::espn::HaEvent &e);
+  // True when a connected Home Assistant was sent the event.
+  bool send_game_event_(const ::espn::HaEvent &e);
   void send_test_event_();  // the "event_test" action
+  uint32_t event_tests_{0};     // test events since boot, so the page knows its own was sent
+  bool event_test_ha_{false};  // the last one went to Home Assistant
   uint32_t ha_tick_ms_{0};
   // The webhook's posts, one at a time on a task of their own, so a slow or
   // missing listener never holds up the board or ESPN's reads. One try each,
@@ -3142,8 +3149,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   std::atomic<bool> hook_task_done_{false};
   std::atomic<int> hook_task_status_{0};
   std::atomic<uint32_t> hook_task_stack_{0};  // bytes of the task's stack it never used
-  int hook_status_{-1};  // the last post's HTTP status, 0 no answer, -1 none yet
-  uint32_t hook_sent_{0}, hook_dropped_{0};
+  ::espn::HookPosts hook_posts_;  // main loop only
   void queue_hook_(PsString body);
   void hook_tick_();  // main loop: starts the next post, collects the last
   static void hook_task_fn_(void *arg);

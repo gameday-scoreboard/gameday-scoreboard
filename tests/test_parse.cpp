@@ -1723,26 +1723,35 @@ static void test_ha_fields() {
     const std::string wrong = "http://192.0.2.1/x", right = "http://192.168.1.20:1880/gameday";
     // A test post to the wrong address times out after the right one was
     // saved: still "Nothing posted yet".
-    int status = -1;
-    uint32_t sent = 0;
-    hook_take_result(wrong, right, 0, status, sent);
-    CHECK_EQ(status, -1);
+    HookPosts p;
+    p.result(wrong, right, 0);
+    CHECK_EQ(p.status, -1);
     // Nor does a good answer from the old address pass for the new one's.
-    hook_take_result(wrong, right, 200, status, sent);
-    CHECK_EQ(status, -1);
-    CHECK_EQ(sent, 0u);
+    p.result(wrong, right, 200);
+    CHECK_EQ(p.status, -1);
+    CHECK_EQ(p.sent, 0u);
     // Turned off with a post on its way.
-    hook_take_result(wrong, "", 200, status, sent);
-    CHECK_EQ(status, -1);
+    p.result(wrong, "", 200);
+    CHECK_EQ(p.status, -1);
+    // No memory for the task that posts: the event is lost and the page
+    // hears of it, where it said "Nothing posted yet".
+    p.not_started();
+    CHECK_EQ(p.status, 0);
+    CHECK(!p.started);
+    CHECK_EQ(p.dropped, 1u);
+    CHECK_EQ(p.sent, 0u);
     // The address's own posts: delivered, an error, no answer.
-    hook_take_result(right, right, 204, status, sent);
-    CHECK_EQ(status, 204);
-    CHECK_EQ(sent, 1u);
-    hook_take_result(right, right, 500, status, sent);
-    CHECK_EQ(status, 500);
-    hook_take_result(right, right, 0, status, sent);
-    CHECK_EQ(status, 0);
-    CHECK_EQ(sent, 1u);
+    p.result(right, right, 204);
+    CHECK_EQ(p.status, 204);
+    CHECK(p.started);
+    CHECK_EQ(p.sent, 1u);
+    p.result(right, right, 500);
+    CHECK_EQ(p.status, 500);
+    p.result(right, right, 0);
+    CHECK_EQ(p.status, 0);
+    CHECK(p.started);
+    CHECK_EQ(p.sent, 1u);
+    CHECK_EQ(p.dropped, 1u);
   }
   CHECK(hook_url_ok(""));
   CHECK(hook_url_ok("http://192.168.1.20:1880/gameday"));

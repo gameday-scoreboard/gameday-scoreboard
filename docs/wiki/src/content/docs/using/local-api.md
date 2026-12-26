@@ -261,7 +261,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `bootaddr` | `1` or `0` | **Show how to connect when the panel starts**. |
 | `autoupd` | `1` or `0` | **Install updates automatically**. |
 | `beta` | `1` or `0` | **Follow beta**. Beta versions are test builds for test panels; leave it off. |
-| `hook` | An `http` address, or empty | The web address the game events are posted to. See [Game events](/using/game-events/). |
+| `hook` | An `http` address, or empty | The web address the game events are posted to. `hooksaved` in `/gameday/state` is `false` when the panel couldn't save it, or `pregame`, and a restart brings the old one back. See [Game events](/using/game-events/). |
 | `pregame` | Minutes, `0` to `120` | The heads-up event before the start. `0` sends none. |
 | `remote1`, `remote2`, `remote3`, `remote4` | `fav`, `all`, `none`, `live`, `scoreboard`, `clock`, `smartboard`, `keep`, `team:nfl:6`, `list:<name>`, `sport:<sport>` and more | What each WiZmote button does. Easiest to set on the device page; `remote` in `/gameday/state` shows each button's value. |
 | `fxlists` | Like `Party=Matrix\|Party\|128\|128\|15,@shuffle` | Your effect playlists: a name, then each effect as effect, palette, speed, intensity and seconds split by `\|`, and `@shuffle` to shuffle. Playlists are split by `;`. |
@@ -289,7 +289,7 @@ These still work so older apps keep working, but each has a newer way:
 | `refresh` | Reads ESPN now, like **Refresh Now** in Home Assistant. |
 | `night_skip` | Turns the night schedule off for tonight, like **Turn on for tonight**. |
 | `night_resume` | Turns the night schedule back on tonight. |
-| `event_test` | Sends a test game event to Home Assistant and the webhook. See [Game events](/using/game-events/). |
+| `event_test` | Sends a test game event to Home Assistant and the webhook. `eventtest` in `/gameday/state` then counts one more in `n`, and its `ha` is `false` when no Home Assistant was connected to get it. See [Game events](/using/game-events/). |
 | `regulatory` | Shows the FCC information on the screen for about 80 seconds: five pages, 8 seconds each, twice over. |
 | `qc` | Runs the factory test screen. See [No factory check](/diy/whats-different/#no-factory-check). |
 

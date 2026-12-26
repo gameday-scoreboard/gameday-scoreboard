@@ -48,25 +48,31 @@ void GamedayComponent::set_hook_(const std::string *url, int pregame) {
   if (url != nullptr && *url != this->hook_url_) {
     this->hook_url_ = *url;
     this->hook_queue_.clear();  // nothing meant for the old address goes to the new one
-    this->hook_status_ = -1;
+    this->hook_posts_ = {};
     changed = true;
   }
   if (pregame >= 0 && pregame != this->pregame_min_) {
     this->pregame_min_ = (uint8_t) pregame;
     changed = true;
   }
-  if (!changed)
-    return;
-  PrefsHook p{};
-  strncpy(p.url, this->hook_url_.c_str(), sizeof(p.url) - 1);
-  p.pregame = this->pregame_min_;
-  this->hook_pref_.save(&p);
-  this->sync_prefs_();
+  if (!changed && this->hook_saved_)
+    return;  // the same values again are another try at a save that failed
+  this->save_hook_();
   // "set", never the address: a Home Assistant webhook's address is all it
   // takes to post to it, and the log is streamed to the network.
   ESP_LOGI(TAG, "Game events: webhook %s, reminder %u min before the start",
            this->hook_url_.empty() ? "off" : "set", (unsigned) this->pregame_min_);
   this->rebuild_state_(&this->last_fields_);
+}
+
+void GamedayComponent::save_hook_() {
+  PrefsHook p{};
+  strncpy(p.url, this->hook_url_.c_str(), sizeof(p.url) - 1);
+  p.pregame = this->pregame_min_;
+  // This record alone: the sync of them all doesn't say which write failed.
+  this->hook_saved_ = this->hook_pref_.save(&p) && this->hook_pref_.sync();
+  if (!this->hook_saved_)
+    ESP_LOGW(TAG, "Game events: couldn't save the webhook and the reminder, a restart brings the old ones back");
 }
 
 std::string GamedayComponent::ha_league_() const {
@@ -120,7 +126,8 @@ void GamedayComponent::ha_track_() {
     this->send_game_event_(e);
 }
 
-void GamedayComponent::send_game_event_(const ::espn::HaEvent &e) {
+bool GamedayComponent::send_game_event_(const ::espn::HaEvent &e) {
+  bool ha = false;
   const char *kind = ::espn::ha_kind_name(e.kind);
   const char *what = e.kind == ::espn::HaKind::LEAD     ? e.change.c_str()
                      : e.kind == ::espn::HaKind::PERIOD ? e.period_name.c_str()
@@ -151,11 +158,13 @@ void GamedayComponent::send_game_event_(const ::espn::HaEvent &e) {
       m.key = Field(StringRef(kv.first));
       m.value = Field(StringRef(kv.second.data(), kv.second.size()));
     }
-    api->send_homeassistant_action(req);
+    // False with only a log viewer connected: it doesn't take events.
+    ha = api->send_homeassistant_action(req);
   }
 #endif
   if (!this->hook_url_.empty())
     this->queue_hook_(::espn::ha_webhook_json(e, panel));
+  return ha;
 }
 
 // The device page's "Send a test event": a made-up score for the game Home
@@ -213,14 +222,16 @@ void GamedayComponent::send_test_event_() {
   }
   e.team_score += e.points;
   e.my_team = true;
-  this->send_game_event_(e);
+  this->event_test_ha_ = this->send_game_event_(e);
+  this->event_tests_++;
+  this->rebuild_state_(&this->last_fields_);  // the page shows whether Home Assistant got it
 }
 
 void GamedayComponent::queue_hook_(PsString body) {
   this->hook_queue_.reserve(kHookQueueMax);  // once: the queue never grows past it
   if (this->hook_queue_.size() >= kHookQueueMax) {
     this->hook_queue_.erase(this->hook_queue_.begin());
-    this->hook_dropped_++;
+    this->hook_posts_.dropped++;
   }
   this->hook_queue_.push_back(std::move(body));
 }
@@ -231,7 +242,7 @@ void GamedayComponent::hook_tick_() {
       return;
     this->hook_running_ = false;
     const int status = this->hook_task_status_;
-    ::espn::hook_take_result(this->hook_task_url_, this->hook_url_, status, this->hook_status_, this->hook_sent_);
+    this->hook_posts_.result(this->hook_task_url_, this->hook_url_, status);
     unsigned stack_left = (unsigned) this->hook_task_stack_.load();
     if (status >= 200 && status < 300) {
       ESP_LOGD(TAG, "Webhook: HTTP %d (%u bytes of the post's stack unused)", status, stack_left);
@@ -268,7 +279,8 @@ void GamedayComponent::hook_tick_() {
              (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
     PsString().swap(this->hook_task_body_);
     this->hook_running_ = false;
-    this->hook_dropped_++;
+    this->hook_posts_.not_started();
+    this->rebuild_state_(&this->last_fields_);  // the page says the event was lost
   }
 }
 

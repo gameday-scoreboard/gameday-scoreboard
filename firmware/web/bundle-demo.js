@@ -6142,6 +6142,20 @@ make();
 const libRead = libLoad(2);
 
 const evSeen = { pregame: null };
+const EV_LOST = "The panel couldn't save this. It works until the panel restarts, then the old setting is back. Press Save to try again.";
+const evAfter = async (done) => {
+for (let i = 0; i < 5; i++) {
+await pause(APPLY_MS);
+const doc = await panelNow();
+if (!doc) return null;
+if (done(doc)) return doc;
+}
+return null;
+};
+const evSaved = async (params, words) => {
+const doc = await evAfter((d) => Object.keys(params).every((k) => String(d[k]) === params[k]));
+toast(doc && doc.hooksaved === false ? "The panel couldn't save this" : words);
+};
 const renderEvents = () => {
 $("#evCard").hidden = S.pregame === undefined;
 if (S.pregame === undefined) return;
@@ -6155,9 +6169,12 @@ sel.value = pre;
 }
 const post = S.hookpost;
 const line = $("#evHookRead");
-line.hidden = !S.hook;
-if (!S.hook) return;
-if (!post || post.status === undefined) line.textContent = "Nothing posted yet. The next event goes there.";
+const lost = S.hooksaved === false;
+line.hidden = !S.hook && !lost;
+if (lost) line.textContent = EV_LOST;
+else if (!S.hook) return;
+else if (post && post.started === false) line.textContent = "The panel was too low on memory to post the last event, so it's lost. The next event tries again.";
+else if (!post || post.status === undefined) line.textContent = "Nothing posted yet. The next event goes there.";
 else if (post.status === 0) line.textContent = "The last post got no answer. Check the address and that the listener is running.";
 else if (post.status < 200 || post.status >= 300) line.textContent = "The last post got an error (HTTP " + post.status + ").";
 else line.textContent = "Posting fine: " + post.sent + (post.sent === 1 ? " event" : " events") + " delivered" + (post.dropped ? ", " + post.dropped + " dropped while the listener was slow." : ".");
@@ -6166,18 +6183,27 @@ $("#evPregame").onchange = () => {
 const v = $("#evPregame").value;
 evSeen.pregame = null;
 const words = v === "0" ? "No heads-up before the start" : "Heads-up " + $("#evPregame").selectedOptions[0].textContent + " before the start";
-setGD({ pregame: v }).then((ok) => { if (ok) toast(words); });
+setGD({ pregame: v }).then((ok) => { if (ok) evSaved({ pregame: v }, words); });
 };
 $("#evSave").onclick = () => {
 const url = $("#evHook").value.trim();
 if (url && !/^http:\/\/[^\s/?#]+\S*$/.test(url)) return toast(/^https:/.test(url) ? "Use plain http://, the panel posts on your home network" : "The address starts with http://");
 if (!asciiUrl(url)) return toast(ASCII_URL);
 $("#evHook").value = url;
-saveBoxes([$("#evHook")], { hook: url }).then((ok) => { if (ok) toast(url ? "Events go to that address too" : "Webhook off"); });
+saveBoxes([$("#evHook")], { hook: url }).then((ok) => { if (ok) evSaved({ hook: url }, url ? "Events go to that address too" : "Webhook off"); });
 };
 $("#evTest").onclick = () => {
-const hook = S.hook;
-doAction("event_test").then((ok) => { if (ok) toast(hook ? "Test event sent to Home Assistant and your address" : "Test event sent to Home Assistant"); });
+const n = (t) => (t ? t.n : 0);
+const before = n(S.eventtest);
+doAction("event_test").then(async (ok) => {
+if (!ok) return;
+const doc = await evAfter((d) => n(d.eventtest) !== before);
+if (!doc) return toast("The panel hasn't said whether Home Assistant got it");
+scheduleState(0);  // the line under the address
+const ha = doc.eventtest.ha;
+if (doc.hook) toast(ha ? "Test event sent to Home Assistant, and on its way to your address" : "Home Assistant isn't connected, so only your address gets the test event");
+else toast(ha ? "Test event sent to Home Assistant" : "Not sent: Home Assistant isn't connected");
+});
 };
 
 let pingTitle = "";  // the device's own name, from the event stream
