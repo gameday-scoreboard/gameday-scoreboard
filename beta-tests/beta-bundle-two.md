@@ -1,0 +1,5 @@
+- try: Have your team's late game end after the panel has gone dark for the night. In the morning, Yesterday's scores has that game in its turn.
+- try: Restore a backup during a playlist's Plays on hours. What you restored keeps playing, and the panel doesn't go back to the playlist a minute later.
+- try: In British Columbia, Alberta or Manitoba, open the device page. The panel's clock is right, and Time zone names your province.
+- try: On a computer, open a setting from Find a setting, then click its own tab. The page beside the list has no Home link that does nothing.
+- bench [update]: A night skipped with Turn on for tonight, and a screen switched off by hand, are the same after an update from the current beta.
