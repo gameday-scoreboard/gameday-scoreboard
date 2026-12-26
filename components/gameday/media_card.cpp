@@ -417,12 +417,8 @@ void GamedayComponent::library_tick_() {
       for (const auto &e : this->fav_) {
         if (this->fav_off_(e) || !e.game.valid || e.game.kickoff_epoch <= 0)
           continue;
-        ::espn::LibGame g;
-        g.pre = e.game.state == GameState::PRE;
-        g.kickoff = e.game.kickoff_epoch;
-        const ESPTime k = ESPTime::from_epoch_local((time_t) g.kickoff);
-        g.month = k.month;
-        g.day = k.day_of_month;
+        const ::espn::LibGame g =
+            ::espn::lib_game(e.game, [](int64_t at) { return ESPTime::from_epoch_local((time_t) at); });
         if (::espn::lib_game_morning(ln, t.hour, (int64_t) t.timestamp, g)) {
           ln.morning = true;
           break;

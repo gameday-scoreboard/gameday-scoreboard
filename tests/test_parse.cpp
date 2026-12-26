@@ -30,6 +30,7 @@
 #include "line_score.h"
 #include "live_scan.h"
 #include "logo_lru.h"
+#include "media_lib.h"
 #include "message.h"
 #include "news.h"
 #include "season.h"
@@ -12114,6 +12115,70 @@ static void test_panel_text() {
   }
 }
 
+// Game day morning (media_lib.h) by the recorded games of Saturday Oct 24,
+// 2026: Michigan's at noon Eastern, and Iowa's with no start time yet, which
+// ESPN lists at midnight Eastern. Every hour from Thursday to Monday, in the
+// panel's own zone: the picture's hours are Saturday's, 6 AM to noon, or to
+// the kickoff when that is sooner.
+static void test_game_day_morning() {
+  const char *was = getenv("TZ");
+  const std::string saved = was != nullptr ? was : "";
+  const std::string sb = slurp("fixtures/scoreboard_ncaa_tbd.json");
+  GameSnapshot iowa, mich;
+  CHECK(parse_scoreboard_str(sb, "401858497", 2294, iowa));
+  CHECK(iowa.time_tbd);
+  CHECK(parse_scoreboard_str(sb, "401858496", 130, mich));
+  CHECK(!mich.time_tbd);
+  struct Date {
+    int month, day_of_month, hour;
+  };
+  auto local = [](int64_t epoch) {
+    const time_t t = (time_t) epoch;
+    struct tm out{};
+    localtime_r(&t, &out);
+    return Date{out.tm_mon + 1, out.tm_mday, out.tm_hour};
+  };
+  auto hours = [&](const GameSnapshot &game) {
+    std::string out;
+    const int64_t end = parse_iso8601_z("2026-10-26T12:00Z");
+    for (int64_t t = parse_iso8601_z("2026-10-22T12:00Z"); t < end; t += 3600) {
+      const Date d = local(t);
+      LibNow now;
+      now.clock_ok = true;
+      now.month = (uint8_t) d.month;
+      now.day = (uint8_t) d.day_of_month;
+      if (lib_game_morning(now, d.hour, t, lib_game(game, local)))
+        out += std::to_string(d.day_of_month) + "@" + std::to_string(d.hour) + " ";
+    }
+    return out;
+  };
+  const std::string whole = "24@6 24@7 24@8 24@9 24@10 24@11 ";
+  const struct {
+    const char *tz, *noon_eastern;
+  } zones[] = {
+      {"EST5EDT,M3.2.0,M11.1.0", "24@6 24@7 24@8 24@9 24@10 24@11 "},  // noon
+      {"CST6CDT,M3.2.0,M11.1.0", "24@6 24@7 24@8 24@9 24@10 "},        // 11 AM
+      {"PST8PDT,M3.2.0,M11.1.0", "24@6 24@7 24@8 "},                   // 9 AM
+  };
+  for (const auto &z : zones) {
+    setenv("TZ", z.tz, 1);
+    tzset();
+    CHECK_EQ(hours(mich), std::string(z.noon_eastern));
+    CHECK_EQ(hours(iowa), whole);
+    // Under way or over, it is no morning any more, start time or not.
+    GameSnapshot on = iowa;
+    on.state = GameState::IN;
+    CHECK_EQ(hours(on), std::string());
+    on.state = GameState::POST;
+    CHECK_EQ(hours(on), std::string());
+  }
+  if (saved.empty())
+    unsetenv("TZ");
+  else
+    setenv("TZ", saved.c_str(), 1);
+  tzset();
+}
+
 // A game with no kickoff time yet (fixtures recorded 2026-10-14): ESPN lists
 // it at midnight Eastern with timeValid false. Every parse carries the flag,
 // so the panel says "TBD" and never schedules off the placeholder.
@@ -15604,6 +15669,7 @@ int main() {
   test_soccer_cups();
   test_lookahead();
   test_tbd_kickoff();
+  test_game_day_morning();
   test_kickoff_midnight();
   test_nhl_urls();
   test_nhl_team();
