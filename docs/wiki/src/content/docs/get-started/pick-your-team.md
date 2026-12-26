@@ -69,7 +69,7 @@ The first tab in the team chooser, **On now**, lists today's games across the le
 
 On the device page, **On now** starts with the leagues you follow, your favorites' and the ones on in **Live games**, and says which. **Show every league** adds the rest of today's games.
 
-Your browser reads this list from ESPN, so the tab needs your phone or computer to be online, not only the panel.
+Your browser reads this list from ESPN, so the tab needs your phone or computer to be online, not only the panel. On the device page, **This device couldn't reach ESPN** means that phone or computer got no answer, and **Couldn't load** names the leagues missing from the list. Open the tab again in a moment and it tries again.
 
 On the device page, search on **On now** finds a team that isn't playing today. Today's games that match come first, then the other teams that match under a **Teams** heading, with their league, and a tap adds one.
 

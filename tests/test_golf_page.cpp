@@ -1641,6 +1641,116 @@ static void test_course() {
   save(p, "course_real_128");
 }
 
+// ---- Your golfer when the first one followed is out --------------------------
+
+// The RSM Classic's recorded round 4, wound back to Dumont de Chassart's
+// 12th hole. ESPN's document has Hoey on 2 rounds of 4, so he missed the cut.
+static void test_cut_gives_way() {
+  constexpr uint32_t HOEY = 11385, CHASSART = 5076011, HAOTONG_LI = 9221;
+  JsonDocument d;
+  CHECK(!deserializeJson(d, slurp("fixtures/scoreboard_pga_20261123_r4_done.json"),
+                         DeserializationOption::NestingLimit(20)));
+  for (JsonObject g : d["events"][0]["competitions"][0]["competitors"].as<JsonArray>()) {
+    if (strcmp(g["id"] | "", "5076011") != 0)
+      continue;
+    JsonArray holes = g["linescores"][3]["linescores"];
+    CHECK_EQ(holes.size(), 18u);
+    while (holes.size() > 12)
+      holes.remove(holes.size() - 1);
+  }
+  std::string doc;
+  serializeJson(d, doc);
+  const uint32_t follow[] = {HOEY, CHASSART};
+  GolfBoard b;
+  CHECK(parse_golf(doc, League::PGA, follow, 2, b));
+  b.read_epoch = 1;
+  GolfRow *hoey = nullptr, *chas = nullptr;
+  for (GolfRow &r : b.rows) {
+    if (r.id == HOEY) hoey = &r;
+    if (r.id == CHASSART) chas = &r;
+  }
+  CHECK(hoey && chas);
+  if (!(hoey && chas))
+    return;
+  CHECK(hoey->gone == GolfGone::CUT);
+  CHECK(chas->gone == GolfGone::NO);
+  CHECK_EQ(chas->thru, 12);
+  // This cut of the document has no strokes: 12 holes played, on the 13th
+  play(*chas, 1, 12);
+
+  auto feed = [&](const uint32_t *ids, uint8_t n, GolfPageIn &in, GolfExtra *extra, ::golf::CardRound &card) {
+    in = GolfPageIn{};
+    in.board = &b;
+    in.follow = ids;
+    in.nfollow = n;
+    in.now_ms = 1000;
+    golf_page_feed(in, extra, card);
+  };
+  GolfPageIn in;
+  GolfExtra extra[kGolfRowsMax];
+  ::golf::CardRound card;
+  feed(follow, 2, in, extra, card);
+  CHECK(espn::detail::golf_your_golfer(in) == chas);
+  CHECK(in.card != nullptr);
+  CHECK_EQ(in.card_id, CHASSART);
+
+  // The scorecard: the name in the second golfer's colour, none of the first's
+  {
+    Pic p(128, 64);
+    GolfCanvas c = p.canvas();
+    GolfPageState ps;
+    in.scenes = 1u << (uint8_t) GolfScene::GOLFER;
+    CHECK(golf_draw(c, in, ps) == GolfScene::GOLFER);
+    save(p, "golfer_cut_gives_way_128");
+    CHECK(p.count(kGolferColours[1]) > 0);
+    CHECK_EQ(p.count(kGolferColours[0]), 0);
+  }
+  // The course map's line for your golfer, at the right of the strip's top line
+  {
+    static uint16_t bg[256 * 64];
+    Pic p(256, 64);
+    GolfCanvas c = p.canvas();
+    GolfPageState ps;
+    in.scenes = 1u << (uint8_t) GolfScene::COURSE;
+    in.map_bg = bg;
+    CHECK(golf_draw(c, in, ps) == GolfScene::COURSE);
+    save(p, "course_cut_gives_way_strip");
+    CHECK(p.count_in(kGolferColours[1], 128, 0, 255, 7) > 0);
+    CHECK_EQ(p.count_in(kGolferColours[0], 128, 0, 255, 7), 0);
+  }
+
+  // Finished for the day is still in
+  play(*chas, 1, 18);
+  chas->thru = 18;
+  feed(follow, 2, in, extra, card);
+  CHECK(espn::detail::golf_your_golfer(in) == chas);
+
+  // Withdrawn gives way like the cut
+  hoey->gone = GolfGone::LEFT;
+  CHECK(espn::detail::golf_your_golfer(in) == chas);
+  hoey->gone = GolfGone::CUT;
+
+  // Two golfers still in: the first one followed, as before
+  const uint32_t both_in[] = {HAOTONG_LI, CHASSART};
+  feed(both_in, 2, in, extra, card);
+  CHECK(espn::detail::golf_your_golfer(in) == row_id(b, HAOTONG_LI));
+
+  // Everybody followed is out: the first one, marked CUT
+  chas->gone = GolfGone::CUT;
+  feed(follow, 2, in, extra, card);
+  CHECK(espn::detail::golf_your_golfer(in) == hoey);
+  {
+    Pic p(128, 64);
+    GolfCanvas c = p.canvas();
+    GolfPageState ps;
+    in.scenes = 1u << (uint8_t) GolfScene::GOLFER;
+    CHECK(golf_draw(c, in, ps) == GolfScene::GOLFER);
+    save(p, "golfer_all_cut_128");
+    CHECK(p.count(kGolferColours[0]) > 0);
+    CHECK_EQ(p.count(kGolferColours[1]), 0);
+  }
+}
+
 // ---- The hole cam ------------------------------------------------------------
 
 static void test_holecam() {
@@ -3029,6 +3139,7 @@ int main(int argc, char **argv) {
   test_read_extras();
   test_card_colours();
   test_course();
+  test_cut_gives_way();
   test_holecam();
   test_films();
   test_eagle_no_total();

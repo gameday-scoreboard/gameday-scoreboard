@@ -2868,25 +2868,14 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
 int GamedayComponent::fav_side_due_(uint32_t now, int64_t now_epoch) const {
   if (!this->fav_locked_ || this->fav_shown_ < 0)
     return -1;
-  // Without the action and the banner, only what Stick needs for a delayed
-  // start (pick_favorite): the delayed game itself, to see it begin, and with
-  // its countdown on the board the others, to see one that is on.
   const bool extras = this->jump_to_action() || this->score_banner();
   const bool stick = this->prefs4_.collide != 1;
-  const bool board_late = ::espn::fav_start_late(this->game_, now_epoch);
   int due = -1;
   uint32_t oldest = 0;
   for (size_t i = 0; i < this->fav_.size(); i++) {
     const FavEntry &e = this->fav_[i];
-    if ((int) i == this->fav_shown_ || !e.game.valid || !e.sched.valid || e.stale || this->fav_off_(e))
-      continue;
-    if (!extras && !(stick && (board_late || ::espn::fav_start_late(e.game, now_epoch))))
-      continue;
-    // Under way, or due to be: ESPN can say PRE a poll or two past kickoff.
-    bool live = e.game.state == GameState::IN ||
-                (e.game.state == GameState::PRE && !e.game.time_tbd && e.game.kickoff_epoch <= now_epoch);
-    // Two favorites playing each other: the board's own poll covers the game.
-    if (!live || e.game.event_id == this->game_.event_id)
+    if ((int) i == this->fav_shown_ || !e.sched.valid || e.stale || this->fav_off_(e) ||
+        !::espn::fav_side_polled(e.game, this->game_, extras, stick, now_epoch))
       continue;
     uint32_t age = e.side_ms == 0 ? UINT32_MAX : now - e.side_ms;
     if (age < ::espn::side_poll_wait_ms(e.side_fails, FAV_SIDE_INTERVAL) || (due >= 0 && age <= oldest))
@@ -3093,14 +3082,12 @@ void GamedayComponent::take_fav_read_(int index, GameSnapshot &g, bool team_read
   this->goal_holds_.update(e.game);
   this->stories_.read(e.game, millis());
   // A refresh that came back with the same final backs off instead of
-  // retrying every minute: six hours when the look-ahead found no game in the
-  // coming days, 15 minutes when a read failed or the league does not look
-  // ahead (soccer favorites). Football keeps its old behavior.
-  if (team_read && old.valid && old.event_id == e.game.event_id && e.game.state == GameState::POST &&
-      ::espn::league_sport(e.team->league) != ::espn::Sport::FOOTBALL) {
+  // retrying every minute (fav_same_final_ms).
+  if (team_read && old.valid && old.event_id == e.game.event_id && e.game.state == GameState::POST) {
     e.stuck_event = e.game.event_id;
     e.stuck_ms = now == 0 ? 1 : now;
-    e.stuck_for_ms = lookahead == 2 ? SCHEDULE_INTERVAL : 15 * MINUTE;
+    e.stuck_for_ms = ::espn::fav_same_final_ms(::espn::league_sport(e.team->league) == ::espn::Sport::FOOTBALL,
+                                               lookahead, tnow - e.game.kickoff_epoch, SCHEDULE_INTERVAL);
   }
   if (!old.valid || old.event_id != e.game.event_id)
     e.final_epoch = 0;
@@ -7103,12 +7090,14 @@ void GamedayComponent::apply_job_() {
       this->scan_live_sides_.push_back({g.away_id, g.league});
       this->scan_live_sides_.push_back({g.home_id, g.league});
     }
-    // The board's game ended since its last read, with the owner's TV delay
-    // on: its waiting scores and its final go up before the next game.
+    // The board's game ended since its last read, and it is a favorite's or
+    // the owner's TV delay is on: its waiting scores, its final and its win go
+    // up before the next game.
     if (!part && !j.scan_cached && !j.scan_lost && !this->live_fallback_ &&
-        std::none_of(j.live.begin(), j.live.end(),
-                     [this](const ::espn::LiveGame &g) { return g.event_id == this->game_.event_id; }) &&
-        this->tv_.hold.stay_for_end(this->game_)) {
+        this->tv_.hold.stay_for_end(this->game_, had_fav >= 0 && !this->live_none_,
+                                    std::any_of(j.live.begin(), j.live.end(), [this](const ::espn::LiveGame &g) {
+                                      return g.event_id == this->game_.event_id;
+                                    }))) {
       ESP_LOGI(TAG, "Not live any more: staying on %s %s for its final", this->game_.team_abbr.c_str(),
                this->game_.opp_abbr.c_str());
       this->live_fav_ = had_fav;
@@ -8572,6 +8561,7 @@ void GamedayComponent::apply_wx_job_() {
       memcpy(this->wx_.country, j.wx_place.country.data(), 2);
     this->wx_.lat = j.wx_place.lat;
     this->wx_.lon = j.wx_place.lon;
+    this->fl_new_home_();
     // The town, not its coordinates: the log is streamed to the network.
     ESP_LOGI(TAG, "Weather: %s is %s", this->wx_.town,
              this->wx_place_known_() ? this->wx_.place : "not a place Open-Meteo knows");
@@ -8739,6 +8729,7 @@ void GamedayComponent::apply_where_job_() {
     memcpy(this->wx_.country, j.wx_place.country.data(), 2);
   this->wx_.lat = j.wx_place.lat;
   this->wx_.lon = j.wx_place.lon;
+  this->fl_new_home_();
   this->wx_lookup_status_ = 200;
   this->wx_page_.town_by = kTownByGuess;
   this->wx_page_pref_.save(&this->wx_page_);
@@ -8888,6 +8879,8 @@ uint32_t GamedayComponent::strip_quiet_ms_() const {
     return backoff;  // as in espn_quiet_ms_()
   const int64_t tnow = (int64_t) this->time_->timestamp_now();
   const bool locked = this->fav_locked_ && this->fav_shown_ >= 0;
+  const bool extras = this->jump_to_action() || this->score_banner();
+  const bool stick = this->prefs4_.collide != 1;
   uint32_t quiet = UINT32_MAX;
   for (size_t i = 0; i < this->fav_.size(); i++) {
     const FavEntry &e = this->fav_[i];
@@ -8904,7 +8897,7 @@ uint32_t GamedayComponent::strip_quiet_ms_() const {
     // A live game the board hasn't settled on: its read is next.
     if (!locked)
       return 0;
-    if (e.game.event_id != this->game_.event_id)
+    if (e.sched.valid && !e.stale && ::espn::fav_side_polled(e.game, this->game_, extras, stick, tnow))
       quiet = std::min(quiet, ::espn::wx_due_in_ms(e.side_ms, ::espn::side_poll_wait_ms(e.side_fails, FAV_SIDE_INTERVAL), now));
   }
   if (locked)
@@ -9164,6 +9157,15 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
   this->fl_pref_.save(&this->fl_);
   this->sync_prefs_();
   this->rebuild_state_(&this->last_fields_);
+}
+
+// The last read was the old town's sky: forget it and read the new one's
+// now. A wait after a limit or a failure still runs.
+void GamedayComponent::fl_new_home_() {
+  this->fl_data_.far = false;
+  this->fl_read_ms_ = 0;
+  this->fl_rx_ms_ = 0;
+  this->fl_lol_ms_ = 0;
 }
 
 void GamedayComponent::fl_radius_text_(char *out, size_t n) const {
@@ -9503,6 +9505,7 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
   const uint32_t now = millis();
   ::espn::FlPageIn in;
   in.home = this->wx_place_known_();
+  in.finding = !in.home && this->wx_.town[0] != '\0' && this->wx_lookup_status_ == -1;
   char addr[48];
   snprintf(addr, sizeof(addr), "%s.local", App.get_name().c_str());
   in.addr = addr;
@@ -10870,14 +10873,17 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     doc["update_shown"] = this->nudge_day_.since;
 #endif
   // The message card (message.h). msgread is the list's last read, left out
-  // with no address or before the first: its HTTP status (0 for no answer)
-  // and, once a read got to the end of the file, how many entries it holds.
+  // with no address or before the first: its HTTP status (0 for no answer, or
+  // for a web page in the file's place, with page true) and, once a read got
+  // to the end of the file, how many entries it holds.
   doc["msg"] = this->msg_text_;
   doc["msgurl"] = this->msg_url_;
   doc["msgevery"] = this->msg_every_;
   if (!this->msg_src_().empty() && this->msg_status_ >= 0) {
     JsonObject mr = doc["msgread"].to<JsonObject>();
     mr["status"] = this->msg_status_;
+    if (this->msg_web_page_)
+      mr["page"] = true;
     if (this->msg_total_ > 0 || this->msg_eof_)
       mr["entries"] = this->msg_total_;
   }
@@ -11027,8 +11033,8 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // since the last round that read, -1 for none. over: the session is over
   // and its result read (racing.h f1_over); the page shows it however old
   // read_s is. fails: failed reads in a row. scene: the scene on screen, "track", "ribbon", "battle", "driver",
-  // or "" for the running order or a moment. drivers: this weekend's
-  // drivers' codes, for picking the one to follow.
+  // or "" for the running order or a moment. drivers: the codes to pick the
+  // one to follow from (f1_follow_codes), there before any read.
   {
     char scenes[40];
     ::espn::f1_scenes_text(this->f1_data_.prefs.scenes, scenes, sizeof(scenes));
@@ -11050,8 +11056,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     f1["fails"] = std::max(this->f1_data_.fail.b.streak, this->f1_data_.week_fail.b.streak);
     f1["scene"] = d.dir.scene != ::espn::F1Scene::COUNT ? ::espn::f1_scene_key(d.dir.scene) : "";
     JsonArray drivers = f1["drivers"].to<JsonArray>();
-    for (uint8_t i = 0; i < d.week.nn; i++)
-      drivers.add((const char *) d.week.names[i].code);
+    ::espn::f1_follow_codes(d.week, [&drivers](const char *code) { drivers.add(code); });
   }
 #if RACING_BOARDS()
   for (const BoardData &d : this->boards_.of)
@@ -11799,6 +11804,7 @@ void GamedayComponent::msg_reset_() {
   this->msg_read_due_ = false;
   this->msg_fail_ms_ = 0;
   this->msg_status_ = -1;
+  this->msg_web_page_ = false;
   this->msg_total_ = 0;
   if (this->msg_src_().empty() && !this->msg_text_.empty()) {
     // The saved text is the whole list.
@@ -11946,7 +11952,7 @@ void GamedayComponent::start_msg_job_() {
 void GamedayComponent::run_msg_job_() {
   Job &j = this->job_;
   std::vector<http_request::Header> headers = {{"User-Agent", USER_AGENT}, {"Accept", "text/plain"}};
-  auto container = this->http_->get(j.msg_url, headers);
+  auto container = this->http_->get(j.msg_url, headers, {"content-type"});
   if (container == nullptr) {
     ESP_LOGW(TAG, "Message list: no answer from the list address");
     return;
@@ -11957,6 +11963,7 @@ void GamedayComponent::run_msg_job_() {
     container->end();
     return;
   }
+  const std::string type = container->get_response_header("content-type");
   auto read = [&](auto &reader) {
     uint8_t buf[512];
     bool more = true;
@@ -11980,6 +11987,12 @@ void GamedayComponent::run_msg_job_() {
       more = reader.feed((const char *) buf, (size_t) n);
     }
     container->end();
+    if (::espn::msg_web_page(type, reader.head())) {
+      ESP_LOGW(TAG, "Message list: the list address opens a web page, not a text file");
+      j.msg_status = 0;
+      j.msg_page = true;
+      return;
+    }
     // A file longer than the read allows ends there: the next page is the top.
     if (more && (complete || reader.bytes() >= ::espn::kMsgReadMaxBytes))
       reader.finish();
@@ -12001,6 +12014,7 @@ void GamedayComponent::apply_msg_job_() {
     return;  // the address changed meanwhile; msg_reset_ has started over
   const uint32_t now = millis();
   this->msg_status_ = j.msg_status;
+  this->msg_web_page_ = j.msg_page;
   if (!j.msg_ok) {
     this->msg_fail_ms_ = now == 0 ? 1 : now;
     // Show what is on hand again until the retry.

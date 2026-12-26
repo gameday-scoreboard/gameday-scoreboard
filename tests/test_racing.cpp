@@ -5,6 +5,7 @@
 //
 // Expected values come from the recordings read with Python's json module
 // (fixtures/f1/README), not from the code under test.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -1891,8 +1892,44 @@ static void test_letter_space() {
   CHECK_EQ((int) f.t[1].space, 0);
 }
 
+// Follow's drivers on a panel that has read nothing, and after a read.
+static void test_follow_codes() {
+  auto codes = [](const F1Weekend &w) {
+    std::vector<std::string> v;
+    f1_follow_codes(w, [&v](const char *c) { v.push_back(c); });
+    return v;
+  };
+  const std::vector<std::string> fresh = codes(F1Weekend{});
+  CHECK_EQ((int) fresh.size(), 22);
+  for (const std::string &c : fresh)
+    CHECK(f1_code_ok(c.c_str()) && c.size() == 3 && std::count(fresh.begin(), fresh.end(), c) == 1);
+
+  // ESPN's names for the recorded Qatar race make the same 22 codes, so a
+  // driver picked before any read is found in the race. The weekend adds one,
+  // FP1's reserve driver, and nobody is listed twice.
+  F1Weekend w;
+  std::string doc = slurp("fixtures/f1/weekend_qatar_race.json");
+  StrSource src(doc);
+  CHECK(parse_f1_weekend_from(src, kRaceNow, w));
+  const std::vector<std::string> read = codes(w);
+  CHECK_EQ((int) read.size(), 23);
+  for (const std::string &c : read)
+    CHECK_EQ((int) std::count(read.begin(), read.end(), c), 1);
+  for (const std::string &c : fresh)
+    CHECK_EQ((int) std::count(read.begin(), read.end(), c), 1);
+
+  // A driver new to the grid is listed once a read brings them.
+  F1Weekend one;
+  one.nn = 1;
+  strcpy(one.names[0].code, "ZZZ");
+  const std::vector<std::string> added = codes(one);
+  CHECK_EQ((int) added.size(), 23);
+  CHECK_STR(added[0], "ZZZ");
+}
+
 int main() {
   load_f8();
+  test_follow_codes();
   test_letter_space();
   test_names();
   test_parsers();

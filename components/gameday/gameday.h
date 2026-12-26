@@ -1120,7 +1120,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool msg_read_due_{false};
   uint32_t msg_read_from_{0};
   uint32_t msg_fail_ms_{0};  // millis() of the last failed read, 0 = none since
-  int msg_status_{-1};       // the last read's HTTP status, 0 no answer, -1 none yet
+  int msg_status_{-1};       // the last read's HTTP status, 0 no answer or a web page, -1 none yet
+  bool msg_web_page_{false};  // the last read's address opened a web page
   uint32_t msg_total_{0};    // entries in the file, once a read got to its end
   std::string msg_card_;
   bool msg_shown_{false};
@@ -1915,6 +1916,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t fl_route_backoff_ms_{0};
   ::espn::Backoff fl_route_fail_;
   std::atomic<uint64_t> fl_bytes_{0};
+  void fl_new_home_();  // the town's place was just stored
   void fl_tick_();      // from loop(): whether the page is up, and its turn
   uint8_t fl_due_();    // the Job's need_fl for a read due now, 0 for none
   void start_fl_job_(uint8_t kind);
@@ -2690,7 +2692,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t msg_seen{0};  // entries in the file up to where the read stopped
     bool msg_eof{false};
     bool msg_ok{false};
-    int msg_status{0};  // HTTP status, 0 for no answer
+    int msg_status{0};  // HTTP status, 0 for no answer or a web page
+    bool msg_page{false};  // the address opened a web page (msg_web_page)
     // The Top 25 card's poll for one league (rankings.h), on this task too.
     bool need_top25{false};
     uint8_t top25_slot{0};

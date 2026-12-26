@@ -2594,6 +2594,22 @@ static void test_fav_read_due() {
   CHECK(fav_read_due(true, 5000, 65000, retry, refresh));     // failed: the retry a minute on
   CHECK(!fav_read_due(false, 5000, 65000, retry, refresh));   // has its game: the six-hour refresh
   CHECK(fav_read_due(false, 5000, 5000 + refresh, retry, refresh));
+  // The team's page still names the game that ended. No minute-by-minute
+  // reads, in football either (1,433 a day): a day's worth, from a 1:00 PM
+  // kickoff's final at 4:00 PM.
+  const uint32_t minute = 60000;
+  CHECK_EQ(fav_same_final_ms(true, 2, 3 * 3600, refresh), refresh);          // looked ahead: nothing for days
+  CHECK_EQ(fav_same_final_ms(true, 0, 3 * 3600, refresh), 15 * minute);     // the next game can come any time
+  CHECK_EQ(fav_same_final_ms(true, 0, 12 * 3600 - 1, refresh), 15 * minute);
+  CHECK_EQ(fav_same_final_ms(true, 0, 12 * 3600, refresh), 60 * minute);
+  CHECK_EQ(fav_same_final_ms(true, 0, 60 * 86400, refresh), 60 * minute);   // the season is over
+  CHECK_EQ(fav_same_final_ms(true, -1, 60 * 86400, refresh), 15 * minute);  // the look ahead failed: soon again
+  // Hockey and volleyball can play the next day: 15 minutes all along.
+  CHECK_EQ(fav_same_final_ms(false, 0, 17 * 3600, refresh), 15 * minute);
+  int reads = 0;
+  for (int64_t t = 3 * 3600; t < 27 * 3600; t += fav_same_final_ms(true, 0, t, refresh) / 1000)
+    reads++;
+  CHECK_EQ(reads, 9 * 4 + 15);
   // Add a team, remove another 0.4 s later: the new team's read is thrown
   // away. It's due again at once, not a minute later.
   uint32_t stamp = fav_stamp_after_drop(5000, true);
@@ -2955,6 +2971,53 @@ static void test_favorites() {
   rain = {fav(GameState::PRE, K), fav(GameState::IN, K)};
   rain[0].event = rain[1].event = 401;
   CHECK_EQ(pick_favorite(rain, K + 1800, r, 0, K, -1).index, 0);
+}
+
+// Which favorites' games off the board get polls of their own. The gap for the
+// ticker's other games waits for those polls (strip_quiet_ms_), so a game that
+// gets none must not count, or there is never a gap: with the score banner and
+// the jump off, two favorites on at once stopped the ticker's other games.
+static void test_fav_side_polled() {
+  const int64_t T = 1786060800;
+  auto game = [&](GameState st, int64_t kick, const char *id = "401910082") {
+    GameSnapshot g;
+    g.valid = true;
+    g.event_id = id;
+    g.state = st;
+    g.kickoff_epoch = kick;
+    return g;
+  };
+  const GameSnapshot board = game(GameState::IN, T - 3600, "401910081");
+  GameSnapshot live = game(GameState::IN, T - 3600);
+  for (bool stick : {true, false}) {
+    // The banner or the jump on: polled, on Stick and on Alternate.
+    CHECK(fav_side_polled(live, board, true, stick, T));
+    CHECK(fav_side_polled(game(GameState::PRE, T), board, true, stick, T));  // ESPN is a poll late with the start
+    CHECK(!fav_side_polled(game(GameState::PRE, T + 1), board, true, stick, T));
+    CHECK(!fav_side_polled(game(GameState::POST, T - 9000), board, true, stick, T));
+    // The board's own game, from the other side.
+    CHECK(!fav_side_polled(game(GameState::IN, T - 3600, "401910081"), board, true, stick, T));
+    // Both off, two games on: never read off the board.
+    CHECK(!fav_side_polled(live, board, false, stick, T));
+    CHECK(!fav_side_polled(game(GameState::PRE, T), board, false, stick, T));
+  }
+  // Both off and a start held up: Stick reads the delayed game to see it
+  // begin, 15 minutes past its time, and the others while its countdown is on
+  // the board. Alternate gets to both by turns.
+  const GameSnapshot late = game(GameState::PRE, T - 15 * 60 - 1);
+  CHECK(fav_side_polled(late, board, false, true, T));
+  CHECK(!fav_side_polled(late, board, false, false, T));
+  CHECK(!fav_side_polled(game(GameState::PRE, T - 15 * 60), board, false, true, T));
+  const GameSnapshot late_board = game(GameState::PRE, T - 15 * 60 - 1, "401910081");
+  CHECK(fav_side_polled(live, late_board, false, true, T));
+  CHECK(!fav_side_polled(live, late_board, false, false, T));
+  CHECK(!fav_side_polled(game(GameState::POST, T - 9000), late_board, false, true, T));
+  // No start time yet, and no game read.
+  GameSnapshot tbd = game(GameState::PRE, T - 3600);
+  tbd.time_tbd = true;
+  CHECK(!fav_side_polled(tbd, board, true, true, T));
+  live.valid = false;
+  CHECK(!fav_side_polled(live, board, true, true, T));
 }
 
 // A schedule parsed from the team endpoint does not know its own league, so
@@ -11647,6 +11710,14 @@ static void test_regulatory() {
   CHECK_EQ(wide[0], std::string("Game Day Scoreboard\nModel GDS-1\nContains FCC ID:\n2AC7Z-ESPS3WROOM2"));
 }
 
+// "Name 0" to "Name n-1", one per line.
+static std::string names_of(int n) {
+  std::string s;
+  for (int i = 0; i < n; i++)
+    s += "Name " + std::to_string(i) + "\n";
+  return s;
+}
+
 static void test_message() {
   // Cleaning: the saved text keeps its lines, a list entry is one line.
   CHECK_EQ(message_clean("  Wings $5 \r\n\n\tPints $3  \n", kMsgTextMax, true), std::string("Wings $5\nPints $3"));
@@ -11714,11 +11785,45 @@ static void test_message() {
     CHECK_EQ(msg_entries(r.list(), 4, 1), std::string(kMsgLineMax, 'L'));
     CHECK_EQ(msg_entries(r.list(), 5, 1), std::string("last"));
   }
+  // A web page in the file's place, at every piece size: a share page, one in
+  // capitals after a byte order mark and blank lines, and pages that start
+  // with some other tag, which only the Content-Type gives away.
+  for (size_t step : {1, 3, 7, 512}) {
+    auto page = [&](const std::string &type, const std::string &text) {
+      return msg_web_page(type, read_list(text, 0, kMsgChunkLines, step).head());
+    };
+    const std::string share = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<title>names.txt</title>\n";
+    CHECK(page("text/html; charset=utf-8", share));
+    CHECK(page("text/plain", share));
+    CHECK(page("", share));
+    CHECK(page("", "\xEF\xBB\xBF\r\n  <!doctype HTML PUBLIC \"-//W3C//DTD HTML 4.01//EN\">"));
+    CHECK(page("", "<HTML><body>Sign in to Guest Wi-Fi</body></HTML>"));
+    CHECK(page("text/html", "<!-- sign in --><html>"));
+    CHECK(page("Text/HTML", "\n<meta http-equiv=\"refresh\" content=\"0; url=/login\">"));
+    // Text files with a '<' in them, the first entry's included.
+    CHECK(!page("text/plain", "<3 Grandma\nSam\n"));
+    CHECK(!page("text/plain; charset=utf-8", "<b>Ann</b>\nBo\n"));
+    CHECK(!page("", "<!doc\nSam\n"));
+    CHECK(!page("text/plain", "Kids < 5 eat free\n<html> class at 7\n"));
+    // Plain names a home server's script sends as text/html.
+    CHECK(!page("text/html; charset=UTF-8", "Sam\nAva <3\nLeo\n"));
+    // One whose first entry starts with a '<' that opens no tag.
+    CHECK(!page("text/html", "<3 Grandma\nSam\n"));
+    CHECK(!page("text/html", "< 5 free\nSam\n"));
+    CHECK(!page("text/html", "<"));
+    CHECK(page("text/html", "<div>Sign in</div>"));
+    CHECK(page("text/html", "<?xml version=\"1.0\"?><html>"));
+    CHECK(page("text/html", "</div><p>Sign in"));
+    CHECK(!page("text/html", ""));
+    CHECK(!page("text/html", "\xC3\x89lodie\nSam\n"));
+    // The entries themselves read as they did.
+    CHECK_EQ(read_list("<3 Grandma\nKids < 5\n", 0, kMsgChunkLines, step).list(), std::string("<3 Grandma\nKids < 5"));
+  }
+  // A read further down a long list still sees the top of the file.
+  CHECK(msg_web_page("", read_list("<html>\n" + names_of(400), 250, kMsgChunkLines, 64).head()));
   // A window into a long list: entries 250-349 of 1000, and it stops reading
   // as soon as it has them.
-  std::string names;
-  for (int i = 0; i < 1000; i++)
-    names += "Name " + std::to_string(i) + "\n";
+  const std::string names = names_of(1000);
   auto w = read_list(names, 250, kMsgChunkLines, 64);
   CHECK(!w.eof());
   CHECK(w.full());
@@ -15389,6 +15494,7 @@ int main() {
   test_favorites();
   test_rival_favorites();
   test_fav_read_due();
+  test_fav_side_polled();
   test_fav_old_news();
   test_fav_look_every();
   test_fav_failed_reads();
