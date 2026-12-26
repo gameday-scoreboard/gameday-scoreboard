@@ -116,6 +116,6 @@ The Space Station's position is read every 2 minutes while Flights is on screen,
 
 ## Your location
 
-The first time Flights is up for a town, the panel may read the town's forecast from [Open-Meteo](https://open-meteo.com) for its height above sea level, even with the Weather card off. It sends the town's location and the panel's time zone, and keeps the height it gets. With [Pirate Weather](/using/weather/#use-pirate-weather-with-your-own-key) set up, the height comes from there.
+The first time Flights is up for a town, the panel may read the town's forecast from [Open-Meteo](https://open-meteo.com) for its height above sea level, even with the Weather card off. It sends the town's location and the panel's time zone, and keeps the height it gets. With [Pirate Weather](/using/weather/#use-pirate-weather-or-tomorrowio-with-your-own-key) set up, the height comes from there.
 
 Each read to adsb.lol sends your home rounded to two decimal places, about a kilometer, and the **Within** distance, or 50 miles while the panel looks farther out. A route lookup sends only the plane's callsign. A read of the Space Station's position sends nothing about you: the panel works out where to look itself. Your receiver is read on your own network, so nothing about it leaves your home.

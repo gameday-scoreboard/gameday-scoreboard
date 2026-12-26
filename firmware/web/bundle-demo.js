@@ -2795,8 +2795,11 @@ const homeColleges = (state) => {
     if (!S.wxkey_set) return "Until you save a key, the weather is from the usual sources.";
     const st = (S.wx || {}).own;
     if (st === undefined || st === 200) return "";
+    const src = (S.wx || {}).src;  // whose forecast is up
     return (st === 401 || st === 403 ? wxOwnName() + " didn't take the key." : st === 429 ? "This key's free calls are used up for now."
-      : wxOwnName() + " didn't answer.") + " The weather is from the usual sources until it works. The panel keeps trying.";
+      : wxOwnName() + " didn't answer.")
+      + (src === undefined ? " There's no forecast until a source answers." : src === "pirate" || src === "tomorrow" ? " The panel shows its last forecast until a source answers."
+        : " The weather is from the usual sources until it works.") + " The panel keeps trying.";
   };
   // The weather block: the place the lookup found and how the reads go.
   const mins = (s) => Math.max(1, Math.round(s / 60));

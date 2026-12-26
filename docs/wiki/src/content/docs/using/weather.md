@@ -179,7 +179,7 @@ The sources above need nothing from you, and a new panel uses them. If you'd rat
 
 The weather now, the next hours, the chance of rain, the highs and lows, and sunrise and sunset then all come from that service, and the line under your town names it: **Forecast from Pirate Weather**, or **Powered by Tomorrow.io**. The high is the day's and the low is that night's. It replaces the airport weather stations too: the usual sources check those for the weather right now about every 15 minutes, and your own source is read every 30, so rain that just started can take longer to show. Finding your town and the [forecast for kickoff](#the-forecast-for-kickoff) stay with the usual sources.
 
-If your source can't be used, the panel goes back to the usual sources by itself, keeps trying, and says why under the key:
+If your source can't be used, the panel goes back to the usual sources by itself, keeps trying, and says why under the key. When those don't answer either, as with the internet out, its last forecast stays up for up to 3 hours:
 
 | What it says | What to do |
 |---|---|

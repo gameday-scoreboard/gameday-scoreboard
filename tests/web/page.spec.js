@@ -3421,6 +3421,19 @@ test("weather: says why Pirate Weather isn't the source", async ({ page, request
     await expect(own).toHaveText(why + after);
     await expect(page.locator("#wxRead")).toContainText("Forecast from the National Weather Service.");
   }
+  // The usual sources didn't answer either: its last forecast is still up
+  await reset(request, { town: "75019", wxon: true, wxsrc: 1, wxkey: "k", wx: { ...wx, src: "pirate", own: 0, read: 0 } });
+  await page.goto("/");
+  await tab(page, "display");
+  await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
+  await expect(own).toHaveText("Pirate Weather didn't answer. The panel shows its last forecast until a source answers. The panel keeps trying.");
+  // Or there is no forecast yet
+  await reset(request, { town: "75019", wxon: true, wxsrc: 1, wxkey: "k",
+    wx: { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 0, unit: "F", own: 401 } });
+  await page.goto("/");
+  await tab(page, "display");
+  await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
+  await expect(own).toHaveText("Pirate Weather didn't take the key. There's no forecast until a source answers. The panel keeps trying.");
   await reset(request, { town: "75019", wxon: true, wxsrc: 1, wxkey: "k", wx: { ...wx, src: "pirate", own: 200 } });
   await page.goto("/");
   await tab(page, "display");
