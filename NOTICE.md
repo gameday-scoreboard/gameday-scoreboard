@@ -63,6 +63,10 @@ share their source under the same license.
   (c) 2013 FastLED, under the MIT license. Its source, its license texts
   and the credit for each effect are in that repository. The version used
   is set in `firmware/pages/effects.yaml`.
+- **The PNG decoder is pngle.** `components/gameday/pngle` is a copy of
+  [pngle](https://github.com/kikuchan/pngle) 1.1.0, Copyright (c) 2019
+  kikuchan, under the MIT license, with one fix (its `README.md` says
+  which). It includes miniz by Rich Geldreich, which is in the public domain.
 - **The firmware as built is GPLv3.** It is built on ESPHome, whose C++
   runtime is GPLv3, so a compiled Game Day Scoreboard firmware is a GPLv3
   work as a whole. That includes the releases made before this file was
