@@ -4,6 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const base = require("@playwright/test");
 const { expect } = base;
+const { stopClock } = require("./clock");
 
 // Off-device requests answer 404 here, and an uncaught page error fails the test.
 const test = base.test.extend({
@@ -27,19 +28,26 @@ const tab = (page, name) => page.locator(`.tabbar [data-tab="${name}"]`).click()
 // picked before that has no library to go in, so a test waits for the tab
 // after each load before it picks one.
 const libShown = (page) => expect(page.locator("#pane-pictures")).toBeVisible();
+const open = async (page, at) => {
+  const [name, row] = at.split("/");
+  if (await page.locator(`#page-${name}-${row}`).isVisible()) return;
+  await tab(page, name);
+  if (!(await page.locator(`#page-${name}-${row}`).isVisible())) await page.locator(`#row-${name}-${row}`).click();
+};
 
 test("firmware without a library keeps the four-picture card and no Pictures tab", async ({ page, request }) => {
   for (const library of [undefined, { present: false }]) {
     await reset(request, library);
     await page.goto("/");
     await tab(page, "display");
+    await open(page, "display/pictures");
     await expect(page.locator("#picCard")).toBeVisible();
     await expect(page.locator("#tab-pictures")).toBeHidden();
     await expect(page.locator("#pane-pictures")).toBeHidden();
     // Factory reset erases the four-picture card's pictures with the settings, and a library that
     // didn't mount, so the warning shows here too.
     await tab(page, "device");
-    await expect(page.locator(".dangercard .hint")).toContainText("Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.");
+    await expect(page.locator("#resetCard")).toContainText("Erases every setting, the saved networks and your pictures.");
   }
   // An address that asks for the tab lands on Home.
   await page.goto("about:blank");
@@ -55,7 +63,9 @@ test("an empty library: the tab, the space line, the first GIF and a still pictu
   // An empty library leaves the four-picture card in view: its pictures
   // still take turns until the library has one.
   await tab(page, "display");
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
+  await open(page, "display/pictures");
   await expect(page.locator("#picCard")).toBeVisible();
   await tab(page, "pictures");
   await expect(page.locator("#libCount")).toHaveText("Yours (0)");
@@ -125,6 +135,134 @@ test("files the panel can't take say why and send nothing", async ({ page, reque
   await page.setInputFiles("#libFile", pic("box_d2.gif"));
   await expect(page.locator("#libNote")).toHaveText("Not added: The library has no room for that file. Delete a picture or two first.");
   await expect(page.locator("#libCount")).toHaveText("Yours (0)");
+});
+
+test("a picture's new name is kept when the sheet closes with it still being typed", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Cheers" }] });
+  await page.goto("/#pictures");
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  await page.locator(".libtile").first().click();
+  await sheet.locator("[data-n]").press("ControlOrMeta+a");
+  await sheet.locator("[data-n]").pressSequentially("Fireworks at home");
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator(".libtile .libname").first()).toHaveText("Fireworks at home");
+  await page.locator(".libtile").last().click();
+  await sheet.locator("[data-n]").press("ControlOrMeta+a");
+  await sheet.locator("[data-n]").pressSequentially("Cheers!");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".libtile .libname").last()).toHaveText("Cheers!");
+});
+
+test("the Pictures button and an old address go to the library on a panel that has one", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }] });
+  await page.goto("/#display/pictures");
+  await expect(page.locator("#pane-pictures")).toBeVisible();
+  await expect(page).toHaveURL(/#pictures$/);
+  await page.locator(".libtile").first().click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  await sheet.getByRole("button", { name: "Show now" }).click();
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await page.locator('.tabbar [data-tab="board"]').click();
+  await page.locator("#partbar").getByRole("button", { name: "Pictures" }).click();
+  await expect(page.locator(".libtile")).toHaveCount(1);
+  await expect(page.locator("#pane-pictures")).toBeVisible();
+});
+
+// The mock's "hang" takes the connection and never answers, as a panel that lost
+// power does. A file gets 30 seconds, and a second more for each 8 KB (sendMs in app.js).
+const hangOn = (request, start, items = []) => request.post("/_reset", { data: { library: { present: true, items }, hang: "/gameday/library?" + start } });
+const hungPosts = async (request) => (await libPosts(request)).filter((p) => p.hung).length;
+
+test("a picture the panel stops answering in the middle of isn't left on Sending, and a big one gets longer", async ({ page, request }) => {
+  await hangOn(request, "name=");
+  await page.clock.install();
+  await page.goto("/#pictures");
+  await libShown(page);
+  await stopClock(page);
+  const note = page.locator("#libNote");
+  await page.setInputFiles("#libFile", pic("box_d2.gif"));
+  await expect.poll(() => hungPosts(request)).toBe(1);
+  await page.clock.fastForward(29000);
+  await expect(note).toHaveText("Sending...");
+  await page.clock.fastForward(2000);
+  await expect(note).toHaveText("The panel didn't answer. Check the list before you try again.");
+
+  // 800 KB: 30 seconds and 100 more.
+  const big = pic("box_d2.gif");
+  await page.setInputFiles("#libFile", { ...big, name: "big.gif", buffer: Buffer.concat([big.buffer, Buffer.alloc(800000 - big.buffer.length)]) });
+  await expect.poll(() => hungPosts(request)).toBe(2);
+  await page.clock.fastForward(129000);
+  await expect(note).toHaveText("Sending...");
+  await page.clock.fastForward(2000);
+  await expect(note).toHaveText("The panel didn't answer. Check the list before you try again.");
+});
+
+test("a picture that lands without its answer arriving shows in the list", async ({ page, request }) => {
+  await reset(request, { present: true });
+  await page.clock.install();
+  await page.goto("/#pictures");
+  await libShown(page);
+  await stopClock(page);
+  let kept = 0;
+  await page.route("**/gameday/library?name=*", async (route) => { await route.fetch(); kept++; });  // and no answer
+  // Nor to the first read after it: the panel is still off Wi-Fi.
+  let reads = 0;
+  await page.route("**/gameday/library?_=*", (route) => (kept && !reads++ ? route.abort() : route.fallback()));
+  await page.setInputFiles("#libFile", pic("box_d2.gif"));
+  await expect.poll(() => kept).toBe(1);
+  await expect(page.locator("#libCount")).toHaveText("Yours (0)");
+  await page.clock.fastForward(31000);
+  await expect.poll(() => reads).toBe(1);
+  await expect.poll(async () => { await page.clock.runFor(1000); return page.locator("#libCount").textContent(); }, { timeout: 20000 }).toBe("Yours (1)");
+  await expect(page.locator("#libNote")).toHaveText("The panel didn't answer. Check the list before you try again.");
+});
+
+test("Show now and Delete say so when the panel never answers", async ({ page, request }) => {
+  await hangOn(request, "play=", [{ n: "Fireworks" }]);
+  await page.clock.install();
+  await page.goto("/#pictures");
+  await page.locator(".libtile").first().click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  const toast = page.locator("#toast");
+  await sheet.locator("[data-play]").click();
+  await expect.poll(() => hungPosts(request)).toBe(1);
+  await page.clock.fastForward(8000);
+  await expect(toast).toHaveText("Device did not respond. Try again.");
+
+  await hangOn(request, "delete=", [{ n: "Fireworks" }]);
+  await toast.evaluate((t) => { t.textContent = ""; });
+  page.once("dialog", (d) => d.accept());
+  await sheet.locator("[data-del]").click();
+  await expect.poll(() => hungPosts(request)).toBe(1);
+  await page.clock.fastForward(31000);
+  await expect(toast).toHaveText("The panel didn't answer. Check the list before you try again.");
+});
+
+test("a picture deleted without the answer arriving leaves the list", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }] });
+  await page.clock.install();
+  await page.goto("/#pictures");
+  await expect(page.locator("#libCount")).toHaveText("Yours (1)");
+  let gone = 0;
+  await page.route("**/gameday/library?delete=*", async (route) => { await route.fetch(); gone++; });  // and no answer
+  await page.locator(".libtile").first().click();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("dialog", { name: "Picture" }).locator("[data-del]").click();
+  await expect.poll(() => gone).toBe(1);
+  await page.clock.fastForward(31000);
+  await expect(page.locator("#toast")).toHaveText("The panel didn't answer. Check the list before you try again.");
+  await expect(page.locator("#libCount")).toHaveText("Yours (0)");
+});
+
+test("a file name with an emoji at the 31st character is cut after it, never through it", async ({ page, request }) => {
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await libShown(page);
+  await page.setInputFiles("#libFile", { ...pic("box_d2.gif"), name: "a".repeat(30) + "\u{1F3C8} win.gif" });
+  await expect(page.locator("#libCount")).toHaveText("Yours (1)");
+  await expect(page.locator("#libNote")).toBeHidden();
+  expect((await libPosts(request))[0].q.name).toBe("a".repeat(30) + "\u{1F3C8}");
 });
 
 test("a picture's sheet renames it, shows it now and deletes it", async ({ page, request }) => {
@@ -204,7 +342,8 @@ test("Select all clears the whole library, and the Device tab says Factory reset
   const items = Array.from({ length: 30 }, (_, i) => ({ n: "P" + i }));
   await reset(request, { present: true, items });
   await page.goto("/#device");
-  await expect(page.locator(".dangercard .hint")).toContainText("Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.");
+  await expect(page.locator("#resetCard")).toContainText("Erases every setting, the saved networks and your pictures.");
+  await open(page, "device/backup");
   await expect(page.locator("#backup .hint").first()).toContainText("Your pictures aren't in the file.");
   await tab(page, "pictures");
   await expect(page.locator("#libCount")).toHaveText("Yours (30)");
@@ -308,21 +447,22 @@ test("the arrow keys skip the Pictures tab when the panel has no library", async
   await expect(page.locator("#pane-display")).toBeVisible();
 });
 
-test("the tabs put Pictures before Display, and Display's What plays when lists the library", async ({ page, request }) => {
+test("the tabs put Pictures before Display, and its When they play lists the library", async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Cheers" }] });
   await page.goto("/");
   await expect(page.locator(".tabbar [role=tab]:not([hidden])")).toHaveText(["Home", "Teams", "Pictures", "Display", "Device"]);
-  await tab(page, "display");
+  await tab(page, "pictures");
   const when = page.locator("#whenGroup");
   await expect(when).toBeVisible();
-  await expect(when.locator(".grouph")).toHaveText("What plays when");
+  await expect(when.locator("h2")).toHaveText("When they play");
   await expect(when.locator("#whenList label")).toHaveText(/^Between games\s*Fireworks, Cheers$/);
   // The pictures' switch is on the Pictures tab; off, the list says so.
   await when.getByRole("button", { name: "Open" }).click();
   await expect(page.locator("#pane-pictures")).toBeVisible();
   await page.locator('#pane-pictures .cardsw[data-card="picture"] .sw').click();
   await tab(page, "display");
-  await expect(when.locator("#whenList small")).toHaveText("Off: Fireworks, Cheers. Turn on Show between games on the Pictures tab.");
+  await tab(page, "pictures");
+  await expect(when.locator("#whenList small")).toHaveText("Off: Fireworks, Cheers. Turn on Show between games above.");
   // One picture: Open brings up its sheet.
   await reset(request, { present: true, items: [{ n: "Fireworks" }] });
   await page.reload();
@@ -366,6 +506,7 @@ test("a picture's sheet sets when it plays, and its tile and What plays when say
   // Display lists each rule with its pictures.
   await page.keyboard.press("Escape");
   await tab(page, "display");
+  await tab(page, "pictures");
   await expect(page.locator("#whenList label")).toHaveText([/^Between games\s*Fireworks$/, /^On a date\s*Dec 25: Tree$/]);
 
   // Every rule off: Not playing, on the tile, the sheet and Display.
@@ -377,6 +518,7 @@ test("a picture's sheet sets when it plays, and its tile and What plays when say
   await expect(tiles.nth(1)).toHaveText("Not playing");
   await page.keyboard.press("Escape");
   await tab(page, "display");
+  await tab(page, "pictures");
   await expect(page.locator("#whenList label").nth(1)).toHaveText(/^Not playing\s*Tree\. Only Show now puts them up\.$/);
   // Turned back on, the date it had comes back.
   await tab(page, "pictures");
@@ -402,6 +544,7 @@ test("Game day morning is a switch on the sheet, and its pictures get a row in W
   await expect.poll(async () => (await libDoc(request)).items[1]).toMatchObject({ r: 4 });
   await page.keyboard.press("Escape");
   await tab(page, "display");
+  await tab(page, "pictures");
   await expect(page.locator("#whenList label")).toHaveText([/^Between games\s*Fireworks$/, /^Game day morning\s*Coffee$/]);
 
   // Firmware that plays Between games and On a date only: no morning switch,
@@ -504,7 +647,7 @@ test("a video clip becomes a GIF at the panel's size, with a start, a length and
 
   await sheet.getByRole("button", { name: "Add to panel" }).click();
   await expect(sheet).toBeHidden();
-  await expect(page.locator("#toast")).toHaveText("Added clip. It takes turns between games.");
+  await expect(page.locator("#toast")).toHaveText("Added clip. It takes turns between games. Tap it to show it now.");
   await expect(page.locator("#libCount")).toHaveText("Yours (1)");
   const [up] = await libPosts(request);
   expect(up).toMatchObject({ q: { name: "clip" }, type: "image/gif" });
@@ -648,6 +791,7 @@ test("the library's pictures load only once the Pictures tab opens, each once", 
   // The library and the state have both answered.
   await expect(page.locator("#tab-pictures")).toBeVisible();
   await expect(page.locator("#libCount")).toHaveText("Yours (40)");
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   // Off the Pictures tab the grid has no picture in it, so nothing can ask for a file.
   for (const name of ["teams", "display", "device", "board"]) {
@@ -677,11 +821,12 @@ test("the cards' link names the Pictures tab when the library answers after the 
   await page.goto("/");
   await tab(page, "display");
   const go = page.locator("#cardList .also .linkbtn");
-  await expect(page.locator("#cardList .also")).toContainText("Also taking turns: your pictures.");
-  await expect(go).toHaveText("Change them below");
+  await open(page, "display/turns");
+  await expect(page.locator("#cardList .also")).toContainText("Also taking turns: your pictures");
+  await expect(go).toHaveText("your pictures");
   release();
   await expect(page.locator("#tab-pictures")).toBeVisible();
-  await expect(go).toHaveText("Change them under Pictures");
+  await expect(go).toHaveText("your pictures");
   await go.click();
   await expect(page.locator("#pane-pictures")).toBeVisible();
   await expect(page.locator('#pane-pictures .cardsw[data-card="picture"]')).toBeVisible();
@@ -691,16 +836,26 @@ test("the cards' link names the Pictures tab when the library answers after the 
 // every request the page sends stands in line ahead of a save.
 const served = async (request) => (await (await request.get("/_serial")).json()).served;
 // What the page reads as it opens, which may still be in line at the tap.
-const OPENING_READS = ["GET /gameday/state?", "GET /gameday/settings?", "GET /gameday/wifi?", "GET /update/Firmware?", "GET /gameday/library?_="];
+const OPENING_READS = ["GET /gameday/state?", "GET /gameday/settings?", "GET /gameday/wifi?", "GET /update/Firmware?", "GET /gameday/library?_=", "GET /gameday/panels"];
 
 test("on a panel that answers one at a time, a switch tapped at load is saved and read back next", async ({ page, request }) => {
   const items = Array.from({ length: 30 }, (_, i) => ({ n: "P" + i }));
   await request.post("/_reset", { data: { library: { present: true, items }, serial: true } });
+  // One opening read stays out until the save is read back, so the tap comes
+  // while the page is still opening, however slow the machine is.
+  let release;
+  const held = new Promise((ok) => (release = ok));
+  await page.route("**/gameday/wifi?*", async (route) => { await held; await route.continue(); });
   try {
     await page.goto("/");
     await tab(page, "display");
     const sw = page.locator('#pane-display .sw[data-set="play"]');
+    await open(page, "display/line");
     await expect(sw).toBeVisible();
+    // On, as the panel has it: the settings are in, and the page saves a tap from here.
+    await expect(sw).toHaveAttribute("aria-checked", "true");
+    // The library is in, so its pictures would be in line by now.
+    await expect(page.locator("#tab-pictures")).toBeVisible();
     const from = (await served(request)).length;
     await sw.click();
     // The save, then the first state read after it.
@@ -719,7 +874,11 @@ test("on a panel that answers one at a time, a switch tapped at load is saved an
     const ahead = after.slice(0, back).filter((s, i) => i !== save);
     expect(ahead.filter((s) => !OPENING_READS.some((p) => s.startsWith(p))),
       "answered between the tap and the read back: " + after.slice(0, back + 1).join(", ")).toEqual([]);
+    // The list of other panels comes once the opening reads are in.
+    release();
+    await expect.poll(async () => (await served(request)).some((s) => s.startsWith("GET /gameday/panels")), { timeout: 20000 }).toBe(true);
   } finally {
+    release();
     await request.post("/_reset", { data: {} });
   }
 });

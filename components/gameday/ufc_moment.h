@@ -37,6 +37,10 @@ constexpr uint32_t kUfcFadeMs = 2000, kUfcFadeLenMs = 600;
 // A play is new only against a card read this recently. After a longer gap it
 // could be minutes old, so it is noted and not shown.
 constexpr uint32_t kUfcPlayFreshMs = kUfcLiveMs + kUfcStaleMs;
+// A knockdown read while a team's game has the screen waits this long for the
+// UFC page, then flashes with the round and clock it was read at. A submission
+// attempt doesn't wait: its line says what is happening now.
+constexpr uint32_t kUfcDownWaitMs = 2 * 60 * 1000;
 
 struct UfcMoment {
   uint32_t bout{0};            // the bout `seen` is about
@@ -44,6 +48,10 @@ struct UfcMoment {
   uint8_t next{0};
   uint32_t play{0};            // the one to show, 0 for none
   bool knockdown{false};       // else a submission attempt
+  bool waiting{false};         // a knockdown not drawn yet: start_ms is when it was read
+  bool late{false};            // it waited: drawn with the round and clock below
+  uint8_t round{0};            // the round and the clock at the read that had it
+  uint16_t clock_s{0};
   uint32_t start_ms{0};
 };
 
@@ -253,10 +261,37 @@ inline bool ufc_moment_read(UfcMoment &m, const UfcCard &card, const UfcCard *be
   }
   if (play == 0 || was < 0)
     return false;
+  if (!down && m.waiting && now_ms - m.start_ms < kUfcDownWaitMs)
+    return false;  // a knockdown nobody has seen yet goes first
   m.play = play;
   m.knockdown = down;
+  m.waiting = down;
+  m.late = false;
+  m.round = b.round;
+  m.clock_s = ufc_clock_left(b, now_ms, now_ms);
   m.start_ms = now_ms;
   return true;
+}
+
+// The page draws a frame of the bout: a knockdown that waited starts now, or
+// is let go when it is too old.
+inline void ufc_moment_seen(UfcMoment &m, const UfcBout &b, uint32_t now_ms) {
+  if (!m.waiting || m.bout != b.id)
+    return;
+  m.waiting = false;
+  const uint32_t ms = now_ms - m.start_ms;
+  if (ms >= kUfcDownWaitMs) {
+    m.play = 0;
+    return;
+  }
+  m.late = ms >= 1000;
+  m.start_ms = now_ms;
+}
+
+// The bout's knockdown is still to flash, or on the board
+inline bool ufc_moment_on(const UfcMoment &m, const UfcBout &b, uint32_t now_ms) {
+  return m.play != 0 && m.knockdown && m.bout == b.id && ufc_on(b.state) &&
+         now_ms - m.start_ms < (m.waiting ? kUfcDownWaitMs : kUfcDownMs);
 }
 
 // The line in place of the weight class after a submission attempt, else null
@@ -276,8 +311,8 @@ inline bool ufc_moment_draw(UfcCanvas &c, const UfcBout &b, const UfcMoment &m, 
   const size_t letters = c.w > 128 ? 20 : 12;
   ufc_fit(red, sizeof(red), detail::ufc_name_or_tba(b.red), letters);
   ufc_fit(blue, sizeof(blue), detail::ufc_name_or_tba(b.blue), letters);
-  const int k = snprintf(when, sizeof(when), "R%u ", (unsigned) b.round);
-  ufc_clock_text(when + k, sizeof(when) - k, clock_s);
+  const int k = snprintf(when, sizeof(when), "R%u ", (unsigned) (m.late ? m.round : b.round));
+  ufc_clock_text(when + k, sizeof(when) - k, m.late ? m.clock_s : clock_s);
   if (ufc_fills(c)) {
     detail::ufc_impact(c, red, blue, when, ms);
     return true;

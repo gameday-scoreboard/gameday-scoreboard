@@ -155,6 +155,7 @@ static void test_parse_other_days() {
   CHECK(!parse_strip_day(junk, 0, bad));
   std::string cut = slurp("day_ncaa_20261017.json").substr(0, 5000);
   CHECK(!parse_strip_day(cut, 1, bad));
+  CHECK(bad.empty());  // the games read before the cut are dropped with it
 }
 
 // The same Saturday for two or four games on one screen: the three live
@@ -219,6 +220,37 @@ static void test_parse_neutral() {
   if (semo != nullptr)
     CHECK_STR(lvgl_draws(game_text(*semo)).substr(0, 11), "SEMO @ LOU ");
 }
+
+#if LEAGUE_GLEAGUE()
+// The G League, 12/13: seven finals, two in overtime. One of them put back
+// in play by hand with ESPN's made-up overtime clock, which the strip drops.
+static void test_parse_no_clock() {
+  std::string doc = slurp("day_gleague_20261213.json");
+  StripList v;
+  CHECK(parse_strip_day(doc, (uint8_t) League::GLEAGUE, v) && v.size() == 7);
+  const StripGame *mcc = find(v, "MCC");
+  CHECK(mcc != nullptr && mcc->state == StripState::FINAL && mcc->away_score == 122 && mcc->home_score == 127);
+  if (mcc != nullptr)
+    CHECK_STR(mcc->status, "Final/OT");
+  const StripGame *sto = find(v, "STO");
+  CHECK(sto != nullptr && strcmp(sto->home, "VAL") == 0);
+
+  JsonDocument live;
+  CHECK(!deserializeJson(live, doc));
+  JsonObject type = live["events"][0]["status"]["type"];
+  type["state"] = "in";
+  type["completed"] = false;
+  type["shortDetail"] = "1:36:29 - OT";
+  doc.clear();
+  serializeJson(live, doc);
+  v.clear();
+  CHECK(parse_strip_day(doc, (uint8_t) League::GLEAGUE, v));
+  mcc = find(v, "MCC");
+  CHECK(mcc != nullptr && mcc->state == StripState::LIVE);
+  if (mcc != nullptr)
+    CHECK_STR(mcc->status, "OT");
+}
+#endif
 
 static StripGame game(const char *away, const char *home, StripState st, int as, int hs, uint32_t aid, uint32_t hid,
                       const char *status, bool fav = false, uint8_t rank = 99, int64_t kick = 0) {
@@ -800,6 +832,9 @@ int main() {
   test_parse_other_days();
   test_games_at_once();
   test_parse_neutral();
+#if LEAGUE_GLEAGUE()
+  test_parse_no_clock();
+#endif
   test_order();
   test_game_text();
   test_turns();

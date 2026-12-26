@@ -213,6 +213,14 @@ enum class NightLightDo : uint8_t {
   ON,
 };
 
+// Keep score lights a dark panel for its game (keep_score_screen.cpp) and
+// leaves it as it found it.
+struct NightBorrow {
+  bool skips{false};   // lighting it skips the rest of the night, taken back when the game ends
+  bool theirs{false};  // somebody had it off, not the schedule: it goes back off first
+};
+inline NightBorrow night_borrow(const NightLight &l, Night state) { return {night_holding(state), !l.off}; }
+
 // One step, for what the schedule wants now. light_on: the Display light is
 // on. say_bye false goes dark at once: a start inside the night hours.
 inline NightLightDo night_light_step(NightLight &l, Night next, bool light_on, bool say_bye, uint32_t now_ms) {

@@ -7,12 +7,23 @@ sidebar:
 
 Find what you're seeing, then try the fix. Each entry ends with why it happens, in case the fix doesn't take.
 
+## It's hot, smoking or smells of burning
+
+1. Unplug it at the wall now.
+2. Leave it unplugged. Don't plug it back in to test it, and don't send us a photo of it plugged in.
+3. If anything is still smoking or burning once it's unplugged, move away from it and call 911.
+4. [Email support](mailto:support@gameday-scoreboard.com) with your order number, and say whether it was the power supply, the plug or the scoreboard itself.
+
+This goes for the power supply and the plug as much as the scoreboard. A small thermometer on the screen with **Running warm** is a different thing: see [The panel shows a thermometer or a plug in the corner](#the-panel-shows-a-thermometer-or-a-plug-in-the-corner).
+
 ## The app can't find my panel
 
-Check that your phone is on the same Wi-Fi network as the panel. If the panel is on an IoT network or IoT VLAN on purpose, see [IoT network, IoT VLAN or IoT subnet](/using/wifi/#iot-network-iot-vlan-or-iot-subnet) for what your router has to allow. Then add the panel by address: tap **+** on the app's panel list (on iPhone, **Settings > Panels**) and enter the panel's name, like `gameday-2f6a70.local`, or its IP address. If you don't have either, hold the button on top of the scoreboard for about 1.5 seconds and the panel shows both for 20 seconds.
+Check that your phone is on the same Wi-Fi network as the panel. If the panel is on an IoT network or IoT VLAN on purpose, see [IoT network, IoT VLAN or IoT subnet](/using/wifi/#iot-network-iot-vlan-or-iot-subnet) for what your router has to allow. Then add the panel by address: tap **+** on the app's panel list (**Settings > Panels** on iPhone, **App > Panels** on Android) and enter the panel's name, like `gameday-2f6a70.local`, or its IP address. If you don't have either, hold the button on top of the scoreboard for about 1.5 seconds and the panel shows both for 20 seconds.
+
+The Android app checks that a panel answers at the address before saving it, and says so if none does. See [If the app doesn't list your panel](/get-started/the-app/#if-the-app-doesnt-list-your-panel).
 
 :::note[Coming in the next app update]
-In the Android and iPhone apps, the app checks that a panel answers at the address before saving it, and says so if none does. See [If the app doesn't list your panel](/get-started/the-app/#if-the-app-doesnt-list-your-panel).
+The iPhone app checks the address before saving it too.
 :::
 
 :::note[Coming in the next app update]
@@ -31,7 +42,7 @@ A panel that isn't set up yet shows **Scan to set up**. The app finds that one o
 
 While it joins, the panel shows **Joining** and the name of the network it was given, so a wrong pick shows up there.
 
-If the panel can't join, it says **Can't join**, the network's name and **Check the name and password in the app** for 30 seconds, and the app asks for them again. For a network typed on the panel's hotspot page or sent over USB it says **Check the name and password**. Type them again there.
+If the panel can't join, it says **Can't join**, the network's name and **Check the name and password in the app** for 30 seconds, and the app asks for them again. For a network typed on the panel's hotspot page or sent over USB it says **Check the name and password**. Type them again there. A panel that has never been set up keeps a network from its hotspot page only once it has joined it, so if you unplug it before that, it starts again at **Scan to set up**.
 
 **Why:** the panel's Wi-Fi only works on 2.4 GHz. A guest network can let the panel join but keep your phone from reaching it afterwards.
 
@@ -53,23 +64,23 @@ If you changed your router or your Wi-Fi password, open the Game Day app and giv
 On iPhone and Android, the app's Home tab says the same, with **Fix**, which walks you through it. See [A panel that lost its Wi-Fi](/get-started/the-app/#a-panel-that-lost-its-wi-fi).
 :::
 
-**Why:** the panel says so when it has been off its network for more than about 10 seconds. It turns Bluetooth back on so the app can reach it, and restarts itself once, a minute into the outage.
+**Why:** the panel says so when it has been off its network for more than about 10 seconds. It turns Bluetooth back on so the app can reach it, and restarts itself once, 90 seconds into the outage. Pressing the top button holds that restart off for 3 minutes, so you have time to connect, and it stays off while your phone is connected.
 
 Right after a power cut, the panel says **Waiting for** your network and **Power cut? Routers take a few minutes to start** instead, while your router starts. Wait. The panel joins by itself once the router is back, and only says **Lost Wi-Fi** if it still can't after 3 minutes.
 
 ## The panel says Can't reach ESPN
 
-Check that other devices on the same network can get online. The panel keeps trying by itself and waits a little longer after each failed try. Once the internet is back, tap **Refresh scores** on the device page to try right away.
+Check that other devices on the same network can get online. The panel keeps trying by itself and waits a little longer after each failed try. Once the internet is back, tap **Refresh** on the device page's Home tab to try right away.
 
 **Why:** the panel is on your Wi-Fi but can't get an answer from ESPN, where the scores come from. That's usually the internet connection, and sometimes ESPN itself. When nothing at all gets through for half an hour, as with a mesh point that lost its link to the router, the panel leaves the Wi-Fi and joins it again by itself. See [When Wi-Fi drops](/using/wifi/#when-wi-fi-drops).
 
-On a very slow connection, the panel stops a read that takes too long and tries again after the usual wait for a failed try, so one slow read never runs into the next. Most reads stop after about a minute and a half. A check of many leagues, or a search for your team's next game, can take several minutes.
+On a very slow connection, the panel stops a read that takes too long and tries again after the usual wait for a failed try, so one slow read never runs into the next. Most reads stop after about a minute and a half. A check of many leagues, or a search for your team's next game, can take several minutes. A list of your team's coming games that was stopped is tried up to three times, with a fresh look at the score before each new try, and then again when the panel next looks up your team, every six hours.
 
-When ESPN answers but no longer has your team's next game under the number it had, as can happen when a game is rescheduled, the panel looks up your team again right away instead of waiting and trying the same game for hours.
+When ESPN answers but no longer has your team's next game under the number it had, as can happen when a game is rescheduled, the panel looks up your team again right away instead of waiting and trying the same game for hours. In **Favorite teams**, during a game, it asks for the game once more first. In **Live games** it looks for another live game instead.
 
 ## The panel says Getting ready for a long time
 
-Try another network, like your home Wi-Fi or a phone hotspot.
+Try another network, like your home Wi-Fi or a phone hotspot. If the panel doesn't see an iPhone's hotspot, turn on **Maximize Compatibility** in **Settings > Personal Hotspot** (iPhone 12 or newer). On an Android phone, set the hotspot to 2.4 GHz, the only band the panel sees.
 
 **Why:** the panel needs the time before it can read any scores, and it gets the time from the internet. Some guest, office and school networks block that.
 
@@ -91,6 +102,7 @@ Open the device page, go to the Device tab and open **Panel size**. Tap the size
 | --- | --- |
 | The 128x64 panel from the Game Day Scoreboard, or two 64x64 panels side by side | **128x64** |
 | A single 64x64 panel | **64x64** |
+| Three 64x64 panels side by side (a 192x64 screen you built) | **192x64** |
 | Two 128x64 panels side by side (a 256x64 screen you built) | **256x64** |
 | Two 128x64 panels, one above the other (a 128x128 screen you built) | **128x128** |
 
@@ -101,8 +113,10 @@ The panel restarts with the new layout.
 ## Lines on the panel, or the wrong colors
 
 1. Unplug the panel's power for 10 seconds and plug it back in. **Reboot** on the device page or in the app doesn't cut the power, so it won't clear this.
-2. If the lines or colors come back, unplug the power and reseat the connection between the controller and the panel's input: the ribbon cable, or the controller itself where it plugs onto the panel. Push it in firmly and straight, then plug the power back in.
-3. If they still come back, [email support](/help/support/).
+2. If the lines or colors come back, what to do depends on where the panel came from:
+
+- **A Game Day Scoreboard you bought:** it's covered by the 1-year warranty. Take a photo of the screen and start a claim with the [return and warranty form](https://support.gameday-scoreboard.com/claim). Don't open the case: the warranty doesn't cover a scoreboard that's been opened.
+- **A panel you built:** unplug the power and reseat the connection between the controller and the panel's input: the ribbon cable, or the controller itself where it plugs onto the panel. Push it in firmly and straight, then plug the power back in.
 
 **Why:** this is almost always the connection between the controller and the panel, not the firmware. A HUB75 panel gets its top half and its bottom half over separate data lines. When a problem starts or stops exactly at the middle row, it follows that split. Colors tell you which line: text that should be white but shows purple is missing its green, since purple is red and blue without the green.
 
@@ -114,7 +128,7 @@ Look at **Signal** under **Diagnostics** on the device page's Device tab. It's i
 
 ## I need to reset Wi-Fi
 
-Use **Reset Wi-Fi** in the red box at the bottom of the device page's Device tab, or the top button if you can't reach the page:
+Use **Reset Wi-Fi** under **Restart or reset** on the device page's Device tab, or the top button if you can't reach the page:
 
 1. Hold the top button. At about 1.5 seconds the panel shows its address.
 2. At 5 seconds it says **Keep holding to reset Wi-Fi** and counts down.
@@ -138,7 +152,7 @@ After a Wi-Fi reset the panel keeps its saved networks and stays in setup for 15
 
 ## Start over from scratch
 
-Use **Factory reset** in the red box at the bottom of the device page's Device tab. It erases every setting (Wi-Fi, team, favorites and the rest) and your [pictures](/using/pictures/#factory-reset-and-backups), so keep your own copies of those. The panel restarts into setup the way it came out of the box. Do this before you sell or give the panel away.
+Use **Factory reset** under **Restart or reset** on the device page's Device tab. It erases every setting (Wi-Fi, team, favorites and the rest) and your [pictures](/using/pictures/#factory-reset-and-backups), so keep your own copies of those. The panel restarts into setup the way it came out of the box. Do this before you sell or give the panel away.
 
 After a reset from the device page, leave the page open. Once the app puts the panel back on your Wi-Fi, the page reloads by itself, and after a factory reset setup opens on it.
 
@@ -154,13 +168,16 @@ Still dark? Check it's on the power supply that came with it, not a phone charge
 
 ## The panel won't start
 
-If it stays dark or keeps restarting, check that it's on the power supply that came with it. If that doesn't help, reinstall the firmware over USB from a desktop browser such as Chrome or Edge. See [Install or reinstall the firmware](/get-started/install-firmware/). That erases its settings, so set it up again afterwards.
+If it stays dark or keeps restarting, check that it's on the power supply that came with it, that the plug is pushed all the way in at both ends, and that the outlet works. A lamp or a phone charger is an easy test. If that doesn't help:
 
-**Why:** a USB install replaces everything on the controller, so it brings back a panel that can't start the firmware it has.
+- **A Game Day Scoreboard you bought:** it's covered by the 1-year warranty. Start a claim with the [return and warranty form](https://support.gameday-scoreboard.com/claim). Don't open the case: the warranty doesn't cover a scoreboard that's been opened.
+- **A panel you built:** reinstall the firmware over USB from a desktop browser such as Chrome or Edge. See [Install or reinstall the firmware](/get-started/install-firmware/). That erases its settings, so set it up again afterwards.
+
+**Why:** on a panel you built, a USB install replaces everything on the controller, so it brings back a panel that can't start the firmware it has.
 
 ## The panel goes dark or dim at night
 
-Check **Night schedule** under **Schedule** on the device page's Display tab. While it's on, the Home tab says **Night mode until** and the time it ends. Turn the schedule off, change its hours, or set **Screen at night** to On to keep the panel lit at its night brightness.
+Check **Night schedule** on the device page's Display tab. While it's on, the Home tab says **Night mode until** and the time it ends. Pick **Stay on** to turn the schedule off, change its hours, or pick **Dim** to keep the panel lit at its night brightness.
 
 To light the panel for the rest of one night, press the top button, **Turn on for tonight** on the device page, or **ON** on the remote.
 
@@ -174,7 +191,7 @@ A small icon pulsing slowly in the top right corner says something happened to t
 
 **A plug, and Power dipped:** the panel restarted because its power dipped. It lit up at half brightness for 3 seconds, then went to your brightness. Use the power supply that came with it, not a phone charger or a USB port. The icon goes once the panel has run 10 minutes without another dip.
 
-**Why:** the controller's chip runs warmer than the air around the panel, so 75 C on the chip is about 50 C around the panel, from direct sun or no air behind it. A power supply too weak for the panel makes it restart as it lights up, and starting at half brightness gets it past that moment. The device page shows the same words under the board, and **Diagnostics** has **Chip temperature** and **Power dips**, how many it has had. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
+**Why:** the controller's chip runs warmer than the air around the panel, so 75 C on the chip is about 50 C around the panel, from direct sun or no air behind it. A power supply too weak for the panel makes it restart as it lights up, and starting at half brightness gets it past that moment. The device page shows the same words by its picture of the panel, and **Diagnostics** has **Chip temperature** and **Power dips**, how many it has had. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
 
 ## The device page says an update didn't take
 
@@ -185,3 +202,19 @@ If you want to try the update again, press **Install** on the device page. A lat
 **Why:** when a new version crashes as it starts, the panel goes back to the firmware it had. It remembers that version and doesn't install it on its own again, so it doesn't restart into the same bad update every night. See [Updates](/using/updates/).
 
 The device page says **The update to** the new version **didn't take and the panel went back to** the version it's running, with **Install tries it again** under it.
+
+## The device page says it couldn't verify a server
+
+The panel carries a list of the companies that vouch for websites' certificates, and uses it to check that a server is who it says it is. The list comes with the firmware, so a panel that hasn't been updated in years can have one that's out of date. Then the device page says **Couldn't verify where the scores, logos and forecast come from**, naming only the ones it couldn't verify.
+
+- **Scores, logos and the forecast** still show. The panel can't be sure they're real: someone on your network, or between you and the internet, could send it wrong ones. The panel sends no password or key with them. The forecast request does carry your town's place on the map, and looking up a town you type sends what you typed.
+- **Updates** are never installed from a server the panel can't verify. The page says **Couldn't verify the update server, so nothing was installed.**
+- **Flights and a [message list](/using/messages/)** at an `https://` address stop working when the panel can't verify the server, because they can carry a key or something private.
+
+What to do:
+
+1. Check the panel's network. A work, school or hotel network that inspects traffic causes the same notice. Try a phone hotspot or your home Wi-Fi.
+2. Tap **Check for updates** on the **Device** tab. If an update is out, install it: it brings the newer list.
+3. If the page says it couldn't verify the update server, the panel can't update itself. On a panel you built, [install the firmware over USB](/get-started/install-firmware/), which erases its settings. For a Game Day Scoreboard you bought, don't open the case: use **Report a problem** under **Help** on the **Device** tab, or [contact support](https://support.gameday-scoreboard.com/).
+
+The notice about scores, logos and the forecast goes away within a day of the last time the panel couldn't verify a server. The one about updates goes away when the panel next checks for an update and that problem is gone. A restart clears both.

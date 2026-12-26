@@ -114,9 +114,8 @@ static void test_league() {
   }
   CHECK(n >= 60 && alaska && union_ && stonehill);
 
-  CHECK_EQ((int) kLeagueCount, 16);  // the NWSL is 15
   CHECK_EQ((int) game_league_slot((uint8_t) League::MCHK), 11);
-  CHECK(recap_bit((uint8_t) League::MCHK) == (1u << 14));
+  CHECK(league_bit((uint8_t) League::MCHK) == (1u << 14));
 
   SetOp op;
   CHECK(parse_set("favs", "mchk:130,nhl:25", op, 16));
@@ -180,6 +179,15 @@ static void test_pre() {
   CHECK_EQ(hockey_board_record("20-12-10", true), std::string("20-12-10"));  // no NHL points for ties
   CHECK_EQ(hockey_board_record("20-12-10"), std::string("50 pts"));
   CHECK_EQ(p.team_color, std::string(""));  // ESPN gives college hockey no colors
+  // The final and coming-up cards, built from the day's list, are college too
+  Final f;
+  f.league = (uint8_t) League::MCHK;
+  CHECK(final_snapshot(f).nhl.college);
+  Pending up;
+  up.league = (uint8_t) League::MCHK;
+  CHECK(pending_snapshot(up).nhl.college);
+  f.league = up.league = (uint8_t) League::NHL;
+  CHECK(!final_snapshot(f).nhl.college && !pending_snapshot(up).nhl.college);
   GameSnapshot q = event("event_mchk_pre.json", kStonehill);
   CHECK_EQ(q.team_abbr, std::string("STO"));
   CHECK_EQ(q.opp_abbr, std::string("YALE"));

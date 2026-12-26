@@ -10,7 +10,7 @@ On a football Sunday the panel can show two or four games together instead of on
 ## Turn it on
 
 1. Open the device page and go to the Display tab.
-2. Under **During a game**, find **Games on screen**.
+2. Under **During a game**, open **Games at once**. Home has a **Games at once** button too, under the panel's picture.
 3. Set **How many games** to **Two games** or **Four games**. **One game**, the choice to start with, is the board as it always was.
 
 4. Pick a **Look**.
@@ -21,7 +21,7 @@ A single 64x64 panel has no room for a second game, so the setting isn't on its 
 
 ## Which games it shows
 
-- **Your favorites come first**, in the order of your list.
+- **Your favorites come first**, in the order of your list, however many games are on that day.
 - **Then the closest games with the least time left.** In Favorite teams they come from the leagues of your favorites; in Live games, from the leagues you follow.
 - **With four places and fewer live games**, the rest go to your favorites' next games, then the next ones to start.
 - **A final stays up** for two minutes, or 30 seconds when another live game is waiting for its place.
@@ -36,7 +36,7 @@ A [playlist](/using/favorites/#playlists) with **Only this list's games** on, or
 
 Every field, and Hot seat's big game, draw the sport's own ground: a football field with the ball, the line to gain and the red zone, a diamond with its runners, a basketball or volleyball court, a rink, or a soccer pitch.
 
-A touchdown or a goal plays in its game's own place in all three.
+A touchdown or a goal plays in its game's own place in all three. In football the words are **TOUCHDOWN**, **FIELD GOAL** and, for a two-point conversion or a safety, **2-POINT**. An extra point only changes the score, which blinks gold, and a try that lands in the same update as its touchdown is part of that **TOUCHDOWN**. The narrow rows in Hot seat on 128x64 shorten the first two to **TD!** and **FG!**.
 
 ## The big game in Hot seat
 
@@ -58,10 +58,12 @@ With **Hot seat**:
 
 With **Color wall** and **Every field** the games are always the same size. Two are side by side on 256x64 and one over the other on the rest. Four are two by two on 128x64 and 256x64, and one over the other on 128x128. With Every field on 128x64 they are one line each.
 
+A 192x64 screen shows the 128x64 picture on its left two thirds, with the rest dark.
+
 Where Every field has no room for both, the clock and the quarter take turns every few seconds.
 
 ### Every field on 128x64
 
 A quarter of a 128x64 panel is too small for a field, so with three or four games on, **Every field** gives each one a plain line across the whole panel: the teams' letters on their colors at the ends, big scores, and the quarter and the clock in the middle. An arrow beside the quarter points to the team with the ball or at bat, and both turn red in the red zone or with a runner on second or third. A touchdown or a goal takes its game's line for a moment.
 
-The ticker, the full-screen [celebrations](/using/football/#scoring-splashes) and the cards between games wait while more than one game is up.
+The ticker and the cards between games wait while more than one game is up. The full-screen [celebrations](/using/football/#scoring-splashes), your team's win included, don't show then or after.

@@ -57,7 +57,7 @@
 # changes outside its own step (a hand pick) or the page leaves Effects.
 
 external_components:
-  - source: github://bharvey88/esphome-wled-fx@v0.7.0
+  - source: github://bharvey88/esphome-wled-fx@v0.7.1
     components: [wled_fx]
 
 wled_fx:
@@ -257,13 +257,13 @@ esphome:
                 id(gd_fx_restoring) = false;
               if (pin != id(gd_fx_pinned) && !id(gd_fx_installing)) {
                 id(gd_fx_pinned) = pin;
-                id(gd_fx_pin_sync).execute();
+                id(gameday_ctl).sync_pick();
               }
             });
             id(gd_fx_list_select).add_on_state_callback([](size_t index) {
               if ((int) index != id(gd_fx_list_at) && !id(gd_fx_installing)) {
                 id(gd_fx_list_at) = (int) index;
-                id(gd_fx_pin_sync).execute();
+                id(gameday_ctl).sync_pick();
               }
             });
             if (id(gd_fx_pinned)) {
@@ -274,25 +274,18 @@ esphome:
               if (why == ESP_RST_PANIC || why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT || why == ESP_RST_WDT) {
                 ESP_LOGW("effects", "Not back on Effects: the panel restarted from a crash or a freeze");
                 id(gd_fx_pinned) = false;
-                id(gd_fx_pin_sync).execute();
+                id(gameday_ctl).sync_pick();
               } else if (!id(gameday_ctl).display_on()) {
                 // Asleep after a game (the boot step at 300): Power off ends
                 // an effect, so the panel wakes on the Scoreboard.
                 id(gd_fx_pinned) = false;
-                id(gd_fx_pin_sync).execute();
+                id(gameday_ctl).sync_pick();
               } else {
                 id(gd_fx_restoring) = true;
               }
             }
 
 script:
-  # Into flash at once, as gd_sb_pin_sync does for the Smart board.
-  - id: gd_fx_pin_sync
-    mode: restart
-    then:
-      - delay: 1100ms
-      - lambda: 'id(gameday_ctl).sync_soon();'
-
   # Effects back after a restart, once the boot screen is done with the
   # panel on Wi-Fi (boot_hide in pages/boot.yaml). Until then the boot screen
   # has the setup QR code and the Wi-Fi messages, which an effect would
@@ -307,7 +300,7 @@ script:
           if (id(gameday_ctl).screen_dark()) {
             id(gd_fx_restoring) = false;
             id(gd_fx_pinned) = false;
-            id(gd_fx_pin_sync).execute();
+            id(gameday_ctl).sync_pick();
             return;
           }
           const int at = id(gd_fx_list_at);
@@ -393,12 +386,12 @@ script:
                 if (!id(gameday_ctl).display_on() && !id(gameday_ctl).fx_between_up())
                   id(gd_display).turn_on().perform();
             # A Show now picture is up (somebody picked Effects, a playlist
-            # or After the game put it up during one): the picture keeps the
-            # screen for its time, and the effect starts after it
-            # (gd_fx_unhold).
+            # or After the game put it up during one), or somebody is keeping
+            # score: that keeps the screen for its time, and the effect
+            # starts after it (gd_fx_unhold).
             - if:
                 condition:
-                  lambda: 'return id(gameday_ctl).show_now_up();'
+                  lambda: 'return id(gameday_ctl).show_now_up() || id(gameday_ctl).keep_up();'
                 then:
                   - lambda: |-
                       id(gd_fx_saved_loop_ms) = App.get_loop_interval();
@@ -433,7 +426,8 @@ script:
           id(gd_fx).enable_loop();
           ESP_LOGI("effects", "Effects on: %s", id(gd_fx).current_effect_name().c_str());
 
-  # Show now over the Effects page (components/gameday/media_card.cpp): the
+  # Show now over the Effects page (components/gameday/media_card.cpp), and
+  # Keep score, which fires the same two actions (keep_score_screen.cpp): the
   # effect draws with LVGL paused, so the picture on LVGL's top layer would
   # play where nobody sees it. The effect pauses instead, and LVGL draws the
   # picture over the black Effects page. Showing stays Effects, so the
@@ -622,46 +616,3 @@ number:
     name: "Effect Intensity"
     id: gd_fx_intensity
     icon: "mdi:tune"
-
-# Diagnostic sensors gated on the effect, so all three read NA while none
-# runs, and during wled_fx's one second warm-up after an effect change,
-# when its averages are still zero. Internal: every 10 s in Home Assistant
-# was up to 1,080 recorder rows an hour while an effect ran, for numbers
-# only a bench reads, from the DEBUG log's "Sending state" lines.
-sensor:
-  - platform: template
-    name: "Effect FPS"
-    internal: true
-    id: gd_fx_fps
-    icon: "mdi:film"
-    unit_of_measurement: "fps"
-    accuracy_decimals: 1
-    state_class: measurement
-    update_interval: 10s
-    lambda: |-
-      if (!id(gd_fx_on) || id(gd_fx).profile().frames == 0) return NAN;
-      return id(gd_fx).profile().fps_x10() / 10.0f;
-  - platform: template
-    name: "Effect Render Time"
-    internal: true
-    id: gd_fx_render_time
-    icon: "mdi:timer-outline"
-    unit_of_measurement: "µs"
-    accuracy_decimals: 0
-    state_class: measurement
-    update_interval: 10s
-    lambda: |-
-      if (!id(gd_fx_on) || id(gd_fx).profile().frames == 0) return NAN;
-      return id(gd_fx).profile().render_avg_us();
-  - platform: template
-    name: "Effect Output Time"
-    internal: true
-    id: gd_fx_output_time
-    icon: "mdi:timer-outline"
-    unit_of_measurement: "µs"
-    accuracy_decimals: 0
-    state_class: measurement
-    update_interval: 10s
-    lambda: |-
-      if (!id(gd_fx_on) || id(gd_fx).profile().frames == 0) return NAN;
-      return id(gd_fx).profile().output_avg_us();

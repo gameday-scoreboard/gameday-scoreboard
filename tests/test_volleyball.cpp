@@ -24,6 +24,14 @@
 
 using namespace espn;
 
+// The panel's clock for recap.h, here UTC.
+static struct tm utc_tm(int64_t epoch) {
+  time_t t = (time_t) epoch;
+  struct tm out {};
+  gmtime_r(&t, &out);
+  return out;
+}
+
 static int failures = 0;
 static int checks = 0;
 
@@ -123,7 +131,6 @@ static void test_league() {
 
   // The values 10 to 12 are golf's tours: leaderboard leagues, with no
   // place in the arrays kept per game league.
-  CHECK_EQ((int) kLeagueCount, 16);  // men's college hockey is 14, the NWSL 15
   for (uint8_t v = 10; v <= 12; v++) {
     CHECK(league_info((League) v) != nullptr && leaderboard_league((League) v));
     CHECK_EQ((int) game_league_slot(v), (int) kGameLeagueCount);
@@ -152,7 +159,7 @@ static void test_league() {
   CHECK_EQ((int) op.mask, (1 << 13) | (1 << 3));
   CHECK_EQ(std::string(remote_sport_key((uint8_t) Sport::VOLLEYBALL)), std::string("volleyball"));
   CHECK_EQ(std::string(remote_sport_key((uint8_t) Sport::GOLF)), std::string(""));
-  CHECK_EQ(std::string(remote_sport_key(7)), std::string(""));
+  CHECK_EQ(std::string(remote_sport_key(kSportCount)), std::string(""));
 }
 
 static void test_team() {
@@ -518,8 +525,8 @@ static void test_recap() {
   RecapDays days;
   recap_absorb(days, finals, {}, now);
   CHECK_EQ((int) recap_count(days, (uint8_t) League::WCVB), 1);
-  CHECK_EQ(days.empty() ? std::string() : recap_header(days[0], now), std::string("Today's NCAAVB scores"));
-  RecapCards cards = recap_cards(days, recap_bit((uint8_t) League::WCVB), false, now);
+  CHECK_EQ(days.empty() ? std::string() : recap_header(days[0], now, utc_tm), std::string("Today's NCAAVB scores"));
+  RecapCards cards = recap_cards(days, league_bit((uint8_t) League::WCVB), false, now, utc_tm);
   CHECK_EQ((int) cards.size(), 2);  // the header and the final
   GameSnapshot s = final_snapshot(f);
   CHECK(s.sport == Sport::VOLLEYBALL);
@@ -529,8 +536,99 @@ static void test_recap() {
   finals[0].league = 11;
   days.clear();
   recap_absorb(days, finals, {}, now);
-  CHECK(recap_cards(days, recap_bit((uint8_t) League::WCVB), false, now).empty());
+  CHECK(recap_cards(days, league_bit((uint8_t) League::WCVB), false, now, utc_tm).empty());
 }
+
+#if LEAGUE_MCVB()
+// Men's college volleyball: the same board on the men's documents, none of
+// them a match under way (its season starts on 1/6/2027).
+static void test_mens() {
+  constexpr uint32_t kIrvine = 300, kHawaii = 62, kLongBeach = 299, kPennState = 213, kMercy = 2384;
+  const LeagueInfo *l = league_by_key("mcvb");
+  CHECK(l != nullptr && l->league == League::MCVB && l->sport == Sport::VOLLEYBALL && l->logo_by_id && l->season_list);
+  CHECK_EQ((int) League::MCVB, 31);  // saved on panels: never renumbered
+  CHECK_EQ(league_live_name(League::MCVB), std::string("men's college volleyball"));
+  const std::string base = "https://site.api.espn.com/apis/site/v2/sports/volleyball/mens-college-volleyball";
+  CHECK_EQ(team_url(League::MCVB, kIrvine), base + "/teams/300");
+  // The division's biggest day has 26 matches: a team's day reads them all.
+  CHECK_EQ(team_day_url(League::MCVB, 55, parse_iso8601_z("2027-01-08T03:00Z")), base + "/scoreboard?dates=20270107");
+  CHECK_EQ(team_logo_url(League::MCVB, kHawaii, "HAW"),
+           std::string("https://a.espncdn.com/combiner/i?img=/i/teamlogos/ncaa/500-dark/62.png&w=64&h=64"));
+  int n = 0;
+  for (const Team &t : kTeams) {
+    if (t.league != League::MCVB)
+      continue;
+    n++;
+    CHECK(t.abbr[0] != '\0' && strlen(t.abbr) <= 4 && t.espn_id < 1000000);
+    if (t.espn_id == kHawaii)
+      CHECK_EQ(team_option(t), std::string("NCAAMVB: Hawai'i Rainbow Warriors"));
+    if (t.espn_id == kMercy)
+      CHECK_EQ(std::string(t.abbr), std::string("MRCY"));
+  }
+  CHECK(n >= 70 && n < 83);  // the top division, not all of ESPN's list
+
+  // The season's first match, against a school with no logo or color.
+  GameSnapshot p = event("event_mcvb_pre.json", kPennState);
+  CHECK(p.state == GameState::PRE && p.team_abbr == "PSU" && p.opp_abbr == "RWC");
+  CHECK(p.opp_logo.empty() && p.opp_color.empty());
+
+  // LBSU 3, UCI 2 on 4/17/2026.
+  GameSnapshot f = event("event_mcvb_final5.json", kLongBeach);
+  CHECK(f.state == GameState::POST && f.completed && f.team_winner);
+  CHECK_EQ(board_team_score(f), 3);
+  CHECK_EQ(volleyball_sets(f), std::string("25-17 25-21 24-26 21-25 15-9"));
+
+  // The NCAA final, whose "NC" would read as North Carolina.
+  GameSnapshot t = event("event_mcvb_title.json", kIrvine);
+  CHECK_EQ(t.game_name, std::string("NCAA Tournament - Final"));
+  CHECK_EQ((int) t.opp_rank, 2);
+  CHECK_EQ(volleyball_sets(t), std::string("25-15 18-25 18-25 20-25"));
+
+  // 4/24/2026: five finals, then an event with nothing in it. LIU's logo is
+  // at an address of its own.
+  std::string day = slurp("day_mcvb_20260424.json");
+  LiveList on;
+  FinalList finals;
+  PendingList later;
+  int64_t next = -1;
+  CHECK(parse_live_games(day, on, &next, &finals, &later));
+  CHECK(on.empty() && later.empty() && finals.size() == 5);
+  CHECK_EQ(dark_logo("https://a.espncdn.com/guid/df843c8f-d95b-3f75-af30-dd61e9b65297/logos/default.png"),
+           std::string("https://a.espncdn.com/combiner/i?img=/guid/df843c8f-d95b-3f75-af30-dd61e9b65297/logos/"
+                       "default-dark.png&w=64&h=64"));
+
+  Schedule s;
+  CHECK(parse_team_str(slurp("team_mcvb_uci.json"), s));
+  CHECK_EQ(s.event_id, std::string("401934865"));
+  std::vector<Upcoming> up;
+  CHECK(parse_upcoming_str(slurp("schedule_mcvb_uci.json"), kIrvine, 4, up));
+  CHECK(up.size() == 4 && up[0].opp_abbr == "NJIT");
+
+  // UC Irvine's 2026: 21-9 with the NCAA final it lost, which ESPN had as
+  // the regular season's. Were it the postseason's, as the women's has been
+  // since 2026, the record would be the same.
+  std::string season = slurp("schedule_mcvb_uci_2026.json");
+  SeasonRead r;
+  CHECK(parse_season_str(season, kIrvine, r));
+  CHECK_EQ(season_record(r, Sport::VOLLEYBALL, ""), std::string("21-9"));
+  CHECK(!r.post);
+  JsonDocument doc;
+  CHECK(!deserializeJson(doc, season));
+  int tourney = 0;
+  for (JsonObject e : doc["events"].as<JsonArray>()) {
+    if (strncmp(e["competitions"][0]["notes"][0]["headline"] | "", "NC Men's", 8) == 0) {
+      e["seasonType"]["type"] = 3;
+      tourney++;
+    }
+  }
+  CHECK_EQ(tourney, 4);
+  season.clear();
+  serializeJson(doc, season);
+  CHECK(parse_season_str(season, kIrvine, r));
+  CHECK_EQ(season_record(r, Sport::VOLLEYBALL, ""), std::string("21-9"));
+  CHECK(!r.post);
+}
+#endif
 
 int main() {
   test_league();
@@ -544,6 +642,9 @@ int main() {
   test_action_and_interest();
   test_home_assistant();
   test_recap();
+#if LEAGUE_MCVB()
+  test_mens();
+#endif
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

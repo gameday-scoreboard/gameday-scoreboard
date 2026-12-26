@@ -40,22 +40,24 @@ inline bool baseball_grand_slam(const GameSnapshot &prev, const GameSnapshot &cu
 inline int baseball_home_score(const GameSnapshot &s) { return s.team_home ? s.team_score : s.opp_score; }
 inline int baseball_away_score(const GameSnapshot &s) { return s.team_home ? s.opp_score : s.team_score; }
 
-// A walk-off: the home side takes the lead in the bottom of the 9th or
-// later, which ends the game there and then. The read before was in the 9th
-// or later with the home side level or behind (any half: a missed read can
-// skip the break), and this one has it ahead, either still in progress in
-// the bottom half (ESPN often posts the run before the final) or final.
+// A walk-off: the home side takes the lead in the bottom of the 9th
+// (softball's 7th) or later, which ends the game there and then. The read
+// before was in that inning or later with the home side level or behind (any
+// half: a missed read can skip the break), and this one has it ahead, either
+// still in progress in the bottom half (ESPN often posts the run before the
+// final) or final. A game that ends on the run rule is no walk-off: the home
+// side was ahead already.
 inline bool baseball_walk_off(const GameSnapshot &prev, const GameSnapshot &cur) {
   if (!celeb_same_game(prev, cur) || cur.sport != Sport::BASEBALL)
     return false;
-  if (prev.state != GameState::IN || prev.period < 9)
+  if (prev.state != GameState::IN || prev.period < cur.mlb.innings)
     return false;
   if (baseball_home_score(prev) > baseball_away_score(prev))
     return false;
   if (baseball_home_score(cur) <= baseball_away_score(cur) || baseball_home_score(cur) <= baseball_home_score(prev))
     return false;
   if (cur.state == GameState::IN)
-    return cur.period >= 9 && cur.mlb.half == Half::BOTTOM;
+    return cur.period >= cur.mlb.innings && cur.mlb.half == Half::BOTTOM;
   return cur.state == GameState::POST && cur.completed;
 }
 

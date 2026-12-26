@@ -10,6 +10,8 @@
 #include <cstring>
 #include <algorithm>
 
+#include "hockey_colors.h"
+
 namespace espn {
 
 using detail::add_last_play;
@@ -31,21 +33,19 @@ template<size_t N> static void put(char (&dst)[N], const char *src, size_t len) 
 namespace detail {
 
 void fill_hockey_filter(JsonObject ev) {
-  ev["uid"] = true;
-  ev["season"]["type"] = true;
-  JsonObject comp = ev["competitions"][0];
-  comp["series"]["type"] = true;
-  comp["series"]["summary"] = true;
-  JsonObject stat = comp["competitors"][0]["statistics"].add<JsonObject>();
-  stat["name"] = true;
-  stat["displayValue"] = true;
+  keep(ev, {"uid"});
+  keep(keep_in(ev, "season"), {"type"});
+  JsonObject comp = keep_each(ev, "competitions");
+  keep(keep_in(comp, "series"), {"type", "summary"});
+  JsonObject c = keep_each(comp, "competitors");
+  keep(keep_each(c, "statistics"), {"name", "displayValue"});
   // The hat trick: who has how many goals (fill_leaders_filter keeps the
   // leader lists; this adds the player's id).
-  JsonObject list = comp["competitors"][0]["leaders"][0];
-  list["name"] = true;
-  JsonObject top = list["leaders"][0];
-  top["displayValue"] = true;
-  top["athlete"]["id"] = true;
+  JsonObject list = keep_each(c, "leaders");
+  keep(list, {"name"});
+  JsonObject top = keep_each(list, "leaders");
+  keep(top, {"displayValue"});
+  keep(keep_in(top, "athlete"), {"id"});
 }
 
 // Each side's players on two goals or more in this game, from ESPN's goal
@@ -127,11 +127,28 @@ static void college_abbr(uint32_t id, std::string &abbr) {
   if (abbr.size() <= 5)
     return;
   for (const Team &t : kTeams)
-    if (t.league == League::MCHK && t.espn_id == id) {
+    if (college_hockey(t.league) && t.espn_id == id) {
       abbr = t.abbr;
       return;
     }
 }
+
+#if LEAGUE_WCHK()
+// Women's college hockey, league 92. Its period 5 is a shootout only when
+// ESPN's words say so ("Final/SO"): "Final/2OT" is a conference tournament.
+static void womens_college(const char *uid, GameSnapshot &s) {
+  if (uid == nullptr || strstr(uid, "~l:92~") == nullptr)
+    return;
+  Hockey &h = s.nhl;
+  h.college = true;
+  college_abbr(s.team_id, s.team_abbr);
+  college_abbr(s.opp_id, s.opp_abbr);
+  h.college_so = s.period >= 5 && (s.short_detail.find("SO") != std::string::npos ||
+                                   s.short_detail.find("Shootout") != std::string::npos);
+  fill_hockey_color(League::WCHK, s.team_id, s.team_color);
+  fill_hockey_color(League::WCHK, s.opp_id, s.opp_color);
+}
+#endif
 
 void hockey_from_event(JsonObjectConst ev, GameSnapshot &s) {
   Hockey &h = s.nhl;
@@ -141,6 +158,16 @@ void hockey_from_event(JsonObjectConst ev, GameSnapshot &s) {
     college_abbr(s.team_id, s.team_abbr);
     college_abbr(s.opp_id, s.opp_abbr);
   }
+#if LEAGUE_WCHK()
+  womens_college(ev["uid"].as<const char *>(), s);
+#endif
+#if LEAGUE_PWHL()
+  h.pwhl = pwhl_uid(ev["uid"].as<const char *>());
+  if (h.pwhl) {
+    fill_hockey_color(League::PWHL, s.team_id, s.team_color);
+    fill_hockey_color(League::PWHL, s.opp_id, s.opp_color);
+  }
+#endif
   JsonObjectConst comp = ev["competitions"][0];
   // A playoff series only, as basketball: in the regular season ESPN's
   // series is the season series, and the records stay.
@@ -300,6 +327,24 @@ std::string hockey_board_record(const std::string &wlo, bool college) {
     return wlo;
   return std::to_string(2 * w + otl) + " pts";
 }
+
+#if LEAGUE_PWHL()
+std::string pwhl_board_record(const std::string &record, bool live) {
+  if (record.size() <= 7 && !live)
+    return record;
+  long points = 0;
+  const char *p = record.c_str();
+  for (int each = 3; each >= 0; each--) {
+    char *end = nullptr;
+    const long games = strtol(p, &end, 10);
+    if (end == p || games < 0 || games > 999 || *end != (each > 0 ? '-' : '\0'))
+      return record;
+    points += each * games;
+    p = end + 1;
+  }
+  return std::to_string(points) + " pts";
+}
+#endif
 
 // ---- the row under the clock ---------------------------------------------------
 

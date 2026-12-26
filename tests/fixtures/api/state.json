@@ -14,6 +14,37 @@
   "rotsec": 60,
   "lockon": 15,
   "release": 30,
+  "tv_delay": 22,
+  "tv_sync": {
+    "result": "ahead",
+    "tap": 1766359990,
+    "at": 1766360000,
+    "away": "MTL",
+    "home": "DAL",
+    "scores": [
+      {
+        "away": 7,
+        "home": 14,
+        "ago": -4,
+        "kind": "score",
+        "text": "D.Prescott pass deep right to C.Lamb",
+        "clock": "8:42 2nd",
+        "down": "",
+        "team": "DAL"
+      }
+    ],
+    "matched": {
+      "away": 7,
+      "home": 14,
+      "ago": -4,
+      "kind": "score",
+      "text": "D.Prescott pass deep right to C.Lamb",
+      "clock": "8:42 2nd",
+      "down": "",
+      "team": "DAL"
+    },
+    "ahead_s": 4
+  },
   "collide": 0,
   "favs": [
     {
@@ -204,6 +235,8 @@
   "wxunit": 0,
   "wxline": 0,
   "wxlook": 1,
+  "clklook": 0,
+  "clkdate": true,
   "leaderboards": "golf:pga",
   "lbleagues": [
     {"key": "pga", "name": "PGA Tour", "sport": "golf"},
@@ -226,6 +259,8 @@
     "code": 3,
     "cond": "Cloudy",
     "night": false,
+    "src": "nws",
+    "nws": 200,
     "days": [
       {"d": "Thu", "hi": 80, "lo": 66, "code": 61},
       {"d": "Fri", "hi": 75, "lo": 67, "code": 2}
@@ -318,11 +353,16 @@
   "update_failed": "2026.10.2",
   "update_important": true,
   "update_shown": 1793142120,
+  "unverified": [
+    "scores",
+    "updates"
+  ],
   "msg": "",
   "msgurl": "http://homeassistant.local:8123/local/gameday.txt",
   "msgevery": 2,
   "msgread": {
-    "status": 200,
+    "status": 0,
+    "page": true,
     "entries": 3
   },
   "hook": "http://192.168.1.20:1880/gameday",
@@ -464,6 +504,7 @@
     "rssi": -54,
     "espn": 200,
     "espn_ago": 5,
+    "espn_out": 0,
     "version": "2026.10.1",
     "built": 1792630693,
     "channel": "stable",
@@ -493,6 +534,9 @@
   "preview": {
     "on": true,
     "left": 22
+  },
+  "keep": {
+    "on": false
   },
   "ages": {
     "wx_read_s": 312,

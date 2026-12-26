@@ -35,9 +35,10 @@ inline const char *leaders_stage_name(LeadersStage s) {
 
 // The stage the board's game is at, NONE between them. Soccer never: the
 // summary's leaders there are shots and passes, and the goal scorers are
-// already on the ticker. Nor volleyball: ESPN's summary has no players' stats.
+// already on the ticker. Nor volleyball or lacrosse: ESPN's summary has no
+// players' stats.
 inline LeadersStage leaders_stage(const GameSnapshot &g) {
-  if (!g.valid || g.sport == Sport::SOCCER || g.sport == Sport::VOLLEYBALL)
+  if (!g.valid || g.sport == Sport::SOCCER || g.sport == Sport::VOLLEYBALL || is_lacrosse(g.sport))
     return LeadersStage::NONE;
   if (g.state == GameState::POST)
     return g.completed ? LeadersStage::FINAL : LeadersStage::NONE;
@@ -54,8 +55,10 @@ inline LeadersStage leaders_stage(const GameSnapshot &g) {
                  ? LeadersStage::HALF
                  : LeadersStage::NONE;
     case Sport::BASEBALL:
-      return g.period == 5 && (g.mlb.half == Half::MID || g.mlb.half == Half::END) ? LeadersStage::HALF
-                                                                                    : LeadersStage::NONE;
+      // Halfway: after the 5th, softball's 4th
+      return g.period == (g.mlb.innings + 1) / 2 && (g.mlb.half == Half::MID || g.mlb.half == Half::END)
+                 ? LeadersStage::HALF
+                 : LeadersStage::NONE;
     default:
       return LeadersStage::NONE;
   }
@@ -365,25 +368,24 @@ namespace detail {
 // leaders). Everything else, the plays and drives that make up most of the
 // document, is skipped as it streams.
 inline void fill_summary_filter(JsonObject f, Sport sport) {
-  f["header"]["id"] = true;
+  keep(keep_in(f, "header"), {"id"});
   if (sport == Sport::BASEBALL) {
-    JsonObject p = f["boxscore"]["players"].add<JsonObject>();
-    p["team"]["id"] = true;
-    JsonObject s = p["statistics"].add<JsonObject>();
-    s["type"] = true;
-    s["labels"] = true;
-    JsonObject a = s["athletes"].add<JsonObject>();
-    a["athlete"]["shortName"] = true;
-    a["stats"] = true;
+    JsonObject p = keep_each(keep_in(f, "boxscore"), "players");
+    keep(keep_in(p, "team"), {"id"});
+    JsonObject s = keep_each(p, "statistics");
+    keep(s, {"type", "labels"});
+    JsonObject a = keep_each(s, "athletes");
+    keep(a, {"stats"});
+    keep(keep_in(a, "athlete"), {"shortName"});
     return;
   }
-  JsonObject l = f["leaders"].add<JsonObject>();
-  l["team"]["id"] = true;
-  JsonObject cat = l["leaders"].add<JsonObject>();
-  cat["name"] = true;
-  JsonObject top = cat["leaders"].add<JsonObject>();
-  top["displayValue"] = true;
-  top["athlete"]["shortName"] = true;
+  JsonObject l = keep_each(f, "leaders");
+  keep(keep_in(l, "team"), {"id"});
+  JsonObject cat = keep_each(l, "leaders");
+  keep(cat, {"name"});
+  JsonObject top = keep_each(cat, "leaders");
+  keep(top, {"displayValue"});
+  keep(keep_in(top, "athlete"), {"shortName"});
 }
 
 // One side's top entry in a leaders category, null when it has none.

@@ -24,10 +24,13 @@
 #include <sstream>
 #include <string>
 
+#include "cert_trust.h"
 #include "fx_names_stub.h"
 #include "guard.h"
 #include "health.h"
+#include "keep_score.h"
 #include "media_lib.h"
+#include "owner_keys.h"
 #include "preview.h"
 #include "set_request.h"
 #include "wifi_history.h"
@@ -268,6 +271,13 @@ std::string full_preview_json() {
   return buf;
 }
 
+// The unverified list, spliced only when there is something in it (cert_trust.h).
+std::string full_unverified_json() {
+  char buf[espn::kUnverifiedJsonMax];
+  espn::unverified_json(buf, {true, true, true, true});
+  return buf;
+}
+
 std::string full_wifi_json() {
   static int8_t rssi[espn::kWifiMinutes];
   static espn::WifiDrop drops[espn::kWifiDrops];
@@ -285,7 +295,9 @@ std::string full_wifi_json() {
     w.up(t);
   }
   w.sample(t + 60, true, -60);
-  return w.json(t + 60, true, -60);
+  espn::PsString out;
+  w.json(out, t + 60, true, -60);
+  return std::string(out.data(), out.size());
 }
 
 void test_state() {
@@ -325,7 +337,7 @@ void test_state() {
   for (const auto &k : appended)
     firmware.insert(k);
   // Their contents, from the headers that write them
-  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}, {"preview", full_preview_json()}};
+  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}, {"preview", full_preview_json()}, {"keep", espn::keep_state_json(true)}, {"unverified", full_unverified_json()}};
   for (const auto &p : parts) {
     JsonDocument doc;
     DeserializationError err = deserializeJson(doc, p.second);
@@ -359,8 +371,16 @@ void test_wifi_route() {
   compare("tests/fixtures/api/wifi.json", "key", firmware, listed);
 }
 
+std::set<std::string> owner_set_keys() {
+  std::set<std::string> keys;
+  for (const char *k : espn::kSetKeys)
+    if (owner_key(k))
+      keys.insert(k);
+  return keys;
+}
+
 void test_set_params() {
-  std::set<std::string> firmware(std::begin(espn::kSetKeys), std::end(espn::kSetKeys));
+  std::set<std::string> firmware = owner_set_keys();
   compare("tests/fixtures/api/set_params.json", "set parameter", firmware,
           string_array("fixtures/api/set_params.json"));
 }
@@ -490,7 +510,7 @@ void test_types() {
   if (deserializeJson(lib, library_json()) == DeserializationError::Ok)
     check_types("the firmware's library list", lib.as<JsonVariantConst>(), types["library"], "");
   JsonObjectConst state = types["state"];
-  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}, {"preview", full_preview_json()}};
+  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}, {"preview", full_preview_json()}, {"keep", espn::keep_state_json(true)}, {"unverified", full_unverified_json()}};
   for (const auto &p : parts) {
     JsonDocument doc;
     if (deserializeJson(doc, p.second) == DeserializationError::Ok)
@@ -581,7 +601,7 @@ void test_set_forms() {
   JsonDocument forms;
   if (!load_fixture("fixtures/api/set_forms.json", forms))
     return;
-  std::set<std::string> firmware(std::begin(espn::kSetKeys), std::end(espn::kSetKeys)), listed;
+  std::set<std::string> firmware = owner_set_keys(), listed;
   for (JsonPairConst p : forms.as<JsonObjectConst>()) {
     const std::string k = p.key().c_str();
     listed.insert(k);
@@ -692,6 +712,19 @@ void test_schedule_writes_in_order() {
   }
 }
 
+// A favorite's game with no start time, or one moved up, is looked at before
+// it starts, on a dark screen too: gameday.cpp can't run here, so this checks
+// that the rule test_parse.cpp covers is asked.
+void test_start_is_looked_at() {
+  const std::string src = strip_comments(slurp(kSource));
+  for (const char *sig : {"void GamedayComponent::start_fav_job_(", "bool GamedayComponent::standby_owed_("}) {
+    const std::string body = function_body(src, sig);
+    SCHECK(!body.empty(), "the source scan found no %s; update test_api.cpp", sig);
+    SCHECK(body.find("fav_look_due_(") != std::string::npos, "%s: %s waits six hours to see a start that moved", kSource,
+           sig);
+  }
+}
+
 // A remote button's team that isn't a favorite is read only while its button
 // is in use, so the waits for a gap between the favorites' reads skip it.
 // Counted, its read is due forever, and the weather, the kickoff forecast, the
@@ -708,13 +741,63 @@ void test_button_team_leaves_gaps() {
   }
 }
 
+// A game ESPN stopped serving is let go in both modes: gameday.cpp can't run
+// here, so this checks that the rules test_parse.cpp covers are asked.
+void test_gone_game_is_let_go() {
+  const std::string src = strip_comments(slurp(kSource));
+  const std::vector<std::vector<std::string>> asks = {
+      {"apply_fav_job_", "reread_fav_after_poll(j.game_gone"},
+      {"start_fav_job_", "team_read_first("},
+      {"start_job_", "scan_for_gone_game("},
+  };
+  for (const auto &a : asks) {
+    const std::string body = function_body(src, "void GamedayComponent::" + a[0] + "(");
+    SCHECK(!body.empty(), "the source scan found no %s; update test_api.cpp", a[0].c_str());
+    SCHECK(body.find(a[1]) != std::string::npos, "%s: %s keeps a game ESPN stopped serving (no %s)", kSource,
+           a[0].c_str(), a[1].c_str());
+  }
+  // The two polls in a row are that favorite's own, not the board's count,
+  // which another favorite's failed read adds to.
+  const std::string fav = function_body(src, "void GamedayComponent::apply_fav_job_(");
+  SCHECK(std::regex_search(fav, std::regex(R"(reread_fav_after_poll\([^;{]*e\.poll_fails\))")),
+         "%s: apply_fav_job_ counts other reads as failed polls of this game", kSource);
+  // A look for another game that failed is asked for again: the gone game's
+  // polls ask only once.
+  SCHECK(std::regex_search(src, std::regex(R"(if \(!j\.scan_ok && j\.live\.empty\(\)\) \{[^}]*gone_event_[^}]*force_schedule_ = true;)")),
+         "%s: a failed scan forgets that ESPN stopped serving the board's game", kSource);
+  // That look waits out the back-off, and one that worked doesn't end the run
+  // of failures: with two games listed that ESPN won't serve, the panel would
+  // read every league nonstop.
+  const std::string apply = function_body(src, "void GamedayComponent::apply_job_(");
+  SCHECK(std::regex_search(apply, std::regex(R"(if \(!::espn::gone_game_waits\([^{;]*this->misses_\)\) \{\s*this->schedule_next_\(0\);\s*return;\s*\}\s*\}\s*this->emit_\(\{\}\);\s*this->schedule_next_\(this->back_off_\(\)\);)")),
+         "%s: a look for another game doesn't wait out the back-off", kSource);
+  SCHECK(std::regex_search(apply, std::regex(R"(if \(!j\.scan_cached && !j\.scan_lost\)\s*this->clear_backoff_\(\);)")),
+         "%s: a look for another game starts the back-off over", kSource);
+  // Favorite teams: whose turn it is comes from who went last, and a team
+  // read whose game was refused doesn't start the wait over.
+  const std::string start = function_body(src, "void GamedayComponent::start_fav_job_(");
+  SCHECK(start.find("team_read_first(this->fail_run_.streak, this->fav_polled_last_)") != std::string::npos &&
+             start.find("this->fav_polled_last_ = refresh < 0;") != std::string::npos,
+         "%s: start_fav_job_ doesn't keep whose turn was last", kSource);
+  SCHECK(std::regex_search(fav, std::regex(R"(if \(::espn::team_read_ends_run\([^;{]*j\.throttled\)\)\s*this->clear_backoff_\(\);)")),
+         "%s: a team read ends the run of failures though its game was refused", kSource);
+  // A favorite's refresh is asked for again whichever of its two reads failed.
+  // Left alone, a team with its game waits six hours.
+  SCHECK(std::regex_search(fav, std::regex(R"(if \(!j\.schedule_ok\) \{[^}]*e\.fetched_ms =\s*::espn::fav_stamp_after_fail\()")),
+         "%s: a favorite's failed team read isn't tried again for six hours", kSource);
+  SCHECK(std::regex_search(fav, std::regex(R"(if \(!j\.game_ok\) \{\s*if \(j\.need_schedule\)\s*e\.fetched_ms =\s*::espn::fav_stamp_after_fail\()")),
+         "%s: a favorite's game read that failed after its team's isn't tried again for six hours", kSource);
+}
+
 int main() {
   fx_stub::install();
   test_state();
   test_setters_rebuild_state();
   test_timed_changes_leave_the_panel_off();
   test_schedule_writes_in_order();
+  test_start_is_looked_at();
   test_button_team_leaves_gaps();
+  test_gone_game_is_let_go();
   test_wifi_route();
   test_set_params();
   test_actions();

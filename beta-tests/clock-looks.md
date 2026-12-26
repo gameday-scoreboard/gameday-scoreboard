@@ -1,0 +1,5 @@
+- try: Under Showing, pick Clock, tap Clock settings under the pictures, then try each Look. Each one shows the right time and is easy to read from across the room, by day and at night brightness.
+- try: Leave the Clock on Digital for an evening. The time changes on the minute, and the hour, the date and AM or PM change when they should.
+- try: In Clock settings, with Look on Digital, turn Show date off. The small line goes away and the numbers get bigger. Turn it on again and the line is back.
+- try: With the Clock up, pick Scoreboard under Showing. The clock stays up until the scoreboard comes, with no black screen between them.
+- bench: Every look on real 64x64, 128x128, 192x64 and 256x64 screens, with nothing cut off. Digital, Wall clock and Night dial have some black at the sides on 192x64 and 256x64.

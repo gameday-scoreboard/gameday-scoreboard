@@ -114,6 +114,14 @@ class ImprovBLEComponent final : public Component,
   static uint16_t open_links();
   // Hang up on every phone connected to the BLE server.
   static void hang_up();
+  // Stop advertising before Bluetooth goes off, so no phone connects while
+  // Bluedroid shuts down: a link made then crashes it (gd_ble_off in
+  // gameday-common.yaml). Stays off until resume_advertising(), whatever
+  // Improv does meanwhile. True when the panel was advertising. Main loop only.
+  bool pause_advertising();
+  // Advertise again if Improv still wants to: Wi-Fi dropped again before
+  // Bluetooth was off, or this is the next outage. Main loop only.
+  void resume_advertising();
   // Called after a failed handover to hand the Wi-Fi component every saved
   // network again (components/saved_networks), not just the one put back.
   // It returns false when it left the live list alone (nothing saved), and
@@ -146,6 +154,10 @@ class ImprovBLEComponent final : public Component,
   // range could move a set-up panel onto their own network while its Wi-Fi
   // was down (for the 30 s it takes Bluetooth to come on).
   bool needs_button() const;
+  // Whether a press of the authorizer has setup open now: from the press, also
+  // before Bluetooth is on, until authorized_duration_ runs out, and longer
+  // while a phone is connected. Main loop only.
+  bool press_open(uint32_t now) const;
   // True once after a press of the authorizer that counts for setup (off
   // Wi-Fi, on a panel that asks for it), so the button's own click (the
   // display toggle) can skip that press.
@@ -188,6 +200,7 @@ class ImprovBLEComponent final : public Component,
   bool setup_mode_{false};           // see set_setup_mode()
   bool authorizing_press_{false};    // see take_authorizing_press()
   bool handover_failed_{false};      // see handover_failed()
+  bool advertising_paused_{false};   // see pause_advertising()
   uint32_t failed_ms_{0};            // see failed_ms()
   std::string failed_ssid_;          // see failed_ssid()
   std::function<bool()> restore_networks_;  // see set_restore_networks()
@@ -212,7 +225,8 @@ class ImprovBLEComponent final : public Component,
   wifi_list::LostReason advertised_lost_{wifi_list::LostReason::UNKNOWN};
   void lost_event_(wifi_list::LostEvent e);
   // lost_event_() for the events wifi_list::lost_counts() lets through.
-  void lost_note_(wifi_list::LostEvent e);
+  // True when it went through.
+  bool lost_note_(wifi_list::LostEvent e);
   // The fix step's facts, gathered now (wifi_list::FixFacts).
   wifi_list::FixFacts fix_facts_(uint32_t now);
   // Works out which step of fixing a lost Wi-Fi network the panel is on

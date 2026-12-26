@@ -26,7 +26,7 @@ Two blueprints do the most-asked things. Import one in Home Assistant under **Se
 - **Flash the lights in team colors on a score**: `https://docs.gameday-scoreboard.com/blueprints/gameday-score-lights.yaml`. Pick your lights, your team's scores or both, which plays count and how many flashes. The lights flash in the scoring team's color and then go back the way they were.
 - **Goal horn on a speaker**: `https://docs.gameday-scoreboard.com/blueprints/gameday-goal-horn.yaml`. Pick a speaker and a sound, and a second sound for a win if you like.
 
-Then press **Send a test event** in the device page's **Game events** card. It sends a made-up score for your team, so you can watch the lights flash or set the speaker's volume without waiting for a game.
+Then press **Send a test event** under **Home Assistant and webhooks** on the device page's Device tab. It sends a made-up score for your team, so you can watch the lights flash or set the speaker's volume without waiting for a game.
 
 :::tip
 A team whose color is very dark, like navy, looks dim on most bulbs. The blueprint turns the lights to full brightness, but a light strip shows dark colors better than a bulb does.
@@ -43,7 +43,7 @@ Every event has these fields. Every value is text, so match `"true"` and `"7"` i
 | `sport` | `football`, `baseball`, `basketball`, `hockey`, `soccer` or `volleyball`. |
 | `team`, `opponent` | The two sides, like `DAL` and `PHI`. `team` is the side the event is about: the side that scored, the side that leads now, or for the rest, the side on the left of the board. |
 | `team_score`, `opponent_score` | The score now, `team`'s first. In volleyball, the sets won. |
-| `my_team` | `true` when `team` is your team. Always `false` in Live games, where neither side is yours. |
+| `my_team` | `true` when `team` is your team. When two of your favorites play each other, either one is. Always `false` in Live games, where neither side is yours. |
 | `team_color`, `opponent_color` | ESPN's color for each side, like `#002A5C`. |
 | `team_rgb`, `opponent_rgb` | The same colors as `0,42,92`, ready for a light's `rgb_color`. |
 | `game_id` | ESPN's id for the game. |
@@ -135,6 +135,7 @@ data:
 - The events of one moment come together and in order: a touchdown that takes the lead is a `score`, then a `lead_change`. A score on the last play arrives with the final.
 - Each one comes once. When the board takes turns between games, in Live games or with two favorites playing at once, a score in the game that's off the board arrives when the board comes back to that game.
 - Events come only while **Showing** is on the Scoreboard and the panel is lit. On any other page, with **Panel on** off, or with the screen off for the night, the panel sends none. Back on the Scoreboard the first event is the next thing that happens: a score from while it was away never fires.
+- A favorite's game in progress that the panel didn't read for over an hour, because it was in Live games, on a playlist without that team or without internet, is picked up as it stands. Game Status and the scores update, and what happened in between sends no events, the final included.
 - After the panel restarts, or starts following a game already under way, the first event is the next thing that happens, not the ones before it. A panel turned on inside the heads-up window sends no heads-up for that game.
 - ESPN sometimes serves an older copy of a game for a moment. The panel ignores a score that goes down and comes back, so nothing repeats. A score ESPN takes back for good, like a touchdown overturned on review, counts after a minute and a half, without an event. If the next score or the final comes during that time, its event goes out when the minute and a half is up. That includes a field goal that arrives in the same update that takes a touchdown off, and in football a new touchdown that brings the score back to where it was, once ESPN has shown a play after the overturned one.
 - A period ends at the break after it, or when the next one is under way if the panel missed the break. The final ends the last period itself.
@@ -142,7 +143,7 @@ data:
 
 ## The heads-up before the start
 
-**Heads-up before the start** in the device page's **Game events** card sets how long before the start `esphome.gameday_pregame` goes out: off, or 5 minutes to 2 hours. It's 15 minutes until you change it. Use it to turn the panel, the TV or the room lights on:
+**Heads-up before the start**, under **Home Assistant and webhooks** on the device page's Device tab, sets how long before the start `esphome.gameday_pregame` goes out: off, or 5 minutes to 2 hours. It's 15 minutes until you change it. Use it to turn the panel, the TV or the room lights on:
 
 ```yaml
 - alias: "Game day lights before kickoff"
@@ -159,7 +160,7 @@ data:
 
 ## A webhook, without Home Assistant
 
-No Home Assistant? The panel can post the same events to an address on your network, for Node-RED, a script or anything else that takes a web request. Put the address in **Also post them to a web address** on the device page and press **Save**.
+No Home Assistant? The panel can post the same events to an address on your network, for Node-RED, a script or anything else that takes a web request. On the device page's Device tab, open **Home Assistant and webhooks**, put the address in **Also post them to a web address** and press **Save**.
 
 Each event is a `POST` with a small JSON body, the same fields as above with `event` and `panel` first:
 
@@ -169,9 +170,9 @@ Each event is a `POST` with a small JSON body, the same fields as above with `ev
 
 - The address starts with `http://`. The panel doesn't post over `https://`: it is meant for something on your home network, and a second secure connection beside ESPN's would cost the panel memory it needs for the board.
 - The address is plain letters, numbers and symbols, with no spaces. The device page says so when it has an accented letter or a curly quote; copy it from the browser's address bar, which writes those out in a form the panel takes.
-- Each event gets one try, with a few seconds to answer. A listener that is down misses the event; the panel never holds up the board waiting for it, and never retries. Events wait while the panel's Wi-Fi is down, up to the last six. Posting leaves no memory behind, so a webhook can stay on through weeks of game days without a restart.
-- The card says how the last post went: delivered, an error code from your listener, or no answer.
-- Home Assistant has webhooks of its own: an automation with a **Webhook** trigger gives you an address like `http://homeassistant.local:8123/api/webhook/<id>` that works here too. A name ending in `.local` is looked up on your network the way your phone does it; if the card says the last post got no answer, use the IP address instead.
+- Each event gets one try, with about 8 seconds to connect and answer. A listener that is down misses the event; the panel never holds up the board waiting for it, and never retries. Events wait while the panel's Wi-Fi is down, up to the last six. Posting leaves no memory behind, so a webhook can stay on through weeks of game days without a restart.
+- The page says how the last post went: delivered, an error code from your listener, or no answer. Only the status code of the answer matters; the panel ignores the rest.
+- Home Assistant has webhooks of its own: an automation with a **Webhook** trigger gives you an address like `http://homeassistant.local:8123/api/webhook/<id>` that works here too. A name ending in `.local` is looked up on your network the way your phone does it; if the page says the last post got no answer, use the IP address instead.
 
 ## Entities for the game
 

@@ -287,11 +287,10 @@ static void test_sky_receiver() {
   CHECK(parse_sky(empty, kHomeLat, kHomeLon, 25.0f, s));
   CHECK_EQ((int) s.n, 0);
 
-  // The firmware's entry point reads through a WxSource.
-  struct StringSource : WxSource {
+  // The firmware's entry point reads through a ByteSource.
+  struct StringSource : ByteSource {
     explicit StringSource(const std::string &s) : s(s) {}
-    int read() override { return pos < s.size() ? (unsigned char) s[pos++] : -1; }
-    size_t readBytes(char *dst, size_t n) override {
+    size_t next_block(char *dst, size_t n) override {
       size_t take = std::min(n, s.size() - pos);
       memcpy(dst, s.data() + pos, take);
       pos += take;
@@ -641,6 +640,49 @@ static void test_pick() {
   CHECK_EQ(f1_text_w("52\u00B0 NE", F1Font::F8), 6 * 5);
 }
 
+// A town well above sea level: a plane's altitude is from sea level, how high
+// it is in the owner's sky from home. Denver is at 1,609 m, 5,279 ft.
+static Plane denver(const char *hex, float dist_km, int32_t alt_ft, float brg_deg = 0) {
+  Plane p = up(hex, dist_km, alt_ft, brg_deg);
+  p.home_ft = fl_home_ft(1609);
+  return p;
+}
+
+static void test_high_town() {
+  CHECK_EQ(fl_home_ft(1609), 5279);
+  CHECK_EQ(fl_home_ft(0), 0);
+  CHECK_EQ(fl_home_ft(-430), -1411);
+  CHECK_EQ(fl_home_ft(kWxNoFact), 0);
+
+  // Worked out by hand: 10,000 ft is 1,439 m over the town, at 10 km 8.2
+  // degrees; 6,000 ft is 220 m over it, at 2 km 6.3 degrees.
+  CHECK_NEAR(plane_elev_deg(denver("a", 10, 10000)), 8.19, 0.02);
+  CHECK_NEAR(plane_elev_deg(denver("a", 2, 6000)), 6.27, 0.02);
+  // Lower than the town, over a valley: on the horizon, not under it.
+  CHECK_NEAR(plane_elev_deg(denver("a", 20, 4500)), 0.0, 0.01);
+  CHECK_NEAR(plane_elev_deg(denver("a", 0, 5279)), 0.0, 0.01);
+  Plane g = denver("g", 1, 0);
+  g.ground = true;
+  CHECK_NEAR(plane_elev_deg(g), -90.0, 0.01);
+  CHECK_NEAR(plane_elev_deg(denver("n", 1, kAltUnknown)), -90.0, 0.01);
+
+  char t[24];
+  CHECK_STR(look_text(t, sizeof(t), denver("a", 10, 10000, 45), true), "Look up 8\u00B0 NE");
+  CHECK_STR(look_text(t, sizeof(t), denver("a", 5, 6500, 45), true), "Low in the NE");  // 372 m up, 4.3 degrees
+  CHECK_STR(alt_text(t, sizeof(t), denver("a", 10, 10000), false), "10,000 ft");  // still from sea level
+
+  // One landing 2 km out at 6,000 ft against one at 11,000 ft 6 km out: 42
+  // degrees against 29 from sea level, 6 against 16 from the town.
+  CHECK_EQ(pick_card(sky_of({denver("land", 2, 6000), denver("high", 6, 11000)}), nullptr), 1);
+  // With the town's height not known yet, as from sea level.
+  CHECK_EQ(pick_card(sky_of({up("land", 2, 6000), up("high", 6, 11000)}), nullptr), 0);
+  CHECK_NEAR(plane_elev_deg(up("a", 10, 10000)), 16.95, 0.02);
+  // Moving the plane on keeps the home's height.
+  Plane m = denver("m", 10, 10000);
+  plane_advance(m, 0, 33.0, -97.0);
+  CHECK_EQ(m.home_ft, 5279);
+}
+
 static void test_names() {
   CHECK(airline_call("AAL2192"));
   CHECK(airline_call("WNG23A"));
@@ -783,6 +825,25 @@ static void test_page() {
   in.addr = "gameday-74de74.local";
   fl_compose(in, empty, -1, nullptr, v);
   CHECK_STR(v.sub, "Pick your town at gameday-74de74.local");
+  // A town just typed, its place still being looked up. The old town's read
+  // is still fresh then, and says nothing of the new one.
+  in.finding = true;
+  fl_compose(in, empty, -1, nullptr, v);
+  CHECK_STR(v.sub, "Looking for planes");
+  in.fresh = true;
+  fl_compose(in, sky_of({at("a1b2c3", 3.86f, 225, 90, 310)}), 0, nullptr, v);
+  CHECK(v.screen == FlScreen::MESSAGE);
+  CHECK_STR(v.sub, "Looking for planes");
+  // A running limit still says so
+  in.err = FlErr::LIMIT;
+  in.wait_s = 90;
+  fl_compose(in, empty, -1, nullptr, v);
+  CHECK_STR(v.title, "Flight data paused");
+  CHECK_STR(v.sub, "Back in 2 min");
+  in.err = FlErr::NONE;
+  in.wait_s = 0;
+  in.fresh = false;
+  in.finding = false;
   in.addr = nullptr;
 
   in.home = true;
@@ -928,6 +989,7 @@ int main() {
   test_geometry();
   test_cpa();
   test_pick();
+  test_high_town();
   test_names();
   test_text();
   test_page();
