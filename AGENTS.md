@@ -70,6 +70,13 @@ people; this file is the short version.
   that `entities.json` lacks, or the file lists one the page or firmware
   dropped (`scripts/entity_fixture.py`; its `panel <ip>` mode checks a live
   panel). A change there is an API change for the apps.
+- `tests/fixtures/api/settings_list.json` lists every setting, screen and
+  action in one place, with the day each reached dev. After changing the
+  fixtures, run `python3 scripts/settings_list.py write`. `make -C tests`
+  fails until the file matches them and the device page uses each entry
+  (or `device_page_skips` gives the reason it doesn't). The phone apps' CI
+  reads dev's copy and fails once an entry is a few days old there and the
+  app's copy of the fixtures still lacks it.
 - A struct saved with `make_preference<T>` or `nvs_set_blob` keeps its size:
   on ESP32 a blob of another length fails to load, so every setting in it
   resets at the update. Use its spare bytes, or save the new fields under a

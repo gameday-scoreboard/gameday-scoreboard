@@ -659,6 +659,7 @@ jobs:
           python3 scripts/trusted_roots_check.py --selftest
           python3 scripts/psram_gap_check.py --selftest
           python3 scripts/entity_fixture.py --selftest
+          python3 scripts/settings_list.py --selftest
           python3 scripts/build_home_teams.py --selftest
           python3 scripts/build_web.py --selftest
           python3 scripts/switch_leagues.py --selftest
