@@ -772,6 +772,10 @@ void ImprovBLEComponent::check_wifi_connection_() {
     this->connecting_sta_ = {};
     this->restore_sta_ = {};  // GAMEDAY
     this->cancel_timeout("wifi-connect-timeout");
+    // GAMEDAY: begin
+    if (this->on_saved_ != nullptr)
+      this->on_saved_();
+    // GAMEDAY: end
 
     // Build the URL list directly into a stack buffer with no heap allocation
     std::array<uint8_t, improv::RPC_RESPONSE_MAX_SIZE> buf;

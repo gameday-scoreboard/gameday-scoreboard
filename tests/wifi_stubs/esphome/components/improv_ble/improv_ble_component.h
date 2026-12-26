@@ -24,6 +24,7 @@ namespace esphome::improv_ble {
 class ImprovBLEComponent {
  public:
   void set_restore_networks(std::function<bool()> &&restore) { this->restore_networks_ = std::move(restore); }
+  void set_on_saved(void (*on_saved)()) { this->on_saved_ = on_saved; }
   void set_setup_mode(bool) {}
   void set_has_saved_network(bool) {}
   void remember_sta(const wifi::WiFiAP &) {}
@@ -98,6 +99,8 @@ class ImprovBLEComponent {
   void succeeded() {
     wifi::global_wifi_component->save_wifi_sta(this->connecting_.get_ssid().c_str(),
                                                this->connecting_.get_password().c_str());
+    if (this->on_saved_ != nullptr)
+      this->on_saved_();
     this->state_ = improv::STATE_PROVISIONED;
   }
 
@@ -107,6 +110,7 @@ class ImprovBLEComponent {
   wifi::WiFiAP restore_;
   bool joined_since_{false};
   std::function<bool()> restore_networks_;
+  void (*on_saved_)(){nullptr};
 };
 
 inline ImprovBLEComponent *global_improv_component = nullptr;
