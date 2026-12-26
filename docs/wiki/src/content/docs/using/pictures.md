@@ -35,7 +35,7 @@ The panel checks every file before it keeps it, and says what's wrong with one i
 | --- | --- |
 | One 64x64 panel | 64 by 64 pixels |
 | Two panels side by side | 128 by 64 pixels |
-| A 256x64 or 128x128 screen | 128 by 64 pixels, shown in the middle of the screen ([Bigger screen](/using/panel-sizes/#bigger-screen-256x64-and-128x128)) |
+| A 192x64, 256x64 or 128x128 screen | 128 by 64 pixels, shown in the middle of the screen ([Panel sizes](/using/panel-sizes/)) |
 
 A picture smaller than the screen is shown in the middle, on black, and the rest of the screen stays black while it's up, so none of the scoreboard shows around it. A 128-wide picture on a single 64x64 panel is shown at half size, so all of it still fits. Transparent parts show black.
 

@@ -196,6 +196,22 @@ static void test_night_dark_read() {
   CHECK(night_dark_read_due(true, false, min));
 }
 
+// Which screens may read more than the board's live game (showing.h).
+static void test_away_may_read() {
+  // The Scoreboard: only while dark, for whatever reason.
+  CHECK(!away_may_read(false, false, false, false));
+  CHECK(away_may_read(false, true, false, false));
+  CHECK(away_may_read(false, true, true, false));
+  // The Clock, say, picked: never.
+  CHECK(!away_may_read(true, false, false, false));
+  CHECK(!away_may_read(true, true, false, false));
+  CHECK(!away_may_read(true, true, true, false));
+  // Weather picked: lit, and dark for the night, not turned off by hand.
+  CHECK(away_may_read(true, false, false, true));
+  CHECK(!away_may_read(true, true, false, true));
+  CHECK(away_may_read(true, true, true, true));
+}
+
 // A dark screen with Wake on and no start known, one read a wait. Minutes
 // until each favorite is read over a day; -1 for never. missing: it has no
 // next game, and a read doesn't find one.
@@ -311,6 +327,7 @@ int main() {
   test_showing();
   test_standby_every();
   test_night_dark_read();
+  test_away_may_read();
   test_standby_reads_every_favorite();
   test_dark_scan();
   test_board_resumes();
