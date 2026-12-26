@@ -1,3 +1,3 @@
-- try: Get a free key at tomorrow.io. On Display, open Weather under Between games, set Weather from to Tomorrow.io, paste the key and press Save. Within a few minutes the line under your town says Powered by Tomorrow.io, and the weather matches what it is like outside.
+- try: Get a free key at tomorrow.io. Under Weather on Display, set Weather from to Tomorrow.io and save the key. In a few minutes the page says Powered by Tomorrow.io, and it matches the weather outside.
 - try: Save a key for Pirate Weather and one for Tomorrow.io, then switch Weather from between them. Each one still has its key, and the line under your town names the one you picked.
 - bench: Flights for a town that only Tomorrow.io has read. The panel asks Open-Meteo for the town's height once, not on every read.
