@@ -258,6 +258,10 @@ On Android, **Ticker** has an **Other games' scores** switch after **Pre-game se
 On iPhone, **Ticker** has the **Other games' scores** switch too.
 :::
 
+:::note[Coming in the next app update]
+On Android, **Games on screen** comes first under **During a game** on the **Display** tab, and its row says how many games the panel shows. **How many games** is **One game**, **Two games** or **Four games**. With two or four, **Look** shows under it: **Hot seat**, **Color wall** or **Every field** (see [Two or four games at once](/using/games-on-screen/)). A single 64x64 panel has no room for a second game, so it isn't there on one. It shows once the panel runs firmware with it, and the demo panel has it too.
+:::
+
 **Celebrations** picks how big the show is, **Full**, **Subtle** or **Off**, above **Opponent scores too**. **Big plays** is under that. With **Celebrations** on **Full**, a big play gets a pixel-art scene of its own, like a dunk, a hockey hat trick, a grand slam, a soccer penalty or an interception, and scores and the win keep theirs either way (see [Celebrations](/using/device-page/#celebrations)). It's on until you turn it off. Each shows once the panel runs firmware with it.
 
 :::note[Coming in the next app update]
