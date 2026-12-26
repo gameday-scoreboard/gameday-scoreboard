@@ -68,11 +68,13 @@ On iPhone and Android, the app's Home tab says the same, with **Fix**, which wal
 
 Right after a power cut, the panel says **Waiting for** your network and **Power cut? Routers take a few minutes to start** instead, while your router starts. Wait. The panel joins by itself once the router is back, and only says **Lost Wi-Fi** if it still can't after 3 minutes.
 
-## The panel says Can't reach ESPN
+## The panel says Waiting on ESPN
 
-Check that other devices on the same network can get online. The panel keeps trying by itself and waits a little longer after each failed try. Once the internet is back, tap **Refresh scores** on the device page to try right away.
+Wait. ESPN isn't answering, and the scores come back by themselves once it does. The panel waits a little longer after each failed try, so tap **Refresh scores** on the device page to try right away.
 
-**Why:** the panel is on your Wi-Fi but can't get an answer from ESPN, where the scores come from. That's usually the internet connection, and sometimes ESPN itself. When nothing at all gets through for half an hour, as with a mesh point that lost its link to the router, the panel leaves the Wi-Fi and joins it again by itself. See [When Wi-Fi drops](/using/wifi/#when-wi-fi-drops).
+If it lasts for hours, your Wi-Fi may be blocking ESPN. Some office, school and guest networks do, and so do some ad blockers and parental controls. Open espn.com on a phone on the same Wi-Fi. If it doesn't load there either, allow `espn.com` and `espncdn.com` in the blocker, or put the panel on another network, like a phone hotspot.
+
+**Why:** the scores come from ESPN. After two reads from ESPN in a row fail, the panel checks whether anything else on the internet answers. The device page says **Your internet is fine** once something has.
 
 On a very slow connection, the panel stops a read that takes too long and tries again after the usual wait for a failed try, so one slow read never runs into the next. Most reads stop after about a minute and a half. A check of many leagues, or a search for your team's next game, can take several minutes. A list of your team's coming games that was stopped is tried up to three times, with a fresh look at the score before each new try, and then again when the panel next looks up your team, every six hours.
 
@@ -86,13 +88,17 @@ Try another network, like your home Wi-Fi or a phone hotspot. If the panel doesn
 
 On a network that blocks time servers, the panel sets its clock from ESPN a few seconds after joining and shows today's games instead of **Getting ready**. It checks the clock against ESPN again once a day, and a few minutes after a restart, so the clock stays right for as long as the panel runs there.
 
-**Getting ready** shows only for the first 30 seconds after the panel joins Wi-Fi. If it still has no clock by then, it says why: **Wi-Fi needs a sign-in** on a network that wants you to sign in on a web page, otherwise **No internet**. See the next section.
+**Getting ready** shows only for the first 30 seconds after the panel joins Wi-Fi. If it still has no clock by then, it says why: **Wi-Fi needs a sign-in** on a network that wants you to sign in on a web page, otherwise **Can't get online**, or **Waiting on ESPN** when the internet works. See the next section.
 
-## The panel says No internet
+## The panel says Can't get online
 
-Check that other devices on the same network can get online, then restart the router if they can't. The panel keeps trying by itself and shows today's games as soon as the internet is back. If other devices are fine, try another network, like a phone hotspot.
+There's no internet on your Wi-Fi. If your other devices can't get online either, restart the router. The panel keeps trying by itself and waits a little longer after each failed try. Once the internet is back, tap **Refresh scores** on the device page to try right away.
 
-**Why:** the panel joined your Wi-Fi, but 30 seconds later neither a time server nor ESPN had answered, so the network isn't reaching the internet. The panel needs the time from the internet before it can read any scores.
+If other devices are fine, the network may be keeping the panel off the internet, with a pause, a schedule or a block in the router's app or parental controls. Allow the panel there, or try another network, like a phone hotspot.
+
+**Why:** the panel is on your Wi-Fi, but ESPN didn't answer and neither did two addresses run by other companies, Cloudflare (1.1.1.1) and Quad9 (9.9.9.9). It says the same when names can't be looked up, which stops every device on the network. It tries those two only after reads have failed. On a firewall that lets the panel reach only certain addresses, allow one of the two on port 443, or an ESPN outage shows as **Can't get online**.
+
+When nothing at all gets through for half an hour, as with a mesh point that lost its link to the router, the panel leaves the Wi-Fi and joins it again by itself. See [When Wi-Fi drops](/using/wifi/#when-wi-fi-drops).
 
 ## Half the board is blank, or the picture shows twice
 

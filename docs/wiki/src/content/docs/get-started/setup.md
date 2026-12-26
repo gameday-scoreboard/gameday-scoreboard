@@ -201,7 +201,7 @@ A name can be up to 32 characters, fewer with accents, and the box stops there. 
 ### Quick start
 
 1. **Where is this scoreboard?**, as above.
-2. **Where's home?** Type your city or town and tap **Find**. The page says the place the panel found, like **Found Coppell, Texas.**, and it becomes the Weather card's town. If the panel can't find it, the page says **Couldn't find** the town and asks for the city and state, or a ZIP code. The card itself stays as it was (off on a new panel). The page has no **Use my location** button: browsers share your location only with secure (https) pages, and the panel's page is plain http on your home network.
+2. **Where's home?** Type your city or town and tap **Find**. The page says the place the panel found, like **Found Coppell, Texas.**, and it becomes the Weather card's town. If the panel can't find it, the page says **Couldn't find** the town and asks for the city and state, or a ZIP code. If the weather service isn't answering, it says **Waiting on the forecast** and when it tries again. The card itself stays as it was (off on a new panel). The page has no **Use my location** button: browsers share your location only with secure (https) pages, and the panel's page is plain http on your home network.
 
    Under it, the teams near you:
    - **Home teams** shows the pro teams of the nearest metro area, like **Home teams, Dallas-Fort Worth**, all ticked. Tap a logo to untick it, then **Add all** adds the ticked ones to your teams, leagues in season first, since your teams' order is the order they take the panel.

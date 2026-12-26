@@ -161,12 +161,14 @@ button { font: inherit; color: inherit; }
 .board.empty .row { opacity: .35; }
 /* The panel isn't answering, or is restarting: what's left on the board is old */
 .gone { margin-top: 10px; font-size: 13px; color: var(--gold); }
-.board.dim .row, .board.dim .state, .board.dim .stale, .board.dim .gname, .board.dim .msg,
+.board.dim .row, .board.dim .state, .board.dim .stale, .board.dim .gname, .board.dim .msg, .board.dim .msgtext,
 .board.dim .ticker, .board.dim .play { opacity: .35; filter: grayscale(1); }
 .board .msg { text-align: center; color: var(--muted); padding: 22px 0 8px; }
+.board .msg.trouble { color: #e8edf3; font-size: 17px; font-weight: 700; padding-bottom: 4px; }
+.board .msgtext { text-align: center; color: var(--muted); font-size: 13px; padding-bottom: 8px; }
 /* The panel is showing another page: the Smart board's rows, or the page's
    name, in place of the game */
-.board.away .row, .board.away .state, .board.away .stale, .board.away .gname, .board.away .msg,
+.board.away .row, .board.away .state, .board.away .stale, .board.away .gname, .board.away .msg, .board.away .msgtext,
 .board.away .ticker, .board.away .play, .board.away .splash { display: none; }
 .board.away { padding-top: 18px; }
 .sbview { display: flex; flex-direction: column; justify-content: center; gap: 6px; min-height: 150px; }
@@ -177,6 +179,8 @@ button { font: inherit; color: inherit; }
 .mirrortag i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok, #3ad16b); margin-right: 6px; vertical-align: 1px; }
 .pagestatus { display: flex; align-items: center; gap: 10px; background: #0d1015; border-top: 1px solid #1c222c; padding: 9px 16px; font-size: 13px; color: #9aa4b2; }
 .pagestatus b { color: #e8edf3; font-weight: 600; }
+.pagestatus.bad b { display: block; }
+.pagestatus.bad i { background: var(--red); }
 #wxpCtls > .hint { margin-top: 12px; }
 .pagestatus i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; }
 .pgplace, .pgask { display: flex; align-items: center; gap: 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 10px 0 4px; }

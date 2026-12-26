@@ -44,6 +44,8 @@ TEST_PROGRAMS += build/test_golf_card
 TEST_PROGRAMS += build/test_champ_card
 # A league switched off below one that is on (league_gap.h).
 TEST_PROGRAMS += build/test_league_gap
+# Whose problem it is when reads fail (trouble.h).
+TEST_PROGRAMS += build/test_trouble
 # The other panels on the network (panels_near.h).
 TEST_PROGRAMS += build/test_panels_near
 # The addresses the panel answers to (site_guard.h).
@@ -98,6 +100,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_schedule_walk
 	./build/test_score_strip
 	./build/test_league_gap
+	./build/test_trouble
 	./build/test_sport_turn
 	./build/test_win_chart
 	./build/test_flights
@@ -287,6 +290,10 @@ build/test_score_strip: test_score_strip.cpp $(PARSER_ONLY) $(wildcard ../compon
 
 # The league lookups, picks and masks with a gap in the League numbers. It
 # compiles the parser itself, so every source agrees on which leagues exist.
+build/test_trouble: test_trouble.cpp ../components/gameday/trouble.h ../components/gameday/captive.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_trouble.cpp -o $@ $(LDFLAGS)
+
 build/test_league_gap: test_league_gap.cpp league_gap.h $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -include league_gap.h test_league_gap.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)

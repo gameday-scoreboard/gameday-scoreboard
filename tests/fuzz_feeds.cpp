@@ -339,7 +339,7 @@ size_t wx_pages(const WxForecast &f, int64_t now, uint8_t knobs) {
       WxPageIn in;
       in.town = true;
       in.fresh = k < 8;
-      in.failing = (knobs & 8) != 0;
+      in.trouble = (knobs & 8) != 0 ? Trouble::WEATHER : Trouble::NONE;
       in.fahrenheit = (k & 1) != 0;
       in.w = kSizes[(k >> 1) & 3][0];
       in.h = kSizes[(k >> 1) & 3][1];

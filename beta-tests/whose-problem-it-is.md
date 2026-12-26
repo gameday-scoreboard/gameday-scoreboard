@@ -1,0 +1,2 @@
+- try: Unplug the internet line from your router, leave the Wi-Fi on, then restart the panel. In a minute or two it says Can't get online. Plug the line back in and the message clears by itself.
+- bench [espn-down]: With ESPN blocked and the internet working, the board says Waiting on ESPN. In a game the score stays and the ticker ends with waiting on ESPN. Both clear once ESPN answers.

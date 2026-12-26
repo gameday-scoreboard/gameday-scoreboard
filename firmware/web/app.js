@@ -258,6 +258,7 @@ const homeColleges = (state) => {
       <div class="mirrortag" id="mirrorTag" hidden><i></i>Live from your panel</div>
       <div class="gname" id="gname" hidden></div>
       <div class="msg" id="msg" hidden></div>
+      <div class="msgtext" id="msgWhy" hidden></div>
       <div class="ticker" id="ticker">Waiting for the device</div>
       <div class="gone" id="gone" hidden></div>
       <div class="play" id="play"></div>
@@ -1873,6 +1874,10 @@ const homeColleges = (state) => {
     $("#sbView .sbhint").hidden = any;
   };
 
+  // Whose problem it is when reads stop, in the panel's own words (trouble.h):
+  // S.trouble for the scores, S.wx.trouble for the forecast.
+  const troubleLine = (t) => t.head + "." + (t.text ? " " + t.text : "");
+
   const renderBoard = () => {
     const b = $("#board");
     renderPage();
@@ -1882,11 +1887,16 @@ const homeColleges = (state) => {
     // misses is top level in the state document, not in game. Three in a row is
     // where the firmware adds "no update" to the ticker, with or without a game.
     // captive: the panel's Wi-Fi answered with a sign-in page, which the
-    // panel can't get past, so say how to fix it rather than "data stale".
+    // panel can't get past, so say how to fix it.
     const captive = !!(S && S.captive);
+    const trouble = (S && S.trouble) || null;
+    const said = !!(trouble && g && g.s === "NOT_FOUND" && g.why === trouble.head);  // in the middle, not the corner
     const stale = $("#stale");
-    stale.textContent = captive ? "Wi-Fi needs a sign-in" : "data stale";
-    stale.classList.toggle("on", captive || ((S && S.misses) || 0) >= 3);
+    stale.textContent = captive ? "Wi-Fi needs a sign-in" : trouble ? trouble.head : "data stale";
+    stale.classList.toggle("on", captive || (((S && S.misses) || 0) >= 3 && !said));
+    msg.classList.toggle("trouble", said);
+    $("#msgWhy").textContent = (said && trouble.text) || "";
+    $("#msgWhy").hidden = !$("#msgWhy").textContent;
     // Bowl or playoff name, when ESPN gives the game one
     const gname = $("#gname");
     gname.textContent = (g && g.s !== "NOT_FOUND" && g.gn) || "";
@@ -1898,7 +1908,7 @@ const homeColleges = (state) => {
       msg.hidden = false;
       // Favorites with no team set runs the live board.
       const favMode = S && String(S.mode) === "4" && (S.favs || []).some(refKey);
-      // why is the panel's own reason ("Can't reach ESPN", "Getting ready"),
+      // why is the panel's own reason ("Waiting on ESPN", "Getting ready"),
       // sent only when its board says something other than its default.
       msg.textContent = !g ? "Waiting for the first fetch"
         : captive ? "This Wi-Fi needs a sign-in. Use a home network or a hotspot."
@@ -2560,17 +2570,18 @@ const homeColleges = (state) => {
     if (w.place) place.textContent = `Found: ${w.place}`;
     else if (w.lookup === -1) place.textContent = "Looking up...";
     else if (w.lookup === 200) place.textContent = `No place found for "${S.town}". Try the town and state, or a ZIP code.`;
-    else place.textContent = `Couldn't reach Open-Meteo${retry}.`;
+    else place.textContent = w.trouble ? troubleLine(w.trouble) : `Couldn't reach Open-Meteo${retry}.`;
     if (!w.place) return;
     read.hidden = false;
     if (w.read_s !== undefined) {
       read.textContent = `Read ${ago(w.read_s)}: ${w.temp}°${w.unit || "F"}, ${w.cond ? w.cond.toLowerCase() + ", " : ""}high ${w.hi}, low ${w.lo}.${wxFrom(w)}`;
       if (w.held) read.textContent += " The next read waits for the game to end.";
+      else if (w.trouble) read.textContent += " " + troubleLine(w.trouble);
       else if (w.read !== 200 && w.read !== -1) read.textContent += ` The last read failed${retry}.`;
     } else if (w.held) {
       read.textContent = "Not read yet: waiting for the game to end.";
-    } else if (w.read !== -1) {
-      read.textContent = `Couldn't reach Open-Meteo${retry}.`;
+    } else if (w.read !== -1 || w.trouble) {
+      read.textContent = w.trouble ? troubleLine(w.trouble) : `Couldn't reach Open-Meteo${retry}.`;
     } else {
       read.textContent = "Not read yet.";
     }
@@ -2822,12 +2833,17 @@ const homeColleges = (state) => {
     const page = entValue("Select Page");
     const wx = page === "Weather", fl = page === "Flights" && !!S.fl;
     const status = $("#pageStatus");
-    const words = pageStatusText(page);
-    status.hidden = !words;
-    if (words) {
+    // Flights only borrows the weather's town, so of the weather's troubles it has just the internet.
+    const wt = (S.wx || {}).trouble;
+    const trouble = S.captive && (wx || fl) ? { head: "Wi-Fi needs a sign-in", text: "Use a home network or a hotspot." }
+      : wt && (wx || (fl && !S.wx.place && wt.s === "offline")) ? wt : null;
+    const words = trouble ? trouble.text || "" : pageStatusText(page);
+    status.hidden = !words && !trouble;
+    status.classList.toggle("bad", !!trouble);
+    if (!status.hidden) {
       const span = status.querySelector("span");
-      span.textContent = " · " + words;
-      span.prepend(el("b", null, page));
+      span.textContent = trouble ? words : " · " + words;
+      span.prepend(el("b", null, trouble ? trouble.head : page));
     }
     // Games take over (wake.h): its switch on Weather and Flights, and while
     // a game of the owner's has the panel, the page that comes back after
@@ -2862,9 +2878,10 @@ const homeColleges = (state) => {
     } else {
       const retry = w.wait_s > 0 ? `, tries again in ${mins(w.wait_s)} min` : "";
       $("#ptPlace b").textContent = w.place ? (fl ? "Planes near " : "Weather for ") + w.place
-        : w.lookup === -1 ? "Looking up " + S.town + "..." : "Couldn't reach Open-Meteo" + retry;
-      $("#ptPlace small").textContent = w.place ? "The same town as " + (fl ? "Weather" : "Flights") + " and your home teams." : "";
-      $("#ptPlace small").hidden = !w.place;
+        : w.lookup === -1 ? "Looking up " + S.town + "..." : trouble ? trouble.head : "Couldn't reach Open-Meteo" + retry;
+      $("#ptPlace small").textContent = w.place ? "The same town as " + (fl ? "Weather" : "Flights") + " and your home teams."
+        : (trouble && trouble.text) || "";
+      $("#ptPlace small").hidden = !$("#ptPlace small").textContent;
     }
     if (wx) {
       $("#wxpLookSub").hidden = $("#wxpLookChips").hidden = S.wxlook === undefined;
@@ -7599,7 +7616,7 @@ const homeColleges = (state) => {
       const wx = S.wx;
       const place = $("#wizPlace");
       place.textContent = !S.town ? "" : !wx || wx.lookup === undefined || wx.lookup < 0 ? "Looking up " + S.town + "..."
-        : wx.place ? "Found " + wx.place + "." : "Couldn't find " + S.town + ". Try the city and state, or a ZIP code.";
+        : wx.place ? "Found " + wx.place + "." : wx.trouble ? troubleLine(wx.trouble) : "Couldn't find " + S.town + ". Try the city and state, or a ZIP code.";
       renderHome();
     }
     if (scr === "Y2") {

@@ -67,10 +67,10 @@ When the panel shows a page other than the Scoreboard, the board shows the panel
 
 Two warnings can appear on the board:
 
-- **data stale**: the panel has missed three reads from ESPN in a row, so the score may be old.
+- **Waiting on ESPN** or **Can't get online**: the panel has missed three reads from ESPN in a row, so the score may be old.
 - **Panel not answering since** and a time: the page can't reach the panel. The board dims until it answers again.
 
-When the board is empty, the page shows the panel's own reason, the same words the panel shows, like **Can't reach ESPN** or **Getting ready**. On a Wi-Fi that wants you to sign in on a web page, the board says **Wi-Fi needs a sign-in** instead of **data stale**. See [Panel messages](/help/panel-messages/).
+When the board is empty, the page shows the panel's own reason, the same words the panel shows, like **Waiting on ESPN** or **Getting ready**, and what to do under it. **Your internet is fine** shows only once the panel has checked that it is. On a Wi-Fi that wants you to sign in on a web page, the board says **Wi-Fi needs a sign-in** instead. See [Panel messages](/help/panel-messages/).
 
 ### Under the board
 

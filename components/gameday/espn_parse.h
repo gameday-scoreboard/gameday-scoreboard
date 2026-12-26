@@ -16,6 +16,7 @@
 #include "season.h"
 #include "teams.h"
 #include "tourney.h"
+#include "trouble.h"
 
 namespace espn {
 
@@ -659,7 +660,7 @@ constexpr int64_t kClockSetEpoch = 1546300800;
 // 5 s after joining; past this, neither has answered.
 constexpr uint32_t kClockGraceMs = 30 * 1000;
 // No clock kClockGraceMs after joining Wi-Fi: neither the time server nor
-// ESPN answered, so the panel has no internet. since_join_ms is 0 off Wi-Fi.
+// ESPN answered. since_join_ms is 0 off Wi-Fi.
 inline bool clock_late(bool clock_set, uint32_t since_join_ms) {
   return !clock_set && since_join_ms >= kClockGraceMs;
 }
@@ -695,14 +696,16 @@ inline bool clock_reread_due(const ClockReread &c) {
 inline uint32_t ms_stamp(uint32_t now) { return now == 0 ? 1 : now; }
 // The board and ticker with no game on the board, in place of the page's
 // "No upcoming game": "Getting ready" until the clock is set (nothing can
-// be read from ESPN before it), "No internet" once that has taken
-// kClockGraceMs since joining Wi-Fi, "Can't reach ESPN" while reads fail and
-// ESPN has never said this team has no game. Empty for the default, and in
-// a live mode, which has its own words. captive (captive.h: the Wi-Fi answered
+// be read from ESPN before it), then trouble.h's headline once that has taken
+// kClockGraceMs since joining Wi-Fi, or while reads fail and ESPN has never
+// said this team has no game. A live mode has its own words until a scan
+// fails; once one has said nothing is on (no_game_confirmed), they stay for
+// kLiveMisses. Empty for the default. captive (captive.h: the Wi-Fi answered
 // with a sign-in page and ESPN has not answered since) wins over all of it,
 // live modes included, since nothing can be read until it ends.
 std::string no_game_text(bool clock_set, bool live_mode, bool no_game_confirmed, uint32_t misses,
-                         bool captive = false, uint32_t since_join_ms = 0);
+                         bool captive = false, uint32_t since_join_ms = 0, Net net = Net::UNKNOWN);
+constexpr uint32_t kLiveMisses = 3;  // as the ticker's "no update"
 // Bench only. Every ESPN URL starts with this root; a bench build points
 // it at a host that does not exist to make ESPN unreachable without
 // touching the network. Pass a string literal: only the pointer is kept,

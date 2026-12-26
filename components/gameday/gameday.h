@@ -1697,8 +1697,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t wx_backoff_ms_{0}; // the wait that failure started (poll_timing.h, the weather's own run)
   ::espn::Backoff wx_fail_;
   uint32_t wx_wait_s_() const;  // left on the weather's wait, 0 for none
+  bool wx_fresh_() const;  // the forecast is new enough to show
+  // A weather read or lookup failed at `at` (millis()): start the wait.
+  // status is its HTTP status, 0 for no answer.
+  void wx_failed_(uint32_t at, int status, uint32_t retry_after_ms);
   bool wx_due_() const;      // a lookup, a forecast read or a station read is due now
   bool wx_wanted_() const;   // something shows the town's forecast, and it may be read now
+  bool wx_shown_() const;    // the same, with the clock set or not
   bool wx_waiting_() const;  // a failed lookup or forecast read waits to try again
   bool wx_forecast_due_() const;
   // The weather stations' reports (weather_station.h), read between
@@ -2435,6 +2440,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Home Assistant, and only the game reads that could light it again
   // (standby_read_due_()). standby_ms_ is millis() of the last of those.
   bool standby_{false};
+  // A picked page or a dark screen: only the few reads that say so go out.
+  bool reads_paused_() const { return this->showing_ == ::espn::Showing::PICKED || this->standby_; }
   uint32_t standby_ms_{0};
   uint32_t standby_tick_ms_{0};
   uint32_t game_read_ms_{0};  // millis() of the last board or favorite game read applied
@@ -3384,7 +3391,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool clock_reread_due_() const;
   bool clock_check_{false};     // the clock job running is clock_reread_due_()'s, not the boot's
   bool clock_wait_shown_{false};
-  bool clock_late_shown_{false};  // the board has said "No internet" since Wi-Fi came up
+  bool clock_late_shown_{false};  // the board has said why there is no clock since Wi-Fi came up
   // millis() since the loop saw Wi-Fi come up with no clock, 0 off Wi-Fi.
   uint32_t since_join_ms_() const;
   bool board_ready_{false};
@@ -3656,6 +3663,17 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // for the board and for the page and the app. Empty when the board shows
   // a game, or its default or a live mode's words.
   std::string no_game_why_() const;
+  // Whose problem it is when reads fail (trouble.h): what stands in the way
+  // of the scores, and of the forecast while there is none to show.
+  ::espn::Trouble score_trouble_() const;
+  ::espn::Trouble wx_trouble_() const;
+  // Says it again when the check's answer or the minutes left change it.
+  void trouble_tick_();
+  uint32_t trouble_said_() const;
+  uint32_t trouble_shown_{0};
+  ::espn::NetWatch net_;
+  void net_failed_(bool enough);  // an ESPN read failed (NetWatch::failed)
+  bool net_no_clock_{false};  // checked for having no clock since Wi-Fi came up
   uint32_t busy_since_ms_{0};  // millis() when the worker task was started
   uint32_t gave_up_ms_{0};     // millis() when the loop last wrote a worker off, 0 = never
   uint32_t deadline_ms_{0};    // the running job's job_deadline_ms_(), set as it starts
@@ -3704,6 +3722,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t read_fails_{0};        // back_off_() calls this boot, main loop only
   uint32_t suspect_fails_mark_{0};
   bool probe_running_{false};     // main loop: a probe task is out
+  bool probe_net_{false};         // that one checks the internet too (trouble.h); set before it starts
   bool probe_join_done_{false};   // probed since Wi-Fi last came up
   uint32_t probe_ms_{0};          // millis() the last probe started
   uint32_t probe_join_ms_{0};     // millis() Wi-Fi came up, 0 while it is down
@@ -3713,6 +3732,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   std::atomic<bool> probe_done_{false};
   std::atomic<uint8_t> probe_result_{0};
   std::atomic<bool> probe_heard_{false};  // anything answered the probe, even an error page
+  std::atomic<uint8_t> probe_online_{0};   // ::espn::Net
   // Joined Wi-Fi that carries nothing: leave it once (captive.h, DeadLink).
   // Main loop only.
   ::espn::DeadLink dead_link_;

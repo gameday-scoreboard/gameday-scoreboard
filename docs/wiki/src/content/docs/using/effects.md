@@ -100,7 +100,7 @@ A picture you send with [**Show now**](/using/pictures/) is the one thing that s
 
 When the panel has something to tell you, or you ask it for the screen, it switches **Showing** back to **Scoreboard** itself. The device page and Home Assistant show the change, and the panel's log says why. That happens for:
 
-- **Lost Wi-Fi**, a Wi-Fi that wants a sign-in, and **No internet** (see [Panel messages](/help/panel-messages/)).
+- **Lost Wi-Fi**, a Wi-Fi that wants a sign-in, and a clock that still isn't set 30 seconds after the panel joins Wi-Fi, as when the power comes back before the internet does (see [Panel messages](/help/panel-messages/)). If the internet drops later, the effect stays up.
 - The heat or power mark in the corner: **Running warm** or **Power dipped**.
 - A **banner** you send from the device page, the app or Home Assistant. It shows over the board, not over the effect.
 - Holding the button on top of the scoreboard for the panel's address, and **Show on panel** under **FCC information**.

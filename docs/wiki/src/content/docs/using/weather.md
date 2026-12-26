@@ -15,7 +15,7 @@ Under **Between games** on the [device page](/using/device-page/#between-games)'
 - A town and state, like `Springfield, IL` or `Portland, Maine`, which picks the right one of several towns with the same name
 - A town anywhere else, like `London, Ontario` or `São Paulo`
 
-The panel looks the town up once and shows what it found under the box, like **Found: Coppell, Texas**, within a few seconds, even while it's showing a live game. If it says **No place found**, try the town and state, or a ZIP code. Until then the panel's Weather page says **Town not found**, and the line under the board on Home says **no place found**, or **couldn't reach Open-Meteo** when the lookup got no answer or the answer was cut off on the way, which the panel tries again a little later.
+The panel looks the town up once and shows what it found under the box, like **Found: Coppell, Texas**, within a few seconds, even while it's showing a live game. If it says **No place found**, try the town and state, or a ZIP code. Until then the panel's Weather page says **Town not found**, and the line under the board on Home says **no place found**, or, when the lookup got no answer, **Waiting on the forecast** or **Can't get online**. The panel tries again a little later.
 
 A panel nobody has given a town finds one by itself once it's online with the clock set: it asks [freeipapi.com](https://freeipapi.com/) where its internet address is, and uses that town until you set one. The town it found works like one you typed, for the Weather card, the Weather page and Flights. The device page asks **Is this your town?** under **Showing** while Weather or Flights is up: **Yes** keeps it, **Change** opens a box for the right one. An internet address can be off by a town or two, or name your provider's city, so check it. A town you set yourself is never replaced, a town you cleared stays cleared, and the panel asks freeipapi.com only while it has no town.
 
@@ -115,7 +115,7 @@ Four panels in a row (256x64) or two rows of two (128x128) keep six columns of t
 
 ### Messages
 
-When the page has no forecast to show, it says why under **Weather**: **Pick your town at** and the device page's address with no town set, **Town not found** when the town couldn't be found, **Getting the forecast** while it reads, and **Can't reach the weather** when the read fails. It keeps trying. A live game's score still shows along the bottom, unless **Bottom line** stays on one thing.
+When the page has no forecast to show, it says why under **Weather**: **Pick your town at** and the device page's address with no town set, **Town not found** when the town couldn't be found, **Getting the forecast** while it reads, **Waiting on the forecast** when the weather service isn't answering, and **Can't get online** when there's no internet. It keeps trying. For **Waiting on the forecast**, the device page also says in how many minutes, once the panel has checked that your internet works. A live game's score still shows along the bottom, unless **Bottom line** stays on one thing.
 
 The page dims or goes dark with the [night schedule](/using/brightness-and-clock/) like every other page.
 
@@ -145,7 +145,7 @@ The hours, sunrise and sunset follow the panel's clock, the nights the clocks ch
 
 The weather now, the temperature and the sky at this moment, is read apart from the forecast, every 15 minutes, by the same rules: it waits during a live game unless the Weather page is on screen. Airports send a report about once an hour, and a new one within minutes when the weather turns, so a storm is on the panel soon after the station reports it.
 
-If a read fails, the panel tries again a little later, waiting longer each time it fails. The device page says when the last good read was and which service the forecast came from, and after a failed read how many minutes are left before the next try, counting down while the page is open. A forecast more than 3 hours old leaves the rotation until a read works again.
+If a read fails, the panel tries again a little later, waiting longer each time it fails. The device page says when the last good read was and which service the forecast came from, and after a failed read how many minutes are left before the next try, counting down while the page is open. With no internet, and no forecast or one over three hours old, it says **Can't get online** instead. A forecast more than 3 hours old leaves the rotation until a read works again.
 
 ## Where the weather now comes from
 
