@@ -10,7 +10,7 @@ On a football Sunday the panel can show two or four games together instead of on
 ## Turn it on
 
 1. Open the device page and go to the Display tab.
-2. Under **During a game**, find **Games on screen**.
+2. Under **During a game**, open **Games at once**. Home has a **Games at once** button too, under the panel's picture.
 3. Set **How many games** to **Two games** or **Four games**. **One game**, the choice to start with, is the board as it always was.
 
 4. Pick a **Look**.

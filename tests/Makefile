@@ -43,6 +43,8 @@ TEST_PROGRAMS += build/test_saved_networks_slots
 TEST_PROGRAMS += build/test_saved_networks_asan
 # The golf card between games (golf_card_look.h).
 TEST_PROGRAMS += build/test_golf_card
+# Keep score (keep_score.h).
+TEST_PROGRAMS += build/test_keep_score
 TEST_PROGRAMS += build/test_champ_card
 # A league switched off below one that is on (league_gap.h).
 TEST_PROGRAMS += build/test_league_gap
@@ -99,6 +101,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_womens_hockey
 	./build/test_college_diamond
 	./build/test_smart_board
+	./build/test_keep_score
 	./build/test_wake_day
 	./build/test_schedule_walk
 	./build/test_score_strip
@@ -306,6 +309,12 @@ build/test_sport_turn: test_sport_turn.cpp $(PARSER_OBJS) $(wildcard ../componen
 build/test_win_chart: test_win_chart.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_win_chart.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# Keep score: each game's rules, the remote, the requests and the picture
+# (keep_score.h, keep_score_draw.h).
+build/test_keep_score: test_keep_score.cpp ../components/gameday/keep_score.h ../components/gameday/keep_score_draw.h ../components/gameday/celebrate_fx.h ../components/gameday/celebrate.h ../components/gameday/pixel_font.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_keep_score.cpp -o $@ $(LDFLAGS)
 
 # The Smart board's rows: color tags, layout and font (smart_board.h).
 build/test_smart_board: test_smart_board.cpp ../components/gameday/smart_board.h ../components/gameday/panel_text.h ../components/gameday/showing.h ../components/gameday/favorites.h

@@ -745,6 +745,7 @@ void GamedayComponent::setup() {
   if (this->prefs11_.held > 4)
     this->prefs11_.held = 0;
   this->load_msg_();
+  this->load_keep_();
   this->load_nick_();
   this->load_hook_();
   this->load_wx_();
@@ -2199,13 +2200,19 @@ void GamedayComponent::remote_number(uint8_t n) {
     ESP_LOGI(TAG, "Remote button %u: %s is gone, so favorite %u", (unsigned) n,
              ::espn::remote_text(this->prefs11_.btn[n - 1]).c_str(), (unsigned) n);
   // A press that picks what the panel follows lets go of a button in use;
-  // Nothing and a page (it only changes what Showing shows) leave it.
-  if (a.kind != ::espn::RemoteKind::NONE && a.kind != ::espn::RemoteKind::LIVE && !::espn::remote_is_page((uint8_t) a.kind) &&
+  // Nothing, Keep score and a page (it only changes what Showing shows) leave it.
+  if (a.kind != ::espn::RemoteKind::NONE && a.kind != ::espn::RemoteKind::LIVE &&
+      a.kind != ::espn::RemoteKind::KEEP && !::espn::remote_is_page((uint8_t) a.kind) &&
       !(a.kind == ::espn::RemoteKind::LEAGUE || (a.kind == ::espn::RemoteKind::TEAM && a.solo)))
     this->clear_held_(false);
   switch (a.kind) {
     case ::espn::RemoteKind::NONE:
       ESP_LOGI(TAG, "Remote button %u: nothing", (unsigned) n);
+      return;
+    case ::espn::RemoteKind::KEEP:
+      // Over whatever is showing, which stays as it is under it.
+      ESP_LOGI(TAG, "Remote button %u: Keep score", (unsigned) n);
+      this->keep_start_remote_();
       return;
     case ::espn::RemoteKind::SCOREBOARD:
     case ::espn::RemoteKind::CLOCK:
@@ -3254,6 +3261,7 @@ void GamedayComponent::on_shutdown() {
     sync = true;
   }
 #endif
+  this->save_keep_();  // a score from the last few seconds
   if (sync && !global_preferences->sync())
     fx_ok = false;
   if (fx_ok) {
@@ -3332,6 +3340,7 @@ void GamedayComponent::loop() {
 #endif
     this->picture_tick_();
   this->preview_tick_();  // before the demo's early return, so a preview plays in the demo build too
+  this->keep_tick_();
   this->fx_between_tick_();  // after the cards' ticks, so a card's turn takes the screen at once
   this->fl_tick_();
   this->sport_tick_();
@@ -3361,10 +3370,10 @@ void GamedayComponent::loop() {
     return;
 #endif
   // The finals rotation turns its cards on its own clock, fetch or no fetch.
-  // Under a sport's page or the games' they wait, where nobody would see them
+  // Under a sport's page, the games' or Keep score they wait, where nobody would see them
   // turn, and the card that was up has its full time after.
   if (this->recap_on_ && !this->demo_playing_() && !this->standby_ && this->showing_ != ::espn::Showing::PICKED) {
-    if (this->sport_page_() == ::espn::SportUp::NONE)
+    if (this->sport_page_() == ::espn::SportUp::NONE && !this->keep_up())
       this->recap_tick_();
     else if (this->recap_step_ms_ != 0)
       this->recap_step_ms_ = millis() == 0 ? 1 : millis();
@@ -4376,6 +4385,7 @@ void GamedayComponent::follow_facts_(::espn::WakeFacts &f) const {
   }
   f.has_team = this->fallback_team_() != nullptr && !this->demo_playing_();
   f.power_on = this->power_on_ || this->night_light_.off;
+  f.keep = this->keep_up() && this->display_on();
   this->follow_facts_(f);
   if (!f.live || this->live_fallback_)
     return f;
@@ -4588,6 +4598,8 @@ void GamedayComponent::set_wake_(const ::espn::WakePrefs &p) {
 // turn the panel back off.
 void GamedayComponent::set_power(bool on) {
   this->power_on_ = on;
+  if (!on)
+    this->keep_.night = this->keep_.lit = false;  // somebody turned it off during a kept game
   if (this->wake_loaded_ && !this->night_turning_ && !this->night_clock_seen_)
     this->night_hand_(on);
   if (on && this->wake_loaded_ && !this->night_turning_)
@@ -4700,6 +4712,10 @@ void GamedayComponent::wake_tick_() {
   ::espn::wake_next_event(this->wake_state_, this->sport_.seen, in.sport);
   const uint8_t sports_had = this->wake_state_.sport_woke;
   const ::espn::WakeStep step = ::espn::wake_step(this->wake_, this->wake_state_, in);
+  if (this->keep_up() && this->display_on()) {
+    this->save_wake_state_();
+    return;  // the page under a kept score stays as it is
+  }
   const ::espn::WakeLight light = ::espn::wake_light(step, this->wake_state_, this->night_light_, this->power_on_,
                                                      this->night_now_ == ::espn::Night::DARK);
   switch (step) {
@@ -5089,6 +5105,8 @@ void GamedayComponent::update_state_changed_() {
 
 // A game the panel follows is in progress (wake.h followed_live).
 bool GamedayComponent::followed_game_live_() const {
+  if (this->keep_up() && this->display_on())
+    return true;  // somebody is keeping score on it
   ::espn::WakeFacts f;
   this->follow_facts_(f);
   return ::espn::followed_live(f);
@@ -7975,8 +7993,10 @@ void GamedayComponent::splash_up_(uint32_t celeb_ms) {
 }
 
 ::espn::CelebNowBlock GamedayComponent::celeb_now_block_now_() {
-  return ::espn::celeb_now_block(this->celebrations(), this->screen_dark(), this->board_live_(),
-                                 this->board_page_up_());
+  // Keep score covers the board, so a celebration would play behind it.
+  const bool keep = this->keep_up();
+  return ::espn::celeb_now_block(this->celebrations(), this->screen_dark(), this->board_live_() && !keep,
+                                 this->board_page_up_() && !keep);
 }
 
 // celebnow: the board as it is, with the team's score show over it. The
@@ -11411,6 +11431,8 @@ void GamedayComponent::health_json_(PsString &out) {
   const uint32_t at = this->espn_status_.shown_ms();
   h.espn_status = this->espn_status_.shown();
   h.espn_ago = at == 0 ? -1 : (int64_t) ((millis() - at) / 1000);
+  const uint32_t silent = this->espn_status_.silent_ms();
+  h.espn_out = silent == 0 ? 0 : (int64_t) ((millis() - silent) / 1000);
 #ifdef ESPHOME_PROJECT_VERSION
   h.version = ESPHOME_PROJECT_VERSION;
 #else
@@ -11961,7 +11983,7 @@ bool GamedayComponent::card_between_(uint32_t now, bool message) const {
 bool GamedayComponent::board_between_(uint32_t now, bool message) const {
   // Nobody sees a card on a dark screen or under another page.
   const ::espn::CardTurns turns =
-      ::espn::card_turns(this->showing_, this->sport_page_(), this->fx_has_screen_());
+      ::espn::card_turns(this->showing_, this->sport_page_(), this->fx_has_screen_(), this->keep_up());
   if (this->standby_ || turns == ::espn::CardTurns::NONE || (turns == ::espn::CardTurns::MESSAGE && !message))
     return false;
   const bool trouble = ::espn::msg_trouble(this->misses_, this->captive_,
@@ -11976,10 +11998,11 @@ void GamedayComponent::msg_tick_() {
     return;
   this->msg_tick_ms_ = now;
   const bool on = this->card_on(::espn::Card::MESSAGE) && this->card_ok_(::espn::Card::MESSAGE);
-  // A sport came up over a card that keeps the effect between games down.
+  // A sport or Keep score came up over a card that keeps the effect between games down.
   // Hiding the card would bring the effect back, and that the card again, so
-  // it stays, on the same entries, and has its full time after the sport.
-  if (on && this->msg_holds_() && this->fx_has_screen_() && this->sport_page_() != ::espn::SportUp::NONE) {
+  // it stays, on the same entries, and has its full time after.
+  if (on && this->msg_holds_() && this->fx_has_screen_() &&
+      (this->sport_page_() != ::espn::SportUp::NONE || this->keep_up())) {
     this->msg_since_ms_ = now;
     return;
   }
@@ -13762,6 +13785,8 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
         body += ",\"preview\":";
         body += preview;
       }
+      body += ",\"keep\":";
+      body += ::espn::keep_state_json(this->keep_up());
       // Other tasks set these and a day clears them, with no rebuild for either.
       char unverified[::espn::kUnverifiedJsonMax];
       ::espn::unverified_json(unverified, ::espn::unverified_now());
@@ -13785,7 +13810,7 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   // there is no picture here, and the answer says which as JSON in place of
   // a stale one (screen_answer.h).
   if (url == StringRef("/gameday/screen") && request->method() == HTTP_GET) {
-    const char *none = ::espn::screen_no_picture(this->mirror_.dark(), this->fx_page_is_("Effects"));
+    const char *none = ::espn::screen_no_picture(this->mirror_.dark(), this->fx_page_is_("Effects") && !this->keep_up());
     if (none != nullptr) {
       request->send(200, "application/json", none);
       return;
@@ -13886,6 +13911,8 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
         this->night_resume();
       else if (name == "event_test")
         this->send_test_event_();
+      else if (name == "qc")
+        this->keep_end_();  // the QC screen has the panel to itself
 #ifdef GAMEDAY_DEMO
       else if (name == "demo")
         this->start_demo((uint8_t) ::espn::DemoKind::PRO);
@@ -13903,6 +13930,10 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   }
   if (url == StringRef("/gameday/library")) {
     this->handle_library_(request);  // media_http.cpp
+    return;
+  }
+  if (url == StringRef("/gameday/keep")) {
+    this->handle_keep_(request);  // keep_score_screen.cpp
     return;
   }
   if (url == StringRef("/gameday/preview") || url == StringRef("/gameday/preview/stop")) {

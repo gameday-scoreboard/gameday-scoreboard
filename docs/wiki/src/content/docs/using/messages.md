@@ -1,22 +1,22 @@
 ---
 title: "Your own messages"
-description: "Put your own words on the panel: a banner over the board for a few seconds, or a message card that takes turns with the scoreboard between games."
+description: "Put your own words on the panel: a banner over the board for a few seconds, or a message that takes turns with the scoreboard between games."
 sidebar:
   order: 12
 ---
 
 The panel can show your words as well as scores, in two ways:
 
-- A **banner** goes over whatever is on the panel for a few seconds, then the board comes back. "Happy birthday, Sam!" or "Pizza's here!"
-- A **message card** stays set. Between games it takes turns with the scoreboard, and it steps aside the moment a game you follow goes live. Tonight's specials, a list of names, a welcome.
+- **Show a message** puts your words over whatever is on the panel for a few seconds, like a banner, then the board comes back. "Happy birthday, Sam!" or "Pizza's here!"
+- **Message between games** stays set. Between games it takes turns with the scoreboard, and it steps aside the moment a game you follow goes live. Tonight's specials, a list of names, a welcome.
 
 Nothing shows until you set a message.
 
 The panel draws letters, numbers, punctuation and accented letters like é and ñ. Emoji are left out. Text takes the biggest size that fits the screen, and a page too long for it rolls up slowly. A banner with a long word goes to smaller letters to keep the word on one line: on a single 64x64 panel, a word of 9 letters or more, counting a comma or an exclamation point after it. One too long for the smallest letters, over 12 on a 64x64 panel and over 25 on a 128x64, wraps onto the next line.
 
-## A banner
+## Show a message now
 
-At the bottom of the device page's Home tab, find **Banner**. Type your words, set **Seconds on screen** (10 unless you change it, up to 600), and press **Show**. **Take down** clears it early. A banner holds 200 characters, where an accented letter counts as two and a curly quote as three, and emoji are left out. The box counts down the last 50, and **Show** asks you to shorten one that is too long.
+On the device page's Home tab, tap **Show a message** under **Do something now**. Type your words, set **Seconds on screen** (10 unless you change it, up to 600), and press **Show**. **Take down** clears it early. A banner holds 200 characters, where an accented letter counts as two and a curly quote as three, and emoji are left out. The box counts down the last 50, and **Show** asks you to shorten one that is too long.
 
 A banner covers everything, the clock page included, but it doesn't turn the panel on: if the panel is off, nobody sees it. It is never saved, so a restart clears it.
 
@@ -30,9 +30,9 @@ curl -X POST -d "" "http://gameday-2f6a70.local/gameday/action?do=say&text=Pizza
 
 Use your panel's own name or address. Leaving `text` empty takes the banner down.
 
-## A message card
+## A message between games
 
-On the **Display** tab, under **Between games**, find **Message card**. Type your message and press **Save**. Each line is its own entry, so a list of specials can go one per line. The card holds 200 characters, counted the same way as a banner, and **Save** asks you to shorten a longer one so its end is never cut off. Emoji, and anything that isn't text, like a stray byte from a file saved in an old encoding, are left out.
+On the device page's Display tab, open **Message between games**, type your message and press **Save**. The Game Day app calls this the message card. Each line is its own entry, so a list of specials can go one per line. The card holds 200 characters, counted the same way as a banner, and **Save** asks you to shorten a longer one so its end is never cut off. Emoji, and anything that isn't text, like a stray byte from a file saved in an old encoding, are left out.
 
 **Show it** sets how often the card takes the board between games:
 
@@ -45,13 +45,13 @@ Each turn shows up to four entries. With more than that, the next turn picks up 
 
 The card never covers a live game or a score celebration.
 
-It also waits while a [golf round](/using/golf/#the-golf-page), a [race](/using/f1/), a [bout](/using/ufc/) or [two or four games](/using/games-on-screen/) have the screen, and while **After the game** has Flights, Weather or the Smart board up. Your list keeps its place: the next turn picks up where the last one stopped.
+It also waits while a [golf round](/using/golf/#the-golf-page), a [race](/using/f1/), a [bout](/using/ufc/) or [two or four games](/using/games-on-screen/) have the screen, while you're [keeping score](/using/keep-score/), and while **After the final** has Flights, Weather or the Smart board up. Your list keeps its place: the next turn picks up where the last one stopped.
 
 The card makes way for the panel's own trouble line. When three reads from ESPN in a row fail, when the Wi-Fi wants a sign-in, or when the panel has no internet, the board says so in place of your message, on **Whenever no game is on** too. Your message comes back by itself once the trouble clears: right away on **Whenever no game is on**, at its next turn otherwise. See [Panel messages](/help/panel-messages/) for what each line means.
 
 **Clear** empties the text and the address, and the card stops.
 
-**Show between games** at the top of the **Message card** turns the card's turns off and on without clearing it, so your text or list is there when you turn it back on. While it's on, the **Between games** list on the [device page](/using/device-page/#between-games) names it under **Also taking turns**.
+**Show between games** at the top of **Message between games** turns the card's turns off and on without clearing it, so your text or list is there when you turn it back on. While it's on, the **What takes turns** list on the [device page](/using/device-page/#what-takes-turns) names it under **Also taking turns**.
 
 ### A list from a web address
 

@@ -11,7 +11,7 @@ Both cards are for your teams in **Favorite teams** mode in every league but MLB
 
 ## Turn them on or off
 
-Both are on to start. **Schedule** and **Season recap** are under **Between games** on the [device page](/using/device-page/). Without a team outside MLB in the playlist that's playing, they're grey and say so.
+Both are on to start. **Schedule** and **Season recap** are under **What takes turns** on the [device page](/using/device-page/#what-takes-turns)'s Display tab. Without a team outside MLB in the playlist that's playing, they're grey and say so.
 
 ## What they show
 
@@ -30,4 +30,4 @@ The panel reads each team's season schedule from ESPN: about 200 to 400 KB for a
 
 ## When they step aside
 
-Like the [news card](/using/news/), they never cover a live game, a celebration, or the panel's own trouble messages, and they take turns with the message card, the news card, the College Top 25 and your pictures: none of them comes up over another. A message card on **Whenever no game is on** keeps the board, so these two wait. The countdowns and the weather card are the board's own turns, so a schedule or recap card can come up over them, the same as a headline.
+Like the [news card](/using/news/), they never cover a live game, a celebration, or the panel's own trouble messages, and they take turns with your message, the news card, the College Top 25 and your pictures: none of them comes up over another. A message on **Whenever no game is on** keeps the board, so these two wait. The countdowns and the weather card are the board's own turns, so a schedule or recap card can come up over them, the same as a headline.
