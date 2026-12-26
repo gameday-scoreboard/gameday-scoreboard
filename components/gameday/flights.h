@@ -811,21 +811,15 @@ inline std::string route_url(const char *call) {
 namespace detail {
 
 inline void fill_plane_filter(JsonObject a) {
-  for (const char *k : {"hex", "flight", "r", "t", "alt_baro", "alt_geom", "gs", "track", "baro_rate", "geom_rate",
-                        "squawk", "emergency", "lat", "lon", "seen_pos", "dbFlags"})
-    a[k] = true;
+  keep(a, {"hex", "flight", "r", "t", "alt_baro", "alt_geom", "gs", "track", "baro_rate", "geom_rate", "squawk",
+           "emergency", "lat", "lon", "seen_pos", "dbFlags"});
 }
 
 inline void fill_route_filter(JsonDocument &f) {
-  JsonObject r = f["response"]["flightroute"].to<JsonObject>();
-  r["callsign"] = true;
-  for (const char *end : {"origin", "destination"}) {
-    JsonObject e = r[end].to<JsonObject>();
-    e["iata_code"] = true;
-    e["icao_code"] = true;
-    e["latitude"] = true;
-    e["longitude"] = true;
-  }
+  JsonObject r = keep_in(keep_in(f.to<JsonObject>(), "response"), "flightroute");
+  keep(r, {"callsign"});
+  for (const char *end : {"origin", "destination"})
+    keep(keep_in(r, end), {"iata_code", "icao_code", "latitude", "longitude"});
 }
 
 // Copy printable ASCII, cut to fit, without leading or trailing spaces.

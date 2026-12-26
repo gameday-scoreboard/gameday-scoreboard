@@ -1049,42 +1049,32 @@ bool each_event(TInput &input, JsonVariantConst filter, uint8_t limit, bool *lis
 
 // The fields of one golfer that parse_golf reads.
 inline void fill_golf_competitor_filter(JsonObject c) {
-  c["id"] = true;
-  c["order"] = true;
-  c["score"] = true;
-  c["athlete"]["shortName"] = true;
-  c["athlete"]["displayName"] = true;
+  keep(c, {"id", "order", "score"});
+  keep(keep_in(c, "athlete"), {"shortName", "displayName"});
   // A team event (the Zurich Classic's pairs) lists teams with the pair's
   // score: "Smalley/Springer".
-  c["team"]["displayName"] = true;
-  JsonObject ls = c["linescores"].add<JsonObject>();
-  ls["period"] = true;
-  ls["displayValue"] = true;
+  keep(keep_in(c, "team"), {"displayName"});
+  JsonObject ls = keep_each(c, "linescores");
+  keep(ls, {"period", "displayValue"});
   // Only the number of holes counts, so each hole is kept empty.
-  ls["linescores"].add<JsonObject>();
+  keep_each(ls, "linescores");
 }
 
 // An event's or its competition's status.
 inline void fill_golf_status_filter(JsonObject s) {
-  s["period"] = true;
-  s["type"]["state"] = true;
-  s["type"]["completed"] = true;
-  s["type"]["detail"] = true;
-  s["type"]["shortDetail"] = true;
+  keep(s, {"period"});
+  keep(keep_in(s, "type"), {"state", "completed", "detail", "shortDetail"});
 }
 
 // The whole document's filter: everything parse_golf reads. The fuzz seeds
 // cut the fixtures down with it.
 inline void fill_golf_filter(JsonDocument &f) {
-  JsonObject ev = f["events"].add<JsonObject>();
-  ev["id"] = true;
-  ev["name"] = true;
-  ev["date"] = true;
-  ev["endDate"] = true;
-  fill_golf_status_filter(ev["status"].to<JsonObject>());
-  JsonObject comp = ev["competitions"].add<JsonObject>();
-  fill_golf_status_filter(comp["status"].to<JsonObject>());
-  fill_golf_competitor_filter(comp["competitors"].add<JsonObject>());
+  JsonObject ev = keep_each(f.to<JsonObject>(), "events");
+  keep(ev, {"id", "name", "date", "endDate"});
+  fill_golf_status_filter(keep_in(ev, "status"));
+  JsonObject comp = keep_each(ev, "competitions");
+  fill_golf_status_filter(keep_in(comp, "status"));
+  fill_golf_competitor_filter(keep_each(comp, "competitors"));
 }
 
 // One golfer's line for a round, kept until the competition's status says
