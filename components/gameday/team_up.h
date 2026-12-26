@@ -180,6 +180,7 @@ struct TeamScore {
   uint16_t us{0}, them{0};
   uint32_t rgb{0};
   uint32_t other{0};  // the team it was scored on
+  uint8_t us_pens{0}, them_pens{0};  // WIN: a soccer shootout's score, level (0 and 0) for none
   // The same score as another panel read it. A touchdown's extra point can be
   // in one panel's read and not in the other's.
   bool same_score(const TeamScore &o) const {
@@ -331,6 +332,8 @@ inline size_t note_write(const TeamNote &t, const TeamKey &key, uint8_t (&out)[k
     w.u(t.score.rgb, 3);
     w.u(t.score.other, 4);
     w.u(t.age_ms, 2);
+    w.u(t.score.us_pens, 1);
+    w.u(t.score.them_pens, 1);
   }
   const uint64_t sig = detail::siphash24(key.k0, key.k1, out, w.n);
   w.cap = kNoteMax;
@@ -391,6 +394,10 @@ inline NoteRead note_read(const uint8_t *in, size_t len, const TeamKey &key, Tea
     t.score.rgb = (uint32_t) r.u(3);
     t.score.other = (uint32_t) r.u(4);
     t.age_ms = (uint16_t) r.u(2);
+    if (r.len - r.n >= 2) {  // not in a note from a build before them
+      t.score.us_pens = (uint8_t) r.u(1);
+      t.score.them_pens = (uint8_t) r.u(1);
+    }
   } else if (kind == (uint8_t) NoteKind::BYE) {
     t.kind = NoteKind::BYE;
   } else {
@@ -631,6 +638,17 @@ inline uint32_t team_wave_wait(int apart, uint32_t age_ms) {
   return at > age_ms ? at - age_ms : 0;
 }
 
+// s with the shootout's score, the winner's first, when that is how g was
+// won. left: g's own team is the one that won.
+inline TeamScore team_shootout(TeamScore s, const GameSnapshot &g, bool left) {
+  if (s.kind != CelebKind::WIN || !shootout_decides(g))
+    return s;
+  const int us = std::min(g.soc.team_shootout, 255), them = std::min(g.soc.opp_shootout, 255);
+  s.us_pens = (uint8_t) (left ? us : them);
+  s.them_pens = (uint8_t) (left ? them : us);
+  return s;
+}
+
 // A celebration somebody asked to see (celebnow) goes from panel to panel too.
 // Its event is a number ESPN never gives a game, new each time, so it's told
 // from a real score: a panel with a live game up leaves it out.
@@ -733,7 +751,12 @@ inline CelebPlan team_celeb_plan(const TeamScore &s, CelebLevel level, bool gray
     case CelebKind::WIN:
       what = " WINS!";
       p.duration_ms = kCelebTouchdownMs;  // shorter than on the game's own board
-      p.line2 = std::to_string(s.us) + "-" + std::to_string(s.them);
+      // As celeb_final_line has it: "1-1 (4-3)". A score that doesn't say who
+      // won is left out: a panel on an older build sent it without the shootout.
+      if (s.us > s.them || s.us_pens > s.them_pens)
+        p.line2 = std::to_string(s.us) + "-" + std::to_string(s.them);
+      if (s.us_pens > s.them_pens)
+        p.line2 += " (" + std::to_string(s.us_pens) + "-" + std::to_string(s.them_pens) + ")";
       break;
     default:
       break;
