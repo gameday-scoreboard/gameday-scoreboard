@@ -2209,6 +2209,18 @@ void test_remote() {
   SCHECK(solo_unused(1u << 0, favs, btn, 4) == 1, "the mark alone decides, not where it is");
   remote_parse("team:nhl:25", btn[3]);
   SCHECK(solo_unused(solo, favs, btn, 4) == 0, "any of the four buttons keeps it");
+  // Button 4's team is up on its own. Its mark goes once the team is no
+  // button-only team any more, and stays while it only moves.
+  SCHECK(!held_team_gone(4, btn, 4, favs, solo), "a button-only team up lost its mark");
+  SCHECK(!held_team_gone(0, btn, 4, favs, solo) && !held_team_gone(5, btn, 4, favs, solo), "no such button is held");
+  SCHECK(!held_team_gone(3, btn, 4, favs, solo), "a league button's mark is not a team's");
+  SCHECK(held_team_gone(4, btn, 4, favs, 0), "a full favorite now, still marked as held");
+  std::vector<TeamRef> left = favs, moved_to(favs.rbegin(), favs.rend());
+  for (auto &f : left)
+    if (f == TeamRef{NHL, 25})
+      f = TeamRef{};
+  SCHECK(held_team_gone(4, btn, 4, left, remap_mask(solo, favs, left)), "out of the favorites, still marked as held");
+  SCHECK(!held_team_gone(4, btn, 4, moved_to, remap_mask(solo, favs, moved_to)), "a move lost the held mark");
 
   SCHECK(parse_set("keepfav", "nfl:21", op, kFavMax) && op.kind == SetKind::KEEPFAV && op.team.league == NFL &&
              op.team.id == 21,

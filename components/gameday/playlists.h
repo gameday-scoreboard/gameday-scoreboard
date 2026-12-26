@@ -398,11 +398,14 @@ inline std::string list_renamed(const std::vector<std::string> &before, const st
 }
 
 // Where playlist n (1-based, 0 for none) is once the playlists were posted
-// again: found by its name, or by its new one. 0 when it is gone.
-inline int list_place_after(const std::vector<std::string> &before, const std::vector<std::string> &after, int n) {
+// again: found by its name, or by its new one. 0 when it is gone. A backup's
+// playlists (restore) rename none: another panel's playlist in the same place
+// is another playlist, so only the same name counts.
+inline int list_place_after(const std::vector<std::string> &before, const std::vector<std::string> &after, int n,
+                            bool restore = false) {
   if (n < 1 || (size_t) n > before.size())
     return 0;
-  const std::string to = list_renamed(before, after, before[n - 1]);
+  const std::string to = restore ? std::string() : list_renamed(before, after, before[n - 1]);
   const std::string &name = to.empty() ? before[n - 1] : to;
   for (size_t k = after.size(); k > 0; k--)
     if (after[k - 1] == name)
@@ -455,15 +458,16 @@ inline std::vector<ListDef> parse_lists(const std::string &v, size_t fav_max) {
 // The sports playlist n (0-based) of the new playlists gets: its own, and
 // from the playlist of its name (after a rename, the one it was renamed
 // from) with keep_leagues all it had, else only what the owner can't see
-// here (missing_leagues).
+// here (missing_leagues). restore: as list_place_after.
 inline LeagueMask list_leagues_after(const std::vector<ListDef> &lists, size_t n,
-                                     const std::vector<std::string> &old_names, const LeagueMask *old_leagues) {
+                                     const std::vector<std::string> &old_names, const LeagueMask *old_leagues,
+                                     bool restore = false) {
   const ListDef &d = lists[n];
   std::vector<std::string> new_names;
   for (const auto &l : lists)
     new_names.push_back(l.name);
   for (size_t k = 0; k < old_names.size(); k++)
-    if (old_names[k] == d.name || list_renamed(old_names, new_names, old_names[k]) == d.name)
+    if (old_names[k] == d.name || (!restore && list_renamed(old_names, new_names, old_names[k]) == d.name))
       return d.leagues | (d.keep_leagues ? live_mask_games(old_leagues[k]) : missing_leagues(old_leagues[k]));
   return d.leagues;
 }
@@ -591,8 +595,12 @@ inline SchedBack schedule_back(SchedBack back, uint8_t sport_rows, uint8_t tourn
 // is the owner's pick, as on a new panel, and the next tick starts the hours
 // again. No when it plays the scheduled playlist itself, as a backup from
 // before backups kept the owner's pick does: what the hours go back to stays.
-inline bool sched_lets_go(bool picks, int applied, int active, bool other, uint8_t sport, uint8_t tourney) {
-  return picks && applied != 0 && (other || active != applied || sport != 0 || tourney != 0);
+// Yes again when the restored playlist of that name has no hours on now
+// (on_now): no schedule put it on, so it is the owner's pick, and the next tick
+// would end hours that aren't there.
+inline bool sched_lets_go(bool picks, int applied, int active, bool other, uint8_t sport, uint8_t tourney,
+                          bool on_now = true) {
+  return picks && applied != 0 && (other || active != applied || sport != 0 || tourney != 0 || !on_now);
 }
 
 // What Favorite teams plays once a restore let go of the schedule
@@ -600,9 +608,11 @@ inline bool sched_lets_go(bool picks, int applied, int active, bool other, uint8
 // when the restore left the scheduled playlist itself under another mode (a
 // backup from before backups kept the owner's pick, saved in Live games
 // during the hours), what the hours go back to (schedule_back), as the end of
-// the hours would have kept it.
-inline SchedBack sched_let_go_playing(int applied, int active, uint8_t sport, uint8_t tourney, SchedBack back) {
-  if (active == applied && sport == 0 && tourney == 0)
+// the hours would have kept it. With its hours not on (on_now) that playlist
+// is the restored pick too.
+inline SchedBack sched_let_go_playing(int applied, int active, uint8_t sport, uint8_t tourney, SchedBack back,
+                                      bool on_now = true) {
+  if (on_now && active == applied && sport == 0 && tourney == 0)
     return back;
   return {(uint8_t) active, sport, tourney};
 }
@@ -740,11 +750,12 @@ inline SchedTick schedule_tick(int want, const SchedSaved &saved, const SchedPan
 // names): the playlist a schedule put on follows its name through a rename;
 // gone, the schedule lets go and what plays stays. So does the one to go
 // back to: a deleted one gives way to every favorite, since its old number
-// could point at another playlist, or past the end of the list.
+// could point at another playlist, or past the end of the list. In a restore
+// only the same name counts (list_place_after).
 inline SchedSaved sched_after_lists(const std::vector<std::string> &old_names,
-                                    const std::vector<std::string> &new_names, SchedSaved s) {
-  s.applied = list_place_after(old_names, new_names, s.applied);
-  s.before = list_place_after(old_names, new_names, s.before);
+                                    const std::vector<std::string> &new_names, SchedSaved s, bool restore = false) {
+  s.applied = list_place_after(old_names, new_names, s.applied, restore);
+  s.before = list_place_after(old_names, new_names, s.before, restore);
   if (s.applied == 0)
     s.before = s.sport = s.tourney = s.pending = 0;
   return s;
@@ -787,6 +798,21 @@ inline std::vector<TeamRef> sport_list_teams(uint16_t mask, const std::vector<Te
 inline uint16_t solo_after_favs(uint16_t solo, const std::vector<TeamRef> &before, const std::vector<TeamRef> &after,
                                 bool restore) {
   return restore ? 0 : remap_mask(solo, before, after);
+}
+
+// Is a button still marked as held (1 up, 0 none) though its team is no
+// button-only team any more: taken out of the favorites, or made a full one?
+// The panel plays the favorites again then, so the mark goes. Left on, it
+// would show the team by itself, with no press, once it is on that button
+// only again.
+inline bool held_team_gone(uint8_t held, const RemoteTarget *btn, size_t buttons, const std::vector<TeamRef> &favs,
+                           uint16_t solo) {
+  if (held < 1 || held > buttons || btn[held - 1].kind != (uint8_t) RemoteKind::TEAM)
+    return false;
+  for (size_t i = 0; i < favs.size() && i < 16; i++)
+    if (((solo >> i) & 1u) && favs[i].id == btn[held - 1].id && favs[i].league == btn[held - 1].league)
+      return false;
+  return true;
 }
 
 // Where a button-only team goes: the first empty place after the last team,

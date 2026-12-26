@@ -991,7 +991,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void remap_lists_(const std::vector<::espn::TeamRef> &before, bool restore = false);
   // keep: the playlist playing after the change (list= sent with lists=), or
   // -1 to keep the one playing by its name.
-  void set_lists_(const std::vector<::espn::ListDef> &lists, int keep = -1);
+  // restore: a backup's playlists, where a new name is a new playlist, never a rename.
+  void set_lists_(const std::vector<::espn::ListDef> &lists, int keep = -1, bool restore = false);
   // n: 1 to the playlist count, 0 = every favorite.
   void set_active_list_(uint8_t n, bool announce, bool owner_pick = true) {
     this->play_list_(n, 0, announce, 0, owner_pick);
@@ -2323,6 +2324,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Every 10 s from loop(): a schedule that starts puts its playlist on, one
   // that ends puts back what played before (playlists.h schedule_step).
   void schedule_tick_();
+  int scheduled_now_() const;  // the playlist whose hours are on, 1 up, 0 none (scheduled_list)
 
   // The four WizMote buttons' targets (set_request.h RemoteTarget), in
   // their own fixed-size blob. A panel without it has each button on its
@@ -2353,6 +2355,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // A mode, a playlist or another button was picked: the button in use lets
   // go. refresh: the board picks or scans again for what it held.
   void clear_held_(bool refresh);
+  void clear_held_gone_();  // its team is no button-only team any more (held_team_gone)
   // Plays what Favorite teams plays now from its first card, as a playlist pick does.
   void repick_favorites_();
 
@@ -2436,7 +2439,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // its Effects page; 0 stops the one playing.
   void play_fx_list_(uint8_t n);
   void stop_fx_list_(const char *why);
-  void set_fx_lists_(const std::string &text);
+  void set_fx_lists_(const std::string &text, bool restore = false);  // restore: as set_lists_
   void fx_tick_();
   void fx_show_();
   void fx_changed_();
