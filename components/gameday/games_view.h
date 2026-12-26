@@ -49,6 +49,7 @@ struct Spot {
   bool threat{false};  // the red zone, or a runner in scoring position
   uint8_t bases{0};   // baseball: Baseball::FIRST and on
   int8_t outs{-1};
+  int8_t pens{-1};    // a final decided on penalties: the side that won them
   int8_t hit{-1};     // the side that scored last
   uint32_t hit_ms{UINT32_MAX};  // since it did
   const char *word{""};         // "TOUCHDOWN", "" for a score with no show
@@ -160,6 +161,8 @@ inline Spot spot_from(const GameSnapshot &g, const struct tm &kick, const struct
   }
   if (t.state == TileState::FINAL) {
     detail::spot_final_words(t, g);
+    if (shootout_decides(g))
+      t.pens = (int8_t) (g.soc.team_shootout > g.soc.opp_shootout ? us : 1 - us);
     return t;
   }
   detail::spot_live_words(t, g);
