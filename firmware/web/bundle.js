@@ -1095,6 +1095,10 @@ const homeColleges = (state) => {
               <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="30" y="6" width="36" height="36" rx="3"/></svg>
               <span>64x64</span>
             </button>
+            <button class="panelpick" data-cols="3">
+              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="9" y="10" width="78" height="26" rx="3"/></svg>
+              <span>192x64</span>
+            </button>
             <button class="panelpick" data-cols="4">
               <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="4" y="14" width="88" height="22" rx="3"/><line x1="48" y1="14" x2="48" y2="36"/></svg>
               <span>256x64</span>
@@ -5625,8 +5629,8 @@ const homeColleges = (state) => {
 
   // ---- panel picker ------------------------------------------------------------
   // Picking a layout restarts the device; the page waits it out.
-  // The tiles' set values ("2", "1", "4", "2x2") and their names.
-  const PANEL_NAMES = { 2: "128x64", 1: "64x64", 4: "256x64", "2x2": "128x128" };
+  // The tiles' set values ("2", "1", "3", "4", "2x2") and their names.
+  const PANEL_NAMES = { 2: "128x64", 1: "64x64", 3: "192x64", 4: "256x64", "2x2": "128x128" };
   const BIG_NAMES = { game: "One game, full screen", scores: "Game + other scores" };
   // What a restart promised to show, read back from the panel's state:
   // panels as a tile's value, and the other keys as the state has them.
@@ -5662,6 +5666,8 @@ const homeColleges = (state) => {
     document.querySelectorAll(".only64").forEach((n) => (n.hidden = cur !== "1"));
     // Layout and Serpentine are for the bigger sizes only, and
     // Serpentine for two rows only: firmware from before them sends neither.
+    // Three in a row (192x64) always shows the game and a column of other
+    // scores, so it has no Layout.
     const bigger = rows > 1 || S.panels >= 4;
     const hasBig = bigger && typeof S.big === "string";
     const hasSerp = rows > 1 && typeof S.serpentine === "boolean";
@@ -7631,7 +7637,7 @@ const homeColleges = (state) => {
   // on both paths. A ready-made unit says the size the bench wrote, and
   // firmware from before it sends no built at all: neither is asked.
   const askSize = () => !!S && S.built === "";
-  // The size the panel runs at now, as a set value: "2", "1", "4" or "2x2".
+  // The size the panel runs at now, as a set value: "2", "1", "3", "4" or "2x2".
   const sizeNow = () => (S && (S.rows || 1) > 1 ? S.panels + "x" + S.rows : String(S ? S.panels : ""));
   const wizList = (path) => {
     const list = WIZ_PATHS[path];
@@ -7644,6 +7650,7 @@ const homeColleges = (state) => {
   const SIZES = [
     { v: "2", name: "128x64", box: [12, 6, 72, 36] },
     { v: "1", name: "64x64", box: [30, 6, 36, 36] },
+    { v: "3", name: "192x64", box: [9, 10, 78, 26] },
     { v: "4", name: "256x64", box: [4, 14, 88, 22], line: [48, 14, 48, 36] },
     { v: "2x2", name: "128x128", box: [26, 2, 44, 44], line: [26, 24, 70, 24] },
   ];
@@ -8767,7 +8774,7 @@ const homeColleges = (state) => {
     const add = (label, text) => { if (text !== "" && text != null) rows.push([label, String(text)]); };
     add("Panel", r.panel);
     add("Board", BOARD_NAMES[r.board] || r.board);
-    add("Panel size", r.panels === 2 ? "128x64" : r.panels === 1 ? "64x64" : r.panels);
+    add("Panel size", PANEL_NAMES[r.panels] || r.panels);
     add("Firmware", (h.version || "") + (h.channel ? " " + h.channel : "") + (h.built ? ", built " + dayTime(h.built) : ""));
     add("Panel clock", r.now ? dayTime(r.now) : "Not set yet");
     if (h.up != null) add("Last restart", restartName(h.start) + ", " + span(h.up) + " ago");
