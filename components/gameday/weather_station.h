@@ -298,11 +298,11 @@ struct WxStationReads {
 };
 
 // The forecast with the station's report as the weather now, while the report
-// is fresh. Feels like moves with the temperature, and today's high and low
+// is fresh; one from the owner's own source stays as it is. Feels like moves with the temperature, and today's high and low
 // make room for it, so the numbers side by side agree.
 inline WxForecast wx_with_station(const WxForecast &f, const WxStation &s, int64_t now) {
   WxForecast w = f;
-  if (!f.valid || !s.valid || now <= 0 || now - s.at >= kWxStationFreshS)
+  if (!f.valid || f.own != 0 || !s.valid || now <= 0 || now - s.at >= kWxStationFreshS)
     return w;
   if (f.feel10 != kWxNoFact)
     w.feel10 = (int16_t) (f.feel10 + s.t10 - f.t10);

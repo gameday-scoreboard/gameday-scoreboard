@@ -548,7 +548,7 @@ const homeColleges = (state) => {
             <div class="pgsub" id="wxpLineSub">Bottom line</div>
             <div class="chips pgchips" id="wxpLineChips" role="group" aria-label="Bottom line"></div>
           </div>
-          <p class="hint">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.</p>
+          <p class="hint" id="wxpGoes">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.</p>
         </div>
       </div>
     </div>
@@ -830,7 +830,19 @@ const homeColleges = (state) => {
               <option value="1">Sky</option><option value="2">Big picture</option><option value="3">Day ahead</option><option value="0">Take turns</option>
             </select></div>
             <p class="hint" id="wxRead" hidden></p>
-            <p class="hint">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.</p>
+            <div class="ctl" id="wxSrcRow" hidden><label for="wxSrc">Weather from<small>Pirate Weather needs a key from a free account of your own.</small></label><select id="wxSrc">
+              <option value="0">The usual sources</option><option value="1">Pirate Weather</option>
+            </select></div>
+            <div id="wxKeyBox" hidden>
+              <div id="wxKeyNew">
+                <label class="fl" for="wxKey">Pirate Weather key<small><a href="https://pirateweather.net/" target="_blank" rel="noopener">Get a free key</a>. A new key can take 20 minutes to start working.</small></label>
+                <input type="password" id="wxKey" class="field" maxlength="63" autocomplete="off" autocapitalize="off" spellcheck="false">
+                <div class="actions"><button class="btn primary" id="wxKeySave">Save</button></div>
+              </div>
+              <div class="ctl" id="wxKeySet" hidden><label>Key saved</label><button class="btn" id="wxKeyClear">Clear</button></div>
+              <p class="hint" id="wxOwn" hidden></p>
+            </div>
+            <p class="hint" id="wxGoes">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.</p>
           </div>
         </div>
       </div>
@@ -1418,13 +1430,13 @@ const homeColleges = (state) => {
       return ((S && S.cards) || []).map((c) => (pairs.has(c.id) ? Object.assign({}, c, { on: pairs.get(c.id) === "1" }) : c));
     },
     cdname: String, cddate: (v) => (v === "none" ? "" : v),
-    town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number, clklook: Number, clkdate: (v) => v === "1",
+    town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number, wxsrc: Number, clklook: Number, clkdate: (v) => v === "1",
     leaderboards: (v) => {
       const m = lbParse(S && S.leaderboards);
       for (const [sport, keys] of lbParse(v)) m.set(sport, keys);
       return lbText(m);
     },
-    // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
+    // The adsb.lol key (flkey) and the weather's (wxkey) aren't here: the state only says whether one is set.
     flrad: Number, flface: Number, fllook: Number, flempty: Number, fliss: (v) => v === "1", flrx: String,
     flrare: Number, flkind: Number,
     golfscenes: String, golfmoments: (v) => v === "1",
@@ -2764,6 +2776,33 @@ const homeColleges = (state) => {
   wxLine.onchange = () => setGD({ wxline: wxLine.value });
   const wxLook = $("#wxLook");
   wxLook.onchange = () => setGD({ wxlook: wxLook.value });
+  // Whose weather. The key goes to the panel and nowhere else, as the
+  // adsb.lol key does (postKey below).
+  const wxSrc = $("#wxSrc");
+  wxSrc.onchange = () => setGD({ wxsrc: wxSrc.value });
+  const wxKey = $("#wxKey");
+  const postWxKey = () => {
+    const v = wxKey.value.trim();
+    if (!v) return;
+    if (!flTextOk(v)) return toast("The key can't have spaces.");
+    wxKey.value = "";
+    setGD({ wxsrc: wxSrc.value, wxkey: v }).then((ok) => { if (ok) toast("Key saved"); });
+  };
+  $("#wxKeySave").onclick = postWxKey;
+  wxKey.onkeydown = (e) => { if (e.key === "Enter") postWxKey(); };
+  $("#wxKeyClear").onclick = () => setGD({ wxsrc: wxSrc.value, wxkey: "" }).then((ok) => { if (ok) toast("Key cleared"); });
+  // How the owner's source is doing: "" while it works or hasn't been asked.
+  const wxGoesUsual = $("#wxGoes").textContent;
+  const wxOwnText = () => {
+    if (!S.wxkey_set) return "Until you save a key, the weather is from the usual sources.";
+    const st = (S.wx || {}).own;
+    if (st === undefined || st === 200) return "";
+    const src = (S.wx || {}).src;  // whose forecast is up
+    return (st === 401 || st === 403 ? "Pirate Weather didn't take the key." : st === 429 ? "This key's free calls are used up for now."
+      : "Pirate Weather didn't answer.")
+      + (src === undefined ? " There's no forecast until a source answers." : src === "pirate" ? " The panel shows its last forecast until a source answers."
+        : " The weather is from the usual sources until it works.") + " The panel keeps trying.";
+  };
   // The weather block: the place the lookup found and how the reads go.
   const mins = (s) => Math.max(1, Math.round(s / 60));
   const ago = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "a minute ago" : `${mins(s)} minutes ago`);
@@ -2782,6 +2821,17 @@ const homeColleges = (state) => {
     if (document.activeElement !== wxLine) wxLine.value = String(S.wxline || 0);
     $("#wxLookRow").hidden = S.wxlook === undefined;  // firmware from before the setting
     if (S.wxlook !== undefined && document.activeElement !== wxLook) wxLook.value = String(S.wxlook);
+    $("#wxSrcRow").hidden = S.wxsrc === undefined;  // firmware from before the setting
+    if (S.wxsrc !== undefined && document.activeElement !== wxSrc) wxSrc.value = String(S.wxsrc);
+    $("#wxKeyBox").hidden = !S.wxsrc;
+    $("#wxKeyNew").hidden = !!S.wxkey_set;
+    $("#wxKeySet").hidden = !S.wxkey_set;
+    const own = S.wxsrc ? wxOwnText() : "";
+    $("#wxOwn").hidden = !own;
+    $("#wxOwn").textContent = own;
+    $("#wxGoes").textContent = $("#wxpGoes").textContent = S.wxsrc && S.wxkey_set
+      ? "Your town's place on the map and your key go to Pirate Weather for the forecast. Open-Meteo finds the town, and the usual sources fill in when Pirate Weather can't be used."
+      : wxGoesUsual;
     const w = S.wx;
     const place = $("#wxPlace");
     const read = $("#wxRead");
@@ -3024,7 +3074,8 @@ const homeColleges = (state) => {
     renderPageSetup();
   };
   // Whose forecast days they are; "" on firmware from before it said.
-  const wxFrom = (w) => w.src === "nws" ? " Forecast from the National Weather Service."
+  const wxFrom = (w) => w.src === "pirate" ? " Forecast from Pirate Weather."
+    : w.src === "nws" ? " Forecast from the National Weather Service."
     : w.src !== "open-meteo" ? ""
     : w.nws === undefined || w.nws === 200 || w.nws === 404 ? " Forecast from Open-Meteo."
     : " Forecast from Open-Meteo, since the National Weather Service didn't answer.";

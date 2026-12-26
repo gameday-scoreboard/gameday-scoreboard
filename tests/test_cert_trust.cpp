@@ -162,7 +162,12 @@ int main() {
   // one here must be public data, with no key or password in it.
   CHECK(count_in(PANEL, "UnverifiedOk ") == 2);
   CHECK(count_in(PANEL, "UnverifiedOk unverified_ok(::espn::Source::SCORES);") == 1);
-  CHECK(count_in(PANEL, "UnverifiedOk unverified_ok(j.need_wx == 5 ? ::espn::Source::NONE : ::espn::Source::FORECAST);") == 1);
+  CHECK(count_in(PANEL, "UnverifiedOk unverified_ok(own || j.need_wx == 5 ? ::espn::Source::NONE : ::espn::Source::FORECAST);") == 1);
+  // The owner's weather key goes out in one place, on that read alone
+  CHECK(count_in(PANEL, "const bool own = j.need_wx == 11;") == 1);
+  CHECK(count_in(PANEL, "\"apikey\"") == 1);
+  CHECK(count_in(PANEL, "j.wx_key") == 1);
+  CHECK(count_in(PANEL, "if (own)\n    headers.push_back({\"apikey\", j.wx_key});") == 1);
   CHECK(count_in(LOGO_READS, "UnverifiedOk ") == 1);
   // Every look for an update forgets how the last one went (look_for_update_)
   CHECK(count_in(PANEL, "beta_update_->update()") == 1);

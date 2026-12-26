@@ -78,7 +78,7 @@ inline SettingType setting_type(const char *k) {
                                       "serpentine", "fliss", "clkdate"};
   static const char *const kInt[] = {"mode",  "rotate",   "rotsec",   "panels",    "lockon",
                                      "release", "collide", "msgevery", "nightlevel", "list", "pregame",
-                                     "wakelead", "celebrate", "wxunit", "wxline", "wxlook", "clklook", "flrad", "flface", "fllook", "flrare", "flkind", "flempty", "f1look", "games", "gameslook", "tv_delay"};
+                                     "wakelead", "celebrate", "wxunit", "wxline", "wxlook", "wxsrc", "clklook", "flrad", "flface", "fllook", "flrare", "flkind", "flempty", "f1look", "games", "gameslook", "tv_delay"};
   static const char *const kText[] = {"fav1", "fav2", "fav3",       "fav4",     "tz",   "msg",
                                       "msgurl", "nightstart", "nightend", "nick", "cdname", "cddate", "hook",
                                       "sport", "livesp", "town", "after", "records", "teamup", "remote1", "remote2", "remote3", "remote4", "flrx",
@@ -159,7 +159,7 @@ inline void settings_from_state(JsonObjectConst s, LeagueMask live_mask, int bri
                                       "odds",     "leaders",  "scores",   "field",    "winbar",      "spark",      "records",    "teamup",   "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
                                       "nightstart", "nightend", "nightscreen", "nightlevel", "wake", "wakelead",
                                       "after",    "holidayfx",    "takeover", "cards",    "countdown",
-                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "wxline",   "wxlook",   "clklook",  "clkdate",  "flrad",    "flface",   "fllook",   "flrare",   "flkind",   "flempty",  "fliss",    "flrx",     "f1scenes", "f1moments", "f1driver", "f1look", "golfscenes", "golfmoments", "ufccards", "ufcfighters", "gameleaders",
+                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "wxline",   "wxlook",   "wxsrc",    "clklook",  "clkdate",  "flrad",    "flface",   "fllook",   "flrare",   "flkind",   "flempty",  "fliss",    "flrx",     "f1scenes", "f1moments", "f1driver", "f1look", "golfscenes", "golfmoments", "ufccards", "ufcfighters", "gameleaders",
                                       "msg",      "msgurl",   "msgevery", "autoupd",     "beta",
                                       "lists",    "list",     "sport",    "hook",       "pregame",  "remote1",  "remote2",  "remote3",  "remote4",
                                       "fxlists",  "big",      "serpentine",

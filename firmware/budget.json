@@ -163,6 +163,9 @@
     "weather_nws_hour": {
       "heap": 1024
     },
+    "weather_pirate": {
+      "heap": 1024
+    },
     "weather_stations": {
       "heap": 1024
     }

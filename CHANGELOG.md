@@ -88,6 +88,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 🕰️ The **Clock** is big digits on every screen size, with the date under them. Under **Showing** it has a **Look** to pick: **Digital** (the one it starts on), **Nixie tubes**, **Wall clock**, **Night dial**, **Flip cards**, **Old scoreboard** or **Ballpark sky**. Turn off Digital's **Show date** and the numbers fill the screen
 - 🧪 With **Follow beta** on, the device page says what's new in each beta and what to try, once per update
 - 🏆 When your team wins the College Football Playoff title game or the Super Bowl, a **Champions** card shows between games for two days, with the final score and every playoff win on the way. A panel playing **Bowl season** or **NFL playoffs** shows it too
+- 🔑 **Weather from** on the Display tab can be **Pirate Weather**, with a key from a free account of your own. If it stops answering, the usual weather fills in and the page says why. Nothing changes unless you pick it
 
 ### 🐛 Fixes
 
