@@ -7,6 +7,8 @@ sidebar:
 
 The Game Day app is the companion app for your panel, for iPhone and Android. It has no account and no cloud service. The app talks to the panel directly, over Bluetooth during setup and over your Wi-Fi after that.
 
+Get it free from the [App Store](https://apps.apple.com/us/app/game-day-scoreboard-app/id6822542820) for iPhone or [Google Play](https://play.google.com/store/apps/details?id=app.gamedayscoreboard.scoreboard) for Android. Without the app, you can set your panel up in your browser, as in [Set up your panel](/get-started/setup/).
+
 ## What the app does
 
 - **Finds your panels.** A new panel shows up as a new panel nearby, over Bluetooth. A panel that's already on your Wi-Fi shows up under **Found on your network**.
