@@ -189,9 +189,67 @@ static void test_want() {
   // Shortest first: a bout before a race before a golf round
   CHECK(sport_want(SportUp::NONE, true, true, true) == SportUp::UFC);
   CHECK(sport_want(SportUp::NONE, true, true, false) == SportUp::F1);
-  // The one up stays while it's on
-  CHECK(sport_want(SportUp::GOLF, true, true, true) == SportUp::GOLF);
+  // A shorter one takes over from the one up
+  CHECK(sport_want(SportUp::GOLF, true, true, true) == SportUp::UFC);
+  CHECK(sport_want(SportUp::GOLF, true, true, false) == SportUp::F1);
+  CHECK(sport_want(SportUp::F1, true, true, true) == SportUp::UFC);
+  // A longer one never does
+  CHECK(sport_want(SportUp::UFC, true, true, true) == SportUp::UFC);
+  CHECK(sport_want(SportUp::F1, true, true, false) == SportUp::F1);
+  // The one up is over
   CHECK(sport_want(SportUp::F1, false, true, true) == SportUp::UFC);
+  CHECK(sport_want(SportUp::UFC, false, true, false) == SportUp::GOLF);
+}
+
+// A golf round is up when a followed fighter walks out, then a race starts
+// during the bout: the bout has the screen to its end, then the race, then the
+// round is back. No game of the owner's is live.
+static void test_shorter_takes_over() {
+  SportTurn t;
+  uint32_t bout_ms = 0, race_ms = 0, golf_ms = 0, changes = 0;
+  for (uint32_t s = 0; s < 3 * 3600; s++) {
+    const uint32_t min = s / 60;
+    const bool bout = min >= 30 && min < 50, race = min >= 40 && min < 140;
+    if (sport_step(t, sport_want(t.up, race, true, bout), false, s * 1000, 60000))
+      changes++;
+    bout_ms += t.up == SportUp::UFC ? 1000 : 0;
+    race_ms += t.up == SportUp::F1 ? 1000 : 0;
+    golf_ms += t.up == SportUp::GOLF ? 1000 : 0;
+  }
+  CHECK(bout_ms == 20u * 60000u);
+  CHECK(race_ms == 90u * 60000u);
+  CHECK(golf_ms == 70u * 60000u);
+  CHECK(changes == 4u);
+  CHECK(t.up == SportUp::GOLF);
+
+  // A golf film on the screen plays out before the bout takes over
+  SportTurn film;
+  film.up = SportUp::GOLF;
+  CHECK(!sport_step(film, sport_want(film.up, false, true, true), false, 1000, 60000, true));
+  CHECK(film.up == SportUp::GOLF);
+  CHECK(sport_step(film, sport_want(film.up, false, true, true), false, 5000, 60000, false));
+  CHECK(film.up == SportUp::UFC);
+}
+
+// A race's result stays up for hours, but a golf round being played comes
+// first: from the race that just ended, and with the round up already.
+static void test_result_yields_to_golf() {
+  const F1Weekend over = weekend(F1Kind::RACE, F1State::POST, kNow - 6000);
+  const F1Weekend on = weekend(F1Kind::RACE, F1State::IN, kNow - 6000);
+  const F1Weekend soon = weekend(F1Kind::RACE, F1State::PRE, kNow + 60);
+  const auto want = [](SportUp cur, const F1Weekend &w, bool golf) {
+    return sport_want(cur, f1_wants(w, kNow, true, golf), golf, false);
+  };
+  CHECK(want(SportUp::F1, over, true) == SportUp::GOLF);
+  CHECK(want(SportUp::GOLF, over, true) == SportUp::GOLF);
+  CHECK(want(SportUp::NONE, over, true) == SportUp::GOLF);
+  // Running or about to start, it takes the screen from the round
+  CHECK(want(SportUp::GOLF, on, true) == SportUp::F1);
+  CHECK(want(SportUp::GOLF, soon, true) == SportUp::F1);
+  // With no round on the result stays, and comes back after one
+  CHECK(want(SportUp::F1, over, false) == SportUp::F1);
+  CHECK(want(SportUp::GOLF, over, false) == SportUp::F1);
+  CHECK(!f1_wants(on, kNow, false, true) && !f1_wants(on, kNow, false, false));
 }
 
 // Two racing series with a race on one day.
@@ -235,6 +293,10 @@ static void test_boards() {
   CHECK(board_on_for(w, 2, kNow, true) == RACE);  // the race before was shown
   CHECK(board_on_for(w, 1, kNow, true) == OVER);
   CHECK(board_on_for(w, 1, kNow + 86400, true) == NO);
+  // With a golf round on, only a race about to start or under way
+  CHECK(board_on_for(w, 0, kNow, true, true) == NO && board_on_for(w, 1, kNow, true, true) == NO);
+  w = weekend(F1Kind::RACE, F1State::IN, kNow - 6000);
+  CHECK(board_on_for(w, 0, kNow, true, true) == RACE);
 }
 
 #if RACING_BOARDS()
@@ -1220,6 +1282,8 @@ int main() {
   test_live_chips();
   test_by_chips();
   test_want();
+  test_shorter_takes_over();
+  test_result_yields_to_golf();
   test_boards();
 #if RACING_BOARDS()
   for (int first : {0, 1})

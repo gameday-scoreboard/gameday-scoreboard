@@ -66,13 +66,13 @@ const GamedayComponent::BoardData *GamedayComponent::board_on_() const {
 
 static_assert(::espn::kBoardRunMs >= 4 * ::espn::kBoardViewMs, "a result needs time for its four screens");
 
-::espn::SportUp GamedayComponent::board_up_next_(::espn::SportUp cur, int64_t tnow) {
+::espn::SportUp GamedayComponent::board_up_next_(::espn::SportUp cur, int64_t tnow, bool golf) {
   ::espn::BoardOn on[::espn::kBoards];
   uint32_t away[::espn::kBoards], run[::espn::kBoards];
   const uint32_t now = millis();
   for (uint8_t i = 0; i < ::espn::kBoards; i++) {
     const BoardData &d = this->boards_.of[i];
-    on[i] = ::espn::board_on_for(d.week, d.clock.shown, tnow, this->board_follows_(d));
+    on[i] = ::espn::board_on_for(d.week, d.clock.shown, tnow, this->board_follows_(d), golf);
     away[i] = d.clock.drawn_ms == 0 ? UINT32_MAX : now - d.clock.drawn_ms;
     run[i] = d.clock.run_ms;
   }

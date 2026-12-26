@@ -2039,7 +2039,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool board_follows_(const BoardData &d) const;  // the series is followed in this mode
   bool board_watch_(const BoardData &d);          // and its races are read with the page down
   const BoardData *board_on_() const;             // the one on the page, nullptr for none
-  ::espn::SportUp board_up_next_(::espn::SportUp cur, int64_t tnow);  // board_turn's pick
+  // board_turn's pick. golf: a round is on, which goes before a result (f1_wants).
+  ::espn::SportUp board_up_next_(::espn::SportUp cur, int64_t tnow, bool golf);
   bool board_points_due_(const BoardData &d, int s) const;
   void apply_board_points_(BoardData &d);
   ::espn::F1Screen board_draw_(BoardData &d, ::espn::F1Frame &f);
