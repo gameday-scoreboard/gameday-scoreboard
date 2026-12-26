@@ -21,7 +21,7 @@ The night schedule dims the panel, or turns its screen off, between two times yo
 2. Set **Starts at** and **Ends at**. A new panel starts at 11 PM to 7 AM. The night can run past midnight.
 3. With **Dim**, set the **Night brightness**, 1 to 255 like **Brightness** (16 to start).
 
-The Game Day app has the same choice as two settings: a **Night schedule** switch, and **Screen at night** on for dim or off for dark.
+The Game Day app on Android has the same choice as two settings: a **Night schedule** switch, and **Screen at night** on for dim or off for dark. So does the iPhone app, until its next update gives it the one choice here.
 
 With **Go dark**, the panel says so before it goes dark. For 8 seconds it shows **Good night**, **Screen off until 7:00 AM** and **Press the top button to turn it on** (**Good night**, **Off until** and the time on a 64x64 panel). Then it really turns off: **Panel on** goes off on the device page, in the app and in Home Assistant. In the morning it comes back on by itself. A panel you turned off yourself, or that [After the final](#after-the-final) turned off, stays off in the morning too. A panel that starts up during those hours goes dark without the message.
 
@@ -71,7 +71,7 @@ The panel can turn itself on before your games and decide what it does once they
 
 ### Turn on for the game
 
-**Turn on for the game**, under **Before a game**, turns a panel you switched off back on before a game of your team or one of your favorites starts. Pick how long before under **Turns on**: 5 minutes to 2 hours, 15 minutes to start. It wakes the panel once per game, so if you turn it off again before the start, it stays off for that game. The Game Day app calls it **Game-day wake**. In Live games it wakes for your first favorite's games, and with **Favorites take over** on, for any favorite's. If you turn the panel off in Live games while another team's game is on, it looks up your first favorite's next game once that one is over. During the night schedule's hours it still turns the panel on, but the night setting holds until the game is live: dimmed, or off with **Go dark**.
+**Turn on for the game**, under **Before a game**, turns a panel you switched off back on before a game of your team or one of your favorites starts. Pick how long before under **Turns on**: 5 minutes to 2 hours, 15 minutes to start. It wakes the panel once per game, so if you turn it off again before the start, it stays off for that game. The Game Day app on Android calls it **Game-day wake**, and so does the iPhone app until its next update. In Live games it wakes for your first favorite's games, and with **Favorites take over** on, for any favorite's. If you turn the panel off in Live games while another team's game is on, it looks up your first favorite's next game once that one is over. During the night schedule's hours it still turns the panel on, but the night setting holds until the game is live: dimmed, or off with **Go dark**.
 
 It also turns the panel on for a race, a golf round or a bout you follow, with or without a favorite team picked, while **Showing** is on the Scoreboard:
 
@@ -83,7 +83,7 @@ In Live games the sport's chip has to be on too, and a chip with nobody followed
 
 ### After the final
 
-**After the final**, under **Between games**, picks what the panel does once the final has been up a while (30 minutes, 10 for baseball, so the second game of a doubleheader isn't missed). The Game Day app calls it **After the game**. Under **The panel should**, pick one:
+**After the final**, under **Between games**, picks what the panel does once the final has been up a while (30 minutes, 10 for baseball, so the second game of a doubleheader isn't missed). The Game Day app on Android calls it **After the game**, and so does the iPhone app until its next update. Under **The panel should**, pick one:
 
 - **Stay on the scoreboard**: the final, then your next game's card, as before.
 - **Turn off**: the panel turns off. With **Turn on for the game** on, it comes back on before your next game. If your next game starts within the **Turns on** time, the panel stays on for it instead. If the game **Turn on for the game** lit the panel for is postponed or never starts, the panel goes off too, about as long after as it would after a final of that sport, unless in the meantime you picked another page, team or playlist, or turned the panel off and on yourself. Switch to **Turn off** only after that game was called off, and the panel doesn't turn off for it. Pick the clock or another page during your game and the panel still waits for that game's final before it turns off. In Live games, if your team was playing in a game that wasn't the one on the board when you picked the page, the panel stays on until you go back to the Scoreboard.

@@ -106,7 +106,7 @@ Until the first picture arrives, the page draws the score itself: both logos, th
 
 - **Panel on** turns the panel's lights on or off.
 - **Brightness** is shown as a percent.
-- **Refresh** reads your teams from ESPN again right away. Use it when the score looks wrong, for example after a game moved. The app and Home Assistant call it **Refresh scores**.
+- **Refresh** reads your teams from ESPN again right away. Use it when the score looks wrong, for example after a game moved. Home Assistant and the Android app call it **Refresh scores**, and so does the iPhone app until its next update.
 
 A line by the picture says **Running warm** or **Power dipped** while the panel shows that mark in its corner, with one sentence on what to do and no button. The panel stays at your brightness for both, so there is nothing to clear. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
 

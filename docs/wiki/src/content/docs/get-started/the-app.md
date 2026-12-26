@@ -225,6 +225,7 @@ On iPhone, the settings get the device page's names, so the same setting has one
 | **Refresh scores** | **Refresh** |
 | **Game events** | **Home Assistant and webhooks** |
 | **Backup** | **Copy of your settings** |
+| **Walk through the settings again** | **Run setup again** |
 
 **After the final** changes meaning: it was how long the score stays up, and now it's what the panel does once the game is over.
 :::

@@ -49,7 +49,7 @@ Your pictures work like your [message between games](/using/messages/#a-message-
 - They wait while a golf round, a race, a bout or two or four games have the screen, while you're [keeping score](/using/keep-score/), and while a page or an effect from [After the final](/using/between-games/#a-page-that-takes-over-after-the-final) is up. The next picture in line, or one you just added, comes up once the board is back.
 - They take turns with your message, the [news](/using/news/) and the [College Top 25](/using/top-25/): only one is on the screen at a time. A message on **Whenever no game is on** keeps the board, so the pictures wait. If you add one then, the device page says so; to give pictures a turn, change **Show it** under **Message between games** to a time, like **Every 2 minutes**.
 
-The Game Day app says so too: "Added, but the message card holds the board between games, so the picture won't come up." Once you change **Show it** to a time, the note changes back to "It's up next".
+The Game Day app says so too: "Added, but the message card holds the board between games, so the picture won't come up." The iPhone app's next update says "your message" in place of "the message card". Once you change **Show it** to a time, the note changes back to "It's up next".
 
 ## Delete a picture
 
