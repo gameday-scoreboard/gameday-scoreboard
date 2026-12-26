@@ -4253,7 +4253,7 @@ test("team up: the choice, the other panels, the team word, and older firmware",
 test("a team word the panel didn't save stays in its box", async ({ page, request }) => {
   await reset(request, { teamup: "split" });
   await page.goto("/");
-  await tab(page, "teams");
+  await open(page, "teams/teamup");
   const word = page.getByLabel("Team word");
   const save = page.locator("#teamWordSave");
   await word.fill("back bar");
