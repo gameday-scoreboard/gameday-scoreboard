@@ -87,6 +87,24 @@ struct Panel {
     this->run(0);
     return saved;
   }
+  // A setup over USB from the installer page (ESPHome 2026.12.2's
+  // improv_serial): the name and password arriving, its loop() on the pass
+  // the Wi-Fi component is connected, which is before on_connect, and
+  // on_wifi_connect_failed_().
+  void usb_send(const char *ssid, const char *password) {
+    wifi::WiFiAP sent{};
+    sent.set_ssid(ssid);
+    sent.set_password(password);
+    this->wifi.on_air.clear();
+    this->wifi.set_sta(sent);
+    this->wifi.radio = sent;
+  }
+  void usb_joins() {
+    this->wifi.on_air = this->wifi.radio.get_ssid().str();
+    this->wifi.save_wifi_sta(this->wifi.radio.get_ssid().c_str(), this->wifi.radio.get_password().c_str());
+    this->land();
+  }
+  void usb_fails() { this->wifi.clear_sta(); }
   // The names and passwords ESPHome tries, in order, "a:pa,b:pb".
   std::string live_pw() const {
     std::string out;
@@ -429,6 +447,121 @@ static void test_fix_in_an_outage_keeps_every_network() {
       q.app.succeeded();
     }
     CHECK(q.live_pw() == "iPhone:pw-new,Home:pw-home");
+  }
+}
+
+// Home's router is out, and the network saved on the hotspot page is slow to
+// hand out an address: the panel is on it only after its minute, when the old
+// list is back in use. The next drop tries it and Home all the same.
+static void test_hotspot_join_lands_after_its_minute() {
+  Panel p;
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.boot();
+  p.join();
+  p.wifi.on_air.clear();
+  p.hotspot_save("iPhone", "pw-phone");
+  p.wifi.radio = p.wifi.get_sta();
+  p.run(SavedNetworks::PENDING_MS);
+  CHECK(p.live_pw() == "Home:pw-home");
+  p.land();
+  CHECK(p.saved() == "iPhone,Home");
+  CHECK(p.live_pw() == "iPhone:pw-phone,Home:pw-home");
+  CHECK(p.wifi.disconnects == 0);
+
+  // The same with a new password for the network at the front.
+  p.wifi.on_air.clear();
+  p.hotspot_save("iPhone", "pw-new");
+  p.wifi.radio = p.wifi.get_sta();
+  p.run(SavedNetworks::PENDING_MS);
+  CHECK(p.live_pw() == "iPhone:pw-phone,Home:pw-home");
+  p.land();
+  CHECK(p.saved() == "iPhone,Home");
+  CHECK(p.live_pw() == "iPhone:pw-new,Home:pw-home");
+}
+
+// Set up over USB from the installer page, on a panel with two networks
+// saved: a new network, a new password, and each saved network sent again as
+// it is. Every saved network is in use from the join on.
+static void test_usb_setup_keeps_every_network() {
+  struct {
+    const char *ssid, *password, *live;
+  } const cases[] = {
+      {"Cabin", "pw-cabin", "Cabin:pw-cabin,Home:pw-home,iPhone:pw-phone"},
+      {"Home", "pw-new", "Home:pw-new,iPhone:pw-phone"},
+      {"Home", "pw-home", "Home:pw-home,iPhone:pw-phone"},
+      {"iPhone", "pw-phone", "iPhone:pw-phone,Home:pw-home"},
+  };
+  for (const auto &c : cases) {
+    Panel p;
+    for (const char *n : {"iPhone", "Home"}) {
+      p.wifi.save_wifi_sta(n, n[0] == 'H' ? "pw-home" : "pw-phone");
+      p.boot();
+      p.join();
+    }
+    CHECK(p.live() == "Home,iPhone");
+    p.usb_send(c.ssid, c.password);
+    p.run(8000);
+    CHECK(p.live() == c.ssid);  // its try is left alone
+    p.usb_joins();
+    CHECK(p.live_pw() == c.live);
+    CHECK(p.wifi.disconnects == 0);
+  }
+}
+
+// The same with a typo: ESPHome is left with no network at all, and with none
+// it never looks for one again. The saved ones are back within seconds.
+static void test_usb_setup_that_fails() {
+  Panel p;
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.boot();
+  p.join();
+  p.usb_send("Home", "typo");
+  p.run(30000);
+  p.usb_fails();
+  p.wifi.no_wait = false;
+  p.run(SavedNetworks::NONE_LEFT_MS);
+  CHECK(p.live_pw() == "Home:pw-home");
+  CHECK(p.wifi.no_wait);
+  CHECK(p.saved() == "Home");
+
+  // In setup after "Reset Wi-Fi" it stays in setup, on the setup network.
+  Panel q;
+  q.reset_from_home();
+  q.usb_send("IoT", "typo");
+  q.run(30000);
+  q.usb_fails();
+  q.run(SavedNetworks::NONE_LEFT_MS);
+  CHECK(q.nets->in_setup());
+  CHECK(q.wifi.live.size() == 1 && q.live().empty());
+
+  // A new panel has none to go back to.
+  Panel n;
+  n.boot();
+  n.usb_send("Home", "typo");
+  n.run(30000);
+  n.usb_fails();
+  n.run(SavedNetworks::NONE_LEFT_MS);
+  CHECK(!n.wifi.has_sta());
+}
+
+// A plain rejoin, of the first network or another, leaves the live list
+// alone: set_sta() would start ESPHome's count of roaming tries afresh.
+static void test_rejoin_leaves_the_list() {
+  Panel p;
+  for (const char *n : {"iPhone", "Home"}) {
+    p.wifi.save_wifi_sta(n, "pw");
+    p.boot();
+    p.join();
+  }
+  p.wifi.no_wait = false;
+  const auto live = p.wifi.live;
+  for (const auto &ap : live) {
+    p.wifi.radio = ap;
+    p.wifi.on_air = ap.get_ssid().str();
+    p.nets->note_connected(ap);
+    p.run(SavedNetworks::NONE_LEFT_MS);
+    CHECK(!p.wifi.no_wait);
+    CHECK(p.live() == "Home,iPhone");
   }
 }
 
@@ -2420,6 +2553,10 @@ int main() {
   test_hotspot_typo_in_an_outage();
   test_hotspot_typo_then_restart();
   test_fix_in_an_outage_keeps_every_network();
+  test_hotspot_join_lands_after_its_minute();
+  test_usb_setup_keeps_every_network();
+  test_usb_setup_that_fails();
+  test_rejoin_leaves_the_list();
   test_hotspot_typo_as_home_comes_back();
   test_hotspot_save_that_joins();
   test_hotspot_try_kept_out_of_the_advert();

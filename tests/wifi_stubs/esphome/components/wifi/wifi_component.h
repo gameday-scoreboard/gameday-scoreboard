@@ -42,7 +42,8 @@ class WiFiAP {
   void set_ssid(const std::string &ssid) { this->ssid_ = ssid; }
   void set_password(const std::string &password) { this->password_ = password; }
   void set_bssid(const bssid_t &bssid) { this->bssid_ = bssid; }
-  void set_priority(int8_t) {}
+  void set_priority(int8_t priority) { this->priority_ = priority; }
+  int8_t get_priority() const { return this->priority_; }
   CompactString get_ssid() const { return this->ssid_; }
   CompactString get_password() const { return this->password_; }
 
@@ -50,6 +51,7 @@ class WiFiAP {
   std::string ssid_;
   std::string password_;
   bssid_t bssid_{};
+  int8_t priority_{0};
 };
 
 class WiFiScanResult {
@@ -98,6 +100,7 @@ class WiFiComponent {
   WiFiAP get_ap() { return this->ap; }
   void set_ap(const WiFiAP &a) { this->ap = a; }
 
+  void clear_sta() { this->live.clear(); }
   bool has_sta() const { return !this->live.empty(); }
   WiFiAP get_sta() const { return this->live.empty() ? WiFiAP{} : this->live[0]; }
   // The real one ends the wait before the next join.
