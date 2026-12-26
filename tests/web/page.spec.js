@@ -6387,11 +6387,11 @@ test("night schedule: off by default, its times, screen and brightness post, hid
   await page.locator("#nightLevel").dispatchEvent("change");
   await expectSet(request, { nightlevel: "40" });
 
-  // Screen off hides the slider and says the screen goes dark.
+  // Screen off hides the slider and says the screen stays dark.
   await page.locator('.sw[data-set="nightscreen"]').click();
   await expectSet(request, { nightscreen: "0" });
   await expect(page.locator("#nightLevelRow")).toBeHidden();
-  await expect(page.locator("#nightScreenHint")).toHaveText("Off: the screen goes dark between 10:30 PM and 7 AM.");
+  await expect(page.locator("#nightScreenHint")).toHaveText("Off: the screen stays dark between 10:30 PM and 7 AM, during a live game too.");
 
   await reset(request, { night: null, night_now: null });
   await page.goto("/");
@@ -6488,7 +6488,7 @@ test("night mode says it is on, until when, and when a live game holds it off", 
   await page.goto("/");
   await expect(page.locator("#nightbar")).toBeVisible();
   await expect(page.locator("#nightName")).toHaveText("Night mode until 7:00 AM");
-  await expect(page.locator("#nightText")).toContainText("The screen is off for the night");
+  await expect(page.locator("#nightText")).toHaveText("The screen is off for the night, during a live game too. Turn on for tonight brings it back.");
 
   await reset(request, { night: true, nightend: "06:30", night_now: "dim" });
   await page.reload();
@@ -6497,8 +6497,9 @@ test("night mode says it is on, until when, and when a live game holds it off", 
 
   await reset(request, { night: true, night_now: "game" });
   await page.reload();
-  await expect(page.locator("#nightName")).toHaveText("Night mode paused for a live game");
+  await expect(page.locator("#nightName")).toHaveText("Night mode paused");
   await expect(page.locator("#nightText")).toContainText("until 7:00 AM");
+  await expect(page.locator("#nightText")).toContainText("Your live game, race, round or bout");
 
   await reset(request, { night: true, night_now: "" });
   await page.reload();
@@ -6532,10 +6533,10 @@ test("night mode can be turned off for the rest of tonight and back on, from its
   await expect(page.locator("#nightOff")).toBeHidden();
   await expect(page.locator("#nightName")).toHaveText("Night mode off until 11:00 PM");
 
-  // A live game already has it lit: nothing to turn on.
+  // A live game, race, round or bout already has it lit: nothing to turn on.
   await reset(request, { night: true, night_now: "game" });
   await page.reload();
-  await expect(page.locator("#nightName")).toHaveText("Night mode paused for a live game");
+  await expect(page.locator("#nightName")).toHaveText("Night mode paused");
   await expect(page.locator("#nightBtn")).toBeHidden();
 
   // Panel on while the night has it dim skips the night too; off doesn't.
@@ -9064,6 +9065,8 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   // Brightness, and the night schedule: No to start, the panel's own hours.
   await expect(page.getByRole("radio", { name: "No" })).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("#wizNightSet")).toBeHidden();
+  // Nothing about a late game or a dark panel while the schedule is off
+  await expect(page.locator("#wizNightLate")).toBeHidden();
   await page.getByRole("radio", { name: "Yes" }).click();
   await expectSet(request, { night: "1" });
   await expect(page.locator("#wizNightSet")).toBeVisible();
@@ -9073,10 +9076,11 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   await expectSet(request, { nightstart: "22:00" });
   await slide(page.locator("#wizNightLevel"), 40);
   await expectSet(request, { nightlevel: "40" });
+  await expect(page.locator("#wizNightLate")).toHaveText("A game, race, round or bout of yours that runs late stays at full brightness until it ends.");
   await page.getByRole("radio", { name: "Off" }).click();
   await expectSet(request, { nightscreen: "0" });
   await expect(page.locator("#wizNightLevelRow")).toBeHidden();
-  await expect(page.locator("#wizBody > .hint")).toHaveText("A game of yours that runs late stays at full brightness until it ends.");
+  await expect(page.locator("#wizNightLate")).toHaveText("The panel stays dark for those hours, during a game of yours too.");
 
   // Between games: the panel shows live games with no team picked.
   await page.locator("#wizNext").click();

@@ -7,7 +7,8 @@
 // game's final has been up for the league's linger: stay on the scoreboard
 // (as before), turn off, or show the clock until the next game is near. The night schedule
 // (night.h) still has the last word on brightness, so a panel woken inside
-// its hours stays dim or dark until the game is live. Off out of the box.
+// its hours stays dim until the game, race, round or bout is on, or dark until
+// the hours end. Off out of the box.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -184,6 +185,7 @@ struct SportsOn {
   bool look{false};  // sports are looked for now: never on a picked page, nor dark with Wake off or for the night
   uint8_t on{0};     // on now, so After the game waits for it
   uint8_t due{0};    // with a driver, golfer or fighter the owner follows, on or about to start: wakes the panel
+  uint8_t mine{0};   // on, with one of them: a dimmed night goes to the normal brightness for it
   uint8_t read{0};   // read lately enough to know that it is not on
   uint64_t event[kSportBits]{};  // for each bit of due, ESPN's id of that session or bout; 1 for golf
 };
@@ -256,6 +258,10 @@ inline bool followed_live(const WakeFacts &f) {
   return f.board_in || f.awaits_read || f.fav_in;
 }
 
+// What the automatic update waits for: a game the panel follows, or a race,
+// golf round or bout on a lit Scoreboard.
+inline bool update_waits(const WakeFacts &f) { return (f.sport.on != 0 && !f.standby) || followed_live(f); }
+
 // Whether a game of a favorite is in progress, for owner_live_night and
 // owner_live_wake. Favorites only follows those, and Live games' fallback
 // shows favorite #1, so a game on the board there is theirs. Live games
@@ -295,11 +301,12 @@ inline WakeInputs wake_inputs(const WakeFacts &f) {
   return in;
 }
 
-// The night schedule's state now. A game of the owner's is only asked about
-// inside the hours, where it matters.
+// The night schedule's state now. A game of the owner's, or a race, round or
+// bout of theirs, is only asked about inside the hours, where it matters.
+// With a page picked no sport is looked for, so none counts.
 inline Night night_now(const NightPrefs &n, const WakeFacts &f, bool skipped) {
   const bool owner_live = n.on && f.clock_valid && night_window(n.start, n.end, f.minute) &&
-                          owner_live_night(owner_games(f));
+                          (f.sport.mine != 0 || owner_live_night(owner_games(f)));
   return night_state(n, f.clock_valid, f.minute, owner_live, skipped);
 }
 
@@ -432,7 +439,7 @@ inline WakeStep wake_step(const WakePrefs &p, WakeState &s, const WakeInputs &in
 
 // What a step does to the panel's light, on or off now. A light the night
 // schedule switched off (NightLight) counts as on for the wake: the schedule
-// lights it once the game is live. Off for another reason inside a screen-off
+// lights it at the end of the night. Off for another reason inside a screen-off
 // night (night_dark), a wake hands it to the schedule, still dark. SLEEP takes
 // it from the schedule, so the morning leaves it off.
 enum class WakeLight : uint8_t { NONE, ON, OFF };

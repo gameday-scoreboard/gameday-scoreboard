@@ -100,7 +100,7 @@ The Game Day app gets **Look** and **Show date** too. Until then, set them on th
 
 A line under the board says **Running warm** or **Power dipped** while the panel shows that mark in its corner, with one sentence on what to do and no button. The panel stays at your brightness for both, so there is nothing to clear. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
 
-During the [night schedule](/using/brightness-and-clock/#night-schedule)'s hours, a line says **Night mode until** and the time it ends, with what the panel is doing now: dimmed, off, or at normal brightness for a live game. With the screen off, the line under **Panel on** says **Screen off for the night, until** that time. **Turn on for tonight**, under **Panel on** or beside **Night mode until**, turns night mode off until the next start time, and the line then says **Night mode off until** that time, with **Back to night mode** to go back to the schedule. See [Night schedule](/using/brightness-and-clock/#night-schedule).
+During the [night schedule](/using/brightness-and-clock/#night-schedule)'s hours, a line says **Night mode until** and the time it ends, with what the panel is doing now: dimmed, off, or at normal brightness for a live game, race, round or bout. With the screen off, the line under **Panel on** says **Screen off for the night, until** that time. **Turn on for tonight**, under **Panel on** or beside **Night mode until**, turns night mode off until the next start time, and the line then says **Night mode off until** that time, with **Back to night mode** to go back to the schedule. See [Night schedule](/using/brightness-and-clock/#night-schedule).
 
 ### While another page is up
 
@@ -316,7 +316,7 @@ When the panel turns on, dims and turns off by itself, each on a card of its own
 
 | Setting | What it does |
 | --- | --- |
-| **Night schedule** | Off to start. Dims the panel, or turns the screen off, between **Starts at** and **Ends at**. **Screen at night** On keeps it lit at **Night brightness**, Off turns the panel off. A live game of your team or a favorite keeps it at normal brightness. The remote, a team pick or **Panel on** turns it off for the rest of the night. See [Night schedule](/using/brightness-and-clock/#night-schedule). |
+| **Night schedule** | Off to start. Dims the panel, or turns the screen off, between **Starts at** and **Ends at**. **Screen at night** On keeps it lit at **Night brightness**, Off turns the panel off, during a live game too. While it's on, a live game of your team or a favorite, or a race, a golf round or a bout you follow, keeps the panel at normal brightness. The remote, a team pick or **Panel on** turns it off for the rest of the night. See [Night schedule](/using/brightness-and-clock/#night-schedule). |
 | **Game-day wake** | Off to start. Turns a panel you switched off back on before a game of your team or a favorite, **Turns on** 5 minutes to 2 hours before (15 to start), and for a race, a golf round or a bout you follow. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game). |
 | **After the game** | What the panel does once the final has been up a while: **Stay on the scoreboard** (to start), **Turn off**, **Show the clock**, **Show the Smart board**, **Show effects**, **Show flights** or **Show the weather** until your next game is close. |
 | **Holiday effects** | On to start, and only shown with **Show effects**. On July 4, Halloween and December 24 to 26, the effect between games is the holiday's. See [Holiday effects](/using/effects/#holiday-effects). |
@@ -329,7 +329,7 @@ When the panel turns on, dims and turns off by itself, each on a card of its own
 - **Address** and **Name**: the panel's IP address and its name on your network.
 - **Your panels**: how many Game Day panels are on your network. **Show** opens [the list](#your-panels), where you can also search for one that's missing.
 - **Check for updates** asks the update server now. The **Firmware** line under it says what it found, with **Install** when a new release is out. See [Firmware updates](/using/updates/).
-- **Install updates automatically**: off unless you turn it on. Installs a new release between 3 and 5 AM, never during a game the panel follows.
+- **Install updates automatically**: off unless you turn it on. Installs a new release between 3 and 5 AM, never during a game the panel follows, or a race, a golf round or a bout on the Scoreboard.
 - **Follow beta** can show here too. Beta versions are test builds for test panels and can have bugs. Leave it off.
 
 ### This page

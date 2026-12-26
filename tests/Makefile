@@ -311,7 +311,7 @@ build/test_smart_board: test_smart_board.cpp ../components/gameday/smart_board.h
 
 # A day of Game-day wake, After the game and the night schedule, walked one
 # minute at a time (wake.h, night.h).
-build/test_wake_day: test_wake_day.cpp ../components/gameday/wake.h ../components/gameday/night.h ../components/gameday/showing.h ../components/gameday/leagues.h ../components/gameday/league_switches.h
+build/test_wake_day: test_wake_day.cpp ../components/gameday/wake.h ../components/gameday/auto_update.h ../components/gameday/night.h ../components/gameday/showing.h ../components/gameday/leagues.h ../components/gameday/league_switches.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_wake_day.cpp -o $@ $(LDFLAGS)
 

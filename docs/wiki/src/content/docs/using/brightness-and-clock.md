@@ -19,13 +19,23 @@ The night schedule dims the panel, or turns its screen off, between two times yo
 
 1. Turn on **Night schedule**.
 2. Set **Starts at** and **Ends at**. A new panel starts at 11 PM to 7 AM. The night can run past midnight.
-3. Pick **Screen at night**. On keeps the panel lit at the **Night brightness** below it, 1 to 255 like **Brightness** (16 to start). Off turns the panel off for those hours.
+3. Pick **Screen at night**. On keeps the panel lit at the **Night brightness** below it, 1 to 255 like **Brightness** (16 to start). Off turns the panel off for those hours, whatever is on.
 
 With **Screen at night** off, the panel says so before it goes dark. For 8 seconds it shows **Good night**, **Screen off until 7:00 AM** and **Press the top button to turn it on** (**Good night**, **Off until** and the time on a 64x64 panel). Then it really turns off: **Panel on** goes off on the device page, in the app and in Home Assistant. In the morning it comes back on by itself. A panel you turned off yourself, or that [After the game](#game-day-wake-and-after-the-game) turned off, stays off in the morning too. A panel that starts up during those hours goes dark without the message.
 
-A live game for your team or one of your favorites keeps the panel at its normal brightness until the game ends, so a late game still shows. That holds when you pick another page, like the clock, during the game, in Favorite teams and Live games alike. Then the night setting comes back until the end time, on whatever page is up.
+With **Screen at night** off, the panel stays dark until the end time. A live game of your team doesn't keep it on or turn it on, and neither does a race, a golf round or a bout you follow: a late game goes dark at the start time, partway through. To see the rest of it, press the top button or **Turn on for tonight**.
 
-While night mode is on, the device page says so under the board, like **Night mode until 7:00 AM**, so a dark panel doesn't look broken. With the screen off, the line under **Panel on** says **Screen off for the night, until 7:00 AM**. While the screen is off at night, the panel rests: it draws nothing, turns no cards and sends Home Assistant nothing about games. It only watches for your next game, so it can light up when a game of yours goes live, and checks the score of a game it was showing once a minute while that game is live. When it lights up it's on the same game, with the score current. After an hour or more dark with no game on, it starts over instead and says **Loading scores** and your team, or the live games it follows, for the second or two it takes to catch up.
+With **Screen at night** on, a live game for your team or one of your favorites keeps the panel at its normal brightness until the game ends, so a late game still shows. That holds when you pick another page, like the clock, during the game, in Favorite teams and Live games alike. Then the night setting comes back until the end time, on whatever page is up.
+
+A race, a golf round or a bout you follow does the same while **Showing** is on the Scoreboard:
+
+- **[F1](/using/f1/)**, for the driver you follow: a race, a sprint or qualifying, until the session ends. Its result stays up after that at the night brightness.
+- **[UFC](/using/ufc/)**, for a fighter you follow: their bout, until its result comes down.
+- **[Golf](/using/golf/#the-golf-page)**, for a golfer you follow on the PGA Tour: while they're on the course. Some of its tournaments are in Asia and Europe and play through the night in the US, so a golfer you follow there can keep a dimmed panel bright at 3 AM. Pick another page, like the clock, to have the night brightness back. The LPGA and the DP World Tour don't send the holes a golfer has played, so a golfer you follow there leaves the panel at the night brightness.
+
+In Live games the sport's chip has to be on too, and a chip with nobody followed stays at the night brightness.
+
+While night mode is on, the device page says so under the board, like **Night mode until 7:00 AM**, so a dark panel doesn't look broken. With the screen off, the line under **Panel on** says **Screen off for the night, until 7:00 AM**. While the screen is off at night, the panel rests: it draws nothing, turns no cards and sends Home Assistant nothing about games. It only checks the score of a game it was showing, once a minute while that game is live, so if you turn the panel on it's on the same game, with the score current. In Live games it also looks for another game of yours when that one ends, so [After the game](#game-day-wake-and-after-the-game) knows when yours are over. After an hour or more dark with no game on, it starts over instead and says **Loading scores** and your team, or the live games it follows, for the second or two it takes to catch up.
 
 You can always get past the schedule. During its hours, any of these turns night mode off for the rest of that night and brings the panel back to its normal brightness:
 
@@ -67,7 +77,7 @@ A dip in the power can also lose the panel's clock. A panel that was off in the 
 
 The panel can turn itself on before your games and decide what it does once they're over, so it doesn't have to be lit all day. Both are under **Schedule** on the device page's Display tab, and both are off on a new panel.
 
-**Game-day wake** turns a panel you switched off back on before a game of your team or one of your favorites starts. Pick how long before under **Turns on**: 5 minutes to 2 hours, 15 minutes to start. It wakes the panel once per game, so if you turn it off again before the start, it stays off for that game. In Live games it wakes for your first favorite's games, and with **Favorites take over** on, for any favorite's. If you turn the panel off in Live games while another team's game is on, it looks up your first favorite's next game once that one is over. During the night schedule's hours it still turns the panel on, but the night setting holds until the game is live: dimmed, or off with **Screen at night** off.
+**Game-day wake** turns a panel you switched off back on before a game of your team or one of your favorites starts. Pick how long before under **Turns on**: 5 minutes to 2 hours, 15 minutes to start. It wakes the panel once per game, so if you turn it off again before the start, it stays off for that game. In Live games it wakes for your first favorite's games, and with **Favorites take over** on, for any favorite's. If you turn the panel off in Live games while another team's game is on, it looks up your first favorite's next game once that one is over. During the night schedule's hours it still turns the panel on, but the night setting holds: dimmed until the game is live, or dark until the end time with **Screen at night** off.
 
 It also turns the panel on for a race, a golf round or a bout you follow, with or without a favorite team picked, while **Showing** is on the Scoreboard:
 
@@ -75,7 +85,7 @@ It also turns the panel on for a race, a golf round or a bout you follow, with o
 - **[UFC](/using/ufc/)**, for a fighter you follow: when the bout before theirs is over. ESPN gives no time for each bout, only for the card, so the **Turns on** time counts only for the first bout of the night.
 - **[Golf](/using/golf/#the-golf-page)**, for a golfer you follow: once they've finished their first hole, usually within five minutes. The leaderboard doesn't say when they tee off.
 
-In Live games the sport's chip has to be on too, and a chip with nobody followed doesn't turn the panel on. Like a game, each one turns the panel on once: turn it off again and it stays off until the next session or bout, even one that follows right after. For golf it stays off while any golfer you follow is still out. While the night schedule has the screen off, the panel stays dark for all three, and comes on in the morning if one is still on. On a dimmed night it comes on dimmed.
+In Live games the sport's chip has to be on too, and a chip with nobody followed doesn't turn the panel on. Like a game, each one turns the panel on once: turn it off again and it stays off until the next session or bout, even one that follows right after. For golf it stays off while any golfer you follow is still out. While the night schedule has the screen off, the panel stays dark for all three, and comes on in the morning if one is still on. On a dimmed night it comes on dimmed, and goes to its normal brightness once the race, the round or the bout is on.
 
 **After the game** picks what the panel does once the final has been up a while (30 minutes, 10 for baseball, so the second game of a doubleheader isn't missed):
 
