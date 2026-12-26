@@ -11333,6 +11333,8 @@ void GamedayComponent::health_json_(PsString &out) {
   const uint32_t at = this->espn_status_.shown_ms();
   h.espn_status = this->espn_status_.shown();
   h.espn_ago = at == 0 ? -1 : (int64_t) ((millis() - at) / 1000);
+  const uint32_t silent = this->espn_status_.silent_ms();
+  h.espn_out = silent == 0 ? 0 : (int64_t) ((millis() - silent) / 1000);
 #ifdef ESPHOME_PROJECT_VERSION
   h.version = ESPHOME_PROJECT_VERSION;
 #else

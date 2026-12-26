@@ -420,7 +420,7 @@ INITIAL = {
     # GamedayComponent::health_json_(), added at the end of each read.
     "health": {"up": 7260, "start": "restart", "boots": 2, "fault": "crash", "fault_ago": 90000,
                "heap_kb": 143.2, "block_kb": 40.0, "psram_kb": 4100.5, "rssi": -58, "espn": 200,
-               "espn_ago": 9, "version": "1.5.4", "built": 1792285260, "channel": "stable",
+               "espn_ago": 9, "espn_out": 0, "version": "1.5.4", "built": 1792285260, "channel": "stable",
                # guard_json_keys() (components/gameday/guard.h): heat 1 while the
                # thermometer shows, power "dipped" while the plug does
                "temp": 46.5, "heat": 0, "brownouts": 0, "power": "ok"},

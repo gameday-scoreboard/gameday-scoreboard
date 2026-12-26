@@ -224,7 +224,8 @@ test("Home says which part of the connection broke, and the check lists each par
   // What the panel sends in each case (gameday.cpp build_state_). health.espn is
   // the last ESPN read's HTTP status and wx.read the forecast's, 0 for no answer.
   const wx = (read, more) => ({ town: "75019", wxon: true, wx: Object.assign({ place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read }, more) });
-  const none = { misses: 3, health: { espn: 0, espn_ago: 5 } };
+  // health.espn_out is how long ESPN has been silent, stale_s how old the last game read is.
+  const none = { misses: 3, health: { espn: 0, espn_ago: 5, espn_out: 90 } };
   const NONE = { s: "NOT_FOUND", why: "No internet" };
   const Internet = page.locator("#checkList .checkrow").nth(1);
   for (const [what, state, name, says] of [
@@ -233,6 +234,9 @@ test("Home says which part of the connection broke, and the check lists each par
     ["ESPN and the weather both silent", { ...none, ...wx(0, { wait_s: 40 }) }, "No internet", "Check your router."],
     ["ESPN silent, the weather read a minute ago", { ...none, stale_s: 180, ...wx(200, { read_s: 60 }) }, "ESPN isn't answering", "Working."],
     ["ESPN silent, the last forecast from before it stopped", { ...none, stale_s: 180, ...wx(200, { read_s: 600 }) }, "No scores right now", "Can't tell yet."],
+    ["no game for hours, then silence after a forecast", { ...none, stale_s: 10800, ...wx(200, { read_s: 420 }) }, "No scores right now", "Can't tell yet."],
+    ["a forecast between the last game read and the silence", { ...none, stale_s: 900, ...wx(200, { read_s: 300 }) }, "No scores right now", "Can't tell yet."],
+    ["no game for hours, and a forecast during the silence", { ...none, stale_s: 10800, ...wx(200, { read_s: 30 }) }, "ESPN isn't answering", "Working."],
     ["ESPN refusing", { misses: 3, health: { espn: 503, espn_ago: 5 } }, "ESPN isn't answering", "Working."],
     ["ESPN silent, nothing to compare", none, "No scores right now", "Can't tell yet."],
     ["ESPN silent, a forecast from before the weather was turned off", { ...none, ...wx(0), wxon: false }, "No scores right now", "Can't tell yet."],

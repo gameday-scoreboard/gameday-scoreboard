@@ -7186,7 +7186,8 @@ const checks = () => {
 const w = (S && S.wx) || {};
 const espnBad = !!S && ((S.misses || 0) >= 3 || (!!game && game.why === "Can't reach ESPN"));
 const wxBad = !!w.place && w.read !== undefined && w.read !== 200 && w.read !== -1 && !w.held;
-const wxGood = w.read === 200 && w.read_s < 1800 && w.read_s < (S.stale_s || 0);
+const out = S && S.health ? S.health.espn_out : undefined;
+const wxGood = w.read === 200 && w.read_s < 1800 && (out ? w.read_s < out : noneYet());
 const heard = !!S && !!S.health && S.health.espn > 0;
 const wxSilent = wxBad && w.read === 0 && (S.wxon || S.wxpage);
 const link = !S ? "" : S.captive ? "wifi" : game && game.why === "No internet" ? "internet"
@@ -9140,7 +9141,7 @@ add("Recent log", lines + (lines === 1 ? " line" : " lines") + (r.log.level != n
 } else {
 add("Recent log", "Not included");
 }
-const known = { up: 1, start: 1, boots: 1, fault: 1, fault_ago: 1, heap_kb: 1, block_kb: 1, psram_kb: 1, rssi: 1, espn: 1, espn_ago: 1,
+const known = { up: 1, start: 1, boots: 1, fault: 1, fault_ago: 1, heap_kb: 1, block_kb: 1, psram_kb: 1, rssi: 1, espn: 1, espn_ago: 1, espn_out: 1,
 version: 1, built: 1, channel: 1, temp: 1, heat: 1, brownouts: 1, power: 1, weak: 1, drops: 1, causes: 1, hist: 1, step: 1, day: 1 };
 const top = { v: 1, panel: 1, board: 1, panels: 1, now: 1, min_kb: 1, mode: 1, favs: 1, health: 1, wifi: 1, crash: 1, log: 1 };
 const other = [];

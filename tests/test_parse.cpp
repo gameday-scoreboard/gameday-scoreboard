@@ -8788,7 +8788,7 @@ static void test_health_json() {
   CHECK_EQ(std::string(buf),
            std::string("{\"up\":7260,\"start\":\"restart\",\"boots\":3,\"fault\":\"brownout\",\"fault_ago\":9000,"
                        "\"heap_kb\":143.2,\"block_kb\":40.0,\"psram_kb\":4100.5,\"rssi\":-58,\"espn\":200,"
-                       "\"espn_ago\":9,\"version\":\"2026.10.0\",\"built\":1792285260,"
+                       "\"espn_ago\":9,\"espn_out\":0,\"version\":\"2026.10.0\",\"built\":1792285260,"
                        "\"channel\":\"beta\"}"));
   // Parses, and the optional keys go when they mean nothing.
   JsonDocument doc;
@@ -8807,12 +8807,14 @@ static void test_health_json() {
   h.fault = Restart::NONE;
   h.espn_status = 0;  // no answer
   h.espn_ago = 30;
+  h.espn_out = 90;
   health_json(buf, sizeof(buf), h);
   doc.clear();
   CHECK(!deserializeJson(doc, buf));
   CHECK(doc["fault"].isNull());
   CHECK_EQ(doc["espn"].as<int>(), 0);
   CHECK_EQ(doc["espn_ago"].as<int>(), 30);
+  CHECK_EQ(doc["espn_out"].as<int>(), 90);
 }
 
 static void test_read_age() {

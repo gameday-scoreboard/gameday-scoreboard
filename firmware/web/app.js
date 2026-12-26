@@ -7981,9 +7981,11 @@ const homeColleges = (state) => {
     const w = (S && S.wx) || {};
     const espnBad = !!S && ((S.misses || 0) >= 3 || (!!game && game.why === "Can't reach ESPN"));
     const wxBad = !!w.place && w.read !== undefined && w.read !== 200 && w.read !== -1 && !w.held;
-    // A forecast read since ESPN last answered is proof that the internet
-    // works. An older one may be from before the internet went out.
-    const wxGood = w.read === 200 && w.read_s < 1800 && w.read_s < (S.stale_s || 0);
+    // A forecast read after ESPN went silent (health.espn_out) is proof that
+    // the internet works. An older one may be from before the internet went
+    // out. Before ESPN's first answer or miss, any forecast is.
+    const out = S && S.health ? S.health.espn_out : undefined;
+    const wxGood = w.read === 200 && w.read_s < 1800 && (out ? w.read_s < out : noneYet());
     // Any answer from ESPN, a refusal too, came over the internet. With none,
     // the weather service tells the internet from ESPN: it's somebody else's,
     // so both silent is the internet. No forecast to go by, and it can't say.
@@ -10224,7 +10226,7 @@ const homeColleges = (state) => {
     } else {
       add("Recent log", "Not included");
     }
-    const known = { up: 1, start: 1, boots: 1, fault: 1, fault_ago: 1, heap_kb: 1, block_kb: 1, psram_kb: 1, rssi: 1, espn: 1, espn_ago: 1,
+    const known = { up: 1, start: 1, boots: 1, fault: 1, fault_ago: 1, heap_kb: 1, block_kb: 1, psram_kb: 1, rssi: 1, espn: 1, espn_ago: 1, espn_out: 1,
       version: 1, built: 1, channel: 1, temp: 1, heat: 1, brownouts: 1, power: 1, weak: 1, drops: 1, causes: 1, hist: 1, step: 1, day: 1 };
     const top = { v: 1, panel: 1, board: 1, panels: 1, now: 1, min_kb: 1, mode: 1, favs: 1, health: 1, wifi: 1, crash: 1, log: 1 };
     const other = [];

@@ -119,6 +119,7 @@
     "health.channel": "string",
     "health.espn": "int",
     "health.espn_ago": "int",
+    "health.espn_out": "int",
     "health.fault": "string",
     "health.fault_ago": "int",
     "health.heap_kb": "number",

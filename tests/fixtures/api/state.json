@@ -504,6 +504,7 @@
     "rssi": -54,
     "espn": 200,
     "espn_ago": 5,
+    "espn_out": 0,
     "version": "2026.10.1",
     "built": 1792630693,
     "channel": "stable",
