@@ -376,6 +376,88 @@ static void test_hotspot_typo_then_restart() {
   CHECK(r.live() == "Hotel,Home,iPhone,Library,Friend");
 }
 
+// Home's router is out and the panel is put on another network from the
+// hotspot page, or from the app. When that one goes away later, every saved
+// network is tried, the one that worked last first.
+static void test_fix_in_an_outage_keeps_every_network() {
+  Panel p;
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.boot();
+  p.join();
+  p.wifi.on_air.clear();
+  p.hotspot_save("iPhone", "pw-phone");
+  CHECK(p.live() == "iPhone");  // the only one tried until it joins
+  p.join();
+  CHECK(p.live_pw() == "iPhone:pw-phone,Home:pw-home");
+  CHECK(p.saved() == "iPhone,Home");
+  p.run(SavedNetworks::PENDING_MS);
+  CHECK(p.live() == "iPhone,Home");
+  CHECK(p.wifi.disconnects == 0);
+
+  // From the app, whose save comes before on_connect, or after it.
+  for (const bool save_first : {false, true}) {
+    Panel q;
+    q.wifi.save_wifi_sta("Home", "pw-home");
+    q.boot();
+    q.join();
+    q.wifi.on_air.clear();
+    q.app.send("iPhone", "pw-phone");
+    CHECK(q.live() == "iPhone");
+    if (save_first) {
+      q.wifi.on_air = "iPhone";
+      q.app.succeeded();
+      CHECK(q.live() == "iPhone");  // not Home first, which it isn't on
+      q.land();
+    } else {
+      q.land();
+      q.app.succeeded();
+    }
+    CHECK(q.live_pw() == "iPhone:pw-phone,Home:pw-home");
+    CHECK(q.wifi.slot.get_ssid().str() == "iPhone");
+    CHECK(q.wifi.disconnects == 0);
+
+    // Then the router's password changes, and the app sends the new one: it's
+    // the one tried from then on, not only the one in flash.
+    q.wifi.on_air.clear();
+    q.app.send("iPhone", "pw-new");
+    if (save_first) {
+      q.wifi.on_air = "iPhone";
+      q.app.succeeded();
+      q.land();
+    } else {
+      q.land();
+      q.app.succeeded();
+    }
+    CHECK(q.live_pw() == "iPhone:pw-new,Home:pw-home");
+  }
+}
+
+// Home comes back just as a typo in its password is saved on the hotspot
+// page: the panel is on Home, and the typo is what it would try after the
+// next drop. The saved password is back in use a minute later.
+static void test_hotspot_typo_as_home_comes_back() {
+  Panel p;
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.boot();
+  p.join();
+  p.wifi.on_air.clear();
+  p.nets->hotspot_save("Home", "typo");
+  p.join();  // before the save runs
+  p.run(0);
+  CHECK(p.live_pw() == "Home:typo");
+  p.run(SavedNetworks::PENDING_MS);
+  CHECK(p.live_pw() == "Home:pw-home");
+  CHECK(p.saved() == "Home");
+
+  // And with the join after the save, on the password the radio had.
+  p.wifi.on_air.clear();
+  const wifi::WiFiAP right = p.wifi.radio;
+  p.hotspot_save("Home", "typo");
+  p.wifi.radio = right;
+  p.land();
+  CHECK(p.live_pw() == "Home:pw-home");
+}
+
 // A network saved on the hotspot page that joins stays joined, and one
 // saved in setup after "Reset Wi-Fi" stays the only one tried: the setup
 // window, not this minute, decides when the panel gives up on it.
@@ -781,6 +863,7 @@ static void test_hotspot_join_outlives_the_app_setup() {
   CHECK(p.wifi.disconnects == 0);
   CHECK(p.live_pw() == live);
   CHECK(p.wifi.get_sta().get_ssid().str() == "Cabin");
+  CHECK(p.live() == "Cabin,Home");  // both are tried at the next drop
   CHECK(p.saved() == "Cabin,Home");
   // Over, so nothing goes on waiting for it.
   CHECK(p.app.get_improv_state() == improv::STATE_PROVISIONED);
@@ -803,6 +886,7 @@ static void test_hotspot_join_outlives_the_app_setup() {
     CHECK(s.wifi.get_sta().get_ssid().str() == "Cabin");
     CHECK(s.wifi.get_sta().get_password().str() == "pw-cabin");
     CHECK(s.saved() == (reset ? "Cabin,Home" : "Cabin"));
+    CHECK(s.live() == s.saved());
   }
 
   // The link from before the send can still read as connected: no join since,
@@ -2335,6 +2419,8 @@ int main() {
   test_forget_the_only_one_then_add();
   test_hotspot_typo_in_an_outage();
   test_hotspot_typo_then_restart();
+  test_fix_in_an_outage_keeps_every_network();
+  test_hotspot_typo_as_home_comes_back();
   test_hotspot_save_that_joins();
   test_hotspot_try_kept_out_of_the_advert();
   test_hotspot_typo_not_tried_after_its_try();
