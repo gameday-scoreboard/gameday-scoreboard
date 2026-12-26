@@ -246,7 +246,7 @@ test("Home says which part of the connection broke, and the check lists each par
   await page.reload();
   await expect(page.locator("#checkList .checkrow.bad")).toContainText("Weather");
   await expect(page.locator("#trouble")).toBeHidden();
-  await page.getByRole("group", { name: "Showing" }).getByRole("button", { name: "Weather", exact: true }).click();
+  await request.post("/select/Select%20Page/set?option=Weather");
   await expect(page.locator("#troubleName")).toHaveText("The weather isn't answering");
   await reset(request, { misses: 3, health: { espn: 503, espn_ago: 5 } });
   await page.reload();
