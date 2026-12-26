@@ -2102,7 +2102,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
       std::array<::espn::Spot, ::espn::kTilesMax> spots;  // the frame being drawn
       bool page{false};       // its page is the one put up
       uint32_t frame_ms{0};
-      uint32_t board_ms{0};   // game_read_ms_ of the board's read taken in
+      uint32_t board_ms{0};   // when the board's read taken in was made
       F1Data::Fail refused;   // the wait after ESPN refused a read
     } games;
   };
@@ -2127,7 +2127,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool games_step_(uint32_t now);  // two or four games: which are up; true when the page goes up or down
   void games_list_();
   void games_take_board_(uint32_t now);
-  void games_took_(::espn::GamesRead &r, const GameSnapshot &g, uint32_t now);
+  void games_took_(::espn::GamesRead &r, const GameSnapshot &g, uint32_t now, uint32_t age_ms = 0);
   void games_frame_();
   void start_games_job_(const ::espn::GamesRead &r);
   void run_games_job_();

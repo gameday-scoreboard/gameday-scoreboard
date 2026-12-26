@@ -1,0 +1,2 @@
+- try: With Games on screen on Two games and two games live, unplug your router's internet cable but not the router. In about five minutes the normal board is back. Plug it in again and both games return.
+- bench: With two live favorites on Alternate and one of their games unreadable, its old score never comes back on the two-game page.
