@@ -90,26 +90,29 @@ inline void celeb_caption_draw(uint16_t *px, int fw, int fh, int stride, const C
   int k = (int) (fade * 256);
   k = k < 0 ? 0 : k > 256 ? 256 : k;
   const uint16_t fill = detail::caption565(0xFFFFFF, k), edge = detail::caption565(team, k);
-  // The outline first: every pixel next to a lit one, the team's color.
+  // Every lit pixel white, and every one next to a lit one the team's color.
+  // A letter's bits are read once a column for the rows above, at and below,
+  // and carried along the row, not asked nine times over for each pixel.
   for (int y = -1; y <= th; y++) {
     const int fy = y0 + y;
     if (fy < 0 || fy >= fh)
       continue;
+    // Bit 0 is this row's pixel, bit 1 the row above or below it
+    auto column = [&](int x) -> int {
+      const int on = detail::caption_on(w, s, x, y);
+      return on | (detail::caption_on(w, s, x, y - 1) || detail::caption_on(w, s, x, y + 1) ? 2 : 0);
+    };
+    int left = 0, here = 0, right = column(0);
     for (int x = -1; x <= tw; x++) {
       const int fx = x0 + x;
-      if (fx < 0 || fx >= fw)
-        continue;
-      bool lit = detail::caption_on(w, s, x, y);
-      if (lit) {
-        px[fy * stride + fx] = fill;
-        continue;
+      if (x > -1) {
+        left = here;
+        here = right;
+        right = column(x + 1);
       }
-      bool near = false;
-      for (int oy = -1; oy <= 1 && !near; oy++)
-        for (int ox = -1; ox <= 1 && !near; ox++)
-          near = detail::caption_on(w, s, x + ox, y + oy);
-      if (near)
-        px[fy * stride + fx] = edge;
+      if (fx < 0 || fx >= fw || (left | here | right) == 0)
+        continue;
+      px[fy * stride + fx] = (here & 1) != 0 ? fill : edge;
     }
   }
 }
