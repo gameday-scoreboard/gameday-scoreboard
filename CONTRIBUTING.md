@@ -43,6 +43,8 @@ save a round of questions. A photo or short video of the panel helps
 more than anything.
 
 Issues are public. Leave out Wi-Fi passwords and anything else private.
+Found a security problem? Report it privately instead: [SECURITY.md](SECURITY.md)
+says how, and what counts as one.
 
 Bought a scoreboard and need help with it? The
 [docs](https://docs.gameday-scoreboard.com/) cover setup, every setting

@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Report a security problem
+    url: https://github.com/gameday-scoreboard/gameday-scoreboard/security/advisories/new
+    about: Private, seen only by the maintainers. SECURITY.md says what counts as one.
   - name: Help with a scoreboard you bought
     url: https://install.gameday-scoreboard.com/support/
     about: Common fixes, and the support email. Support answers faster than an issue here.
