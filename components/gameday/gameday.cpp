@@ -10841,14 +10841,17 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     doc["update_shown"] = this->nudge_day_.since;
 #endif
   // The message card (message.h). msgread is the list's last read, left out
-  // with no address or before the first: its HTTP status (0 for no answer)
-  // and, once a read got to the end of the file, how many entries it holds.
+  // with no address or before the first: its HTTP status (0 for no answer, or
+  // for a web page in the file's place, with page true) and, once a read got
+  // to the end of the file, how many entries it holds.
   doc["msg"] = this->msg_text_;
   doc["msgurl"] = this->msg_url_;
   doc["msgevery"] = this->msg_every_;
   if (!this->msg_src_().empty() && this->msg_status_ >= 0) {
     JsonObject mr = doc["msgread"].to<JsonObject>();
     mr["status"] = this->msg_status_;
+    if (this->msg_web_page_)
+      mr["page"] = true;
     if (this->msg_total_ > 0 || this->msg_eof_)
       mr["entries"] = this->msg_total_;
   }
@@ -11769,6 +11772,7 @@ void GamedayComponent::msg_reset_() {
   this->msg_read_due_ = false;
   this->msg_fail_ms_ = 0;
   this->msg_status_ = -1;
+  this->msg_web_page_ = false;
   this->msg_total_ = 0;
   if (this->msg_src_().empty() && !this->msg_text_.empty()) {
     // The saved text is the whole list.
@@ -11915,7 +11919,7 @@ void GamedayComponent::start_msg_job_() {
 void GamedayComponent::run_msg_job_() {
   Job &j = this->job_;
   std::vector<http_request::Header> headers = {{"User-Agent", USER_AGENT}, {"Accept", "text/plain"}};
-  auto container = this->http_->get(j.msg_url, headers);
+  auto container = this->http_->get(j.msg_url, headers, {"content-type"});
   if (container == nullptr) {
     ESP_LOGW(TAG, "Message list: no answer from the list address");
     return;
@@ -11926,6 +11930,7 @@ void GamedayComponent::run_msg_job_() {
     container->end();
     return;
   }
+  const std::string type = container->get_response_header("content-type");
   auto read = [&](auto &reader) {
     uint8_t buf[512];
     bool more = true;
@@ -11949,6 +11954,12 @@ void GamedayComponent::run_msg_job_() {
       more = reader.feed((const char *) buf, (size_t) n);
     }
     container->end();
+    if (::espn::msg_web_page(type, reader.head())) {
+      ESP_LOGW(TAG, "Message list: the list address opens a web page, not a text file");
+      j.msg_status = 0;
+      j.msg_page = true;
+      return;
+    }
     // A file longer than the read allows ends there: the next page is the top.
     if (more && (complete || reader.bytes() >= ::espn::kMsgReadMaxBytes))
       reader.finish();
@@ -11970,6 +11981,7 @@ void GamedayComponent::apply_msg_job_() {
     return;  // the address changed meanwhile; msg_reset_ has started over
   const uint32_t now = millis();
   this->msg_status_ = j.msg_status;
+  this->msg_web_page_ = j.msg_page;
   if (!j.msg_ok) {
     this->msg_fail_ms_ = now == 0 ? 1 : now;
     // Show what is on hand again until the retry.

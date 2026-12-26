@@ -4586,6 +4586,7 @@ const homeColleges = (state) => {
     line.hidden = !S.msgurl;
     if (!S.msgurl) return;
     if (!read || read.status === undefined) line.textContent = "Not read yet. The panel reads it when the card's turn comes.";
+    else if (read.page) line.textContent = "That address opens a web page, not a text file. Use the link to the file itself. It tries again in a few minutes.";
     else if (read.status === 0) line.textContent = "The panel couldn't reach that address. It tries again in a few minutes.";
     else if (read.status !== 200) line.textContent = "That address answered with an error (HTTP " + read.status + "). It tries again in a few minutes.";
     else if (read.entries !== undefined) line.textContent = "The list has " + read.entries + (read.entries === 1 ? " entry." : " entries.");

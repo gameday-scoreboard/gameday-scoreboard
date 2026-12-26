@@ -175,6 +175,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 📣 **Update ready** on the ticker waits for the panel to be on and showing the scoreboard. A panel that turns on only for its games, or shows an effect or Flights between them, could go months without ever saying it
 - 💬 In Home Assistant, a long **Message** with accents now shows, a mistyped **WizMote MAC Address** keeps your remote paired, and a playlist you named **All favorites** can be picked
 - 🏷️ Naming a playlist, an effect playlist, the panel or a countdown with only emoji on the device page no longer deletes the playlist or wipes the old name. The page says the panel can't show emoji and keeps the name you had
+- 📃 A **Message card** list address that opens a web page, like a share link or a Wi-Fi sign-in page, no longer puts the page's code on the panel. The list you had stays up, and the device page says to use the link to the file itself
 - 📱 Your phone stays on the panel's **Game Day** hotspot while you fix the Wi-Fi password. The panel's own tries to get back online could knock it off
 - 📝 On the device page, a Smart board row that's too long says so and keeps what you typed, where it used to close as if it had saved. The team chooser says when your phone or computer couldn't reach ESPN, where it used to say **No games today**
 

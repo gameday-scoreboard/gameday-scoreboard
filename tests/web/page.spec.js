@@ -3241,6 +3241,8 @@ for (const [what, state, note] of [
   ["a list read before whose last read failed", { msgurl: LIST, msgevery: 0, msgread: { status: 0, entries: 412 } }, PIC_HELD],
   ["a list not read yet", { msgurl: LIST, msgevery: 0 }, PIC_HELD],
   ["a list that can't be reached, with old text behind it", { msg: "Wings $5", msgurl: LIST, msgevery: 0, msgread: { status: 0 } }, PIC_NEXT],
+  ["a list address that opens a web page", { msgurl: LIST, msgevery: 0, msgread: { status: 0, page: true } }, PIC_NEXT],
+  ["a list read before whose address opens a web page now", { msgurl: LIST, msgevery: 0, msgread: { status: 0, page: true, entries: 412 } }, PIC_HELD],
   ["a list that answers an error", { msgurl: LIST, msgevery: 0, msgread: { status: 404 } }, PIC_NEXT],
   ["an empty list", { msgurl: LIST, msgevery: 0, msgread: { status: 200, entries: 0 } }, PIC_NEXT],
   ["a list on Every 5 minutes", { msgurl: LIST, msgevery: 5, msgread: { status: 200, entries: 412 } }, PIC_NEXT],
@@ -6111,6 +6113,13 @@ test("the message card says how the list's last read went, and hides on firmware
   await page.goto("/");
   await tab(page, "display");
   await expect(page.locator("#msgRead")).toHaveText("The panel couldn't reach that address. It tries again in a few minutes.");
+  // A share link's page or a Wi-Fi sign-in page, with a list read before it or not.
+  for (const msgread of [{ status: 0, page: true }, { status: 0, page: true, entries: 412 }]) {
+    await reset(request, { msgurl: url, msgread });
+    await page.goto("/");
+    await tab(page, "display");
+    await expect(page.locator("#msgRead")).toHaveText("That address opens a web page, not a text file. Use the link to the file itself. It tries again in a few minutes.");
+  }
 
   await reset(request, { msg: null, msgurl: null, msgevery: null, msgread: null });
   await page.goto("/");
