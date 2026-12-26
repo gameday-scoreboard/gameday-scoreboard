@@ -4250,6 +4250,28 @@ test("team up: the choice, the other panels, the team word, and older firmware",
   await expect(card).toBeHidden();
 });
 
+test("a team word the panel didn't save stays in its box", async ({ page, request }) => {
+  await reset(request, { teamup: "split" });
+  await page.goto("/");
+  await open(page, "teams/teamup");
+  const word = page.getByLabel("Team word");
+  const save = page.locator("#teamWordSave");
+  await word.fill("back bar");
+  const refuse = (route) => route.fulfill({ status: 500, body: "" });
+  await page.route("**/gameday/set?*", refuse);
+  await save.click();
+  await expect(page.locator("#toast")).toHaveText("Device did not respond (HTTP 500). Try again.");
+  await expect(word).toHaveValue("back bar");
+  await page.unroute("**/gameday/set?*", refuse);
+  await save.click();
+  await expectSet(request, { teamword: "back bar" });
+  await expect(page.locator("#teamWordSet")).toBeVisible();
+  // Cleared, the box is empty for the next one.
+  await page.locator("#teamWordClear").click();
+  await expect(word).toBeVisible();
+  await expect(word).toHaveValue("");
+});
+
 test("team records during games: at breaks by default, always and never, and older firmware", async ({ page, request }) => {
   const select = page.locator("#records");
   await reset(request);
@@ -5072,6 +5094,7 @@ test("a panel that couldn't verify a server says which, and what it did", async 
   await page.reload();
   await expect(page.locator("#trustName")).toHaveText("Couldn't verify where the scores, logos and forecast come from");
   await expect(page.locator("#trustText")).toHaveText("They still show, but the panel can't be sure they're real.");
+  await expect(page.locator("#trust")).toBeVisible();
   await expect(page.locator("#trust a")).toHaveAttribute("href", /troubleshooting\/#the-device-page-says-it-couldnt-verify-a-server$/);
 
   await reset(request, { unverified: ["forecast"] });
@@ -5087,6 +5110,26 @@ test("a panel that couldn't verify a server says which, and what it did", async 
   await page.reload();
   await expect(page.locator("#trustName")).toHaveText("Couldn't verify the update server");
   await expect(page.locator("#trustText")).toHaveText("It won't install an update from a server it can't verify.");
+});
+
+test("a panel with no time says it refused to take it from a server it couldn't verify", async ({ page, request }) => {
+  const NAME = "Couldn't verify where the time comes from";
+  const WHY = "The panel needs the time before it can show scores. No time server has answered, and it won't take the time from a server it can't verify.";
+  await reset(request, { unverified: ["clock"] });
+  await page.goto("/");
+  await expect(page.locator("#trustName")).toHaveText(NAME);
+  await expect(page.locator("#trustText")).toHaveText(WHY);
+  await expect(page.locator("#trust a")).toBeVisible();
+
+  await reset(request, { unverified: ["clock", "updates"] });
+  await page.reload();
+  await expect(page.locator("#trustName")).toHaveText(NAME);
+  await expect(page.locator("#trustText")).toHaveText(WHY + " It won't install an update from a server it can't verify.");
+
+  // The clock is set: the panel leaves the word out
+  await reset(request, { unverified: ["updates"] });
+  await page.reload();
+  await expect(page.locator("#trustName")).toHaveText("Couldn't verify the update server");
 });
 
 test("Check for updates says so when the panel couldn't verify the update server", async ({ page, request }) => {
@@ -6658,7 +6701,7 @@ test("night schedule: off by default, its times, screen and brightness post, hid
   await pick("Go dark").click();
   await expectSet(request, { night: "1", nightscreen: "0" });
   await expect(page.locator("#nightLevelRow")).toBeHidden();
-  await expect(page.locator("#nightHint")).toHaveText("A live game turns it back on.");
+  await expect(page.locator("#nightHint")).toHaveText("The screen stays dark, even during a live game.");
 
   await reset(request, { night: null, night_now: null });
   await page.goto("/");
@@ -6764,7 +6807,7 @@ test("night mode says it is on, until when, and when a live game holds it off", 
   await reset(request, { night: true, nightscreen: false, night_now: "off" });
   await page.goto("/");
   await expect(page.locator("#nightbar")).toBeHidden();
-  await expect(page.locator("#nightOffText")).toHaveText("Screen off for the night, until 7:00 AM. A live game of your team turns it back on.");
+  await expect(page.locator("#nightOffText")).toHaveText("Screen off for the night, until 7:00 AM. It stays off during a live game too.");
 
   await reset(request, { night: true, nightend: "06:30", night_now: "dim" });
   await page.reload();
@@ -7290,6 +7333,7 @@ test("a picture the panel stops answering in the middle of says so, and the next
   await hang(request, "/gameday/picture");
   await page.clock.install();
   await page.goto("/");
+  await settingsIn(page);
   await open(page, "display/pictures");
   const blue = { name: "blue.png", mimeType: "image/png",
     buffer: fs.readFileSync(require("path").join(__dirname, "../fixtures/pictures/blue.png")) };
@@ -9374,6 +9418,8 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   // Brightness, and the night schedule: No to start, the panel's own hours.
   await expect(page.getByRole("radio", { name: "No" })).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("#wizNightSet")).toBeHidden();
+  // Nothing about a late game or a dark panel while the schedule is off
+  await expect(page.locator("#wizNightLate")).toBeHidden();
   await page.getByRole("radio", { name: "Yes" }).click();
   await expectSet(request, { night: "1" });
   await expect(page.locator("#wizNightSet")).toBeVisible();
@@ -9383,10 +9429,11 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   await expectSet(request, { nightstart: "22:00" });
   await slide(page.locator("#wizNightLevel"), 40);
   await expectSet(request, { nightlevel: "40" });
+  await expect(page.locator("#wizNightLate")).toHaveText("A game of yours that runs late stays at full brightness until it ends.");
   await page.getByRole("radio", { name: "Go dark" }).click();
   await expectSet(request, { nightscreen: "0" });
   await expect(page.locator("#wizNightLevelRow")).toBeHidden();
-  await expect(page.locator("#wizBody > .hint")).toHaveText("A game of yours that runs late stays at full brightness until it ends.");
+  await expect(page.locator("#wizNightLate")).toHaveText("The panel stays dark for those hours, during a game of yours too.");
 
   // Between games: the panel shows live games with no team picked.
   await page.locator("#wizNext").click();

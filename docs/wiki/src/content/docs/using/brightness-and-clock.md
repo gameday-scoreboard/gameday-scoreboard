@@ -19,15 +19,19 @@ The night schedule dims the panel, or turns its screen off, between two times yo
 
 1. Under **Overnight, the panel should**, pick **Dim** or **Go dark**. **Stay on** turns the schedule off.
 2. Set **Starts at** and **Ends at**. A new panel starts at 11 PM to 7 AM. The night can run past midnight.
-3. With **Dim**, set the **Night brightness**, 1 to 255 like **Brightness** (16 to start).
+3. With **Dim**, set the **Night brightness**, 1 to 255 like **Brightness** (16 to start). **Go dark** turns the panel off for those hours, whatever is on.
 
 The Game Day app has the same choice as two settings: a **Night schedule** switch, and **Screen at night** on for dim or off for dark.
 
 With **Go dark**, the panel says so before it goes dark. For 8 seconds it shows **Good night**, **Screen off until 7:00 AM** and **Press the top button to turn it on** (**Good night**, **Off until** and the time on a 64x64 panel). Then it really turns off: **Panel on** goes off on the device page, in the app and in Home Assistant. In the morning it comes back on by itself. A panel you turned off yourself, or that [After the final](#after-the-final) turned off, stays off in the morning too. A panel that starts up during those hours goes dark without the message.
 
-A live game for your team or one of your favorites keeps the panel at its normal brightness until the game ends, so a late game still shows. That holds when you pick another page, like the clock, during the game, in Favorite teams and Live games alike. [Keep score](/using/keep-score/) does the same while a game of your own is on the panel. Then the night setting comes back until the end time, on whatever page is up.
+The panel then stays dark until the end time. A live game of your team doesn't keep it on or turn it on: a late game goes dark at the start time, partway through. To see the rest of it, press the top button or **Turn on for tonight**.
 
-While night mode is on, the device page says so on Home, like **Night mode until 7:00 AM**, so a dark panel doesn't look broken. With the screen off, the line under **Panel on** says **Screen off for the night, until 7:00 AM**. While the screen is off at night, the panel rests: it draws nothing, turns no cards and sends Home Assistant nothing about games. It only watches for your next game, so it can light up when a game of yours goes live, and checks the score of a game it was showing once a minute while that game is live. When it lights up it's on the same game, with the score current. After an hour or more dark with no game on, it starts over instead and says **Loading scores** and your team, or the live games it follows, for the second or two it takes to catch up.
+With **Dim**, a live game for your team or one of your favorites keeps the panel at its normal brightness until the game ends, so a late game still shows. That holds when you pick another page, like the clock, during the game, in Favorite teams and Live games alike. Then the night setting comes back until the end time, on whatever page is up.
+
+A game of your own on [Keep score](/using/keep-score/) keeps the panel lit at its normal brightness until you're done, with **Dim** and **Go dark** alike.
+
+While night mode is on, the device page says so on Home, like **Night mode until 7:00 AM**, so a dark panel doesn't look broken. With the screen off, the line under **Panel on** says **Screen off for the night, until 7:00 AM**. While the screen is off at night, the panel rests: it draws nothing, turns no cards and sends Home Assistant nothing about games. It only checks the score of a game it was showing, once a minute while that game is live, so if you turn the panel on it's on the same game, with the score current. In Live games it also looks for another game of yours when that one ends, so [After the final](#after-the-final) knows when yours are over. After an hour or more dark with no game on, it starts over instead and says **Loading scores** and your team, or the live games it follows, for the second or two it takes to catch up.
 
 You can always get past the schedule. During its hours, any of these turns night mode off for the rest of that night and brings the panel back to its normal brightness:
 
@@ -71,7 +75,7 @@ The panel can turn itself on before your games and decide what it does once they
 
 ### Turn on for the game
 
-**Turn on for the game**, under **Before a game**, turns a panel you switched off back on before a game of your team or one of your favorites starts. Pick how long before under **Turns on**: 5 minutes to 2 hours, 15 minutes to start. It wakes the panel once per game, so if you turn it off again before the start, it stays off for that game. The Game Day app calls it **Game-day wake**. In Live games it wakes for your first favorite's games, and with **Favorites take over** on, for any favorite's. If you turn the panel off in Live games while another team's game is on, it looks up your first favorite's next game once that one is over. During the night schedule's hours it still turns the panel on, but the night setting holds until the game is live: dimmed, or off with **Go dark**.
+**Turn on for the game**, under **Before a game**, turns a panel you switched off back on before a game of your team or one of your favorites starts. Pick how long before under **Turns on**: 5 minutes to 2 hours, 15 minutes to start. It wakes the panel once per game, so if you turn it off again before the start, it stays off for that game. The Game Day app calls it **Game-day wake**. In Live games it wakes for your first favorite's games, and with **Favorites take over** on, for any favorite's. If you turn the panel off in Live games while another team's game is on, it looks up your first favorite's next game once that one is over. During the night schedule's hours it still turns the panel on, but the night setting holds: dimmed until the game is live, or dark until the end time with **Go dark**.
 
 It also turns the panel on for a race, a golf round or a bout you follow, with or without a favorite team picked, while **Showing** is on the Scoreboard:
 

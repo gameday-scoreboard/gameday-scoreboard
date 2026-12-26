@@ -10297,7 +10297,7 @@ static void test_night() {
   CHECK(night_state(p, true, late, true) == Night::GAME);
   p.screen_off = 1;
   CHECK(night_state(p, true, late, false) == Night::DARK);
-  CHECK(night_state(p, true, late, true) == Night::GAME);  // a live game lights it
+  CHECK(night_state(p, true, late, true) == Night::DARK);  // a live game doesn't light it
   // A skipped night is lit, live game or not, and only inside its hours
   CHECK(night_state(p, true, late, false, true) == Night::SKIPPED);
   CHECK(night_state(p, true, late, true, true) == Night::SKIPPED);
