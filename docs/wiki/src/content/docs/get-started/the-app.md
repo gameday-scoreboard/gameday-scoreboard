@@ -47,13 +47,13 @@ On iPhone and iPad, the tabs become **Home**, **Teams**, **Display** and **Devic
 
 - **Home** is the Board under a new name.
 - **Display** and **Device** are the pages that were under **Settings**, each a tab of its own now.
-- **Display** is in the same four groups as on Android: **During a game** (Ticker, with its speed, Live pictures, Team records, Celebrations), **Between games** (Cards, Message card, Pictures, Your own countdown, Weather), **Pages** (Flights) and **Schedule** (Night schedule, Game-day wake, After the game, which holds **Holiday effects**). Each row shows its setting and opens a short page, and a card's page starts with **Show between games**. What was under Customize is here now. The row named by the panel, on a panel that has its own extra controls, is last.
+- **Display** is in the same four groups as on Android: **During a game** (Line at the bottom, with its speed, Field and win chance, Team records, Celebrations), **Between games** (What takes turns, Message between games, Pictures, Countdown to a day, Weather), **Pages** (Flights) and **Schedule** (Night schedule, Turn on for the game, After the final, which holds **Holiday effects**). Those are the device page's names; see [the new names](#new-names-on-iphone). Each row shows its setting and opens a short page, and a card's page starts with **Show between games**. What was under Customize is here now. The row named by the panel, on a panel that has its own extra controls, is last.
 - The app's own settings (your panels, **Team logos**, **App icon**, **Help shape Game Day**, help, **Connection check** and **Copy diagnostics**) are under **App**, the button at the top of **Home**. **Connection check** is what **Diagnostics** was: what this phone can see.
 
 Where this page and others say, for iPhone:
 
 - **Settings > Device**: open the **Device** tab.
-- **Settings > Display** or **Settings > Customize**: open the **Display** tab and find the card in its group (Flights under Pages, Pictures and the message card under Between games). Once the panel's picture library has a picture, your pictures are on the **Pictures** tab instead. F1, Golf and UFC are on the **Teams** tab, after **Live games**.
+- **Settings > Display** or **Settings > Customize**: open the **Display** tab and find the card in its group (Flights under Pages, Pictures and Message between games under Between games). Once the panel's picture library has a picture, your pictures are on the **Pictures** tab instead. F1, Golf and UFC are on the **Teams** tab, after **Live games**.
 - **Settings > App icon**, **Settings > Help**, **Settings > Panels** or **Copy diagnostics**: tap **App** at the top of **Home**.
 :::
 
@@ -76,7 +76,7 @@ On iPhone, the menu under the panel's name starts with **Rename** too.
 :::
 
 :::note[Coming in the next app update]
-On iPhone, **Home** starts with **Panel on**, **Brightness**, **Showing** and **Refresh scores**, then the mode, as on Android. Under the mode, **Message** has a box and **Show**: type a few words and tap **Show**, and they cross the panel as a banner for 10 seconds, over whatever it shows. The **Customize** row leaves **Home**. The message card, your pictures and the countdown are on the **Display** tab under **Between games**, and Flights is there under **Pages**. Once the panel's picture library has a picture, your pictures are on the **Pictures** tab instead. To pick how long a banner stays up, or take it down early, use the [device page](/using/device-page/).
+On iPhone, **Home** starts with **Panel on**, **Brightness**, **Showing** and **Refresh**, then the mode, as on Android. Under the mode, **Show a message** has a box and **Show**: type a few words and tap **Show**, and they cross the panel as a banner for 10 seconds, over whatever it shows. The **Customize** row leaves **Home**. The message card, your pictures and the countdown are on the **Display** tab under **Between games**, and Flights is there under **Pages**. Once the panel's picture library has a picture, your pictures are on the **Pictures** tab instead. To pick how long a banner stays up, or take it down early, use the [device page](/using/device-page/).
 :::
 
 When **Showing** is on **Effects**, the effect, palette, speed and intensity show under it. If the panel has [effect playlists](/using/effects/#effect-playlists), **Effect playlist** shows under those, as under **Effects** on the device page's Display tab. Pick one to play it from the top, or **None** to stop it. While one plays, the picker names it. Picking an effect, palette, speed or intensity yourself stops it, and the panel keeps your pick. You make and change effect playlists on the device page's **Display** tab, under **Effects**.
@@ -203,6 +203,32 @@ Each setting has one short line saying what it does. The longer rules are on the
 
 On iPhone, **Settings > Display** has ticker speed, the night schedule, the ticker, celebrations and **Between games**. **Settings > Customize** has the banner, the message card, your pictures, the date countdown, F1 and Flights. **Settings > Device** has the nickname, address and firmware first, then **Setup** (the timezone, and the walkthrough again), **Backup**, **Game events**, Wi-Fi networks, **Remote**, **Matrix** (the panel size) and **Diagnostics**, with the panel's memory, **Free PSRAM**. **Reboot**, **Reset Wi-Fi** and **Factory reset** are near the bottom, and **FCC information** is last.
 
+#### New names on iPhone
+
+:::note[Coming in the next app update]
+On iPhone, the settings get the device page's names, so the same setting has one name in both. Only the words change: your settings stay as they are.
+
+| Before | Now |
+| --- | --- |
+| **Ticker**, **Ticker speed** | **Line at the bottom**, **Speed** |
+| **Live pictures** | **Field and win chance** |
+| **Between games**, **Cards** | **What takes turns** |
+| **Message card** | **Message between games** |
+| **Banner** | **Show a message**, on **Home** |
+| **Date countdown**, **Your own countdown** | **Countdown to a day** |
+| **Night schedule** and **Screen at night** | **Night schedule**, where **Overnight, the panel should** has **Stay on**, **Dim** and **Go dark** |
+| **Game-day wake** | **Turn on for the game** |
+| **Take over** | **Game comes up before the start** |
+| **After the final**, how long the score stays | **Stays after the final** |
+| **After the game**, what the panel does next | **After the final**, where **The panel should** has the choices |
+| **Two games at once**, **Two favorites at once**, **Alternate every** | **Two teams at once**, where **The panel should** has **Stay with the higher team** and **Take turns**, then **Switch every** |
+| **Refresh scores** | **Refresh** |
+| **Game events** | **Home Assistant and webhooks** |
+| **Backup** | **Copy of your settings** |
+
+**After the final** changes meaning: it was how long the score stays up, and now it's what the panel does once the game is over.
+:::
+
 The [device page](/using/device-page/) has its own tabs, **Home**, **Teams**, **Display** and **Device**, with **Pictures** too on a panel with a picture library.
 
 **App icon** changes the Game Day icon on your home screen: it's under **App** on Android, and in **Settings**, under **Team logos**, on iPhone. **Stadium gold** is the standard icon, and there are seven more: **Floodlight white**, **Home and away**, **LED blue**, **Twilight**, **Midnight teal**, **Signal blue sky** and **Light mode**. Tap one to switch. On iPhone a message says the icon changed. On Android the change can close the app; open it again from the new icon.
@@ -235,11 +261,11 @@ On iPhone, **Matrix** becomes **Panel size**, with the same four sizes, **Layout
 On iPhone, **Device** comes in groups. Each row shows its setting, like the firmware version or the Wi-Fi network, and opens a short page:
 
 - **This panel**: **Name**, with **Rename**, then **Home** (your town and time zone) and **Updates**.
-- **Connections**: **Wi-Fi networks**, with the panel's address and **Network name** at the top, then **Remote** and **Smart home events** (what was **Game events**).
-- **Keep it safe**: **Back up or copy settings**, and **Run setup again**, which is what **Walk through the settings again** was.
+- **Connections**: **Wi-Fi networks**, with the panel's address and **Network name** at the top, then **Remote** and **Home Assistant and webhooks** (what was **Game events**).
+- **Keep it safe**: **Copy of your settings** (what was **Backup**), and **Run setup again**, which is what **Walk through the settings again** was.
 - Then **Panel size**, **Panel health** (what was **Diagnostics**, now with **Log detail**), **Restart and reset**, **Show how to connect when the panel starts** and **FCC information**.
 
-**Teams > When favorites play** has the one **Two favorites at once**, with **Alternate every** under it while it alternates. **Alternate every** is the same timer as **Switch every** in **Live games**, so changing one changes both. **Teams > Live games** says where to find **Two favorites at once**.
+**Teams** has one **Two teams at once**, after **When favorites play**, with **Switch every** under it while the panel takes turns. It's the same timer as **Switch every** in **Live games**, so changing one changes both. **Teams > Live games** says where to find **Two teams at once**.
 :::
 
 On Android, when **Check for updates** in **Device > Updates** can't reach the update server, the app says **Could not reach the update server. Try again in a minute.**, as the device page does. The firmware line under it says the same until a check gets through, and reads **Checking for updates** while a check runs. An update the panel already found still shows there with **Install**. A check on a slow connection can take up to a minute. The panel needs firmware that tells the app how the check went. On the demo panel every second check fails, so you can see both. See [Firmware updates](/using/updates/).
@@ -255,7 +281,7 @@ On iPhone, if an update starts but doesn't install, for example because the down
 On Android, **Ticker** has an **Other games' scores** switch after **Pre-game season leaders**. After the game's own line, the ticker runs the scores of other games today in the leagues the panel follows, three at a time, in each team's colors (see [The ticker](/using/ticker/)). It's off until you turn it on, and the switch shows once the panel runs firmware with it.
 
 :::note[Coming in the next app update]
-On iPhone, **Ticker** has the **Other games' scores** switch too.
+On iPhone, **Line at the bottom** has the **Other games' scores** switch too.
 :::
 
 **Celebrations** picks how big the show is, **Full**, **Subtle** or **Off**, above **Opponent scores too**. **Big plays** is under that. With **Celebrations** on **Full**, a big play gets a pixel-art scene of its own, like a dunk, a hockey hat trick, a grand slam, a soccer penalty or an interception, and scores and the win keep theirs either way (see [Celebrations](/using/device-page/#celebrations)). It's on until you turn it off. Each shows once the panel runs firmware with it.
@@ -326,7 +352,7 @@ On iPhone, the **Pictures** tab's **+** takes a video too. A video opens **Video
 :::
 
 :::note[Coming in the next app update]
-On iPhone, a picture's sheet on the **Pictures** tab has **When it plays**, with a switch for **Between games**, **Game day morning** and **On a date**. **What plays when** on the **Display** tab lists each rule with its pictures; tap a row to open the picture and change it. Both show once the panel runs firmware with play rules. See [When each picture plays](/using/pictures/#when-each-picture-plays).
+On iPhone, a picture's sheet on the **Pictures** tab has **When it plays**, with a switch for **Between games**, **Game day morning** and **On a date**. **When they play** on the **Display** tab lists each rule with its pictures; tap a row to open the picture and change it. Both show once the panel runs firmware with play rules. See [When each picture plays](/using/pictures/#when-each-picture-plays).
 :::
 
 **Flights** has the device page's Flights settings: **Within**, **Facing**, **ADS-B receiver** and **adsb.lol key**, and a line that says what the page is doing, like **8 planes nearby, from adsb.lol, read 20 s ago** (see [Setting it up](/using/flights/#setting-it-up)). Once a key is saved, the app shows only **Key saved**, with **Clear**. With no town set, **Set your town in Weather first** opens **Weather**. When **Showing** is on **Flights**, the same line shows under it. It shows once the panel runs firmware with the Flights page.
