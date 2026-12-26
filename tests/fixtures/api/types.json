@@ -294,6 +294,7 @@
     "msgevery": "int",
     "msgread": "object",
     "msgread.entries": "int",
+    "msgread.page": "bool",
     "msgread.status": "int",
     "msgurl": "string",
     "name": "string",

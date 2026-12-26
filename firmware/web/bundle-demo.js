@@ -1606,11 +1606,14 @@ const homeColleges = (state) => {
     return ["/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc) }];
   };
   // What the settings import left out, from its "skipped" list: "lists=Football",
-  // or "lists=" for a playlist with no name left.
+  // "lists=" for a playlist with no name left, "lists=Football:nfl:99" for one
+  // team of a playlist it kept, or another setting's key and value.
   const LEFT_OUT = { lists: "playlist", fxlists: "effect playlist" };
   const leftOut = (skipped) => {
-    const [, key, name] = /^(\w+)=(.*)$/.exec(skipped[0]) || [];
-    const what = !LEFT_OUT[key] ? skipped[0] : name ? "the " + LEFT_OUT[key] + " " + name : "a playlist";
+    const [, key, name = "", part] = /^(\w+)=?([^]*?)(:(?! )[^]*)?$/.exec(skipped[0]) || [];
+    const what = !LEFT_OUT[key] ? "a setting (" + (key || skipped[0]) + ")"
+      : !name ? "a playlist"
+      : (part ? "part of " : "") + "the " + LEFT_OUT[key] + " " + name;
     return "The panel didn't keep " + what + (skipped.length > 1 ? " and " + (skipped.length - 1) + " more" : "");
   };
   let savedAt = 0;  // when the panel last answered a save
@@ -2716,14 +2719,22 @@ const homeColleges = (state) => {
     }
     return out;
   };
-  // Cuts a box at max bytes as it's typed in, so what shows is what's saved.
+  // Holds a box to max bytes as it's typed in, so what shows is what's saved.
+  // What was just typed goes first: the letters before the cursor.
   const fitBox = (input, max) => {
-    const v = fitBytes(input.value, max);
-    if (v !== input.value) input.value = v;
+    const fits = (v) => fitBytes(v, max) === v;
+    if (fits(input.value)) return;
+    const at = input.selectionStart;
+    const after = input.value.slice(at);
+    const before = [...fitBytes(input.value.slice(0, at), max)];
+    while (before.length && !fits(before.join("") + after)) before.pop();
+    const head = before.join("");
+    input.value = fitBytes(head + after, max);
+    input.setSelectionRange(head.length, head.length);
   };
   // A name on one line, at most max bytes.
   const panelName = (v, max) => panelText(fitBytes(v, max).replace(/\s+/g, " "));
-  const nothingKept = (v) => !!v.trim() && !panelText(v);
+  const nothingKept = (v) => !!v.trim() && !panelText(v.replace(/\s+/g, " "));
   const NO_EMOJI = "The panel can't show emoji. Type some words";
   // The custom countdown: the name and the day post on their own, as they change.
   const cdName = $("#cdname");
@@ -2732,7 +2743,7 @@ const homeColleges = (state) => {
   cdName.oninput = () => fitBox(cdName, CD_NAME_MAX);
   cdName.onchange = () => {
     if (nothingKept(cdName.value)) {
-      cdName.value = S.cdname || "";
+      setBox(cdName, S.cdname || "");
       return toast(NO_EMOJI);
     }
     cdName.value = panelName(cdName.value, CD_NAME_MAX);
@@ -3208,7 +3219,7 @@ const homeColleges = (state) => {
       setOn(sw, picked.includes(sw.dataset.f1), "aria-checked");
       sw.closest(".ctl").hidden = big;
     });
-    // This weekend's drivers, and the one followed even when it isn't listed
+    // The drivers the panel lists, and the one followed even when it isn't among them
     const codes = (f.drivers || []).slice().sort();
     if (S.f1driver && !codes.includes(S.f1driver)) codes.unshift(S.f1driver);
     const sig = codes.join(",");
@@ -3692,10 +3703,12 @@ const homeColleges = (state) => {
     const ls = lists();
     ls.forEach((l, i) => {
       // The playlist as it is now: the card isn't redrawn while a field in it
-      // has focus, so this row can be behind the last post.
-      const cur = () => lists()[listAt(lists(), i, l.n)] || l;
+      // has focus, so this row can be behind the last post. named: what it's
+      // called since a rename from here.
+      let named = l.n;
+      const cur = () => lists()[listAt(lists(), i, named)] || l;
       // fn(o, slots) gives the fields to set from the panel's own playlist.
-      const put = (fn) => postLists((ls, slots) => listEdit(ls, i, l.n, (o) => fn(o, slots)));
+      const put = (fn) => postLists((ls, slots) => listEdit(ls, i, named, (o) => fn(o, slots)));
       const box = el("div", "plist");
       const row = el("div", "ctl");
       const name = el("input", "field pname");
@@ -3710,13 +3723,15 @@ const homeColleges = (state) => {
         if (lists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; return toast("Another playlist has that name"); }
         // Done typing: let the card redraw under its new name.
         name.blur();
+        const was = named;
         postLists((ls, slots, doc) => {
           if (ls.some((o) => o.n === n)) return "Another playlist has that name";
-          const next = listEdit(ls, i, l.n, () => ({ n }));
+          const next = listEdit(ls, i, was, () => ({ n }));
           // set_lists_ keeps the playing playlist by name, so a rename of it says again which one it is.
-          const at = listAt(ls, i, l.n) + 1;
+          const at = listAt(ls, i, was) + 1;
           return Array.isArray(next) && doc.list === at ? { lists: listsParam(next, slots), list: at } : next;
-        });
+        }).then((ok) => { if (!ok) named = was; });
+        named = n;
       };
       row.appendChild(name);
       const btns = remotePaired ? remoteTargets().map((r, b) => (r.v === "list:" + l.n ? b + 1 : 0)).filter(Boolean) : [];
@@ -3731,12 +3746,12 @@ const homeColleges = (state) => {
       };
       const swap = (j) => {
         leaveField();
-        const past = lists()[j];
-        if (past) postLists((ls) => listMove(ls, i, l.n, j, past.n));
+        const past = ls[j];  // as drawn, like i
+        if (past) postLists((now) => listMove(now, i, named, j, past.n));
       };
       mk("\u25B2", "Move up", () => swap(i - 1));
       mk("\u25BC", "Move down", () => swap(i + 1));
-      mk("\u2715", "Remove", () => { leaveField(); listKept.clear(); postLists((ls) => listDrop(ls, i, l.n)); });
+      mk("\u2715", "Remove", () => { leaveField(); listKept.clear(); postLists((ls) => listDrop(ls, i, named)); });
       row.appendChild(ctl);
       box.appendChild(row);
       const chips = el("div", "chips pteams");
@@ -3979,8 +3994,9 @@ const homeColleges = (state) => {
     const effects = fxOptions("Effect"), palettes = fxOptions("Effect Palette");
     ls.forEach((l, i) => {
       // As for a playlist: this one now, and fn(o) with the fields to set in the panel's.
-      const cur = () => fxLists()[listAt(fxLists(), i, l.n)] || l;
-      const put = (fn) => postFx((ls) => listEdit(ls, i, l.n, fn));
+      let named = l.n;
+      const cur = () => fxLists()[listAt(fxLists(), i, named)] || l;
+      const put = (fn) => postFx((ls) => listEdit(ls, i, named, fn));
       const box = el("div", "plist fxlist");
       const row = el("div", "ctl");
       const name = el("input", "field pname");
@@ -3996,7 +4012,10 @@ const homeColleges = (state) => {
         if (n === "None") { name.value = cur().n; return toast("That name is taken"); }
         // Done typing: let the card redraw under its new name.
         name.blur();
-        postFx((ls) => (ls.some((o) => o.n === n) ? "Another effect playlist has that name" : listEdit(ls, i, l.n, () => ({ n }))));
+        const was = named;
+        postFx((ls) => (ls.some((o) => o.n === n) ? "Another effect playlist has that name" : listEdit(ls, i, was, () => ({ n }))))
+          .then((ok) => { if (!ok) named = was; });
+        named = n;
       };
       row.appendChild(name);
       const btns = remotePaired ? remoteTargets().map((r, b) => (r.v === "fxlist:" + l.n ? b + 1 : 0)).filter(Boolean) : [];
@@ -4005,7 +4024,11 @@ const homeColleges = (state) => {
       const play = el("button", "btn" + (playing ? "" : " primary"), playing ? "Stop" : "Play");
       play.setAttribute("aria-label", (playing ? "Stop " : "Play ") + l.n);
       play.disabled = !l.fx.length;
-      play.onclick = () => setGD({ fxlist: playing ? 0 : i + 1 });
+      play.onclick = () => {
+        const at = listAt(fxLists(), i, named);
+        if (at < 0 && !playing) return toast(listGone(named));
+        setGD({ fxlist: playing ? 0 : at + 1 });
+      };
       row.appendChild(play);
       const ctl = el("span", "favmove");
       const mk = (label, title, fn) => {
@@ -4017,15 +4040,15 @@ const homeColleges = (state) => {
       };
       const swap = (j) => {
         leaveField();
-        const past = fxLists()[j];
-        if (past) postFx((ls) => listMove(ls, i, l.n, j, past.n));
+        const past = ls[j];
+        if (past) postFx((now) => listMove(now, i, named, j, past.n));
       };
       mk("▲", "Move up", () => swap(i - 1));
       mk("▼", "Move down", () => swap(i + 1));
       mk("✕", "Delete", () => {
         if (!confirm("Delete the effect playlist " + cur().n + "?")) return;
         leaveField();
-        postFx((ls) => listDrop(ls, i, l.n));
+        postFx((ls) => listDrop(ls, i, named));
       });
       row.appendChild(ctl);
       box.appendChild(row);
@@ -4035,13 +4058,14 @@ const homeColleges = (state) => {
       const list = el("div", "fxentries");
       list.setAttribute("role", "group");
       list.setAttribute("aria-label", "Effects in " + l.n);
+      let shown = l.fx;  // the effects as the rows show them, with what was set here since
       l.fx.forEach((e, j) => {
-        // fn(fx, at) gives the effects from the panel's own, this one at place at.
+        // fn(fx, at, seen) gives the effects from the panel's own, this one at place at.
         const putFx = (fn) => {
-          const shown = cur().fx;
+          const seen = shown;
           put((o) => {
-            const at = fxAt(o.fx, shown, j);
-            return at < 0 ? "That effect isn't in " + l.n + " anymore" : { fx: fn(o.fx, at) || o.fx };
+            const at = fxAt(o.fx, seen, j);
+            return at < 0 ? "That effect isn't in " + named + " anymore" : { fx: fn(o.fx, at, seen) || o.fx };
           });
         };
         const r = el("div", "fxentry");
@@ -4054,7 +4078,10 @@ const homeColleges = (state) => {
           s.onchange = () => onSet(s.value);
           return s;
         };
-        const set = (patch) => putFx((fx, at) => fx.map((x, k) => (k === at ? Object.assign({}, x, patch) : x)));
+        const set = (patch) => {
+          putFx((fx, at) => fx.map((x, k) => (k === at ? Object.assign({}, x, patch) : x)));
+          shown = shown.map((x, k) => (k === j ? Object.assign({}, x, patch) : x));
+        };
         const top = el("div", "fxrow");
         top.appendChild(el("span", "fxnum", String(j + 1)));
         top.appendChild(sel("Effect", effects, e.e, (v) => set({ e: v })));
@@ -4097,12 +4124,11 @@ const homeColleges = (state) => {
           const b = el("button", null, label);
           b.title = title;
           b.setAttribute("aria-label", title + " effect " + (j + 1) + " in " + l.n);
-          b.onclick = fn;
+          b.onclick = () => { leaveField(); fn(); };
           mv.appendChild(b);
         };
         const swapFx = (k) => {
-          const shown = cur().fx;
-          if (shown[k]) putFx((fx, at) => moved(fx, at, fxAt(fx, shown, k), k - j));
+          if (shown[k]) putFx((fx, at, seen) => moved(fx, at, fxAt(fx, seen, k), k - j));
         };
         mkFx("▲", "Move up", () => swapFx(j - 1));
         mkFx("▼", "Move down", () => swapFx(j + 1));
@@ -4119,6 +4145,7 @@ const homeColleges = (state) => {
       add.setAttribute("aria-label", "Add an effect to " + l.n);
       add.hidden = l.fx.length >= ((S && S.fxmax) || 8) || !effects.length;
       add.onclick = () => {
+        leaveField();
         const now = (name, dflt) => { const v = entValue(name); return v === "" ? dflt : v; };
         const e = now("Effect", effects[0]);
         const one = {
@@ -4603,6 +4630,7 @@ const homeColleges = (state) => {
     line.hidden = !S.msgurl;
     if (!S.msgurl) return;
     if (!read || read.status === undefined) line.textContent = "Not read yet. The panel reads it when the card's turn comes.";
+    else if (read.page) line.textContent = "That address opens a web page, not a text file. Use the link to the file itself. It tries again in a few minutes.";
     else if (read.status === 0) line.textContent = "The panel couldn't reach that address. It tries again in a few minutes.";
     else if (read.status !== 200) line.textContent = "That address answered with an error (HTTP " + read.status + "). It tries again in a few minutes.";
     else if (read.entries !== undefined) line.textContent = "The list has " + read.entries + (read.entries === 1 ? " entry." : " entries.");
@@ -5521,7 +5549,7 @@ const homeColleges = (state) => {
   $("#nick").oninput = () => fitBox($("#nick"), NICK_MAX);
   $("#nick").onchange = () => {
     if (nothingKept($("#nick").value)) {
-      $("#nick").value = S.nick || "";
+      setBox($("#nick"), S.nick || "");
       return toast(NO_EMOJI);
     }
     const nick = nickClean($("#nick").value);
@@ -5619,10 +5647,10 @@ const homeColleges = (state) => {
   // the panel before anything changes. The page ships in the same firmware as
   // the route, so the file is read only for Export. A 404 there (firmware
   // without it) hides the section.
-  // The panel takes a backup of up to 16384 bytes (settings_doc.h
+  // The panel takes a backup of up to 20480 bytes (settings_doc.h
   // kSettingsMaxBytes), sent compact. A file can be bigger than that on disk:
   // pages before this one saved it indented.
-  const BACKUP_MAX = 16384;
+  const BACKUP_MAX = 20480;
   const BACKUP_FILE_MAX = 65536;
   const backupNote = (t) => { const n = $("#bkNote"); n.textContent = t; n.hidden = !t; };
   const readBackup = async () => {
@@ -5869,12 +5897,16 @@ const homeColleges = (state) => {
     custom.oninput = () => pick(custom.value.slice(1).toLowerCase());
     sw.appendChild(custom);
     const many = el("p", "hint", "This row has more than one color. Saving it here gives it one.");
+    const long = el("p", "hint long", "Too long. Shorten it a little.");
+    long.setAttribute("role", "alert");
+    long.hidden = true;
+    text.oninput = () => { long.hidden = true; };
     const acts = el("div", "sbacts");
     const save = el("button", "btn", "Save");
     const clear = el("button", "btn", "Clear row");
     const cancel = el("button", "btn", "Cancel");
     acts.append(save, clear, cancel);
-    form.append(el("span", "sbnum", def.label), text, sw, many, acts);
+    form.append(el("span", "sbnum", def.label), text, long, sw, many, acts);
     row.appendChild(form);
     host.appendChild(row);
 
@@ -5902,12 +5934,17 @@ const homeColleges = (state) => {
       text.value = (segs || []).map((g) => g.t).join("");
       pick(segs ? segs[0].c : "ffffff");
       many.hidden = !segs || segs.length < 2;
+      long.hidden = true;
       head.hidden = true;
       form.hidden = false;
       text.focus();
     };
     // A save the panel never got leaves the editor open with what was typed.
+    // The panel answers 200 to a row over its 255 bytes and keeps the old one;
+    // an accented letter counts as two or three.
     const send = async (value) => {
+      long.hidden = new TextEncoder().encode(value).length <= 255;
+      if (!long.hidden) return text.focus();
       if (!(await post(e.id, "set", { value }))) return;
       raw = value;
       close();
@@ -6100,12 +6137,17 @@ const homeColleges = (state) => {
 
   // ---- today's games (fetched by the browser, not the device) -------------
   const ESPN = "https://site.api.espn.com/apis/site/v2/sports/";
-  const gamesIn = {};      // league -> {at, list: [{league, id, state, detail, away:{...}, home:{...}}]}
+  // failed: ESPN gave no list for the league in that read
+  const gamesIn = {};      // league -> {at, failed, list: [{league, id, state, detail, away:{...}, home:{...}}]}
   const teamById = (lg, id) => TEAMS.find((t) => t[0] === lg && t[1] === id);
   // The day the panel reads (scan_day_shift in espn_parse.h) turns over at
   // 4 AM Eastern, so a late West Coast game stays on today's list.
   const scanDate = () => new Date(Date.now() - 9 * 3600000).toISOString().slice(0, 10).replace(/-/g, "");
-  const gamesFresh = (lgs) => lgs.every((lg) => gamesIn[lg] && Date.now() - gamesIn[lg].at < 60000);
+  const gamesRead = (lg) => !!gamesIn[lg] && Date.now() - gamesIn[lg].at < 60000;
+  const espnReached = () => gameLeagues.some((lg) => gamesRead(lg) && !gamesIn[lg].failed);
+  // With every league failed the next tab or a reopen asks again. typing: a
+  // letter in the search box doesn't.
+  const gamesFresh = (lgs, typing) => lgs.every((lg) => gamesRead(lg) && (typing || !gamesIn[lg].failed || espnReached()));
   const gamesOf = (lgs) => {
     const rank = { in: 0, pre: 1, post: 2, off: 3 };
     return lgs.flatMap((lg) => gamesIn[lg].list).sort((a, b) => (rank[a.state] - rank[b.state]) || (a.date < b.date ? -1 : 1));
@@ -6114,17 +6156,20 @@ const homeColleges = (state) => {
   // out share it. A feed that hangs is given up after 6 seconds, so it can't
   // hold up the others.
   const gamesLoad = {};
-  const loadGames = async (lgs) => {
-    await Promise.all(lgs.filter((lg) => !gamesFresh([lg]))
+  const loadGames = async (lgs, typing) => {
+    await Promise.all(lgs.filter((lg) => !gamesFresh([lg], typing))
       .map((lg) => gamesLoad[lg] || (gamesLoad[lg] = fetchGames(lg).finally(() => { delete gamesLoad[lg]; }))));
     return gamesOf(lgs);
   };
   const fetchGames = async (lg) => {
     const out = [];
+    let failed = false;
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 6000);
     try {
-      const j = await (await fetch(`${ESPN}${LEAGUES[lg].path}/scoreboard?${LEAGUES[lg].scan}dates=${scanDate()}`, { signal: ctl.signal })).json();
+      const r = await fetch(`${ESPN}${LEAGUES[lg].path}/scoreboard?${LEAGUES[lg].scan}dates=${scanDate()}`, { signal: ctl.signal });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const j = await r.json();
       for (const ev of j.events || []) {
         const c = ev.competitions?.[0];
         if (!c) continue;
@@ -6139,9 +6184,17 @@ const homeColleges = (state) => {
         const state = type.state === "post" && type.completed === false ? "off" : type.state || "pre";
         out.push({ league: lg, id: ev.id, state, detail: type.shortDetail || "", away: side("away"), home: side("home"), date: ev.date });
       }
-    } catch (_) { /* one league failing should not hide the others */ }
+    } catch (_) { failed = true; }  // one league failing should not hide the others
     clearTimeout(timer);
-    gamesIn[lg] = { at: Date.now(), list: out };
+    gamesIn[lg] = { at: Date.now(), failed, list: out };
+  };
+  // The browser reads this list, so the panel's own words for an ESPN outage
+  // don't fit. lgs: the leagues the tab shows.
+  const gamesNote = (lgs) => {
+    const out = lgs.filter((lg) => gamesIn[lg] && gamesIn[lg].failed);
+    if (!out.length) return null;
+    return el("div", "none", espnReached() ? `Couldn't load ${out.map((lg) => LEAGUES[lg].tab).join(", ")}. Try again in a moment.`
+      : "This device couldn't reach ESPN. Try again in a moment.");
   };
   // What On now reads by itself: the leagues of the favorites and of Live
   // games, which with nothing picked are the panel's own list.
@@ -6153,14 +6206,14 @@ const homeColleges = (state) => {
   let gamesAll = false;    // every league was asked for; until the chooser opens again
   let gamesSeq = 0;        // the newest draw of On now, the only one that finishes
 
-  const renderGames = async () => {
+  const renderGames = async (typing) => {
     const tiles = $("#tiles");
     tiles.className = "games";
     tiles.innerHTML = "";
     tiles.appendChild(el("div", "none", "Loading today's games"));
     const seq = ++gamesSeq;
     const lgs = gamesAll ? gameLeagues : followed();
-    const list = await loadGames(lgs);
+    const list = await loadGames(lgs, typing);
     if (league !== "now" || seq !== gamesSeq) return;  // the user moved on while we were loading
     tiles.innerHTML = "";
     if (lgs.length < gameLeagues.length) {
@@ -6180,8 +6233,10 @@ const homeColleges = (state) => {
     // The box says every team, so one that isn't playing today still turns up:
     // the other teams that match, from every league, under the games.
     const teams = q ? searchTeams(q).filter((t) => !shown.some((g) => g.league === t[0] && [g.away.id, g.home.id].includes(t[1]))) : [];
+    const note = gamesNote(lgs);
+    if (note) tiles.appendChild(note);
     if (!shown.length && !teams.length) {
-      tiles.appendChild(el("div", "none", list.length ? "No game matches" : "No games today"));
+      if (list.length || !note) tiles.appendChild(el("div", "none", list.length ? "No game matches" : "No games today"));
       return;
     }
     let lastState = null;
@@ -6236,8 +6291,10 @@ const homeColleges = (state) => {
   };
   // Fold finals and postponed games shut so the team list stays near the top on a busy day
   const leagueGames = (slot, list) => {
+    const note = gamesNote([league]);
+    if (note) slot.appendChild(note);
     const mine = list.filter((g) => g.league === league);
-    if (!mine.length) return;
+    if (!mine.length && !note) return;
     for (const state of ["in", "pre", "post", "off"]) {
       const group = mine.filter((g) => g.state === state);
       if (!group.length) continue;
@@ -6356,8 +6413,8 @@ const homeColleges = (state) => {
         });
     }, 300);
   };
-  const renderTiles = () => {
-    if (league === "now") return renderGames();
+  const renderTiles = (typing) => {
+    if (league === "now") return renderGames(typing);
     if (isGolf(league)) return renderGolfTiles();
     const q = searchText($("#q").value);
     const tiles = $("#tiles");
@@ -6464,7 +6521,7 @@ const homeColleges = (state) => {
       showTab(on[j % n].dataset.lg);
     };
   });
-  $("#q").oninput = renderTiles;
+  $("#q").oninput = () => renderTiles(true);
   const closePicker = () => $("#modal").classList.remove("open");
   $("#close").onclick = closePicker;
   $("#modal").onclick = (ev) => { if (ev.target.id === "modal") closePicker(); };

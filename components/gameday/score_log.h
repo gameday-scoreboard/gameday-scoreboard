@@ -200,7 +200,7 @@ class ScoreLog {
   // now_ms is millis(), for how long a lower score has held.
   void update(const GameSnapshot &cur, uint32_t now_ms = 0) {
     if (!cur.valid || cur.event_id.empty() || cur.sport == Sport::BASKETBALL || cur.sport == Sport::SOCCER ||
-        cur.sport == Sport::VOLLEYBALL)
+        cur.sport == Sport::VOLLEYBALL || is_lacrosse(cur.sport))
       return;
     if (cur.state != GameState::IN && cur.state != GameState::POST)
       return;
@@ -340,7 +340,7 @@ class ScoreLog {
                       (cur.play_team == 0 || cur.play_team == side_id ||
                        (cur.play_team != cur.team_id && cur.play_team != cur.opp_id));
     bool safety = play_is_it && detail::has(cur.play_type, "Safety");
-    if (cur.sport == Sport::FOOTBALL && (points == 1 || points == 2) && !safety && !g.entries.empty()) {
+    if (cur.sport == Sport::FOOTBALL && points >= 1 && points <= try_most(cur) && !safety && !g.entries.empty()) {
       // The try after a touchdown finishes that touchdown's line
       Entry &last = g.entries.back();
       if (last.try_due && last.abbr == abbr && last.other == other) {
@@ -361,6 +361,13 @@ class ScoreLog {
       case Sport::FOOTBALL:
         if (play_is_it)
           what = detail::football_score_play(cur);
+#if LEAGUE_UFL()
+        // An overtime's last try can arrive with the final, so any state counts.
+        if (what.empty() && cur.ufl && cur.period > 4)
+          what = abbr + " try";
+        else if (what.empty() && football_points(cur, points) == 3)
+          what = abbr + " FG";
+#endif
         if (what.empty())
           what = abbr + (points >= 6   ? " TD"
                          : points == 3 ? " FG"
