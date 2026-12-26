@@ -38,6 +38,7 @@ At night a clear sky shows a moon instead of a sun.
 
 The page works whether the weather card's switch is on or off.
 
+Its settings, **Look**, **Degrees** and **Bottom line**, are on Home, right under **Showing**, while **Weather** is picked there and the panel has found your town. With the weather card on, they're also on the Display tab: open **Weather** in the **Between games** list. With the card off, that row isn't in the list, so use Home.
 
 ### When your team plays
 
@@ -73,7 +74,7 @@ The wind is in mph when the page shows °F and in km/h with °C. A turn the fore
 
 ### Keep the line on one thing
 
-If you'd rather not wait for the one you want, **Bottom line** under **Weather** on the device page (below **Degrees**) holds the line still. **Takes turns** is what a new panel starts with. The others stay on one:
+If you'd rather not wait for the one you want, **Bottom line** holds the line still. It's on Home under **Showing** while Weather is picked, or under **Weather** on the Display tab once the weather card is on. Home leaves off the words **Stay on**, like **High and low**. **Takes turns** is what a new panel starts with. The others stay on one:
 
 | Bottom line | What stays up |
 |---|---|
@@ -89,7 +90,7 @@ The change shows on the panel right away and stays through restarts and updates.
 
 ### Pick a look
 
-**Weather look** under **Weather** on the device page (below **Bottom line**) picks how the page draws the weather:
+**Weather look** picks how the page draws the weather. It's **Look** on Home, under **Showing** while Weather is picked, or **Weather look** under **Weather** on the Display tab once the weather card is on:
 
 | Weather look | What the page shows |
 |---|---|
@@ -122,7 +123,7 @@ While you picked **Weather** under **Showing**, the panel still checks your game
 
 ## Fahrenheit or Celsius
 
-**Degrees** under **Weather** on the device page picks **Fahrenheit**, **Celsius** or **Auto**, the setting a new panel starts with. Auto uses °F when your town is in the United States (or one of the few other places that use it) and °C anywhere else. With no town set yet, it goes by the panel's time zone: °F in the US time zones, °C in the others. The device page shows which one Auto picked, like **Auto (°F now)**.
+**Degrees** picks **Fahrenheit**, **Celsius** or **Auto**, the setting a new panel starts with. It's on Home under **Showing** while Weather is picked, as **°F**, **°C** and **Auto**, or under **Weather** on the Display tab once the weather card is on. Auto uses °F when your town is in the United States (or one of the few other places that use it) and °C anywhere else. With no town set yet, it goes by the panel's time zone: °F in the US time zones, °C in the others. The Display tab shows which one Auto picked, like **Auto (°F now)**.
 
 The setting covers the weather card, the Weather page, the kickoff forecast on the board, and the forecast in the ticker ("12C Cloudy at Ryan Field"). Switching it needs no new read: the board changes at once.
 
@@ -162,7 +163,7 @@ Current conditions: NOAA Aviation Weather Center station reports.
 
 For a town in the United States, Puerto Rico, Guam, the US Virgin Islands, American Samoa or the Northern Mariana Islands, each day's high, low and sky come from the [National Weather Service](https://www.weather.gov/) (NWS), the US government's forecast. The low is that night's, as the Weather Service gives it. Everywhere else they come from [Open-Meteo](https://open-meteo.com/), a free weather service.
 
-Open-Meteo also finds your town, and has the next hours, the chance of rain, and sunrise and sunset, in every country. When the National Weather Service doesn't answer, Open-Meteo's days fill in until it does, so the forecast is never blank for it. The line under your town on the device page says which one the days came from, like **Forecast from the National Weather Service**.
+Open-Meteo also finds your town, and has the next hours, the chance of rain, and sunrise and sunset, in every country. When the National Weather Service doesn't answer, Open-Meteo's days fill in until it does, so the forecast is never blank for it. With the weather card on, the line under your town on the Display tab says which one the days came from, like **Forecast from the National Weather Service**.
 
 Neither one needs an account or key. Your town and the panel's time zone go to Open-Meteo, the time zone so that its days are your days. The National Weather Service gets the town's location and the panel's firmware version. Nothing else about you or the panel goes to either. For the kickoff forecast the panel sends Open-Meteo the stadium's city, like "Green Bay, WI", and asks the National Weather Service or Open-Meteo about that city's location. When the National Weather Service doesn't answer, Open-Meteo has that read too.
 

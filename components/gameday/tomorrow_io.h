@@ -128,7 +128,7 @@ bool parse_tomorrow(TInput &input, float lat, float lon, int64_t now_at, WxForec
   return true;
 }
 
-// Compiled once for the HTTP reply, in espn_parse.cpp (weather.h WxSource).
-bool parse_tomorrow_from(WxSource &input, float lat, float lon, int64_t at, WxForecast &out, WxUtcOffset offset);
+// Compiled once for the HTTP reply, in espn_parse.cpp (weather.h says why).
+bool parse_tomorrow_from(ByteSource &input, float lat, float lon, int64_t at, WxForecast &out, WxUtcOffset offset);
 
 }  // namespace espn

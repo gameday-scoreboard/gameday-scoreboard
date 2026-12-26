@@ -10,6 +10,7 @@
 #include <string>
 
 #include "fx_names_stub.h"
+#include "owner_keys.h"
 #include "settings_doc.h"
 
 using namespace espn;
@@ -113,7 +114,7 @@ void test_export() {
   for (const char *k : kSetKeys) {
     std::string key = k;
     bool slot = key.size() == 4 && key.compare(0, 3, "fav") == 0;
-    SCHECK(slot || set_key_once(k) || set_key_secret(k) || !out[k].isNull(),
+    SCHECK(slot || set_key_once(k) || set_key_secret(k) || !owner_key(k) || !out[k].isNull(),
            "the export leaves out %s; add it to settings_from_state", k);
     SCHECK(!set_key_secret(k) || out[k].isNull(), "the export writes the secret %s", k);
   }
@@ -126,7 +127,7 @@ void test_export() {
   deserializeJson(s2, R"({"favs":[{"l":"nfl","id":6},{},{"l":"mlb","id":15},{},{}],
     "live":["nfl","ncaa","mlb","mls","epl","nba","wnba","mcbb","nhl"],"live_auto":false,"panels":0,
     "tz_name":"US Eastern","tz_auto":false})");
-  uint16_t mask = (uint16_t) ((1u << (uint8_t) League::MLB) | (1u << (uint8_t) League::NHL));
+  LeagueMask mask = league_bit(League::MLB) | league_bit(League::NHL);
   settings_from_state(s2.as<JsonObjectConst>(), mask, -1, -1, out2);
   std::string got2;
   serializeJson(out2, got2);
@@ -163,7 +164,7 @@ void test_round_trip() {
   // only do something once (set_key_once)
   size_t want = sizeof(kSetKeys) / sizeof(kSetKeys[0]) - 4;
   for (const char *k : kSetKeys)
-    want -= set_key_once(k) || set_key_secret(k) ? 1 : 0;
+    want -= set_key_once(k) || set_key_secret(k) || !owner_key(k) ? 1 : 0;
   SCHECK(in.ops.size() == want, "the fixture gives %zu ops, not %zu", in.ops.size(), want);
   SCHECK(in.brightness == 128 && in.scroll == 10, "brightness %d speed %d", in.brightness, in.scroll);
   SCHECK(!in.restart, "the same panel count restarts the panel");
@@ -187,7 +188,8 @@ void test_round_trip() {
   for (const char *key : kSetKeys) {
     std::string k = key;
     // fav1 to fav4: favs has them
-    if ((k.size() == 4 && k.compare(0, 3, "fav") == 0 && k != "favs") || set_key_once(key) || set_key_secret(key))
+    if ((k.size() == 4 && k.compare(0, 3, "fav") == 0 && k != "favs") || set_key_once(key) || set_key_secret(key) ||
+        !owner_key(key))
       continue;
     JsonVariantConst v = fx[key];
     SCHECK(!v.isNull(), "the fixture has no %s", key);
@@ -1103,6 +1105,66 @@ void test_best_default() {
   }
 }
 
+// A restore onto a panel that has a team on a remote button only, where the
+// backup has it as a favorite: it comes back as a favorite, in its playlist.
+// The panel's side as set_favorites_ and set_remote_ do it, with the
+// firmware's own rules. nfl:21 the Eagles, nfl:6 the Cowboys, nba:6 the Mavericks.
+void test_restore_over_button_only() {
+  const TeamRef eagles{(uint8_t) League::NFL, 21}, cowboys{(uint8_t) League::NFL, 6}, mavs{(uint8_t) League::NBA, 6};
+  for (const bool button_in_backup : {false, true}) {
+    JsonDocument state, out;
+    deserializeJson(state, R"({"mode":4,"favs":[{"l":"nfl","id":21},{"l":"nba","id":6},{"l":"nfl","id":6},null],)"
+                           R"("lists":[{"n":"Football","f":[0,2]}],"list":0,"remote":[{"v":"fav"},{"v":"fav"},{"v":")" +
+                               std::string(button_in_backup ? "team:nfl:6" : "fav") + R"("},{"v":"fav"}]})");
+    settings_from_state(state.as<JsonObjectConst>(), 0, -1, -1, out);
+    std::string file;
+    serializeJson(out, file);
+    SettingsImport in = import(file);
+    SCHECK(in.error.empty() && in.skipped.empty() && in.backup, "refused, left out or not a backup: %s",
+           file.c_str());
+    // The panel now: the Eagles and the Mavericks, and the Cowboys on button 3 only.
+    std::vector<TeamRef> favs(16);
+    favs[0] = eagles;
+    favs[1] = mavs;
+    favs[2] = cowboys;
+    uint16_t solo = 1u << 2, football = 0;
+    RemoteTarget btn[4]{};
+    remote_parse("team:nfl:6", btn[2]);
+    for (const auto &op : in.ops) {
+      if (op.kind == SetKind::FAVS) {
+        std::vector<TeamRef> before = favs;
+        favs = op.teams;
+        favs.resize(16);
+        solo = solo_after_favs(solo, before, favs, in.backup);
+      } else if (op.kind == SetKind::LISTS) {
+        football = list_mask(parse_lists(op.text, 16)[0].teams, favs);
+      } else if (op.kind == SetKind::REMOTE) {
+        remote_parse(op.text, btn[op.slot - 1]);
+        const uint16_t gone = solo_unused(solo, favs, btn, 4);
+        std::vector<TeamRef> before = favs;
+        for (size_t i = 0; i < 16; i++)
+          if ((gone >> i) & 1u)
+            favs[i] = TeamRef{};
+        solo &= (uint16_t) ~gone;
+        football = remap_mask(football, before, favs);
+      }
+    }
+    const char *how = button_in_backup ? "on a button in the backup" : "on no button in the backup";
+    SCHECK(favs[0] == eagles && favs[1] == mavs && favs[2] == cowboys, "the Cowboys, %s, left the favorites", how);
+    SCHECK(fav_counts(favs, solo, 2), "the Cowboys, %s, came back button-only", how);
+    SCHECK(football == 0b101, "Football, the Cowboys %s, has teams %x", how, football);
+  }
+  // A mode this firmware doesn't know is left out, and it is a backup all the
+  // same; the playlists as the page and the apps post them aren't one.
+  SettingsImport newer = import(R"({"schema":1,"mode":6,"favs":["nfl:6"]})");
+  SCHECK(newer.backup && skipped(newer, "mode=6"), "a later release's backup didn't count as one");
+  SCHECK(!import(R"({"schema":1,"lists":[{"n":"Football","t":["nfl:6"]}],"list":1})").backup,
+         "a playlist edit counted as a backup");
+  // A favorites change that isn't a restore keeps the marks with their teams.
+  std::vector<TeamRef> before{eagles, cowboys}, after{cowboys, eagles};
+  SCHECK(solo_after_favs(0b10, before, after, false) == 0b01, "a move lost the button-only mark");
+}
+
 int main() {
   fx_stub::install();
   test_types();
@@ -1117,6 +1179,7 @@ int main() {
   test_playlists();
   test_fx_playlists();
   test_remote();
+  test_restore_over_button_only();
   test_fullest_fits();
   test_reply();
   printf("%d checks, %d failures\n", checks, failures);

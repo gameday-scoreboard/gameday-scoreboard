@@ -1,0 +1,2 @@
+- try: On the Message card, put a share link in the list address, such as a Google Drive or Dropbox one that opens a page. None of the page's code goes on the panel, and the device page says the address opens a web page.
+- try: Put the link to the text file itself in the list address. The panel shows the file's lines.

@@ -13,6 +13,7 @@
   "rotsec": 60,
   "lockon": 15,
   "release": 30,
+  "tv_delay": 22,
   "collide": 0,
   "today": false,
   "jump": false,

@@ -49,9 +49,9 @@ Each look shows as many of these as fit the panel:
 - the airline, like **American**
 - the route in gold, like **DFW > ORD**, when one is known and it fits where the plane is and the way it's heading. Otherwise the registration or the aircraft type.
 - the aircraft type, like **737-800**
-- the altitude and ground speed, with an arrow on the Flight board when the plane is climbing or descending
+- the altitude above sea level and the ground speed, with an arrow on the Flight board when the plane is climbing or descending
 - on The trip, how far along its route the plane is and where it is in its flight
-- how far away it is and in which direction, like **2.4 mi SW**. **Out the window** says where to look instead: how many degrees up and which way, like **Look up 52° NE**, or **Low in the NE** for a plane near the horizon. A single panel shows the short form, **52° NE**, and so does a 128x128 screen when the words don't fit beside the altitude and speed.
+- how far away it is and in which direction, like **2.4 mi SW**. **Out the window** says where to look instead: how many degrees up and which way, like **Look up 52° NE**, or **Low in the NE** for a plane near the horizon. A single panel shows the short form, **52° NE**, and so does a 128x128 screen when the words don't fit beside the altitude and speed. The degrees are from where you are: in a town well above sea level, like Denver, the panel takes the town's own height off the plane's altitude first. Until it has read that height it counts from sea level.
 
 When a plane's heading and speed will bring it within about a mile and a quarter of home in the next three minutes, the panel counts down to it in light blue, like **Over in 40s** or just **40s**, depending on the look and the size of the panel.
 
@@ -115,5 +115,7 @@ The Space Station's position is read every 2 minutes while Flights is on screen,
 - **ADS-B receiver:** a receiver on your home network (tar1090, readsb or dump1090) is read every 10 seconds with no limit. Type its address in **ADS-B receiver**, like `192.168.1.50`, and the panel reads `/tar1090/data/aircraft.json` from it. The address of its map, copied from your browser, works too when it has a page name in it, like `http://192.168.1.50/tar1090/` or `http://192.168.1.50/skyaware/`, or ends in the map's page file, like `http://192.168.1.50/dump1090/gmap.html` or `http://192.168.1.50:8080/index.html`. For a map with neither, like SkyAware on port 8080 shown as `http://192.168.1.50:8080/`, give the whole address of its `aircraft.json`: `http://192.168.1.50:8080/data/aircraft.json`. If the receiver stops answering twice in a row, the panel reads adsb.lol until it answers again.
 
 ## Your location
+
+The first time Flights is up for a town, the panel may read the town's forecast from [Open-Meteo](https://open-meteo.com) for its height above sea level, even with the Weather card off. It sends the town's location and the panel's time zone, and keeps the height it gets. With [Pirate Weather](/using/weather/#use-pirate-weather-with-your-own-key) set up, the height comes from there.
 
 Each read to adsb.lol sends your home rounded to two decimal places, about a kilometer, and the **Within** distance, or 50 miles while the panel looks farther out. A route lookup sends only the plane's callsign. A read of the Space Station's position sends nothing about you: the panel works out where to look itself. Your receiver is read on your own network, so nothing about it leaves your home.

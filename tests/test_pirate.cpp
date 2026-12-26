@@ -46,12 +46,10 @@ static std::string slurp(const char *path) {
 }
 
 // Reads as the panel does, off the socket.
-struct StringSource : WxSource {
+struct StringSource : ByteSource {
   explicit StringSource(std::string s) : s(std::move(s)) {}
-  int read() override { return pos < s.size() ? (unsigned char) s[pos++] : -1; }
-  size_t readBytes(char *dst, size_t n) override {
-    size_t take = std::min(n, s.size() - pos);
-    memcpy(dst, s.data() + pos, take);
+  size_t next_block(char *buf, size_t n) override {
+    const size_t take = s.copy(buf, n, pos);
     pos += take;
     return take;
   }
@@ -263,6 +261,24 @@ static void test_not_a_forecast() {
   CHECK(!read(reply(1793505600, 99, days), f, central));
 }
 
+// The town's height above sea level, for Flights: feet in the reply (units=us)
+static void test_height() {
+  WxForecast f;
+  CHECK(read(slurp(kRecorded), f, mdt));
+  CHECK_EQ(f.elev_m, kWxNoFact);  // recorded before Pirate Weather sent it
+  const std::string rest = slurp(kRecorded).substr(1);
+  const struct {
+    const char *sent;
+    int m;
+  } heights[] = {{"5280", 1609},        {"0", 0},           {"-1411", -430},      {"16732", 5100},     {"null", kWxNoFact},
+                 {"\"12\"", kWxNoFact}, {"1e9", kWxNoFact}, {"-1700", kWxNoFact}, {"29600", kWxNoFact}};
+  for (const auto &h : heights) {
+    WxForecast at;
+    CHECK(read(std::string("{\"elevation\":") + h.sent + "," + rest, at, mdt));
+    CHECK_EQ(at.elev_m, h.m);
+  }
+}
+
 static void test_waits() {
   const std::string url = pirate_url(32.9546f, -97.015f);
   CHECK(url == "https://api.pirateweather.net/forecast/panel/32.9546,-97.0150?units=us&exclude=minutely,alerts,flags");
@@ -301,6 +317,7 @@ int main() {
   test_codes();
   test_daylight_saving();
   test_not_a_forecast();
+  test_height();
   test_waits();
   printf("%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;

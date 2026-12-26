@@ -42,6 +42,7 @@ namespace detail {
 
 inline void fill_pirate_filter(JsonDocument &f) {
   f["offset"] = true;
+  f["elevation"] = true;
   JsonObject c = f["currently"].to<JsonObject>();
   for (const char *k : {"time", "icon", "cloudCover", "temperature", "apparentTemperature", "humidity", "windSpeed"})
     c[k] = true;
@@ -86,6 +87,10 @@ bool parse_pirate(TInput &input, float lat, float lon, int64_t at, WxForecast &o
     f.humidity = (int16_t) (hum * 100.0f + 0.5f);
   if (wind >= 0.0f && wind < 300.0f)
     f.wind10 = (int16_t) (wind * 16.09344f + 0.5f);  // mph
+
+  JsonVariantConst elev = doc["elevation"];  // in feet with units=us
+  if (elev.is<float>() && wx_elev_ok(elev.as<float>() * 0.3048f))
+    f.elev_m = (int16_t) lroundf(elev.as<float>() * 0.3048f);
 
   // Each day starts at the town's own midnight, which is an hour off the
   // reply's offset past a daylight saving change, so the date is read at noon.
@@ -135,7 +140,7 @@ bool parse_pirate(TInput &input, float lat, float lon, int64_t at, WxForecast &o
   return true;
 }
 
-// Compiled once for the HTTP reply, in espn_parse.cpp (weather.h WxSource).
-bool parse_pirate_from(WxSource &input, float lat, float lon, int64_t at, WxForecast &out, WxUtcOffset offset);
+// Compiled once for the HTTP reply, in espn_parse.cpp (weather.h says why).
+bool parse_pirate_from(ByteSource &input, float lat, float lon, int64_t at, WxForecast &out, WxUtcOffset offset);
 
 }  // namespace espn
