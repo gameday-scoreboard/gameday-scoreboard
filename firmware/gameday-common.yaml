@@ -537,6 +537,9 @@ wifi:
   # reboot resolves with no reboot of our own.
   on_disconnect:
     - script.stop: gd_ble_off
+    # gd_ble_off stopped the advertising; with Bluetooth still on, the app
+    # has to find the panel in this outage too.
+    - lambda: 'improv_ble::global_improv_component->resume_advertising();'
     - script.execute: gd_ble_grace
     # Leaving on purpose for another network: JOINING at once, not after
     # the 10 s that hides a short drop.
@@ -609,11 +612,22 @@ script:
   # Bluetooth off once Bluedroid has no link left: then it is done in about
   # 0.2 s. A link that stays up through three hangups leaves Bluetooth on
   # rather than risk the stall; the next connect tries again.
+  # Advertising stops before any of that. ESPHome starts it again as soon as
+  # a phone drops, and Bluedroid keeps it on air for the 0.2 s it takes to
+  # shut down (BTA_DISABLE_DELAY, ESP-IDF 6.1.1). A phone that connected then
+  # crashed the panel: Bluedroid closes that link after freeing the table the
+  # close reads (gap_ble_c_connect_cback, espressif/esp-idf#19197).
   - id: gd_ble_off
     mode: restart
     then:
-      # Three tries: Improv keeps advertising for a few seconds after a setup,
-      # so the app can connect again right after the first hangup.
+      - if:
+          condition:
+            lambda: 'return improv_ble::global_improv_component->pause_advertising();'
+          then:
+            # For the stop to reach the radio, and a phone that got in just
+            # before it to count as a link below.
+            - delay: 100ms
+      # Three tries: a link can take more than one hangup to close.
       - repeat:
           count: 3
           then:

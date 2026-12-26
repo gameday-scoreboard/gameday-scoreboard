@@ -6,8 +6,8 @@
 // says in the advert whether the panel has a saved network and why it can't
 // get back on it, sends the lost Wi-Fi fix's step (in the advert and on a
 // characteristic of its own), tells the app the saved networks' names after
-// the button press, and hangs up on
-// phones and counts open links so Bluetooth can be turned off without a stall.
+// the button press, and stops advertising, hangs up on phones and counts open
+// links so Bluetooth can be turned off without a stall or a crash.
 // Every change from upstream sits between "GAMEDAY: begin" and "GAMEDAY: end".
 
 #include "improv_ble_component.h"
@@ -849,6 +849,25 @@ uint16_t ImprovBLEComponent::open_links() {
   return BTM_GetNumAclLinks();
 }
 
+bool ImprovBLEComponent::pause_advertising() {
+  this->advertising_paused_ = true;
+  const bool was_on = this->advertising_requested_;
+  // Improv's request is the only one: ESPHome's BLE server asks for itself
+  // only when the YAML gives it services or manufacturer data. With none
+  // left, a dropped link or a new state in the advert doesn't start it again.
+  this->release_advertising_();
+  return was_on;
+}
+
+void ImprovBLEComponent::resume_advertising() {
+  if (!this->advertising_paused_)
+    return;
+  this->advertising_paused_ = false;
+  // Stopped, start() asks for it once the service runs again.
+  if (this->state_ != improv::STATE_STOPPED)
+    this->request_advertising_();
+}
+
 void ImprovBLEComponent::hang_up() {
   auto *server = esp32_ble_server::global_ble_server;
   if (server == nullptr)
@@ -915,7 +934,8 @@ void ImprovBLEComponent::update_advertising_type_() {
 }
 
 void ImprovBLEComponent::request_advertising_() {
-  if (this->advertising_requested_)
+  // GAMEDAY: not while pause_advertising() holds it off
+  if (this->advertising_requested_ || this->advertising_paused_)
     return;
   this->advertising_requested_ = true;
   esp32_ble::global_ble->advertising_start();
