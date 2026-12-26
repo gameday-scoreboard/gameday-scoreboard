@@ -52,6 +52,9 @@ struct Spot {
   int8_t hit{-1};     // the side that scored last
   uint32_t hit_ms{UINT32_MAX};  // since it did
   const char *word{""};         // "TOUCHDOWN", "" for a score with no show
+#if SPORT_LACROSSE()
+  bool two_point_goals{false};  // a PLL game
+#endif
 };
 
 // An ESPN event id as a number, 0 for one that isn't.
@@ -70,10 +73,11 @@ inline void spot_upper(char *out, size_t n, const char *s) {
   out[i] = '\0';
 }
 
-// "4th" in football and pro basketball is "Q4"; elsewhere it stays "4TH",
+// "4th" in football, lacrosse and pro basketball is "Q4"; elsewhere it stays "4TH",
 // and overtime stays "OT" or "2OT".
 inline void spot_period(char *out, size_t n, const GameSnapshot &g, const char *s) {
-  const bool quarters = g.sport == Sport::FOOTBALL || (g.sport == Sport::BASKETBALL && g.nba.regulation == 4);
+  const bool quarters = g.sport == Sport::FOOTBALL || is_lacrosse(g.sport) ||
+                        (g.sport == Sport::BASKETBALL && g.nba.regulation == 4);
   if (quarters && s[0] >= '1' && s[0] <= '4' && isalpha((unsigned char) s[1]) && s[1] != 'O')
     snprintf(out, n, "Q%c", s[0]);
   else
@@ -159,6 +163,9 @@ inline Spot spot_from(const GameSnapshot &g, const struct tm &kick, const struct
     return t;
   }
   detail::spot_live_words(t, g);
+#if SPORT_LACROSSE()
+  t.two_point_goals = g.two_point_goals;
+#endif
   if (g.possession == 1 || g.possession == 2)
     t.poss = (int8_t) (g.possession == 1 ? us : 1 - us);
   if (g.sport == Sport::FOOTBALL) {
@@ -187,13 +194,18 @@ inline Spot spot_from(const GameSnapshot &g, const struct tm &kick, const struct
 }
 
 // What a score of `points` is called where it gets a show, "" where scores
-// come too often for one (basketball, volleyball, an extra point).
+// come too often for one (basketball, volleyball, an extra point). Two points
+// in football are 2-POINT, as on the one-game board: the score alone doesn't
+// tell a conversion from a safety, and conversions are far more common.
 inline const char *spot_score_word(Sport sport, int points) {
   switch (sport) {
     case Sport::FOOTBALL:
-      return points >= 6 ? "TOUCHDOWN" : points == 3 ? "FIELD GOAL" : points == 2 ? "SAFETY" : "";
+      return points >= 6 ? "TOUCHDOWN" : points == 3 ? "FIELD GOAL" : points == 2 ? "2-POINT" : "";
     case Sport::HOCKEY:
     case Sport::SOCCER:
+#if SPORT_LACROSSE()
+    case Sport::LACROSSE:
+#endif
       return "GOAL";
     case Sport::BASEBALL:
       return points >= 4 ? "4 RUNS" : points == 3 ? "3 RUNS" : points == 2 ? "2 RUNS" : "RUN";

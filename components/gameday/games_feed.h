@@ -18,9 +18,8 @@
 
 namespace espn {
 
-// Games it chooses among: a college Saturday has sixty, the ones past this
-// being the least worth showing or already over (the callers list the best
-// first).
+// Games it chooses among: a college Saturday has sixty, and more than this
+// keeps the ones most worth a place (add).
 constexpr size_t kGamesCandMax = 48;
 // Games it keeps a read of: the ones on the screen and the ones coming.
 constexpr size_t kGamesPool = 8;
@@ -117,8 +116,18 @@ struct GamesFeed {
       t.state = along_(c.t.state) > along_(t.state) ? c.t.state : t.state;
       return;
     }
-    if (this->cands < kGamesCandMax)
+    if (this->cands < kGamesCandMax) {
       this->cand[this->cands++] = c;
+      return;
+    }
+    // Full: it goes in ahead of the one least worth a place. The lists come in
+    // ESPN's order, so a favorite's game can be the last of them. The games up
+    // stay in, as pick_tiles keeps them up.
+    size_t last = 0;
+    for (size_t i = 1; i < this->cands; i++)
+      last = this->ahead_(this->cand[last].t, this->cand[i].t) ? i : last;
+    if (this->ahead_(c.t, this->cand[last].t))
+      this->cand[last] = c;
   }
 
   // Picks from the list, `spots` of them, and moves the screen toward it.
@@ -195,7 +204,21 @@ struct GamesFeed {
     r->spot.word = before.word;
     const int side = fresh ? spot_scored(before, spot) : -1;
     if (side >= 0) {
-      const char *word = spot_score_word(spot.sport, spot.side[side].score - before.side[side].score);
+      const int points = spot.side[side].score - before.side[side].score;
+      const char *word = spot_score_word(spot.sport, points);
+#if SPORT_LACROSSE()
+      if (spot.two_point_goals && points == 2)
+        word = "2-POINT";
+#endif
+#if LEAGUE_UFL()
+      if (r->c.league == (uint8_t) League::UFL) {
+        if (points == 4)
+          word = "FIELD GOAL";  // from 60 yards or more
+        // As read_try: its try from the 8, right after the touchdown
+        else if (points == 3 && before.word != nullptr && before.word[0] == 'T' && !strcmp(before.clock, spot.clock))
+          word = "3-POINT";
+      }
+#endif
       // An extra point doesn't cut its touchdown's show short
       if (word[0] != '\0' || r->scored_ms == 0 || now - r->scored_ms >= kGamesShowMs) {
         r->spot.hit = (int8_t) side;
@@ -260,6 +283,10 @@ struct GamesFeed {
       if (event != 0 && e == event)
         return true;
     return false;
+  }
+  bool ahead_(const TileGame &a, const TileGame &b) const {
+    const bool wa = this->wanted(a.event), wb = this->wanted(b.event);
+    return wa != wb ? wa : detail::tile_before(a, b);
   }
   static int along_(TileState s) { return s == TileState::PRE ? 0 : s == TileState::LIVE ? 1 : 2; }
 

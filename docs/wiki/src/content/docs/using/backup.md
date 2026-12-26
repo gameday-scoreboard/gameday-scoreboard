@@ -34,6 +34,7 @@ A backup from another panel leaves this panel's nickname and panel size as they 
 - **Only today's games**, **Jump to the action**, **Score banner** and **Favorites take over**
 - The Live games leagues, **Switch every** and **Pick the best game**. A backup saved on v2026.11.2 or older brings **Pick the best game** back only when it was off. The switch started on in those releases, so a saved on may not be your choice, and the panel keeps its own setting instead.
 - **Take over**, **After the final** and **Two games at once**
+- The [Sync with my TV](/using/modes/#sync-with-my-tv) delay
 - **How many games** and **Look** under **Games on screen**
 - Every ticker switch and **Opponent scores too**
 - **Team records during games** and **Game leaders**
@@ -63,7 +64,7 @@ The panel checks the whole file before it changes anything. If a setting in it h
 
 **That file isn't a settings backup** means the file isn't one the panel saved.
 
-**That backup is too big for the panel to take** means the file is bigger than the panel takes, about 16 KB. A backup the panel saved always fits, even with every favorite, playlist and effect playlist slot full, so this usually means the file was edited or wasn't saved by a panel.
+**That backup is too big for the panel to take** means the file is bigger than the panel takes, about 20 KB. A backup the panel saved always fits, even with every favorite, playlist and effect playlist slot full, so this usually means the file was edited or wasn't saved by a panel.
 
 **This backup is from newer firmware** means the file came from a panel on a release that saves backups differently. [Update the panel](/using/updates/), then restore it.
 
