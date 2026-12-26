@@ -1846,6 +1846,8 @@ void GamedayComponent::fx_theme_tick_() {
 }
 
 void GamedayComponent::fx_between_end_(const char *why) {
+  if (this->rotating())
+    return;  // an effect up now is a turn in the owner's list, not After the game's
   // While a race, round or bout holds the effect off, a pick ends it too
   const bool waits = this->wake_.after == (uint8_t) ::espn::After::EFFECTS &&
                      ::espn::wake_page_waits(this->wake_, this->wake_state_, this->wake_inputs_());

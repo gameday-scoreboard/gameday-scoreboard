@@ -5756,7 +5756,7 @@ test("the board says the panel's screen is off in place of its last picture whil
   await expect(view).toHaveText("The panel's screen is off");
   // Another page while dark: still dark, no picture
   await request.post("/select/Select%20Page/set?option=Smart%20board");
-  await expect(page.getByRole("button", { name: "Smart board" })).toHaveAttribute("aria-pressed", "true");
+  await expectPage(page, "Smart board");
   await expect(view).toHaveText("The panel's screen is off");
   await expect(page.locator("#sbView")).toBeHidden();
   await expect(mirror).toBeHidden();
@@ -9455,7 +9455,7 @@ test("the list: what is up is all of it, then adding, the order, times, keeping 
   await expect.poll(async () => (await deviceState(request)).rot).toBe(true);
   await expect.poll(() => rotRows(page)).toBe("Scoreboard/60* Weather/60 Picture 1/20 Clock/60");
   await rotDeck(page, "Scoreboard", /hen Weather$/);
-  await expect(page.locator("#takeRow")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^When your team plays/ })).toBeVisible();
   // The one up stays the one up when another moves over it
   await page.getByRole("button", { name: "Move up Weather" }).click();
   await expect.poll(() => rotRows(page)).toBe("Weather/60 Scoreboard/60* Picture 1/20 Clock/60");
@@ -9493,17 +9493,18 @@ test("the list: what is up is all of it, then adding, the order, times, keeping 
 test("the list: a screen's own settings show while it stays up, and a page picked elsewhere stops it", async ({ page, request }) => {
   await reset(request, { rot: true, rots: "Mine=clock|60,effects|60", town: "Coppell" });
   await page.goto("/");
+  const more = (name) => page.locator("#showMore").getByRole("button", { name: new RegExp("^" + name + " settings") });
   await expect.poll(() => rotRows(page)).toBe("Clock/60* Effects/60");
-  await expect(page.locator("#fxCtls")).toBeHidden();
+  await expect(more("Effects")).toBeHidden();
   await page.getByRole("button", { name: "Keep Effects up" }).click();
-  await expect(page.locator("#fxCtls")).toBeVisible();
+  await expect(more("Effects")).toBeVisible();
   await page.getByRole("button", { name: "Play the list" }).click();
-  await expect(page.locator("#fxCtls")).toBeHidden();
+  await expect(more("Effects")).toBeHidden();
   // Home Assistant picked a page: the list is stopped, and kept
   await pickPage(page, "Weather");
   await rotDeck(page, "Weather", "Your list isn't playing. Press play to start it.");
   await expect.poll(() => rotRows(page)).toBe("Clock/60 Effects/60");
-  await expect(page.locator("#wxpCtls")).toBeVisible();
+  await expect(more("Weather")).toBeVisible();
   await page.getByRole("button", { name: "Play the list" }).click();
   await expectSet(request, { rot: "1" });
   await expect.poll(() => rotRows(page)).toBe("Clock/60* Effects/60");
@@ -9587,6 +9588,21 @@ test("the list: a game has the panel, a deleted picture, the library's, a dark s
   await expect(pageTiles(page).getByRole("button", { name: "Clock" })).toBeVisible();
   await expect(page.locator("#rotDeck")).toBeHidden();
   await expect(page.locator("#rotBox")).toBeHidden();
+});
+
+test("the list: it waits under a game you're keeping score of, and says what happens when your team plays", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=clock|60,weather|60", takeover: true });
+  await page.goto("/");
+  await rotDeck(page, "Clock", /hen Weather$/);
+  await request.post("/gameday/keep", { form: { do: "start", game: "hoops" } });
+  await push(request);
+  await rotDeck(page, "Clock", "Waits until the game you're keeping score of is over");
+  await request.post("/gameday/keep", { form: { do: "end" } });
+  await push(request);
+  await rotDeck(page, "Clock", /hen Weather$/);
+  await page.getByRole("button", { name: /^When your team plays/ }).click();
+  await expect(page.locator("#takeRow small")).toHaveText(
+    "When one of your teams plays, the game takes the panel near its start, and your list goes on after the final.");
 });
 
 // Keep score posts to its own route, which answers with the game.
