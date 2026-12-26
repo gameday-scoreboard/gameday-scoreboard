@@ -181,6 +181,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 📃 A **Message card** list address that opens a web page, like a share link or a Wi-Fi sign-in page, no longer puts the page's code on the panel. The list you had stays up, and the device page says to use the link to the file itself
 - 📱 Your phone stays on the panel's **Game Day** hotspot while you fix the Wi-Fi password. The panel's own tries to get back online could knock it off
 - 📝 On the device page, a Smart board row that's too long says so and keeps what you typed, where it used to close as if it had saved. The team chooser says when your phone or computer couldn't reach ESPN, where it used to say **No games today**
+- 🔁 A live game that ESPN calls final, suspended or postponed by mistake or for a while comes back to the panel within minutes of going on again, where the panel could stay off it for 3 to 6 hours
 
 ## v2026.12.1
 

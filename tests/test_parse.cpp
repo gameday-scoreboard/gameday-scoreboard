@@ -42,6 +42,7 @@
 #include "regulatory.h"
 #include "score_log.h"
 #include "set_request.h"
+#include "last_live.h"
 #include "poll_timing.h"
 #include "prefs_sync.h"
 #include "settings_change.h"
@@ -2583,6 +2584,57 @@ static FavGame fav(GameState st, int64_t kick, int64_t final_at = 0) {
   g.kickoff_epoch = kick;
   g.final_epoch = final_at;
   return g;
+}
+
+// The game last read live, once ESPN stops calling it live (last_live.h).
+// The reads are counted a second at a time, as the panel's loop asks.
+static void test_last_live() {
+  const uint32_t minute = 60000, start = 0xFFFFFFFFu - 20 * minute;  // millis() starts over 20 minutes in
+  Schedule s;
+  s.valid = true;
+  s.event_id = "401810001";
+  GameSnapshot g;
+  g.valid = true;
+  g.event_id = s.event_id;
+  g.state = GameState::POST;
+  // The minutes after the last live read at which the game is looked at.
+  auto looks = [&](bool completed, int hours) {
+    LastLive l;
+    l.live(s, 7, start);
+    g.completed = completed;
+    l.read(g);
+    std::vector<int> at;
+    for (uint32_t t = 0; t < (uint32_t) hours * 60 * minute; t += 1000)
+      if (l.due(start + t)) {
+        at.push_back(t / minute);
+        l.look_ms = start + t;
+      }
+    CHECK(l.game.event_id.empty());  // forgotten, not back in 49 days
+    return at;
+  };
+  CHECK(looks(true, 12) == (std::vector<int>{3, 6, 9, 12, 22, 32, 42, 52}));
+  std::vector<int> off = looks(false, 12);  // suspended: on into the evening
+  CHECK_EQ(off.size(), 50u);
+  CHECK_EQ(off.back(), 472);
+
+  LastLive l;
+  CHECK_EQ(l.due_in(5000), UINT32_MAX);  // no game was live
+  CHECK(!l.due(5000));
+  l.live(s, 7, 5000);
+  CHECK_EQ(l.due_in(5000), 3 * minute);
+  CHECK_EQ(l.due_in(5000 + 2 * minute), minute);
+  // Another game's answer says nothing about this one; its own next live
+  // read starts over.
+  g.event_id = "401810002";
+  g.completed = false;
+  l.read(g);
+  CHECK(l.completed);
+  g.event_id = s.event_id;
+  l.read(g);
+  CHECK(!l.completed);
+  l.live(s, 7, 5000 + 100 * minute);
+  CHECK(l.completed);
+  CHECK_EQ(l.due_in(5000 + 100 * minute), 3 * minute);
 }
 
 // A favorite's team read: when it's due, and what a read whose answer was
@@ -15497,6 +15549,7 @@ int main() {
   test_color();
   test_favorites();
   test_rival_favorites();
+  test_last_live();
   test_fav_read_due();
   test_fav_side_polled();
   test_fav_old_news();
