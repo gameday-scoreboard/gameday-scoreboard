@@ -64,6 +64,8 @@ After a win the panel plays its confetti, or whatever **Celebrations** is set to
 
 When the clock ends the game, **Add points at the buzzer** is there too, for a shot that beat it. Pick the side and the points, and the panel works out who won. A tie plays on, and the next point wins.
 
+Cornhole and horseshoes against a clock finish the round first. If the clock runs out with points in the round, the phone says **Finish this round, it counts.** Put in the last bags and tap **Round done**, and the panel works out who won. If that ties it, the next round decides it.
+
 ## From the WiZmote
 
 The remote's buttons already do other things, so Keep score gets one of the four numbered buttons, the one you pick: on the device page's Device tab, open **Remote** and set a button to **Keep score**. Press it to start a new game, of the kind you last played, with the same names.

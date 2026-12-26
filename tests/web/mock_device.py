@@ -1029,7 +1029,8 @@ def keep_check():
     k = KEEP
     lead = 0 if k["score"][0] > k["score"][1] else 1
     ahead = k["score"][lead] - k["score"][1 - lead]
-    if k["over"] or ahead == 0 or not (k["to"] and k["score"][lead] >= k["to"] and ahead >= k["by"] or keep_buzzer()):
+    if k["over"] or ahead == 0 or not (k["to"] and k["score"][lead] >= k["to"] and ahead >= k["by"]
+                                      or keep_buzzer() and not any(k["round"])):
         return
     keep_stop()
     k["over"], k["winner"] = True, lead

@@ -159,6 +159,30 @@
       ["do=add&side=1&n=1", {"refused": true, "points": [0, 0]}],
       ["do=undo", {"over": false, "score": [0, 0], "points": [3, 0]}]
     ]},
+    {"name": "cornhole against the clock: bags thrown before it ran out count", "steps": [
+      ["do=start&game=cornhole&mins=1", {"clock": 60}],
+      ["do=add&side=0&n=9", {}],
+      ["do=add&side=0&n=1", {"points": [10, 0]}],
+      ["do=round", {"score": [10, 0]}],
+      ["do=add&side=1&n=8", {}],
+      ["do=round", {"score": [10, 8], "over": false}],
+      ["do=add&side=1&n=6", {"points": [0, 6]}],
+      ["do=clock&on=1", {"running": true}],
+      ["wait=60", {"over": false, "running": false, "clock": 0, "points": [0, 6]}],
+      ["do=round", {"over": true, "winner": 1, "score": [10, 14]}],
+      ["do=undo", {"over": false, "score": [10, 8], "points": [0, 6]}]
+    ]},
+    {"name": "cornhole against the clock: a round that ties it plays another", "steps": [
+      ["do=start&game=cornhole&mins=1", {"clock": 60}],
+      ["do=add&side=0&n=3", {}],
+      ["do=round", {"score": [3, 0]}],
+      ["do=add&side=1&n=3", {}],
+      ["do=clock&on=1", {"running": true}],
+      ["wait=60", {"over": false, "points": [0, 3]}],
+      ["do=round", {"over": false, "score": [3, 3]}],
+      ["do=add&side=0&n=1", {"over": false, "points": [1, 0]}],
+      ["do=round", {"over": true, "winner": 0, "score": [4, 3]}]
+    ]},
     {"name": "refused, and nothing changes", "steps": [
       ["", {"refused": true}],
       ["do=round", {"refused": true}],

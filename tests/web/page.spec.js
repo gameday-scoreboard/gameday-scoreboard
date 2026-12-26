@@ -10082,6 +10082,20 @@ test("Keep score: points at the buzzer go on a game the clock ended", async ({ p
   await keepTap(page, "Add points at the buzzer");
   await keepTap(page, "2 points for Alex");
   await expect(page.locator(".kclock span")).toHaveText("Time's up. Next point wins.");
+  // Bags thrown before it ran out: the round is finished, and counts
+  const keep = (form) => request.post("/gameday/keep", { form });
+  await keep({ do: "start", game: "cornhole", mins: "1", left: "Sam", right: "Alex" });
+  await keep({ do: "add", side: "0", n: "3" });
+  await keep({ do: "round" });
+  await keep({ do: "add", side: "1", n: "3" });
+  await keep({ do: "clock", on: "1" });
+  await request.post("/_keep?wait=60");
+  await expect(page.locator(".kclock span")).toHaveText("Time's up. Finish this round, it counts.");
+  await keeper(page).getByRole("button", { name: /^Round done/ }).click();
+  await expect(page.locator(".kclock span")).toHaveText("Time's up. The next round decides it.");
+  await keep({ do: "add", side: "1", n: "1" });
+  await keep({ do: "round" });
+  await expect(page.locator(".kwin h2")).toHaveText("Alex wins");
   // Won by its points, clock or not: over
   await request.post("/gameday/keep", { form: { do: "start", game: "hoops", to: "2", mins: "1" } });
   await request.post("/gameday/keep", { form: { do: "add", side: "0", n: "2" } });

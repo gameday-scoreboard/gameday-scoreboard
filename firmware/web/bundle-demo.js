@@ -5090,7 +5090,7 @@ if (K.over) return KEEP_SCREENS.win();
 const g = keepGame(K.game), names = K.sides.map((x) => x.name), pts = g[7];
 const to = K.to ? ", first to " + K.to : "";
 const head = keepBar((K.bags ? "Round " + (keepFix ? keepFix.at : K.round) : keepCalled(K)) + to, `<button class="btn" data-a="sheet" data-to="options">Options</button>`)
-+ (K.clock >= 0 ? `<div class="kclock"><b id="kTime" role="timer">${keepClock()}</b>${K.mins && !K.running && K.clock === 0 ? `<span>Time's up.${K.sides[0].score === K.sides[1].score ? " Next point wins." : ""}</span>`
++ (K.clock >= 0 ? `<div class="kclock"><b id="kTime" role="timer">${keepClock()}</b>${K.mins && !K.running && K.clock === 0 ? `<span>Time's up.${K.bags && K.sides.some((x) => x.round) ? " Finish this round, it counts." : K.sides[0].score !== K.sides[1].score ? "" : K.bags ? " The next round decides it." : " Next point wins."}</span>`
 : `<button class="btn${K.running ? "" : " primary"}" data-a="clock">${K.running ? "Stop the clock" : "Start the clock"}</button>`}</div>` : "");
 const undo = `<button class="btn kundo" data-a="undo"${K.undo ? "" : " disabled"}>Undo</button>`;
 if (!K.bags) {
@@ -7181,7 +7181,7 @@ const checks = () => {
 const w = (S && S.wx) || {};
 const espnBad = !!S && ((S.misses || 0) >= 3 || (!!game && game.why === "Can't reach ESPN"));
 const wxBad = !!w.place && w.read !== undefined && w.read !== 200 && w.read !== -1 && !w.held;
-const wxGood = w.read === 200 && w.read_s < 1800;
+const wxGood = w.read === 200 && w.read_s < 1800 && w.read_s < (S.stale_s || 0);
 const heard = !!S && !!S.health && S.health.espn > 0;
 const wxSilent = wxBad && w.read === 0 && (S.wxon || S.wxpage);
 const link = !S ? "" : S.captive ? "wifi" : game && game.why === "No internet" ? "internet"

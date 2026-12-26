@@ -283,13 +283,15 @@ inline void keep_win(KeepGame &g, KeepRun &r, uint8_t side, uint32_t now) {
 }
 
 // The game is won by the score as it stands: at `to` or past it and ahead by
-// `by`, or ahead once the clock has run out.
+// `by`, or ahead once the clock has run out. A round with points in it when it
+// did is finished first: they were thrown in time.
 inline void keep_check(KeepGame &g, KeepRun &r, uint32_t now) {
   if (g.over || g.score[0] == g.score[1])
     return;
   const uint8_t lead = g.score[0] > g.score[1] ? 0 : 1;
   const int ahead = g.score[lead] - g.score[1 - lead];
-  if ((g.to > 0 && g.score[lead] >= g.to && ahead >= g.by) || keep_buzzer(g, r))
+  if ((g.to > 0 && g.score[lead] >= g.to && ahead >= g.by) ||
+      (g.round[0] == 0 && g.round[1] == 0 && keep_buzzer(g, r)))
     keep_win(g, r, lead, now);
 }
 
@@ -590,7 +592,7 @@ inline bool keep_tick(KeepGame &g, KeepRun &r, uint32_t now) {
   if (r.running && g.clock == (uint8_t) KeepClock::DOWN && keep_clock_s(g, r, now) == 0) {
     keep_clock_stop(g, r, now);
     r.touched_ms = now;
-    keep_check(g, r, now);  // a tie plays on: the next point wins
+    keep_check(g, r, now);  // a tie plays on: the next point, or round, wins
     changed = true;
   }
   if (r.ask_ms != 0 && now - r.ask_ms >= kKeepAskMs) {

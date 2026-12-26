@@ -5605,7 +5605,7 @@ const homeColleges = (state) => {
       const g = keepGame(K.game), names = K.sides.map((x) => x.name), pts = g[7];
       const to = K.to ? ", first to " + K.to : "";
       const head = keepBar((K.bags ? "Round " + (keepFix ? keepFix.at : K.round) : keepCalled(K)) + to, `<button class="btn" data-a="sheet" data-to="options">Options</button>`)
-        + (K.clock >= 0 ? `<div class="kclock"><b id="kTime" role="timer">${keepClock()}</b>${K.mins && !K.running && K.clock === 0 ? `<span>Time's up.${K.sides[0].score === K.sides[1].score ? " Next point wins." : ""}</span>`
+        + (K.clock >= 0 ? `<div class="kclock"><b id="kTime" role="timer">${keepClock()}</b>${K.mins && !K.running && K.clock === 0 ? `<span>Time's up.${K.bags && K.sides.some((x) => x.round) ? " Finish this round, it counts." : K.sides[0].score !== K.sides[1].score ? "" : K.bags ? " The next round decides it." : " Next point wins."}</span>`
           : `<button class="btn${K.running ? "" : " primary"}" data-a="clock">${K.running ? "Stop the clock" : "Start the clock"}</button>`}</div>` : "");
       const undo = `<button class="btn kundo" data-a="undo"${K.undo ? "" : " disabled"}>Undo</button>`;
       if (!K.bags) {
@@ -7973,8 +7973,9 @@ const homeColleges = (state) => {
     const w = (S && S.wx) || {};
     const espnBad = !!S && ((S.misses || 0) >= 3 || (!!game && game.why === "Can't reach ESPN"));
     const wxBad = !!w.place && w.read !== undefined && w.read !== 200 && w.read !== -1 && !w.held;
-    // A forecast read lately is proof that the internet works.
-    const wxGood = w.read === 200 && w.read_s < 1800;
+    // A forecast read since ESPN last answered is proof that the internet
+    // works. An older one may be from before the internet went out.
+    const wxGood = w.read === 200 && w.read_s < 1800 && w.read_s < (S.stale_s || 0);
     // Any answer from ESPN, a refusal too, came over the internet. With none,
     // the weather service tells the internet from ESPN: it's somebody else's,
     // so both silent is the internet. No forecast to go by, and it can't say.
