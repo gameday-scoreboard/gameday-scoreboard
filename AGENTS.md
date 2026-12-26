@@ -37,7 +37,8 @@ people; this file is the short version.
   keep it in step with `firmware/controllers/` and the README's Hardware
   section.
 - `docs/wiki`: the documentation site (Astro + Starlight). The
-  gameday-scoreboard/docs repo publishes this repo's `main` to
+  gameday-scoreboard/docs repo publishes this repo's `main`, or
+  `docs-current` (`main` plus early docs fixes), to
   docs.gameday-scoreboard.com on GitHub Pages. Pages are markdown under
   `docs/wiki/src/content/docs/`; `docs/wiki/README.md` has the
   conventions.
@@ -60,6 +61,9 @@ people; this file is the short version.
   `tests/web/mock_device.py`, which checks the device page's mock against
   `tests/fixtures/set_cases.json`, the same table the host tests run
   through `components/gameday/set_request.h`.
+- `make -C tests sanitize` builds and runs every host test under the address,
+  undefined behavior and leak sanitizers, as CI's "Parser tests, memory
+  checked" job does. It empties `tests/build` first.
 - The companion apps keep copies of `tests/fixtures/api/`. `make -C tests`
   fails when the firmware's `/gameday/*` API differs from it (`test_api`),
   and when `firmware/web/app.js` uses an ESPHome entity or select option
@@ -76,9 +80,9 @@ people; this file is the short version.
   report in flash (`components/crash_report`, `GET /gameday/crash`).
   `python3 scripts/crash_report.py <panel>` prints it and decodes the
   backtrace with the release's ELF.
-- Fuzzing: `make -C tests fuzz` runs mutated ESPN documents and set
+- Fuzzing: `make -j3 -C tests fuzz` runs mutated ESPN documents and set
   requests through the parsers under the address and undefined behavior
-  sanitizers for 30 seconds a target, about four minutes in all, as CI
+  sanitizers for 60 seconds a target, three targets at a time, as CI
   does on every PR;
   `make -C tests fuzz-long` runs 30 minutes a target. clang with libFuzzer
   makes it coverage guided; other compilers get a random mutator. A crash
@@ -140,11 +144,11 @@ people; this file is the short version.
 - `components/gameday/league_switches.h` says which leagues a build has. A
   new league merges switched off: its row in `leagues.h`, its teams, its
   metros and its row in `app.js` are all in the source, and an owner build
-  has none of it. If it has games, add its key to `every` in
-  `tests/fixtures/set_cases.json` too. Its own code goes inside `#if LEAGUE_X()` in C++ and
-  `// #if X` to `// #endif` in `app.js`, its own tests inside
-  `#if LEAGUE_X()`. CI builds and tests with every league on as well, on
-  each pull request. To do the same here, run
+  has none of it. Leave it out of `kNoTeamLeagues` (`set_request.h`), the
+  leagues a panel with nothing picked scans. Its own code goes inside
+  `#if LEAGUE_X()` in C++ and `// #if X` to `// #endif` in `app.js`, its own
+  tests inside `#if LEAGUE_X()`. CI builds and tests with every league on as
+  well, on each pull request. To do the same here, run
   `python scripts/switch_leagues.py all` and put the files it changed back
   before you commit. `python scripts/switch_leagues.py on laliga` turns one
   on for owners: commit what it changes, and add the league's teams to
@@ -215,6 +219,15 @@ over is its own PR, never a side effect of another change.
   files use `std::array` and `psram.h`, which is the plain heap on the
   host. `StaticVector`, `FixedVector`, `StringRef` and `RAMAllocator` are
   for files only the firmware build compiles, such as `gameday.cpp`.
+- **CI refuses the ones a script can see** (`scripts/memory_lint.py`, the
+  `memory` rule of `scripts/pr_check.py`): `new (std::nothrow)`, a
+  `std::map`, set, deque or list, `sprintf`, a string stream or regex, a
+  `delay()` of 50 ms or more, and more `sscanf` calls than `dev` has, in
+  `components/` and `firmware/`. There and in `tests/` it also refuses a
+  raw NUL byte, which makes search tools skip the file as binary. A line
+  that needs one says why at its end or in a comment above it:
+  `// memory-ok: <why>`. Everything else here is for the author and the
+  reviewer.
 - **To check a PR,** read "Where the bytes went" in its Size budget
   summary: a new `_M_realloc_insert`, `_M_default_append`, `_Rb_tree`,
   `_Hashtable` or `deque` symbol there points at one of the patterns
@@ -248,6 +261,13 @@ over is its own PR, never a side effect of another change.
   description: a board, a layout, a league, hardware. CI's "Says what
   wasn't tested" job fails a PR into `dev` opened from Dec 5, 2026 that
   changes `firmware/`, `components/` or `tests/` without one.
+- A PR that changes `firmware/` or `components/` also says what to test on
+  the beta, in a new file `beta-tests/<branch>.md`: `- try: ...` for what
+  anyone on the beta can do, in an owner's words, and `- bench: ...` for
+  what only the maintainers' test panels can (`beta-tests/README.md`). Start
+  from the `Not tested:` line. If the beta can't show the change, the
+  description has a line `No beta test: <why>`. CI's "Says what to test on
+  beta" job checks it on PRs opened from Dec 28, 2026.
 
 ## Shared data and workarounds
 
@@ -270,9 +290,9 @@ over is its own PR, never a side effect of another change.
   `python3 scripts/pr_check.py --body-file <file>`. It checks the merge with
   your copy of `origin/dev`, so an old copy can pass here and fail in CI;
   from a fork, run `git fetch --tags upstream dev` and add `--base upstream/dev`. CI's
-  branch, docs, changelog and Not tested jobs run the same rules, so a pass
-  there is a pass in CI. A new rule about a PR goes in that script, not in
-  a workflow.
+  branch, memory, docs, changelog, Not tested and beta test jobs run the
+  same rules, so a pass there is a pass in CI. A new rule about a PR goes
+  in that script, not in a workflow.
 - One PR, one change, small enough to read in a sitting: aim for under
   400 changed lines, not counting generated files and recorded fixtures.
   A bigger feature goes in as a series of PRs that each build and pass

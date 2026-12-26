@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // What a game is played on, seen from the stands, for two or four games on
 // one screen: the football field with the ball on it, the diamond with its
-// runners, a court, a rink or a pitch.
+// runners, a court, a rink, a pitch or a lacrosse field.
 //
 // Pure, as games_canvas.h is (tests/test_games_board.cpp).
 #pragma once
@@ -205,6 +205,30 @@ inline void games_volleyball(const GamesGround &f, const GamesColors &col) {
   }
 }
 
+#if SPORT_LACROSSE()
+// Turf with a goal standing in its crease well in from each end, as only
+// lacrosse has it
+inline void games_lacrosse(const GamesGround &f, const GamesColors &col) {
+  f.paint([&](int along, int, int, int) -> uint32_t {
+    if (along < 70 || along > 930)
+      return games_dim(col.side[along < 500 ? 0 : 1], 170);
+    return along / 125 % 2 != 0 ? 0x148A34 : 0x0E6A26;
+  });
+  f.across(500, 0xE0E0E0);
+  const int mid = f.y(500), r = f.n() / 4 > 2 ? f.n() / 4 : 2;
+  for (int side = 0; side < 2; side++) {
+    const int x = f.x(side == 0 ? 190 : 810, mid);
+    for (int dy = -r; dy <= r; dy++)
+      for (int dx = -2 * r; dx <= 2 * r; dx++) {
+        const int d = dx * dx + 4 * dy * dy;
+        if (d <= 4 * r * r)
+          f.dot(x + dx, mid + dy, d > 4 * (r - 1) * (r - 1) ? 0xE0E0E0 : col.side[side]);
+      }
+    f.c.fill(x - 1, mid - 1, 3, 3, f.on ? 0xFF6A00 : 0x7A3200);
+  }
+}
+#endif
+
 // The diamond from behind home plate: the wall in the two colors, the dirt,
 // and the bases, gold with a runner on
 inline void games_diamond(const GamesGround &f, const Spot &g, const GamesColors &col) {
@@ -251,6 +275,11 @@ inline void games_ground(GamesCanvas &c, int y0, int y1, const Spot &g, const Ga
     case Sport::VOLLEYBALL:
       games_volleyball(f, col);
       break;
+#if SPORT_LACROSSE()
+    case Sport::LACROSSE:
+      games_lacrosse(f, col);
+      break;
+#endif
     default:
       games_basketball(f, col);
       break;

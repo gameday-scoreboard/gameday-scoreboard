@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "champ_card.h"
 #include "espn_parse.h"
 #include "game_leaders.h"
 #include "golf_course.h"
@@ -48,8 +49,7 @@ class ChunkReader {
 struct ChunkSource : ByteSource {
   ChunkReader r;
   ChunkSource(const uint8_t *data, size_t size, size_t chunk) : r(data, size, chunk) {}
-  int read() override { return this->r.read(); }
-  size_t readBytes(char *dst, size_t n) override { return this->r.readBytes(dst, n); }
+  size_t next_block(char *dst, size_t n) override { return this->r.readBytes(dst, n); }
 };
 
 // Which teams and events the input names, so the parsers that look for "our"
@@ -161,8 +161,29 @@ size_t render(const GameSnapshot &prev, const GameSnapshot &g, int64_t now) {
   }
   if (g.sport == Sport::BASKETBALL)
     n += basketball_series(g).size();
+#if LEAGUE_PWHL()
+  if (g.sport == Sport::HOCKEY) {
+    n += pwhl_board_record(g.team_record).size() + pwhl_board_record(g.opp_record).size();
+    GameSnapshot held = g;  // as the panel reads a game that just ended
+    pwhl_hold_level(held, now);
+    n += hockey_clock_text(held).size() + hockey_situation(held, nullptr).size();
+  }
+#endif
   n += volleyball_sets(g).size() + (size_t) board_team_score(g) + (size_t) board_opp_score(g);
   n += volleyball_match_point(g) ? 1 : 0;
+#if SPORT_LACROSSE()
+  {
+    char forms[3][kLacrosseRowMax];
+    lacrosse_row_forms(g, forms);
+    n += strlen(forms[0]) + strlen(forms[1]) + strlen(forms[2]);
+    const LacrosseQuarters q = lacrosse_quarters(g);
+    uint16_t px[kLacrosseGridW * kLacrosseGridH];
+    if (lacrosse_grid_fits(q)) {
+      lacrosse_grid_draw(px, q, 0xF800, 0x001F);
+      n += px[0];
+    }
+  }
+#endif
   // The halftime and final boards: the line score at both widths, and the
   // scoring log from the two reads.
   for (int width : {64, 128, 256}) {
@@ -190,22 +211,22 @@ size_t recap(FinalList finals, PendingList pending, int64_t next_kickoff, int64_
   recap_absorb(days, finals, pending, now + 86400);
   size_t n = recap_count(days, league);
   int64_t next = recap_scan_next(next_kickoff, pending, now);
-  RecapCards cards = recap_cards(days, 0xFFFF, next != 0, now);
+  RecapCards cards = recap_cards(days, ~0ull, next != 0, now, panel_tm);
   for (const RecapCard &c : cards) {
     n += recap_card_ms(c.kind);
     switch (c.kind) {
       case RecapKind::HEADER:
-        n += recap_header(days.at(c.day), now).size();
+        n += recap_header(days.at(c.day), now, panel_tm).size();
         break;
       case RecapKind::FINAL:
         n += render(GameSnapshot{}, final_snapshot(days.at(c.day).finals.at(c.final)), now);
-        n += recap_header(days.at(c.day), now).size();
+        n += recap_final_text(days.at(c.day).finals.at(c.final), now, panel_tm).size();
         break;
       case RecapKind::LATER: {
         const Pending &p = days.at(c.day).later.at(c.final);
         n += render(GameSnapshot{}, pending_snapshot(p), now);
         std::string when = kickoff_label(panel_tm(p.kickoff_epoch), panel_tm(now));
-        n += recap_later_ticker(p, when).size() + recap_matchup(p).size();
+        n += recap_later_ticker(p, recap_later_header(p, now, panel_tm), when).size() + recap_matchup(p).size();
         break;
       }
       default:
@@ -217,7 +238,11 @@ size_t recap(FinalList finals, PendingList pending, int64_t next_kickoff, int64_
 }
 
 const Sport kSports[] = {Sport::FOOTBALL, Sport::BASEBALL,   Sport::BASKETBALL,
-                         Sport::HOCKEY,   Sport::SOCCER,     Sport::VOLLEYBALL};
+                         Sport::HOCKEY,   Sport::SOCCER,     Sport::VOLLEYBALL,
+#if SPORT_LACROSSE()
+                         Sport::LACROSSE,
+#endif
+};
 
 // parse_golf as it read the whole document through one filter before it
 // streamed, kept here to check the streaming read against. It has the
@@ -437,6 +462,25 @@ const char *golf_differs(const GolfBoard &a, const GolfBoard &b) {
   return nullptr;
 }
 
+// Every size of the Champions card, a moment into its turn that the input
+// picks. The canvas is exactly the card's size, so a pixel outside it is
+// caught.
+size_t champ(const Champ &c, uint32_t at) {
+  size_t n = 0;
+  for (const auto &s : {std::pair<int, int>{64, 64}, {128, 64}, {128, 128}}) {
+    std::vector<uint16_t> px((size_t) s.first * s.second);
+    GamesCanvas cv;
+    cv.px = px.data();
+    cv.w = cv.stride = s.first;
+    cv.h = s.second;
+    const SpotPic none[1 + kChampGames];
+    const uint32_t up = champ_up_ms(c, s.first >= kChampWide);
+    champ_draw(cv, c, at * 97 % up, none, at % 2 == 0);
+    n += px[0] + up;
+  }
+  return n;
+}
+
 // The schedule and season recap cards from one season read (season.h).
 size_t season(const SeasonRead &r, int64_t now) {
   size_t n = season_post_line(r).size() + recap_header("DAL", r.year).size();
@@ -445,6 +489,11 @@ size_t season(const SeasonRead &r, int64_t now) {
       n += season_record(r, sport, record).size() + recap_body(r, sport, record).size();
       n += season_recap_ready(r, record) ? 1 : 0;
     }
+#if LEAGUE_PWHL()
+  SeasonRead pwhl = r;
+  pwhl.pwhl = true;
+  n += recap_body(pwhl, Sport::HOCKEY, "").size();
+#endif
   for (const SeasonGame &g : season_upcoming(r, now))
     for (bool wide : {false, true})
       n += schedule_line(panel_tm(g.kickoff_epoch), g, wide).size();
@@ -479,6 +528,29 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     for (const auto &g : live)
       sink = sink + g.away_abbr.size() + g.home_abbr.size();
   }
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  {
+    // Every game's note as its card's name (diamond_round).
+    LiveList live;
+    FinalList finals;
+    PendingList pending;
+    int64_t next = 0;
+    ChunkReader r(data, size, chunk);
+    if (parse_live_games(r, live, &next, &finals, &pending, nullptr, nullptr, kDiamondNames))
+      sink = sink + recap(finals, pending, next, now, (uint8_t) (LEAGUE_CSOFT() ? League::CSOFT : League::CBASE));
+  }
+#endif
+
+#if LEAGUE_PWHL() || LEAGUE_WCHK()
+  // The ticker's day of the leagues whose colors are the firmware's own.
+  for (League league : {League::PWHL, League::WCHK}) {
+    StripList strip;
+    ChunkReader r(data, size, chunk);
+    parse_strip_day(r, (uint8_t) league, strip);
+    for (const StripGame &g : strip)
+      sink = sink + g.away_rgb + g.home_rgb;
+  }
+#endif
 
   Schedule team;
   {
@@ -569,6 +641,21 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
       abort();
     }
     sink = sink + id + courses + (uint32_t) cut.score;
+  }
+
+  // The Champions card (champ_card.h): the document as the road of each of the
+  // 2025 season's champions, whose schedules are seeds, and the card drawn from
+  // it at each size.
+  for (uint8_t t = 1; t <= 2; t++) {
+    Champ c;
+    c.tourney = t;
+    c.kickoff = t == 1 ? 1768869000 : 1770593400;  // Jan 19 and Feb 8, 2026
+    c.id = t == 1 ? 84 : 26;                       // Indiana, Seattle
+    c.n = 1;                                       // the title game, which the read keeps
+    c.game[0].at = c.kickoff;
+    ChunkSource src(data, size, chunk);
+    if (parse_champ_road(src, c))
+      sink = sink + champ(c, (uint32_t) size);
   }
 
   GameSnapshot prev;

@@ -43,6 +43,7 @@ The back of the setup sheet is a paper template the true size of the scoreboard.
 
 **Print the wall template.** If you don't have the setup sheet, download the template and print it at home:
 
+- [Setup guide with the wall template, Letter paper (PDF)](/setup-guide.pdf): the whole setup sheet on two 8.5 x 11 in pages. Page 2 is the template, with both pin marks.
 - [Wall template, Letter paper (PDF)](/wall-template/game-day-wall-template-letter.pdf): one 8.5 x 11 in page with both pin marks. The scoreboard is wider than the paper, so it reaches about an inch past each side. It also prints on A4.
 - [Wall template, legal paper (PDF)](/wall-template/game-day-wall-template-legal.pdf): one 8.5 x 14 in page with the scoreboard's whole outline.
 
@@ -90,6 +91,6 @@ It checks for new versions by itself. When one is ready, the app and the setting
 
 - **From the scoreboard:** on the settings page, open the Device tab and tap **Report a problem**. It sends us the details we'd ask for, and you see everything before it goes.
 - **By email:** [support@gameday-scoreboard.com](mailto:support@gameday-scoreboard.com). We reply within one business day. A photo of the screen helps.
-- **Returns and warranty:** 30 days to return it (the return label's cost comes out of the refund) and a 1-year warranty with a free label. Start either one with the [return and warranty form](https://support.gameday-scoreboard.com/claim), which also takes an order that didn't arrive.
+- **Returns and warranty:** 30 days to return it, or until January 31 for an order from November or December if that's later (the return label's cost comes out of the refund), and a 1-year warranty with a free label. Start either one with the [return and warranty form](https://support.gameday-scoreboard.com/claim), which also takes an order that didn't arrive.
 
 There's no subscription and no account. Scores come from ESPN for free, as long as it's on Wi-Fi.

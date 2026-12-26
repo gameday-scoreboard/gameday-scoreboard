@@ -1,0 +1,2 @@
+- try: On a panel that has never followed a driver, with F1 off in Live games, open the F1 card. Follow lists 22 drivers.
+- try: Pick one of them, then reload the page. Follow still shows that driver.

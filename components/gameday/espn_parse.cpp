@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 #include "espn_parse.h"
+#include "champ_card.h"
 #include "flights.h"
 #include "flights_iss.h"
 #include "game_leaders.h"
 #include "golf_course.h"
 #include "racing.h"
+#include "racing_board.h"
 #include "ufc.h"
 #include "ufc_result.h"
 #include "ufc_week.h"
@@ -219,6 +221,15 @@ std::string scan_url(League league, int64_t now_epoch, bool top25, uint32_t grou
 std::string dark_logo(const char *url) {
   if (url == nullptr)
     return "";
+#if LEAGUE_GLEAGUE() || LEAGUE_MCVB()
+  // ".../guid/<id>/logos/default.png", where ESPN keeps a few teams' logos.
+  const char *guid = strstr(url, "/guid/");
+  const char *file = guid != nullptr ? strstr(guid, "/default.png") : nullptr;
+  if (file != nullptr)
+    return std::string("https://a.espncdn.com/combiner/i?img=")
+        .append(guid, file - guid)
+        .append("/default-dark.png&w=64&h=64");
+#endif
   // "/500/" becomes "/500-dark/", and a team logo goes through the resizer.
   const char *dark = strstr(url, "/500/");
   const char *path = strstr(url, "/i/teamlogos/");
@@ -238,8 +249,8 @@ std::string dark_logo(const char *url) {
 }
 
 // The same URL the scoreboard gives this team, so the logo cache downloads it
-// once. The scoreboard's NFL, MLB, NBA and NHL logos sit under /scoreboard/,
-// and that variant is not always the same picture (the Jets').
+// once. The scoreboard's NFL, MLB, NBA, NHL and PWHL logos sit under
+// /scoreboard/, and that variant is not always the same picture (the Jets').
 std::string team_logo_url(League league, uint32_t espn_id, const char *abbr) {
   std::string a = abbr ? abbr : "";
   for (auto &c : a)
@@ -247,10 +258,56 @@ std::string team_logo_url(League league, uint32_t espn_id, const char *abbr) {
   const LeagueInfo *l = league_info(league);
   if (l == nullptr)
     return "";
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  // ESPN gives a school a team id of its own in these two, but its logo
+  // files go by the number every other college league has it under.
+  if (league == League::CBASE || league == League::CSOFT) {
+    const Team *t = std::find_if(std::begin(kTeams), std::end(kTeams),
+                                 [&](const Team &x) { return x.league == league && x.espn_id == espn_id; });
+    if (t == std::end(kTeams))
+      return "";
+    char png[64];
+    snprintf(png, sizeof(png), "https://a.espncdn.com/i/teamlogos/%s/500/%u.png", l->logo_dir, (unsigned) t->group);
+    return dark_logo(png);
+  }
+#endif
   std::string file = l->logo_by_id ? std::to_string(espn_id) : a;
-  bool scoreboard = league == League::NFL || league == League::MLB || league == League::NBA || league == League::NHL;
+  bool scoreboard = league == League::NFL || league == League::MLB || league == League::NBA || league == League::NHL ||
+                    (LEAGUE_PWHL() != 0 && league == League::PWHL);
+#if LEAGUE_UFL()
+  scoreboard = scoreboard || league == League::UFL;
+#endif
+#if LEAGUE_GLEAGUE()
+  if (league == League::GLEAGUE) {
+    const char *guid = espn_id == 22  ? "ed81f2d5-eaa5-343d-5b76-c685a731f733"   // Coachella Valley
+                       : espn_id == 7 ? "373d77e0-4edd-aaeb-ec83-eefc2ca511cb"  // Noblesville
+                                      : nullptr;
+    if (guid != nullptr)
+      return dark_logo((std::string("https://a.espncdn.com/guid/") + guid + "/logos/default.png").c_str());
+    // Two go by ESPN's longer names, and Rip City's is with the plain ones.
+    scoreboard = espn_id != 128019;
+    file = espn_id == 128019 ? "rcity" : espn_id == 129713 ? "valley" : file;
+  }
+#endif
   return dark_logo((std::string("https://a.espncdn.com/i/teamlogos/") + l->logo_dir +
                     (scoreboard ? "/500/scoreboard/" : "/500/") + file + ".png").c_str());
+}
+
+// What a hockey league's own rules and colors add to a game built from the
+// day's list, which has no event to read them from (hockey_from_event).
+static void hockey_snapshot([[maybe_unused]] League league, [[maybe_unused]] GameSnapshot &g) {
+#if LEAGUE_PWHL() || LEAGUE_WCHK()
+  if (g.sport != Sport::HOCKEY)
+    return;
+  fill_hockey_color(league, g.team_id, g.team_color);
+  fill_hockey_color(league, g.opp_id, g.opp_color);
+#endif
+#if LEAGUE_PWHL()
+  g.nhl.pwhl = league == League::PWHL;
+#endif
+#if LEAGUE_WCHK()
+  g.nhl.college = league == League::WCHK;
+#endif
 }
 
 GameSnapshot final_snapshot(const Final &f) {
@@ -275,6 +332,7 @@ GameSnapshot final_snapshot(const Final &f) {
   g.team_logo = team_logo_url((League) f.league, f.away_id, f.away_abbr.c_str());
   g.opp_logo = team_logo_url((League) f.league, f.home_id, f.home_abbr.c_str());
   g.sport = league_sport((League) f.league);
+  hockey_snapshot((League) f.league, g);
   g.game_name = f.round;  // "" off a tournament row; a card's snapshot, built once per card like the logos above
   return g;
 }
@@ -300,6 +358,7 @@ GameSnapshot pending_snapshot(const Pending &p) {
   g.team_logo = team_logo_url((League) p.league, p.away_id, p.away_abbr.c_str());
   g.opp_logo = team_logo_url((League) p.league, p.home_id, p.home_abbr.c_str());
   g.sport = league_sport((League) p.league);
+  hockey_snapshot((League) p.league, g);
   g.game_name = p.round;  // as final_snapshot's
   return g;
 }
@@ -349,15 +408,63 @@ bool parse_golf_courses_from(ByteSource &in, uint32_t &host_id, uint8_t &courses
   cut.score = cut.made ? t.cut.score : 0;
   return true;
 }
+bool parse_champ_road(ByteSource &in, Champ &c) {
+  JsonDocument filter(detail::json_allocator());
+  JsonObject ev = filter["events"].add<JsonObject>();
+  ev["date"] = true;
+  JsonObject comp = ev["competitions"].add<JsonObject>();
+  comp["status"]["type"]["completed"] = true;
+  comp["notes"].add<JsonObject>()["headline"] = true;
+  JsonObject side = comp["competitors"].add<JsonObject>();
+  side["winner"] = true;
+  side["score"]["value"] = true;
+  side["team"]["id"] = true;
+  side["team"]["abbreviation"] = true;
+  JsonDocument doc(detail::json_allocator());
+  if (deserializeJson(doc, in, DeserializationOption::Filter(filter), DeserializationOption::NestingLimit(40)) ||
+      !doc["events"].is<JsonArrayConst>())
+    return false;
+  if (c.n == 0)
+    return false;
+  c.game[0] = c.title();  // a second read starts over from the title game
+  c.n = 1;
+  c.road = false;
+  uint8_t number = 0;
+  for (JsonObjectConst e : doc["events"].as<JsonArrayConst>()) {
+    JsonObjectConst game = e["competitions"][0];
+    ChampGame g;
+    g.at = parse_iso8601_z(e["date"].as<const char *>());
+    // Under two months from the first round to the title in both leagues
+    if (!(game["status"]["type"]["completed"] | false) || g.at >= c.kickoff || g.at < c.kickoff - 60 * 86400)
+      continue;
+    bool won = false;
+    for (JsonObjectConst s : game["competitors"].as<JsonArrayConst>()) {
+      const uint32_t id = (uint32_t) atol(s["team"]["id"] | "0");
+      const int16_t score = (int16_t) (s["score"]["value"] | 0.0f);
+      if (id == c.id) {
+        won = s["winner"] | false;
+        g.us = score;
+      } else {
+        g.opp_id = id;
+        g.them = score;
+        champ_copy(g.opp, sizeof(g.opp), s["team"]["abbreviation"] | "");
+      }
+    }
+    if (!won || g.opp_id == 0)
+      continue;
+    champ_round(detail::str_or_empty(game["notes"][0]["headline"]), ++number, g.round);
+    champ_add(c, g);
+  }
+  c.road = c.n > 1;
+  return true;
+}
 bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out) {
   struct StringSource : ByteSource {
     const std::string &s;
     size_t at{0};
     explicit StringSource(const std::string &str) : s(str) {}
-    int read() override { return at < s.size() ? (unsigned char) s[at++] : -1; }
-    size_t readBytes(char *dst, size_t n) override {
-      size_t k = std::min(n, s.size() - at);
-      memcpy(dst, s.data() + at, k);
+    size_t next_block(char *buf, size_t n) override {
+      const size_t k = s.copy(buf, n, at);
       at += k;
       return k;
     }
@@ -365,33 +472,41 @@ bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead 
   return parse_season_from(src, our_team_id, out);
 }
 
-bool parse_geocode_from(WxSource &input, WxPlace &out) { return parse_geocode(input, out); }
-bool parse_where_from(WxSource &input, WxPlace &out) { return parse_where(input, out); }
-bool parse_forecast_from(WxSource &input, WxForecast &out, WxUtcOffset offset) {
+bool parse_geocode_from(ByteSource &input, WxPlace &out) { return parse_geocode(input, out); }
+bool parse_where_from(ByteSource &input, WxPlace &out) { return parse_where(input, out); }
+bool parse_forecast_from(ByteSource &input, WxForecast &out, WxUtcOffset offset) {
   return parse_forecast(input, out, offset);
 }
-bool parse_hour_from(WxSource &input, WxHour &out) { return parse_hour(input, out); }
-bool parse_stations_from(WxSource &input, float lat, float lon, int64_t now, WxStation &out) {
+bool parse_hour_from(ByteSource &input, WxHour &out) { return parse_hour(input, out); }
+bool parse_stations_from(ByteSource &input, float lat, float lon, int64_t now, WxStation &out) {
   return parse_stations(input, lat, lon, now, out);
 }
-bool parse_nws_grid_from(WxSource &input, NwsGrid &out) { return parse_nws_grid(input, out); }
-bool parse_nws_days_from(WxSource &input, NwsDays &out) { return parse_nws_days(input, out); }
-bool parse_nws_hour_from(WxSource &input, int64_t kickoff, WxHour &out) { return parse_nws_hour(input, kickoff, out); }
-bool parse_sky_from(WxSource &input, float home_lat, float home_lon, float radius_km, Sky &out) {
+bool parse_nws_grid_from(ByteSource &input, NwsGrid &out) { return parse_nws_grid(input, out); }
+bool parse_nws_days_from(ByteSource &input, NwsDays &out) { return parse_nws_days(input, out); }
+bool parse_nws_hour_from(ByteSource &input, int64_t kickoff, WxHour &out) { return parse_nws_hour(input, kickoff, out); }
+bool parse_sky_from(ByteSource &input, float home_lat, float home_lon, float radius_km, Sky &out) {
   return parse_sky(input, home_lat, home_lon, radius_km, out);
 }
-bool parse_route_from(WxSource &input, Route &out) { return parse_route(input, out); }
-bool parse_iss_from(WxSource &input, Iss &out) { return parse_iss(input, out); }
-bool parse_f1_weekend_from(WxSource &input, int64_t now, F1Weekend &out, const RacingSeries &series) {
+bool parse_route_from(ByteSource &input, Route &out) { return parse_route(input, out); }
+bool parse_iss_from(ByteSource &input, Iss &out) { return parse_iss(input, out); }
+bool parse_f1_weekend_from(ByteSource &input, int64_t now, F1Weekend &out, const RacingSeries &series) {
   return parse_f1_weekend(input, now, out, series);
 }
-bool parse_f1_order_from(WxSource &input, F1Order &out) { return parse_f1_order(input, out); }
-bool parse_f1_status_from(WxSource &input, F1Status &out) { return parse_f1_status(input, out); }
-bool parse_f1_stat_from(WxSource &input, F1Stat &out) { return parse_f1_stat(input, out); }
-bool parse_ufc_card_from(WxSource &input, UfcCard &out) { return parse_ufc_card(input, out); }
-bool parse_ufc_bout_from(WxSource &input, uint32_t bout, UfcBoutInfo &out) { return parse_ufc_bout(input, bout, out); }
-bool parse_ufc_result_from(WxSource &input, uint32_t bout, UfcResult &out) { return parse_ufc_result(input, bout, out); }
-bool parse_ufc_tape_from(WxSource &input, uint32_t fighter, UfcTape &out) {
+bool parse_f1_order_from(ByteSource &input, F1Order &out) { return parse_f1_order(input, out); }
+bool parse_f1_status_from(ByteSource &input, F1Status &out) { return parse_f1_status(input, out); }
+bool parse_f1_stat_from(ByteSource &input, F1Stat &out) { return parse_f1_stat(input, out); }
+#if RACING_BOARDS()
+bool parse_board_races_from(ByteSource &input, int64_t now, F1Weekend &out, const BoardSeries &series) {
+  return parse_board_races(input, now, out, series);
+}
+bool parse_board_points_from(ByteSource &input, uint32_t follow, BoardPoints &out) {
+  return parse_board_points(input, follow, out);
+}
+#endif
+bool parse_ufc_card_from(ByteSource &input, UfcCard &out) { return parse_ufc_card(input, out); }
+bool parse_ufc_bout_from(ByteSource &input, uint32_t bout, UfcBoutInfo &out) { return parse_ufc_bout(input, bout, out); }
+bool parse_ufc_result_from(ByteSource &input, uint32_t bout, UfcResult &out) { return parse_ufc_result(input, bout, out); }
+bool parse_ufc_tape_from(ByteSource &input, uint32_t fighter, UfcTape &out) {
   return parse_ufc_tape(input, fighter, out);
 }
 
@@ -433,6 +548,10 @@ Splash decide_splash(const GameSnapshot &prev, const GameSnapshot &cur, bool opp
     return hockey_splash(prev, cur, opponent_splashes, neutral);
   if (cur.sport == Sport::VOLLEYBALL)
     return volleyball_splash(prev, cur, opponent_splashes, neutral);
+#if SPORT_LACROSSE()
+  if (cur.sport == Sport::LACROSSE)
+    return lacrosse_splash(prev, cur, opponent_splashes, neutral);
+#endif
   Splash none;
   if (!prev.valid || !cur.valid || prev.event_id != cur.event_id)
     return none;
@@ -449,12 +568,18 @@ Splash decide_splash(const GameSnapshot &prev, const GameSnapshot &cur, bool opp
   }
   if (prev.state != GameState::IN || cur.state != GameState::IN)
     return none;
-  int delta = cur.team_score - prev.team_score;
+  int delta = football_points(cur, cur.team_score - prev.team_score);
+#if LEAGUE_UFL()
+  if (cur.three_try && delta > 0)
+    return Splash{neutral ? cur.team_abbr + " 3-POINT" : "3-POINT!", parse_color(cur.team_color)};
+  if (cur.three_try)
+    return opponent_splashes ? Splash{cur.opp_abbr + " 3-POINT", parse_color(cur.opp_color)} : none;
+#endif
   if (delta > 0 && neutral)
     return Splash{cur.team_abbr + " " + score_word(delta, false), parse_color(cur.team_color)};
   if (delta > 0)
     return Splash{score_word(delta, true), parse_color(cur.team_color)};
-  int odelta = cur.opp_score - prev.opp_score;
+  int odelta = football_points(cur, cur.opp_score - prev.opp_score);
   if (odelta > 0 && opponent_splashes)
     return Splash{cur.opp_abbr + " " + score_word(odelta, false), parse_color(cur.opp_color)};
   return none;
@@ -593,8 +718,14 @@ void add_leaders(std::string &out, const GameSnapshot &s, const TickerOptions &o
 }
 
 void add_last_play(std::string &out, std::string play) {
-  if (play.size() > 160)
-    play = play.substr(0, 157) + "...";
+  if (play.size() > 160) {
+    // Back to the start of a letter: an accented one is two bytes or more.
+    size_t cut = 157;
+    while (cut > 0 && ((unsigned char) play[cut] & 0xC0) == 0x80)
+      cut--;
+    play.resize(cut);
+    play += "...";
+  }
   add_part(out, play);
 }
 
@@ -634,6 +765,10 @@ std::string status_text(const GameSnapshot &s, const TickerOptions &o, const std
     return hockey_status_text(s, o, kickoff_local);
   if (s.sport == Sport::VOLLEYBALL)
     return volleyball_status_text(s, o, kickoff_local);
+#if SPORT_LACROSSE()
+  if (s.sport == Sport::LACROSSE)
+    return lacrosse_status_text(s, o, kickoff_local);
+#endif
   std::string out;
   switch (s.state) {
     case GameState::NOT_FOUND:
@@ -671,6 +806,11 @@ std::string status_text(const GameSnapshot &s, const TickerOptions &o, const std
   }
   if (o.odds && !o.row_win && o.win_due)
     add_part(out, win_chance(s));
+#if LEAGUE_UFL()
+  // ESPN sends no plays for it: the network, not the clock a second time
+  if (out.empty() && s.ufl)
+    out = s.tv;
+#endif
   if (out.empty())
     out = s.short_detail.empty() ? "In Progress" : s.short_detail;
   return out;
@@ -784,6 +924,10 @@ std::string short_game_name(const std::string &headline) {
   size_t n = sizeof(kPlayoffs) - 1;
   if (s.size() > n && s.compare(s.size() - n, n, kPlayoffs) == 0)
     s.resize(s.size() - n);
+#if LEAGUE_MCVB()
+  // The NCAA's: "NC" is National Collegiate, one title for every division.
+  replace_first(s, "NC Men's Volleyball Tournament", "NCAA Tournament");
+#endif
   for (const char *bowl : kBowls) {
     // "<bowl> Bowl" at the start or after a space: the first time it is there
     const size_t len = strlen(bowl);

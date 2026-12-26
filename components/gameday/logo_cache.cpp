@@ -6,6 +6,7 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
+#include "cert_trust.h"
 #include "logo_lru.h"
 #include "png_lock.h"
 
@@ -277,6 +278,7 @@ bool LogoCache::download_(const std::string &url, Bytes &body, bool &throttled, 
       {"Accept", "image/png,*/*;q=0.8"},
   };
   status = 0;
+  ::espn::UnverifiedOk unverified_ok(::espn::Source::LOGOS);
   auto container = this->http_->get(url, headers, {"retry-after"});
   if (container == nullptr)
     return false;
