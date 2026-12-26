@@ -2957,6 +2957,53 @@ static void test_favorites() {
   CHECK_EQ(pick_favorite(rain, K + 1800, r, 0, K, -1).index, 0);
 }
 
+// Which favorites' games off the board get polls of their own. The gap for the
+// ticker's other games waits for those polls (strip_quiet_ms_), so a game that
+// gets none must not count, or there is never a gap: with the score banner and
+// the jump off, two favorites on at once stopped the ticker's other games.
+static void test_fav_side_polled() {
+  const int64_t T = 1786060800;
+  auto game = [&](GameState st, int64_t kick, const char *id = "401910082") {
+    GameSnapshot g;
+    g.valid = true;
+    g.event_id = id;
+    g.state = st;
+    g.kickoff_epoch = kick;
+    return g;
+  };
+  const GameSnapshot board = game(GameState::IN, T - 3600, "401910081");
+  GameSnapshot live = game(GameState::IN, T - 3600);
+  for (bool stick : {true, false}) {
+    // The banner or the jump on: polled, on Stick and on Alternate.
+    CHECK(fav_side_polled(live, board, true, stick, T));
+    CHECK(fav_side_polled(game(GameState::PRE, T), board, true, stick, T));  // ESPN is a poll late with the start
+    CHECK(!fav_side_polled(game(GameState::PRE, T + 1), board, true, stick, T));
+    CHECK(!fav_side_polled(game(GameState::POST, T - 9000), board, true, stick, T));
+    // The board's own game, from the other side.
+    CHECK(!fav_side_polled(game(GameState::IN, T - 3600, "401910081"), board, true, stick, T));
+    // Both off, two games on: never read off the board.
+    CHECK(!fav_side_polled(live, board, false, stick, T));
+    CHECK(!fav_side_polled(game(GameState::PRE, T), board, false, stick, T));
+  }
+  // Both off and a start held up: Stick reads the delayed game to see it
+  // begin, 15 minutes past its time, and the others while its countdown is on
+  // the board. Alternate gets to both by turns.
+  const GameSnapshot late = game(GameState::PRE, T - 15 * 60 - 1);
+  CHECK(fav_side_polled(late, board, false, true, T));
+  CHECK(!fav_side_polled(late, board, false, false, T));
+  CHECK(!fav_side_polled(game(GameState::PRE, T - 15 * 60), board, false, true, T));
+  const GameSnapshot late_board = game(GameState::PRE, T - 15 * 60 - 1, "401910081");
+  CHECK(fav_side_polled(live, late_board, false, true, T));
+  CHECK(!fav_side_polled(live, late_board, false, false, T));
+  CHECK(!fav_side_polled(game(GameState::POST, T - 9000), late_board, false, true, T));
+  // No start time yet, and no game read.
+  GameSnapshot tbd = game(GameState::PRE, T - 3600);
+  tbd.time_tbd = true;
+  CHECK(!fav_side_polled(tbd, board, true, true, T));
+  live.valid = false;
+  CHECK(!fav_side_polled(live, board, true, true, T));
+}
+
 // A schedule parsed from the team endpoint does not know its own league, so
 // the caller has to stamp it. Without the stamp a college favorite polls the
 // NFL scoreboard and never finds its game.
@@ -15389,6 +15436,7 @@ int main() {
   test_favorites();
   test_rival_favorites();
   test_fav_read_due();
+  test_fav_side_polled();
   test_fav_old_news();
   test_fav_look_every();
   test_fav_failed_reads();

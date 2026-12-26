@@ -144,6 +144,23 @@ template<typename G> inline bool fav_start_late(const G &g, int64_t now) {
   return g.state == GameState::PRE && !g.time_tbd && now - g.kickoff_epoch > kLateStartS;
 }
 
+// Does a favorite's game that is off the board get polls of its own? While it
+// is under way, or due to be (ESPN can say PRE a poll or two past kickoff):
+// for Jump to the action and the score banner (extras), or for what Stick
+// needs for a delayed start (pick_favorite), which is the delayed game itself,
+// to see it begin, and with its countdown on the board the others, to see one
+// that is on. Two favorites playing each other are covered by the board's own
+// poll. What fills the gaps between reads (the ticker's other games, two or
+// four games on screen) waits for these polls and no others, or it would wait
+// for one that never comes. Reads GameSnapshots.
+template<typename G> inline bool fav_side_polled(const G &g, const G &board, bool extras, bool stick, int64_t now) {
+  if (!g.valid || g.event_id == board.event_id)
+    return false;
+  if (!extras && !(stick && (fav_start_late(board, now) || fav_start_late(g, now))))
+    return false;
+  return g.state == GameState::IN || (g.state == GameState::PRE && !g.time_tbd && g.kickoff_epoch <= now);
+}
+
 // May the idle playlist show this card? `today` applies the today-only filter.
 inline bool fav_idle_ok(const FavGame &g, int64_t now, const FavRules &r, bool today) {
   if (!g.valid)
