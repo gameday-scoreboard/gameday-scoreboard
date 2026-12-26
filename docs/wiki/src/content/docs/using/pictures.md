@@ -12,7 +12,7 @@ Between games the panel can show your own pictures: a fan photo, a piece of pixe
 1. Open the [device page](/using/device-page/) and find **Pictures** on the Customize tab.
 2. Tap **Add a picture** and pick a file.
 
-The app has it too, on iPhone and Android: **Settings > Customize > Pictures** (on iPhone, **Customize** on the Board gets you there too), then **Add a picture** picks one from your phone's photos. The app treats each file the same way as the device page, below.
+The app has it too: **Display > Pictures** on Android, **Settings > Customize > Pictures** on iPhone (**Customize** on the Board gets you there too). There, **Add a picture** picks one from your phone's photos. The app treats each file the same way as the device page, below.
 
 The panel keeps up to 4 pictures, and they stay through a restart and through updates. Nothing shows until you add one.
 
@@ -41,11 +41,7 @@ The picture card works like the [message card](/using/messages/#a-message-card):
 - It never covers a live game, a celebration, or the panel's own trouble messages, like **No internet**.
 - It takes turns with the message card, the [news](/using/news/) and the [College Top 25](/using/top-25/): only one is on the screen at a time. A message card on **Whenever no game is on** keeps the board, so the pictures wait. If you add one then, the device page says so; to give pictures a turn, change **Show it** under **Message card** to a time, like **Every 2 minutes**.
 
-The iPhone app says so too: "Added, but the message card holds the board between games, so the picture won't come up." Once you change **Show it** to a time, the note changes back to "It's up next".
-
-:::note[Coming in the next app update]
-The Android app says so too when a message card holds the board.
-:::
+The Game Day app says so too: "Added, but the message card holds the board between games, so the picture won't come up." Once you change **Show it** to a time, the note changes back to "It's up next".
 
 ## Delete a picture
 
