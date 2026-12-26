@@ -17,7 +17,7 @@ On a Waveshare board with a storage area, the panel keeps a whole library of you
 The app has it too: on iPhone, **Settings > Customize > Pictures** (or **Customize** on the Board); on Android, **Pictures** under **Between games** on the **Display** tab. Then **Add a picture** picks one from your phone's photos. The app treats each file the same way as the device page, below.
 
 :::note[Coming in the next app update]
-On iPhone too, **Pictures** is under **Between games** on the **Display** tab.
+On iPhone too, **Pictures** is under **Between games** on the **Display** tab. Once the panel's [picture library](#the-picture-library) has a picture, both apps keep your pictures on a **Pictures** tab instead.
 :::
 
 The panel keeps up to 4 pictures, and they stay through a restart and through updates. Nothing shows until you add one.
@@ -78,9 +78,9 @@ The tiles take your panel's shape, so a 128x64 panel shows wide tiles and a 128x
 If the panel couldn't read the library's list when it started, the Pictures tab comes up empty, or shows only pictures added since, but your pictures are still on the panel. Unplug it and plug it back in, and they come back with their names and order, ahead of any you added since. If the list itself is damaged, they can't come back. To free their space, add any picture, then delete every picture on the tab: the panel removes the ones it couldn't list at the next restart.
 
 :::note[Coming in the next app update]
-The iPhone app gets a **Pictures** tab too, between **Teams** and **Display**, on a panel with the picture library. It has the same tiles and space line, and:
+The iPhone and Android apps get a **Pictures** tab too, between **Teams** and **Display**, on a panel with the picture library. It has the same tiles and space line, and:
 
-- **+** adds a picture from your phone's photos. A photo opens a fit screen first: **Fill** crops it to the panel's whole shape (drag and pinch to pick the part), **Fit** shows all of it with black at the sides, **Stretch** fills the screen out of shape. Give it a name and tap **Add**. A GIF goes as it is, so make it the right size first.
+- **+** (**Add** on Android) adds a picture from your phone's photos. A photo opens a fit screen first: **Fill** crops it to the panel's whole shape (drag and pinch to pick the part), **Fit** shows all of it with black at the sides, **Stretch** fills the screen out of shape. Give it a name and tap **Add**. A GIF goes as it is, so make it the right size first.
 - **Select** picks several pictures, **Select all** every one, and **Delete** removes them together.
 - **Tap a picture** for **Show now**, **Edit fit** (a photo only), **Rename** and **Delete picture**.
 
@@ -122,7 +122,7 @@ With every rule off, the tile says **Not playing**, and the picture comes up onl
 Every rule plays in the picture card's turns, so **Show between games** has to be on, and a message card on **Whenever no game is on** holds them back as it does every picture. A panel on firmware from before **When it plays** shows no switches, and every picture in its library takes turns between games.
 
 :::note[Coming in the next app update]
-The iPhone app sets the same rules. On the **Pictures** tab, tap a picture and find **When it plays**. The line under each tile says its rules, in place of PNG or GIF. **What plays when** is on the **Display** tab after **Between games**, read only: tap a row to open its picture, and if several pictures share the rule, pick one from the list. **Edit fit** keeps the picture's rules.
+The iPhone and Android apps set the same rules. On the **Pictures** tab, tap a picture and find **When it plays**. The line under each tile says its rules, in place of PNG or GIF. **What plays when** is on the **Display** tab after **Between games**, read only: tap a row to open its picture, and if several pictures share the rule, pick one from the list. **Edit fit** keeps the picture's rules.
 :::
 
 While the library has pictures, any you added to the Pictures card on the Display tab before sit out. They stay saved, and come back once the library is empty. Until then that card takes no new pictures, from the device page or the phone app.
