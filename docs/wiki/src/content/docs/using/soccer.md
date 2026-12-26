@@ -5,7 +5,7 @@ sidebar:
   order: 9
 ---
 
-MLS, Premier League and NWSL matches share one board. To pick your club on the device page, tap **Add a favorite**, then **Soccer**, then **MLS**, **Premier League** or **NWSL**: 30 MLS clubs, 20 Premier League clubs and 16 NWSL clubs. This page describes a 128x64 display and notes where a single 64x64 panel differs. See [Panel sizes and layouts](/using/panel-sizes/).
+MLS, Premier League and NWSL matches share one board. To pick your club tap **Add a team** on the device page's Teams tab, then **Soccer**, then **MLS**, **Premier League** or **NWSL**: 30 MLS clubs, 20 Premier League clubs and 16 NWSL clubs. This page describes a 128x64 display and notes where a single 64x64 panel differs. See [Panel sizes and layouts](/using/panel-sizes/).
 
 ## Cup games
 
@@ -29,13 +29,13 @@ The next-game card shows both logos, your club on the left, with each club's rec
 - **Red cards** as small red marks under the carded club's logo, one per red card, up to three. They're still there when you come back to the **Scoreboard** from another page.
 - **The ticker** with the match stats and the latest goal or card. See below.
 
-On a 128-wide board the records under the logos step aside while the match clock runs, so the clock row reads on its own, and come back at halftime and at full time. The red card marks keep their place. **Team records during games** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
+On a 128-wide board the records under the logos step aside while the match clock runs, so the clock row reads on its own, and come back at halftime and at full time. The red card marks keep their place. **Team records** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
 
 On a single 64x64 panel there is no room for the latest goal row, the red card marks or the records. The match stats in the ticker carry the goals and cards.
 
 ### Match stats in the ticker
 
-With **Match stats** on under **Ticker** on the device page's Display tab, the ticker lists:
+With **Match stats** on under **Line at the bottom** on the device page's Display tab, the ticker lists:
 
 - the goals for each side with the minute and scorer, like "Goals ARS 58' Guimaraes, 90'+7' Saka (P); SUN 12' Isidor"
 - yellow and red cards for each side, like "2Y 1R"
@@ -66,7 +66,7 @@ They show for your club's goals. The other side's big plays get the same dim fla
 
 ## Full time
 
-The clock row says "FT", "AET" after extra time, or "PENS" after a shootout. The ticker says "Full time", "After extra time" or who won on penalties, like "PSG win 4-3 on penalties", then the cup stage, the goals, any red cards and both records. With **Last play** on, it also adds ESPN's headline for the match when it has one. In Favorite teams the final stays up for the **After the final** time (see [Favorite teams](/using/favorites/#when-a-game-is-on)). When Live games shows your first favorite with nothing live, the final stays up for half an hour, then the panel looks up the next match.
+The clock row says "FT", "AET" after extra time, or "PENS" after a shootout. The ticker says "Full time", "After extra time" or who won on penalties, like "PSG win 4-3 on penalties", then the cup stage, the goals, any red cards and both records. With **Last play** on, it also adds ESPN's headline for the match when it has one. In Favorite teams the final stays up for the **Stays after the final** time (see [Favorite teams](/using/favorites/#when-a-game-is-on)). When Live games shows your first favorite with nothing live, the final stays up for half an hour, then the panel looks up the next match.
 
 A postponed or canceled match shows ESPN's word for it and gets no victory splash.
 
