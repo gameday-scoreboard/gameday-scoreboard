@@ -30,6 +30,7 @@
 #include "line_score.h"
 #include "live_scan.h"
 #include "logo_lru.h"
+#include "mac.h"
 #include "message.h"
 #include "news.h"
 #include "season.h"
@@ -131,6 +132,24 @@ static void test_iso() {
   CHECK_EQ(parse_iso8601_z("2026-09-10T00:20:00Z"), (int64_t) 1788999600);
   CHECK_EQ(parse_iso8601_z("garbage"), (int64_t) 0);
   CHECK_EQ(parse_iso8601_z(nullptr), (int64_t) 0);
+  CHECK_EQ(parse_iso8601_z(""), (int64_t) 0);
+  CHECK_EQ(parse_iso8601_z("2026-09-05T19"), (int64_t) 0);
+  CHECK_EQ(parse_iso8601_z("2026-09-05T19:30:"), (int64_t) 1788636600);
+  CHECK_EQ(parse_iso8601_z("2026- 9-05T19:30Z"), (int64_t) 0);  // digits only, no space or sign
+  CHECK_EQ(parse_iso8601_z("2026-+9-05T19:30Z"), (int64_t) 0);
+  int counts[3] = {-1, -1, -1};
+  CHECK_EQ(scan_counts("10-2", "333", "--", counts), 2);
+  CHECK(counts[0] == 10 && counts[1] == 2 && counts[2] == -1);
+  CHECK_EQ(scan_counts("1000-2-1", "333", "--", counts), 1);
+  CHECK_EQ(scan_counts("", "333", "--", counts), 0);
+  uint8_t mac[6] = {};
+  CHECK_EQ(read_mac("a8:BB:50:0c:de:Ff", mac), 6);
+  const uint8_t want_mac[6] = {0xa8, 0xbb, 0x50, 0x0c, 0xde, 0xff};
+  CHECK(memcmp(mac, want_mac, 6) == 0);
+  CHECK_EQ(read_mac("", mac), 0);
+  CHECK_EQ(read_mac("a8:bb:5", mac), 2);
+  CHECK_EQ(read_mac("a8-bb-50-0c-de-ff", mac), 1);
+  CHECK_EQ(read_mac("a8:bb:50:0c:de:zz", mac), 5);
   // HTTP Date headers, as ESPN sends them.
   CHECK_EQ(parse_http_date("Sat, 17 Oct 2026 23:39:29 GMT"), (int64_t) 1792280369);
   CHECK_EQ(parse_http_date("Sat, 05 Sep 2026 19:30:00 GMT"), (int64_t) 1788636600);

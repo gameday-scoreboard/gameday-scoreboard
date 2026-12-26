@@ -227,10 +227,14 @@ template<typename TInput> bool parse_nws_days(TInput &input, NwsDays &out) {
 // "2026-12-22T21:00:00-06:00" as an epoch; 0 when it isn't one.
 inline int64_t nws_epoch(const char *t) {
   const int32_t local = wx_local_minutes(t);
-  char sign = 0;
-  int h = 0, m = 0;
-  if (local == 0 || strlen(t) != 25 || sscanf(t + 19, "%c%2d:%2d", &sign, &h, &m) != 3 || (sign != '+' && sign != '-') ||
-      h < 0 || h > 14 || m < 0 || m > 59)
+  if (local == 0 || strlen(t) != 25)
+    return 0;
+  const char sign = t[19];
+  int v[2];
+  if ((sign != '+' && sign != '-') || scan_counts(t + 20, "22", ":", v) != 2)
+    return 0;
+  const int h = v[0], m = v[1];
+  if (h > 14 || m > 59)
     return 0;
   return ((int64_t) local - (sign == '-' ? -1 : 1) * (h * 60 + m)) * 60;
 }
