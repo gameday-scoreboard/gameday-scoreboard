@@ -274,12 +274,12 @@ A picture of the game in the row under the clock, on a 128-wide board. A single 
 
 #### Team records
 
-Each team's record sits under its logo on a 128-wide board before and after every game (a single 64x64 panel has no room for them). During a game it shares the row with the clock, so a long record like hockey's "16-11-3" can run into "12:30 3rd". **During games** picks what happens then:
+Each team's record sits under its logo on a 128-wide board before and after every game (a single 64x64 panel has no room for them). During a game it shares the row with the clock, so a long record like hockey's "16-11-3" sits right against "12:30 3rd". **During games** picks what happens then:
 
 | Choice | During the game |
 | --- | --- |
 | **At breaks** (the default) | Off while the clock runs, back when it stops between periods: the end of a quarter or period, halftime, a hockey intermission, between half innings in baseball and between sets in volleyball. |
-| **Always** | Up the whole game, beside the clock. |
+| **Always** | Up the whole game, beside the clock. A college hockey record of eight characters, like "10-10-10", still steps aside while the clock runs, since the two would overlap. |
 | **Never** | Off from the start until the final. |
 
 Football's timeout pips and soccer's red card marks stay under the logos either way.

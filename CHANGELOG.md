@@ -108,6 +108,7 @@ The device page is new, with a live picture of your panel you can tap to change 
 - 🔤 On a single 64x64 panel, a banner like **NCAA volleyball is over** keeps each word on one line, in smaller letters when it has to. It used to break a long word in two
 - 📜 With **Score banner** and **Jump to the action** both off, the ticker keeps up with the other games while two of your favorites play at once. Their scores used to go old and drop off
 - 🤼 When two of your favorites play each other, the teams keep their places on the board for the whole game, and each score and the final are celebrated once. They used to swap sides every **Switch every** and celebrate again
+- 🏒 **Hockey**: a long record like 12-10-2 no longer touches **End of 2nd** between periods, a men's college team's record stays a record on its final and coming-up cards, where it could turn into NHL points, and goals that arrive together each get their own line and score in the final's goal list
 - 🏆 Back in **Favorite teams** after a while in **Live games** or on a playlist, the panel no longer celebrates a favorite's win from hours or days ago, or sends it to Home Assistant as a new event
 - 📶 On a new panel's **Game Day** hotspot, **Save** now ends on the page with the big **Open my scoreboard** button, as it already did on a panel that was set up before
 - 🐢 On a very slow connection, a read from ESPN or for a card that can't finish in time stops and is tried again, where it could run on into the next read and restart the panel, mix two reads on the board, or stop every read for minutes
