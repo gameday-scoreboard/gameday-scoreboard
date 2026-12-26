@@ -712,6 +712,59 @@ void test_schedule_writes_in_order() {
   }
 }
 
+// What a panel keeps over its own restart (kept_rtc.h, tested in
+// test_wake_day): setup() reads it back, and every place that changes it saves
+// it, or the nightly update brings the old state back.
+void test_kept_state_is_saved() {
+  const std::string src = strip_comments(slurp(kSource));
+  const std::string setup = function_body(src, "void GamedayComponent::setup(");
+  size_t at = 0;
+  for (const char *call : {"rtc_after_start(", "this->night_skip_until_ = ::espn::rtc_skip(", "rtc_load_light(",
+                           "rtc_load_wake(", "this->wake_loaded_ = true"}) {
+    const size_t found = setup.find(call, at);
+    SCHECK(found != std::string::npos, "setup() has no %s after the calls before it", call);
+    at = found == std::string::npos ? at : found;
+  }
+  // on_boot asks before setup() runs, and the resets light the panel.
+  const std::string asleep = function_body(src, "bool GamedayComponent::asleep_at_boot(");
+  const size_t after_start = asleep.find("rtc_after_start(");
+  SCHECK(after_start != std::string::npos && asleep.find("return ::espn::rtc_asleep(") != std::string::npos &&
+             after_start < asleep.find("return"),
+         "asleep_at_boot() doesn't read what was kept, or doesn't drop it after a power cut first");
+  SCHECK(function_body(src, "void GamedayComponent::forget_dark(").find("rtc_forget_dark(night_rtc, wake_rtc)") !=
+             std::string::npos,
+         "forget_dark() doesn't forget");
+  struct Change {
+    const char *what, *save;
+    bool next;     // the save is the next statement, not just later in the function
+    size_t least;  // so the scan can't pass by finding nothing
+  };
+  const std::string read_back = "this->night_skip_until_ = ::espn::rtc_skip(";  // setup()'s
+  for (const Change &c : {Change{"this->night_skip_until_ =", "this->save_night_skip_();", true, 5},
+                          Change{"this->wake_state_.asleep = ", "this->save_wake_state_();", true, 2},
+                          Change{"::espn::wake_unlit(this->wake_state_)", "this->save_wake_state_();", true, 2},
+                          Change{"::espn::wake_step(this->wake_, this->wake_state_", "this->save_wake_state_();", false, 1},
+                          Change{"::espn::wake_light(", "this->save_night_light_();", false, 1},
+                          Change{"::espn::night_boot_hand(this->night_boot_", "this->save_night_light_();", false, 1},
+                          Change{"::espn::night_boot_step(this->night_boot_", "this->save_night_light_();", false, 1}}) {
+    size_t found = 0;
+    for (size_t p = src.find(c.what); p != std::string::npos; p = src.find(c.what, p + 1)) {
+      if (src.compare(p, read_back.size(), read_back) == 0 || src[p + strlen(c.what)] == '=')  // or a ==
+        continue;
+      found++;
+      const size_t save = src.find(c.save, p);
+      const bool ok = c.next ? src.find_first_not_of(" \n", src.find(';', p) + 1) == save : save < src.find("\n}\n", p);
+      SCHECK(ok, "%s: a change (%s) needs %s %s", kSource, c.what, c.save,
+             c.next ? "as the next statement" : "later in its function");
+    }
+    SCHECK(found >= c.least, "the source scan found %zu of %zu changes (%s); update test_api.cpp", found, c.least,
+           c.what);
+  }
+  for (const char *save : {"rtc_save_skip(night_rtc, this->night_skip_until_)", "rtc_save_wake(wake_rtc, this->wake_state_)",
+                           "this->night_now_ != ::espn::Night::DAY && !this->display_on())"})
+    SCHECK(src.find(save) != std::string::npos, "%s has no %s", kSource, save);
+}
+
 // A favorite's game with no start time, or one moved up, is looked at before
 // it starts, on a dark screen too: gameday.cpp can't run here, so this checks
 // that the rule test_parse.cpp covers is asked.
@@ -795,6 +848,7 @@ int main() {
   test_setters_rebuild_state();
   test_timed_changes_leave_the_panel_off();
   test_schedule_writes_in_order();
+  test_kept_state_is_saved();
   test_start_is_looked_at();
   test_button_team_leaves_gaps();
   test_gone_game_is_let_go();

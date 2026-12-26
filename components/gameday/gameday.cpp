@@ -81,23 +81,10 @@ static_assert(::espn::kResetPowerOn == ESP_RST_POWERON && ::espn::kResetSoftware
 // Survives a restart, a crash and a watchdog (health.h)
 RTC_NOINIT_ATTR static ::espn::BootLog boot_log;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
-// A skipped night (night.h) outlives a restart inside it, the nightly update's
-// among them, but not a power cut: forget_rtc_after_power() drops it then,
-// and the mark catches memory a cut left random.
-struct NightSkipRtc {
-  uint32_t mark;
-  // The panel's light inside the night hours, the same way: switched off by
-  // the schedule, which switches it back on, or by somebody else. Either way
-  // a restart in those hours leaves it off. Or on, switched on by somebody
-  // before the time was known. Anything else in here is nothing.
-  uint32_t light;
-  int64_t until;
-};
-static const uint32_t NIGHT_SKIP_MARK = 0x4E534B31;
-static const uint32_t NIGHT_LIGHT_OURS = 0x4E4C5431;
-static const uint32_t NIGHT_LIGHT_THEIRS = 0x4E4C5432;
-static const uint32_t NIGHT_LIGHT_TAKEN = 0x4E4C5433;
-RTC_NOINIT_ATTR static NightSkipRtc night_skip_rtc;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+// A skipped night, the night's light and the wake's state, over the panel's
+// own restart (kept_rtc.h).
+RTC_NOINIT_ATTR static ::espn::NightRtc night_rtc;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+RTC_NOINIT_ATTR static ::espn::WakeRtc wake_rtc;    // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 // The panel's UTC offset at an epoch, from its timezone: the local time
 // there read as if it were UTC, less the epoch.
@@ -105,45 +92,6 @@ static int32_t utc_offset_at(int64_t epoch) {
   ESPTime t = ESPTime::from_epoch_local((time_t) epoch);
   t.recalc_timestamp_utc();
   return (int32_t) ((int64_t) t.timestamp - epoch);
-}
-
-// The wake's state (wake.h) the same way: a panel After the game turned off
-// stays off through the nightly update, and one woken for a game isn't woken
-// again for it. The state is kept as bytes: WakeState has default member
-// initializers, and a member with a constructor would be zeroed at every boot.
-struct WakeRtc {
-  uint32_t mark;
-  uint8_t state[sizeof(::espn::WakeState)];
-};
-static_assert(std::is_trivially_copyable<::espn::WakeState>::value, "WakeState is copied to RTC memory as bytes");
-// The mark stands for this layout. An update that changes WakeState changes
-// the mark too, or the first boot after it reads the old bytes as the new
-// layout; the size check catches most such changes.
-static_assert(sizeof(::espn::WakeState) == 24, "WakeState changed: change WAKE_MARK and this size");
-static const uint32_t WAKE_MARK = 0x57414B34;
-// The layouts before WakeState had sport_woke (the upper bytes, always 0, of a
-// longer linger_s), lit, and before that held, in the same 24 bytes: read as
-// they are, with the missing ones off, so the update that adds them keeps a
-// panel After the game turned off still off.
-static const uint32_t WAKE_MARK_V3 = 0x57414B33;
-static const uint32_t WAKE_MARK_V2 = 0x57414B32;
-static const uint32_t WAKE_MARK_V1 = 0x57414B31;
-static bool wake_mark_known(uint32_t mark) {
-  return mark == WAKE_MARK || mark == WAKE_MARK_V3 || mark == WAKE_MARK_V2 || mark == WAKE_MARK_V1;
-}
-RTC_NOINIT_ATTR static WakeRtc wake_rtc;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
-
-// ESP-IDF never clears RTC_NOINIT memory, and a short power cut can leave a
-// mark whole (health.h, rtc_state_kept). A start from power drops the
-// records, so the panel comes on and a skipped night ends, as after any
-// power cut. Runs from on_boot and from setup(); the second call finds
-// nothing left to clear.
-static void forget_rtc_after_power() {
-  if (::espn::rtc_state_kept((int) esp_reset_reason()))
-    return;
-  night_skip_rtc.mark = 0;
-  night_skip_rtc.light = 0;
-  wake_rtc.mark = 0;
 }
 
 // ESPN's edge returns 403 to most unfamiliar agents, ESPHome's own among
@@ -810,25 +758,12 @@ void GamedayComponent::setup() {
   // A restart keeps the clock, and the nightly update restarts inside the
   // default hours: the boot screen goes to the night's brightness on the
   // first loop rather than at full brightness until the first tick, 10 s on.
-  forget_rtc_after_power();
-  if (night_skip_rtc.mark == NIGHT_SKIP_MARK)
-    this->night_skip_until_ = night_skip_rtc.until;
-  this->night_light_.off = night_skip_rtc.light == NIGHT_LIGHT_OURS;
-  this->night_boot_.kept = this->night_light_.off                        ? ::espn::NightKept::OURS
-                           : night_skip_rtc.light == NIGHT_LIGHT_THEIRS ? ::espn::NightKept::THEIRS
-                                                                        : ::espn::NightKept::NONE;
-  if (night_skip_rtc.light == NIGHT_LIGHT_TAKEN)
-    this->night_boot_.taken_ms = 1;  // when is lost: counted from this start
+  ::espn::rtc_after_start(night_rtc, wake_rtc, (int) esp_reset_reason());
+  this->night_skip_until_ = ::espn::rtc_skip(night_rtc);
+  ::espn::rtc_load_light(night_rtc, this->night_light_, this->night_boot_);
   this->defer([this]() { this->night_tick_(); });
-  if (wake_mark_known(wake_rtc.mark)) {
-    memcpy(&this->wake_state_, wake_rtc.state, sizeof(this->wake_state_));
-    if (wake_rtc.mark == WAKE_MARK_V1)
-      this->wake_state_.held = false;
-    if (wake_rtc.mark == WAKE_MARK_V1 || wake_rtc.mark == WAKE_MARK_V2)
-      this->wake_state_.lit = false;
-    if (this->wake_state_.asleep)
-      ESP_LOGI(TAG, "Game-day wake: off since the last game, as After the game asks");
-  }
+  if (::espn::rtc_load_wake(wake_rtc, this->wake_state_) && this->wake_state_.asleep)
+    ESP_LOGI(TAG, "Game-day wake: off since the last game, as After the game asks");
   this->wake_loaded_ = true;
 }
 
@@ -4497,16 +4432,9 @@ void GamedayComponent::night_turn_(::espn::Night next) {
   this->rebuild_state_(&this->last_fields_);
 }
 
-// Off in the night hours for any reason is off through a restart there, the
-// nightly update's among them. After the game's own sleep has its mark too.
 void GamedayComponent::save_night_light_() {
-  const bool ours = this->night_light_.off || this->night_boot_.kept == ::espn::NightKept::OURS;
-  const bool theirs = this->night_boot_.kept == ::espn::NightKept::THEIRS ||
-                      (this->night_now_ != ::espn::Night::DAY && !this->display_on());
-  night_skip_rtc.light = this->night_boot_.taken_ms != 0 ? NIGHT_LIGHT_TAKEN
-                         : ours                          ? NIGHT_LIGHT_OURS
-                         : theirs                        ? NIGHT_LIGHT_THEIRS
-                                                         : 0;
+  ::espn::rtc_save_light(night_rtc, this->night_light_, this->night_boot_,
+                         this->night_now_ != ::espn::Night::DAY && !this->display_on());
 }
 
 // Somebody has the panel before the time is known (night_boot_hand).
@@ -4544,34 +4472,16 @@ void GamedayComponent::night_resume() {
   this->night_tick_();
 }
 
-void GamedayComponent::save_night_skip_() {
-  night_skip_rtc.until = this->night_skip_until_;
-  night_skip_rtc.mark = this->night_skip_until_ != 0 ? NIGHT_SKIP_MARK : 0;
-}
+void GamedayComponent::save_night_skip_() { ::espn::rtc_save_skip(night_rtc, this->night_skip_until_); }
 
 bool GamedayComponent::asleep_at_boot() {
-  forget_rtc_after_power();
-  if (night_skip_rtc.light == NIGHT_LIGHT_OURS || night_skip_rtc.light == NIGHT_LIGHT_THEIRS)
-    return true;
-  if (!wake_mark_known(wake_rtc.mark))
-    return false;
-  ::espn::WakeState s;
-  memcpy(&s, wake_rtc.state, sizeof(s));
-  return s.asleep;
+  ::espn::rtc_after_start(night_rtc, wake_rtc, (int) esp_reset_reason());
+  return ::espn::rtc_asleep(night_rtc, wake_rtc);
 }
 
-void GamedayComponent::forget_dark() {
-  // Turned on before the time was known is a lit panel, and stays the
-  // owner's for the rest of the night. So does a skipped night.
-  if (night_skip_rtc.light != NIGHT_LIGHT_TAKEN)
-    night_skip_rtc.light = 0;
-  wake_rtc.mark = 0;
-}
+void GamedayComponent::forget_dark() { ::espn::rtc_forget_dark(night_rtc, wake_rtc); }
 
-void GamedayComponent::save_wake_state_() {
-  memcpy(wake_rtc.state, &this->wake_state_, sizeof(wake_rtc.state));
-  wake_rtc.mark = WAKE_MARK;
-}
+void GamedayComponent::save_wake_state_() { ::espn::rtc_save_wake(wake_rtc, this->wake_state_); }
 
 void GamedayComponent::load_wake_() {
   this->wake_pref_ = global_preferences->make_preference<::espn::WakePrefs>(fnv1_hash("gameday_wake_v1"));
