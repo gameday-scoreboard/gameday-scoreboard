@@ -1,0 +1,3 @@
+- try: With the panel added to Home Assistant, press Send a test event under Home Assistant and webhooks. It says the event was sent to Home Assistant. Stop Home Assistant, wait a minute and press it again: it says Home Assistant isn't connected.
+- try: With a web address saved there and a few events delivered, change the address to another one. The delivered count starts over.
+- bench: With flash refusing the webhook's save, the page says the panel couldn't save this, and pressing Save again once flash works clears it.
