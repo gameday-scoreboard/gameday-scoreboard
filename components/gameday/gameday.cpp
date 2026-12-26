@@ -8628,7 +8628,10 @@ void GamedayComponent::apply_wx_job_() {
   this->wx_forecast_ = j.wx_forecast;
   this->wx_read_ms_ = now == 0 ? 1 : now;
   this->wx_reread_ = false;
-  this->keep_home_(this->wx_forecast_.elev_m);
+  // Pirate Weather's height only for a town that has none: its map and
+  // Open-Meteo's can differ, and each change is a write to flash.
+  if (this->wx_forecast_.own == 0 || !this->fl_home_known_())
+    this->keep_home_(this->wx_forecast_.elev_m);
   this->wx_use_nws_();
   ESP_LOGI(TAG, "Weather: %.1f F now, %.1f/%.1f today, code %u", this->wx_forecast_.t10 / 10.0,
            this->wx_forecast_.today.hi10 / 10.0, this->wx_forecast_.today.lo10 / 10.0,
