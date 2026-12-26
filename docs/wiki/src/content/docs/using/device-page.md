@@ -319,7 +319,7 @@ When the panel turns on, dims and turns off by itself, each on a card of its own
 
 ### Panel
 
-- **Nickname**: give each panel a name, like "Living room" or "Garage", so you can tell them apart. Setup asks for it first, as [Where is this scoreboard?](/get-started/setup/#name-the-panel). The page's header and the browser tab show it, and so does the panel list in the iPhone app. Up to 32 characters (fewer with accents); emoji are left out, and a name of emoji alone isn't saved. Clear the box to go back to the panel's own name. The nickname doesn't change the panel's network name, its address, its Wi-Fi hotspot or its name in Home Assistant.
+- **Nickname**: give each panel a name, like "Living room" or "Garage", so you can tell them apart. Setup asks for it first, as [Where is this scoreboard?](/get-started/setup/#name-the-panel). The page's header and the browser tab show it, and so does the panel list in the iPhone app. Up to 32 characters (fewer with accents), and a full box takes no more; emoji are left out, and a name of emoji alone isn't saved. Clear the box to go back to the panel's own name. The nickname doesn't change the panel's network name, its address, its Wi-Fi hotspot or its name in Home Assistant.
 - **Address** and **Name**: the panel's IP address and its name on your network.
 - **Your panels**: how many Game Day panels are on your network. **Show** opens [the list](#your-panels), where you can also search for one that's missing.
 - **Check for updates** asks the update server now. The **Firmware** line under it says what it found, with **Install** when a new release is out. See [Firmware updates](/using/updates/).

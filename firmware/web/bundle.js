@@ -1605,11 +1605,14 @@ const homeColleges = (state) => {
     return ["/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc) }];
   };
   // What the settings import left out, from its "skipped" list: "lists=Football",
-  // or "lists=" for a playlist with no name left.
+  // "lists=" for a playlist with no name left, "lists=Football:nfl:99" for one
+  // team of a playlist it kept, or another setting's key and value.
   const LEFT_OUT = { lists: "playlist", fxlists: "effect playlist" };
   const leftOut = (skipped) => {
-    const [, key, name] = /^(\w+)=(.*)$/.exec(skipped[0]) || [];
-    const what = !LEFT_OUT[key] ? skipped[0] : name ? "the " + LEFT_OUT[key] + " " + name : "a playlist";
+    const [, key, name = "", part] = /^(\w+)=?([^]*?)(:(?! )[^]*)?$/.exec(skipped[0]) || [];
+    const what = !LEFT_OUT[key] ? "a setting (" + (key || skipped[0]) + ")"
+      : !name ? "a playlist"
+      : (part ? "part of " : "") + "the " + LEFT_OUT[key] + " " + name;
     return "The panel didn't keep " + what + (skipped.length > 1 ? " and " + (skipped.length - 1) + " more" : "");
   };
   let savedAt = 0;  // when the panel last answered a save
@@ -2706,14 +2709,22 @@ const homeColleges = (state) => {
     }
     return out;
   };
-  // Cuts a box at max bytes as it's typed in, so what shows is what's saved.
+  // Holds a box to max bytes as it's typed in, so what shows is what's saved.
+  // What was just typed goes first: the letters before the cursor.
   const fitBox = (input, max) => {
-    const v = fitBytes(input.value, max);
-    if (v !== input.value) input.value = v;
+    const fits = (v) => fitBytes(v, max) === v;
+    if (fits(input.value)) return;
+    const at = input.selectionStart;
+    const after = input.value.slice(at);
+    const before = [...fitBytes(input.value.slice(0, at), max)];
+    while (before.length && !fits(before.join("") + after)) before.pop();
+    const head = before.join("");
+    input.value = fitBytes(head + after, max);
+    input.setSelectionRange(head.length, head.length);
   };
   // A name on one line, at most max bytes.
   const panelName = (v, max) => panelText(fitBytes(v, max).replace(/\s+/g, " "));
-  const nothingKept = (v) => !!v.trim() && !panelText(v);
+  const nothingKept = (v) => !!v.trim() && !panelText(v.replace(/\s+/g, " "));
   const NO_EMOJI = "The panel can't show emoji. Type some words";
   // The custom countdown: the name and the day post on their own, as they change.
   const cdName = $("#cdname");
@@ -2722,7 +2733,7 @@ const homeColleges = (state) => {
   cdName.oninput = () => fitBox(cdName, CD_NAME_MAX);
   cdName.onchange = () => {
     if (nothingKept(cdName.value)) {
-      cdName.value = S.cdname || "";
+      setBox(cdName, S.cdname || "");
       return toast(NO_EMOJI);
     }
     cdName.value = panelName(cdName.value, CD_NAME_MAX);
@@ -5505,7 +5516,7 @@ const homeColleges = (state) => {
   $("#nick").oninput = () => fitBox($("#nick"), NICK_MAX);
   $("#nick").onchange = () => {
     if (nothingKept($("#nick").value)) {
-      $("#nick").value = S.nick || "";
+      setBox($("#nick"), S.nick || "");
       return toast(NO_EMOJI);
     }
     const nick = nickClean($("#nick").value);
