@@ -7986,11 +7986,10 @@ test("flights: Within posts in the weather's units, and the page says where home
 test("flights: with no town the card points to Weather", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  await tab(page, "display");
-  await expect(page.locator("#flHome")).toBeHidden();
   const go = page.getByRole("button", { name: "Set your town in Weather first" });
   await open(page, "display/flights");
   await expect(go).toBeVisible();
+  await expect(page.locator("#flHome")).toBeHidden();
   await go.click();
   await expect(page.locator("#town")).toBeFocused();
 });
