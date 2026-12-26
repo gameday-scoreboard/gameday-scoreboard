@@ -7691,6 +7691,8 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
       f.opponent_record = ::espn::pwhl_board_record(g.opp_record, g.state == GameState::IN);
     }
 #endif
+    if (f.records && !f.clock_text.empty() && card_w() >= kCardMaxW && !this->big_game())
+      f.records = ::espn::fit_hockey_records(f.clock_text, f.team_record, f.opponent_record);
   }
   // The field strip on a wide board's situation row (game_viz.h), and the
   // text lines the row takes turns showing (row_text.h). The strip is off at
