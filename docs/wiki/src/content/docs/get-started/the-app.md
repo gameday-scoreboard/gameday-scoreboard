@@ -102,6 +102,10 @@ If the app loses its connection to the panel for a moment while the panel still 
 On Android, a panel that stops answering after **Home** has loaded, because it was unplugged or your phone left home, keeps its last scores up under **Reconnecting…** for about 45 seconds. Then **Home** says **Can't reach** and the panel's name, with what to check, **Last read** and the time the panel last answered, and **Retry**. The live picture of the panel's screen goes a few seconds after the panel stops answering, so an old picture is never called live. **Home** comes back by itself once the panel answers. If that panel is close by and was reset, **Home** says so, with **Set it up again** in place of **Retry**; if it lost its Wi-Fi, the button is **Set up Wi-Fi again**. On the demo panel, **Unplug the demo** in the menu under its name shows this, and **Plug the demo back in** brings it back.
 
 :::note[Coming in the next app update]
+On Android, **Display**, **Device** and the pages you open from them show **Reconnecting…** at the top too, until the panel answers again. If you change a setting while the panel is gone, the setting goes back to what the panel has.
+:::
+
+:::note[Coming in the next app update]
 On iPhone too, a panel that stops answering keeps its last scores up for about 45 seconds, then **Home** says **Can't reach** with **Last read** and **Retry**.
 
 On iPhone and Android, if the panel lost its Wi-Fi, see [A panel that lost its Wi-Fi](#a-panel-that-lost-its-wi-fi). If your phone's Bluetooth is on and doesn't hear the panel either, **Home** says the panel **isn't answering** and asks **Is it plugged in?** On iPhone, with Bluetooth off or not allowed for Game Day, it says **Can't reach** as before, since the app can't tell an unplugged panel from one that lost its Wi-Fi.
