@@ -5252,7 +5252,7 @@ void GamedayComponent::reset_game_() {
   this->live_fav_ = -1;
   this->take_scan_at_ = 0;
   // The finals and the walks stay: they are per league, not per mode. A
-  // tournament row's go with it (recap_follow_tourney_).
+  // tournament row's go with it (recap_follow_list_).
   this->recap_on_ = false;
   this->recap_cards_.clear();
   this->recap_step_ = 0;
@@ -6007,8 +6007,10 @@ bool GamedayComponent::fetch_live_games_(League league, ::espn::LiveList &out, i
   size_t finals_before = finals != nullptr ? finals->size() : 0;
   size_t pending_before = pending != nullptr ? pending->size() : 0;
   int64_t next = 0, watched = 0;
+  // A league read for the playlist's or tournament row's teams: their games alone.
+  const bool teams_only = ::espn::sport_list_teams_only(this->job_.sport_lg, (uint8_t) league);
   bool ok = ::espn::parse_live_games(reader.source(), out, &next, finals, pending, watch, &watched, tourney,
-                                     &this->job_.tourney_title
+                                     &this->job_.tourney_title, teams_only
 #if LEAGUE_PWHL()
                                      , (int64_t) this->time_->timestamp_now()
 #endif
@@ -6031,9 +6033,14 @@ bool GamedayComponent::fetch_live_games_(League league, ::espn::LiveList &out, i
     *watch_kickoff = watched;
   // Bowl season's FCS games, after the FBS ones: a failed FCS read leaves
   // the bowls this pass found, and the next pass tries it again.
+  bool whole = ok;
   if (ok && tourney == 1 && league == League::NCAA && fcs_group == 0 &&
-      !this->fetch_live_games_(league, out, next_kickoff, finals, pending, epoch, top25, watch, watch_kickoff, 81))
+      !this->fetch_live_games_(league, out, next_kickoff, finals, pending, epoch, top25, watch, watch_kickoff, 81)) {
     ESP_LOGW(TAG, "Bowl season: no FCS games this pass (the read failed)");
+    whole = false;
+  }
+  if (whole && fcs_group == 0)
+    this->job_.scan_read |= ::espn::league_bit((uint8_t) league);
   return ok;
 }
 
@@ -6243,10 +6250,11 @@ void GamedayComponent::start_job_() {
   j.team = this->live_mode_() ? this->live_team_() : this->fallback_team_();
   j.mode = this->effective_mode_();
   j.our_id = this->orient_id_();
+  j.recap_now = (int64_t) this->time_->timestamp_now();
   j.scan_leagues = ::espn::scan_order(this->scan_leagues_(), this->scan_live_leagues_);
   j.top25 = this->every_league_();
   j.tourney = this->sport_list_() != 0 ? this->prefs_tourney_.tourney : 0;
-  this->recap_follow_tourney_();
+  this->recap_follow_list_();
   if (this->scan_rest_.stage != 0 && (this->scan_rest_.generation != this->generation_ || !this->live_mode_()))
     ::espn::reset_in_place(this->scan_rest_);  // the board follows something else now
   // This game's leaders at halftime and the final (game_leaders.h): one
@@ -6711,6 +6719,8 @@ void GamedayComponent::keep_scan_rest_() {
     r.live.swap(j.live);
     r.finals.swap(j.finals);
     r.pending.swap(j.pending);
+    r.scan_read = j.scan_read;
+    r.recap_now = j.recap_now;
     r.next_kickoff = j.next_kickoff;
     r.fav_kickoff = j.fav_kickoff;
     r.fav_kick_league = j.fav_kick_league;
@@ -6737,6 +6747,8 @@ bool GamedayComponent::start_scan_rest_(Job &j) {
   j.live.swap(r.live);
   j.finals.swap(r.finals);
   j.pending.swap(r.pending);
+  j.scan_read = r.scan_read;
+  j.recap_now = r.recap_now;
   j.next_kickoff = r.next_kickoff;
   j.fav_kickoff = r.fav_kickoff;
   j.fav_kick_league = r.fav_kick_league;
@@ -6823,10 +6835,11 @@ void GamedayComponent::run_job_() {
     // game's matchup going forward. The live list is always empty for a day
     // that is not today.
     ::espn::LiveList live;
+    const std::vector<uint32_t> watch = ::espn::watched_ids(j.fav_watch, j.recap_league);
     j.recap_ok = this->fetch_live_games_((League) j.recap_league, live, j.next_kickoff,
                                          j.recap_forward ? nullptr : &j.finals,
                                          j.recap_forward ? &j.pending : nullptr, ::espn::espn_day_epoch(j.recap_day),
-                                         j.top25);
+                                         j.top25, watch.empty() ? nullptr : &watch);
     return;
   }
   if (j.need_scan) {
@@ -6845,11 +6858,7 @@ void GamedayComponent::run_job_() {
         return;
       }
       // Favorites take over: this league's favorites, for their next kickoff.
-      std::vector<uint32_t> watch;
-      for (const auto &f : j.fav_watch)
-        if (::espn::same_clubs(f.league, (uint8_t) l))
-          watch.push_back(f.id);
-      const size_t had = j.live.size();
+      const std::vector<uint32_t> watch = ::espn::watched_ids(j.fav_watch, (uint8_t) l);
       const int64_t fav_kick_was = j.fav_kickoff;
       const bool read_ok = this->fetch_live_games_(l, j.live, j.next_kickoff, finals, pending, 0, j.top25,
                                                    watch.empty() ? nullptr : &watch, &j.fav_kickoff);
@@ -6861,21 +6870,6 @@ void GamedayComponent::run_job_() {
       }
       if (j.fav_kickoff != fav_kick_was)
         j.fav_kick_league = (uint8_t) l;
-      if (j.sport_lg != 0 && !(j.sport_lg & ::espn::league_bit(l))) {
-        // A sport playlist reads this league for its own teams' games alone.
-        std::vector<::espn::TeamRef> mine;
-        for (uint32_t id : watch)
-          mine.push_back({(uint8_t) l, id});
-        size_t keep = had;
-        for (size_t g = had; g < j.live.size(); g++)
-          if (::espn::sport_list_keeps(j.sport_lg, mine, j.live[g].league, j.live[g].away_id, j.live[g].home_id)) {
-            if (keep != g)
-              j.live[keep] = std::move(j.live[g]);
-            keep++;
-          }
-        while (j.live.size() > keep)
-          j.live.pop_back();
-      }
       // The board has no game on it and this league has one: hand it over
       // now, and read the leagues left in a job of their own.
       if (::espn::scan_show_now(j.scan_early, j.live.size(), j.scan_leagues.size() - li - 1) && !this->job_moot_) {
@@ -7111,7 +7105,7 @@ void GamedayComponent::apply_job_() {
     this->scan_live_leagues_ = ::espn::scan_live_after(this->scan_live_leagues_, ::espn::scan_live_leagues(j.live),
                                                        j.scan_ok && !part);
     if (j.want_finals && !part)
-      this->recap_absorb_(j, (int64_t) this->time_->timestamp_now());
+      this->recap_absorb_(j);
     // A switch from the kept list read nothing, so it says nothing about ESPN.
     // A look in place of a game ESPN stopped serving keeps the run of failures
     // until the game it picks reads: that one may not be served either, and
@@ -10266,8 +10260,9 @@ bool GamedayComponent::recap_job_(Job &j, int64_t tnow) {
     const size_t g = ::espn::game_league_slot(i);
     if (!(leagues & ::espn::league_bit(i)) || g >= ::espn::kGameLeagueCount)
       continue;
-    if (this->recap_walks_[g].back.back_due(::espn::espn_day(tnow, i), ::espn::recap_count(this->recap_days_, i),
-                                      j.recap_day)) {
+    const int32_t today = ::espn::espn_day(tnow, i);
+    if (this->recap_walks_[g].back.back_due(today, ::espn::recap_count(this->recap_days_, i),
+                                            ::espn::recap_count(this->recap_days_, i, today), j.recap_day)) {
       j.need_recap = true;
       j.recap_forward = false;
       j.recap_league = i;
@@ -10333,7 +10328,7 @@ void GamedayComponent::apply_recap_job_() {
     d.day = j.recap_day;
     d.finals.assign(std::make_move_iterator(j.finals.begin()), std::make_move_iterator(j.finals.end()));
     ::espn::recap_merge(this->recap_days_, std::move(d));
-    this->recap_walks_[g].back.back_read(today, ::espn::recap_count(this->recap_days_, i));
+    this->recap_walks_[g].back.back_read(::espn::recap_count(this->recap_days_, i, j.recap_day));
     if (this->recap_walks_[g].back.step == ::espn::RecapWalk::kDone)
       ESP_LOGI(TAG, "Recent %s finals: %u", ::espn::recap_league_word(i),
                (unsigned) ::espn::recap_count(this->recap_days_, i));
@@ -10343,22 +10338,30 @@ void GamedayComponent::apply_recap_job_() {
   this->schedule_next_(0);
 }
 
-// A scan's finals and games to come go in as today's (recap.h).
-void GamedayComponent::recap_absorb_(const Job &j, int64_t tnow) {
-  ::espn::recap_absorb(this->recap_days_, j.finals, j.pending, tnow);
-  this->recap_scan_next_ = ::espn::recap_scan_next(j.next_kickoff, j.pending, tnow);
+// A scan's finals and games to come go in as the day's it read (recap.h),
+// not the next one's when ESPN's day turned over while it ran.
+void GamedayComponent::recap_absorb_(const Job &j) {
+  ::espn::recap_absorb(this->recap_days_, j.finals, j.pending, j.scan_read, j.recap_now);
+  this->recap_scan_next_ =
+      ::espn::recap_scan_next(j.next_kickoff, j.pending, (int64_t) this->time_->timestamp_now());
   this->recap_rebuild_();
 }
 
-// Finals and a next game read with a tournament row's filter are the wrong
-// ones without it, and the other way round: the rotation reads its days
-// again when a row starts or stops, or the mode changes to or from it. A
-// favorite's game held over the row changes nothing.
-void GamedayComponent::recap_follow_tourney_() {
-  const uint8_t t = this->prefs2_.mode == (uint8_t) Mode::FAVORITES ? this->prefs_tourney_.tourney : 0;
-  if (t == this->recap_tourney_)
+// Finals and a next game read with a tournament row's filter, or for a sport
+// playlist's teams alone, are the wrong ones without it, and the other way
+// round: the rotation reads its days again when a row or a playlist starts
+// or stops, its teams change, or the mode changes to or from it. A
+// favorite's game held over the row changes nothing: it is no live mode, so
+// no rotation.
+void GamedayComponent::recap_follow_list_() {
+  if (!this->live_mode_())
     return;
-  this->recap_tourney_ = t;
+  const ::espn::LeagueMask sports = this->sport_list_();
+  const uint32_t key = ::espn::sport_list_finals_key(sports != 0 ? this->prefs_tourney_.tourney : 0, sports,
+                                                     this->sport_list_teams_());
+  if (key == this->recap_key_)
+    return;
+  this->recap_key_ = key;
   this->recap_days_.clear();
   this->recap_cards_.clear();
   for (auto &r : this->recap_walks_)

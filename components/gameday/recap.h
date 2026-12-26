@@ -85,7 +85,8 @@ static const int kRecapMaxDays = 7;
 struct RecapWalk {
   static constexpr uint8_t kDone = kRecapMaxDays + 1;
   uint8_t step{0};  // the next day back (or ahead) to read, 1 to kRecapMaxDays; 0 not started; kDone ended
-  int32_t day{0};   // the league's ESPN day the walk ended on
+  int32_t day{0};   // the league's ESPN day the walk ended on, or back, the one it is under way for
+  int32_t known{INT32_MIN};  // back: the days before this one were read after they were over
 
   void finish(int32_t today) {
     this->step = kDone;
@@ -93,13 +94,22 @@ struct RecapWalk {
   }
 
   // Back: the day to read now, into read_day, or false when there is none.
-  // have: the league's finals already held. A walk that ended with nothing
-  // starts again on a new day.
-  bool back_due(int32_t today, size_t have, int32_t &read_day) {
-    if (this->step == kDone && this->day != today && have == 0)
+  // have: the league's finals already held; have_today: today's of them. A
+  // new day starts the walk again: what is held for the day it last ended on
+  // came from scans while games were still being played, or from none at all
+  // with the panel dark, and the days since have not been read. It goes no
+  // further back than that day, unless nothing is held.
+  bool back_due(int32_t today, size_t have, size_t have_today, int32_t &read_day) {
+    if (this->day != today) {
+      if (have == 0)
+        this->known = INT32_MIN;
+      else if (this->step == kDone)
+        this->known = this->day;
       this->step = 0;
+      this->day = today;
+    }
     if (this->step == 0) {
-      if (have >= kRecapMinFinals) {
+      if (have_today >= kRecapMinFinals) {
         this->finish(today);  // today's scan already had enough
         return false;
       }
@@ -107,13 +117,19 @@ struct RecapWalk {
     }
     if (this->step >= kRecapMaxDays)
       return false;
+    if (today - this->step < this->known) {
+      this->finish(today);
+      return false;
+    }
     read_day = today - this->step;
     return true;
   }
-  // Back: a day was read and the league now holds `have` finals.
-  void back_read(int32_t today, size_t have) {
+  // Back: a day was read and the league now holds `have` finals from that
+  // day on (recap_count's since). It ends on the day back_due was asked for,
+  // not on a new one that began while the read ran.
+  void back_read(size_t have) {
     if (have >= kRecapMinFinals || ++this->step >= kRecapMaxDays)
-      this->finish(today);
+      this->finish(this->day);
   }
 
   // Forward: the day to read now, or false. next: the kickoff the walk found
@@ -362,10 +378,11 @@ inline void recap_share(const size_t (&have)[kLeagueCount], size_t cap, size_t (
 
 // A scan's finals and games to come are today's: they replace what the list
 // had for today, so the rotation fills up as games end and drops the ones
-// that started. A league with neither keeps its days, so a scan that failed
+// that started, were postponed or canceled. read: the leagues ESPN answered
+// for. A league it didn't answer for keeps its days, so a scan that failed
 // for one league never empties it. Each league keeps only the games to come
 // its share of a loop could show.
-inline void recap_absorb(RecapDays &days, const FinalList &finals, const PendingList &pending,
+inline void recap_absorb(RecapDays &days, const FinalList &finals, const PendingList &pending, LeagueMask read,
                          int64_t now) {
   size_t have[kLeagueCount] = {}, keep[kLeagueCount];
   auto today = [now](const Pending &p) {
@@ -386,7 +403,7 @@ inline void recap_absorb(RecapDays &days, const FinalList &finals, const Pending
     for (const auto &p : pending)
       if (p.league == league && d.later.size() < keep[league] && today(p))
         d.later.push_back(p);
-    if (!d.finals.empty() || !d.later.empty())
+    if (!d.finals.empty() || !d.later.empty() || (read & league_bit(league)) != 0)
       recap_merge(days, std::move(d));
   }
   recap_trim(days, now);
@@ -407,10 +424,11 @@ inline int64_t recap_scan_next(int64_t next_kickoff, const PendingList &pending,
   return best;
 }
 
-inline size_t recap_count(const RecapDays &days, uint8_t league) {
+// A league's finals held, from ESPN day `since` on.
+inline size_t recap_count(const RecapDays &days, uint8_t league, int32_t since = INT32_MIN) {
   size_t n = 0;
   for (const auto &d : days)
-    if (d.league == league)
+    if (d.league == league && d.day >= since)
       n += d.finals.size();
   return n;
 }

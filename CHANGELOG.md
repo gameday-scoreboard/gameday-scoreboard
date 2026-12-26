@@ -93,6 +93,7 @@ The device page is new, with a live picture of your panel you can tap to change 
 ### 🐛 Fixes
 
 - 🏀 Small colleges on a bigger school's schedule, like Justice at Grand Canyon, now show their logo. Many left an empty space, or froze the panel for most of a second, because ESPN sent the picture at full size
+- 🌙 Last night's late games are in the final scores the next morning, after a night with the screen off. A postponed game leaves **Later today**, and a tournament no longer mixes in other games from your teams' leagues
 - 📶 When your Wi-Fi is out for up to about a minute, as when a router restarts quickly, the panel rejoins without restarting itself. A longer outage still gets one restart, 90 seconds in, but never while your phone is connected to fix its Wi-Fi, or in the 3 minutes after you press the top button
 - 📱 A panel no longer restarts itself now and then as its Wi-Fi comes back while the Game Day app is connected over Bluetooth
 - 🖼️ Uploading a PNG while the panel loads a team logo or another PNG no longer leaves specks of the wrong color in it

@@ -285,7 +285,7 @@ static void test_pwhl_day() {
   for (int64_t now : {over - 1, over}) {
     const bool on = now < over;
     live.clear(), finals.clear(), pending.clear(), strip.clear();
-    CHECK(parse_live_games(json, live, &next, &finals, &pending, nullptr, nullptr, 0, nullptr, now));
+    CHECK(parse_live_games(json, live, &next, &finals, &pending, nullptr, nullptr, 0, nullptr, false, now));
     CHECK_EQ((int) live.size(), on ? 1 : 0);
     CHECK_EQ((int) finals.size(), on ? 0 : 1);
     CHECK(parse_strip_day(json, (uint8_t) League::PWHL, strip, now));

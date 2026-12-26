@@ -1789,12 +1789,22 @@ void test_list_sports() {
   SCHECK(sport_list_scan(NFL | NBA, teams).size() == 2, "a team's league that is a sport already: read once");
   SCHECK(sport_list_scan(NHL, {}).size() == 1, "sports alone");
   const uint8_t nfl = (uint8_t) League::NFL, nba = (uint8_t) League::NBA;
-  SCHECK(sport_list_keeps(NFL, teams, nfl, 21, 22), "any NFL game");
-  SCHECK(sport_list_keeps(NFL, teams, nba, 6, 13) && sport_list_keeps(NFL, teams, nba, 13, 6),
-         "the Mavericks game, home or away");
-  SCHECK(!sport_list_keeps(NFL, teams, nba, 13, 2), "another NBA game isn't in the rotation");
-  SCHECK(!sport_list_keeps(NFL, teams, (uint8_t) League::WNBA, 6, 2), "the same id in another league isn't the team");
-  SCHECK(sport_list_keeps(0, teams, nba, 13, 2), "no sport playlist: every game");
+  SCHECK(!sport_list_teams_only(NFL, nfl), "every NFL game");
+  SCHECK(sport_list_teams_only(NFL, nba), "the NBA for the Mavericks alone");
+  SCHECK(!sport_list_teams_only(0, nba), "no sport playlist: every game");
+  // The finals rotation's days are read again when the games they leave out
+  // change, and only then.
+  const std::vector<TeamRef> mavs = {{nba, 6}}, spurs = {{nba, 24}}, wnba = {{(uint8_t) League::WNBA, 6}};
+  const uint32_t key = sport_list_finals_key(0, NFL, teams);
+  SCHECK(sport_list_finals_key(0, 0, {}) == 0, "Live games: every game");
+  SCHECK(sport_list_finals_key(0, NFL | NBA, teams) == 0, "both teams' leagues read whole: every game");
+  SCHECK(sport_list_finals_key(0, NFL, {{nba, 0}}) == 0, "an empty slot is no team");
+  SCHECK(key != 0 && key == sport_list_finals_key(0, NFL, mavs), "the Cowboys' league is read whole anyway");
+  SCHECK(key == sport_list_finals_key(0, NFL, {teams[1], teams[0]}), "the order changes nothing");
+  SCHECK(key != sport_list_finals_key(0, NFL, spurs), "another team");
+  SCHECK(key != sport_list_finals_key(0, NFL, wnba), "the same id in another league");
+  SCHECK(sport_list_finals_key(1, NFL, mavs) != key, "a tournament row");
+  SCHECK(sport_list_finals_key(1, NFL, {}) != sport_list_finals_key(2, NFL, {}), "another tournament row");
 
   // '@lg' alone (the settings import, for a playlist sent without sports)
   // keeps the sports the playlist of that name has.
