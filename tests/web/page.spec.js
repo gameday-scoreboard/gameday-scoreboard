@@ -3388,6 +3388,8 @@ test("weather: Pirate Weather with a key, which is never shown", async ({ page, 
   await expect(page.locator("#wxKeyNew")).toBeHidden();
   await expect(page.locator("#wxOwn")).toBeHidden();
   await expect(page.locator("#wxGoes")).toContainText("your key go to Pirate Weather");
+  // The same note under Showing on Home
+  await expect(page.locator("#wxpGoes")).toHaveText(await page.locator("#wxGoes").textContent());
   expect(JSON.stringify(await deviceState(request))).not.toContain("ab12-secret-key");
   await page.reload();
   await tab(page, "display");
@@ -3399,6 +3401,7 @@ test("weather: Pirate Weather with a key, which is never shown", async ({ page, 
   await expectSet(request, { wxsrc: "1", wxkey: "" });
   await expect(page.locator("#wxKeyNew")).toBeVisible();
   await expect(page.locator("#wxGoes")).toContainText("Your town goes to Open-Meteo for the forecast");
+  await expect(page.locator("#wxpGoes")).toContainText("Your town goes to Open-Meteo for the forecast");
   await page.locator("#wxSrc").selectOption("0");
   await expectSet(request, { wxsrc: "0" });
   await expect(page.locator("#wxKeyBox")).toBeHidden();

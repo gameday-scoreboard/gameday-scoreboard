@@ -320,7 +320,7 @@ const homeColleges = (state) => {
             <div class="pgsub" id="wxpLineSub">Bottom line</div>
             <div class="chips pgchips" id="wxpLineChips" role="group" aria-label="Bottom line"></div>
           </div>
-          <p class="hint">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.</p>
+          <p class="hint" id="wxpGoes">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.</p>
         </div>
       </div>
     </div>
@@ -2594,7 +2594,7 @@ const homeColleges = (state) => {
     const own = S.wxsrc ? wxOwnText() : "";
     $("#wxOwn").hidden = !own;
     $("#wxOwn").textContent = own;
-    $("#wxGoes").textContent = S.wxsrc && S.wxkey_set
+    $("#wxGoes").textContent = $("#wxpGoes").textContent = S.wxsrc && S.wxkey_set
       ? "Your town's place on the map and your key go to Pirate Weather for the forecast. Open-Meteo finds the town, and the usual sources fill in when Pirate Weather can't be used."
       : wxGoesUsual;
     const w = S.wx;
