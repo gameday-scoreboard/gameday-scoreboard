@@ -7623,6 +7623,7 @@ const SWITCHES = {
   wake: { at: "display/wake" },
   holidayfx: { at: "display/after", state: { after: "effects" } },
   takeover: { at: "teams/play", state: { town: "Coppell" } },
+  clkdate: { at: "display/clock" },
   fliss: { at: "display/flights", state: { town: "75019", wxon: true, wx: { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 0, wait_s: 0 } } },
   down: { at: "display/line" },
   count: { at: "display/line", state: ALL_SPORTS },
@@ -7759,6 +7760,80 @@ test("weather page: picked with no town, Home asks for one right there", async (
   await expect(page.locator("#wxpCtls")).toBeHidden();
   await expect(page.locator("#pageTown")).toBeHidden();
   await expect(page.locator("#pageStatus")).toBeHidden();
+});
+
+test("clock page: Look picks how the time is drawn", async ({ page, request }) => {
+  await reset(request, { clklook: 0 });
+  await page.goto("/");
+  // The line under the tiles opens the Clock's own page
+  const line = page.locator("#showMore").getByRole("button", { name: /Clock settings/ });
+  await expect(line).toBeHidden();
+  await pickPage(page, "Clock");
+  await line.click();
+  await expect(page).toHaveURL(/#display\/clock$/);
+  const looks = page.locator("#clkLookChips .chip");
+  await expect(page.locator("#clkCtls")).toBeVisible();
+  await expect(looks).toHaveText(["Digital", "Nixie tubes", "Wall clock", "Night dial", "Flip cards", "Old scoreboard", "Ballpark sky"]);
+  await expect(page.locator("#clkLookChips .chip.on")).toHaveText("Digital");
+  await looks.nth(1).click();
+  await expectSet(request, { clklook: "1" });
+  await expect.poll(async () => (await deviceState(request)).clklook).toBe(1);
+  await expect(page.locator("#clkLookChips .chip.on")).toHaveText("Nixie tubes");
+  await looks.nth(6).click();
+  await expectSet(request, { clklook: "6" });
+  // The Display tab has it whatever the panel shows, with the look by its name
+  await tab(page, "board");
+  await pickPage(page, "Scoreboard");
+  await expect(line).toBeHidden();
+  await tab(page, "display");
+  await expect(page.getByRole("button", { name: /^Clock\b/ })).toContainText("Ballpark sky");
+});
+
+test("clock page: Show date is Digital's own switch", async ({ page, request }) => {
+  await reset(request, { clklook: 0 });
+  await page.goto("/");
+  await open(page, "display/clock");
+  const row = page.locator("#clkDateRow"), looks = page.locator("#clkLookChips .chip");
+  await expect(row).toBeVisible();
+  await expect(row.locator("label")).toContainText("Show date");
+  await expect(row.locator(".sw")).toHaveAttribute("aria-checked", "true");
+  await row.locator(".sw").click();
+  await expectSet(request, { clkdate: "0" });
+  // Another look hides it, and Digital finds it as it was left
+  await looks.nth(1).click();
+  await expect(row).toBeHidden();
+  await expect.poll(async () => (await deviceState(request)).clklook).toBe(1);
+  await looks.nth(0).click();
+  await expect(row).toBeVisible();
+  await expect(row.locator(".sw")).toHaveAttribute("aria-checked", "false");
+  expect((await deviceState(request)).clkdate).toBe(false);
+  // Firmware with the looks and not the switch
+  await reset(request, { clklook: 0, clkdate: null });
+  await page.reload();
+  await expect(page.locator("#clkCtls")).toBeVisible();
+  await expect(row).toBeHidden();
+});
+
+test("clock page: Look shows when the page opens on it before the settings are read", async ({ page, request }) => {
+  await reset(request, { clklook: 3 });
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route("**/gameday/state*", async (route) => { await held; await route.continue(); });
+  await page.goto("/#display/clock");
+  await expect(page.locator("#clkCtls")).toBeHidden();
+  release();
+  await expect(page.locator("#clkCtls")).toBeVisible();
+  await expect(page.locator("#clkLookChips .chip.on")).toHaveText("Night dial");
+});
+
+test("clock page: firmware from before the looks has no Look", async ({ page, request }) => {
+  await reset(request, { clklook: null });
+  await page.goto("/");
+  await pickPage(page, "Clock");
+  await expect(page.locator("#showMore").getByRole("button", { name: /Clock settings/ })).toBeHidden();
+  await tab(page, "display");
+  await expect(page.getByRole("button", { name: /^Weather\b/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Clock\b/ })).toBeHidden();
 });
 
 test("weather page: a town Open-Meteo doesn't know is asked for again", async ({ page, request }) => {

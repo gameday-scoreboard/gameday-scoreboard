@@ -84,7 +84,7 @@ Home opens with a live picture of the panel's screen, drawn as LED dots: the gam
 | The next game, a final, or what's between games | The picture | **What takes turns** |
 | | The bottom line | **Line at the bottom** |
 | F1, Golf or UFC | Anywhere | That sport's page |
-| Clock | Anywhere | **Time zone** |
+| Clock | Anywhere | **Clock**, with its [looks](#the-other-screens). **Time zone** is a button under the picture |
 | Weather, Flights, Effects or Smart board | Anywhere | That screen's settings |
 | A message you put up from this page | Anywhere | **Show a message** |
 | A picture you put up from this page | Anywhere | **Pictures** |
@@ -118,7 +118,7 @@ When something is wrong, a line above the picture says what, like **No internet*
 
 **Showing** picks the screen the panel shows, by picture: **Scoreboard**, **Clock**, **Weather**, **Flights**, **Effects** and **Smart board**. Tap one to put it up. The one showing now has a check mark, and the mark moves when the screen is changed from the app, the remote or Home Assistant. The pictures are examples, so the clock, the scores and the rows on your panel are your own. See [Brightness and the clock](/using/brightness-and-clock/).
 
-On Weather, Flights, Effects or the Smart board, a line under the tiles opens that screen's settings, like **Weather settings**. They're on the Display tab too, whatever the panel shows.
+On every screen but the Scoreboard, a line under the tiles opens that screen's settings, like **Weather settings**. They're on the Display tab too, whatever the panel shows.
 
 **Weather** and **Flights** need your town. With no town, a box asks **Where's the panel?**: type a ZIP code or a town and tap **Show weather** (or **Show planes**). A town the panel found by itself asks **Is this your town?** with **Yes** and **Change**. Once it's set, the town shows with a **Change** button. See [Weather](/using/weather/#set-your-town). A line under the picture says what the screen is doing, like **Weather · Coppell, Texas · 71°F and cloudy · updated 1 min ago** or **Flights · 8 planes nearby, from adsb.lol, read 20 s ago**.
 
@@ -349,10 +349,15 @@ Every card is on to start except News headlines, the Game Day card and Weather (
 
 The settings for the screens you pick under **Showing** on Home. Each change shows on the panel as you tap it, if that screen is up.
 
+- **Clock**: **Look** picks how the time is drawn, and **Show date** is under it while the look is **Digital**. See [The Clock page](/using/brightness-and-clock/#the-clock-page).
 - **Weather**: a **Town or ZIP code** box with **Look up**, the place the panel found, and when the forecast was last read and what it said. **Look** picks **Sky**, **Big picture**, **Day ahead** or **Take turns**, by picture. **Degrees** picks °F, °C or Auto, and **Bottom line** picks whether the [bottom line](/using/weather/#the-line-along-the-bottom) takes turns or stays on one thing. See [Weather](/using/weather/).
 - **Flights**: **Look** (**Radar**, **Out the window**, **Flight board**, **The trip** or **Take turns**), **Within**, **Rare planes**, **Which planes**, **When the sky is empty** and **Show the Space Station passing over**. **Where the planes come from** has an optional **ADS-B receiver** and an optional **adsb.lol key**. A line says what it's reading. See [Flights](/using/flights/).
 - **Effects**: one of 52 moving patterns in place of the scoreboard, with **Effect**, **Palette**, **Speed** and **Intensity**. **Effect playlists** are up to 4 named lists of effects the panel steps through, each effect with its own palette, speed, intensity and time on screen, and a **Shuffle** switch. **New effect playlist** makes one and **Play** starts it. Once you have one, an **Effect playlist** picker starts or stops it. See [Effects](/using/effects/).
 - **Smart board**: the words and color of its four rows, **Row 1** to **Row 4**, with **Edit** or **Add** on each. Home Assistant usually fills them, and writes over a row you change here at its next update. See [Smart board](/using/smart-board/#the-rows).
+
+:::note[Coming in the next app update]
+The Game Day app gets the Clock's **Look** and **Show date** too. Until then, set them on the device page.
+:::
 
 ## Device
 

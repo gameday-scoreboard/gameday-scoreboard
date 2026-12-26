@@ -390,7 +390,7 @@ none: [["mine", "", ""], ["display/turns", "", "all"]],
 race: [["teams/f1", "", "all"]],
 golf: [["teams/golf", "", "all"]],
 fight: [["teams/ufc", "", "all"]],
-Clock: [["device/time", "", "all"]],
+Clock: [["display/clock", "", "all"], ["device/time", "", ""]],
 Weather: [["display/weather", "", "all"]],
 Flights: [["display/flights", "", "all"]],
 Effects: [["display/effects", "", "all"]],
@@ -455,6 +455,7 @@ display: [
 { id: "night", name: "Night schedule", icon: "moon", say: "Dims the panel or turns it off overnight.", words: "dark bedtime sleep dim bright hours turn off overnight", cards: ["nightCtls"] },
 ] },
 { name: "The other screens", rows: [
+{ id: "clock", name: "Clock", icon: "clock", say: "How the time is drawn.", words: "look face nixie tubes wall dial flip cards ballpark sky digital date", cards: ["clkCtls"] },
 { id: "weather", name: "Weather", icon: "cloud", say: "For your town.", words: "forecast temperature degrees town zip celsius rain location", cards: ["wxCard", "wxpSet"] },
 { id: "flights", name: "Flights", icon: "plane", say: "The planes near your home.", words: "airplane ads-b receiver radar rare take the panel space station", cards: ["flCtls", "flCard"] },
 { id: "effects", name: "Effects", icon: "fx", say: "Moving patterns in place of the scoreboard.", words: "wled fire patterns palette playlist lights", cards: ["fxNow", "fxCard"] },
@@ -575,6 +576,7 @@ const NOW = {
 "display/pictures": () => { const n = libOn() ? (L.items || []).length : (S.pics || []).length; return cardNow("picture", n ? n + (n === 1 ? " picture" : " pictures") : ""); },
 "display/countdown": () => cardNow("custom", S.cddate ? S.cdname || "On" : ""),
 "display/night": () => (S.night ? clock12(S.nightstart) + " to " + clock12(S.nightend) + (S.nightscreen ? ", dim" : ", dark") : "Off"),
+"display/clock": () => { const c = $("#clkLookChips .on"); return c ? c.textContent : ""; },
 "display/weather": () => (S.wx && S.wx.place) || S.town || "Needs your town",
 "display/flights": () => (S.fl && !S.fl.place ? "Needs your town" : S.fl ? "Within " + S.fl.radius : ""),
 "display/effects": () => entValue("Effect"),
@@ -1001,6 +1003,13 @@ document.body.innerHTML = `
 <div class="ctl"><label for="nightEnd">Ends at</label><input type="time" id="nightEnd" class="num time" required></div>
 <div class="ctl" id="nightLevelRow"><label for="nightLevel">Night brightness</label><input type="range" id="nightLevel" min="1" max="255" step="1"><span class="val" id="nightLevelVal" aria-hidden="true"></span></div>
 </div>
+</div>
+</div>
+<div class="card" id="clkCtls" hidden>
+<div class="cbody">
+<div class="pgsub">Look</div>
+<div class="chips pgchips" id="clkLookChips" role="group" aria-label="Clock look"></div>
+<div class="ctl" id="clkDateRow"><label>Show date<small>The date and AM or PM under the time. Off, the numbers fill the screen.</small></label><button class="sw" data-set="clkdate" aria-label="Show date"></button></div>
 </div>
 </div>
 <div class="card" id="wxCard" hidden>
@@ -1910,7 +1919,7 @@ const pairs = new Map(v.split(",").map((p) => p.split(":")));
 return ((S && S.cards) || []).map((c) => (pairs.has(c.id) ? Object.assign({}, c, { on: pairs.get(c.id) === "1" }) : c));
 },
 cdname: String, cddate: (v) => (v === "none" ? "" : v),
-town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number,
+town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number, clklook: Number, clkdate: (v) => v === "1",
 leaderboards: (v) => {
 const m = lbParse(S && S.leaderboards);
 for (const [sport, keys] of lbParse(v)) m.set(sport, keys);
@@ -3186,7 +3195,7 @@ const PAGE_PICS = {
 "Weather": LOOK_PICS.wx2,
 "Flights": LOOK_PICS.fl1,
 "Scoreboard": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAJFBMVEX///+9yr3/0gC9vr05iUopaTEgZcUYWawIOBDNECm0DCAAAABtKEqUAAACJ0lEQVR42u2VMW7rMAyGNRbQpM1z1zdq1AV6hJ4gV8jwlqehgK9g9AbtItRDYOty7ydlyZJjJ1bykIcCJQSFosRPJMXAwt8p4gewDjj50+n4GyMsPz5HDD/WAXiEJfmO4+dDAccjpVACxvoIYg3gjhqM96bgPx4MyGrAb1j1jI/vxEXnXZPufcDwQwnIiua/nif5tQog32F4/6eAsvOuSQAM5xHsrQHcUYPhQgpkF0KmhZPeCbGIwHeXAeSVFrJYrwPOajA7uAWA37B4xlXJAI4AWUr7OlEULOFqAVkJGCBcJUCUMCHvBfj/CUATybyRfj6u3wPg2Cqj4qZDcjdAxlmyKmdDHcDNrmijjb/jKoC6ThIgBS95VEQg8wiAuQmAf0CswW0A7/ytACfCI041CKHUFPHxnYiPqceXlH52SHn6/ggOh0PL8krTWzvPbGhfosFitskc5q7rZsBSrLKqbSwASrWkMSRJswn48xSP2LZRls9Ca8hDNUARp6ELtgBiCVBE4Cvt5Is92r0KQOCqDZFzBgkA5AVAnsIEoCvtXkBWRAC4iE0sYqtSDdQZ4MozNqV5fsZ97dKfWQxshjvR9BqqNl5DDUZ20RcApgCwyr6YTAIAB6hhECbSgs5+vAFPHQB6FeBhCxHFXVrhcG94iZXpiwi0BmFOge71bMCupt0J4BNA620AuYVUQwQc8BTaHIEXequIdBfnntUg5haWiI5qUCH9iu0v9IhsOX6yDsgAAAAASUVORK5CYII=",
-"Clock": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABAAQMAAADoGO08AAAABlBMVEX///8AAABVwtN+AAAAfElEQVR42mP4jwYYRgXoJfDz/ef7z+4jCXw7/3b+LXkkgS/va++jCHwCajmEouX9+/u3kAV+Hk/sRxEYJL799v//j///3yIEPpyp/50sf7YeIbB1/++o/28RAt+AAk7/39gjCez+Hff/PZKKs7t/PJY/Xo9k7ffRNEZPAQCKBOpdsd7TuAAAAABJRU5ErkJggg==",
+"Clock": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABAAgMAAACvuJfsAAAACVBMVEX////Gw8YAAABEc3clAAAA50lEQVR42u2SsQ3CMBBFn8EVooCCKbICRQagoHLNKIghmAFFFJZwR4ELZsgSaSjoYmGKxMJIEURIoETiGlvn77t//77IeB2DN+9IQI22K4DBDvI1QJR4W6ELAFmfGeSbwFxFiV+TvKl1J4VqrWSFzsi/3CIOVf/un1BxfGa5v2F+QTI4jJvqoeVE1gOSLQHOFUeN3xdHjdcFUGprozEd5znSSTtHOs6kOA7TtLmFxFdVn9ddAENdApixBJg+kbQzQCxm3sDiCngjY4C/BOWXwCRcogrpg4NrGlNMkpOhNImFoUnSjm3zDjV3Qu28tJVoAAAAAElFTkSuQmCC",
 "Smart board": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAElBMVEX///8A4uYg4kH/0gD/ICAAAAAacL+0AAAB3UlEQVR42uWXXZKDIAzHefEAPHgBZzwB4w3cd6zN/a+yBAiEL4tru9vpMqKWIT//CQSogItFPAUghCiIvI3KfV0bANBDAWBtVFa4f70OoI1kUwfhEazNthNgNW4YV+wzi4Ee8C78h4X9HWsAsJorcAABFUB0oQmgjl0AdKEJqLqQK4gBLQEsiP0AH2kXBydBxBEIQ4sTKYwCB5wp69Vc+HsAvCuA0qVWbtM0w1S0zgngSMgUbq8G6Dgfw7zkAOOKdYdqCtDYmTI/XQUIYMznCehZKIgrAmXEaUDMR/+euYBG6MZk5PcBsiA6o6jiuYC4GkAyEmEi3ewIoHyojkJZ9HAxFy4Cajvjm6dzd1FLG5CsCTaGMZBKGcsdLwW74hTRCHwOQGvlAKrpQjFyvGFfdvywqYcA2qPAXHxNsIB98WqOAJQD4Z1UKGT4eCw/AKBxrwJMpAAgFxT0A+wLV/NrgLAWWhfSldnG0EdPfejm+gGA2nk9lG2ETcrk9zmAHEFyq7OATY65VR0Q/jFk54NtiwA5SqcouJQoyPdGr8raOgOJtI27VDkf5Jur7ev7twHaGbmjtVsHEoBX3AaEczrf5tkwjo8AwzGADCQ8ioF3QTMXzCQaTdQZQJaAf52N39/xm3FGjF34AAAAAElFTkSuQmCC",
 };
 const drawnPic = (draw) => {
@@ -3235,6 +3244,9 @@ const wxpLine = chipRow($("#wxpLineChips"), [[0, "Takes turns"], [1, "High and l
 const flLookHome = lookTiles($("#flLookChips"),
 [[1, "Radar", [FL_LOOKS[0]]], [2, "Out the window", [FL_LOOKS[1]]], [3, "Flight board", [FL_LOOKS[2]]], [4, "The trip", [FL_LOOKS[3]]], [0, "Take turns", FL_LOOKS]],
 () => S.fllook || 0, (v) => setGD({ fllook: v }));
+const clkLook = chipRow($("#clkLookChips"),
+[[0, "Digital"], [1, "Nixie tubes"], [2, "Wall clock"], [3, "Night dial"], [4, "Flip cards"], [5, "Old scoreboard"], [6, "Ballpark sky"]],
+() => S.clklook || 0, (v) => setGD({ clklook: v }));
 const flEmptyHome = chipRow($("#flEmptyChips"), [[0, "Look farther out"], [1, "Show the weather"], [2, "Show the clock"]],
 () => S.flempty || 0, (v) => setGD({ flempty: v }));
 let flRadHome = null, flRadUnit = "";
@@ -3315,6 +3327,9 @@ $("#takeBack small").textContent = back + " comes back after the final.";
 $("#takeBackNow").textContent = "Back to " + back + " now";
 $("#takeBackNow").onclick = () => post(byName["Select Page"] || "select/Select Page", "set", { option: back });
 }
+$("#clkCtls").hidden = S.clklook === undefined;  // firmware from before the looks
+clkLook();
+$("#clkDateRow").hidden = S.clkdate === undefined || S.clklook !== 0;  // Digital's own
 const box = $("#pageTown");
 box.hidden = S.town === undefined || !(wx || fl);  // firmware from before the town
 if (box.hidden) return;
@@ -7279,7 +7294,7 @@ if (b.id === focus) b.focus({ preventScroll: true });
 });
 };
 
-const SCREEN_ROW = { Weather: "display/weather", Flights: "display/flights", Effects: "display/effects", "Smart board": "display/board" };
+const SCREEN_ROW = { Clock: "display/clock", Weather: "display/weather", Flights: "display/flights", Effects: "display/effects", "Smart board": "display/board" };
 const screenRow = jumpRow($("#showMore"), "", "", null);
 const takeJump = jumpRow($("#showMore"), "When your team plays", "teams/play", null);
 const follow = [

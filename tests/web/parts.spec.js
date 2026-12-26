@@ -90,16 +90,20 @@ test("the parts under the picture follow what the panel shows", async ({ page, r
   await live(request);
   await page.goto("/");
   await expect(names(page)).toHaveCount(4);
-  for (const [name, part, to] of [["Clock", "Time zone", ""], ["Weather", "Weather", "display/weather"], ["Flights", "Flights", "display/flights"],
+  for (const [name, part, to] of [["Weather", "Weather", "display/weather"], ["Flights", "Flights", "display/flights"],
     ["Effects", "Effects", "display/effects"], ["Smart board", "Smart board", "display/board"]]) {
     await show(request, name);
     await expect(names(page)).toHaveCount(1);
-    if (!to) continue;
     await expect(names(page)).toHaveText([part]);
     await names(page).click();
     await expect.poll(() => at(page)).toBe("#" + to);
     await page.goBack();
   }
+  await show(request, "Clock");
+  await expect(names(page)).toHaveText(["Clock", "Time zone"]);
+  await names(page).first().click();
+  await expect.poll(() => at(page)).toBe("#display/clock");
+  await page.goBack();
   await show(request, "Scoreboard");
   await expect(names(page)).toHaveCount(4);
 });
