@@ -8,7 +8,10 @@
 
 #include <cstring>
 
+#include "esphome/core/defines.h"
+#ifdef USE_LVGL
 #include <lvgl.h>
+#endif
 
 #include "picture_card.h"
 

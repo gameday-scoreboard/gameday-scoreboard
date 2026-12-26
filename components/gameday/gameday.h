@@ -131,6 +131,10 @@
 #include "esphome/components/http_request/update/http_request_update.h"
 #endif
 
+namespace espn {
+class Celebration;  // celebrate_fx.h, which only a build with LVGL has here
+}
+
 namespace esphome {
 namespace gameday {
 
