@@ -2695,6 +2695,9 @@ uint32_t GamedayComponent::alt_flip_in_ms_() const {
 // Runs the pick and puts the chosen entry's card on the board when it differs
 // from what is up. Returns true on a switch.
 bool GamedayComponent::fav_choose_(int64_t now_epoch) {
+  // The final of the game on the board has its ten seconds first (win_turn.h)
+  if (this->fav_shown_ >= 0 && this->sport_.wins.keeps(::espn::spot_event(this->game_.event_id), millis()))
+    return false;
   std::vector<::espn::FavGame> games = this->fav_games_();
   ::espn::FavChoice c = ::espn::pick_favorite(games, now_epoch, this->fav_rules_(), this->fav_base_,
                                               this->fav_base_since_, this->fav_pinned_);
@@ -3148,7 +3151,9 @@ void GamedayComponent::take_fav_read_(int index, GameSnapshot &g, bool team_read
   }
   std::string banner =
       shown || old_news || !this->score_banner() ? "" : ::espn::fav_score_banner(old, e.game, this->fav_rival_(e));
-  bool switched = this->fav_choose_(tnow);
+  // The read that ends the board's game is drawn before another game may take
+  // its place, or nobody would see how it ended. The next tick picks.
+  bool switched = !(shown && ::espn::ends_game(old, e.game)) && this->fav_choose_(tnow);
   if (switched && index == this->fav_shown_) {
     // This read's game just took the board (Jump to the action): it was the
     // board's poll, so the board is fresh and its next poll waits the interval.
@@ -8246,7 +8251,7 @@ void GamedayComponent::clock_next_line_(UpdateFields &f, const GameSnapshot &g) 
   if (this->demo_playing_() || !this->clock_set_() || !this->board_ready_)
     return CountdownCard::NONE;
   const GameSnapshot &g = this->game_;
-  if (g.valid && g.state == GameState::IN)
+  if ((g.valid && g.state == GameState::IN) || this->sport_.wins.plain_up(millis()))
     return CountdownCard::NONE;
   bool custom = this->card_on(::espn::Card::CUSTOM) && this->countdown_.ymd != 0 && now < this->custom_end_();
   // After the game's clock keeps the screen between games; the owner's own
@@ -11704,8 +11709,8 @@ void GamedayComponent::msg_show_(const std::string &page) {
   this->fire_action_("msg");  // gd_msg_card in firmware/pages/gameday-live.yaml
 }
 
-// Not over a live game, the demo, a splash, the panel's trouble line or the
-// Game Day card.
+// Not over a live game, the demo, a splash, a final's ten seconds, the
+// panel's trouble line or the Game Day card.
 bool GamedayComponent::card_between_(uint32_t now, bool message) const {
   return !this->gdcard_shown_ && this->board_between_(now, message);
 }
@@ -11718,7 +11723,8 @@ bool GamedayComponent::board_between_(uint32_t now, bool message) const {
     return false;
   const bool trouble = ::espn::msg_trouble(this->misses_, this->captive_,
                                            ::espn::clock_late(this->clock_set_(), this->since_join_ms_()));
-  return !this->demo_playing_() && this->last_fields_.game_state != "IN" && !trouble &&
+  return !this->demo_playing_() && this->last_fields_.game_state != "IN" && !trouble && !this->sport_.wins.on &&
+         !this->sport_.wins.plain_up(now) &&
          (this->splash_ms_ == 0 || now - this->splash_ms_ >= this->splash_hold_ms_);
 }
 

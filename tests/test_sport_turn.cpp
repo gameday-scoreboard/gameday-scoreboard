@@ -11,7 +11,9 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
+#include "favorites.h"
 #include "golf_page.h"
 #include "live_sports.h"
 #include "message.h"
@@ -628,6 +630,89 @@ static void test_loss_and_a_sport() {
   WinTurns wrap;
   wrap.add_plain(11, SportUp::NONE, false, 0xFFFFFFFFu - 4999);
   CHECK(wrap.holds(4999) && !wrap.holds(5000));
+}
+
+// A plain final comes with something else due at once: the turn of the other
+// favorite's live game (Take turns) and a message card set to Whenever no game
+// is on. Both wait until its ten seconds are up, on the board with a sport
+// waiting, and in a sport's turn where a film holds the final back 5 s first.
+static void test_final_and_what_is_due() {
+  struct Case {
+    SportUp up;
+    uint32_t final_ms, film_ms, done_ms;
+  };
+  for (const Case &c : {Case{SportUp::NONE, 29500, 0, 39500}, Case{SportUp::UFC, 80000, 5000, 95000}}) {
+    WinRun r;
+    FavRules rules;
+    rules.alternate = true;
+    rules.rotate_s = 30;
+    rules.release_s = 60;
+    std::vector<FavGame> games(2);
+    for (int i = 0; i < 2; i++) {
+      games[i].valid = true;
+      games[i].state = GameState::IN;
+      games[i].event = 11 + i;
+    }
+    // The other game is due half a second after the final
+    const int64_t since = kNow + (c.final_ms + 500) / 1000 - 30;
+    int shown = 0;
+    uint32_t flip_ms = 0, card_ms = 0;
+    bool card = false;
+    for (uint32_t now = 0; now <= c.done_ms + 5000; now += kTick) {
+      if (now == c.final_ms) {
+        CHECK(r.page() == c.up);
+        games[0].state = GameState::POST;
+        games[0].final_epoch = kNow + now / 1000;
+        r.wins.add_plain(11, r.t.up, false, now);
+        CHECK(r.wins.keeps(11, now) && !r.wins.keeps(12, now));
+      }
+      if (now >= c.final_ms && flip_ms == 0 && !r.wins.keeps(11 + shown, now)) {
+        shown = pick_favorite(games, kNow + now / 1000, rules, 0, since, -1).index;
+        if (shown == 1)
+          flip_ms = now;
+      }
+      const bool between = now >= c.final_ms && !r.wins.on && !r.wins.plain_up(now);
+      if (msg_turn(true, between, card, now, 0, kMsgPageMs) == MsgTurn::SHOW && card_ms == 0) {
+        card = true;
+        card_ms = now;
+      }
+      r.wins.board_game(11 + shown);
+      r.tick(now, SportUp::UFC, true, now >= c.final_ms && now < c.final_ms + c.film_ms);
+      if (now >= c.done_ms - 10000 && now < c.done_ms)
+        CHECK(r.page() == SportUp::NONE);
+    }
+    // The page's step runs after the pick, so one that had the screen is over a tick later
+    const uint32_t free_ms = c.up == SportUp::NONE ? c.done_ms : c.done_ms + kTick;
+    CHECK(flip_ms == free_ms);
+    CHECK(card_ms == free_ms);
+  }
+
+  // The owner picks another game: the last one's final has nothing left to show
+  WinRun queued;
+  queued.t.up = SportUp::GOLF;
+  queued.wins.add(a_win("GB WINS!"), 1000);
+  queued.wins.add_plain(11, SportUp::GOLF, false, 1000);
+  queued.wins.board_game(11);
+  CHECK(queued.wins.n == 2);
+  queued.wins.board_game(12);
+  CHECK(queued.wins.n == 1 && !queued.wins.plain_up(1000));  // another favorite's win stays
+  WinRun playing;
+  playing.t.up = SportUp::GOLF;
+  playing.wins.add_plain(11, SportUp::GOLF, false, 1000);
+  playing.tick(1000, SportUp::GOLF, true);
+  CHECK(playing.wins.plain_up(1000) && !playing.wins.over(1500));
+  playing.wins.board_game(12);
+  CHECK(playing.wins.over(1500));
+  WinTurns held;
+  held.add_plain(11, SportUp::NONE, false, 1000);
+  held.board_game(12);
+  CHECK(!held.holds(1000));
+  // but a win on the screen isn't cut off
+  WinRun win;
+  win.wins.add(a_win("GB WINS!"), 1000);
+  win.tick(1000, SportUp::NONE, true);
+  win.wins.board_game(12);
+  CHECK(win.wins.on && !win.wins.over(1500) && !win.wins.plain_up(1500));
 }
 
 // A favorite wins with two or four games up, and a second one right after it.
@@ -1324,6 +1409,7 @@ int main() {
   test_win_over_games();
   test_plain_final();
   test_loss_and_a_sport();
+  test_final_and_what_is_due();
   test_golf_gate();
   test_card_turns();
   test_fx_has_screen();

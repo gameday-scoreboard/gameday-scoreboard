@@ -6,7 +6,8 @@
 // as long as it plays, then what was up comes back. Two wins close together
 // play one after the other. A final with no celebration, a loss or a tie,
 // takes the screen the same way as the plain board, and holds the board when a
-// sport waits to take it over. Any other score stays where it is.
+// sport waits to take it over. Until its time is up no between-games card and
+// no other favorite's game takes its place. Any other score stays where it is.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -20,13 +21,18 @@ namespace espn {
 
 constexpr uint32_t kPlainFinalMs = 10 * 1000;  // under kSportBusyMaxMs, so a waiting sport lets it finish
 
+// Whether a read ends the game that was on.
+inline bool ends_game(const GameSnapshot &prev, const GameSnapshot &cur) {
+  return prev.valid && cur.valid && prev.event_id == cur.event_id && prev.state == GameState::IN &&
+         cur.state == GameState::POST && cur.completed;
+}
+
 // Whether a read ends the game of the team the board follows with nothing to
 // celebrate: a loss, a tie, or any final with Celebrations off. followed: the
 // board has a side. rival: the other side is a favorite too, whose win is
 // celebrated as big.
 inline bool plain_final(const GameSnapshot &prev, const GameSnapshot &cur, bool followed, bool rival, bool off) {
-  if (!followed || !prev.valid || !cur.valid || prev.event_id != cur.event_id || prev.state != GameState::IN ||
-      cur.state != GameState::POST || !cur.completed)
+  if (!followed || !ends_game(prev, cur))
     return false;
   const int margin = celeb_margin(cur);
   return off || margin == 0 || (margin < 0 && !rival);
@@ -36,6 +42,7 @@ struct WinTurns {
   std::array<CelebPlan, 4> next;  // the finals waiting, the first one first
   uint8_t n{0};
   bool on{false};  // a win has the screen, over whatever page has the turn
+  bool plain_on{false};  // what has it, or had it last, is a plain final
   uint32_t on_ms{0};
   uint32_t play_ms{0};
   uint32_t due_ms{0};  // when the first of them began to wait
@@ -68,6 +75,33 @@ struct WinTurns {
 
   bool holds(uint32_t now) const { return this->held_ms != 0 && now - this->held_ms < kPlainFinalMs; }
 
+  // A plain final waits for the screen, has it or holds the board: the cards
+  // stay down, and Favorite teams stays on its game (keeps).
+  bool plain_up(uint32_t now) const {
+    bool up = this->holds(now) || (this->on && this->plain_on);
+    for (uint8_t i = 0; i < this->n; i++)
+      up = up || this->next[i].kind == CelebKind::NONE;
+    return up;
+  }
+
+  bool keeps(uint32_t event, uint32_t now) const { return event == this->plain_event && this->plain_up(now); }
+
+  // The game on the board now. Another one, picked by the owner, has no use
+  // for the plain final of the last.
+  void board_game(uint32_t event) {
+    if (event == this->plain_event)
+      return;
+    this->held_ms = 0;
+    if (this->plain_on)
+      this->play_ms = 0;
+    uint8_t kept = 0;
+    for (uint8_t i = 0; i < this->n; i++) {
+      if (this->next[i].kind != CelebKind::NONE)
+        this->next[kept++] = this->next[i];
+    }
+    this->n = kept;
+  }
+
   bool over(uint32_t now) const { return this->on && now - this->on_ms >= this->play_ms; }
 
   // One step. board: the Scoreboard is up on a lit screen; off it, a win is
@@ -95,6 +129,7 @@ struct WinTurns {
     this->on = true;
     this->on_ms = now;
     this->play_ms = win.duration_ms;
+    this->plain_on = win.kind == CelebKind::NONE;
     return true;
   }
 };

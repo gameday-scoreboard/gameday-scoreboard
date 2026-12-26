@@ -268,6 +268,7 @@ void GamedayComponent::sport_tick_() {
   const ::espn::SportUp was = this->sport_page_();
   // Keep score covers the board, so a win would play behind it
   const bool seen = board && !this->keep_up();
+  p.wins.board_game(::espn::spot_event(this->game_.event_id));
   ::espn::CelebPlan win;
   const bool won = p.wins.step(seen, seen && this->sport_busy_(now), now, win);
   const bool games = this->games_step_(now);
