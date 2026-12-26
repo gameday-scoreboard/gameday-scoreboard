@@ -260,7 +260,19 @@ esphome:
                 id(gameday_ctl).sync_pick();
               }
             });
+            // Up over any page, so an effect in the owner's rotation waits
+            // for them.
+            id(gameday_ctl).set_fx_covers([]() {
+              return id(qc_active) || id(reg_active) || !lv_obj_is_hidden(id(boot_overlay));
+            });
             id(gd_fx_list_select).add_on_state_callback([](size_t index) {
+              // Picked while the owner's rotation had Effects up: the page
+              // didn't change, so the callback above never pinned it.
+              if (index > 0 && !id(gd_fx_pinned) && !id(gameday_ctl).fx_between_up() && !id(gd_fx_installing) &&
+                  id(page_manager).current_option() == "Effects") {
+                id(gd_fx_pinned) = true;
+                id(gameday_ctl).sync_pick();
+              }
               if ((int) index != id(gd_fx_list_at) && !id(gd_fx_installing)) {
                 id(gd_fx_list_at) = (int) index;
                 id(gameday_ctl).sync_pick();
@@ -295,6 +307,11 @@ script:
       - lambda: |-
           if (!id(gd_fx_restoring))
             return;
+          // The owner's rotation came back instead, and has its own order
+          if (id(gameday_ctl).rotating()) {
+            id(gd_fx_restoring) = false;
+            return;
+          }
           // Turned off or dark for the night since the start: both end an
           // effect, so the panel wakes on the Scoreboard.
           if (id(gameday_ctl).screen_dark()) {

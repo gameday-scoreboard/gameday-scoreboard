@@ -210,7 +210,7 @@ button { font: inherit; color: inherit; }
 .rotplay { width: 54px; height: 54px; border: 0; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; }
 .rotplay[hidden] { display: none; }
 .rotplay svg { width: 24px; height: 24px; fill: currentColor; }
-.showcard.turns #fxCtls, .showcard.turns #sbCtls, .showcard.turns #pageTown, .showcard.turns #flCtls, .showcard.turns #wxpCtls { display: none; }
+.showcard.turns #fxCtls, .showcard.turns #sbCtls, .showcard.turns #flCtls, .showcard.turns #wxpCtls { display: none; }
 #rotBox { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 12px; }
 .rotrow { position: relative; display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; gap: 11px; align-items: center; padding: 9px 10px; border-bottom: 1px solid var(--line); }
 .rotrow.on { background: var(--panel-2); }

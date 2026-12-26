@@ -13,13 +13,15 @@ To keep the board busy, add favorites from leagues that are in season, or switch
 
 ## Does it work during the offseason?
 
-Yes. Between seasons it shows the clock above, with your team's next game when ESPN has one. You can also show the clock page any time: set **Showing** on the device page's Home tab. See [Brightness and the clock](/using/brightness-and-clock/).
+Yes. Between seasons it shows the clock above, with your team's next game when ESPN has one. You can also show the clock page any time: add **Clock** to the list under **Showing** on the device page's Home tab and tap its picture. See [Brightness and the clock](/using/brightness-and-clock/).
 
 ## My team is playing. Why does it still show the clock?
 
-**Showing** is set to another page. A page you pick there, like **Clock**, **Effects** or **Smart board**, stays up until somebody picks another, even while your team is playing. To go back, open the app or the device page, and on the Home tab set **Showing** to **Scoreboard**.
+The panel is on another page. A **Clock**, **Effects** or **Smart board** page picked in the app, in Home Assistant or with the remote stays up until somebody picks another, even while your team is playing. To go back, set **Showing** in the app to **Scoreboard**, or tap the Scoreboard's picture in the list under **Showing** on the device page's Home tab.
 
-To have a clock or an effect only between games, leave **Showing** on **Scoreboard** and set **After the final** on the Display tab instead. See [Showing](/using/brightness-and-clock/#showing-the-scoreboard-or-the-clock).
+With a list playing on the device page, the game takes the panel only while **Games take over** is on. It's under **Before and after a game** on the Teams tab. See [Your own rotation](/using/rotation/#when-your-team-plays).
+
+To have a clock or an effect only between games, leave the panel on the **Scoreboard** and set **After the final** on the Display tab instead. See [Showing](/using/brightness-and-clock/#showing-the-scoreboard-or-the-clock).
 
 ## Which leagues does it cover?
 

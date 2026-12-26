@@ -50,6 +50,7 @@
 #include "fx_playlists.h"
 #include "league_switches.h"
 #include "playlists.h"
+#include "rotation.h"
 #include "scroll_speed.h"
 #include "set_request.h"
 
@@ -82,7 +83,7 @@ inline SettingType setting_type(const char *k) {
   static const char *const kText[] = {"fav1", "fav2", "fav3",       "fav4",     "tz",   "msg",
                                       "msgurl", "nightstart", "nightend", "nick", "cdname", "cddate", "hook",
                                       "sport", "livesp", "town", "after", "records", "teamup", "remote1", "remote2", "remote3", "remote4", "flrx",
-                                      "f1scenes", "f1driver", "golfscenes", "leaderboards", "big", "ufccards", "ufcfighters",
+                                      "f1scenes", "f1driver", "golfscenes", "leaderboards", "big", "ufccards", "ufcfighters", "rots",
 #if LEAGUE_NASCAR()
                                       "nascardriver",
 #endif
@@ -162,7 +163,7 @@ inline void settings_from_state(JsonObjectConst s, LeagueMask live_mask, int bri
                                       "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "wxline",   "wxlook",   "clklook",  "clkdate",  "flrad",    "flface",   "fllook",   "flrare",   "flkind",   "flempty",  "fliss",    "flrx",     "f1scenes", "f1moments", "f1driver", "f1look", "golfscenes", "golfmoments", "ufccards", "ufcfighters", "gameleaders",
                                       "msg",      "msgurl",   "msgevery", "autoupd",     "beta",
                                       "lists",    "list",     "sport",    "hook",       "pregame",  "remote1",  "remote2",  "remote3",  "remote4",
-                                      "fxlists",  "big",      "serpentine",
+                                      "fxlists",  "rots",     "big",      "serpentine",
 #if LEAGUE_NASCAR()
                                       "nascardriver",
 #endif
@@ -537,6 +538,9 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
             continue;
           break;
         }
+        if (k == "rots")  // rows from newer firmware are left out and listed
+          for (const auto &row : rot_left_out(text))
+            out.skipped.push_back(k + "=" + row);
         if (k == "f1scenes" || k == "golfscenes") {
           // A scene from newer firmware is left out and listed; the scenes
           // this one has still restore. A missing word isn't a scene.

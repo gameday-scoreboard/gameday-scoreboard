@@ -410,6 +410,12 @@ void test_left_out() {
   SCHECK(skipped(in, "fav1=nba:999999") && find(in, SetKind::FAV_SLOT) == nullptr, "an unknown slot was applied");
   SCHECK(skipped(in, "sparkle") && skipped(in, "created"), "unknown keys aren't listed");
   SCHECK(skipped(in, "tz=Mars/Olympus") && find(in, SetKind::TZ) == nullptr, "an unknown time zone was applied");
+  {
+    const SettingsImport rots = import(R"({"schema":1,"rots":"A=clock|30,standings|30"})");
+    SCHECK(rots.error.empty() && skipped(rots, "rots=standings|30") && rots.skipped.size() == 1 &&
+               find(rots, SetKind::ROTS) != nullptr,
+           "a row of the rotation this firmware can't show isn't listed");
+  }
   const SetOp *live = find(in, SetKind::LIVE);
   SCHECK(skipped(in, "live=xfl") && live != nullptr && live->mask == (1u << (uint8_t) League::NFL),
          "live wasn't kept to the leagues this firmware has");

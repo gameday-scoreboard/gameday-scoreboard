@@ -5,7 +5,7 @@ sidebar:
   order: 4.6
 ---
 
-When none of your teams is playing, the panel doesn't have to sit on a scoreboard. There are two ways to fill the time, and they work together.
+When none of your teams is playing, the panel doesn't have to sit on a scoreboard. There are two ways to fill the time, and they work together. To mix them yourself, with your own order and times, make [your own rotation](/using/rotation/).
 
 ## A page that takes over after the final
 
@@ -37,4 +37,4 @@ Your own countdown, the weather and your message keep their turns while the cloc
 
 Your message, pictures, news and the other cards that take the screen never use up a turn you can't see. While Flights, Weather or the Smart board is up, or a [golf round](/using/golf/#the-golf-page), [race](/using/f1/), [bout](/using/ufc/) or [two or four games](/using/games-on-screen/) have the screen, or you're [keeping score](/using/keep-score/), they wait, and carry on where they stopped once the board is back. A picture you just added still comes up next.
 
-You can also pick any of these pages yourself at any time, under **Showing** on the Home tab.
+You can also pick any of these pages yourself at any time, under **Showing** on the Home tab, or have several take turns in [your own rotation](/using/rotation/).

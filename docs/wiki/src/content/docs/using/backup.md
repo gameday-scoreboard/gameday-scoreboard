@@ -52,6 +52,8 @@ The file also has your playlists, with their teams and their order, and the one 
 
 Your [effect playlists](/using/effects/#effect-playlists) are in it too, each with its effects, their times and its Shuffle switch. Which one is playing isn't: a restore leaves the panel on the page it's showing. An effect the panel you restore onto doesn't have drops out of its playlist.
 
+[Your rotation](/using/rotation/) is in it, with its order and times, but not whether it was playing. Your pictures aren't in a backup, so on another panel their rows are passed over: take them out and add that panel's own.
+
 ## What isn't
 
 - **Wi-Fi networks.** Passwords never leave the panel. A new or reset panel joins Wi-Fi through the Game Day app or its own setup hotspot first, then you restore. See [Wi-Fi](/using/wifi/).
@@ -71,7 +73,7 @@ The panel checks the whole file before it changes anything. If a setting in it h
 
 ## When something is left out
 
-A backup from a panel on a later release usually restores fine. If it has something this panel's firmware doesn't have yet, like a team, a league, a timezone, a scene on the F1 or Golf page, a **Fight cards** choice for UFC or a setting, or a number past what this panel takes, the page lists what it left out, like **This panel's firmware doesn't have: favs=epl:9999** or **mode=6**, and restores everything else. A favorite it leaves out leaves its slot empty, so the teams after it keep their remote buttons. A team listed in two favorite slots comes back once, in the first, with the second slot empty.
+A backup from a panel on a later release usually restores fine. If it has something this panel's firmware doesn't have yet, like a team, a league, a timezone, a scene on the F1 or Golf page, a **Fight cards** choice for UFC, a row of your rotation or a setting, or a number past what this panel takes, the page lists what it left out, like **This panel's firmware doesn't have: favs=epl:9999** or **mode=6**, and restores everything else. A favorite it leaves out leaves its slot empty, so the teams after it keep their remote buttons. A team listed in two favorite slots comes back once, in the first, with the second slot empty.
 
 The ticker's **Speed** from a backup saved when it ran 1 to 10 is left out and listed as **scroll**, since a number on that scale isn't the same speed now. The panel keeps its own; set it again under **Line at the bottom** if you like. See [Speed](/using/ticker/#speed).
 

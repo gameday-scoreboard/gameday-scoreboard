@@ -116,13 +116,15 @@ When something is wrong, a line above the picture says what, like **No internet*
 
 ### Showing
 
-**Showing** picks the screen the panel shows, by picture: **Scoreboard**, **Clock**, **Weather**, **Flights**, **Effects** and **Smart board**. Tap one to put it up. The one showing now has a check mark, and the mark moves when the screen is changed from the app, the remote or Home Assistant. The pictures are examples, so the clock, the scores and the rows on your panel are your own. See [Brightness and the clock](/using/brightness-and-clock/).
+**Showing** says what is on the panel now and lists everything you want it to show, in order: screens (**Scoreboard**, **Clock**, **Weather**, **Flights**, **Effects** and **Smart board**) and your own pictures. **+ Add** puts another one in the list, and the panel goes round them, each up for the time under its name. Tap one's picture to keep just that one up, and the play button to go on. With one thing in the list, it stays up. See [Your own rotation](/using/rotation/).
 
-On every screen but the Scoreboard, a line under the tiles opens that screen's settings, like **Weather settings**. They're on the Display tab too, whatever the panel shows.
+The screens' pictures are examples, so the clock, the scores and the rows on your panel are your own. **Showing** in the Game Day app and **Select Page** in Home Assistant put one screen up. See [Brightness and the clock](/using/brightness-and-clock/).
+
+While any screen but the Scoreboard stays up, a line under the list opens that screen's settings, like **Weather settings**. They're on the Display tab too, whatever the panel shows.
 
 **Weather** and **Flights** need your town. With no town, a box asks **Where's the panel?**: type a ZIP code or a town and tap **Show weather** (or **Show planes**). A town the panel found by itself asks **Is this your town?** with **Yes** and **Change**. Once it's set, the town shows with a **Change** button. See [Weather](/using/weather/#set-your-town). A line under the picture says what the screen is doing, like **Weather · Coppell, Texas · 71°F and cloudy · updated 1 min ago** or **Flights · 8 planes nearby, from adsb.lol, read 20 s ago**.
 
-**When your team plays** says whether a game takes over from Weather or Flights, and opens the page where you change it. While a game has taken over, **Back to Weather now** (or Flights) goes back early.
+**When your team plays** says whether a game takes over from Weather, Flights or your list, and opens the page where you change it. While a game has taken over from Weather or Flights, **Back to Weather now** (or Flights) goes back early. From your list, tap a picture in it instead.
 
 **F1**, **Golf** and **UFC** aren't under **Showing**: they're sports you follow, set up on the Teams tab, and the Scoreboard puts them up while they're on. See [F1](/using/f1/), [Golf](/using/golf/#the-golf-page) and [UFC](/using/ufc/).
 
@@ -203,7 +205,7 @@ The chooser is for favorites only.
 | **Game comes up before the start** | How many minutes before kickoff a favorite's game takes the panel, 5 to 120. Starts at 15. The panel has to be on already; **Turn the panel on for games** under it opens the setting that turns it on. |
 | **Stays after the final** | How long a favorite's final stays up before the panel moves on, 30 seconds to 60 minutes. Starts at 30 seconds. A time set from the app or a backup that the list doesn't offer, like 4 minutes, shows as its own choice. |
 | **Only today's games** | Between games, skips favorites that aren't playing today. |
-| **Games take over** | Brings the game up over Weather or Flights, then goes back. See [Weather](/using/weather/). |
+| **Games take over** | Brings the game up over Weather, Flights or [your list](/using/rotation/#when-your-team-plays), then goes back. See [Weather](/using/weather/). |
 
 **Two teams at once** is for when two favorites play at the same time:
 
@@ -347,7 +349,7 @@ Every card is on to start except News headlines, the Game Day card and Weather (
 
 ### The other screens
 
-The settings for the screens you pick under **Showing** on Home. Each change shows on the panel as you tap it, if that screen is up.
+The settings for the screens you add under **Showing** on Home. Each change shows on the panel as you tap it, if that screen is up.
 
 - **Clock**: **Look** picks how the time is drawn, and **Show date** is under it while the look is **Digital**. See [The Clock page](/using/brightness-and-clock/#the-clock-page).
 - **Weather**: a **Town or ZIP code** box with **Look up**, the place the panel found, and when the forecast was last read and what it said. **Look** picks **Sky**, **Big picture**, **Day ahead** or **Take turns**, by picture. **Degrees** picks °F, °C or Auto, and **Bottom line** picks whether the [bottom line](/using/weather/#the-line-along-the-bottom) takes turns or stays on one thing. See [Weather](/using/weather/).

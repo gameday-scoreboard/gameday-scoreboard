@@ -21,6 +21,7 @@
 #include "playlists.h"
 #include "remote_mac.h"
 #include "../components/panel_layout/panel_shape.h"
+#include "rotation.h"
 #include "set_request.h"
 #include "walk.h"
 
@@ -150,6 +151,9 @@ struct Settings {
   // Effect playlists (fx_playlists.h) and the one playing.
   FxStore fx{};
   FxPlayer player;
+  // The owner's rotation (rotation.h) and the row it has up.
+  RotStore rots{};
+  RotPlay rot{};
 };
 constexpr int kFavMax = 16;
 
@@ -189,6 +193,19 @@ void set_card(Settings &s, Card c, bool on) {
     *own = on;
   else
     s.cards_off = card_saved(c, s.cards_off, on);
+}
+
+// set_rotation_: with no rows it stays off; on, the first row goes up.
+void rot_turn(Settings &s, bool on) {
+  if (on == (s.rots.playing != 0) || (on && !rot_plays(s.rots.list[0])))
+    return;
+  s.rots.playing = on ? 1 : 0;
+  s.rots.held = 0;
+  s.rot = RotPlay{};
+  RotIn in;
+  in.can = 0xFFFF;
+  if (on)
+    rot_step(s.rots.list[0], s.rot, in);
 }
 
 void load(Settings &s, JsonObjectConst o) {
@@ -436,6 +453,11 @@ void load(Settings &s, JsonObjectConst o) {
     }
     parse_fx_lists(text, fx_names(), s.fx);
   }
+  if (o["rots"].is<const char *>())
+    rot_parse(o["rots"].as<const char *>(), s.rots);
+  rot_turn(s, o["rot"] | false);
+  if (o["rothold"] | false)
+    s.rots.held = s.rot.row + 1;  // the first row, up at the start
   if (o["fxlist"].is<int>() && !fx_start(s.fx, s.player, (uint8_t) o["fxlist"].as<int>(), 0))
     s.player = FxPlayer{};
 }
@@ -654,6 +676,36 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       if (op.value <= s.fx.count && !fx_start(s.fx, s.player, (uint8_t) op.value, 0))
         s.player = FxPlayer{};
       break;
+    case SetKind::ROTS: {
+      // set_rotations_: the row up stays up, wherever it moved to.
+      const RotList was = s.rots.list[0];
+      rot_parse(op.text, s.rots);
+      s.rots.held = rot_held_after(was, s.rots.held, s.rots.list[0]);
+      rot_after_edit(was, s.rots.list[0], s.rot);
+      if (s.rots.playing == 0)
+        s.rot = RotPlay{};
+      break;
+    }
+    case SetKind::ROT:
+      rot_turn(s, op.on);
+      break;
+    case SetKind::ROT_GO:
+    case SetKind::ROT_HOLD: {
+      // rot_show_now_ and rot_play_on_
+      if (s.rots.playing == 0)
+        break;
+      if (op.kind == SetKind::ROT_HOLD && op.value == 0) {
+        rot_release(s.rots.list[0], s.rot, s.rot.game);
+        s.rots.held = 0;
+        break;
+      }
+      const int row = rot_find(s.rots.list[0], op.value, op.text);
+      if (row < 0)
+        break;
+      s.rots.held = op.kind == SetKind::ROT_HOLD ? (uint8_t) (row + 1) : 0;
+      rot_show_now(s.rots.list[0], s.rot, (uint8_t) row, 0, s.rot.game);
+      break;
+    }
     case SetKind::BOOTADDR: s.bootaddr = op.on; break;
     case SetKind::AUTOUPD: s.autoupd = op.on; break;
     case SetKind::BETA: s.beta = op.on; break;
@@ -820,6 +872,12 @@ void state_doc(const Settings &s, JsonDocument &doc) {
     }
   }
   doc["fxlist"] = s.player.list;
+  char rots[kRotTextMax];
+  rot_text(s.rots, rots, sizeof(rots));
+  doc["rots"] = (char *) rots;
+  doc["rot"] = s.rots.playing != 0;
+  doc["rothold"] = s.rots.held != 0;
+  doc["rotrow"] = s.rots.playing != 0 && s.rot.up ? s.rot.row + 1 : 0;
   std::vector<std::string> names, fx_lists;
   for (const auto &l : s.lists)
     names.push_back(l.first);

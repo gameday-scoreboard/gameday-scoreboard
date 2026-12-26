@@ -9,14 +9,14 @@ sidebar:
 
 ## Turning it on
 
-- **All the time:** set **Showing** to **Flights** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page, and gives way to your own games (see [When your team plays](#when-your-team-plays)). While it's up the panel reads only when your teams play next, not their scores.
+- **All the time:** add **Flights** to the list under **Showing** on the [device page](/using/device-page/)'s Home tab and tap its picture to keep it up, or set **Select Page** to **Flights** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page, and gives way to your own games (see [When your team plays](#when-your-team-plays)). While it's up the panel reads only when your teams play next, not their scores.
 - **Between games:** set **After the final** to **Show flights** (under **Between games** on the Display tab). Once your game's final has been up a while, Flights goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [After the final](/using/brightness-and-clock/#after-the-final).
 
 ## Setting it up
 
 Flights uses the town you set for [Weather](/using/weather/) as home. If no town is set, the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
 
-Pick **Flights** under **Showing** and Home sets the town right there: one the panel found by itself, or a box that asks for a ZIP code. **Flights settings** under it opens the rest. The same page is **Flights** on the device page's Display tab, under **The other screens**:
+Tap **Flights**' picture in the list on Home to keep it up, and Home sets the town right there: one the panel found by itself, or a box that asks for a ZIP code. **Flights settings** under it opens the rest. The same page is **Flights** on the device page's Display tab, under **The other screens**:
 
 - **Within**: how far from home a plane can be: 5, 10, 15, 25 or 50 miles, or 10, 15, 25, 40 or 80 km when Weather uses Celsius. A new panel starts at 10 miles (15 km).
 - **Look**: how the panel draws the plane: **Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip**. See [What the panel shows](#what-the-panel-shows).
@@ -29,7 +29,7 @@ The status line says what the panel is doing, like **8 planes nearby, from adsb.
 
 ### When your team plays
 
-With **Games take over** on (it's on to start), a game of your own teams, the team the panel is set to or one of your favorites, takes the panel from Flights when its start is near: the scoreboard comes up at the **Turns on** time before the start (15 minutes to start), and Flights comes back once the final has been up a while. Another team's game never takes it. While your game has the panel, Home says **Your game has the panel** and which page comes back, with a button to go back to it now. A page you pick once the game is near or on stays up for that game. Turn **Games take over** off to keep Flights up through your games: it's under **Before and after a game** on the Teams tab, and **When your team plays** under **Showing** on Home opens it.
+With **Games take over** on (it's on to start), a game of your own teams, the team the panel is set to or one of your favorites, takes the panel from Flights when its start is near: the scoreboard comes up at the **Turns on** time before the start (15 minutes to start), and Flights comes back once the final has been up a while. Another team's game never takes it. While your game has the panel, Home says **Your game has the panel** and which page comes back, with a button to go back to it now. With Flights in [your list](/using/rotation/), tap its picture there instead. A page you pick once the game is near or on stays up for that game. Turn **Games take over** off to keep Flights up through your games: it's under **Before and after a game** on the Teams tab, and **When your team plays** under **Showing** on Home opens it.
 
 ## What the panel shows
 

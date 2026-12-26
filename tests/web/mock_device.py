@@ -213,6 +213,7 @@ LIMITS = {k: int(v) for k, v in re.findall(r"(?:constexpr|static const) (?:int|s
                                              SET_H + MESSAGE_H +
                                              (REPO / "components/gameday/startup.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/playlists.h").read_text(encoding="utf-8") +
+                                             (REPO / "components/gameday/rotation.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/fx_playlists.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/hook.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/weather.h").read_text(encoding="utf-8") +
@@ -416,6 +417,7 @@ INITIAL = {
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",
     # wake.h: Game-day wake, After the game, and what it is doing now ("", "asleep", "clock")
     "wake": False, "wakelead": 15, "after": "scoreboard", "holidayfx": True, "takeover": True, "takeback": "", "wake_now": "",
+    "rots": "", "rot": False, "rotrow": 0, "rotgame": False, "rothold": False, "rotrows": LIMITS["kRotRows"],
     "misses": 0, "captive": False, "stale_s": 4, "fallback": False, "recap": False, "espn_kb": 412, "espn_reads": 23,
     # GamedayComponent::health_json_(), added at the end of each read.
     "health": {"up": 7260, "start": "restart", "boots": 2, "fault": "crash", "fault_ago": 90000,
@@ -1749,11 +1751,9 @@ def fx_play(n):
         PUSHED.append(copy.deepcopy(page))
 
 
-# The rotation, for the page alone: this firmware has none, so the state has
-# its keys only after a /_reset with "rotation": "My rotation=weather|60,clock|30".
-ROT_ROWS = 16
-ROT_PAGES = {"scoreboard": "Scoreboard", "clock": "Clock", "smartboard": "Smart board",
-             "effects": "Effects", "flights": "Flights", "weather": "Weather"}
+# rotation.h kRotPages: a screen's word and its option in Select Page.
+ROT_PAGES = dict(re.findall(r'\{RotKind::\w+, "(\w+)", "([^"]+)"\}',
+                            (REPO / "components/gameday/rotation.h").read_text(encoding="utf-8")))
 
 
 def rot_rows(text):
@@ -1801,7 +1801,7 @@ def rot_left_out(v):
         rows = 0
         for tok in filter(None, body.split(",")):
             rows += rot_row(tok) is not None
-            if rot_row(tok) is None or rows > ROT_ROWS:
+            if rot_row(tok) is None or rows > LIMITS["kRotRows"]:
                 out.append(tok)
     return out
 
@@ -1815,7 +1815,7 @@ def rot_parse(v):
         if not name:
             continue
         rows = [r for r in map(rot_row, body.split(",")) if r]
-        return name + "=" + ",".join(rows[:ROT_ROWS])
+        return name + "=" + ",".join(rows[:LIMITS["kRotRows"]])
     return ""
 
 
@@ -2032,7 +2032,7 @@ def apply_set(kv):
                         same(before, STATE["fxlists"][n - 1]):
                     STATE["fxlist"] = n
         elif k in ("rots", "rot", "rotgo", "rothold") and "rots" not in STATE:
-            pass
+            pass  # a reset with "rots": null is firmware from before the list
         elif k == "rots":
             # set_rotations_(): the row up stays up, wherever it moved to.
             was = [r for r in STATE["rots"].partition("=")[2].split(",") if r]
@@ -2067,7 +2067,7 @@ def apply_set(kv):
             # rot_show_now_() and rot_find(): the place, or where the row it names is now.
             place, colon, what = v.partition(":")
             rows = rot_rows(STATE["rots"])
-            if STATE["rot"] and whole_int(place) and 1 <= int(place) <= ROT_ROWS:
+            if STATE["rot"] and whole_int(place) and 1 <= int(place) <= LIMITS["kRotRows"]:
                 at = int(place)
                 if colon and what and rows[at - 1:at] != [what]:
                     at = rows.index(what) + 1 if what in rows else 0
@@ -2760,7 +2760,7 @@ def import_settings(doc):
                 skipped.append(f"{name}={doc[name]}")
                 continue
             numbers[ent] = doc[name]
-    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "tv_sync", "tv_pick", "tv_reject", "flkey", "teamword"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
+    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "tv_sync", "tv_pick", "tv_reject", "flkey", "teamword", "rot", "rotgo", "rothold"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
     skipped += [k for k in doc if k not in known]
     restart = any(k == "panels" and parse_shape(v) != (STATE.get("panels"), STATE.get("rows", 1)) for k, v in kv) or any(
         k == "big" and v != STATE.get("big") and (STATE.get("rows", 1) >= 2 or STATE.get("panels", 1) >= 4) for k, v in kv) or any(
@@ -2831,6 +2831,8 @@ def selftest():
         if "cards" in start:
             start["cards"] = [{"id": cid, "on": on} for cid, on in start["cards"].items()]
         reset_state(start)
+        if STATE["rot"]:
+            rot_put(1)
         # Names already kept, followed or not, then the start's favorites with theirs.
         for ref, name in names.items():
             FAV_NAMES[parse_team_ref(ref)] = name
@@ -3444,8 +3446,8 @@ class Handler(BaseHTTPRequestHandler):
                 e.update(copy.deepcopy(next(x for x in ENTITIES_INITIAL if x["id"] == e["id"])))
             if STATE.get("night_now") == "off":
                 next(e for e in ENTITIES if e["domain"] == "light")["state"] = "OFF"
-            if body.get("rotation"):
-                STATE.update(rots=body["rotation"], rot=True, rotrow=0, rotgame=False, rothold=False, rotrows=ROT_ROWS)
+            # A rotation that is on starts with its first row up.
+            if STATE.get("rot") and not STATE["rotrow"] and not STATE["rotgame"]:
                 rot_put(1)
             # Rare planes over any screen, for the page alone: this firmware has no
             # such setting, so "takeover": true adds the state key that says so.
