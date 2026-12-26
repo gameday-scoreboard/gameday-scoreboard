@@ -571,7 +571,7 @@ build/test_site_guard: test_site_guard.cpp ../components/gameday/site_guard.h
 
 # The font and line width a full-screen message gets (board_text.h), against a
 # stand-in for LVGL.
-build/test_board_text: test_board_text.cpp ../components/gameday/board_text.h ../components/gameday/card_size.h $(wildcard lvgl_stubs/*.h lvgl_stubs/*/*/*.h)
+build/test_board_text: test_board_text.cpp ../components/gameday/board_text.h ../components/gameday/card_size.h ../components/gameday/psram.h $(wildcard lvgl_stubs/*.h lvgl_stubs/*/*/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -Ilvgl_stubs test_board_text.cpp -o $@ $(LDFLAGS)
 

@@ -5,9 +5,12 @@
 // Build with `make` in tests/.
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 #include "board_text.h"
 
+using esphome::gameday::board_label_text;
+using esphome::gameday::board_same_text;
 using esphome::gameday::board_text;
 using esphome::gameday::board_words_fit;
 
@@ -38,6 +41,36 @@ static Laid lay(const char *text, const lv_font_t *const *fonts, int32_t h, int3
   return l;
 }
 
+// The lines the label draws, with a "|" between them.
+static std::string drawn(const lv_obj_t &label) {
+  std::string out;
+  for (size_t i = 0; i < label.text.size();) {
+    size_t next;
+    const size_t end = stub_line_end(label.text, i, (size_t) (label.w / label.font->cell_w), &next);
+    out += (i ? "|" : "") + label.text.substr(i, end - i);
+    i = next;
+  }
+  return out;
+}
+
+// What LVGL does with a time by itself, as seen on a panel: 15 letters to a
+// 126 px line, 7 to a 62 px one.
+static void test_stub_wraps_like_lvgl() {
+  lv_obj_t l{0, 0, 126, 0, &f16, "Trivia night 7:30", false};
+  CHECK(drawn(l) == "Trivia night 7:|30");
+  l.text = "Dinner is at 6:30";
+  CHECK(drawn(l) == "Dinner is at 6:|30");
+  l.text = "Boston won 110-98";
+  CHECK(drawn(l) == "Boston won 110-|98");
+  l.text = "Wing night, $5.50";
+  CHECK(drawn(l) == "Wing night, $5.|50");
+  l.text = "All wings at $5.50";  // "$5" is letters 14 and 15, with no room for the "."
+  CHECK(drawn(l) == "All wings at|$5.50");
+  l.w = 62;
+  l.text = "Happy hour 5:30";
+  CHECK(drawn(l) == "Happy|hour 5:|30");
+}
+
 static void test_words_fit() {
   // "upcoming" is 8 letters: 128 px in the big letters, the line's own width.
   CHECK(board_words_fit("No upcoming game", &f32, 128));
@@ -54,6 +87,16 @@ static void test_words_fit() {
   CHECK(!board_words_fit("volley-ball", &f16, 55));
   CHECK(board_words_fit("volleyball,soccer", &f16, 88));
   CHECK(!board_words_fit("volleyball,soccer", &f16, 87));
+  // A number is one word: 110-98 is 6 letters, 48 px, and "$1,250.00" 9, 72 px.
+  CHECK(board_words_fit("Final 110-98", &f16, 48));
+  CHECK(!board_words_fit("Final 110-98", &f16, 47));
+  CHECK(board_words_fit("$1,250.00", &f16, 72));
+  CHECK(!board_words_fit("$1,250.00", &f16, 71));
+  // Its longest part is "250.", 4 letters, when it may wrap inside.
+  CHECK(board_words_fit("$1,250.00", &f16, 32, true, false));
+  // Numbers alone: "volleyball" isn't looked at, and "Sat," ends a word.
+  CHECK(board_words_fit("volleyball Sat,7:30", &f16, 32, false));
+  CHECK(!board_words_fit("volleyball Sat,7:30", &f16, 31, false));
   // Nothing to cut.
   CHECK(board_words_fit("", &f32, 1));
   CHECK(board_words_fit("  \n ", &f32, 1));
@@ -156,6 +199,63 @@ static void test_other_cards_keep_their_line() {
   stub_display = {128, 64};
 }
 
+static void test_numbers_stay_whole() {
+  // The banner, on 128x64 and on one panel.
+  CHECK(drawn(lay("Trivia night 7:30", kCard, 64, 128, true).label) == "Trivia night|7:30");
+  CHECK(drawn(lay("Dinner is at 6:30", kCard, 64, 128, true).label) == "Dinner is at|6:30");
+  CHECK(drawn(lay("Happy hour 5:30", kCard, 64, 128, true).label) == "Happy hour 5:30");
+  CHECK(drawn(lay("Trivia night 7:30", kCard, 64, 64, true).label) == "Trivia|night|7:30");
+  CHECK(drawn(lay("Dinner is at 6:30", kCard, 64, 64, true).label) == "Dinner|is at|6:30");
+  Laid l = lay("Happy hour 5:30", kCard, 64, 64, true);
+  CHECK(drawn(l.label) == "Happy|hour|5:30");
+  // Still the biggest letters: 3 lines, 48 px in the middle of 64.
+  CHECK(l.label.font == &f16 && l.label.y == 8 && l.roll_ms == 0);
+  // The message and news cards too, which don't ask for whole words.
+  for (bool whole_words : {false, true}) {
+    CHECK(drawn(lay("Wing night, $5.50", kCard, 64, 128, whole_words).label) == "Wing night,|$5.50");
+    CHECK(drawn(lay("Boston won 110-98", kCard, 64, 128, whole_words).label) == "Boston won|110-98");
+    CHECK(drawn(lay("We raised $1,250.00", kCard, 64, 128, whole_words).label) == "We raised|$1,250.00");
+    CHECK(drawn(lay("Batting over .300", kCard, 64, 128, whole_words).label) == "Batting over|.300");
+    CHECK(drawn(lay("Low tonight is -5", kCard, 64, 128, whole_words).label) == "Low tonight is|-5");
+    // With no space before it, after the comma.
+    CHECK(drawn(lay("Next Saturday,7:30", kCard, 64, 128, whole_words).label) == "Next Saturday,|7:30");
+    // "6:30-8:30" is 72 px in 16 px letters and 54 px in 12 px ones.
+    l = lay("Open 6:30-8:30", kCard, 64, 64, whole_words);
+    CHECK(l.label.font == &f12 && drawn(l.label) == "Open|6:30-8:30");
+    // 13 letters are 65 px in the smallest letters. No size holds it, so it
+    // keeps the big ones and wraps.
+    l = lay("192.168.1.100", kCard, 64, 64, whole_words);
+    CHECK(l.label.font == &f16 && l.label.text == "192.168.1.100");
+  }
+  // Hyphens and commas between words still wrap.
+  CHECK(drawn(lay("Championship-Saturday", kCard, 64, 128, true).label) == "Championship-|Saturday");
+  CHECK(drawn(lay("Championship-Saturday", kCard, 64, 128, false).label) == "Championship-|Saturday");
+  CHECK(drawn(lay("Burgers,wings,nachos", kCard, 64, 128, true).label) == "Burgers,wings,|nachos");
+  // The owner's own line breaks stay, and a text that fits is left alone.
+  CHECK(lay("Tacos\n7:30", kCard, 64, 128, false).label.text == "Tacos\n7:30");
+  CHECK(lay("7:30", kCard, 64, 128, false).label.text == "7:30");
+  // Each number is looked at with the ones before it in place.
+  CHECK(drawn(lay("Doors are open 6:30 band is up at 8:15", kCard, 64, 128, false).label) ==
+        "Doors are open|6:30 band is up|at 8:15");
+}
+
+static void test_label_text() {
+  // The no-game message on 128x64: 21 letters to a 128 px line.
+  lv_obj_t l{0, 0, 128, 0, &f12, "", false};
+  const char *next = "Next: SF at KC Thu 6:00 PM";
+  board_label_text(&l, next, 128);
+  CHECK(drawn(l) == "Next: SF at KC Thu|6:00 PM");
+  CHECK(board_same_text(l.text.c_str(), next));
+  CHECK(!board_same_text(l.text.c_str(), "Next: SF at KC Thu 6:00 AM"));
+  CHECK(!board_same_text(l.text.c_str(), "Next: SF at KC Thu 6:00"));
+  CHECK(!board_same_text(l.text.c_str(), "Next: SF at KC Thu 6:00 PM ET"));
+  // A break put in where there was no space, and the text's own.
+  CHECK(board_same_text("Sat,\n7:30", "Sat,7:30"));
+  CHECK(board_same_text("Rose Bowl\nFri", "Rose Bowl\nFri"));
+  CHECK(!board_same_text("Rose Bowl Fri", "Rose Bowl\nFri"));
+  CHECK(board_same_text("", "") && !board_same_text("", "a") && !board_same_text("a", ""));
+}
+
 static void test_rolls_past_the_smallest() {
   // 30 words of 4 letters in 6 px cells: 4 to a 126 px line (19 cells), so 8
   // lines of 12 px, 32 px past a 64 px box, at 12 px a second with 2 s holds.
@@ -168,6 +268,7 @@ static void test_rolls_past_the_smallest() {
 }
 
 int main() {
+  test_stub_wraps_like_lvgl();
   test_words_fit();
   test_square_message();
   test_wide_message();
@@ -175,6 +276,8 @@ int main() {
   test_banner_on_one_panel();
   test_banner_on_two_panels();
   test_other_cards_keep_their_line();
+  test_numbers_stay_whole();
+  test_label_text();
   test_rolls_past_the_smallest();
   printf("board text: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
