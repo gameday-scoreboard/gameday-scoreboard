@@ -183,7 +183,7 @@ Check **Night schedule** on the device page's Display tab. While it's on, the Ho
 
 To light the panel for the rest of one night, press the top button, **Turn on for tonight** on the device page, or **ON** on the remote.
 
-**Why:** the night schedule dims the panel, or turns its screen off, between the times you set. Before the screen goes off, the panel says **Good night** for 8 seconds, with the time it comes back on. A live game for your team or a favorite brings a dimmed panel back to normal brightness until the game ends. On **Go dark**, the panel stays dark during a game too: press the top button to turn it on for the rest of the night. See [Night schedule](/using/brightness-and-clock/#night-schedule).
+**Why:** the night schedule dims the panel, or turns its screen off, between the times you set. Before the screen goes off, the panel says **Good night** for 8 seconds, with the time it comes back on. A live game for your team or a favorite, or a race, a golf round or a bout you follow, brings a dimmed panel back to normal brightness until it ends. On **Go dark**, the panel stays dark during a game too: press the top button to turn it on for the rest of the night. See [Night schedule](/using/brightness-and-clock/#night-schedule).
 
 ## The panel shows a thermometer or a plug in the corner
 

@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "auto_update.h"
 #include "health.h"
 #include "kept_rtc.h"
 #include "leagues.h"
@@ -65,6 +66,7 @@ static const char *const kNightGame = "awake: a game of yours is on in night hou
 static const char *const kFinal = "awake: the final is up";
 static const char *const kOther = "awake: somebody else's game";
 static const char *const kBetween = "awake: between games";
+static const char *const kDim = "awake: at the night brightness";
 
 struct Stretch {
   int until;  // the first minute after it
@@ -1573,6 +1575,99 @@ static void test_quiet_nights() {
   CHECK(p.turns.size() == 2);
 }
 
+// No team game anywhere, and a followed fighter's bout, driver's race or
+// golfer's round on from 10:50 PM to 12:20 AM, over a night schedule of 11 PM
+// to 7 AM. mine false: only a Live games chip has it up. wake: Game-day wake
+// on, After the game on Turn off and the panel off before it.
+static Panel sport_night(const char *walk, bool screen_off, bool mine, bool wake, const std::vector<Stretch> &plan) {
+  Panel p;
+  p.night.on = 1;
+  p.night.screen_off = screen_off;
+  p.has_team = false;
+  if (wake) {
+    p.wake.on = 1;
+    p.wake.after = (uint8_t) After::OFF;
+    p.power(false);
+  }
+  Expect e{walk, plan};
+  for (int m = 21 * 60; m < 32 * 60; m++) {
+    WakeFacts f;
+    f.favorites = true;
+    f.sport = sport_at(p, m >= 22 * 60 + 50 && m < 24 * 60 + 20);
+    f.sport.mine = mine ? f.sport.on : 0;
+    if (!mine)
+      f.sport.due = 0;
+    p.tick(m, f, League::NFL, League::NFL);
+    f.clock_valid = true;
+    f.minute = m % 1440;
+    const Night n = night_now(p.night, f, false);
+    e.check(m, !p.power_on ? p.light.off ? kDark : kOff : n == Night::GAME ? kNightGame : n == Night::DIM ? kDim : kBetween);
+  }
+  return p;
+}
+
+static void test_followed_sport_at_night() {
+  using Turns = std::vector<std::pair<int, NightLightDo>>;
+  const int on = 22 * 60 + 50, over = 24 * 60 + 20, start = 23 * 60, end = 31 * 60, noon = 32 * 60;
+  // Dimmed: the normal brightness until it is over
+  Panel p = sport_night("followed, dimmed night", false, true, false,
+                        {{start, kBetween}, {over, kNightGame}, {end, kDim}, {noon, kBetween}});
+  CHECK(p.turns.empty());
+  sport_night("a chip alone, dimmed night", false, false, false, {{start, kBetween}, {end, kDim}, {noon, kBetween}});
+  // Turned on by the wake: off again 5 minutes after the last one it was on, 12:19 AM
+  sport_night("followed, woken, dimmed night", false, true, true,
+              {{on, kOff}, {start, kBetween}, {over, kNightGame}, {over + 4, kDim}, {noon, kOff}});
+  // Screen off: dark at 11 PM whatever is on
+  p = sport_night("followed, screen-off night", true, true, false,
+                  {{start, kBetween}, {end, kDark}, {noon, kBetween}});
+  CHECK((p.turns == Turns{{start, NightLightDo::BYE}, {start, NightLightDo::OFF}, {end, NightLightDo::ON}}));
+
+  // A skipped night stays skipped, and the day has nothing to brighten
+  NightPrefs n = night_defaults();
+  n.on = 1;
+  WakeFacts f;
+  f.clock_valid = true;
+  f.minute = 15;
+  f.favorites = true;
+  CHECK(night_now(n, f, false) == Night::DIM);
+  f.sport.on = f.sport.mine = kF1;
+  CHECK(night_now(n, f, false) == Night::GAME);
+  CHECK(night_now(n, f, true) == Night::SKIPPED);
+  f.minute = 12 * 60;
+  CHECK(night_now(n, f, false) == Night::DAY);
+}
+
+static void test_update_waits_for_sport() {
+  // 3:59 AM, a release out since yesterday, its minute 10 past
+  AutoUpdateInputs a;
+  a.enabled = a.clock_valid = a.network = a.available = a.newer = true;
+  a.hour = 3;
+  a.minute = 59;
+  a.slot = 10;
+  a.today = 2027100;
+  a.tried_day = 2027099;
+  a.now = kMidnight;
+  a.answered = a.checked = a.now - 60;
+  WakeFacts f;
+  f.favorites = true;
+  a.live = update_waits(f);
+  CHECK(auto_update_step(a) == AutoUpdateStep::INSTALL);
+  // A race, round or bout on, followed or by its chip
+  f.sport.on = kF1;
+  a.live = update_waits(f);
+  CHECK(auto_update_step(a) == AutoUpdateStep::WAIT_GAME);
+  // but not one on a panel that is off
+  f.standby = true;
+  a.live = update_waits(f);
+  CHECK(auto_update_step(a) == AutoUpdateStep::INSTALL);
+  // A team's game, as before
+  f.standby = false;
+  f.sport.on = 0;
+  f.fav_in = true;
+  a.live = update_waits(f);
+  CHECK(auto_update_step(a) == AutoUpdateStep::WAIT_GAME);
+}
+
 // Whether a reset button's press (firmware/gameday-common.yaml) forgets that
 // the panel was dark in the same step as its restart: the checks every 10
 // seconds would save it again in between.
@@ -1838,6 +1933,8 @@ int main() {
   test_kept_night_light();
   test_kept_from_older_firmware();
   test_kept_forget_dark();
+  test_followed_sport_at_night();
+  test_update_waits_for_sport();
   test_night_light();
   test_night_borrow();
   test_wake_light();

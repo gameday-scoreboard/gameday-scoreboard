@@ -37,7 +37,7 @@ No. Every time on the panel is 12-hour, like **7:05 PM**: the clock, kickoff tim
 
 ## Can it turn off at night?
 
-Yes. Open **Night schedule** on the device page's Display tab, pick **Dim** or **Go dark**, and set the hours. **Dim** takes the panel down to a night brightness, and a live game for your team or a favorite keeps it bright until the game ends. **Go dark** turns the screen off, and it stays dark during a game too. See [Night schedule](/using/brightness-and-clock/#night-schedule).
+Yes. Open **Night schedule** on the device page's Display tab, pick **Dim** or **Go dark**, and set the hours. **Dim** takes the panel down to a night brightness, and a live game for your team or a favorite, or a race, a golf round or a bout you follow, keeps it bright until it ends. **Go dark** turns the screen off, and it stays dark during a game too. See [Night schedule](/using/brightness-and-clock/#night-schedule).
 
 ## Can I use it outside?
 
@@ -96,7 +96,7 @@ See [Remote](/using/remote/).
 
 ## Will it update itself?
 
-It checks for a new release every six hours, and the device page shows an **Install** button when one is out. If you turn on **Install updates automatically** on the device page's Device tab, the panel installs a new release on its own between 3 and 5 AM, never during a live game it's showing. That switch is off unless you turn it on. While it's off and a release is waiting, the ticker says **Update ready: open the Game Day app** for an hour a day, from 5 PM or the first time after that it's on screen, never during a live game the panel follows.
+It checks for a new release every six hours, and the device page shows an **Install** button when one is out. If you turn on **Install updates automatically** on the device page's Device tab, the panel installs a new release on its own between 3 and 5 AM, never during a live game it's showing, or a race, a golf round or a bout. That switch is off unless you turn it on. While it's off and a release is waiting, the ticker says **Update ready: open the Game Day app** for an hour a day, from 5 PM or the first time after that it's on screen, never during a live game the panel follows.
 
 Your team and settings stay through an update. See [Updates](/using/updates/).
 

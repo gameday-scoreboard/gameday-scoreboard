@@ -219,11 +219,10 @@ void GamedayComponent::sport_tick_() {
     p.on.look = true;
     // After the game waits for what the Scoreboard puts up; the panel wakes
     // only for the driver, golfers and fighters somebody picked, in Live games
-    // too (due).
+    // too (due), and only theirs brighten a dimmed night (mine).
     auto racing = [&](uint8_t bit, const ::espn::F1Weekend &w, uint32_t ok_ms, bool shown, bool picked) {
       ::espn::sport_note(p.on, bit, shown, ::espn::sport_read_known(dark, w.valid, ok_ms, now),
-                         ::espn::f1_holds(w, t, shown),
-                         ::espn::f1_due(w, t, lead, picked));
+                         ::espn::f1_holds(w, t, shown), ::espn::f1_due(w, t, lead, picked), picked);
     };
     racing(::espn::kLiveF1, this->f1_data_.week, this->f1_data_.week_ok_ms, this->f1_follows_(),
            this->f1_data_.prefs.driver[0] != '\0');
@@ -246,7 +245,8 @@ void GamedayComponent::sport_tick_() {
                                                    : ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held));
     ::espn::sport_note(p.on, ::espn::kLiveUfc, this->ufc_follows_(),
                        ::espn::sport_read_known(dark, this->ufc_.card.valid, this->ufc_.ok_ms, now), ufc,
-                       ::espn::ufc_due(this->ufc_.card, this->ufc_.follow, held, t, lead));
+                       ::espn::ufc_due(this->ufc_.card, this->ufc_.follow, held, t, lead),
+                       ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held));
 #if RACING_BOARDS()
     for (const BoardData &d : this->boards_.of)
       racing(d.series().chip, d.week, d.week_ok_ms, this->board_follows_(d), d.driver.id != 0);
@@ -268,8 +268,10 @@ void GamedayComponent::sport_tick_() {
       want = ::espn::sport_want(p.turn.up, ::espn::f1_wants(this->f1_data_.week, t, this->f1_follows_(), p.golf_on),
                                 p.golf_on, ufc, next_race);
     }
-    // After the game waits for a round's last films too
-    ::espn::sport_note(p.on, ::espn::kLiveGolf, slots != 0, golf_known || golf, golf || p.golf_on, golf_due ? 1 : 0);
+    // After the game waits for a round's last films too, and a followed
+    // golfer's keep a dimmed night bright
+    ::espn::sport_note(p.on, ::espn::kLiveGolf, slots != 0, golf_known || golf, golf || p.golf_on, golf_due ? 1 : 0,
+                       golf_due || (p.golf_on && !live));
   }
   const ::espn::SportUp was = this->sport_page_();
   const bool games = this->games_step_(now);

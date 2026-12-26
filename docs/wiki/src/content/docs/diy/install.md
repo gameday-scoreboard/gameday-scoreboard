@@ -37,7 +37,7 @@ From here a board you built works like any Game Day Scoreboard. Follow [Set up y
 
 ## How updates work
 
-A DIY board gets every release, built for its pinout, from the same release feed as a Game Day Scoreboard. It checks for a new release every 6 hours. When one is out, an Install button appears on the device page and the update goes over Wi-Fi. Turn on **Install updates automatically** and the panel installs a new release on its own between 3 and 5 AM, never during a game it is showing. It's off unless you turn it on. See [Updates](/using/updates/).
+A DIY board gets every release, built for its pinout, from the same release feed as a Game Day Scoreboard. It checks for a new release every 6 hours. When one is out, an Install button appears on the device page and the update goes over Wi-Fi. Turn on **Install updates automatically** and the panel installs a new release on its own between 3 and 5 AM, never during a game, a race, a golf round or a bout it is showing. It's off unless you turn it on. See [Updates](/using/updates/).
 
 Each build has a variant name, and the variant names the folder the panel reads updates from:
 

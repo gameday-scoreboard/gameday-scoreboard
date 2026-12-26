@@ -25,9 +25,17 @@ The Game Day app has the same choice as two settings: a **Night schedule** switc
 
 With **Go dark**, the panel says so before it goes dark. For 8 seconds it shows **Good night**, **Screen off until 7:00 AM** and **Press the top button to turn it on** (**Good night**, **Off until** and the time on a 64x64 panel). Then it really turns off: **Panel on** goes off on the device page, in the app and in Home Assistant. In the morning it comes back on by itself. A panel you turned off yourself, or that [After the final](#after-the-final) turned off, stays off in the morning too. A panel that starts up during those hours goes dark without the message.
 
-The panel then stays dark until the end time. A live game of your team doesn't keep it on or turn it on: a late game goes dark at the start time, partway through. To see the rest of it, press the top button or **Turn on for tonight**.
+The panel then stays dark until the end time. A live game of your team doesn't keep it on or turn it on, and neither does a race, a golf round or a bout you follow: a late game goes dark at the start time, partway through. To see the rest of it, press the top button or **Turn on for tonight**.
 
 With **Dim**, a live game for your team or one of your favorites keeps the panel at its normal brightness until the game ends, so a late game still shows. That holds when you pick another page, like the clock, during the game, in Favorite teams and Live games alike. Then the night setting comes back until the end time, on whatever page is up.
+
+A race, a golf round or a bout you follow does the same while **Showing** is on the Scoreboard:
+
+- **[F1](/using/f1/)**, for the driver you follow: a race, a sprint or qualifying, until the session ends. Its result stays up after that at the night brightness.
+- **[UFC](/using/ufc/)**, for a fighter you follow: their bout, until its result comes down.
+- **[Golf](/using/golf/#the-golf-page)**, for a golfer you follow on the PGA Tour: while they're on the course. Some of its tournaments are in Asia and Europe and play through the night in the US, so a golfer you follow there can keep a dimmed panel bright at 3 AM. Pick another page, like the clock, to have the night brightness back. The LPGA and the DP World Tour don't send the holes a golfer has played, so a golfer you follow there leaves the panel at the night brightness.
+
+In Live games the sport's chip has to be on too, and a chip with nobody followed stays at the night brightness.
 
 A game of your own on [Keep score](/using/keep-score/) keeps the panel lit at its normal brightness until you're done, with **Dim** and **Go dark** alike.
 
@@ -83,7 +91,7 @@ It also turns the panel on for a race, a golf round or a bout you follow, with o
 - **[UFC](/using/ufc/)**, for a fighter you follow: when the bout before theirs is over. ESPN gives no time for each bout, only for the card, so the **Turns on** time counts only for the first bout of the night.
 - **[Golf](/using/golf/#the-golf-page)**, for a golfer you follow: once they've finished their first hole, usually within five minutes. The leaderboard doesn't say when they tee off.
 
-In Live games the sport's chip has to be on too, and a chip with nobody followed doesn't turn the panel on. Like a game, each one turns the panel on once: turn it off again and it stays off until the next session or bout, even one that follows right after. For golf it stays off while any golfer you follow is still out. While the night schedule has the screen off, the panel stays dark for all three, and comes on in the morning if one is still on. On a dimmed night it comes on dimmed.
+In Live games the sport's chip has to be on too, and a chip with nobody followed doesn't turn the panel on. Like a game, each one turns the panel on once: turn it off again and it stays off until the next session or bout, even one that follows right after. For golf it stays off while any golfer you follow is still out. While the night schedule has the screen off, the panel stays dark for all three, and comes on in the morning if one is still on. On a dimmed night it comes on dimmed, and goes to its normal brightness once the race, the round or the bout is on.
 
 ### After the final
 

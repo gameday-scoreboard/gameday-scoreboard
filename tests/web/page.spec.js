@@ -6816,8 +6816,9 @@ test("night mode says it is on, until when, and when a live game holds it off", 
 
   await reset(request, { night: true, night_now: "game" });
   await page.reload();
-  await expect(page.locator("#nightName")).toHaveText("Night mode paused for a live game");
+  await expect(page.locator("#nightName")).toHaveText("Night mode paused");
   await expect(page.locator("#nightText")).toContainText("until 7:00 AM");
+  await expect(page.locator("#nightText")).toContainText("Your live game, race, round or bout");
 
   await reset(request, { night: true, night_now: "" });
   await page.reload();
@@ -6852,10 +6853,10 @@ test("night mode can be turned off for the rest of tonight and back on, from its
   await expect(page.locator("#nightOff")).toBeHidden();
   await expect(page.locator("#nightName")).toHaveText("Night mode off until 11:00 PM");
 
-  // A live game already has it lit: nothing to turn on.
+  // A live game, race, round or bout already has it lit: nothing to turn on.
   await reset(request, { night: true, night_now: "game" });
   await page.reload();
-  await expect(page.locator("#nightName")).toHaveText("Night mode paused for a live game");
+  await expect(page.locator("#nightName")).toHaveText("Night mode paused");
   await expect(page.locator("#nightBtn")).toBeHidden();
 
   // Panel on while the night has it dim skips the night too; off doesn't.
@@ -9429,7 +9430,7 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   await expectSet(request, { nightstart: "22:00" });
   await slide(page.locator("#wizNightLevel"), 40);
   await expectSet(request, { nightlevel: "40" });
-  await expect(page.locator("#wizNightLate")).toHaveText("A game of yours that runs late stays at full brightness until it ends.");
+  await expect(page.locator("#wizNightLate")).toHaveText("A game, race, round or bout of yours that runs late stays at full brightness until it ends.");
   await page.getByRole("radio", { name: "Go dark" }).click();
   await expectSet(request, { nightscreen: "0" });
   await expect(page.locator("#wizNightLevelRow")).toBeHidden();

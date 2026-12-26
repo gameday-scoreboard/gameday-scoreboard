@@ -70,7 +70,9 @@ inline bool f1_on_for(const F1Weekend &w, int64_t now, bool follows_driver) {
 }
 
 // Golf: a round is being played and a golfer the owner follows is on the
-// course: started the round (thru 1 to 17) and not cut or out.
+// course: started the round (thru 1 to 17) and not cut or out. The PGA Tour's
+// golfers only: the LPGA's and the DP World Tour's documents list no holes,
+// so thru stays 0 there.
 inline bool golf_on_for(const GolfBoard &b) {
   if (!b.valid || !b.round_live)
     return false;
@@ -308,15 +310,19 @@ inline bool sport_read_known(bool dark, bool valid, uint32_t ok_ms, uint32_t now
 // One sport for After the game and Game-day wake. shown: the Scoreboard puts
 // it up at all, by a pick or a chip. known: sport_read_known. due: the id of
 // the session or bout, 0 for none due. Golf has no id to tell one golfer's
-// round from another's, so 1.
+// round from another's, so 1. mine: the one on has a driver, golfer or fighter
+// the owner follows, not only a chip.
 static_assert(kLiveSportsAll < (1u << kSportBits), "a new sport needs a place in SportsOn::event");
-inline void sport_note(SportsOn &s, uint8_t bit, bool shown, bool known, bool on, uint64_t due) {
+inline void sport_note(SportsOn &s, uint8_t bit, bool shown, bool known, bool on, uint64_t due,
+                       bool mine) {
   if (!shown || known)
     s.read |= bit;
   if (!shown || !known)
     return;
   if (on)
     s.on |= bit;
+  if (on && mine)
+    s.mine |= bit;
   if (due == 0)
     return;
   s.due |= bit;

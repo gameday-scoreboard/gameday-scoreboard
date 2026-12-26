@@ -10,6 +10,9 @@
 // Switch every.
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
 
 #include "golf_page.h"
 #include "live_sports.h"
@@ -109,6 +112,42 @@ static void test_golf() {
   // Overnight, or stopped for weather
   CHECK(!golf_on_for(golf_board(false, true, 5, GolfGone::NO)));
   CHECK(!golf_on_for(GolfBoard{}));
+}
+
+static std::string slurp(const char *path) {
+  std::ifstream f(path, std::ios::binary);
+  std::stringstream ss;
+  ss << f.rdbuf();
+  return ss.str();
+}
+
+// Recorded documents, each with a golfer who has a score in the round and is
+// still in the tournament. Only the PGA Tour's lists the holes played, so only
+// its golfer brings the page up and brightens a dimmed night, as
+// using/brightness-and-clock.md says. The LPGA's and the DP World Tour's were
+// recorded after play ended for the day, so the round is set live by hand.
+static void test_golf_tours() {
+  const struct {
+    const char *path;
+    League league;
+    uint32_t id;
+    bool on;
+  } tours[] = {
+      {"fixtures/scoreboard_pga_20261106.json", League::PGA, 5077389, true},
+      {"fixtures/scoreboard_lpga_20261106.json", League::LPGA, 10484, false},
+      {"fixtures/scoreboard_eur_20261106.json", League::EUR, 5553, false},
+  };
+  for (const auto &t : tours) {
+    GolfBoard b;
+    std::string json = slurp(t.path);
+    CHECK(parse_golf(json, t.league, &t.id, 1, b));
+    b.round_live = true;
+    bool found = false;
+    for (const GolfRow &r : b.rows)
+      found = found || (r.favorite && r.id == t.id && r.gone == GolfGone::NO && r.today[0] != '\0');
+    CHECK(found);
+    CHECK(golf_on_for(b) == t.on);
+  }
 }
 
 static UfcCard ufc_card(UfcState state, uint32_t red) {
@@ -956,7 +995,7 @@ static WakeStep look(uint8_t bit, uint64_t due, bool power_on, WakeState &s, Spo
   in.now = kNow;
   in.power_on = power_on;
   in.sport.look = true;
-  sport_note(in.sport, bit, true, true, due != 0, due);
+  sport_note(in.sport, bit, true, true, due != 0, due, true);
   wake_next_event(s, seen, in.sport);
   return wake_step(p, s, in);
 }
@@ -1028,12 +1067,13 @@ static bool sport_facts(uint8_t bit, bool on, bool shown, bool picked, SportsOn 
     case kLiveIndycar:
     {
       const F1Weekend w = weekend(F1Kind::RACE, on ? F1State::IN : F1State::POST, kNow - 6000);
-      sport_note(s, bit, shown, true, f1_holds(w, kNow, shown), f1_holds(w, kNow, picked));
+      sport_note(s, bit, shown, true, f1_holds(w, kNow, shown), f1_holds(w, kNow, picked), picked);
       return true;
     }
     case kLiveGolf: {
       const GolfBoard b = golf_board(on, picked, 5, GolfGone::NO);
-      sport_note(s, bit, shown, true, picked ? golf_on_for(b) : golf_round_on(b), golf_on_for(b));
+      sport_note(s, bit, shown, true, picked ? golf_on_for(b) : golf_round_on(b), golf_on_for(b),
+                 golf_on_for(b));
       return true;
     }
     case kLiveUfc: {
@@ -1041,12 +1081,35 @@ static bool sport_facts(uint8_t bit, bool on, bool shown, bool picked, SportsOn 
       UfcFollow f;
       memset(&f, 0, sizeof f);
       f.fighter[0].id = picked ? 21 : 0;
-      sport_note(s, bit, shown, true, picked ? ufc_on_for(c, f, 0) : ufc_any_on(c, 0), ufc_on_for(c, f, 0));
+      sport_note(s, bit, shown, true, picked ? ufc_on_for(c, f, 0) : ufc_any_on(c, 0), ufc_on_for(c, f, 0),
+                 ufc_on_for(c, f, 0));
       return true;
     }
     default:
       return false;
   }
+}
+
+// Which ones brighten a dimmed night (SportsOn::mine): on, and followed by the
+// owner. A chip with nobody followed doesn't, nor a pick whose chip is off.
+static void test_mine() {
+  for (uint8_t i = 0; i < kSportBits; i++) {
+    const uint8_t bit = (uint8_t) (1u << i);
+    if ((kLiveSportsAll & bit) == 0)
+      continue;
+    for (int k = 0; k < 8; k++) {
+      const bool on = k & 1, shown = k & 2, picked = k & 4;
+      SportsOn s;
+      CHECK(sport_facts(bit, on, shown, picked, s));
+      CHECK((s.mine != 0) == (on && shown && picked));
+      CHECK((s.mine & ~bit) == 0);
+    }
+  }
+  // Due but not on yet, a race 10 minutes off: Game-day wake's, still dimmed
+  SportsOn s;
+  const F1Weekend w = weekend(F1Kind::RACE, F1State::PRE, kNow + 600);
+  sport_note(s, kLiveF1, true, true, f1_holds(w, kNow, true), f1_due(w, kNow, 15, true), true);
+  CHECK(s.due == kLiveF1 && s.on == 0 && s.mine == 0);
 }
 
 // The pages After the game puts up. A choice added to After has to say here
@@ -1278,9 +1341,11 @@ int main() {
   test_turn_length();
   test_f1();
   test_golf();
+  test_golf_tours();
   test_ufc();
   test_live_chips();
   test_by_chips();
+  test_mine();
   test_want();
   test_shorter_takes_over();
   test_result_yields_to_golf();
