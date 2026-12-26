@@ -125,10 +125,7 @@ These show in place of the page, under its name, like **GOLF**, **UFC**, **Weath
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
-| **Loading the leaderboard** | The Golf page is reading the leaderboard for the first time. | Wait. See [Golf](/using/golf/#before-and-between-tournaments). |
-| **No tournament this week** | None of the page's tours has a tournament this week. | Nothing. |
-| **No scores right now, trying again** | The Golf page can't read the leaderboard. The last one it has is over an hour old during a round, or a tournament has started and the panel hasn't read it for an hour. | Check the internet connection. The page catches up once a read works. See [Golf](/using/golf/#before-and-between-tournaments). |
-| **Waiting for the clock** | After a power cut, the Golf page waits for the time from the internet. | Wait. |
+| **No scores right now, trying again** | The Golf page can't read the leaderboard, and the last one it has is over an hour old during a round. | Check the internet connection. The page catches up once a read works. See [Golf](/using/golf/#when-the-leaderboard-cant-be-read). |
 | **Waiting for timing** | A session is on, and the F1 page has no timing for it yet. | Wait. |
 | **No timing right now, trying again** | A session is on, and the F1 page hasn't had a good read of the timing for two minutes. | Wait. The timing comes back by itself. See [F1](/using/f1/#what-it-cant-show). |
 | **No fight data right now, trying again** | The UFC page can't read the fight card, or its reads have stopped working. | Check the internet connection. The page catches up once a read works. |

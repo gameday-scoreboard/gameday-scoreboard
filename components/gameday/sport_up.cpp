@@ -189,7 +189,7 @@ bool GamedayComponent::sport_busy_(uint32_t now) const {
     case ::espn::SportUp::F1:
       return ::espn::f1_moment_on(this->f1_data_.dir, this->f1_data_.race, this->f1_data_.prefs.moments != 0, now);
     case ::espn::SportUp::GOLF:
-      return ::espn::golf_film_on(this->golf_page_.ps, now);
+      return ::espn::golf_film_on(this->golf_page_.ps, now, this->golf_page_pick_());
     case ::espn::SportUp::UFC:
       return this->ufc_busy_(now);
     default:
@@ -209,6 +209,8 @@ void GamedayComponent::sport_tick_() {
   p.on = {};
   ::espn::SportUp want = ::espn::SportUp::NONE;
   const bool board = this->sport_board_();
+  const bool golf_was_on = p.golf_on;
+  p.golf_on = false;
   if (this->sport_look_()) {
     const int64_t t = (int64_t) this->time_->timestamp_now();
     const bool live = this->sport_live_();
@@ -240,7 +242,6 @@ void GamedayComponent::sport_tick_() {
       golf_due = golf_due || ::espn::golf_on_for(b);
       golf = golf || (live ? ::espn::golf_round_on(b) : ::espn::golf_on_for(b));
     }
-    ::espn::sport_note(p.on, ::espn::kLiveGolf, slots != 0, golf_known || golf, golf, golf_due ? 1 : 0);
     const uint32_t held = this->ufc_held_();
     const bool ufc = this->ufc_follows_() && (live ? ::espn::ufc_any_on(this->ufc_.card, held)
                                                    : ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held));
@@ -257,8 +258,13 @@ void GamedayComponent::sport_tick_() {
 #else
       constexpr ::espn::SportUp race = ::espn::SportUp::NONE;
 #endif
-      want = ::espn::sport_want(p.turn.up, f1, golf, ufc, race);
+      const bool film = !golf && golf_was_on && slots != 0 &&
+                        ::espn::golf_film_on(this->golf_page_.ps, now, this->golf_page_pick_());
+      p.golf_on = ::espn::golf_stays(golf, golf_was_on, film, f1 || ufc || race != ::espn::SportUp::NONE);
+      want = ::espn::sport_want(p.turn.up, f1, p.golf_on, ufc, race);
     }
+    // After the game waits for a round's last films too
+    ::espn::sport_note(p.on, ::espn::kLiveGolf, slots != 0, golf_known || golf, golf || p.golf_on, golf_due ? 1 : 0);
   }
   const ::espn::SportUp was = this->sport_page_();
   const bool games = this->games_step_(now);
