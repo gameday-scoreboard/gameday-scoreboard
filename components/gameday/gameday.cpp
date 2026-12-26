@@ -5459,12 +5459,15 @@ void GamedayComponent::standby_tick_() {
 }
 
 // While dark, a read only when it could light the screen again (showing.h,
-// standby_every_ms).
+// standby_every_ms), or say that the owner's game is over in a dark night
+// (night_dark_read_due).
 bool GamedayComponent::standby_read_due_() const {
   // Lit, this is the picked Weather or Flights page's watch on the owner's games.
   const bool watch = !this->standby_ && this->games_watch_();
-  const bool night_dark = this->night_light_.off;
-  if (!watch && (night_dark || !this->wake_.on))
+  // was_live: the wake's last tick still counted a game of the owner's as on.
+  if (!watch && this->night_light_.off)
+    return ::espn::night_dark_read_due(this->wake_state_.was_live, this->board_live_(), millis() - this->standby_ms_);
+  if (!watch && !this->wake_.on)
     return false;
   if (!this->clock_set_() || this->time_ == nullptr)
     return true;
@@ -5477,7 +5480,7 @@ bool GamedayComponent::standby_read_due_() const {
     return ::espn::weather_watch_due(millis(), this->standby_ms_, this->game_read_ms_, this->game_read_failed_,
                                      ::espn::weather_watch_every_ms(live, epoch, kick, this->wake_.lead));
   }
-  const uint32_t every = ::espn::standby_every_ms(night_dark, this->wake_.on, epoch, kick, this->wake_.lead);
+  const uint32_t every = ::espn::standby_every_ms(this->wake_.on, epoch, kick, this->wake_.lead);
   // A live game has its own read a minute (away_watch_due_).
   return ::espn::standby_read_due(every, millis() - this->standby_ms_, !live && this->standby_owed_(epoch));
 }

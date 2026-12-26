@@ -8966,6 +8966,8 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   // Brightness, and the night schedule: No to start, the panel's own hours.
   await expect(page.getByRole("radio", { name: "No" })).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("#wizNightSet")).toBeHidden();
+  // Nothing about a late game or a dark panel while the schedule is off
+  await expect(page.locator("#wizNightLate")).toBeHidden();
   await page.getByRole("radio", { name: "Yes" }).click();
   await expectSet(request, { night: "1" });
   await expect(page.locator("#wizNightSet")).toBeVisible();
@@ -8975,11 +8977,11 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   await expectSet(request, { nightstart: "22:00" });
   await slide(page.locator("#wizNightLevel"), 40);
   await expectSet(request, { nightlevel: "40" });
-  await expect(page.locator("#wizBody > .hint")).toHaveText("A game of yours that runs late stays at full brightness until it ends.");
+  await expect(page.locator("#wizNightLate")).toHaveText("A game of yours that runs late stays at full brightness until it ends.");
   await page.getByRole("radio", { name: "Off" }).click();
   await expectSet(request, { nightscreen: "0" });
   await expect(page.locator("#wizNightLevelRow")).toBeHidden();
-  await expect(page.locator("#wizBody > .hint")).toHaveText("The panel stays dark for those hours, during a game of yours too.");
+  await expect(page.locator("#wizNightLate")).toHaveText("The panel stays dark for those hours, during a game of yours too.");
 
   // Between games: the panel shows live games with no team picked.
   await page.locator("#wizNext").click();

@@ -8294,10 +8294,10 @@ const homeColleges = (state) => {
         const level = wizSlider("Night brightness", "wizNightLevel", S.nightlevel || 16, (v) => setGD({ nightlevel: v }));
         level.id = "wizNightLevelRow";
         set.appendChild(level);
-        body.appendChild(set);
         const late = el("p", "hint");
         late.id = "wizNightLate";
-        body.appendChild(late);
+        set.appendChild(late);
+        body.appendChild(set);
       },
     },
     Y3: {
