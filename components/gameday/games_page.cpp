@@ -155,8 +155,16 @@ void GamedayComponent::games_took_(::espn::GamesRead &r, const GameSnapshot &g, 
   snprintf(r.logo[us], sizeof(r.logo[us]), "%s", g.team_logo.c_str());
   snprintf(r.logo[1 - us], sizeof(r.logo[1 - us]), "%s", g.opp_logo.c_str());
   const int64_t tnow = (int64_t) this->time_->timestamp_now();
-  this->sport_.games.feed.read_ok(r.c.t.event, ::espn::spot_from(g, games_local(g.kickoff_epoch), games_local(tnow)),
-                                  now);
+  SportPick::Games &p = this->sport_.games;
+  const bool ended = p.feed.read_ok(
+      r.c.t.event, ::espn::spot_from(g, games_local(g.kickoff_epoch), games_local(tnow)), now);
+  if (!ended || r.won || !p.page || !p.feed.shown(r.c.t.event))
+    return;
+  // A favorite's win in one of the games up takes the whole screen (win_turn.h)
+  r.won = true;
+  const uint32_t winner = ::espn::celeb_team_won(g) ? g.team_id : g.opp_id;
+  if (this->games_fav_(r.c.league, winner, winner) != ::espn::kTileNotFav)
+    this->sport_.wins.add(::espn::win_celebration(g, this->celebrations()), now);
 }
 
 // Twice a second, from sport_tick_: which games are up. True when the page

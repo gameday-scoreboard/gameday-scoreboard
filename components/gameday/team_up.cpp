@@ -275,7 +275,9 @@ const char *GamedayComponent::team_name_() const {
 }
 
 bool GamedayComponent::team_can_play_(uint32_t now) {
-  return ::espn::team_can_play(this->screen_dark(), this->board_page_up_(), this->splash_ms_, now);
+  // Nor over a win that has the screen for its ten seconds (win_turn.h)
+  return !this->sport_.wins.on &&
+         ::espn::team_can_play(this->screen_dark(), this->board_page_up_(), this->splash_ms_, now);
 }
 
 bool GamedayComponent::team_follows_(uint8_t league, uint32_t id) const {

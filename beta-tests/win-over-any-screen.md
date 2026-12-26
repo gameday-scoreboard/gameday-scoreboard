@@ -1,0 +1,3 @@
+- try: Follow a team and a golfer, driver or fighter that are on at the same time. If your team wins during the other sport's turn, the win takes the whole screen for 10 seconds, then the sport comes back
+- try: On a 128x64 or bigger panel, set **Games at once** to **Four games** with a favorite playing. When it wins, the win takes the whole screen for 10 seconds, then the games come back
+- bench: two favorites win within seconds of each other with four games up, and the wins play one after the other

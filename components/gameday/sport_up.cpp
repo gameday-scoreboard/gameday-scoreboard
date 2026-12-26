@@ -149,10 +149,10 @@ uint8_t GamedayComponent::golf_fav_slots_() const {
   return slots;
 }
 
-// The page up now: a sport's, else two or four games, else the board's.
+// The page up now (win_turn.h).
 ::espn::SportUp GamedayComponent::sport_page_() const {
   const SportPick &p = this->sport_;
-  return p.turn.up == ::espn::SportUp::NONE && p.games.page ? ::espn::SportUp::GAMES : p.turn.up;
+  return ::espn::page_up(p.turn.up, p.games.page, p.wins.on);
 }
 
 bool GamedayComponent::board_page_up_() const {
@@ -180,9 +180,12 @@ void GamedayComponent::sport_put_(::espn::SportUp was) {
 }
 
 // Whether the page on the screen is in the middle of a celebration, a film or
-// a result, which a switch waits for (sport_step). With two or four games up a
-// celebration plays under them, unseen, so nothing waits for it.
+// a result, which a switch waits for (sport_step), and a win (win_turn.h). With
+// two or four games up a celebration plays under them, unseen, so nothing
+// waits for it.
 bool GamedayComponent::sport_busy_(uint32_t now) const {
+  if (this->sport_.wins.on)
+    return true;
   switch (this->sport_page_()) {
     case ::espn::SportUp::NONE:
       return this->walk_off_win_ms_ != 0 || (this->splash_ms_ != 0 && now - this->splash_ms_ < this->splash_play_ms_);
@@ -199,11 +202,12 @@ bool GamedayComponent::sport_busy_(uint32_t now) const {
 
 // Twice a second: which of the three is on for the owner, and whose turn it
 // is against a live game of theirs (Switch every). A change puts the page up
-// or the board's page back, unless Showing has another page on the screen.
+// or the board's page back, unless Showing has another page on the screen. A
+// win of the owner's team takes the screen in between (win_turn.h).
 void GamedayComponent::sport_tick_() {
   SportPick &p = this->sport_;
   const uint32_t now = millis();
-  if (now - p.tick_ms < 500)
+  if (now - p.tick_ms < 500 && !p.wins.over(now))
     return;
   p.tick_ms = now;
   p.on = {};
@@ -261,6 +265,10 @@ void GamedayComponent::sport_tick_() {
     }
   }
   const ::espn::SportUp was = this->sport_page_();
+  // Keep score covers the board, so a win would play behind it
+  const bool seen = board && !this->keep_up();
+  ::espn::CelebPlan win;
+  const bool won = p.wins.step(seen, seen && this->sport_busy_(now), now, win);
   const bool games = this->games_step_(now);
   // Turns are with a live game of the owner's teams or sport playlist. With
   // no team picked and no playlist the board follows anyone's game, so the
@@ -268,7 +276,7 @@ void GamedayComponent::sport_tick_() {
   const bool game = this->board_live_() && (!this->no_team_default() || this->sport_list_() != 0);
   if (!::espn::sport_step(p.turn, want, game, now, ::espn::sport_turn_ms(this->rotate_s()),
                           board && this->sport_busy_(now)) &&
-      !games) {
+      !games && this->sport_page_() == was && !won) {
     const bool on_board = this->showing_now_() == ::espn::Showing::BOARD;
     if (p.show != nullptr && p.board_shown != nullptr &&
         ::espn::sport_reshow(was, on_board, on_board && p.board_shown())) {
@@ -278,6 +286,10 @@ void GamedayComponent::sport_tick_() {
     return;
   }
   this->sport_put_(was);
+  if (won) {
+    ESP_LOGI(TAG, "Scoreboard: %s takes the screen for %u ms", win.text.c_str(), (unsigned) win.duration_ms);
+    this->play_plan_(win);
+  }
 }
 
 }  // namespace gameday

@@ -393,6 +393,40 @@ static void test_ufl_try() {
 }
 #endif
 
+// A favorite's game ends with four up: its read says so once, for the win
+// screen. Not at its first read, and not after a gap in the reads.
+static void test_ended() {
+  Sunday s;
+  s.run(10);
+  CHECK(s.feed->up && s.feed->shown(103));
+  Spot live = Sunday::spot(s.at(103)), over = live;
+  over.state = TileState::FINAL;
+  CHECK(!s.feed->read_ok(103, live, s.now += 1000));
+  CHECK(s.feed->read_ok(103, over, s.now += 20000));
+  CHECK(!s.feed->read_ok(103, over, s.now += 20000));  // the same final again
+  s.at(103).state = TileState::FINAL;
+  s.tick();
+  CHECK(s.feed->shown(103));  // still up, so the games come back with its final
+
+  CHECK(!s.feed->find(103)->won);
+  s.feed->find(103)->won = true;
+  // Taken back and final again: the component goes by `won`
+  s.feed->read_ok(103, live, s.now += 10000);
+  CHECK(s.feed->read_ok(103, over, s.now += 10000));
+  CHECK(s.feed->find(103)->won);
+
+  Sunday old;
+  old.run(10);
+  CHECK(!old.feed->read_ok(103, over, old.now += kGamesFreshMs + 20000));
+  CHECK(!old.feed->read_ok(999, over, old.now));  // not one it has
+
+  Sunday first;  // over before it was ever read
+  first.at(103).state = TileState::FINAL;
+  first.tick();
+  if (first.feed->find(103) != nullptr)
+    CHECK(!first.feed->read_ok(103, over, first.now += 1000));
+}
+
 int main() {
   test_goes_up();
   test_one_game_is_the_boards();
@@ -405,6 +439,7 @@ int main() {
   test_afternoon();
   test_list();
   test_more_than_it_keeps();
+  test_ended();
 #if LEAGUE_UFL()
   test_ufl_try();
 #endif

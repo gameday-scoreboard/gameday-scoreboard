@@ -120,6 +120,7 @@
 #include "nws.h"
 #include "weather.h"
 #include "sport_turn.h"
+#include "win_turn.h"
 #include "team_up.h"
 #include "tv_delay.h"
 #include "weather_page.h"
@@ -2167,6 +2168,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ESPPreferenceObject live_pref;
     ::espn::SportsOn on;  // for After the game and Game-day wake (wake.h). Main loop only.
     ::espn::SportEvents seen;  // what the wake last saw due there. Main loop only.
+    ::espn::WinTurns wins;  // the owner's team won under a sport's page or the games. Main loop only.
     // Two or four games on the board's turn (games_page.cpp). Main loop only.
     struct Games {
       ::espn::GamesFeed feed;

@@ -143,6 +143,30 @@ static void test_football() {
   CHECK(plan(a, other, CelebLevel::FULL).kind == CelebKind::NONE);
 }
 
+// The win screen of another game than the board's is the one the board would
+// play for either side, in every sport.
+static void test_other_games_win() {
+  for (const Sport sport : {Sport::FOOTBALL, Sport::BASEBALL, Sport::BASKETBALL, Sport::HOCKEY, Sport::SOCCER,
+                            Sport::VOLLEYBALL}) {
+    for (const CelebLevel level : {CelebLevel::OFF, CelebLevel::SUBTLE, CelebLevel::FULL}) {
+      for (const int them : {1, 2, 3}) {
+        const GameSnapshot over = final_(sport, 2, them);
+        const CelebPlan p = win_celebration(over, level);
+        CHECK(p == plan(live(sport, 2, them), over, level, true));
+        CHECK((p.kind == CelebKind::NONE) == (level == CelebLevel::OFF || them == 2));
+      }
+    }
+  }
+  GameSnapshot so = final_(Sport::SOCCER, 1, 1);
+  so.soc.team_shootout = 3;
+  so.soc.opp_shootout = 4;
+  CHECK_EQ(win_celebration(so, CelebLevel::FULL).text, "BUF WINS!");
+  GameSnapshot off = final_(Sport::FOOTBALL, 14, 7);
+  off.completed = false;  // suspended
+  CHECK(win_celebration(off, CelebLevel::FULL).kind == CelebKind::NONE);
+  CHECK(win_celebration(live(Sport::FOOTBALL, 14, 7), CelebLevel::FULL).kind == CelebKind::NONE);
+}
+
 static void test_win() {
   GameSnapshot a = live(Sport::FOOTBALL, 24, 10);
   CelebPlan p = plan(a, final_(Sport::FOOTBALL, 24, 10), CelebLevel::FULL);
@@ -1161,6 +1185,7 @@ int main() {
   test_colors();
   test_football();
   test_win();
+  test_other_games_win();
   test_baseball();
   test_hockey_soccer();
   test_basketball();

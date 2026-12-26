@@ -5203,7 +5203,8 @@ void GamedayComponent::update_nudge_tick_() {
   in.dark = this->screen_dark() || this->night_now_ == ::espn::Night::DARK;
   // A page picked under Showing or put up by After the game, two or four
   // games, or a race, a golf round or a fight card.
-  in.covered = this->showing_now_() != ::espn::Showing::BOARD || this->sport_page_() != ::espn::SportUp::NONE;
+  in.covered = this->showing_now_() != ::espn::Showing::BOARD || this->sport_page_() != ::espn::SportUp::NONE ||
+               this->sport_.wins.on;
   int64_t shown = this->nudge_day_.since;
   bool on = ::espn::update_nudge_on(in, this->nudge_day_) && !this->demo_playing_();
   bool important = out && ::espn::update_important(u->update_info.summary);
@@ -7780,6 +7781,17 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   if (this->standby_ || (this->showing_ == ::espn::Showing::PICKED && !this->wxp_watch_()))
     celeb = ::espn::CelebPlan{};
   this->team_score_(celeb);  // Team up: the other panels celebrate it too
+  // One of two or four games up may have been read to its end before the
+  // board's own read, or be read after it: one win screen for both.
+  const bool wins = ::espn::splash_wins(splash);
+  ::espn::GamesRead *const spot = wins ? this->sport_.games.feed.find(::espn::spot_event(g.event_id)) : nullptr;
+  if (spot != nullptr) {
+    if (spot->won)
+      celeb = ::espn::CelebPlan{};
+    spot->won = true;
+  }
+  // Another page has the board's turn, or a win is on over it (win_turn.h)
+  const bool covered = this->sport_.wins.on || this->sport_page_() != ::espn::SportUp::NONE;
   // A walk-off in the same read as the final: the walk-off plays now and the
   // win screen when it ends (loop() calls back with walk_off_release_ set).
   if (this->walk_off_release_) {
@@ -7787,7 +7799,7 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
     if (celeb.kind == ::espn::CelebKind::NONE && g.event_id == this->walk_off_event_)
       celeb = this->walk_off_win_;
   } else if (celeb.kind == ::espn::CelebKind::WIN && this->celebrations() == ::espn::CelebLevel::FULL &&
-             this->big_plays()) {
+             this->big_plays() && !covered) {
     ::espn::CelebPlan walk = ::espn::walk_off_before_win(this->prev_, g, celeb);
     if (walk.kind != ::espn::CelebKind::NONE) {
       this->walk_off_win_ = celeb;
@@ -7796,6 +7808,18 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
       this->walk_off_win_ms_ = at == 0 ? 1 : at;
       celeb = walk;
     }
+  }
+  // The owner's team won under that page: the win takes the screen from
+  // sport_tick_. Nothing else cuts into a win that has it.
+  if (covered && celeb.kind != ::espn::CelebKind::NONE) {
+    const uint32_t winner = ::espn::celeb_team_won(g) ? g.team_id : g.opp_id;
+    const bool ours = (wins || celeb.kind == ::espn::CelebKind::WIN) &&
+                      (!neutral || this->games_fav_((uint8_t) this->board_league_(), winner, winner) !=
+                                       ::espn::kTileNotFav);
+    if (ours)
+      this->sport_.wins.add(celeb, millis());
+    if (ours || this->sport_.wins.on)
+      celeb = ::espn::CelebPlan{};
   }
   f.splash_text = celeb.kind == ::espn::CelebKind::NONE ? std::string() : celeb.text;
   f.splash_color = celeb.color;

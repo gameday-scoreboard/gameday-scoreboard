@@ -10,6 +10,7 @@
 // Switch every.
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 #include "golf_page.h"
 #include "live_sports.h"
@@ -18,6 +19,7 @@
 #include "racing_board.h"
 #include "sport_turn.h"
 #include "ufc_moment.h"
+#include "win_turn.h"
 
 using namespace espn;
 
@@ -467,6 +469,131 @@ static void test_win_keeps_board() {
   CHECK(!sport_step(wrap, SportUp::GOLF, true, 0xFFFFFFFFu - 4999, kEvery, true));
   CHECK(!sport_step(wrap, SportUp::GOLF, true, 9999, kEvery, true));
   CHECK(sport_step(wrap, SportUp::GOLF, true, 10000, kEvery, true));
+}
+
+static CelebPlan a_win(const char *text, uint32_t ms = kCelebWinMs) {
+  CelebPlan p;
+  p.kind = CelebKind::WIN;
+  p.text = text;
+  p.duration_ms = ms;
+  return p;
+}
+
+// The component's step (sport_up.cpp): the win first, then the turn.
+struct WinRun {
+  SportTurn t;
+  WinTurns wins;
+  bool games{false};
+  std::string playing;  // the last win to go up
+  SportUp page() const { return page_up(this->t.up, this->games, this->wins.on); }
+  void tick(uint32_t now, SportUp want, bool team_live, bool busy = false, bool board = true) {
+    CelebPlan win;
+    if (this->wins.step(board, busy, now, win))
+      this->playing = win.text;
+    sport_step(this->t, want, team_live, now, kEvery, board && (busy || this->wins.on));
+  }
+};
+
+// The team wins during a round's, a race's or a bout's turn: the final ends
+// the turns, so without this the board never comes up again.
+static void test_win_in_sports_turn() {
+  for (const SportUp sport : {SportUp::GOLF, SportUp::F1, SportUp::UFC}) {
+    WinRun r;
+    uint32_t up_ms = 0, back_ms = 0;
+    for (uint32_t now = 0; now <= 300000; now += kTick) {
+      const uint32_t final_ms = 80000;
+      if (now == final_ms) {
+        CHECK(r.page() == sport);
+        r.wins.add(a_win("DAL WINS!"), now);
+      }
+      r.tick(now, sport, now < final_ms);
+      if (now >= final_ms && up_ms == 0 && r.page() == SportUp::NONE)
+        up_ms = now;
+      if (up_ms != 0 && back_ms == 0 && r.page() == sport)
+        back_ms = now;
+      if (back_ms != 0)
+        CHECK(r.page() == sport);  // and the final doesn't come up after it
+    }
+    CHECK(r.playing == "DAL WINS!");
+    CHECK(up_ms == 80000);
+    CHECK(back_ms == 90000);
+  }
+
+  // A film, a podium or a bout's result on the screen plays out first, for 15
+  // seconds at most
+  WinRun film;
+  film.t.up = SportUp::GOLF;
+  film.wins.add(a_win("DAL WINS!"), 1000);
+  film.tick(1000, SportUp::GOLF, false, true);
+  film.tick(7000, SportUp::GOLF, false, true);
+  CHECK(film.page() == SportUp::GOLF);
+  film.tick(7500, SportUp::GOLF, false, false);
+  CHECK(film.page() == SportUp::NONE);
+  WinRun cap;
+  cap.t.up = SportUp::UFC;
+  cap.wins.add(a_win("DAL WINS!"), 1000);
+  cap.tick(15500, SportUp::UFC, false, true);
+  CHECK(cap.page() == SportUp::UFC);
+  cap.tick(16000, SportUp::UFC, false, true);
+  CHECK(cap.page() == SportUp::NONE);
+
+  // The round ends under the win: the board has the screen after it
+  WinRun done;
+  done.t.up = SportUp::GOLF;
+  done.wins.add(a_win("DAL WINS!"), 1000);
+  for (uint32_t now = 1000; now <= 12000; now += kTick)
+    done.tick(now, now < 5000 ? SportUp::GOLF : SportUp::NONE, false);
+  CHECK(done.page() == SportUp::NONE && done.t.up == SportUp::NONE && !done.wins.on);
+}
+
+// A favorite wins with two or four games up, and a second one right after it.
+static void test_win_over_games() {
+  WinRun r;
+  r.games = true;
+  CHECK(r.page() == SportUp::GAMES);
+  r.wins.add(a_win("DAL WINS!"), 1000);
+  r.tick(1000, SportUp::NONE, true);
+  CHECK(r.page() == SportUp::NONE && r.playing == "DAL WINS!");
+  r.wins.add(a_win("KC WINS!"), 4000);
+  r.tick(10500, SportUp::NONE, true);
+  CHECK(r.playing == "DAL WINS!");
+  CHECK(!r.wins.over(10999) && r.wins.over(11000));
+  r.tick(11000, SportUp::NONE, true);  // the second goes up with nothing in between
+  CHECK(r.page() == SportUp::NONE && r.playing == "KC WINS!");
+  r.tick(20500, SportUp::NONE, true);
+  CHECK(r.page() == SportUp::NONE);
+  r.tick(21000, SportUp::NONE, true);
+  CHECK(r.page() == SportUp::GAMES);  // the games come back
+
+  // Off the Scoreboard or dark, nobody would see it: not kept for later
+  r.wins.add(a_win("PHI WINS!"), 30000);
+  r.tick(30000, SportUp::NONE, true, false, false);
+  r.tick(30500, SportUp::NONE, true);
+  CHECK(r.page() == SportUp::GAMES && r.playing == "KC WINS!");
+  // Another page picked under a win ends it
+  r.wins.add(a_win("PHI WINS!"), 31000);
+  r.tick(31000, SportUp::NONE, true);
+  CHECK(r.wins.on);
+  r.tick(31500, SportUp::NONE, true, false, false);
+  CHECK(!r.wins.on);
+
+  // Celebrations off has no show, and a fifth win at once has no room
+  WinTurns w;
+  w.add(CelebPlan{}, 0);
+  CHECK(w.n == 0);
+  for (int i = 0; i < 6; i++)
+    w.add(a_win("DAL WINS!"), 0);
+  CHECK(w.n == 4);
+
+  // Over the wrap of millis()
+  WinRun wrap;
+  wrap.games = true;
+  wrap.wins.add(a_win("DAL WINS!"), 0xFFFFFFFFu - 4999);
+  wrap.tick(0xFFFFFFFFu - 4999, SportUp::NONE, true);
+  wrap.tick(4999, SportUp::NONE, true);
+  CHECK(wrap.page() == SportUp::NONE);
+  wrap.tick(5000, SportUp::NONE, true);
+  CHECK(wrap.page() == SportUp::GAMES);
 }
 
 // A golf film that starts 4 seconds before Golf's turn ends plays to its end,
@@ -1109,6 +1236,8 @@ int main() {
   test_reads();
   test_reshow();
   test_board_page_up();
+  test_win_in_sports_turn();
+  test_win_over_games();
   test_golf_gate();
   test_card_turns();
   test_fx_has_screen();
