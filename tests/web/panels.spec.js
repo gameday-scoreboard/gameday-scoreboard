@@ -59,6 +59,7 @@ test("a home with one panel gets no button beside the name, only a row on Device
   await page.goto("/#device");
   await expect(page.locator("#pansHint")).toContainText("Just this one");
   await expect(page.locator("#pansPill")).toBeHidden();
+  await page.locator("#row-device-panels").click();
   await page.locator("#pansOpen").click();
   await expect(cards(page)).toHaveCount(1);
   await expect(cards(page).locator(".pantag")).toBeVisible();
@@ -217,6 +218,7 @@ test("Search the whole network finds a panel nobody heard, and only on a tap", a
   await page.goto("/#device");
   await expect(page.locator("#pansHint")).toContainText("Just this one");
   expect(asked).toEqual([]);
+  await page.locator("#row-device-panels").click();
   // The search gives each address 1.5 s. With the clock stopped a busy machine
   // can't run that out, and the search ends when all 253 have been asked. The
   // long timeouts are only for a search that never ends.
@@ -244,6 +246,14 @@ test("on a phone the list fits the screen", async ({ page, request, net }) => {
 
 // ---- Team up's offer
 const teamed = (ip, name, nick, more = {}) => panel(ip, name, nick, { teamup: "off", teamask: true, ...more });
+// Opens the page and stops its clock. It gives another panel 4 seconds to answer
+// (panels.js WAIT_MS) and asks again a minute later, and a busy machine can take
+// longer than that to answer for one, so the offer would miss it.
+const arrive = async (page) => {
+  await page.clock.install();
+  await page.goto("/");
+  await stopClock(page);
+};
 const offer = (page) => page.locator("#teamOffer");
 const posts = (asked) => asked.filter((a) => a.startsWith("POST"));
 const KITCHEN = "192.168.1.21";
@@ -253,8 +263,9 @@ const COWBOYS = [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {
 test("a second panel brings up Team up's offer: on at both, a touchdown to see, and Undo", async ({ page, request, net, asked }) => {
   net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen");
   await reset(request, { state: { nick: "Den", favs: COWBOYS }, panels: [heard(KITCHEN, "gameday-61dd00")] });
-  await page.goto("/");
+  await arrive(page);
   await expect(offer(page).getByRole("heading")).toHaveText("Two panels here. Want them to team up?");
+  await page.clock.resume();  // the show and the end of an Undo run on timers
   await expect(offer(page).locator(".ctl label")).toHaveText(["DenYou're here", "KitchenNot yours? Switch it off."]);
   await expect(offer(page).locator("canvas")).toHaveCount(2);
   await offer(page).getByRole("button", { name: "Team them up" }).click();
@@ -270,6 +281,7 @@ test("a second panel brings up Team up's offer: on at both, a touchdown to see, 
   expect(net[KITCHEN].me.teamup).toBe("off");
   expect(await state()).toMatchObject({ teamup: "off", teamask: false });
   await page.reload();
+  await stopClock(page);
   await expect(page.locator("#pansPill")).toHaveText("2 panels");
   await expect(offer(page)).toBeHidden();
 });
@@ -278,7 +290,7 @@ test("No thanks is asked once, and leaves a neighbor's panel alone", async ({ pa
   net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen");
   net[GARAGE] = teamed(GARAGE, "gameday-aba970", "Next door");
   await reset(request, { panels: [heard(KITCHEN, "gameday-61dd00"), heard(GARAGE, "gameday-aba970")] });
-  await page.goto("/");
+  await arrive(page);
   await expect(offer(page).getByRole("heading")).toHaveText("Three panels here. Want them to team up?");
   await page.getByRole("button", { name: "Team up Next door" }).click();
   await offer(page).getByRole("button", { name: "No thanks" }).click();
@@ -294,10 +306,36 @@ test("No thanks is asked once, and leaves a neighbor's panel alone", async ({ pa
   expect(net[KITCHEN].me.teamup).toBe("split");
 });
 
+for (const [device, viewport] of [["phone", { width: 390, height: 844 }], ["computer", { width: 1280, height: 900 }]]) {
+  test(`Team up's offer comes up under the live picture on a ${device}, which stays where it was`, async ({ page, request, net }) => {
+    await page.setViewportSize(viewport);
+    net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen");
+    // First with no other panel on the network, for where the picture goes.
+    await reset(request, { picture: true, screen: "64x64" });
+    await page.clock.install();
+    await page.goto("/");
+    const mirror = page.locator("#mirror");
+    await expect(mirror).toBeVisible();
+    await expect(offer(page)).toBeHidden();
+    // From the top of Home: the header grows a line on a phone, for its "2 panels" button.
+    const top = () => mirror.evaluate((n) => n.getBoundingClientRect().top - document.querySelector("#home").getBoundingClientRect().top);
+    const was = await top();
+    await reset(request, { picture: true, screen: "64x64", panels: [heard(KITCHEN, "gameday-61dd00")] });
+    await page.reload();
+    await stopClock(page);
+    await expect(offer(page)).toBeVisible();
+    await page.clock.resume();
+    await expect(mirror).toBeVisible();
+    expect(await top()).toBeCloseTo(was, 1);
+    const under = await page.locator("#board").evaluate((n) => n.getBoundingClientRect().bottom);
+    expect(await offer(page).evaluate((n) => n.getBoundingClientRect().top)).toBeGreaterThanOrEqual(under);
+  });
+}
+
 test("nobody picked, nothing to turn on", async ({ page, request, net }) => {
   net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen");
   await reset(request, { panels: [heard(KITCHEN, "gameday-61dd00")] });
-  await page.goto("/");
+  await arrive(page);
   await page.getByRole("button", { name: "Team up Kitchen" }).click();
   await expect(offer(page).getByRole("button", { name: "Team them up" })).toBeDisabled();
 });
@@ -305,7 +343,7 @@ test("nobody picked, nothing to turn on", async ({ page, request, net }) => {
 test("a panel put beside a team is asked to join it, the way the team plays", async ({ page, request, net, asked }) => {
   net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen", { teamup: "same", teamask: false });
   await reset(request, { panels: [heard(KITCHEN, "gameday-61dd00")] });
-  await page.goto("/");
+  await arrive(page);
   await expect(offer(page).getByRole("heading")).toHaveText("Add this panel to your team?");
   await offer(page).getByRole("button", { name: "Add it" }).click();
   await expect(offer(page).getByRole("heading")).toHaveText("Your panels are a team now");
@@ -334,7 +372,7 @@ test("a panel that hears nobody after joining is told about the Team word and th
 test("a panel that doesn't take it is named, and this one stays off", async ({ page, request, net }) => {
   net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen");
   await reset(request, { panels: [heard(KITCHEN, "gameday-61dd00")] });
-  await page.goto("/");
+  await arrive(page);
   await expect(offer(page)).toBeVisible();
   net[KITCHEN].down = true;
   await offer(page).getByRole("button", { name: "Team them up" }).click();
@@ -351,7 +389,7 @@ for (const [why, other, state] of [
   test("no offer: " + why, async ({ page, request, net }) => {
     net[KITCHEN] = panel(KITCHEN, "gameday-61dd00", "Kitchen", other);
     await reset(request, { state, panels: [heard(KITCHEN, "gameday-61dd00")] });
-    await page.goto("/");
+    await arrive(page);
     await expect(page.locator("#pansPill")).toHaveText("2 panels");
     await expect(offer(page)).toBeHidden();
   });

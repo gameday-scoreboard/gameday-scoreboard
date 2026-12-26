@@ -1,6 +1,6 @@
-- try: Follow a driver, set After the game to Turn off and leave Game-day wake on. If a team of yours finishes during the race, the panel stays on until the race is over and goes off about five minutes later.
-- try: With Game-day wake on, turn the panel off before a race or qualifying of a driver you follow. It comes on as early as Turns on says.
-- try: With Game-day wake on, turn the panel off before the fight card of a fighter you follow. It comes on when the bout before theirs is over, or ahead of the card if theirs is the first.
-- try: With Game-day wake on, turn the panel off before a golfer you follow tees off. It comes on once they have finished a hole.
+- try: Follow a driver, set After the final to Turn off and leave Turn on for the game on. If a team of yours finishes during the race, the panel stays on until the race is over and goes off about five minutes later.
+- try: With Turn on for the game on, turn the panel off before a race or qualifying of a driver you follow. It comes on as early as Turns on says.
+- try: With Turn on for the game on, turn the panel off before the fight card of a fighter you follow. It comes on when the bout before theirs is over, or ahead of the card if theirs is the first.
+- try: With Turn on for the game on, turn the panel off before a golfer you follow tees off. It comes on once they have finished a hole.
 - try: Turn the panel off by hand during that race, bout or round. It stays off until the next one.
-- bench: With Game-day wake on and a golfer, driver and fighter followed, free memory holds steady through a dark day of reads.
+- bench: With Turn on for the game on and a golfer, driver and fighter followed, free memory holds steady through a dark day of reads.
