@@ -24,19 +24,16 @@ namespace espn {
 
 // What the Scoreboard has up of the three: 0 the board itself. GAMES, two or
 // four games at once (games_feed.h), goes up in the board's place, so it
-// takes the board's turns and is never in SportTurn.
-enum class SportUp : uint8_t { NONE = 0, F1 = 1, GOLF = 2, UFC = 3, GAMES = 4, NASCAR = 5 };
+// takes the board's turns and is never in SportTurn. NASCAR and each one
+// after it is a race board (racing_board.h), on F1's page.
+enum class SportUp : uint8_t { NONE = 0, F1 = 1, GOLF = 2, UFC = 3, GAMES = 4, NASCAR = 5, INDYCAR = 6 };
+
+inline bool sport_is_race_board(SportUp s) { return kRacingBoards && s >= SportUp::NASCAR; }
 
 // The page a sport is drawn on, as gameday-common.yaml counts them.
-inline uint8_t sport_page_of(SportUp s) {
-#if LEAGUE_NASCAR()
-  if (s == SportUp::NASCAR)
-    s = SportUp::F1;
-#endif
-  return (uint8_t) s;
-}
+inline uint8_t sport_page_of(SportUp s) { return (uint8_t) (sport_is_race_board(s) ? SportUp::F1 : s); }
 
-inline const char *sport_up_word(SportUp s) {
+RACING_SHARED inline const char *sport_up_word(SportUp s) {
   switch (s) {
     case SportUp::F1:
       return "F1";
@@ -49,6 +46,10 @@ inline const char *sport_up_word(SportUp s) {
 #if LEAGUE_NASCAR()
     case SportUp::NASCAR:
       return "NASCAR";
+#endif
+#if LEAGUE_INDYCAR()
+    case SportUp::INDYCAR:
+      return "IndyCar";
 #endif
     default:
       return "the board";
@@ -135,19 +136,55 @@ inline bool ufc_any_on(const UfcCard &c, uint32_t held) {
 // which goes by the chips as Live games does.
 inline bool sport_by_chips(bool live, bool no_team, bool sport_list) { return live && (!no_team || sport_list); }
 
+// What a racing board (racing_board.h) has on: its race over and the result
+// shown, or on the grid, under way or ended with the result still to show.
+enum class BoardOn : uint8_t { NO, OVER, RACE };
+
+// shown: the race whose result has had a run to itself (BoardClock).
+inline BoardOn board_on_for(const F1Weekend &w, RacingId shown, int64_t now, bool follows_driver) {
+  if (!f1_on_for(w, now, follows_driver))
+    return BoardOn::NO;
+  return shown == w.s[f1_active(w, now)].comp ? BoardOn::OVER : BoardOn::RACE;
+}
+
+// How long a board has the page while another has something to show: once
+// through its three scenes, or a result's four screens.
+constexpr uint32_t kBoardRunMs = 45000;
+
+// Which of n boards goes up, -1 for none: one in the middle of its run, then
+// a race before a result, and two the same take turns. A live game's turns cut
+// a run short, so it goes on after them: without that the second of two races
+// would never get to its result.
+// cur: the one up now, -1 for none.
+// away_ms: how long since each was last drawn, UINT32_MAX for never.
+// run_ms: how much of its run each has drawn, over many turns if it takes them.
+inline int board_turn(const BoardOn *on, const uint32_t *away_ms, const uint32_t *run_ms, int n, int cur) {
+  if (cur >= 0 && on[cur] != BoardOn::NO && run_ms[cur] < kBoardRunMs)
+    return cur;
+  auto rank = [&](int i) { return run_ms[i] > 0 && run_ms[i] < kBoardRunMs ? 3 : (int) on[i]; };
+  int best = -1;
+  for (int i = 0; i < n; i++)
+    if (on[i] != BoardOn::NO &&
+        (best < 0 || rank(i) > rank(best) || (rank(i) == rank(best) && away_ms[i] > away_ms[best])))
+      best = i;
+  return best;
+}
+
 // Which of the three goes up: the one up stays while it is still on, else
 // the shortest first (a bout, then a race, then a golf round), so the long
-// one never keeps a short one off the board.
-inline SportUp sport_want(SportUp cur, bool f1, bool golf, bool ufc, bool nascar = false) {
-  if ((cur == SportUp::F1 && f1) || (cur == SportUp::GOLF && golf) || (cur == SportUp::UFC && ufc) ||
-      (cur == SportUp::NASCAR && nascar))
+// one never keeps a short one off the board. board: the racing board that is
+// on (board_turn), which can change while one is up.
+inline SportUp sport_want(SportUp cur, bool f1, bool golf, bool ufc, SportUp board = SportUp::NONE) {
+  if ((cur == SportUp::F1 && f1) || (cur == SportUp::GOLF && golf) || (cur == SportUp::UFC && ufc))
     return cur;
+  if (board != SportUp::NONE && sport_is_race_board(cur))
+    return board;
   if (ufc)
     return SportUp::UFC;
   if (f1)
     return SportUp::F1;
-  if (nascar)
-    return SportUp::NASCAR;
+  if (kRacingBoards && board != SportUp::NONE)
+    return board;
   if (golf)
     return SportUp::GOLF;
   return SportUp::NONE;
@@ -185,7 +222,7 @@ inline bool f1_holds(const F1Weekend &w, int64_t now, bool follows_driver) {
   return f1_on_for(w, now, follows_driver) && w.s[f1_active(w, now)].state != F1State::POST;
 }
 
-// Game-day wake's start for F1 and NASCAR: a race, sprint or qualifying
+// Game-day wake's start for F1 and the race board: a race, sprint or qualifying
 // session is lead minutes away or less, as a team's kickoff is. From its
 // listed start on, f1_holds has it, late or not.
 inline const F1Session *f1_near_session(const F1Weekend &w, int64_t now, uint8_t lead, bool follows_driver) {

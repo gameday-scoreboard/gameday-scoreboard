@@ -167,10 +167,11 @@ NO_TEAM_LEAGUES = [lg.lower() for lg in re.findall(r"League::(\w+)", re.search(
 LB_NAMES = {"pga": "PGA Tour", "lpga": "LPGA", "eur": "DP World Tour"}
 LB_LEAGUES = [{"key": lg, "name": LB_NAMES.get(lg, lg.upper()), "sport": LEAGUE_SPORT[lg]}
               for lg in LEAGUES if LEAGUE_SPORT[lg] in LEADERBOARD_SPORTS]
-# leagues.h kSportKeys: the sport rows' words, in Sport order.
-SPORT_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kSportKeys\[kSportCount\] = \{(.*?)\};",
-                                                    (REPO / "components/gameday/leagues.h").read_text(encoding="utf-8"),
-                                                    re.S).group(1)))
+# leagues.h kSportKeys: the sport rows' words, in Sport order. Lacrosse is a sport only with one of its leagues on.
+SPORT_KEYS = tuple(k for k in re.findall(r'"(\w+)"', re.search(r"kSportKeys\[kSportCount\] = \{(.*?)\};",
+                                                              (REPO / "components/gameday/leagues.h").read_text(encoding="utf-8"),
+                                                              re.S).group(1))
+                   if k != "lacrosse" or k in LEAGUE_SPORT.values())
 # tourney.h kTourneys: every tournament row's key, offered now or not.
 TOURNEY_KEYS = tuple(re.findall(r'^\s*\{"(\w+)",', re.search(
     r"kTourneys\[kTourneyCount\] = \{(.*?)\n\};",
@@ -187,8 +188,12 @@ SET_H = without_off((REPO / "components/gameday/set_request.h").read_text(encodi
 F1_SCENES = ("track", "ribbon", "battle", "driver")
 # golf_settings.h kGolfSceneKeys, in the panel's order
 GOLF_SCENES = ("board", "golfer", "course", "holecam")
-LIVE_SPORTS = ("f1", "golf", "ufc") + (("nascar",) if switches()["NASCAR"] else ())
+BOARDS = tuple(s for s in ("nascar", "indycar") if switches()[s.upper()])  # racing_board.h kBoardSeries
+LIVE_SPORTS = ("f1", "golf", "ufc") + BOARDS
 F1_DRIVERS = ("ANT", "RUS", "PIA", "NOR", "VER", "LEC", "HAM", "ALO")
+# What the panel lists for Follow before it has read a weekend (racing.h kF1Grid).
+F1_GRID = tuple(re.findall(r'"(\w+)"', re.search(
+    r"kF1Grid\[\]\[4\] = \{(.*?)\};", (REPO / "components/gameday/racing.h").read_text(encoding="utf-8"), re.S).group(1)))
 SET_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kSetKeys\[\] = \{(.*?)\};", SET_H, re.S).group(1)))
 # celebnow's refusals (celeb_now.h celeb_now_words), by their "why".
 CELEB_NOW_WORDS = {why.lower(): words for why, words in re.findall(
@@ -302,7 +307,7 @@ def athlete_abbr(name):
 UFC_CARDS = ("main", "maincard", "all", "off")  # ufc_settings.h kUfcCardsKeys
 
 
-def nascar_driver(v):
+def board_driver(v):
     """racing_board.h board_driver_from(): an id and a name, "" for none. None for anything else."""
     m = re.fullmatch(r"([0-9]{1,10}):(.*)", v)
     name = message_clean(re.sub("[,;]", "", m[2]), 23, False) if m else ""
@@ -387,7 +392,7 @@ INITIAL = {
     # state_doc() while it is up.
     "f1scenes": "track,ribbon,battle,driver", "f1moments": True, "f1driver": "", "f1look": 0,
     "f1": {"on": False, "gp": "", "session": "", "lap": 0, "cars": 0, "read_s": -1, "over": False, "fails": 0, "scene": "",
-           "drivers": []},
+           "drivers": list(F1_GRID)},
     # The golf page (golf_page.h): the scenes picked in the panel's order, and
     # golfpage, what the page is doing: rebuilt by state_doc().
     "golfscenes": "board,golfer,course,holecam",
@@ -570,7 +575,10 @@ def entity_post(path, q):
         elif e["name"] == "Effect Palette" and was != q["option"]:
             STATE["fxlist"] = 0
     elif domain == "text":
-        e["state"] = e["value"] = q.get("value", "")[:e["max_length"]]
+        # ESPHome answers 200 and drops a value over max_length bytes (text_call.cpp).
+        if len(q.get("value", "").encode()) > e["max_length"]:
+            return True
+        e["state"] = e["value"] = q.get("value", "")
     elif domain == "button" and e["name"] == "Clear WizMote Pairing":
         WIZMOTE["mac"] = ""
         wizmote_status()
@@ -1039,7 +1047,7 @@ def state_doc():
         f1["on"] = board_has("f1", light)
         if f1["on"] and not f1["gp"] and f1["read_s"] < 0 and f1["fails"] == 0:
             f1.update(gp="QATAR GRAND PRIX", session="RACE", lap=34, cars=22, read_s=4,
-                      scene=STATE["f1scenes"].split(",")[0], drivers=list(F1_DRIVERS))
+                      scene=STATE["f1scenes"].split(",")[0], drivers=list(F1_DRIVERS + tuple(c for c in F1_GRID if c not in F1_DRIVERS)))
     gp = STATE.get("golfpage")
     if gp is not None:
         light = next(e for e in ENTITIES if e["domain"] == "light")
@@ -1773,9 +1781,9 @@ def apply_set(kv):
             # f1_code_ok: two or three letters, lower case read as upper, "" for none
             if re.fullmatch(r"([A-Za-z]{2,3})?", v):
                 STATE["f1driver"] = v.upper()
-        elif k == "nascardriver":
-            if nascar_driver(v) is not None:
-                STATE["nascardriver"] = nascar_driver(v)
+        elif k in ("nascardriver", "indycardriver"):
+            if board_driver(v) is not None:
+                STATE[k] = board_driver(v)
         elif k == "nick":
             # utf8_only(): parse_qs turns bytes that aren't UTF-8 into U+FFFD; the firmware drops them.
             STATE["nick"] = message_clean(v.replace("\ufffd", ""), LIMITS["kNickMax"], False)

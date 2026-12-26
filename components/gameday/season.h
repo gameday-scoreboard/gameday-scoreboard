@@ -6,7 +6,7 @@
 // while the team is between seasons, is its regular-season record and how
 // its playoffs ended ("11-6, lost NFC Wild Card"). They share one turn,
 // over the board between games like the news card (news.h), and each turn
-// is the next favorite's. Every league but MLB has them (season_cards).
+// is the next favorite's. Every league but baseball's has them (season_cards).
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -40,7 +40,9 @@ constexpr size_t kSeasonRoundMax = 28;                   // "NFC Wild Card", in 
 // bigger (on 11/3: NBA 873 KB, NHL 1.3 MB with 70 games to go and 1.9 MB
 // for a whole season, college 280 to 545 KB, WNBA 809 KB after its
 // season), so those are read once a day a team. Not MLB: its regular
-// season is 2.8 MB.
+// season is 2.8 MB. Not college baseball or softball: their 2026 schedules
+// stop at the regionals (both Texas teams went on), so a recap would name
+// the wrong last round.
 inline bool season_big(const LeagueInfo &l) { return !l.season_list; }
 inline bool season_cards(const LeagueInfo &l) {
   return l.season_list || l.sport == Sport::BASKETBALL || l.sport == Sport::HOCKEY;
@@ -66,6 +68,10 @@ struct SeasonRead {
   // Of the losses, those that went past a third period: in hockey an
   // overtime or shootout loss, its record's third number.
   uint8_t late_losses{0};
+#if LEAGUE_PWHL()
+  uint8_t late_wins{0};  // of the wins, the same
+  bool pwhl{false};      // whose record counts them apart; the caller sets it
+#endif
   bool post{false};           // a playoff game was played to the end
   bool post_won{false};       // and the team won the last one
   char round[kSeasonRoundMax + 1]{};  // that game's round, "NFC Wild Card", or ""
@@ -123,6 +129,11 @@ inline std::string season_round(const std::string &headline, const std::string &
       const size_t title = s.find(" National Championship");
       if (title != std::string::npos)
         from = title + 1;
+#if LEAGUE_WCHK()
+      // The women's final: "NCAA Women's Ice Hockey Championship"
+      if (s.compare(5, std::string::npos, "Women's Ice Hockey Championship") == 0)
+        from = s.rfind(' ') + 1;
+#endif
     }
     s.erase(5, from - 5);
   }
@@ -166,14 +177,28 @@ inline std::string season_round(const std::string &headline, const std::string &
 // losses, the way soccer writes it), a hockey one "43-33-6" (wins, losses,
 // overtime and shootout losses, always all three), a college hockey one
 // "7-4-2" (wins, losses, ties, always all three, as ESPN writes it; an
-// overtime loss is a loss). record is the team
-// read's own, for a schedule that holds only the playoffs (an MLB team's
-// in the fall, or any team's while the playoffs are on): used when the
-// read counted no regular-season finals.
+// overtime loss is a loss), a PWHL one "4-1-2-3" (regulation wins, overtime
+// wins, overtime losses, regulation losses, as ESPN's games write it).
+// record is the team read's own, for a schedule that holds only the playoffs
+// (an MLB team's in the fall, or any team's while the playoffs are on): used
+// when the read counted no regular-season finals.
 inline std::string season_record(const SeasonRead &r, Sport sport, const std::string &record, bool college = false) {
   if (r.finals() == 0)
     return record;
+#if SPORT_LACROSSE()
+  // ESPN gives a lacrosse playoff game the regular season's type, so the
+  // count here holds it too and ESPN's own record doesn't.
+  if (is_lacrosse(sport) && !record.empty())
+    return record;
+#endif
   char buf[24];
+#if LEAGUE_PWHL()
+  if (r.pwhl) {
+    snprintf(buf, sizeof(buf), "%u-%u-%u-%u", (unsigned) (r.wins - r.late_wins), (unsigned) r.late_wins,
+             (unsigned) r.late_losses, (unsigned) (r.losses - r.late_losses));
+    return buf;
+  }
+#endif
   if (sport == Sport::HOCKEY && college)
     snprintf(buf, sizeof(buf), "%u-%u-%u", (unsigned) r.wins, (unsigned) r.losses, (unsigned) r.ties);
   else if (sport == Sport::SOCCER)

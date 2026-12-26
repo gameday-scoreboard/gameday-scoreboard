@@ -170,6 +170,11 @@ void GamedayComponent::sport_put_(::espn::SportUp was) {
     this->sport_.games.frame_ms = millis() - 250;
   if (up == ::espn::SportUp::UFC)
     this->ufc_.frame_ms = this->ufc_.tick_ms = millis() - 250;
+#if RACING_BOARDS()
+  // One series handing the racing page to another: it is up already
+  if (::espn::sport_page_of(up) == ::espn::sport_page_of(was))
+    return;
+#endif
   if (this->sport_.show != nullptr && this->showing_now_() == ::espn::Showing::BOARD)
     this->sport_.show(::espn::sport_page_of(up));
 }
@@ -242,15 +247,18 @@ void GamedayComponent::sport_tick_() {
                        ::espn::sport_read_known(dark, this->ufc_.card.valid, this->ufc_.ok_ms, now), ufc,
                        ::espn::ufc_due(this->ufc_.card, this->ufc_.follow, held, t, lead),
                        ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held));
-#if LEAGUE_NASCAR()
-    const bool nascar = ::espn::f1_on_for(this->nascar_.week, t, this->nascar_follows_());
-    racing(::espn::kLiveNascar, this->nascar_.week, this->nascar_.week_ok_ms, this->nascar_follows_(),
-           this->nascar_.driver.id != 0);
-#else
-    constexpr bool nascar = false;
+#if RACING_BOARDS()
+    for (const BoardData &d : this->boards_.of)
+      racing(d.series().chip, d.week, d.week_ok_ms, this->board_follows_(d), d.driver.id != 0);
 #endif
-    if (board)
-      want = ::espn::sport_want(p.turn.up, f1, golf, ufc, nascar);
+    if (board) {
+#if RACING_BOARDS()
+      const ::espn::SportUp race = this->board_up_next_(p.turn.up, t);
+#else
+      constexpr ::espn::SportUp race = ::espn::SportUp::NONE;
+#endif
+      want = ::espn::sport_want(p.turn.up, f1, golf, ufc, race);
+    }
   }
   const ::espn::SportUp was = this->sport_page_();
   const bool games = this->games_step_(now);

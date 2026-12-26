@@ -7,6 +7,8 @@ sidebar:
 
 You need a phone and your Wi-Fi password. It takes a few minutes.
 
+Want the steps on paper? [Download the setup guide (PDF)](/setup-guide.pdf). It's two Letter pages: the setup steps, and a wall template the true size of the scoreboard. Print it at **Actual size** or **100%**, so the pin marks come out the right distance apart.
+
 ## Plug it in
 
 Connect the power supply that came with the panel. The panel lights up with **GAME DAY** across the top and **Starting up** under it.

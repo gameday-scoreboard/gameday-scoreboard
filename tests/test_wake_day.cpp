@@ -319,6 +319,87 @@ static void test_live_games_night() {
   CHECK(same_steps(p.steps, {{23 * 60 + 15, WakeStep::WAKE}, {25 * 60 + 30, WakeStep::SLEEP}}));
 }
 
+// Live games in a screen-off night, 11 PM to 7 AM, with After the game on Turn
+// off: once dark, the panel reads only what showing.h allows. The board starts
+// on `other` (somebody else's game, until minute other_final, 0 for none) or on
+// the owner's game, 10:30 PM to 1:05 AM, which the last scan had on either way.
+// Returns the minutes of the dark scans.
+static std::vector<int> live_games_dark(int other_final, Expect e, bool &lit_at_8) {
+  const int kick = 22 * 60 + 30, final = 25 * 60 + 5;
+  Panel p;
+  p.wake.after = (uint8_t) After::OFF;
+  p.night.on = 1;
+  p.night.screen_off = 1;
+  std::vector<int> scans;
+  bool on_other = other_final > 0, fallback = false, scan_owner = false;
+  bool board_in = true;  // the board's game at its last read
+  int read = 0;          // the last read that wasn't the live game's own
+  for (int m = 22 * 60; m <= 32 * 60; m++) {
+    const bool owner_on = m >= kick && m < final;
+    const bool dark = !p.power_on;
+    if (!dark)
+      read = m;
+    // The board's game, once a minute while it was live at the last read
+    if (board_in)
+      board_in = on_other ? m < other_final : owner_on || m < kick;
+    else if (dark && night_dark_read_due(p.state.was_live, board_in, (uint32_t) (m - read) * 60000)) {
+      read = m;
+      if (!on_other && owner_on) {
+        board_in = true;  // the game the scan moved to
+      } else {
+        scans.push_back(m);
+        scan_owner = owner_on;
+        fallback = !owner_on;
+        on_other = false;
+      }
+    }
+    if (m == kick)
+      scan_owner = true;
+    WakeFacts f;
+    f.live = true;
+    f.live_fallback = fallback;
+    f.board_in = board_in;
+    f.board_owner = !on_other;
+    f.scan_board = scan_owner && !on_other;
+    f.scan_other = scan_owner && on_other;
+    e.check(m, p.tick(m, f, League::NHL, League::NHL));
+  }
+  lit_at_8 = p.power_on;
+  return scans;
+}
+
+static void test_live_games_dark_night() {
+  bool lit = true;
+  // The owner's game on the board: one scan after its final is read, Turn off
+  // half an hour later, and the panel stays off at 7 AM.
+  std::vector<int> scans = live_games_dark(0, {"Live games, screen-off night", {
+      {23 * 60, kGame},
+      {25 * 60 + 36, kDark},
+      {33 * 60, kAsleep},
+  }}, lit);
+  CHECK((scans == std::vector<int>{25 * 60 + 6}));
+  CHECK(!lit);
+  // Somebody else's on the board to 12:30 AM: that scan moves to the owner's
+  // game, and one after its final finds nothing.
+  scans = live_games_dark(24 * 60 + 30, {"Live games, screen-off night, another game first", {
+      {22 * 60 + 30, kOther},
+      {23 * 60, kGame},
+      {25 * 60 + 36, kDark},
+      {33 * 60, kAsleep},
+  }}, lit);
+  CHECK((scans == std::vector<int>{24 * 60 + 31, 25 * 60 + 6}));
+  CHECK(!lit);
+  // Somebody else's outlasts the owner's: the scan comes when it ends.
+  scans = live_games_dark(26 * 60, {"Live games, screen-off night, another game last", {
+      {22 * 60 + 30, kOther},
+      {23 * 60, kGame},
+      {26 * 60 + 31, kDark},
+      {33 * 60, kAsleep},
+  }}, lit);
+  CHECK((scans == std::vector<int>{26 * 60 + 1}));
+  CHECK(!lit);
+}
+
 // A 10:30 PM NHL game of a favorite's, read final at 1:05 AM, with the night
 // schedule from 11 PM to 7 AM and After the game on Turn off. The panel starts
 // off and the wake turns it on. clock_from: when the owner picks the Clock,
@@ -1556,6 +1637,7 @@ int main() {
   test_facts();
   test_favorites_day();
   test_live_games_night();
+  test_live_games_dark_night();
   test_late_game();
   test_dark_night_any_game();
   test_reset_lights_setup();
