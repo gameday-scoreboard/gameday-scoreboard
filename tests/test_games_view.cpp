@@ -82,6 +82,11 @@ static void test_recorded() {
       {"soccer_full_time", Sport::SOCCER, 874, 1936, 401841255, F, "COR", "INT", 1, 2, "", "FINAL", ""},
       {"soccer_aet", Sport::SOCCER, 2597, 202, 760500, F, "CPV", "ARG", 2, 3, "AET", "FINAL", ""},
       {"soccer_pens", Sport::SOCCER, 359, 160, 401862897, F, "ARS", "PSG", 1, 1, "PENS", "FINAL", ""},
+      // The points of the set being played, and the sets won in the note
+      {"wcvb_live", Sport::VOLLEYBALL, 2641, 2132, 401887147, L, "TTU", "CIN", 19, 24, "SET", "3RD", "0-2"},
+      {"wcvb_setend", Sport::VOLLEYBALL, 2641, 2132, 401887147, L, "TTU", "CIN", 11, 25, "END", "2ND", "0-2"},
+      // ESPN's "End of 3rd" ten seconds before the third set's first point
+      {"wcvb_endglitch", Sport::VOLLEYBALL, 275, 158, 401931745, L, "WIS", "NEB", 0, 0, "SET", "3RD", "0-2"},
       {"wcvb_final5", Sport::VOLLEYBALL, 61, 344, 401931873, F, "UGA", "MSST", 3, 2, "", "FINAL", ""},
   };
   const struct tm now = at(12, 22, 2, 12, 0);
@@ -199,6 +204,22 @@ static void test_scored() {
   b.event++;
   CHECK(spot_scored(a, b) == -1);  // another game took the spot
   CHECK(spot_scored(Spot{}, a) == -1);
+
+  // A new volleyball set starts at 0, and a final's numbers are the sets: no
+  // side scored. A point is one, with no show.
+  const Spot end = live("wcvb_setend", Sport::VOLLEYBALL, 2132, "401887147");
+  const Spot third = live("wcvb_live", Sport::VOLLEYBALL, 2132, "401887147");
+  Spot next = end;
+  next.side[0].score = next.side[1].score = 0;
+  CHECK(end.side[1].score == 25 && spot_scored(end, next) == -1);
+  Spot point = third;
+  point.side[0].score = 20;
+  CHECK(spot_scored(third, point) == 0 && spot_score_word(Sport::VOLLEYBALL, 1)[0] == '\0');
+  Spot over = third;
+  over.state = TileState::FINAL;
+  over.side[0].score = 0;
+  over.side[1].score = 3;
+  CHECK(spot_scored(third, over) == -1);
 
   CHECK(strcmp(spot_score_word(Sport::FOOTBALL, 6), "TOUCHDOWN") == 0);
   CHECK(strcmp(spot_score_word(Sport::FOOTBALL, 7), "TOUCHDOWN") == 0);

@@ -242,6 +242,40 @@ static void test_old_score() {
   CHECK(s.feed->find(102)->spot.side[1].score == 7 && s.feed->find(102)->scored_ms == 0);
 }
 
+static void test_new_set() {
+  // Volleyball: the point that ends a set 25 to 17 blinks gold, and five
+  // seconds later the next set's 0 doesn't, nor a final's sets.
+  for (TileState then : {TileState::LIVE, TileState::FINAL}) {
+    Sunday s;
+    s.run(2);
+    Spot v = Sunday::spot(s.at(102));
+    v.sport = Sport::VOLLEYBALL;
+    std::array<Spot, kTilesMax> spots{};
+    auto read = [&](int away, int home, TileState state) {
+      s.now += 5000;
+      v.state = state;
+      v.side[0].score = (int16_t) away;
+      v.side[1].score = (int16_t) home;
+      s.feed->read_ok(102, v, s.now);
+      s.feed->board(spots, s.now + 1000);
+      for (const Spot &g : spots)
+        if (g.event == 102)
+          return g;
+      return Spot{};
+    };
+    read(17, 24, TileState::LIVE);
+    Spot g = read(17, 25, TileState::LIVE);
+    CHECK(g.hit == 1 && g.hit_ms == 1000 && g.word[0] == '\0');
+    g = then == TileState::LIVE ? read(0, 0, then) : read(1, 3, then);
+    CHECK(g.event == 102 && g.hit_ms >= kGamesBlinkMs);
+    CHECK(!s.feed->moving(s.now + 1000));
+    if (then == TileState::LIVE) {
+      g = read(1, 0, then);
+      CHECK(g.hit == 0 && g.hit_ms == 1000);
+    }
+  }
+}
+
 // A game that ends leaves after its final has been up, the next one takes
 // its place, and the others don't move.
 static void test_replaced() {
@@ -401,6 +435,7 @@ int main() {
   test_touchdown_takes_the_big_place();
   test_try_after_a_touchdown();
   test_old_score();
+  test_new_set();
   test_replaced();
   test_afternoon();
   test_list();
