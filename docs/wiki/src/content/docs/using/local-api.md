@@ -54,7 +54,7 @@ A build of four 64x64 panels in two rows runs at 128x128. If **Panel size** on t
 curl -X POST -d "" "http://PANEL-IP/gameday/set?panels=2x2"
 ```
 
-`panels=2x2` is two panels wide and two rows tall. The panel answers `{"ok":true}` and restarts a few seconds later with the new layout. `panels=2` goes back to 128x64, two panels side by side, and `panels=1` to a single 64x64 panel. A shape the panel's firmware doesn't drive is refused, and the panel stays as it was. See [Panel sizes and layouts](/using/panel-sizes/) for what each size shows.
+`panels=2x2` is two panels wide and two rows tall. The panel answers `{"ok":true}` and restarts a few seconds later with the new layout. `panels=2` goes back to 128x64, two panels side by side, `panels=3` sets 192x64, three panels side by side, and `panels=1` a single 64x64 panel. A shape the panel's firmware doesn't drive is refused, and the panel stays as it was. See [Panel sizes and layouts](/using/panel-sizes/) for what each size shows.
 
 ## Common errors
 
