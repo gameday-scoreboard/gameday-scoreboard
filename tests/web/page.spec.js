@@ -5094,6 +5094,7 @@ test("a panel that couldn't verify a server says which, and what it did", async 
   await page.reload();
   await expect(page.locator("#trustName")).toHaveText("Couldn't verify where the scores, logos and forecast come from");
   await expect(page.locator("#trustText")).toHaveText("They still show, but the panel can't be sure they're real.");
+  await expect(page.locator("#trust")).toBeVisible();
   await expect(page.locator("#trust a")).toHaveAttribute("href", /troubleshooting\/#the-device-page-says-it-couldnt-verify-a-server$/);
 
   await reset(request, { unverified: ["forecast"] });
@@ -6700,7 +6701,7 @@ test("night schedule: off by default, its times, screen and brightness post, hid
   await pick("Go dark").click();
   await expectSet(request, { night: "1", nightscreen: "0" });
   await expect(page.locator("#nightLevelRow")).toBeHidden();
-  await expect(page.locator("#nightHint")).toHaveText("The screen stays dark, during a live game too.");
+  await expect(page.locator("#nightHint")).toHaveText("The screen stays dark, even during a live game.");
 
   await reset(request, { night: null, night_now: null });
   await page.goto("/");
@@ -6806,7 +6807,7 @@ test("night mode says it is on, until when, and when a live game holds it off", 
   await reset(request, { night: true, nightscreen: false, night_now: "off" });
   await page.goto("/");
   await expect(page.locator("#nightbar")).toBeHidden();
-  await expect(page.locator("#nightOffText")).toHaveText("Screen off for the night, until 7:00 AM, during a live game too.");
+  await expect(page.locator("#nightOffText")).toHaveText("Screen off for the night, until 7:00 AM. It stays off during a live game too.");
 
   await reset(request, { night: true, nightend: "06:30", night_now: "dim" });
   await page.reload();

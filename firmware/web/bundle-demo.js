@@ -401,7 +401,7 @@ size: {
 },
 color: { light: {}, dark: {} },
 home: {
-left: ["trouble", "keepBar", "guard", "boardBox", "teamOffer", "nightbar", "showCard"],
+left: ["trouble", "keepBar", "guard", "trust", "boardBox", "teamOffer", "nightbar", "showCard"],
 right: ["doCard", "followCard", "upBox"],
 },
 doNow: [
@@ -4930,7 +4930,7 @@ $("#nightLevelVal").textContent = S.nightlevel;
 $("#nightLevelRow").hidden = !S.nightscreen;
 const pick = !S.night ? 0 : S.nightscreen ? 1 : 2;
 [...$("#nightPick").children].forEach((b, i) => setOn(b, i === pick, "aria-pressed"));
-$("#nightHint").textContent = ["", "A live game brings it back to full brightness.", "The screen stays dark, during a live game too."][pick];
+$("#nightHint").textContent = ["", "A live game brings it back to full brightness.", "The screen stays dark, even during a live game."][pick];
 const until = clock12(S.nightend, true);
 const skipped = S.night_now === "skipped";
 $("#nightName").textContent = S.night_now === "game" ? "Night mode paused for a live game"
@@ -4942,7 +4942,7 @@ const btn = $("#nightBtn");
 btn.hidden = S.night_now === "game" || S.night_now === "off";
 btn.textContent = skipped ? "Back to night mode" : "Turn on for tonight";
 $("#nightOff").hidden = S.night_now !== "off";
-$("#nightOffText").textContent = "Screen off for the night, until " + until + ", during a live game too.";
+$("#nightOffText").textContent = "Screen off for the night, until " + until + ". It stays off during a live game too.";
 };
 $("#nightBtn").onclick = $("#nightOn").onclick = async () => {
 await doAction(S.night_now === "skipped" ? "night_resume" : "night_skip");

@@ -244,7 +244,7 @@ const homeColleges = (state) => {
     // teamOffer comes up seconds after the page does, so it goes under the
     // picture: above it, it would move the picture from under a finger.
     home: {
-      left: ["trouble", "keepBar", "guard", "boardBox", "teamOffer", "nightbar", "showCard"],
+      left: ["trouble", "keepBar", "guard", "trust", "boardBox", "teamOffer", "nightbar", "showCard"],
       right: ["doCard", "followCard", "upBox"],
     },
     // Home's buttons: name, icon and the line under it.
@@ -5383,7 +5383,7 @@ const homeColleges = (state) => {
     $("#nightLevelRow").hidden = !S.nightscreen;
     const pick = !S.night ? 0 : S.nightscreen ? 1 : 2;
     [...$("#nightPick").children].forEach((b, i) => setOn(b, i === pick, "aria-pressed"));
-    $("#nightHint").textContent = ["", "A live game brings it back to full brightness.", "The screen stays dark, during a live game too."][pick];
+    $("#nightHint").textContent = ["", "A live game brings it back to full brightness.", "The screen stays dark, even during a live game."][pick];
     // A dark or dim panel that doesn't look broken
     const until = clock12(S.nightend, true);
     const skipped = S.night_now === "skipped";
@@ -5397,7 +5397,7 @@ const homeColleges = (state) => {
     btn.textContent = skipped ? "Back to night mode" : "Turn on for tonight";
     // Why Panel on is off
     $("#nightOff").hidden = S.night_now !== "off";
-    $("#nightOffText").textContent = "Screen off for the night, until " + until + ", during a live game too.";
+    $("#nightOffText").textContent = "Screen off for the night, until " + until + ". It stays off during a live game too.";
   };
   $("#nightBtn").onclick = $("#nightOn").onclick = async () => {
     await doAction(S.night_now === "skipped" ? "night_resume" : "night_skip");
