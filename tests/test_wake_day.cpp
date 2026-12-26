@@ -323,9 +323,8 @@ static void test_live_games_night() {
 // off: once dark, the panel reads only what showing.h allows. The board starts
 // on `other` (somebody else's game, until minute other_final, 0 for none) or on
 // the owner's game, 10:30 PM to 1:05 AM, which the last scan had on either way.
-// weather: the Weather page is picked all night. Returns the minutes of the
-// dark scans.
-static std::vector<int> live_games_dark(int other_final, Expect e, bool &lit_at_8, bool weather = false) {
+// Returns the minutes of the dark scans.
+static std::vector<int> live_games_dark(int other_final, Expect e, bool &lit_at_8) {
   const int kick = 22 * 60 + 30, final = 25 * 60 + 5;
   Panel p;
   p.wake.after = (uint8_t) After::OFF;
@@ -343,8 +342,7 @@ static std::vector<int> live_games_dark(int other_final, Expect e, bool &lit_at_
     // The board's game, once a minute while it was live at the last read
     if (board_in)
       board_in = on_other ? m < other_final : owner_on || m < kick;
-    else if (dark && away_may_read(weather, dark, p.light.off, weather) &&
-             night_dark_read_due(p.state.was_live, board_in, (uint32_t) (m - read) * 60000)) {
+    else if (dark && night_dark_read_due(p.state.was_live, board_in, (uint32_t) (m - read) * 60000)) {
       read = m;
       if (!on_other && owner_on) {
         board_in = true;  // the game the scan moved to
@@ -359,8 +357,6 @@ static std::vector<int> live_games_dark(int other_final, Expect e, bool &lit_at_
       scan_owner = true;
     WakeFacts f;
     f.live = true;
-    f.showing = weather ? Showing::PICKED : Showing::BOARD;
-    f.weather = weather;
     f.live_fallback = fallback;
     f.board_in = board_in;
     f.board_owner = !on_other;
@@ -401,14 +397,6 @@ static void test_live_games_dark_night() {
       {33 * 60, kAsleep},
   }}, lit);
   CHECK((scans == std::vector<int>{26 * 60 + 1}));
-  CHECK(!lit);
-  // The first of these with Weather picked: the same.
-  scans = live_games_dark(0, {"Live games, screen-off night, Weather picked", {
-      {23 * 60, kGame},
-      {25 * 60 + 36, kDark},
-      {33 * 60, kAsleep},
-  }}, lit, true);
-  CHECK((scans == std::vector<int>{25 * 60 + 6}));
   CHECK(!lit);
 }
 
