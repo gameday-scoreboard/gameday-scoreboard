@@ -324,7 +324,7 @@ packages:
       - path: packages/pages/clock.yaml
         vars:
           page_friendly_name: "Clock"
-  # The Clock page's big time on a screen bigger than 128x64
+  # The Clock page's looks
   clock_big: !include pages/clock_big.yaml
   boot: !include pages/boot.yaml
   scoreboard: !include pages/gameday-live.yaml
