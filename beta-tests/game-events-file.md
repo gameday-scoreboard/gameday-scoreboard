@@ -1,0 +1,1 @@
+- try: Set up a webhook or Home Assistant events and press the test button, then watch a live game. The test and each score arrive once.
