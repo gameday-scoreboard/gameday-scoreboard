@@ -1046,7 +1046,7 @@ test.describe("effect playlists: a card that hasn't redrawn acts on what it show
   const last = (request) => async () => ((await lastFx(request)) || []).map((l) => l.n + ": " + l.fx.map((e) => e.e).join());
   const open = async (page, request, fxlists) => {
     await reset(request, { fxlists });
-    await page.goto("/#display");
+    await page.goto("/#display/effects");
     await patient(card(page).locator(".fxlist")).toHaveCount(fxlists.length);
   };
   // Party's effect n gets another palette, and the panel has it: a save from
@@ -1500,7 +1500,7 @@ test("Remove tapped while a new name is still in the box removes that playlist",
 test("Move up tapped while an effect playlist's new name is still in the box moves that one", async ({ page, request }) => {
   const fx = [{ e: "Matrix", p: "Default", s: 128, i: 128, w: 15 }];
   await reset(request, { fxlists: [{ n: "Calm", shuffle: false, fx }, { n: "Party", shuffle: false, fx }] });
-  await page.goto("/#display");
+  await page.goto("/#display/effects");
   await page.locator("#fxCard .pname").nth(1).focus();
   await page.keyboard.press("End");
   await page.keyboard.type("X");

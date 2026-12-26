@@ -200,6 +200,7 @@ button { font: inherit; color: inherit; }
 .pagetiles { grid-template-columns: repeat(5, 1fr); margin-bottom: 6px; }
 @media (max-width: 560px) { .pagetiles { grid-template-columns: repeat(3, 1fr); } }
 .pgchips .chip { font-size: 13px; padding: 6px 12px; }
+.pgchips + .ctl { margin-top: 12px; }
 /* The rotation (rotation.h): what is up with one play button, then the list */
 .rotdeck { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 58px; margin: 6px 0 12px; }
 .rotdeck[hidden] { display: none; }
