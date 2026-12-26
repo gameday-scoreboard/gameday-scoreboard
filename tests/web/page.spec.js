@@ -7333,6 +7333,7 @@ const SWITCHES = {
   wake: { tab: "display" },
   holidayfx: { tab: "display", state: { after: "effects" } },
   takeover: { tab: "board", page: "Weather", state: { town: "Coppell" } },
+  clkdate: { tab: "board", page: "Clock" },
   fliss: { tab: "board", page: "Flights", state: { town: "75019", wxon: true, wx: { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 0, wait_s: 0 } } },
   down: { tab: "display" },
   count: { tab: "display", state: ALL_SPORTS },
@@ -7468,6 +7469,74 @@ test("weather page: picked with no town, Home asks for one right there", async (
   await expect(page.locator("#wxpCtls")).toBeHidden();
   await expect(page.locator("#pageTown")).toBeHidden();
   await expect(page.locator("#pageStatus")).toBeHidden();
+});
+
+test("clock page: Look picks how the time is drawn", async ({ page, request }) => {
+  await reset(request, { clklook: 0 });
+  await page.goto("/");
+  await expect(page.locator("#clkCtls")).toBeHidden();
+  await pickPage(page, "Clock");
+  const looks = page.locator("#clkLookChips .chip");
+  await expect(page.locator("#clkCtls")).toBeVisible();
+  await expect(looks).toHaveText(["Digital", "Nixie tubes", "Wall clock", "Night dial", "Flip cards", "Old scoreboard", "Ballpark sky"]);
+  await expect(page.locator("#clkLookChips .chip.on")).toHaveText("Digital");
+  await looks.nth(1).click();
+  await expectSet(request, { clklook: "1" });
+  await expect.poll(async () => (await deviceState(request)).clklook).toBe(1);
+  await expect(page.locator("#clkLookChips .chip.on")).toHaveText("Nixie tubes");
+  await looks.nth(6).click();
+  await expectSet(request, { clklook: "6" });
+  await pickPage(page, "Scoreboard");
+  await expect(page.locator("#clkCtls")).toBeHidden();
+});
+
+test("clock page: Show date is Digital's own switch", async ({ page, request }) => {
+  await reset(request, { clklook: 0 });
+  await page.goto("/");
+  await pickPage(page, "Clock");
+  const row = page.locator("#clkDateRow"), looks = page.locator("#clkLookChips .chip");
+  await expect(row).toBeVisible();
+  await expect(row.locator("label")).toContainText("Show date");
+  await expect(row.locator(".sw")).toHaveAttribute("aria-checked", "true");
+  await row.locator(".sw").click();
+  await expectSet(request, { clkdate: "0" });
+  // Another look hides it, and Digital finds it as it was left
+  await looks.nth(1).click();
+  await expect(row).toBeHidden();
+  await expect.poll(async () => (await deviceState(request)).clklook).toBe(1);
+  await looks.nth(0).click();
+  await expect(row).toBeVisible();
+  await expect(row.locator(".sw")).toHaveAttribute("aria-checked", "false");
+  expect((await deviceState(request)).clkdate).toBe(false);
+  // Firmware with the looks and not the switch
+  await reset(request, { clklook: 0, clkdate: null });
+  await page.reload();
+  await pickPage(page, "Clock");
+  await expect(page.locator("#clkCtls")).toBeVisible();
+  await expect(row).toBeHidden();
+});
+
+test("clock page: Look shows when the page opens on the Clock before the settings are read", async ({ page, request }) => {
+  await reset(request, { clklook: 3 });
+  await page.goto("/");
+  await pickPage(page, "Clock");
+  await expect(page.locator("#clkCtls")).toBeVisible();
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route("**/gameday/state*", async (route) => { await held; await route.continue(); });
+  await page.reload();
+  await expectPage(page, "Clock");
+  await expect(page.locator("#clkCtls")).toBeHidden();
+  release();
+  await expect(page.locator("#clkCtls")).toBeVisible();
+  await expect(page.locator("#clkLookChips .chip.on")).toHaveText("Night dial");
+});
+
+test("clock page: firmware from before the looks has no Look", async ({ page, request }) => {
+  await reset(request, { clklook: null });
+  await page.goto("/");
+  await pickPage(page, "Clock");
+  await expect(page.locator("#clkCtls")).toBeHidden();
 });
 
 test("weather page: a town Open-Meteo doesn't know is asked for again", async ({ page, request }) => {

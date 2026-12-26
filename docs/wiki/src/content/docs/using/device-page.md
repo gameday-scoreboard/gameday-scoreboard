@@ -88,6 +88,12 @@ Under it, **Showing** picks the page the panel shows, by picture: a tile for eac
 - **The settings.** **Look** shows a picture of each look as the panel draws it; tap one to put it up, and **Take turns** shows the looks in turn. Weather's **Degrees** and **Bottom line**, and Flights' **Within**, **Rare planes**, **Which planes**, **When the sky is empty** and **Show the Space Station passing over**, sit under it, with **Games take over** for both (see [Weather](/using/weather/)). Each change shows on the panel as you tap it, and the same settings, other than **Rare planes**, **Which planes**, **When the sky is empty**, the Space Station switch and **Games take over**, stay on the Weather and Flights cards.
 - **A status line** under the board says what the page is doing, like **Weather · Coppell, Texas · 71°F and cloudy · updated 1 min ago** or **Flights · 8 planes nearby, from adsb.lol, read 20 s ago**.
 
+**Clock**: **Look** picks how the time is drawn, and **Show date** is under it while the look is **Digital**. See [The Clock page](/using/brightness-and-clock/#the-clock-page).
+
+:::note[Coming in the next app update]
+The Game Day app gets **Look** and **Show date** too. Until then, set them on the device page.
+:::
+
 **F1**, **Golf** and **UFC** aren't pages under **Showing**: they're sports you follow, set up on their cards on the Teams tab, and the Scoreboard puts them up while they're on (see [F1](/using/f1/), [Golf](/using/golf/#the-golf-page) and [UFC](/using/ufc/)).
 
 **Effects**: one of 52 moving patterns fills the panel in place of the scoreboard, and **Effect**, **Palette**, **Speed** and **Intensity** controls appear under **Showing** while it is the page showing. The board comes back when you pick the Scoreboard again, or when the panel has something to tell you. Once you have an effect playlist, an **Effect playlist** picker there starts or stops one; you make them on the Display tab under **Effect playlists**. See [Effects](/using/effects/).
