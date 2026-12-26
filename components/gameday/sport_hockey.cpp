@@ -10,6 +10,8 @@
 #include <cstring>
 #include <algorithm>
 
+#include "hockey_colors.h"
+
 namespace espn {
 
 using detail::add_last_play;
@@ -127,11 +129,28 @@ static void college_abbr(uint32_t id, std::string &abbr) {
   if (abbr.size() <= 5)
     return;
   for (const Team &t : kTeams)
-    if (t.league == League::MCHK && t.espn_id == id) {
+    if (college_hockey(t.league) && t.espn_id == id) {
       abbr = t.abbr;
       return;
     }
 }
+
+#if LEAGUE_WCHK()
+// Women's college hockey, league 92. Its period 5 is a shootout only when
+// ESPN's words say so ("Final/SO"): "Final/2OT" is a conference tournament.
+static void womens_college(const char *uid, GameSnapshot &s) {
+  if (uid == nullptr || strstr(uid, "~l:92~") == nullptr)
+    return;
+  Hockey &h = s.nhl;
+  h.college = true;
+  college_abbr(s.team_id, s.team_abbr);
+  college_abbr(s.opp_id, s.opp_abbr);
+  h.college_so = s.period >= 5 && (s.short_detail.find("SO") != std::string::npos ||
+                                   s.short_detail.find("Shootout") != std::string::npos);
+  fill_hockey_color(League::WCHK, s.team_id, s.team_color);
+  fill_hockey_color(League::WCHK, s.opp_id, s.opp_color);
+}
+#endif
 
 void hockey_from_event(JsonObjectConst ev, GameSnapshot &s) {
   Hockey &h = s.nhl;
@@ -141,6 +160,16 @@ void hockey_from_event(JsonObjectConst ev, GameSnapshot &s) {
     college_abbr(s.team_id, s.team_abbr);
     college_abbr(s.opp_id, s.opp_abbr);
   }
+#if LEAGUE_WCHK()
+  womens_college(ev["uid"].as<const char *>(), s);
+#endif
+#if LEAGUE_PWHL()
+  h.pwhl = pwhl_uid(ev["uid"].as<const char *>());
+  if (h.pwhl) {
+    fill_hockey_color(League::PWHL, s.team_id, s.team_color);
+    fill_hockey_color(League::PWHL, s.opp_id, s.opp_color);
+  }
+#endif
   JsonObjectConst comp = ev["competitions"][0];
   // A playoff series only, as basketball: in the regular season ESPN's
   // series is the season series, and the records stay.
@@ -300,6 +329,24 @@ std::string hockey_board_record(const std::string &wlo, bool college) {
     return wlo;
   return std::to_string(2 * w + otl) + " pts";
 }
+
+#if LEAGUE_PWHL()
+std::string pwhl_board_record(const std::string &record, bool live) {
+  if (record.size() <= 7 && !live)
+    return record;
+  long points = 0;
+  const char *p = record.c_str();
+  for (int each = 3; each >= 0; each--) {
+    char *end = nullptr;
+    const long games = strtol(p, &end, 10);
+    if (end == p || games < 0 || games > 999 || *end != (each > 0 ? '-' : '\0'))
+      return record;
+    points += each * games;
+    p = end + 1;
+  }
+  return std::to_string(points) + " pts";
+}
+#endif
 
 // ---- the row under the clock ---------------------------------------------------
 

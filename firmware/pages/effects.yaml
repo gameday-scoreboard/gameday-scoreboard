@@ -393,12 +393,12 @@ script:
                 if (!id(gameday_ctl).display_on() && !id(gameday_ctl).fx_between_up())
                   id(gd_display).turn_on().perform();
             # A Show now picture is up (somebody picked Effects, a playlist
-            # or After the game put it up during one): the picture keeps the
-            # screen for its time, and the effect starts after it
-            # (gd_fx_unhold).
+            # or After the game put it up during one), or somebody is keeping
+            # score: that keeps the screen for its time, and the effect
+            # starts after it (gd_fx_unhold).
             - if:
                 condition:
-                  lambda: 'return id(gameday_ctl).show_now_up();'
+                  lambda: 'return id(gameday_ctl).show_now_up() || id(gameday_ctl).keep_up();'
                 then:
                   - lambda: |-
                       id(gd_fx_saved_loop_ms) = App.get_loop_interval();
@@ -433,7 +433,8 @@ script:
           id(gd_fx).enable_loop();
           ESP_LOGI("effects", "Effects on: %s", id(gd_fx).current_effect_name().c_str());
 
-  # Show now over the Effects page (components/gameday/media_card.cpp): the
+  # Show now over the Effects page (components/gameday/media_card.cpp), and
+  # Keep score, which fires the same two actions (keep_score_screen.cpp): the
   # effect draws with LVGL paused, so the picture on LVGL's top layer would
   # play where nobody sees it. The effect pauses instead, and LVGL draws the
   # picture over the black Effects page. Showing stays Effects, so the

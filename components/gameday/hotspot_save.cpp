@@ -216,7 +216,7 @@ void GamedayComponent::handle_hotspot_save_(AsyncWebServerRequest *request) {
     return;
   }
 #endif
-  ESP_LOGI(TAG, "Hotspot page: saved '%s', answering with the button to the panel's page", ssid.c_str());
+  ESP_LOGI(TAG, "Hotspot page: joining '%s', answering with the button to the panel's page", ssid.c_str());
   request->send(200, "text/html", ::espn::hotspot_saved_page(ssid, this->hostname()).c_str());
 }
 

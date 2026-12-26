@@ -61,5 +61,6 @@ Sibling repo: the iOS companion app at ~/development/gameday-scoreboard-ios (git
   streams logs. Rebuild the web bundle with the venv's python (bare python3
   on the Mac is 3.9.6, too old) after editing firmware/web/app.js.
 - The docs site: the gameday-scoreboard/docs repo publishes `main` every 15
-  minutes. The label `docs: not needed` still passes "Docs updated", as a
+  minutes, or `docs-current` for docs fixes that can't wait for a release
+  (docs/wiki/README.md, Publishing). The label `docs: not needed` still passes "Docs updated", as a
   fallback for older PRs.

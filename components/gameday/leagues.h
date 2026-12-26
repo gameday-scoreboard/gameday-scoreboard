@@ -55,13 +55,33 @@ enum class League : uint8_t {
   WCLAX = 35
 };
 
-enum class Sport : uint8_t { FOOTBALL = 0, BASEBALL = 1, BASKETBALL = 2, HOCKEY = 3, SOCCER = 4, VOLLEYBALL = 5, GOLF = 6 };
+enum class Sport : uint8_t {
+  FOOTBALL = 0,
+  BASEBALL = 1,
+  BASKETBALL = 2,
+  HOCKEY = 3,
+  SOCCER = 4,
+  VOLLEYBALL = 5,
+  GOLF = 6,
+  LACROSSE = 7
+};
+
+// Lacrosse is in a build that has one of its leagues.
+#define SPORT_LACROSSE() (LEAGUE_PLL() || LEAGUE_NLL() || LEAGUE_MCLAX() || LEAGUE_WCLAX())
 
 // The state document's and /gameday/set's word for each, in Sport order.
-constexpr int kSportCount = 7;
+constexpr int kSportCount = SPORT_LACROSSE() ? 8 : 7;
 constexpr const char *kSportKeys[kSportCount] = {"football", "baseball",   "basketball", "hockey",
-                                                 "soccer",   "volleyball", "golf"};
-static_assert((int) Sport::GOLF + 1 == kSportCount, "a key per Sport");
+                                                 "soccer",   "volleyball", "golf",
+#if SPORT_LACROSSE()
+                                                 "lacrosse"
+#endif
+};
+static_assert(kSportKeys[kSportCount - 1] != nullptr, "a key per Sport");
+
+// False at compile time in a build with no lacrosse league, so code behind it
+// takes no bytes there.
+constexpr bool is_lacrosse(Sport s) { return SPORT_LACROSSE() && s == Sport::LACROSSE; }
 
 // A sport row in Playing (playlists.h) is numbered 1 + its Sport; 0 is none.
 // "football" -> 1, and 0 for a word that names no sport.
@@ -97,6 +117,9 @@ inline constexpr LeagueInfo kLeagues[] = {
     LEAGUE_ROW(NFL, "nfl", "football/nfl", "NFL", "nfl", Sport::FOOTBALL, true, false, 30)
     LEAGUE_ROW(NCAA, "ncaa", "football/college-football", "NCAAF", "ncaa", Sport::FOOTBALL, true, true, 30,
                "college football")
+    // The UFL, spring pro football with scoring rules of its own (read_try,
+    // espn_parse.h). A team's season schedule is ~100 KB.
+    LEAGUE_ROW(UFL, "ufl", "football/ufl", "UFL", "ufl", Sport::FOOTBALL, true, false, 30)
     // A regular-season team schedule is ~2.7 MB, so no Up next list. Game 2
     // of a doubleheader can start half an hour after game 1: short linger.
     LEAGUE_ROW(MLB, "mlb", "baseball/mlb", "MLB", "mlb", Sport::BASEBALL, false, false, 10)
@@ -112,6 +135,10 @@ inline constexpr LeagueInfo kLeagues[] = {
     LEAGUE_ROW(SERIEA, "seriea", "soccer/ita.1", "Serie A", "soccer", Sport::SOCCER, true, true, 30)
     LEAGUE_ROW(LIGUE1, "ligue1", "soccer/fra.1", "Ligue 1", "soccer", Sport::SOCCER, true, true, 30)
     LEAGUE_ROW(LIGAMX, "ligamx", "soccer/mex.1", "Liga MX", "soccer", Sport::SOCCER, true, true, 30)
+    // The two European cups as leagues of their own, for the whole
+    // competition and the clubs from every other country.
+    LEAGUE_ROW(UCL, "ucl", "soccer/uefa.champions", "Champions League", "soccer", Sport::SOCCER, true, true, 30)
+    LEAGUE_ROW(UEL, "uel", "soccer/uefa.europa", "Europa League", "soccer", Sport::SOCCER, true, true, 30)
     // England's second division, and its top women's league.
     LEAGUE_ROW(EFLC, "eflc", "soccer/eng.2", "Championship", "soccer", Sport::SOCCER, true, true, 30)
     LEAGUE_ROW(WSL, "wsl", "soccer/eng.w.1", "WSL", "soccer", Sport::SOCCER, true, true, 30, "Women's Super League")
@@ -126,23 +153,55 @@ inline constexpr LeagueInfo kLeagues[] = {
     // runs to a few hundred KB, so no Up next list either.
     LEAGUE_ROW(WCBB, "wcbb", "basketball/womens-college-basketball", "NCAAW", "ncaa", Sport::BASKETBALL, false, true, 30,
                "women's college basketball")
+    // The NBA's G League, on the NBA's board. A team's season schedule is
+    // ~570 KB, so no Up next list.
+    LEAGUE_ROW(GLEAGUE, "gleague", "basketball/nba-development", "G League", "nba-development", Sport::BASKETBALL,
+               false, false, 30)
     // A team's season schedule is ~1.1 MB, so no Up next list
     LEAGUE_ROW(NHL, "nhl", "hockey/nhl", "NHL", "nhl", Sport::HOCKEY, false, false, 30)
+    // The PWHL, women's pro hockey, on the NHL's board with its own points
+    // (Hockey, espn_parse.h). A team's season schedule is ~110 KB.
+    LEAGUE_ROW(PWHL, "pwhl", "hockey/pwhl", "PWHL", "pwhl", Sport::HOCKEY, true, true, 30)
     // Women's college volleyball. A team's season schedule is ~300 KB, the
     // size of football's.
     LEAGUE_ROW(WCVB, "wcvb", "volleyball/womens-college-volleyball", "NCAAVB", "ncaa", Sport::VOLLEYBALL, true, true, 30,
                "women's college volleyball")
+    // Men's college volleyball, on the same board. Its season runs January
+    // to May, and a team's schedule is up to ~280 KB.
+    LEAGUE_ROW(MCVB, "mcvb", "volleyball/mens-college-volleyball", "NCAAMVB", "ncaa", Sport::VOLLEYBALL, true, true, 30,
+               "men's college volleyball")
     // Men's college hockey, on the NHL's board with college rules (Hockey,
     // espn_parse.h). A team's season schedule is ~285 KB, the size of
     // football's.
     LEAGUE_ROW(MCHK, "mchk", "hockey/mens-college-hockey", "NCAAH", "ncaa", Sport::HOCKEY, true, true, 30,
                "men's college hockey")
+    // Women's college hockey, on the men's rules but for a shootout. A
+    // team's season schedule is ~320 KB.
+    LEAGUE_ROW(WCHK, "wchk", "hockey/womens-college-hockey", "NCAAWH", "ncaa", Sport::HOCKEY, true, true, 30,
+               "women's college hockey")
+    // College baseball and softball, on MLB's board with college rules
+    // (Baseball, espn_parse.h). A team's season schedule is ~550 KB, so no Up
+    // next list. Game 2 of a doubleheader starts 20 minutes after game 1:
+    // short linger. Logo files go by the school's number, in the team's group
+    // (teams.h).
+    LEAGUE_ROW(CBASE, "cbase", "baseball/college-baseball", "NCAABSB", "ncaa", Sport::BASEBALL, false, true, 10,
+               "college baseball")
+    LEAGUE_ROW(CSOFT, "csoft", "baseball/college-softball", "NCAASB", "ncaa", Sport::BASEBALL, false, true, 10,
+               "college softball")
     // Golf has no teams: a favorite in one of these leagues is a golfer, by
     // ESPN athlete id, and the board is the tour's leaderboard (golf.h). The
     // logo dir names no team logo; a golfer has none on the panel.
     LEAGUE_ROW(PGA, "pga", "golf/pga", "PGA", "golf", Sport::GOLF, false, true, 30)
     LEAGUE_ROW(LPGA, "lpga", "golf/lpga", "LPGA", "golf", Sport::GOLF, false, true, 30)
     LEAGUE_ROW(EUR, "eur", "golf/eur", "DPWT", "golf", Sport::GOLF, false, true, 30)
+    // Lacrosse: the PLL outdoors, the NLL indoors (box lacrosse), and college.
+    // A team's season schedule is ~155 KB or less.
+    LEAGUE_ROW(PLL, "pll", "lacrosse/pll", "PLL", "pll", Sport::LACROSSE, true, true, 30)
+    LEAGUE_ROW(NLL, "nll", "lacrosse/nll", "NLL", "nll", Sport::LACROSSE, true, true, 30)
+    LEAGUE_ROW(MCLAX, "mclax", "lacrosse/mens-college-lacrosse", "NCAAMLAX", "ncaa", Sport::LACROSSE, true, true, 30,
+               "men's college lacrosse")
+    LEAGUE_ROW(WCLAX, "wclax", "lacrosse/womens-college-lacrosse", "NCAAWLAX", "ncaa", Sport::LACROSSE, true, true, 30,
+               "women's college lacrosse")
 };
 
 #undef LEAGUE_ROW
@@ -189,6 +248,12 @@ constexpr bool leaderboard_sport(Sport s) { return s == Sport::GOLF; }
 inline bool leaderboard_league(League league) {
   const LeagueInfo *l = league_info(league);
   return l != nullptr && leaderboard_sport(l->sport);
+}
+
+// Hockey by college rules: a game can end tied, and a record is wins, losses
+// and ties.
+constexpr bool college_hockey(League league) {
+  return league == League::MCHK || (LEAGUE_WCHK() != 0 && league == League::WCHK);
 }
 
 // The leagues with games between two teams, for arrays only those use.
@@ -289,7 +354,22 @@ constexpr CupInfo kCups[] = {
 // cup that does: the board then shows a second leg's total score.
 #define SOCCER_TWO_LEGS()                                                                              \
   (LEAGUE_LALIGA() || LEAGUE_BUNDESLIGA() || LEAGUE_SERIEA() || LEAGUE_LIGUE1() || LEAGUE_LIGAMX() || \
-   LEAGUE_EFLC() || LEAGUE_WSL())
+   LEAGUE_UCL() || LEAGUE_UEL() || LEAGUE_EFLC() || LEAGUE_WSL())
+
+// Whose team ids a league's are: ESPN numbers a soccer club once for every
+// competition, so Arsenal in the Champions League is Arsenal in the Premier
+// League. Any other league has its own numbers.
+inline uint8_t club_group(uint8_t league) {
+#if SOCCER_TWO_LEGS()
+  if (league < kLeagueCount && league_sport((League) league) == Sport::SOCCER)
+    return (uint8_t) League::EPL;
+#endif
+  return league;
+}
+
+// The same team id in these two leagues is the same club, and the same game
+// id the same game.
+inline bool same_clubs(uint8_t a, uint8_t b) { return club_group(a) == club_group(b); }
 
 // The n-th cup of a league (0-based), nullptr past the last one.
 inline const char *league_cup(League league, size_t n) {

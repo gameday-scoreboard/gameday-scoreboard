@@ -7,12 +7,12 @@ sidebar:
 
 Between games the panel can show your own pictures: a fan photo, a piece of pixel art, your family's name in your team's colors. An animated GIF plays.
 
-On a Waveshare board with a storage area, the panel keeps a whole library of your pictures on a **Pictures** tab of its own; see [The picture library](#the-picture-library). Every other panel keeps up to 4, on the Display tab.
+On a Waveshare board with a storage area, the panel keeps a whole library of your pictures on a **Pictures** tab of its own; see [The picture library](#the-picture-library). Every other panel keeps up to 4, under **Pictures** on the Display tab.
 
 ## Add a picture
 
-1. Open the [device page](/using/device-page/) and find **Pictures** in **Between games** on the Display tab.
-2. Tap **Add a picture** and pick a file.
+1. Open the [device page](/using/device-page/) and open **Pictures** on the Display tab, under **Between games**.
+2. Tap **Add a picture** and pick a file. On a panel with a library, **Pictures** opens the Pictures tab, and the button is **+ Add**.
 
 The app has it too: on iPhone, **Settings > Customize > Pictures** (or **Customize** on the Board); on Android, **Pictures** under **Between games** on the **Display** tab. Then **Add a picture** picks one from your phone's photos. The app treats each file the same way as the device page, below.
 
@@ -35,7 +35,7 @@ The panel checks every file before it keeps it, and says what's wrong with one i
 | --- | --- |
 | One 64x64 panel | 64 by 64 pixels |
 | Two panels side by side | 128 by 64 pixels |
-| A 256x64 or 128x128 screen | 128 by 64 pixels, shown in the middle of the screen ([Bigger screen](/using/panel-sizes/#bigger-screen-256x64-and-128x128)) |
+| A 192x64, 256x64 or 128x128 screen | 128 by 64 pixels, shown in the middle of the screen ([Panel sizes](/using/panel-sizes/)) |
 
 A picture smaller than the screen is shown in the middle, on black, and the rest of the screen stays black while it's up, so none of the scoreboard shows around it. A 128-wide picture on a single 64x64 panel is shown at half size, so all of it still fits. Transparent parts show black.
 
@@ -43,11 +43,11 @@ A picture smaller than the screen is shown in the middle, on black, and the rest
 
 Every 3 minutes between games, the next picture takes the screen for 10 seconds. An animated GIF plays at its own speed for about 10 seconds, or once through if it's longer, up to 30 seconds. A picture you just added comes up next.
 
-The picture card works like the [message card](/using/messages/#a-message-card):
+Your pictures work like your [message between games](/using/messages/#a-message-between-games):
 
-- It never covers a live game, a celebration, or the panel's own trouble messages, like **No internet**.
-- It waits while a golf round, a race, a bout or two or four games have the screen, and while a page or an effect from [After the game](/using/between-games/#a-page-that-takes-over-after-the-final) is up. The next picture in line, or one you just added, comes up once the board is back.
-- It takes turns with the message card, the [news](/using/news/) and the [College Top 25](/using/top-25/): only one is on the screen at a time. A message card on **Whenever no game is on** keeps the board, so the pictures wait. If you add one then, the device page says so; to give pictures a turn, change **Show it** under **Message card** to a time, like **Every 2 minutes**.
+- They never cover a live game, a celebration, or the panel's own trouble messages, like **No internet**.
+- They wait while a golf round, a race, a bout or two or four games have the screen, while you're [keeping score](/using/keep-score/), and while a page or an effect from [After the final](/using/between-games/#a-page-that-takes-over-after-the-final) is up. The next picture in line, or one you just added, comes up once the board is back.
+- They take turns with your message, the [news](/using/news/) and the [College Top 25](/using/top-25/): only one is on the screen at a time. A message on **Whenever no game is on** keeps the board, so the pictures wait. If you add one then, the device page says so; to give pictures a turn, change **Show it** under **Message between games** to a time, like **Every 2 minutes**.
 
 The Game Day app says so too: "Added, but the message card holds the board between games, so the picture won't come up." Once you change **Show it** to a time, the note changes back to "It's up next".
 
@@ -55,7 +55,7 @@ The Game Day app says so too: "Added, but the message card holds the board betwe
 
 Tap **Delete** next to it under **Pictures**. With no pictures left, the card is off.
 
-To stop the pictures for a while without deleting them, turn off **Show between games** at the top of the **Pictures** card on the [device page](/using/device-page/#between-games)'s Display tab.
+To stop the pictures for a while without deleting them, turn off **Show between games** at the top of **Pictures** on the [device page](/using/device-page/#your-message-pictures-and-countdown)'s Display tab.
 
 ## Room on the panel
 
@@ -65,7 +65,7 @@ Because of that, **Factory Reset** deletes the pictures along with the settings.
 
 ## The picture library
 
-A Waveshare board installed over USB on the layout with an 11.5 MB storage area (see [Flash layout and storage](/diy/boards/#flash-layout-and-storage)) keeps a picture library, and there the device page has a **Pictures** tab, between **Teams** and **Display**. Once the library has a picture, the tab takes the place of the Pictures card on the Display tab.
+A Waveshare board installed over USB on the layout with an 11.5 MB storage area (see [Flash layout and storage](/diy/boards/#flash-layout-and-storage)) keeps a picture library, and there the device page has a **Pictures** tab, between **Teams** and **Display**. Once the library has a picture, **Pictures** on the Display tab opens this tab.
 
 - **Up to 200 pictures**, each up to 1 MB. A GIF can be up to 128 by 64 pixels (64 by 64 on a single 64x64 panel) with up to 1,500 frames, so a long animation fits.
 - **Add**: tap **+ Add**, or **Add your first GIF** on an empty library, or drop a file on the tab from your computer. A photo or other still picture (PNG, JPG or WebP) is shrunk to fit the panel and sent as a PNG; a GIF goes as it is, so make it the right size first; a video clip becomes a GIF (see [Add a video clip](#add-a-video-clip)). The picture takes its file's name.
@@ -105,13 +105,13 @@ On iPhone, the app's **Pictures** tab adds a video clip too. Tap **+** and pick 
 
 ### When the library's pictures show
 
-Every 3 minutes between games, the next picture in the library takes the screen, in the order you added them, round and round, skipping any whose rules don't have it playing now (see [When each picture plays](#when-each-picture-plays)). Each stays up for 10 seconds, and an animated GIF plays whole passes until those are up, a minute at most. They follow the same rules as the [picture card](#when-it-shows): never over a live game, a celebration or a trouble message, and one card at a time with the message card, the news and the College Top 25.
+Every 3 minutes between games, the next picture in the library takes the screen, in the order you added them, round and round, skipping any whose rules don't have it playing now (see [When each picture plays](#when-each-picture-plays)). Each stays up for 10 seconds, and an animated GIF plays whole passes until those are up, a minute at most. They follow the same rules as the [picture card](#when-it-shows): never over a live game, a celebration or a trouble message, and one card at a time with your message, the news and the College Top 25.
 
 **Show between games** at the top of the Pictures tab turns the library's turns off and on, without deleting anything.
 
 #### When each picture plays
 
-Each picture has its own rules, set on its sheet under **When it plays**: tap the picture on the Pictures tab. The line under each tile says its rules, and **What plays when** on the Display tab lists every rule with its pictures, read only; each row's **Open** brings up the picture to change it. A picture can have more than one rule on.
+Each picture has its own rules, set on its sheet under **When it plays**: tap the picture on the Pictures tab. The line under each tile says its rules, and **When they play** under the tiles lists every rule with its pictures, read only; each row's **Open** brings up the picture to change it. A picture can have more than one rule on.
 
 - **Between games**: the picture takes its turn with the others, every 3 minutes between games. A new picture starts with this on.
 - **Game day morning**: from 6 AM until noon by the panel's clock, on a day one of your [favorites](/using/favorites/) plays, the picture joins the turns of the pictures on **Between games**, until the game starts. It counts with the panel on [Favorite teams](/using/modes/#favorite-teams), not in **Live games**. A game that starts before 6 AM or the next day doesn't make a game day morning.
@@ -119,13 +119,13 @@ Each picture has its own rules, set on its sheet under **When it plays**: tap th
 
 With every rule off, the tile says **Not playing**, and the picture comes up only when you tap **Show now**. Turning **On a date** back on brings back the date it had.
 
-Every rule plays in the picture card's turns, so **Show between games** has to be on, and a message card on **Whenever no game is on** holds them back as it does every picture. A panel on firmware from before **When it plays** shows no switches, and every picture in its library takes turns between games.
+Every rule plays in the picture card's turns, so **Show between games** has to be on, and a message on **Whenever no game is on** holds them back as it does every picture. A panel on firmware from before **When it plays** shows no switches, and every picture in its library takes turns between games.
 
 :::note[Coming in the next app update]
 The iPhone app sets the same rules. On the **Pictures** tab, tap a picture and find **When it plays**. The line under each tile says its rules, in place of PNG or GIF. **What plays when** is on the **Display** tab after **Between games**, read only: tap a row to open its picture, and if several pictures share the rule, pick one from the list. **Edit fit** keeps the picture's rules.
 :::
 
-While the library has pictures, any you added to the Pictures card on the Display tab before sit out. They stay saved, and come back once the library is empty. Until then that card takes no new pictures, from the device page or the phone app.
+While the library has pictures, any you added under **Pictures** on the Display tab before sit out. They stay saved, and come back once the library is empty. Until then the panel takes no new ones there, from the device page or the phone app.
 
 ### Factory reset and backups
 

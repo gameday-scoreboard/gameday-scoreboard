@@ -137,7 +137,7 @@ struct GameClaim {
     return c;
   }
   bool same_game(const GameClaim &o) const {
-    return this->on() && o.on() && this->league == o.league && this->event == o.event;
+    return this->on() && o.on() && same_clubs(this->league, o.league) && this->event == o.event;
   }
   bool operator==(const GameClaim &o) const {
     return this->rank == o.rank && this->league == o.league && this->event == o.event && this->since == o.since &&
@@ -184,8 +184,8 @@ struct TeamScore {
   // in one panel's read and not in the other's.
   bool same_score(const TeamScore &o) const {
     const int apart = this->us > o.us ? this->us - o.us : o.us - this->us;
-    return this->kind == o.kind && this->league == o.league && this->event == o.event && this->team == o.team &&
-           this->them == o.them && apart <= (this->kind == CelebKind::TOUCHDOWN ? 2 : 0);
+    return this->kind == o.kind && same_clubs(this->league, o.league) && this->event == o.event &&
+           this->team == o.team && this->them == o.them && apart <= (this->kind == CelebKind::TOUCHDOWN ? 2 : 0);
   }
 };
 
@@ -693,6 +693,14 @@ constexpr uint32_t kTeamSplashMs = 5000;  // a celebration of this panel's own i
 // board's page down (board_page_up(), sport_turn.h).
 inline bool team_can_play(bool dark, bool board_up, uint32_t splash_ms, uint32_t now_ms) {
   return !dark && board_up && (splash_ms == 0 || now_ms - splash_ms >= kTeamSplashMs);
+}
+
+// Whether the board's game is this panel's to say it has: not with nobody able
+// to see it, on a dark screen (standby), with another page picked, in a demo
+// or under a kept score, so another panel may have it. A sport's page or two
+// or four games in the board's place still count with the board's game.
+inline bool team_has_board(bool standby, bool board_picked, bool demo, bool keep) {
+  return !standby && board_picked && !demo && !keep;
 }
 
 inline const Team *team_up_team(uint8_t league, uint32_t id) {

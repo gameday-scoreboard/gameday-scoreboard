@@ -825,6 +825,25 @@ static void test_page() {
   in.addr = "gameday-74de74.local";
   fl_compose(in, empty, -1, nullptr, v);
   CHECK_STR(v.sub, "Pick your town at gameday-74de74.local");
+  // A town just typed, its place still being looked up. The old town's read
+  // is still fresh then, and says nothing of the new one.
+  in.finding = true;
+  fl_compose(in, empty, -1, nullptr, v);
+  CHECK_STR(v.sub, "Looking for planes");
+  in.fresh = true;
+  fl_compose(in, sky_of({at("a1b2c3", 3.86f, 225, 90, 310)}), 0, nullptr, v);
+  CHECK(v.screen == FlScreen::MESSAGE);
+  CHECK_STR(v.sub, "Looking for planes");
+  // A running limit still says so
+  in.err = FlErr::LIMIT;
+  in.wait_s = 90;
+  fl_compose(in, empty, -1, nullptr, v);
+  CHECK_STR(v.title, "Flight data paused");
+  CHECK_STR(v.sub, "Back in 2 min");
+  in.err = FlErr::NONE;
+  in.wait_s = 0;
+  in.fresh = false;
+  in.finding = false;
   in.addr = nullptr;
 
   in.home = true;

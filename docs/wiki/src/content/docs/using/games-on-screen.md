@@ -10,7 +10,7 @@ On a football Sunday the panel can show two or four games together instead of on
 ## Turn it on
 
 1. Open the device page and go to the Display tab.
-2. Under **During a game**, find **Games on screen**.
+2. Under **During a game**, open **Games at once**. Home has a **Games at once** button too, under the panel's picture.
 3. Set **How many games** to **Two games** or **Four games**. **One game**, the choice to start with, is the board as it always was.
 
 4. Pick a **Look**.
@@ -57,6 +57,8 @@ With **Hot seat**:
 | **128x128** | One over the other, the same size | One big on top, three in rows under it |
 
 With **Color wall** and **Every field** the games are always the same size. Two are side by side on 256x64 and one over the other on the rest. Four are two by two on 128x64 and 256x64, and one over the other on 128x128. With Every field on 128x64 they are one line each.
+
+A 192x64 screen shows the 128x64 picture on its left two thirds, with the rest dark.
 
 Where Every field has no room for both, the clock and the quarter take turns every few seconds.
 

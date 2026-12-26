@@ -23,7 +23,9 @@ int main() {
   check(has(p, "<a class=go href=\"http://gameday-2f6a70.local/\">Open my scoreboard</a>"), "button to the .local page");
   check(has(p, "joining <b>Home</b>"), "names the network");
   // The word the panel puts up (boot_joined_show in firmware/pages/boot.yaml).
-  check(has(p, "It shows <b>Connected</b> when it's on."), "says to look for the panel's own word");
+  check(has(p, "Keep it plugged in until it shows <b>Connected</b>."), "says to look for the panel's own word");
+  // A new panel keeps the network only once it has joined it.
+  check(!has(p, "Saved") && !has(p, "saved"), "doesn't say it's saved");
   check(!has(p, "https://") && !has(p, "src="), "nothing loads from outside");
 
   const std::string evil = espn::hotspot_saved_page("<script>\"x\"&'", "gameday-2f6a70");

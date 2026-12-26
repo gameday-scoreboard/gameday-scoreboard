@@ -12,17 +12,17 @@ The **Smart board** puts up to four rows of your own text on the panel in place 
 There are two ways, depending on whether you want it all the time or between games.
 
 - **All the time:** set **Showing** to **Smart board** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts too, until somebody picks another page there. Your games don't take it over, and while it's up the panel stops reading scores, but for the game it was showing, once a minute while that game is live, and sends Home Assistant nothing about games. Pick the Scoreboard again and that game is back with the score current, or after an hour or more with no game on, it catches up in a second or two.
-- **Between games:** set **After the game** to **Show the Smart board** (under **Schedule** on the Display tab). Once your game's final has been up a while, the Smart board goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game). This only takes over from the Scoreboard: if **Showing** is on the Clock or Effects, that stays.
+- **Between games:** set **After the final** to **Show the Smart board** (under **Between games** on the Display tab). Once your game's final has been up a while, the Smart board goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [After the final](/using/brightness-and-clock/#after-the-final). This only takes over from the Scoreboard: if **Showing** is on the Clock or Effects, that stays.
 
 Until any row has text, the page says **Smart board** and how to fill it, so the panel never sits black.
 
 ## The rows
 
-In Home Assistant the panel has four text entities, **Smart board row 1** to **Smart board row 4**. Set one with the **Text: Set value** action, and the panel shows it right away. While the Smart board is up, the [device page](/using/device-page/)'s Home tab shows the four rows under **Showing**, in their colors. **Edit** or **Add** on a row takes the words and a color picked from the swatches, so there are no tags to type. Home Assistant writes over a row it fills the next time it updates it.
+In Home Assistant the panel has four text entities, **Smart board row 1** to **Smart board row 4**. Set one with the **Text: Set value** action, and the panel shows it right away. **Smart board** on the [device page](/using/device-page/#the-other-screens)'s Display tab lists the four rows in their colors, and **Smart board settings** under **Showing** opens it while the Smart board is up. **Edit** or **Add** on a row takes the words and a color picked from the swatches, so there are no tags to type. Home Assistant writes over a row it fills the next time it updates it.
 
 The rows you fill share the panel's height, top to bottom, so fewer rows get bigger text: one row is big, four rows are the panel's usual size. An empty row takes no room. A row too wide for the panel first tries the next size down, and if it still doesn't fit, it scrolls.
 
-A row can be up to 255 characters, color tags included. An accented letter or a degree sign counts as two, and a curly quote as three. The panel ignores a row that is longer and keeps the old text; the blueprint below cuts it to fit. The panel draws letters, numbers and accented letters; emoji are left out.
+A row can be up to 255 characters, color tags included. An accented letter or a degree sign counts as two, and a curly quote as three. For a longer row, the device page says **Too long. Shorten it a little.** and keeps what you typed. A longer row from Home Assistant is ignored, and the panel keeps the old text; the blueprint below cuts it to fit. The panel draws letters, numbers and accented letters; emoji are left out.
 
 ## The blueprint
 

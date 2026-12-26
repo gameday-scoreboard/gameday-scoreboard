@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-The two cards under the board on the device page's Home tab, **Favorite teams** and **Live games**, choose what the panel follows. The Game Day app has the same choice. The panel changes over right away and keeps the choice through restarts.
+**The Scoreboard follows** on the device page's Home tab has two choices, **Favorite teams** and **Live games**. They choose what the panel follows. The Game Day app has the same choice. The panel changes over right away and keeps the choice through restarts.
 
 To follow one team, make it your only favorite. A panel updated from firmware that had a My team mode starts in Favorite teams, without that team: add it as a favorite.
 
@@ -18,6 +18,7 @@ The panel cycles through up to 16 favorite teams, and a favorite's game takes th
 - **Before the game** the board shows both logos and the matchup, and the ticker gives the kickoff day and time in the panel's timezone, plus the line, over/under, TV channel and venue when ESPN has them. Each sport has its own details; see [Football](/using/football/), [Baseball](/using/baseball/), [Basketball](/using/basketball/), [Hockey](/using/hockey/), [Soccer](/using/soccer/) and [Volleyball](/using/volleyball/).
 - **During the game** the panel reads ESPN every 10 seconds, about as often as ESPN updates.
 - **After the final** the score stays up for a while, then the panel moves on to the team's next game.
+- **A game that starts again**, like one ESPN called final a moment too early or one suspended for rain and finished later that night, gets the panel back. The panel looks at it a few times over the hour after it was last live, every 3 minutes at first and then every 10, and for up to 8 hours when ESPN says suspended or postponed. Live games does the same when nothing else is on.
 
 Far from kickoff the panel checks the game every 15 minutes, and every minute in the last hour before it starts. If a read from ESPN fails, it waits longer before each new try.
 
@@ -60,19 +61,20 @@ A soccer match has no stops in play, so it counts as at a break from the 45th mi
 Turn on **Favorites take over**, on the Teams tab under **Switch every**, and a game one of your [favorites](/using/favorites/) is playing gets the panel while it's on, whatever else is live. Live games carries on as usual the rest of the time. Your favorites can be from any sport, like the Cowboys, Mavericks, Stars and Rangers on one list.
 
 - The panel moves to a favorite's game when it starts, even in the middle of another game, and stays there until it ends. A panel that loses power during the game comes back to it and stays there too.
+- When the game on the board ends, its final and your team's win show before the panel moves on to another game.
 - Your favorite is the panel's own team, on the left, and its scores always get a splash, the same as in Favorite teams. The other side's follow **Opponent scores too**.
-- **Two favorites at once** shows up under the switch once it's on, and it's the same setting as **Two games at once** in Favorite teams. **Stick with the higher team** stays on the favorite higher in your list, and moves to a higher one when its game starts. **Alternate** switches between your favorites' games every **Switch every**.
+- **Two teams at once** on the Teams tab picks what happens when two of them play, the same setting Favorite teams uses. **Stay with the higher team** stays on the favorite higher in your list, and moves to a higher one when its game starts. **Take turns** switches between your favorites' games every **Switch every**.
 - Only favorites in the leagues Live games follows count. On automatic leagues, that's all of them.
 
 Turning **Favorites take over** on, or adding a favorite while it's on, brings a favorite's game that's on now to the board within a few seconds.
 
-While a favorite has the panel, the line under the mode cards says so, like **Dallas Cowboys are on, so the panel stays on the game until it ends**. **Favorites take over** is off until you turn it on.
+While a favorite has the panel, the line under **The Scoreboard follows** says so, like **Dallas Cowboys are on, so the panel stays on the game until it ends**. **Favorites take over** is off until you turn it on.
 
-With **Stick with the higher team**, the panel also checks every **Switch every** (at least every 5 minutes) for a higher favorite whose game started without a set time, like the second game of a doubleheader, so it doesn't wait for the lower favorite's game to end. With **Alternate**, the switch between your favorites' games comes only every **Switch every**, not also when another favorite's game is about to start.
+With **Stay with the higher team**, the panel also checks every **Switch every** (at least every 5 minutes) for a higher favorite whose game started without a set time, like the second game of a doubleheader, so it doesn't wait for the lower favorite's game to end. With **Take turns**, the switch between your favorites' games comes only every **Switch every**, not also when another favorite's game is about to start.
 
 ### Choosing the leagues
 
-The leagues Live games follows are the chips under the mode cards on the Home tab. Tap one to turn it off. **More leagues** under them opens the list of sports: tap a sport to see its leagues, and a league to turn it on or off.
+**Leagues**, under **Live games** on the device page's Teams tab, shows the leagues Live games follows as chips. Tap one to turn it off. **More leagues** under them opens the list of sports: tap a sport to see its leagues, and a league to turn it on or off. While the panel is on Live games, Home has a **Leagues** button that opens it.
 
 Until you pick any, Live games follows the leagues of your favorites, and the page says so. The first tap chooses by hand; **Back to automatic** goes back to following your favorites. At least one league stays on.
 
@@ -119,7 +121,7 @@ If the panel hasn't read a play in the last 90 seconds, **TV delay** stays as it
 
 **What doesn't:** other games. Other games' scores on the ticker, another favorite's score banner and the cards between games stay live. When the board moves to another game, that game shows right away as it is now, and the delay starts again from its next update.
 
-**Switch every gets longer.** A game's first update is up only after the delay, so each turn lasts **Switch every** plus **TV delay**: with 1 minute and a delay of 60, a game stays up for 2 minutes and starts to move about halfway through. **Alternate** in Favorite teams works the same way. With **Switch every** under 15 seconds, the panel moves on before that first update.
+**Switch every gets longer.** A game's first update is up only after the delay, so each turn lasts **Switch every** plus **TV delay**: with 1 minute and a delay of 60, a game stays up for 2 minutes and starts to move about halfway through. **Take turns** under **Two teams at once** works the same way. With **Switch every** under 15 seconds, the panel moves on before that first update.
 
 ## Remote buttons and modes
 

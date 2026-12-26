@@ -43,13 +43,13 @@ share their source under the same license.
   in `scripts/data/f1/README.md`). Spa-Francorchamps' start/finish line
   position is read from Service public de Wallonie Orthophotos 2023, under
   CC BY 4.0.
-- **NASCAR track data is ODbL.** The track outlines in
-  `scripts/data/nascar/circuits.json` and
-  `components/gameday/nascar_tracks.h` come from OpenStreetMap, (c)
+- **NASCAR and IndyCar track data is ODbL.** The track outlines in
+  `scripts/data/race_tracks/circuits.json` and
+  `components/gameday/race_tracks.h` come from OpenStreetMap, (c)
   OpenStreetMap contributors, and are under the
   [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/),
   not GPLv3. Most start/finish line positions are read from the public
-  domain aerial photos of the USGS National Map (`scripts/data/nascar/README.md`
+  domain aerial photos of the USGS National Map (`scripts/data/race_tracks/README.md`
   lists them).
 - **The light effects come from WLED.** The firmware is built with
   [esphome-wled-fx](https://github.com/bharvey88/esphome-wled-fx), a
@@ -63,6 +63,10 @@ share their source under the same license.
   (c) 2013 FastLED, under the MIT license. Its source, its license texts
   and the credit for each effect are in that repository. The version used
   is set in `firmware/pages/effects.yaml`.
+- **The PNG decoder is pngle.** `components/gameday/pngle` is a copy of
+  [pngle](https://github.com/kikuchan/pngle) 1.1.0, Copyright (c) 2019
+  kikuchan, under the MIT license, with two fixes (its `README.md` says
+  which). It includes miniz by Rich Geldreich, which is in the public domain.
 - **The firmware as built is GPLv3.** It is built on ESPHome, whose C++
   runtime is GPLv3, so a compiled Game Day Scoreboard firmware is a GPLv3
   work as a whole. That includes the releases made before this file was

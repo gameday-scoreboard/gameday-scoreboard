@@ -20,13 +20,13 @@ The iPhone app's team chooser opens on a list of sports, as the device page's do
 ## From the device page
 
 1. Open the panel's device page. Hold the button on top of the scoreboard for about 1.5 seconds and point your phone's camera at the QR code the panel shows. Or type the address shown under the code in a browser on any phone or computer on the same Wi-Fi: the `gameday-xxxxxx.local` name, with your panel's own six characters, or the IP address if your phone won't open a `.local` address.
-2. Make sure **Favorite teams** is on, the first of the two cards under the board on the Home tab.
-3. On the Teams tab, under **Favorites**, tap **Add a favorite**.
+2. Make sure **Favorite teams** is on, under **The Scoreboard follows** on the Home tab.
+3. On the Teams tab, tap **Add a team**.
 4. Tap a sport, then a league, then your team's logo. Or type in **Search every team** to find a team in any league. Add more if you like, then tap **Done**. The golf tours, under **Golf**, have no logos: search for a golfer by name (see [Golf](/using/golf/)).
 
 The page says **Added the** and the team's name, and the panel switches to it within a few seconds.
 
-On a panel nobody has set up yet, the device page opens with setup over it. Its **Where's home?** screen offers the pro teams near your town in one tap and your state's college teams a tap each, and has **Search for another team**, the same team chooser. **Run setup** under **Setup** on the Device tab opens it again later. See [Set up on the device page](/get-started/setup/#set-up-on-the-device-page).
+On a panel nobody has set up yet, the device page opens with setup over it. Its **Where's home?** screen offers the pro teams near your town in one tap and your state's college teams a tap each, and has **Search for another team**, the same team chooser. **Run setup again** on the Device tab opens it later. See [Set up on the device page](/get-started/setup/#set-up-on-the-device-page).
 
 Lost the page? Hold the top button for about 1.5 seconds and the panel shows the QR code, the address and the IP address again, for 20 seconds.
 
@@ -48,8 +48,8 @@ Lost the page? Hold the top button for about 1.5 seconds and the panel shows the
 | Premier League (EPL) | Every team |
 | NWSL | Every team |
 | PGA Tour, LPGA, DP World Tour | Golfers, by name. They're pinned on their tour's leaderboard between games. See [Golf](/using/golf/) |
-| F1 | One driver, under **Follow** on the **F1** card on the Teams tab instead of in the team chooser. See [F1](/using/f1/) |
-| UFC | Fighters, by name, on the **UFC** card on the Teams tab instead of in the team chooser. Their bouts show on the UFC page. See [UFC](/using/ufc/#what-you-follow) |
+| F1 | One driver, under **Follow** in **F1** on the Teams tab instead of in the team chooser. See [F1](/using/f1/) |
+| UFC | Fighters, by name, in **UFC** on the Teams tab instead of in the team chooser. Their bouts show on the UFC page. See [UFC](/using/ufc/#what-you-follow) |
 
 Soccer clubs are followed into their cup competitions too: Premier League clubs into the Champions League, Europa League and Conference League, and MLS clubs into the CONCACAF Champions Cup.
 
@@ -69,7 +69,7 @@ The first tab in the team chooser, **On now**, lists today's games across the le
 
 On the device page, **On now** starts with the leagues you follow, your favorites' and the ones on in **Live games**, and says which. **Show every league** adds the rest of today's games.
 
-Your browser reads this list from ESPN, so the tab needs your phone or computer to be online, not only the panel.
+Your browser reads this list from ESPN, so the tab needs your phone or computer to be online, not only the panel. On the device page, **This device couldn't reach ESPN** means that phone or computer got no answer, and **Couldn't load** names the leagues missing from the list. Open the tab again in a moment and it tries again.
 
 On the device page, search on **On now** finds a team that isn't playing today. Today's games that match come first, then the other teams that match under a **Teams** heading, with their league, and a tap adds one.
 

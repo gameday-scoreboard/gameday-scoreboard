@@ -207,10 +207,11 @@ void GamedayComponent::team_send_(::espn::TeamNote &note, bool all) {
 }
 
 // The game this panel has on its board, and why. None while nobody can see
-// it (a dark screen, another page under Showing), so another panel may have it.
+// it (team_has_board()).
 ::espn::GameClaim GamedayComponent::team_claim_() const {
   ::espn::GameClaim c;
-  if (this->standby_ || this->showing_ != ::espn::Showing::BOARD || this->demo_playing_())
+  if (!::espn::team_has_board(this->standby_, this->showing_ == ::espn::Showing::BOARD, this->demo_playing_(),
+                              this->keep_up()))
     return c;
   if (this->favorites_mode_()) {
     if (!this->fav_locked_ || this->fav_shown_ < 0 || this->fav_shown_ >= (int) this->fav_.size() ||
@@ -279,7 +280,7 @@ bool GamedayComponent::team_can_play_(uint32_t now) {
 
 bool GamedayComponent::team_follows_(uint8_t league, uint32_t id) const {
   for (const auto &e : this->fav_)
-    if (!e.solo && (uint8_t) e.team->league == league && e.team->espn_id == id)
+    if (!e.solo && ::espn::same_clubs((uint8_t) e.team->league, league) && e.team->espn_id == id)
       return true;
   return false;
 }

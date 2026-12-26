@@ -13,6 +13,7 @@
 
 #include "badge.h"
 #include "best_game.h"
+#include "hockey_colors.h"
 #include "json_filter.h"
 #include "message.h"
 #include "news.h"
@@ -40,6 +41,22 @@ inline ArduinoJson::Allocator *json_allocator() {
 inline std::string str_or_empty(JsonVariantConst v) {
   const char *s = v.as<const char *>();
   return s ? std::string(s) : std::string();
+}
+
+// Text that starts with a team's abbreviation, as the boards write it. Four
+// letters fit beside a logo, so the few of ESPN's that are longer change:
+// scripts/build_teams.py SHORT_CODES is the same list.
+inline void short_code([[maybe_unused]] std::string &text) {
+#if LEAGUE_GLEAGUE()
+  if (text.compare(0, 5, "RCITY") == 0)
+    text.replace(0, 5, "RCR");
+  else if (text.compare(0, 6, "VALLEY") == 0)
+    text.replace(0, 6, "VAL");
+#endif
+#if LEAGUE_MCVB()
+  if (text == "MERCY")
+    text = "MRCY";
+#endif
 }
 
 // A score, "21" or 21, kept to 0..999. strtol, not atoi: a number past
@@ -135,6 +152,10 @@ inline void fill_baseball_filter(JsonObject ev) {
   c["errors"] = true;
   c["probables"][0]["athlete"]["shortName"] = true;
   comp["series"]["summary"] = true;
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  ev["uid"] = true;
+  c["team"]["location"] = true;
+#endif
 }
 
 inline void fill_upcoming_filter(JsonDocument &f) {
@@ -153,6 +174,22 @@ inline void fill_upcoming_filter(JsonDocument &f) {
   comp["broadcasts"].add<JsonObject>()["media"]["shortName"] = true;
 }
 
+#if LEAGUE_PWHL()
+// ESPN's uid names the league, "s:70~l:24531~e:...": the PWHL.
+inline bool pwhl_uid(const char *uid) { return uid != nullptr && strstr(uid, "~l:24531~") != nullptr; }
+
+// A PWHL final whose last goal ESPN hasn't counted yet (pwhl_hold_level): to
+// a day's list the game is still on, for as long as the board holds it. now
+// 0: no limit.
+inline bool pwhl_level_final(JsonObjectConst ev, int64_t now) {
+  JsonObjectConst c = ev["competitions"][0];
+  const int64_t kickoff = parse_iso8601_z(ev["date"].as<const char *>());
+  return pwhl_uid(ev["uid"].as<const char *>()) && (ev["status"]["type"]["completed"] | false) &&
+         score_value(c["competitors"][0]["score"]) == score_value(c["competitors"][1]["score"]) &&
+         (now == 0 || now < pwhl_level_until(kickoff, ev["status"]["period"] | 0));
+}
+#endif
+
 // finals keeps what a finished game's card needs as well (the finals
 // rotation, recap.h), pending what a game later today's card needs; without
 // them the scan stays as lean as it was.
@@ -160,12 +197,17 @@ inline void fill_upcoming_filter(JsonDocument &f) {
 // games count and what each is called, a few dozen bytes a game.
 inline void fill_scan_filter(JsonDocument &f, bool finals = false, bool pending = false, bool tourney = false) {
   JsonObject ev = f["events"].add<JsonObject>();
-  if (tourney) {
+  // The G League's records depend on it too (snapshot_from_event).
+  if (tourney || LEAGUE_GLEAGUE()) {
     ev["season"]["type"] = true;
   }
   ev["id"] = true;
   ev["date"] = true;
   ev["status"]["type"]["state"] = true;
+#if LEAGUE_PWHL()
+  ev["uid"] = true;  // pwhl_level_final
+  ev["status"]["type"]["completed"] = true;
+#endif
   JsonObject comp = ev["competitions"].add<JsonObject>();
   comp["timeValid"] = true;
   if (tourney)
@@ -211,6 +253,9 @@ inline void fill_team_filter(JsonDocument &f) {
   c["id"] = true;
   c["homeAway"] = true;
   c["team"]["abbreviation"] = true;
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  c["team"]["location"] = true;
+#endif
 }
 
 inline void fill_team_game_filter(JsonDocument &f) {
@@ -282,6 +327,17 @@ inline std::string venue_place(const std::string &city, const std::string &state
   return message_clean(utf8_only(out), kVenuePlaceMax, false);
 }
 
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+// College baseball and softball (sport_baseball.cpp).
+void college_diamond(JsonObjectConst ev, GameSnapshot &s);
+std::string school_letters(std::string name);
+// A side ESPN sends with no letters takes them from its name.
+inline void fill_letters(std::string &abbr, JsonObjectConst team) {
+  if (abbr.empty())
+    abbr = school_letters(str_or_empty(team["location"]));
+}
+#endif
+
 inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSnapshot &out) {
   GameSnapshot s;
   s.event_id = str_or_empty(ev["id"]);
@@ -328,8 +384,19 @@ inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSn
     uint32_t id = (uint32_t) atol(str_or_empty(c["id"]).c_str());
     bool home = str_or_empty(c["homeAway"]) == "home";
     std::string abbr = str_or_empty(c["team"]["abbreviation"]);
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+    fill_letters(abbr, c["team"]);
+#endif
+    short_code(abbr);
     int score = score_value(c["score"]);
     std::string record = str_or_empty(c["records"][0]["summary"]);
+#if LEAGUE_GLEAGUE()
+    // ESPN counts no game of the Tip-Off Tournament, November to mid-December:
+    // a side stays "0-0" all through it, or at a stray "1-0". The NBA's Play-In
+    // has its season type too, but 82 games in each record.
+    if ((ev["season"]["type"] | 0) == 5 && record.size() < 4)
+      record.clear();
+#endif
     // ESPN's AP rank: 1 to 25, 99 (or nothing) when unranked
     int rank_v = c["curatedRank"]["current"] | 99;
     uint8_t rank = (uint8_t) (rank_v >= 1 && rank_v <= 25 ? rank_v : 99);
@@ -511,6 +578,9 @@ inline void baseball_from_event(JsonObjectConst ev, GameSnapshot &s) {
     (ours ? b.team_errors : b.opp_errors) = c["errors"] | 0;
     (ours ? b.team_probable : b.opp_probable) = str_or_empty(c["probables"][0]["athlete"]["shortName"]);
   }
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  college_diamond(ev, s);
+#endif
   if (s.state != GameState::IN)
     return;
   b.half = half_from_detail(s.short_detail);
@@ -532,6 +602,21 @@ inline void baseball_from_event(JsonObjectConst ev, GameSnapshot &s) {
   bool we_bat = (b.half == Half::TOP) != s.team_home;
   s.possession = we_bat ? 1 : 2;
 }
+
+#if LEAGUE_UFL()
+// Marks a game of the UFL's: the uid names ESPN's league,
+// "s:20~l:37~e:401857550". Its overtime has no clock (football_shootout),
+// whatever ESPN's says.
+inline void football_from_event(JsonObjectConst ev, GameSnapshot &s) {
+  const char *uid = ev["uid"].as<const char *>();
+  s.ufl = uid != nullptr && strstr(uid, "~l:37~") != nullptr;
+  if (!football_shootout(s))
+    return;
+  s.display_clock.clear();
+  if (s.short_detail.find(':') != std::string::npos)
+    s.short_detail = "OT";
+}
+#endif
 
 // Soccer (sport_soccer.cpp): the status name, details, form, stats and
 // moneyline on top of the shared event filter, read into s.soc.
@@ -587,6 +672,10 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
         continue;
       s.opp_id = (uint32_t) atol(id.c_str());
       s.opp_abbr = detail::str_or_empty(c["team"]["abbreviation"]);
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+      detail::fill_letters(s.opp_abbr, c["team"]);
+#endif
+      detail::short_code(s.opp_abbr);
     }
   }
   s.valid = true;
@@ -594,11 +683,23 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
   return true;
 }
 
+namespace detail {
+template<typename TInput, typename F>
+bool each_event(TInput &input, JsonVariantConst filter, uint8_t limit, bool *listed, F fn);
+}
+
 // Every game of a day scoreboard for the ticker's other games
 // (score_strip.h), appended to out with league set: live, final and later
 // today. A postponed or canceled game is left out. A game later today gets
 // its status from the main loop, which has the clock.
-template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, StripList &out) {
+// now: the clock, for pwhl_level_final. Only a build with the PWHL takes it:
+// unused, it still made the others 1.3 KB bigger.
+template<typename TInput>
+bool parse_strip_day(TInput &input, uint8_t league, StripList &out
+#if LEAGUE_PWHL()
+                     , int64_t now = 0
+#endif
+) {
   JsonDocument filter(detail::json_allocator());
   JsonObject ev = filter["events"].add<JsonObject>();
   ev["id"] = true;
@@ -608,6 +709,9 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
   ev["status"]["type"]["state"] = true;
   ev["status"]["type"]["completed"] = true;
   ev["status"]["type"]["shortDetail"] = true;
+#if LEAGUE_PWHL()
+  ev["uid"] = true;  // pwhl_level_final
+#endif
   JsonObject co = ev["competitions"].add<JsonObject>();
   co["timeValid"] = true;
   co["neutralSite"] = true;
@@ -618,30 +722,38 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
   c["team"]["color"] = true;
   c["score"] = true;
   c["curatedRank"]["current"] = true;
-  JsonDocument doc(detail::json_allocator());
-  DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
-                                              DeserializationOption::NestingLimit(20));
-  if (err)
-    return false;
-  JsonArrayConst events = doc["events"];
-  if (events.isNull())
-    return false;
-  for (JsonObjectConst e : events) {
-    const std::string state = detail::str_or_empty(e["status"]["type"]["state"]);
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  if (league == (uint8_t) League::CBASE || league == (uint8_t) League::CSOFT)
+    c["team"]["location"] = true;
+#endif
+  const size_t before = out.size();
+  bool listed = false;
+  const bool ok = detail::each_event(input, filter["events"][0], 20, &listed, [&](JsonObjectConst e) {
+    std::string state = detail::str_or_empty(e["status"]["type"]["state"]);
+#if LEAGUE_PWHL()
+    if (state == "post" && detail::pwhl_level_final(e, now))
+      state = "in";
+#endif
     StripGame g;
     g.league = league;
     if (state == "in") {
       g.state = StripState::LIVE;
       strip_status(detail::str_or_empty(e["status"]["type"]["shortDetail"]), g.status, sizeof g.status);
+#if LEAGUE_GLEAGUE() || LEAGUE_UFL()
+      // Their overtimes have no clock (target_overtime, football_shootout).
+      if ((league == (uint8_t) League::GLEAGUE || league == (uint8_t) League::UFL) &&
+          strncmp(g.status, "OT ", 3) == 0)
+        g.status[2] = '\0';
+#endif
     } else if (state == "post") {
       if (!(e["status"]["type"]["completed"] | false))
-        continue;
+        return;
       g.state = StripState::FINAL;
       snprintf(g.status, sizeof g.status, "%s", detail::str_or_empty(e["status"]["type"]["shortDetail"]).c_str());
     } else if (state == "pre") {
       g.state = StripState::LATER;
     } else {
-      continue;
+      return;
     }
     g.event = (uint32_t) strtoul(detail::str_or_empty(e["id"]).c_str(), nullptr, 10);
     g.kickoff = parse_iso8601_z(e["date"].as<const char *>());
@@ -657,9 +769,18 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
       if (r >= 1 && r < g.rank)
         g.rank = (uint8_t) r;
       const bool home = detail::str_or_empty(t["homeAway"]) == "home";
-      const std::string abbr = detail::str_or_empty(t["team"]["abbreviation"]);
-      const uint32_t rgb = strip_rgb(detail::str_or_empty(t["team"]["color"]).c_str());
+      std::string abbr = detail::str_or_empty(t["team"]["abbreviation"]);
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+      detail::fill_letters(abbr, t["team"]);
+#endif
+      detail::short_code(abbr);
+      uint32_t rgb = strip_rgb(detail::str_or_empty(t["team"]["color"]).c_str());
       const uint32_t id = (uint32_t) atol(detail::str_or_empty(t["id"]).c_str());
+#if LEAGUE_PWHL() || LEAGUE_WCHK()
+      std::string color = detail::str_or_empty(t["team"]["color"]);
+      fill_hockey_color((League) league, id, color);
+      rgb = strip_rgb(color.c_str());
+#endif
       const int16_t pts = (int16_t) detail::score_value(t["score"]);
       snprintf(home ? g.home : g.away, sizeof g.home, "%s", abbr.c_str());
       (home ? g.home_id : g.away_id) = id;
@@ -673,8 +794,10 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
       g.interest = (int16_t) live_interest(live);
     if (g.away_id != 0 && g.home_id != 0 && g.away[0] != '\0' && g.home[0] != '\0')
       out.push_back(g);
-  }
-  return true;
+  });
+  if (!ok)
+    out.resize(before);
+  return ok && listed;
 }
 
 // Parses an AP poll from ESPN's core API (rankings.h): the ranks to
@@ -914,6 +1037,35 @@ template<typename TInput> class JsonWalk {
   JsonDocument sink_;  // what a skipped value is read into: always empty
   JsonDocument all_;   // true: the filter that keeps everything, for a key
 };
+
+// Reads a scoreboard's or a schedule's "events" one at a time, each through
+// filter (what one event keeps), and hands it to fn: a college Saturday held
+// one game at a time. False when the document doesn't parse, and then fn may
+// have had some of its events: the caller drops what it took. listed: whether
+// the document had a list of events. limit as ArduinoJson's NestingLimit for
+// the whole document.
+template<typename TInput, typename F>
+bool each_event(TInput &input, JsonVariantConst filter, uint8_t limit, bool *listed, F fn) {
+  JsonWalk<TInput> w(input);
+  JsonDocument doc(json_allocator());
+  char key[8];
+  if (!w.enter('{', limit))
+    return false;
+  for (bool first = true; w.next_key(first, key, sizeof(key));) {
+    if (strcmp(key, "events") != 0 || w.peek() != '[') {
+      w.skip(limit);
+      continue;
+    }
+    if (listed != nullptr)
+      *listed = true;
+    uint8_t items = limit;
+    w.enter('[', items);
+    for (bool f = true; w.next_item(f);)
+      if (w.value(doc, filter, items))
+        fn(doc.as<JsonObjectConst>());
+  }
+  return !w.failed();
+}
 
 // The fields of one golfer that parse_golf reads.
 inline void fill_golf_competitor_filter(JsonObject c) {
@@ -1497,6 +1649,7 @@ bool parse_upcoming(TInput &input, uint32_t our_team_id, size_t max, std::vector
       } else {
         u.opp_id = id;
         u.opp_abbr = detail::str_or_empty(c["team"]["abbreviation"]);
+        detail::short_code(u.opp_abbr);
         u.opp_name = detail::str_or_empty(c["team"]["shortDisplayName"]);
       }
     }
@@ -1616,6 +1769,7 @@ template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id,
       g.home = detail::str_or_empty(us["homeAway"]) == "home";
       g.neutral = comp["neutralSite"] | false;
       g.opp = detail::str_or_empty(them["team"]["abbreviation"]);
+      detail::short_code(g.opp);
       g.tv = detail::str_or_empty(comp["broadcasts"][0]["media"]["shortName"]);
       // Short strings stay inline in the PSRAM entry; a network this long
       // never fits on the card's line anyway.
@@ -1632,6 +1786,12 @@ template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id,
     const int type = ev["seasonType"]["type"] | 0;
     const std::string type_name = detail::str_or_empty(ev["seasonType"]["name"]);
     const bool won = us["winner"] | false, lost = them["winner"] | false;
+#if LEAGUE_WCHK()
+    // A game ESPN closed without a score: "Final", 0-0 at period 0, no
+    // winner (a dozen in women's college hockey's 2025-26). Not a tie.
+    if (!won && !lost && comp["status"]["period"].is<int>() && comp["status"]["period"].as<int>() == 0)
+      continue;
+#endif
 #if SOCCER_TWO_LEGS()
     // Liga MX plays two championships a season, the Apertura and then the
     // Clausura: the recap is the newer one's alone.
@@ -1653,7 +1813,7 @@ template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id,
     const bool playoff = type == 3 || type_name.find("Playoff") != std::string::npos;
 #endif
     const std::string headline = playoff ? detail::str_or_empty(comp["notes"][0]["headline"]) : std::string();
-    if (playoff && !starts_with(headline, kVolleyballTitle)) {
+    if (playoff && !volleyball_tourney(headline)) {
       // Soccer lists its results newest first: the latest by date.
       if (at >= last_post) {
         last_post = at;
@@ -1674,6 +1834,10 @@ template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id,
         n++;
         if (lost && (comp["status"]["period"] | 0) > 3)
           out.late_losses++;
+#if LEAGUE_PWHL()
+        if (won && (comp["status"]["period"] | 0) > 3)
+          out.late_wins++;
+#endif
       }
     }
   }
@@ -1715,29 +1879,36 @@ inline uint8_t best_rank(JsonObjectConst comp) {
 // come or next kickoff, unless a watched team plays in it, which is still a
 // live game and a kickoff to watch. Finals and games to come carry their
 // round, and title_final gets the latest kickoff of a title game that is
-// final (tourney_title), left as it was when there is none. False when the
-// document does not parse or has no list of games.
+// final (tourney_title), left as it was when there is none. now is the clock,
+// as in parse_strip_day. False when the document does not parse or has no
+// list of games.
 template<typename TInput, typename TOut>
 bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
                       FinalList *finals = nullptr, PendingList *pending = nullptr,
                       const std::vector<uint32_t> *watch = nullptr, int64_t *watch_kickoff = nullptr,
-                      uint8_t tourney = 0, int64_t *title_final = nullptr) {
+                      uint8_t tourney = 0, int64_t *title_final = nullptr
+#if LEAGUE_PWHL()
+                      , int64_t now = 0
+#endif
+) {
   JsonDocument filter(detail::json_allocator());
   detail::fill_scan_filter(filter, finals != nullptr, pending != nullptr, tourney != 0);
-  JsonDocument doc(detail::json_allocator());
-  DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
-                                              DeserializationOption::NestingLimit(40));
-  // A day with no games has an empty list. No list is an error in its place.
-  if (err || !doc["events"].is<JsonArrayConst>())
-    return false;
-  if (next_kickoff != nullptr)
-    *next_kickoff = 0;
-  if (watch_kickoff != nullptr)
-    *watch_kickoff = 0;
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  if (tourney == kDiamondNames)
+    filter["events"][0]["competitions"][0]["competitors"][0]["team"]["location"] = true;
+#endif
+  // Taken only when the whole document parses.
+  const size_t live_before = out.size(), finals_before = finals != nullptr ? finals->size() : 0;
+  int64_t next = 0, watched_at = 0, title = title_final != nullptr ? *title_final : 0;
   // Kept apart from *pending until the end, so the cap counts this document only.
   PendingList later;
-  for (JsonObjectConst ev : doc["events"].as<JsonArrayConst>()) {
+  bool listed = false;
+  const bool ok = detail::each_event(input, filter["events"][0], 40, &listed, [&](JsonObjectConst ev) {
     std::string state = detail::str_or_empty(ev["status"]["type"]["state"]);
+#if LEAGUE_PWHL()
+    if (state == "post" && detail::pwhl_level_final(ev, now))
+      state = "in";
+#endif
     bool tbd = detail::time_tbd(ev["competitions"][0]);
     bool counts = true;
     char round[kTourneyRoundMax + 1] = "";
@@ -1745,12 +1916,17 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
       std::string head = detail::str_or_empty(ev["competitions"][0]["notes"][0]["headline"]);
       counts = tourney_keeps(tourney, ev["season"]["type"] | 0, head);
       if (counts) {
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+        if (tourney == kDiamondNames)
+          snprintf(round, sizeof(round), "%s", diamond_round(head).c_str());
+        else
+#endif
         snprintf(round, sizeof(round), "%s", tourney_round(head).c_str());
         if (title_final != nullptr && state == "post" && (ev["status"]["type"]["completed"] | false) &&
             tourney_title(tourney, head)) {
           int64_t k = parse_iso8601_z(ev["date"].as<const char *>());
-          if (k > *title_final)
-            *title_final = k;
+          if (k > title)
+            title = k;
         }
       }
     }
@@ -1763,7 +1939,7 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
         watched = watched || (id != 0 && std::find(watch->begin(), watch->end(), id) != watch->end());
       }
     if (!counts && !watched)
-      continue;
+      return;
     uint32_t away = 0;
     if (finals != nullptr || pending != nullptr)
       for (JsonObjectConst c : ev["competitions"][0]["competitors"].as<JsonArrayConst>())
@@ -1771,13 +1947,13 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
           away = (uint32_t) atol(detail::str_or_empty(c["id"]).c_str());
     if (state == "pre" && !tbd) {
       int64_t k = parse_iso8601_z(ev["date"].as<const char *>());
-      if (k > 0 && counts && next_kickoff != nullptr && (*next_kickoff == 0 || k < *next_kickoff))
-        *next_kickoff = k;
-      if (k > 0 && watch != nullptr && watch_kickoff != nullptr && (*watch_kickoff == 0 || k < *watch_kickoff))
+      if (k > 0 && counts && (next == 0 || k < next))
+        next = k;
+      if (k > 0 && watch != nullptr && watch_kickoff != nullptr && (watched_at == 0 || k < watched_at))
         for (JsonObjectConst c : ev["competitions"][0]["competitors"].as<JsonArrayConst>()) {
           uint32_t id = (uint32_t) atol(detail::str_or_empty(c["id"]).c_str());
           if (id != 0 && std::find(watch->begin(), watch->end(), id) != watch->end()) {
-            *watch_kickoff = k;
+            watched_at = k;
             break;
           }
         }
@@ -1832,10 +2008,10 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
         fin.home_record = g.opp_record;
         finals->push_back(std::move(fin));
       }
-      continue;
+      return;
     }
     if (state != "in")
-      continue;
+      return;
     LiveGame g;
     g.event_id = detail::str_or_empty(ev["id"]);
     int period = ev["status"]["period"] | 0;
@@ -1845,6 +2021,7 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
     for (JsonObjectConst c : ev["competitions"][0]["competitors"].as<JsonArrayConst>()) {
       bool home = detail::str_or_empty(c["homeAway"]) == "home";
       std::string abbr = detail::str_or_empty(c["team"]["abbreviation"]);
+      detail::short_code(abbr);
       int16_t pts = (int16_t) detail::score_value(c["score"]);
       int r = c["curatedRank"]["current"] | 99;
       uint8_t rank = (uint8_t) (r >= 1 && r <= 25 ? r : 99);
@@ -1863,7 +2040,19 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
     }
     if (!g.event_id.empty() && g.away_id != 0)
       out.push_back(g);
+  });
+  if (!ok || !listed) {
+    out.resize(live_before);
+    if (finals != nullptr)
+      finals->resize(finals_before);
+    return false;
   }
+  if (next_kickoff != nullptr)
+    *next_kickoff = next;
+  if (watch_kickoff != nullptr)
+    *watch_kickoff = watched_at;
+  if (title_final != nullptr)
+    *title_final = title;
   if (pending != nullptr)
     for (auto &p : later)
       pending->push_back(std::move(p));
@@ -1916,7 +2105,7 @@ bool parse_event(TInput &input, Sport sport, uint32_t our_team_id, GameSnapshot 
     *parsed = false;
   JsonDocument filter(detail::json_allocator());
   detail::fill_event_filter(filter.to<JsonObject>());
-  if (sport != Sport::SOCCER && sport != Sport::VOLLEYBALL)
+  if (sport != Sport::SOCCER && sport != Sport::VOLLEYBALL && !is_lacrosse(sport))
     detail::fill_leaders_filter(filter.as<JsonObject>());
   if (sport == Sport::BASEBALL)
     detail::fill_baseball_filter(filter.as<JsonObject>());
@@ -1926,8 +2115,16 @@ bool parse_event(TInput &input, Sport sport, uint32_t our_team_id, GameSnapshot 
     detail::fill_basketball_filter(filter.as<JsonObject>());
   if (sport == Sport::HOCKEY)
     detail::fill_hockey_filter(filter.as<JsonObject>());
+#if LEAGUE_PLL()
+  if (sport == Sport::LACROSSE)
+    filter["uid"] = true;
+#endif
   if (sport == Sport::FOOTBALL || sport == Sport::BASEBALL || sport == Sport::SOCCER)
     detail::fill_venue_place_filter(filter.as<JsonObject>());
+#if LEAGUE_UFL()
+  if (sport == Sport::FOOTBALL)
+    filter["uid"] = true;
+#endif
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                               DeserializationOption::NestingLimit(40));
@@ -1950,6 +2147,15 @@ bool parse_event(TInput &input, Sport sport, uint32_t our_team_id, GameSnapshot 
     detail::basketball_from_event(doc.as<JsonObjectConst>(), s);
   if (sport == Sport::HOCKEY)
     detail::hockey_from_event(doc.as<JsonObjectConst>(), s);
+#if LEAGUE_PLL()
+  // ESPN's uid names the league: "s:500~l:20813~e:..."
+  if (sport == Sport::LACROSSE)
+    s.two_point_goals = strstr(doc["uid"] | "", "~l:20813~") != nullptr;
+#endif
+#if LEAGUE_UFL()
+  if (sport == Sport::FOOTBALL)
+    detail::football_from_event(doc.as<JsonObjectConst>(), s);
+#endif
   // A copy, not a move: the panel reads every poll into the same game, whose
   // strings already have the room. A move would trade them for this read's,
   // and long-lived strings that change address split the internal heap.
