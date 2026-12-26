@@ -23,6 +23,10 @@ The night schedule dims the panel, or turns its screen off, between two times yo
 
 The Game Day app has the same choice as two settings: a **Night schedule** switch, and **Screen at night** on for dim or off for dark.
 
+:::note[Coming in the next app update]
+On Android, the app has the one choice, **Overnight, the panel should**, with **Stay on**, **Dim** and **Go dark**.
+:::
+
 With **Go dark**, the panel says so before it goes dark. For 8 seconds it shows **Good night**, **Screen off until 7:00 AM** and **Press the top button to turn it on** (**Good night**, **Off until** and the time on a 64x64 panel). Then it really turns off: **Panel on** goes off on the device page, in the app and in Home Assistant. In the morning it comes back on by itself. A panel you turned off yourself, or that [After the final](#after-the-final) turned off, stays off in the morning too. A panel that starts up during those hours goes dark without the message.
 
 A live game for your team or one of your favorites keeps the panel at its normal brightness until the game ends, so a late game still shows. That holds when you pick another page, like the clock, during the game, in Favorite teams and Live games alike. [Keep score](/using/keep-score/) does the same while a game of your own is on the panel. Then the night setting comes back until the end time, on whatever page is up.
@@ -73,6 +77,10 @@ The panel can turn itself on before your games and decide what it does once they
 
 **Turn on for the game**, under **Before a game**, turns a panel you switched off back on before a game of your team or one of your favorites starts. Pick how long before under **Turns on**: 5 minutes to 2 hours, 15 minutes to start. It wakes the panel once per game, so if you turn it off again before the start, it stays off for that game. The Game Day app calls it **Game-day wake**. In Live games it wakes for your first favorite's games, and with **Favorites take over** on, for any favorite's. If you turn the panel off in Live games while another team's game is on, it looks up your first favorite's next game once that one is over. During the night schedule's hours it still turns the panel on, but the night setting holds until the game is live: dimmed, or off with **Go dark**.
 
+:::note[Coming in the next app update]
+On Android, the app calls it **Turn on for the game** too.
+:::
+
 It also turns the panel on for a race, a golf round or a bout you follow, with or without a favorite team picked, while **Showing** is on the Scoreboard:
 
 - **[F1](/using/f1/)**, for the driver you follow: the **Turns on** time before a race, a sprint or qualifying. Practice doesn't count.
@@ -92,6 +100,10 @@ In Live games the sport's chip has to be on too, and a chip with nobody followed
 - **Show effects**: the [effect](/using/effects/) the Effects page is set to, whenever no game of yours is on, until the **Turns on** time before your next game, then the scoreboard. A panel with no game coming up, between seasons, plays it in place of the off-season clock and "No upcoming game". The countdown to the next game waits while the effect is up; your own countdown, the weather and your message still get their turns, and the effect comes back after each one. It only takes over while **Showing** is on the Scoreboard. See [Between games](/using/effects/#between-games).
 - **Show flights**: the planes near your town until the **Turns on** time before your next game, then the scoreboard. It only takes over while **Showing** is on the Scoreboard. See [Flights](/using/flights/).
 - **Show the weather**: the Weather page, with the weather now, the next few hours and the chance of rain for your town, until the **Turns on** time before your next game, then the scoreboard. It only takes over while **Showing** is on the Scoreboard. See [The Weather page](/using/weather/#the-weather-page).
+
+:::note[Coming in the next app update]
+On Android, the app calls it **After the final** too, with the same **The panel should**.
+:::
 
 A race, a golf round or a bout the Scoreboard puts up by itself ([F1](/using/f1/), [Golf](/using/golf/#the-golf-page) or [UFC](/using/ufc/)) isn't cut off by any of these, in Favorite teams and Live games alike. It stays up until it's over, and then:
 

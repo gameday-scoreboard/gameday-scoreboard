@@ -108,6 +108,10 @@ Until the first picture arrives, the page draws the score itself: both logos, th
 - **Brightness** is shown as a percent.
 - **Refresh** reads your teams from ESPN again right away. Use it when the score looks wrong, for example after a game moved. The app and Home Assistant call it **Refresh scores**.
 
+:::note[Coming in the next app update]
+On Android, the app calls it **Refresh** too. Home Assistant keeps **Refresh scores**.
+:::
+
 A line by the picture says **Running warm** or **Power dipped** while the panel shows that mark in its corner, with one sentence on what to do and no button. The panel stays at your brightness for both, so there is nothing to clear. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
 
 During the [night schedule](/using/brightness-and-clock/#night-schedule)'s hours, a line says **Night mode until** and the time it ends, with what the panel is doing now: dimmed, off, or at normal brightness for a live game. With the screen off, the line under **Panel on** says **Screen off for the night, until** that time. **Turn on for tonight** turns night mode off until the next start time, and the line then says **Night mode off until** that time, with **Back to night mode** to go back to the schedule.
