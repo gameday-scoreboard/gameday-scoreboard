@@ -905,9 +905,10 @@ gameday:
           id(gameday_ctl).walk_draw(logo, id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(),
                                     id(spleen_16)->get_lv_font(), id(spleen_32)->get_lv_font(),
                                     id(gd_logo_blank), id(qc_active));
-        // Keep score is up (keep_score_screen.cpp): not over a held button, the FCC information or setup
+        // Keep score is up (keep_score_screen.cpp): not over the button's screens, the FCC information or setup
         if (x == "keep")
-          id(gameday_ctl).keep_busy(!espn::night_rule_on(id(qc_active), id(reg_active), id(boot_hold), id(gd_networks).in_setup()));
+          id(gameday_ctl).keep_busy(espn::keep_steps_aside(id(qc_active), id(reg_active), id(boot_hold),
+                                                           id(boot_show_address).is_running(), id(gd_networks).in_setup()));
         // Sync with my TV's delay, for Home Assistant's number (tv_delay.cpp)
         if (x == "tv_delay")
           id(gd_tv_delay).publish_state(id(gameday_ctl).tv_delay());
