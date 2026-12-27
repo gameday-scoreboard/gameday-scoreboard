@@ -203,6 +203,7 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - ⏱️ With **Stay with the higher team** picked and **Score banner** off, a favorite still playing gets the board once the higher team's final has had its **Stays after the final** time. Finals from hours before used to go first, for that long each
 - 🔐 **Report a problem** always leaves your message list's and webhook's whole address out. Part of it, a sharing key too, could stay in when the address had a quote mark or your Wi-Fi network's name in it
 - 🔤 A team whose logo can't be loaded shows its letters in the logo's place, not a black square
+- 🏀 On a single 64x64 panel, a three by a team with a four letter name, like **SEMO THREE!**, fits on the screen. Its bottom used to be cut off
 
 ## v2026.12.1
 
