@@ -195,6 +195,7 @@ The device page is new, with a live picture of your panel you can tap to change 
 - 📝 On the device page, a Smart board row that's too long says so and keeps what you typed, where it used to close as if it had saved. The team chooser says when your phone or computer couldn't reach ESPN, where it used to say **No games today**
 - 🔁 A live game that ESPN calls final, suspended or postponed by mistake or for a while comes back to the panel within minutes of going on again, where the panel could stay off it for 3 to 6 hours
 - ⚽ Live games shows an early match in Europe when it kicks off, not up to half an hour later
+- 🌺 Hawai'i home games that start after midnight Eastern come up in Live games, and on a panel you turn on during one
 
 ## v2026.12.1
 
