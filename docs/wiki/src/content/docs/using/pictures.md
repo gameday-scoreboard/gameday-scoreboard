@@ -55,7 +55,7 @@ The Game Day app says so too: "Added, but the message card holds the board betwe
 
 Tap **Delete** next to it under **Pictures**. With no pictures left, the card is off.
 
-To stop the pictures for a while without deleting them, turn off **Show between games** at the top of **Pictures** on the [device page](/using/device-page/#your-message-pictures-and-countdown)'s Display tab.
+To stop the pictures for a while without deleting them, turn off **Show between games** at the top of **Pictures** on the [device page](/using/device-page/#your-message-pictures-and-countdown)'s Display tab. If you add one while it's off, the device page says to turn it on.
 
 ## Room on the panel
 

@@ -180,6 +180,8 @@ inline size_t ssid_at(const char *s, size_t len, size_t *name_at) {
 
 // Replaces each copy of name in s[0, len), except one that runs into a link's
 // "http://": scrub_patterns() finds the link by it, and takes it out whole.
+// Right after ssid=' the name is a name whatever it looks like: one such as
+// http://x' bssid=Home would otherwise be cut at its own "' bssid=".
 // Returns the new length.
 inline size_t scrub_name(char *s, size_t len, const char *name) {
   if (s == nullptr || name == nullptr)
@@ -189,14 +191,18 @@ inline size_t scrub_name(char *s, size_t len, const char *name) {
     return len;
   size_t w = 0, r = 0;
   while (r < len) {
-    if (const size_t scheme = report_detail::scheme_at(s + r, len - r)) {
+    // What was copied last: s[r - 6] itself may be written over by now
+    const bool named = w >= 6 && memcmp(s + w - 6, "ssid='", 6) == 0 && r + n <= len && memcmp(s + r, name, n) == 0 &&
+                       (r + n == len || s[r + n] == '\'');
+    const size_t scheme = named ? 0 : report_detail::scheme_at(s + r, len - r);
+    if (scheme > 0) {
       memmove(s + w, s + r, scheme);
       w += scheme;
       r += scheme;
       continue;
     }
-    bool found = r + n <= len && memcmp(s + r, name, n) == 0;
-    for (size_t i = 1; i < n && found; i++)
+    bool found = named || (r + n <= len && memcmp(s + r, name, n) == 0);
+    for (size_t i = 1; i < n && found && !named; i++)
       found = report_detail::scheme_at(s + r + i, len - r - i) == 0;
     if (found) {
       if (n >= 6) {

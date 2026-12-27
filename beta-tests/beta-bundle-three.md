@@ -5,7 +5,7 @@
 - try [power-cut]: Turn the panel off, unplug it and plug it back in. It comes on.
 - try: Reset Wi-Fi and set the panel up again, then turn your router off and on. The panel is back on its own once the router is, with no Game Day hotspot to join in between.
 - try: On a picture in Pictures, tap two of its When it plays switches one right after the other. Both stay as you tapped them.
-- try: With linked scoreboards on the same game, a touchdown is celebrated once on each, even on one with slow Wi-Fi.
+- bench: With linked scoreboards on the same game, a touchdown is celebrated once on each, even on one with slow Wi-Fi.
 - try: Follow Hawai'i. A home game that starts at 7 PM there comes up on the panel at the start.
 - bench: Two and four games at 64x64, 128x64, 128x128 and 256x64, with a score over 100, a canceled game, a shootout and a volleyball match.
 - bench: With a round of golf on and two favorites playing, both games get turns beside it.

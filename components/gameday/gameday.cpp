@@ -80,6 +80,13 @@ static_assert(::espn::kResetPowerOn == ESP_RST_POWERON && ::espn::kResetSoftware
                   ::espn::kResetPowerGlitch == ESP_RST_PWR_GLITCH && ::espn::kResetCpuLockup == ESP_RST_CPU_LOCKUP,
               "health.h reset reasons no longer match esp_reset_reason_t");
 
+// How a game of Keep score found the panel (keep_score.h, keep_found_word), kept
+// over a restart but not a power cut, as night_rtc below is. Main loop only.
+// It stays above the other records: GCC 14.2 and 15.2 put the first one declared
+// last in RTC memory (seen in the ELF), so the update that brings it leaves the
+// rest where the last build wrote them, and a panel that was off stays off.
+RTC_NOINIT_ATTR static uint32_t keep_found_rtc;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+
 // Survives a restart, a crash and a watchdog (health.h)
 RTC_NOINIT_ATTR static ::espn::BootLog boot_log;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 // Set by forget_dark(), for the restart it comes before: setup needs the screen.
@@ -696,6 +703,9 @@ void GamedayComponent::setup() {
     this->prefs11_.held = 0;
   this->load_msg_();
   this->load_keep_();
+  if (!::espn::rtc_state_kept((int) esp_reset_reason()))
+    keep_found_rtc = 0;  // a start from power, as rtc_after_start
+  this->keep_found_set_(::espn::keep_found(keep_found_rtc, this->keep_.g.on));
   this->load_nick_();
   this->load_hook_();
   this->load_wx_();
@@ -4599,6 +4609,13 @@ bool GamedayComponent::asleep_at_boot() {
 void GamedayComponent::forget_dark() {
   ::espn::rtc_forget_dark(night_rtc, wake_rtc);
   light_next_start = true;
+  // Nor does the end of a kept game darken a panel somebody is setting up.
+  keep_found_rtc = 0;
+}
+
+void GamedayComponent::keep_found_set_(const ::espn::KeepFound &f) {
+  this->keep_.found = f;
+  keep_found_rtc = ::espn::keep_found_word(f);
 }
 
 void GamedayComponent::save_wake_state_() { ::espn::rtc_save_wake(wake_rtc, this->wake_state_); }
@@ -4631,7 +4648,7 @@ void GamedayComponent::set_wake_(const ::espn::WakePrefs &p) {
 void GamedayComponent::set_power(bool on) {
   this->power_on_ = on;
   if (!on)
-    this->keep_.night = this->keep_.lit = false;  // somebody turned it off during a kept game
+    this->keep_found_set_({});  // somebody turned it off during a kept game
   if (this->wake_loaded_ && !this->night_turning_ && !this->night_clock_seen_)
     this->night_hand_(on);
   if (on && this->wake_loaded_ && !this->night_turning_)

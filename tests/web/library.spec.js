@@ -680,6 +680,102 @@ test("a rule the panel saved without its answer arriving shows once the list is 
   await expect(morning).toHaveAttribute("aria-checked", "true");
 });
 
+test("a second tap builds on a change the panel saved without answering", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Coffee" }] });
+  await page.goto("/#pictures");
+  await page.locator(".libtile").click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  const morning = sheet.getByRole("switch", { name: "Game day morning" });
+  const between = sheet.getByRole("switch", { name: "Between games" });
+  const held = await holdSets(page, async (route, nth) => {
+    if (nth) return route.continue();
+    await route.fetch();
+    await route.abort();
+  });
+  await morning.click();
+  await expect.poll(() => held.seen).toBe(1);
+  await between.click();
+  held.go();
+  await expect.poll(async () => (await libPosts(request)).map((p) => p.q.r)).toEqual(["5", "4"]);
+  await expect(morning).toHaveAttribute("aria-checked", "true");
+  await expect(between).toHaveAttribute("aria-checked", "false");
+  expect((await libDoc(request)).items[0].r).toBe(4);
+});
+
+test("a list that comes long after a lost answer still shows on the open sheet", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Coffee" }] });
+  await page.clock.install();
+  await page.goto("/#pictures");
+  await page.locator(".libtile").click();
+  const morning = page.getByRole("dialog", { name: "Picture" }).getByRole("switch", { name: "Game day morning" });
+  let reads = 0;
+  let go;
+  const gate = new Promise((ok) => { go = ok; });
+  await page.route("**/gameday/library?_=*", async (route) => { reads++; await gate; await route.continue(); });
+  await page.route("**/gameday/library?set=*", async (route) => { await route.fetch(); await route.abort(); });
+  await morning.click();
+  await expect.poll(() => reads).toBe(1);
+  // The page stops waiting for the list and shows what it last knew.
+  await page.clock.runFor(9000);
+  await expect(morning).toHaveAttribute("aria-checked", "false");
+  go();
+  await expect(morning).toHaveAttribute("aria-checked", "true");
+});
+
+test("On a date starts on the day of the tap, also when it is sent after midnight", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Coffee" }] });
+  await page.clock.setFixedTime(new Date("2026-12-24T23:59:58-06:00"));
+  await page.goto("/#pictures");
+  await page.locator(".libtile").click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  const held = await holdSets(page);
+  await sheet.getByRole("switch", { name: "Game day morning" }).click();
+  await expect.poll(() => held.seen).toBe(1);
+  await sheet.getByRole("switch", { name: "On a date" }).click();
+  await page.clock.setFixedTime(new Date("2026-12-25T00:00:03-06:00"));
+  held.go();
+  await expect.poll(async () => (await libPosts(request)).length).toBe(2);
+  expect((await libPosts(request))[1].q).toMatchObject({ m: "12", d: "24" });
+});
+
+test("a list asked for before a delete doesn't bring the picture back", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Coffee" }, { n: "Tree" }] });
+  // Counts the held list once the page is through with it: json() has given it
+  // to the page, and a task later the page has drawn it or thrown it away.
+  await page.addInitScript(() => {
+    window.heldLists = 0;
+    const json = Response.prototype.json;
+    Response.prototype.json = async function () {
+      const j = await json.call(this);
+      if (this.headers.get("x-held")) setTimeout(() => { window.heldLists++; }, 0);
+      return j;
+    };
+  });
+  await page.goto("/#pictures");
+  await expect(page.locator("#libCount")).toHaveText("Yours (2)");
+  // The list read after a rule change is held until the delete is through.
+  let reads = 0, had = 0;
+  let go;
+  const gate = new Promise((ok) => { go = ok; });
+  await page.route("**/gameday/library?_=*", async (route) => {
+    if (reads++) return route.continue();
+    const r = await route.fetch();
+    had = (await r.json()).items.length;
+    await gate;
+    await route.fulfill({ response: r, headers: { ...r.headers(), "x-held": "1" } });
+  });
+  await page.locator(".libtile").first().click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  await sheet.getByRole("switch", { name: "Game day morning" }).click();
+  await expect.poll(() => had).toBe(2);
+  page.once("dialog", (d) => d.accept());
+  await sheet.locator("[data-del]").click();
+  await expect(page.locator("#libCount")).toHaveText("Yours (1)");
+  go();
+  await page.waitForFunction(() => window.heldLists === 1);
+  await expect(page.locator("#libCount")).toHaveText("Yours (1)");
+});
+
 test("a sheet closed and opened again shows the changes still on their way", async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "Coffee" }] });
   await page.goto("/#pictures");

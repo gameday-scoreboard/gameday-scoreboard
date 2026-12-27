@@ -6124,9 +6124,12 @@ const homeColleges = (state) => {
     return read.status === undefined || read.status === 200;
   };
   const picAddedNote = () => {
+    const card = (S.cards || []).find((c) => c.id === "picture");
     picNote(rotNoCard() ? "Added. Put it in your list on Home to show it." : msgHolds()
       ? "Added, but your message holds the board between games, so the picture won't come up. Under Message between games, change Show it from Whenever no game is on to a time, like Every 2 minutes, to give pictures a turn."
-      : "Added. It's up next between games.");
+      : card && !card.on
+        ? "Added. Turn on Show between games to give it a turn."
+        : "Added. It's up next between games.");
     picAdded = true;
   };
   // Display's What plays when, on a panel with a picture library: when the
@@ -6307,21 +6310,26 @@ const homeColleges = (state) => {
   const plural = (n, one) => n + " " + one + (n === 1 ? "" : "s");
   const libNote = (t) => { $("#libNote").textContent = t; $("#libNote").hidden = !t; };
   const LIB_STALE = "The panel didn't answer, so this list may be out of date. Try again in a minute.";
+  const NO_ANSWER = "Device did not respond. Try again.";
   // A POST to the library: the panel's answer, or {error} for the owner.
   const libPost = async (query, body) => {
     // 25 pictures can go in one delete, so it gets longer than a tap does.
     const ms = body ? sendMs(body.size) : query.startsWith("delete=") ? SLOW_MS : ANSWER_MS;
     try {
       const r = await fetchIn("/gameday/library?" + query, body ? { method: "POST", headers: { "Content-Type": body.type }, body } : { method: "POST" }, withJson, ms);
+      if (r.ok && !query.startsWith("play=")) libSaves++;
       return r.ok ? r.j : { error: r.j.error || "The panel answered " + r.status + "." };
     } catch (_) {
-      return { error: "Device did not respond. Try again.", late: true };
+      if (!query.startsWith("play=")) libSaves++;
+      return { error: NO_ANSWER, late: true };
     }
   };
   // One picture's changed name, rules or date to the panel: "" once it has
   // them, else why not. In turn, whichever sheet it comes from: see save().
   let libLine = Promise.resolve();
-  let libSaves = 0;  // changes the panel has answered, or not in time
+  // Changes, pictures added and deletes the panel has answered, or not in time:
+  // a list asked for before one may not have it.
+  let libSaves = 0;
   // The changes on their way, oldest first, by picture: a sheet closed and
   // opened again still shows its own. Each gives what it changes in the
   // picture it is handed. A deleted picture's are dropped.
@@ -6331,7 +6339,7 @@ const homeColleges = (state) => {
   const libSet = (id, change) =>
     fetchIn("/gameday/library?" + qs(Object.assign({ set: id }, change)), { method: "POST" }, async (r) =>
       r.ok ? "" : (await r.json().catch(() => ({}))).error || "The panel answered " + r.status + "."
-    ).catch(() => "Device did not respond. Try again.");
+    ).catch(() => NO_ANSWER);
   // tries: how many more times to ask when the panel doesn't answer.
   const libLoad = async (tries = 0) => {
     const saves = libSaves;
@@ -6509,9 +6517,13 @@ const homeColleges = (state) => {
         if (!why) Object.assign(latest(), withChange({}, c));
         // Nothing to say about a picture deleted meanwhile.
         if (libWaiting.includes(mine)) toast(why || "Saved");
+        // With no answer the panel may have it all the same, so the next change
+        // waits for the list, though not for a panel that has gone.
+        const read = () => libLoad().then(() => libSync());
+        if (why === NO_ANSWER) await Promise.race([read(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
         libWaiting = libWaiting.filter((w) => w !== mine);
         libSync();
-        libLoad().then(() => libSync());
+        if (why !== NO_ANSWER) read();
       });
     };
     q("n").onchange = () => {
@@ -6523,11 +6535,11 @@ const homeColleges = (state) => {
     for (const x of rules) {
       q("r" + x.bit).onclick = () => {
         const on = !(libRules(shown()) & x.bit);
+        const now = new Date();  // the day of the tap: the change may wait past midnight
         save((p) => {
           const r = on ? libRules(p) | x.bit : libRules(p) & ~x.bit;
           // On a date starts on today until another day is picked.
           if (x.bit !== 16 || !on || p.d) return { r };
-          const now = new Date();
           return { r, m: now.getMonth() + 1, d: now.getDate() };
         });
       };

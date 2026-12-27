@@ -927,4 +927,31 @@ inline size_t keep_json(char *out, size_t size, const KeepGame &g, const KeepRun
 // Asked while the last game is still being put away, it waits for the new one.
 inline bool keep_light_due(std::atomic<bool> &asked, const KeepGame &g) { return g.on && asked.exchange(false); }
 
+// How a game found the panel, so the panel is left that way when it ends.
+struct KeepFound {
+  bool night{false};   // lighting the panel skipped the rest of the night
+  bool lit{false};     // it lit a panel that was off, and nobody has turned it off since
+  bool asleep{false};  // and After the final had turned that one off
+};
+
+// The same in one word of RTC memory, so a restart during the game keeps it:
+// a mark, which memory a power cut left random won't match, and a bit each.
+constexpr uint32_t kKeepFoundMark = 0x4B464430;
+inline uint32_t keep_found_word(const KeepFound &f) {
+  if (!f.night && !f.lit)
+    return 0;  // nothing to put back
+  return kKeepFoundMark | (f.night ? 1u : 0u) | (f.lit ? 2u : 0u) | (f.asleep ? 4u : 0u);
+}
+// Only for a game that came back with the restart: with none on, nothing would
+// put the panel back, and the next game would take these for its own.
+inline KeepFound keep_found(uint32_t word, bool game_on) {
+  KeepFound f;
+  if (!game_on || (word & ~7u) != kKeepFoundMark)
+    return f;
+  f.night = word & 1u;
+  f.lit = word & 2u;
+  f.asleep = word & 4u;
+  return f;
+}
+
 }  // namespace espn

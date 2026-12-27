@@ -49,6 +49,7 @@ struct Spot {
   bool threat{false};  // the red zone, or a runner in scoring position
   uint8_t bases{0};   // baseball: Baseball::FIRST and on
   int8_t outs{-1};
+  uint8_t set{0};      // volleyball: the set the points are of, 0 for none
   int8_t pens{-1};    // a final decided on penalties: the side that won them
   int8_t hit{-1};     // the side that scored last
   uint32_t hit_ms{UINT32_MAX};  // since it did
@@ -203,6 +204,7 @@ inline Spot spot_from(const GameSnapshot &g, const struct tm &kick, const struct
     if (g.mlb.outs >= 0)
       snprintf(t.note, sizeof(t.note), "%d OUT", g.mlb.outs % 10);
   } else if (g.sport == Sport::VOLLEYBALL) {  // the sets won, in the sides' order
+    t.set = (uint8_t) (g.period > 0 ? g.period : 0);
     snprintf(t.note, sizeof(t.note), "%u-%u", (unsigned) (g.team_home ? g.opp_score : g.team_score) % 10,
              (unsigned) (g.team_home ? g.team_score : g.opp_score) % 10);
   }
