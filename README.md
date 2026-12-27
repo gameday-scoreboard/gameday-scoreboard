@@ -111,7 +111,7 @@ esphome run firmware/gameday.yaml
 
 The wrong file gives the panel the other board's pins and updates.
 
-Each file names the build, picks the controller pin map from `firmware/controllers/` and sets a few defaults for the board; everything else lives in `gameday-common.yaml`. The panel count is a saved preference applied at boot by `components/panel_layout`, so one binary serves every size. The scoreboard page is in `pages/gameday-live.yaml`, the ESPN logic in `components/gameday`, and the device web page in `firmware/web` (edit `app.js`, `panels.js` or `app.css`, then run `python3 scripts/build_web.py` from the top of the repo to refresh the embedded bundle). The theme and clock packages come from [hub75-studio](https://github.com/pavlov-net/hub75-studio), pinned to a commit.
+Each file names the build, picks the controller pin map from `firmware/controllers/` and sets a few defaults for the board; everything else lives in `gameday-common.yaml`. The panel count is a saved preference applied at boot by `components/panel_layout`, so one binary serves every size. The scoreboard page is in `pages/gameday-live.yaml`, the ESPN logic in `components/gameday`, and the device web page in `firmware/web` (edit `app.js`, `panels.js` or `app.css`, then run `python3 scripts/build_web.py` (`python` on Windows) from the top of the repo to refresh the embedded bundle). The theme and clock packages come from [hub75-studio](https://github.com/pavlov-net/hub75-studio), pinned to a commit.
 
 ## How it works
 
