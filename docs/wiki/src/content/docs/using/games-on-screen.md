@@ -10,7 +10,7 @@ On a football Sunday the panel can show two or four games together instead of on
 ## Turn it on
 
 1. Open the device page and go to the Display tab.
-2. Under **During a game**, find **Games on screen**.
+2. Under **During a game**, open **Games at once**. Home has a **Games at once** button too, under the panel's picture.
 3. Set **How many games** to **Two games** or **Four games**. **One game**, the choice to start with, is the board as it always was.
 
 4. Pick a **Look**.
@@ -21,12 +21,16 @@ A single 64x64 panel has no room for a second game, so the setting isn't on its 
 
 ## Which games it shows
 
-- **Your favorites come first**, in the order of your list.
+- **Your favorites come first**, in the order of your list, however many games are on that day.
 - **Then the closest games with the least time left.** In Favorite teams they come from the leagues of your favorites; in Live games, from the leagues you follow.
 - **With four places and fewer live games**, the rest go to your favorites' next games, then the next ones to start.
-- **A final stays up** for two minutes, or 30 seconds when another live game is waiting for its place.
+- **A final stays up** for two minutes, or 30 seconds when another live game is waiting for its place. The side that lost is dimmed, on penalties too.
+
+A game that was postponed says **PPD**, a canceled one **CANC** and a suspended one **SUSP**. The narrow rows in Hot seat on 128x64 have room for three letters.
 
 A [playlist](/using/favorites/#playlists) with **Only this list's games** on, or a remote button's team, shows its own teams' games alone.
+
+In Live games the panel looks for games that started or ended at least every three minutes, also while [**Pick the best game**](/using/modes/#live-games) waits for a break in play.
 
 ## The three looks
 
@@ -36,15 +40,19 @@ A [playlist](/using/favorites/#playlists) with **Only this list's games** on, or
 
 Every field, and Hot seat's big game, draw the sport's own ground: a football field with the ball, the line to gain and the red zone, a diamond with its runners, a basketball or volleyball court, a rink, or a soccer pitch.
 
-A touchdown or a goal plays in its game's own place in all three.
+A touchdown or a goal plays in its game's own place in all three. In football the words are **TOUCHDOWN**, **FIELD GOAL** and, for a two-point conversion or a safety, **2-POINT**. An extra point only changes the score, which blinks gold, and a try that lands in the same update as its touchdown is part of that **TOUCHDOWN**. The narrow rows in Hot seat on 128x64 shorten the first two to **TD!** and **FG!**.
 
 ## The big game in Hot seat
 
 A game that scores sweeps into the big place. Otherwise the panel gives the big place to the game with the most going on, like a team in the red zone, and leaves it there for at least 30 seconds.
 
-In football the big game has the down and distance too. The rows have the score, the clock, and an arrow for who has the ball or is at bat. The arrow is red in the red zone, or with a runner on second or third.
+In football the big game has the down and distance too. In volleyball the big numbers are the points in the set being played, as on the [normal board](/using/volleyball/#during-the-match), with the sets won under them where there's room. The rows have the score, the clock, and an arrow for who has the ball or is at bat. The arrow is red in the red zone, or with a runner on second or third.
 
 The big game, or the first one in the other looks, is read from ESPN every 10 seconds and the others every 20.
+
+## When scores stop coming in
+
+A live game the panel hasn't been able to read for about three minutes leaves the screen, so an old score never sits there looking live. With no internet they all leave, and the normal board comes back with [**no update for**](/using/ticker/) and the minutes in its ticker. The games come back by themselves once ESPN can be read again.
 
 ## What each size shows
 
@@ -58,10 +66,12 @@ With **Hot seat**:
 
 With **Color wall** and **Every field** the games are always the same size. Two are side by side on 256x64 and one over the other on the rest. Four are two by two on 128x64 and 256x64, and one over the other on 128x128. With Every field on 128x64 they are one line each.
 
+A 192x64 screen shows the 128x64 picture on its left two thirds, with the rest dark.
+
 Where Every field has no room for both, the clock and the quarter take turns every few seconds.
 
 ### Every field on 128x64
 
 A quarter of a 128x64 panel is too small for a field, so with three or four games on, **Every field** gives each one a plain line across the whole panel: the teams' letters on their colors at the ends, big scores, and the quarter and the clock in the middle. An arrow beside the quarter points to the team with the ball or at bat, and both turn red in the red zone or with a runner on second or third. A touchdown or a goal takes its game's line for a moment.
 
-The ticker, the full-screen [celebrations](/using/football/#scoring-splashes) and the cards between games wait while more than one game is up.
+The ticker and the cards between games wait while more than one game is up. When a favorite of yours wins one of the games on the screen, the win takes the whole screen for its 10 seconds, then the games come back. Two wins close together play one after the other. The other full-screen [celebrations](/using/football/#scoring-splashes) don't show then or after. With **Celebrations** on **Subtle** the win is a short flash, and on **Off** the games stay up. A loss stays in its own spot.

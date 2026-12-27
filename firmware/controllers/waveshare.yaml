@@ -26,10 +26,22 @@ esp32:
       enable_idf_experimental_features: true
     sdkconfig_options:
       CONFIG_ESP32S3_DATA_CACHE_LINE_64B: y
+      # ESP-IDF keeps every flash vendor's driver in internal RAM. These six
+      # run quad flash only. This module's flash is octal, where ESP-IDF
+      # 6.1.1 starts nothing but Macronix, so its octal driver
+      # (MXIC_OPI_CHIP, on by default) is the one in use. flash_chip:
+      # mxic_opi would do the same but needs flash_mode: opi, which changes
+      # the image header.
+      CONFIG_SPI_FLASH_SUPPORT_ISSI_CHIP: n
+      CONFIG_SPI_FLASH_SUPPORT_GD_CHIP: n
+      CONFIG_SPI_FLASH_SUPPORT_MXIC_CHIP: n
+      CONFIG_SPI_FLASH_SUPPORT_WINBOND_CHIP: n
+      CONFIG_SPI_FLASH_SUPPORT_BOYA_CHIP: n
+      CONFIG_SPI_FLASH_SUPPORT_TH_CHIP: n
 
 # Mounts the map's storage area at /storage for features that keep files
-# (components/storage). On a panel still on the older map it reports no area.
-storage:
+# (components/storage_area). On a panel still on the older map it reports no area.
+storage_area:
 
 psram:
   mode: octal

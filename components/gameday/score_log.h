@@ -58,13 +58,31 @@ inline std::string pass_target(const std::string &text) {
 
 inline bool has(const std::string &s, const char *part) { return s.find(part) != std::string::npos; }
 
-// "Grier 28 yd run", "Kittle 11 yd pass", "Spetic 48 yd FG", "Safety", or ""
-// when the last play does not say how the points came.
+// Who ran a kick back and how far, "Davis 61 yd ", from ESPN's play text
+// "Jordan Davis 61 Yd Return of Blocked Field Goal". "" for any other wording.
+inline std::string returner(const std::string &text) {
+  size_t yd = text.find(" Yd Return of ");
+  if (yd == std::string::npos || yd == 0)
+    return "";
+  size_t first = text.find(' ');
+  size_t yards = text.rfind(' ', yd - 1);
+  if (yards == std::string::npos || first == yards)
+    return "";
+  return ascii_fold(text.substr(first + 1, yd - first - 1)) + " yd ";
+}
+
+// "Grier 28 yd run", "Kittle 11 yd pass", "Spetic 48 yd FG", "Safety",
+// "Davis 61 yd blocked FG return", or "" when the last play does not say how
+// the points came.
 inline std::string football_score_play(const GameSnapshot &g) {
   const std::string &t = g.play_type;
   std::string who = last_name(g.play_athlete);
   std::string kind;
-  if (has(t, "Field Goal")) {
+  if (has(t, "Field Goal") && g.play_value >= 6) {
+    // Blocked, or short, and run back for a touchdown. The name comes from the
+    // text alone, because play_athlete may be the kicker.
+    return returner(g.last_play) + (has(t, "Blocked") ? "blocked FG return" : "missed FG return");
+  } else if (has(t, "Field Goal")) {
     kind = "FG";
   } else if (has(t, "Safety")) {
     return "Safety";
@@ -95,6 +113,18 @@ inline std::string football_score_play(const GameSnapshot &g) {
   if (g.play_yards > 0 && kind != "TD")
     return who + " " + std::to_string(g.play_yards) + " yd " + kind;
   return who + " " + kind;
+}
+
+// Whether two points on their own came from a two-point play and not a
+// safety. From the third overtime on, college teams only trade two-point
+// plays. Before that it takes a last play that is this score (play_is_it) and
+// that ESPN calls no safety, in its type or its text ("... SAFETY."): the
+// other side's try run back.
+inline bool football_two_point(const GameSnapshot &g, bool play_is_it) {
+  if (g.period >= 7)
+    return true;
+  return play_is_it && g.play_value == 2 && !g.play_type.empty() && !has(g.play_type, "Safety") &&
+         !has(g.last_play, "SAFETY") && !has(g.last_play, "Safety") && !has(g.last_play, "safety");
 }
 
 // "Mesa Jr. homered to right center, Caminero scored": ESPN's play text
@@ -158,7 +188,8 @@ inline std::string score_period(const GameSnapshot &g) {
 
 // A lower score is usually an old copy of the document from ESPN's cache;
 // counting from it would log the next read's score a second time. One that
-// holds this long is a real correction, a score taken off on review.
+// holds this long is a real correction, a score taken off on review: its line
+// goes, and what the side scored since gets its own.
 constexpr uint32_t kScoreBackHoldMs = 90 * 1000;
 
 class ScoreLog {
@@ -169,7 +200,7 @@ class ScoreLog {
   // now_ms is millis(), for how long a lower score has held.
   void update(const GameSnapshot &cur, uint32_t now_ms = 0) {
     if (!cur.valid || cur.event_id.empty() || cur.sport == Sport::BASKETBALL || cur.sport == Sport::SOCCER ||
-        cur.sport == Sport::VOLLEYBALL)
+        cur.sport == Sport::VOLLEYBALL || is_lacrosse(cur.sport))
       return;
     if (cur.state != GameState::IN && cur.state != GameState::POST)
       return;
@@ -198,11 +229,25 @@ class ScoreLog {
       if (!g->back_since_set) {
         g->back_since_set = true;
         g->back_since = now_ms;
+        g->back_team = same_side ? cur.team_score : cur.opp_score;
+        g->back_opp = same_side ? cur.opp_score : cur.team_score;
       }
       if (now_ms - g->back_since < kScoreBackHoldMs)
         return;
+      // Real: count from the first read that went back, so a field goal
+      // since then is logged, not from the score taken away.
+      const int back_team = std::min({was_team, cur.team_score, same_side ? g->back_team : g->back_opp});
+      const int back_opp = std::min({was_opp, cur.opp_score, same_side ? g->back_opp : g->back_team});
+      was_team = take_back_(*g, cur, cur.team_abbr, back_team);
+      was_opp = take_back_(*g, cur, cur.opp_abbr, back_opp);
     }
     g->back_since_set = false;
+    const int64_t goals = (int64_t) cur.team_score - was_team + cur.opp_score - was_opp;
+    if (cur.sport == Sport::HOCKEY && goals > 0 && goals <= (int) kLines) {
+      add_goals_(*g, cur, was_team, was_opp);
+      was_team = cur.team_score;
+      was_opp = cur.opp_score;
+    }
     bool both = cur.team_score > was_team && cur.opp_score > was_opp;
     if (cur.team_score > was_team)
       this->add_(*g, cur, true, cur.team_score - was_team, both);
@@ -221,14 +266,17 @@ class ScoreLog {
     g->opp_score = cur.opp_score;
   }
 
-  // The game's lines, oldest first: "Q1 7:12 Lamb 12 yd pass, DAL 7-0".
+  // The game's lines, oldest first: "Q1 7:12 Lamb 12 yd pass, DAL 7-0". A
+  // goal whose score at the time isn't known (add_goals_) has none: "P2 DAL goal".
   std::vector<std::string> lines(const std::string &event_id) const {
     std::vector<std::string> out;
     for (const auto &g : this->games_) {
       if (g.event_id != event_id)
         continue;
       for (const auto &e : g.entries)
-        out.push_back(e.what + ", " + e.abbr + " " + std::to_string(e.score) + "-" + std::to_string(e.other));
+        out.push_back(e.unsure ? e.what
+                               : e.what + ", " + e.abbr + " " + std::to_string(e.score) + "-" +
+                                     std::to_string(e.other));
     }
     return out;
   }
@@ -241,7 +289,9 @@ class ScoreLog {
     std::string what;  // "Q1 7:12 Lamb 12 yd pass"
     std::string abbr;  // the side that scored
     int score{0}, other{0};
+    int16_t points{0};    // what this line put on the side's score, the try included
     bool try_due{false};  // football: a touchdown whose extra point or two-point try is still to come
+    bool unsure{false};   // hockey: other isn't known for this goal, so the line has no score
     int period{0};        // and the touchdown's period and clock, to tell when the try is past
     std::string clock;
   };
@@ -251,6 +301,7 @@ class ScoreLog {
     int team_score{0}, opp_score{0};
     bool back_since_set{false};
     uint32_t back_since{0};  // now_ms when the score started reading lower
+    int back_team{0}, back_opp{0};  // and that read's scores
     std::vector<Entry> entries;
   };
 
@@ -262,6 +313,28 @@ class ScoreLog {
       return &this->games_.back();
     }
     return nullptr;
+  }
+
+  // A side's score went back to `score` for good. Its lines above that go. One
+  // whose points partly stand (the extra point taken off a touchdown, one of
+  // two runs) stays, with the score that's left; a touchdown needs its 6, so
+  // with only 3 left it was overturned and a field goal came in the same
+  // read. Returns the score to count the side's next points from.
+  static int take_back_(Game &g, const GameSnapshot &cur, const std::string &abbr, int score) {
+    for (size_t i = g.entries.size(); i-- > 0;) {
+      Entry &e = g.entries[i];
+      if (e.abbr != abbr || e.score <= score)
+        continue;
+      const int before = e.score - e.points, left = score - before;
+      if (left >= (cur.sport == Sport::FOOTBALL ? 6 : 1)) {
+        e.score = score;
+        e.points = left;
+        break;
+      }
+      g.entries.erase(g.entries.begin() + i);
+      score = std::min(score, before);
+    }
+    return score;
   }
 
   // both: the two sides scored between reads, so the last play can only
@@ -277,11 +350,12 @@ class ScoreLog {
                       (cur.play_team == 0 || cur.play_team == side_id ||
                        (cur.play_team != cur.team_id && cur.play_team != cur.opp_id));
     bool safety = play_is_it && detail::has(cur.play_type, "Safety");
-    if (cur.sport == Sport::FOOTBALL && (points == 1 || points == 2) && !safety && !g.entries.empty()) {
+    if (cur.sport == Sport::FOOTBALL && points >= 1 && points <= try_most(cur) && !safety && !g.entries.empty()) {
       // The try after a touchdown finishes that touchdown's line
       Entry &last = g.entries.back();
       if (last.try_due && last.abbr == abbr && last.other == other) {
         last.score = score;
+        last.points += points;
         last.try_due = false;
         return;
       }
@@ -290,29 +364,31 @@ class ScoreLog {
     e.abbr = abbr;
     e.score = score;
     e.other = other;
+    e.points = points;
     std::string what;
     std::string clock;
     switch (cur.sport) {
       case Sport::FOOTBALL:
         if (play_is_it)
           what = detail::football_score_play(cur);
+#if LEAGUE_UFL()
+        // An overtime's last try can arrive with the final, so any state counts.
+        if (what.empty() && cur.ufl && cur.period > 4)
+          what = abbr + " try";
+        else if (what.empty() && football_points(cur, points) == 3)
+          what = abbr + " FG";
+#endif
         if (what.empty())
-          what = abbr + (points >= 6 ? " TD" : points == 3 ? " FG" : points == 2 ? " safety" : " scores");
+          what = abbr + (points >= 6   ? " TD"
+                         : points == 3 ? " FG"
+                         : points != 2 ? " scores"
+                         : detail::football_two_point(cur, play_is_it) ? " 2-pt play"
+                                                                       : " safety");
         e.try_due = points == 6;
         e.period = cur.period;
         e.clock = cur.display_clock;
         clock = cur.display_clock;
         break;
-      case Sport::HOCKEY: {
-        if (detail::score_period(cur) == "SO") {
-          what = abbr + " wins shootout";
-          break;
-        }
-        std::string who = play_is_it ? detail::last_name(cur.play_athlete) : "";
-        what = who.empty() ? abbr + " goal" : who + " goal";
-        clock = cur.display_clock;
-        break;
-      }
       case Sport::BASEBALL:
         if (play_is_it)
           what = detail::baseball_score_play(cur);
@@ -323,7 +399,60 @@ class ScoreLog {
         what = abbr + " scores";
         break;
     }
-    std::string period = detail::score_period(cur);
+    push_(g, std::move(e), detail::score_period(cur), clock, what);
+  }
+
+  // One read's hockey goals, a line each. Several can arrive together (a slow
+  // read, a goal ESPN posts late). The latest is the shootout winner's, the
+  // side ESPN's last play names, or the only side that scored; it gets the
+  // read's clock and the scorer. With goals from both sides before it the
+  // order isn't known, so only the last of those has a score.
+  static void add_goals_(Game &g, const GameSnapshot &cur, int team, int opp) {
+    const int ours = cur.team_score - team, theirs = cur.opp_score - opp;
+    const std::string period = detail::score_period(cur);
+    const bool so = period == "SO";
+    const bool play = cur.play_value > 0;
+    enum { NOBODY, OURS, THEIRS } last = NOBODY;
+    if (ours == 0 || theirs == 0)
+      last = ours > 0 ? OURS : THEIRS;
+    else if (so && cur.team_score != cur.opp_score)
+      last = cur.team_score > cur.opp_score ? OURS : THEIRS;
+    else if (!so && play && cur.play_team != 0 && cur.play_team == cur.team_id)
+      last = OURS;
+    else if (!so && play && cur.play_team != 0 && cur.play_team == cur.opp_id)
+      last = THEIRS;
+
+    auto goal = [&](bool our, bool unsure, bool latest) {
+      Entry e;
+      e.abbr = our ? cur.team_abbr : cur.opp_abbr;
+      e.score = our ? ++team : ++opp;
+      e.other = our ? opp : team;
+      e.points = 1;
+      e.unsure = unsure;
+      if (latest && so && e.score > e.other) {
+        const std::string what = e.abbr + " wins shootout";
+        push_(g, std::move(e), period, "", what);
+        return;
+      }
+      std::string who;
+      if (latest && play && !so &&
+          (cur.play_team == (our ? cur.team_id : cur.opp_id) ||
+           (cur.play_team != cur.team_id && cur.play_team != cur.opp_id)))
+        who = detail::last_name(cur.play_athlete);
+      const std::string what = (who.empty() ? e.abbr : who) + " goal";
+      // A goal read once the shootout is on went in before it.
+      push_(g, std::move(e), so ? "" : period, latest && !so ? cur.display_clock : "", what);
+    };
+    const int our_first = ours - (last == OURS), their_first = theirs - (last == THEIRS);
+    for (int i = 0; i < our_first; i++)
+      goal(true, their_first > 0, false);
+    for (int i = 0; i < their_first; i++)
+      goal(false, our_first > 0 && i + 1 < their_first, false);
+    if (last != NOBODY)
+      goal(last == OURS, false, true);
+  }
+
+  static void push_(Game &g, Entry e, const std::string &period, const std::string &clock, const std::string &what) {
     e.what = period;
     if (!clock.empty() && clock != "0:00" && clock != "0.0")
       e.what += (e.what.empty() ? "" : " ") + clock;

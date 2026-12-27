@@ -26,8 +26,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "celeb_plan.h"
+#include "favorites.h"
 #include "leagues.h"
 #include "message.h"
 #include "teams.h"
@@ -104,7 +106,15 @@ constexpr uint32_t kTeamDirectBeats = 3;
 constexpr uint32_t kTeamSendGapMs = 200;      // never two notes closer than this
 constexpr int64_t kTeamSkewS = 30;            // a note from further off this panel's clock is old, or a replay
 constexpr uint32_t kTeamCelebGapMs = 8000;    // between two celebrations another panel asked for
-constexpr uint32_t kTeamCelebKeepMs = 90000;  // how long a celebrated score is remembered
+// How long a celebrated score is remembered. Long enough for a panel that
+// reads it late: three failed reads in a row, or the home's internet out for a
+// few minutes. Its first read of the score is not a new one.
+constexpr uint32_t kTeamCelebKeepMs = 15u * 60 * 1000;
+// And by a panel on another game, which only hears of it and can't see one
+// taken back on review and scored again to the same number. Past the longest
+// TV delay: a panel that holds its game back tells it that much later.
+constexpr uint32_t kTeamHeardKeepMs = 120000;
+constexpr uint32_t kTeamBackHoldMs = 90000;   // a score gone from this panel's reads this long was taken back (celebrate.h)
 constexpr uint32_t kTeamWaveMs = 350;         // a celebration reaches the next panel along this much later
 constexpr uint32_t kTeamGrayMs = 5000;        // how long the other side's panel goes gray
 constexpr uint32_t kTeamGray = 0x383838;
@@ -135,7 +145,7 @@ struct GameClaim {
     return c;
   }
   bool same_game(const GameClaim &o) const {
-    return this->on() && o.on() && this->league == o.league && this->event == o.event;
+    return this->on() && o.on() && same_clubs(this->league, o.league) && this->event == o.event;
   }
   bool operator==(const GameClaim &o) const {
     return this->rank == o.rank && this->league == o.league && this->event == o.event && this->since == o.since &&
@@ -178,12 +188,13 @@ struct TeamScore {
   uint16_t us{0}, them{0};
   uint32_t rgb{0};
   uint32_t other{0};  // the team it was scored on
+  uint8_t us_pens{0}, them_pens{0};  // WIN: a soccer shootout's score, level (0 and 0) for none
   // The same score as another panel read it. A touchdown's extra point can be
   // in one panel's read and not in the other's.
   bool same_score(const TeamScore &o) const {
     const int apart = this->us > o.us ? this->us - o.us : o.us - this->us;
-    return this->kind == o.kind && this->league == o.league && this->event == o.event && this->team == o.team &&
-           this->them == o.them && apart <= (this->kind == CelebKind::TOUCHDOWN ? 2 : 0);
+    return this->kind == o.kind && same_clubs(this->league, o.league) && this->event == o.event &&
+           this->team == o.team && this->them == o.them && apart <= (this->kind == CelebKind::TOUCHDOWN ? 2 : 0);
   }
 };
 
@@ -329,6 +340,8 @@ inline size_t note_write(const TeamNote &t, const TeamKey &key, uint8_t (&out)[k
     w.u(t.score.rgb, 3);
     w.u(t.score.other, 4);
     w.u(t.age_ms, 2);
+    w.u(t.score.us_pens, 1);
+    w.u(t.score.them_pens, 1);
   }
   const uint64_t sig = detail::siphash24(key.k0, key.k1, out, w.n);
   w.cap = kNoteMax;
@@ -389,6 +402,10 @@ inline NoteRead note_read(const uint8_t *in, size_t len, const TeamKey &key, Tea
     t.score.rgb = (uint32_t) r.u(3);
     t.score.other = (uint32_t) r.u(4);
     t.age_ms = (uint16_t) r.u(2);
+    if (r.len - r.n >= 2) {  // not in a note from a build before them
+      t.score.us_pens = (uint8_t) r.u(1);
+      t.score.them_pens = (uint8_t) r.u(1);
+    }
   } else if (kind == (uint8_t) NoteKind::BYE) {
     t.kind = NoteKind::BYE;
   } else {
@@ -599,6 +616,21 @@ class Teammates {
   size_t n_{0};
 };
 
+// Split the games in Favorite teams: a favorite's game another panel keeps
+// (taken, by slot) counts as one with no card, while another favorite's game
+// has the board here (pick_favorite's locked). With none, the panel keeps them
+// all, so a panel never gives up its last game for a card days ahead.
+template<typename F>
+inline void team_split_favorites(std::vector<FavGame> &games, int64_t now, const FavRules &r, F taken) {
+  auto gone = [&](size_t i) { return games[i].valid && games[i].state != GameState::POST && taken(i); };
+  bool left = false;
+  for (size_t i = 0; i < games.size() && !left; i++)
+    left = (!r.only_list || games[i].in_list) && fav_locked(games[i], now, r) && !gone(i);
+  for (size_t i = 0; i < games.size() && left; i++)
+    if (gone(i))
+      games[i].valid = false;
+}
+
 // The finals card up on a panel with no live game: every panel turns to its
 // next one on the same second, each a card on from the panel before it, so a
 // row of them shows different finals and each final moves along the row.
@@ -614,6 +646,17 @@ inline uint32_t team_wave_wait(int apart, uint32_t age_ms) {
   return at > age_ms ? at - age_ms : 0;
 }
 
+// s with the shootout's score, the winner's first, when that is how g was
+// won. left: g's own team is the one that won.
+inline TeamScore team_shootout(TeamScore s, const GameSnapshot &g, bool left) {
+  if (s.kind != CelebKind::WIN || !shootout_decides(g))
+    return s;
+  const int us = std::min(g.soc.team_shootout, 255), them = std::min(g.soc.opp_shootout, 255);
+  s.us_pens = (uint8_t) (left ? us : them);
+  s.them_pens = (uint8_t) (left ? them : us);
+  return s;
+}
+
 // A celebration somebody asked to see (celebnow) goes from panel to panel too.
 // Its event is a number ESPN never gives a game, new each time, so it's told
 // from a real score: a panel with a live game up leaves it out.
@@ -625,20 +668,55 @@ inline bool team_sample(const TeamScore &s) { return (s.event & kTeamSampleEvent
 // limit on what other panels can set off.
 class TeamScores {
  public:
-  // Whether this score was celebrated here already.
-  bool seen(const TeamScore &s, uint32_t now_ms) const {
+  // The score this panel's board has, on every draw (CelebKind::NONE for
+  // none). A redraw compares the same two reads again, also long after them
+  // (ESPN not answering, another page up), so a score is news only on the
+  // first one. A read with no score in it makes the next one news again.
+  bool news(const TeamScore &s) {
+    const bool big = team_celeb_kind(s.kind);
+    const bool fresh = big && !this->board_.same_score(s);
+    this->board_ = big ? s : TeamScore{};
+    return fresh;
+  }
+  // This panel's read of a game, on every draw. A score it had that is gone
+  // from it for kTeamBackHoldMs was taken back on review: forgotten, so the
+  // next one like it is celebrated. One this panel never had is only late here.
+  void board(uint8_t league, uint64_t event, uint32_t team, uint16_t us, uint32_t opp, uint16_t them, bool over,
+             uint32_t now_ms) {
+    this->on_ = event;
+    for (auto &e : this->last_) {
+      const TeamScore &s = e.score;
+      if (e.ms == 0 || s.league != league || s.event != event || (s.team != team && s.team != opp))
+        continue;
+      // The extra point alone taken off leaves the touchdown (same_score).
+      const int least = s.us - (s.kind == CelebKind::TOUCHDOWN ? 2 : 0);
+      if ((s.team == team ? us : them) >= least && (over || s.kind != CelebKind::WIN)) {
+        e.had = true;
+        e.gone_ms = 0;
+      } else if (e.had && e.gone_ms == 0) {
+        e.gone_ms = now_ms == 0 ? 1 : now_ms;
+      } else if (e.had && now_ms - e.gone_ms >= kTeamBackHoldMs) {
+        e = Entry{};
+      }
+    }
+  }
+  // Whether this score was celebrated here already. told: another panel says
+  // it, and this isn't the panel's own read.
+  bool seen(const TeamScore &s, uint32_t now_ms, bool told = false) const {
     for (const auto &e : this->last_)
-      if (e.ms != 0 && now_ms - e.ms < kTeamCelebKeepMs && e.score.same_score(s))
+      if (e.ms != 0 && now_ms - e.ms < (told && !(e.had && e.score.event == this->on_) ? kTeamHeardKeepMs : kTeamCelebKeepMs) &&
+          e.score.same_score(s))
         return true;
     return false;
   }
-  void keep(const TeamScore &s, uint32_t now_ms) {
-    this->last_[this->next_] = {s, now_ms == 0 ? 1 : now_ms};
+  // had: this panel's own read has it.
+  void keep(const TeamScore &s, uint32_t now_ms, bool had = false) {
+    this->last_[this->next_] = {s, now_ms == 0 ? 1 : now_ms, had, 0};
     this->next_ = (this->next_ + 1) % kKeep;
   }
   // Another panel's score: true to celebrate it now.
   bool take(const TeamScore &s, uint32_t now_ms) {
-    if (!team_celeb_kind(s.kind) || this->seen(s, now_ms))
+    if (!team_celeb_kind(s.kind) || this->seen(s, now_ms, true))
       return false;
     if (this->heard_ms_ != 0 && now_ms - this->heard_ms_ < kTeamCelebGapMs)
       return false;
@@ -648,15 +726,36 @@ class TeamScores {
   }
 
  protected:
-  static constexpr size_t kKeep = 8;
+  static constexpr size_t kKeep = 16;
   struct Entry {
     TeamScore score;
     uint32_t ms{0};
+    bool had{false};      // this panel's own read had it too
+    uint32_t gone_ms{0};  // when that read lost it, 0 if it didn't
   };
   Entry last_[kKeep];
   size_t next_{0};
   uint32_t heard_ms_{0};
+  TeamScore board_;  // what the last draw said to news()
+  uint64_t on_{0};   // the game this panel's board has
 };
+
+constexpr uint32_t kTeamSplashMs = 5000;  // a celebration of this panel's own isn't cut short
+
+// Whether another panel's score would show here: not over a celebration of
+// this panel's own (splash_ms, 0 for none yet), on a dark screen or with the
+// board's page down (board_page_up(), sport_turn.h).
+inline bool team_can_play(bool dark, bool board_up, uint32_t splash_ms, uint32_t now_ms) {
+  return !dark && board_up && (splash_ms == 0 || now_ms - splash_ms >= kTeamSplashMs);
+}
+
+// Whether the board's game is this panel's to say it has: not with nobody able
+// to see it, on a dark screen (standby), with another page picked, in a demo
+// or under a kept score, so another panel may have it. A sport's page or two
+// or four games in the board's place still count with the board's game.
+inline bool team_has_board(bool standby, bool board_picked, bool demo, bool keep) {
+  return !standby && board_picked && !demo && !keep;
+}
 
 inline const Team *team_up_team(uint8_t league, uint32_t id) {
   for (size_t i = 0; i < kTeamCount; i++)
@@ -696,7 +795,12 @@ inline CelebPlan team_celeb_plan(const TeamScore &s, CelebLevel level, bool gray
     case CelebKind::WIN:
       what = " WINS!";
       p.duration_ms = kCelebTouchdownMs;  // shorter than on the game's own board
-      p.line2 = std::to_string(s.us) + "-" + std::to_string(s.them);
+      // As celeb_final_line has it: "1-1 (4-3)". A score that doesn't say who
+      // won is left out: a panel on an older build sent it without the shootout.
+      if (s.us > s.them || s.us_pens > s.them_pens)
+        p.line2 = std::to_string(s.us) + "-" + std::to_string(s.them);
+      if (s.us_pens > s.them_pens)
+        p.line2 += " (" + std::to_string(s.us_pens) + "-" + std::to_string(s.them_pens) + ")";
       break;
     default:
       break;

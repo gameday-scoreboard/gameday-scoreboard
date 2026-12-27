@@ -1,0 +1,12 @@
+- try: With two of your teams playing at once and Take turns picked, wait for one of them to win while the other game is up. The win is celebrated once, and its final has the board before the other game comes back.
+- try: With Stay with the higher team picked, let your higher team's game end while a lower one still plays. The final has its time, then the game still on comes up, with no older final in between.
+- try: With two or four games on the screen, watch one end. Its final stays about two minutes, then another game takes its place.
+- try [wifi-outage]: Turn the panel off, then turn off your Wi-Fi for two minutes and turn it on again. The panel restarts by itself and stays dark. Turn it on, do the same, and it comes back on.
+- try [power-cut]: Turn the panel off, unplug it and plug it back in. It comes on.
+- try: Reset Wi-Fi and set the panel up again, then turn your router off and on. The panel is back on its own once the router is, with no Game Day hotspot to join in between.
+- try: On a picture in Pictures, tap two of its When it plays switches one right after the other. Both stay as you tapped them.
+- try: With linked scoreboards on the same game, a touchdown is celebrated once on each, even on one with slow Wi-Fi.
+- try: Follow Hawai'i. A home game that starts at 7 PM there comes up on the panel at the start.
+- bench: Two and four games at 64x64, 128x64, 128x128 and 256x64, with a score over 100, a canceled game, a shootout and a volleyball match.
+- bench: With a round of golf on and two favorites playing, both games get turns beside it.
+- bench: With Take turns and a message set to show whenever no game is on, a final keeps the board until the other game comes up. The message doesn't flash up in between.

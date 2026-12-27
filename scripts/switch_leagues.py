@@ -46,6 +46,21 @@ def selftest():
         assert "XFL" in str(ex)
     else:
         raise AssertionError("switched a league with no line")
+    # The apps' tests read the API fixtures, so a racing series owners have is in them.
+    root = SCRIPTS.parent
+    keys = (root / "components" / "gameday" / "set_request.h").read_text(encoding="utf-8")
+    left_out = (root / "tests" / "owner_keys.h").read_text(encoding="utf-8")
+    api = "".join(p.read_text(encoding="utf-8") for p in (root / "tests" / "fixtures" / "api").glob("*.json"))
+
+    def in_api(key):
+        return all(k in api for k in (f'"{key}driver"', f'"{key}":', f'"{key}_read_s"'))
+
+    assert in_api("f1") and '"f1driver"' in keys
+    for key in (name.lower() for name, on in switches().items() if on):
+        if f'"{key}driver"' in keys:
+            assert in_api(key) and f'"{key}driver"' not in left_out, (
+                f"{key.upper()} is on: add its driver, its state block and its ages to tests/fixtures/api, and take "
+                "its driver out of tests/owner_keys.h")
     print("switch_leagues selftest: ok")
 
 
