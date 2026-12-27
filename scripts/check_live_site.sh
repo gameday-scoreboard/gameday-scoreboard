@@ -7,7 +7,8 @@
 # Every firmware/<variant>/manifest.json in the deployed folder, the beta
 # channel's included, has to be on the site byte for byte. Comparing only the
 # version would pass a release built again under the same number, whose
-# checksums are new. The site's CDN can lag, so it asks for up to 10 minutes.
+# checksums are new. The site's CDN may keep a copy for 10 minutes
+# (Cache-Control: max-age=600), so it asks for 12.
 # Usage: scripts/check_live_site.sh <deployed site dir>
 #        scripts/check_live_site.sh --selftest
 set -uo pipefail
@@ -77,16 +78,18 @@ STUB
   try "the deploy is live" 0 0 "Live: waveshare-beta 2026.12.3-beta.9"
   cp -r "$t/before" "$t/live.old"; echo 5 > "$t/live.lag"
   try "the CDN serves the version before for a while" 0 2 "Live: waveshare 2026.12.2"
+  cp -r "$t/before" "$t/live.old"; echo 93 > "$t/live.lag"
+  try "the CDN keeps the version before for all of its 10 minutes" 0 31 "Live: waveshare 2026.12.2"
   echo 1 > "$t/live.down"
   try "one read fails" 0 1 "Live: moonhub75 2026.12.2"
   rm -rf "$t/live"; cp -r "$t/before" "$t/live"
-  try "the deploy changed nothing" 1 29 "::error::.*moonhub75 2026.12.1, not the 2026.12.2"
+  try "the deploy changed nothing" 1 36 "::error::.*moonhub75 2026.12.1, not the 2026.12.2"
   manifest "$t/live" waveshare 2026.12.1 old
-  try "one board stays on the version before" 1 29 "::error::.*waveshare 2026.12.1, not the 2026.12.2"
+  try "one board stays on the version before" 1 36 "::error::.*waveshare 2026.12.1, not the 2026.12.2"
   manifest "$t/live" waveshare 2026.12.2 earlier-build
-  try "an earlier build of the same version" 1 29 "::error::.*waveshare 2026.12.2, not the 2026.12.2"
+  try "an earlier build of the same version" 1 36 "::error::.*waveshare 2026.12.2, not the 2026.12.2"
   rm -r "$t/live/firmware/moonhub75"
-  try "a board's folder is missing" 1 29 "::error::.*moonhub75 nothing, not the 2026.12.2"
+  try "a board's folder is missing" 1 36 "::error::.*moonhub75 nothing, not the 2026.12.2"
   rm -rf "$t/site"; mkdir "$t/site"
   try "a folder with no manifests" 1 0 "::error::no firmware/"
   return $bad
@@ -110,13 +113,14 @@ if [ ${#left[@]} = 0 ]; then
   exit 1
 fi
 
-for i in $(seq 1 30); do
+for i in $(seq 1 37); do
   [ "$i" = 1 ] || sleep 20
   still=()
   for v in "${left[@]}"; do
-    # What the site has now, for the message; the query string gets past the CDN's cache.
+    # The address panels read. A query string wouldn't get past the CDN's
+    # cache: one never used before still got a copy 556 s old (2026-12-23).
     rm -f "$tmp/$v"
-    curl -fsS --max-time 30 -o "$tmp/$v" "$url/firmware/$v/manifest.json?run=${GITHUB_RUN_ID:-0}-$i"
+    curl -fsS --max-time 30 -o "$tmp/$v" "$url/firmware/$v/manifest.json"
     if cmp -s "$tmp/$v" "$site/firmware/$v/manifest.json"; then
       echo "Live: $v $(jq -r .version "$tmp/$v")"
     else
@@ -129,6 +133,6 @@ done
 
 for v in "${left[@]}"; do
   got=$(jq -r .version "$tmp/$v" 2>/dev/null) || got=""
-  echo "::error::10 minutes after the deploy, ${url#https://} serves $v ${got:-nothing}, not the $(jq -r .version "$site/firmware/$v/manifest.json") that was deployed. Panels aren't offered it until the Site workflow runs on main and passes."
+  echo "::error::12 minutes after the deploy, ${url#https://} serves $v ${got:-nothing}, not the $(jq -r .version "$site/firmware/$v/manifest.json") that was deployed. Panels aren't offered it until this job is run again, which deploys the site again, and passes."
 done
 exit 1

@@ -1,114 +1,91 @@
-# The Clock page on a screen bigger than 128x64 (four modules in a row, or
-# two rows of two; components/panel_layout/panel_shape.h). The page itself
-# comes from hub75-studio (packages/pages/clock.yaml): two 8 px lines in the
-# middle of the screen, which is what a 64x64 and a 128x64 panel keep. A
-# bigger screen hides those and shows this box instead:
-#   128x128: the day, the time in 32 px digits with a small AM or PM, the date
-#   256x64:  the time in 64 px digits, with AM or PM, the day and the date
-#            in a column to its right
-#   192x64:  the same, with a column of three letters: AM or PM, the day
-#            ("Fri") and the day of the month
-font:
-  # The strip's time. Digits and the colon only: each glyph is 256 bytes.
-  - file: "https://github.com/fcambus/spleen/raw/refs/tags/2.1.0/spleen-32x64.bdf"
-    id: spleen_64
-    size: 64
-    glyphs: "0123456789:"
-
-lvgl:
-  pages:
-    - id: !extend page_time_date
-      widgets:
-        # Outside the page's flex column, so the labels keep the places
-        # the interval below gives them.
-        - obj:
-            id: ckb_box
-            scrollbar_mode: "OFF"
-            ignore_layout: true
-            x: 0
-            y: 0
-            width: 100%
-            height: 100%
-            hidden: true
-            bg_opa: COVER
-            bg_color: 0x000000
-            radius: 0
-            pad_all: 0
-            border_width: 0
-            widgets:
-              - label: {id: ckb_time, x: 0, y: 0, text_font: spleen_32, text: ""}
-              - label: {id: ckb_ampm, x: 0, y: 0, text_font: spleen_16, text_color: 0xC0C0C0, text: ""}
-              - label: {id: ckb_day, x: 0, y: 0, text_font: spleen_16, text_color: 0xC0C0C0, text: ""}
-              - label: {id: ckb_date, x: 0, y: 0, text_font: spleen_16, text_color: 0xC0C0C0, text: ""}
-
+# The Clock page's looks (components/gameday/clock_looks.h; the clklook setting):
+# digital, nixie tubes, two dials, flip cards, an old scoreboard's bulbs, the
+# ballpark's sky. Each fills the screen, whatever its size, in the screen's
+# picture in PSRAM (components/gameday/screen_picture.h), which Weather, Flights
+# and F1 share, on a canvas made the first time the Clock is up. Each says when
+# it wants its next frame, and only the rows that changed go to the screen.
+#
+# The page itself comes from hub75-studio (packages/pages/clock.yaml): two 8 px
+# lines in the middle of the screen, which show until the clock is set.
 interval:
-  # Once a second, so the minute turns within a second of the clock's and
-  # the first time shows as soon as the clock is set. The labels are written
-  # only when the minute changes.
-  - interval: 1s
+  # Twenty times a second, so a second hand and a turning digit move smoothly;
+  # a look that has nothing to move draws once a second or less.
+  - interval: 50ms
     then:
       - lambda: |-
+          // All of it in PSRAM behind one pointer, made on the first run
+          struct Keep {
+            ::espn::ClkFrame frame;
+            ::espn::ClkKeep look;
+            ::espn::ClkNow now;
+            lv_obj_t *canvas;
+            uint32_t at;  // when the next frame is due
+            bool up;      // the looks have taken over from the page's own lines
+          };
+          static Keep *keep = nullptr;
+          if (keep == nullptr)
+            keep = new (::espn::psram_alloc(sizeof(Keep))) Keep();
           lv_display_t *disp = lv_display_get_default();
           const int32_t W = lv_display_get_horizontal_resolution(disp);
           const int32_t H = lv_display_get_vertical_resolution(disp);
-          if (W <= 128 && H <= 64)
-            return;  // one card: the page's own two lines
-          const auto now = id(ha_time).now();
-          if (!now.is_valid())
-            return;  // the clock isn't set yet: the page's own lines say so
-          static int32_t drawn = -1;
-          const int32_t minute = now.day_of_year * 1440 + now.hour * 60 + now.minute;
-          if (minute == drawn)
+          const uint32_t ms = millis();
+          const uint8_t look = id(gameday_ctl).clock_look();
+          // Drawn only while the page is the one on a lit screen: the
+          // picture is another page's the rest of the time. Hidden until
+          // the first frame, so neither that page's picture nor an old
+          // time ever shows. It runs on while the change to the Scoreboard
+          // is held for a fresh read (page_change.h).
+          lv_obj_t *page = id(page_time_date)->obj;
+          if (!gameday::PageChanger::get().shows(page) || id(page_time_date)->get_parent()->is_paused()) {
+            if (keep->up && !lv_obj_is_hidden(keep->canvas))
+              lv_obj_set_hidden(keep->canvas, true);
             return;
-          drawn = minute;
-
-          static const char *const kDays[] = {"Sunday", "Monday", "Tuesday", "Wednesday",
-                                              "Thursday", "Friday", "Saturday"};
-          static const char *const kMonths[] = {"January", "February", "March", "April", "May", "June", "July",
-                                                "August", "September", "October", "November", "December"};
-          const bool strip = H <= 64;
-          // Three modules in a row (192 wide) leave a column only three
-          // characters wide beside "12:59".
-          const bool narrow = strip && W < 256;
-          const int h12 = now.hour % 12 == 0 ? 12 : now.hour % 12;
-          char time[8], date[16];
-          snprintf(time, sizeof(time), "%d:%02d", h12, (int) now.minute);
-          // The strip's column is ten 8 px characters wide: "Sep 30", where
-          // the square has room for "September 30".
-          if (narrow)
-            snprintf(date, sizeof(date), "%d", (int) now.day_of_month);
-          else
-            snprintf(date, sizeof(date), strip ? "%.3s %d" : "%s %d", kMonths[(now.month + 11) % 12],
-                     (int) now.day_of_month);
-          lv_label_set_text(id(ckb_time), time);
-          lv_label_set_text(id(ckb_ampm), now.hour < 12 ? "AM" : "PM");
-          char day[12];
-          snprintf(day, sizeof(day), narrow ? "%.3s" : "%s", kDays[(now.day_of_week + 6) % 7]);
-          lv_label_set_text(id(ckb_day), day);
-          lv_label_set_text(id(ckb_date), date);
-
-          const int32_t chars = (int32_t) strlen(time);
-          if (strip) {
-            // "12:59" is 160 px in the 64 px digits; the column is 80.
-            lv_obj_set_style_text_font(id(ckb_time), id(spleen_64), 0);
-            const int32_t tw = chars * 32, col = narrow ? 24 : 80, gap = narrow ? 4 : 8;
-            const int32_t x0 = (W - (tw + gap + col)) / 2;
-            lv_obj_set_pos(id(ckb_time), x0, (H - 64) / 2);
-            const int32_t cx = x0 + tw + gap, cy = (H - 64) / 2;
-            lv_obj_set_pos(id(ckb_ampm), cx, cy + 6);
-            lv_obj_set_pos(id(ckb_day), cx, cy + 24);
-            lv_obj_set_pos(id(ckb_date), cx, cy + 42);
-          } else {
-            // Day, time and date down the middle. AM or PM sits on the time's
-            // baseline, 13 px lower than the 32 px digits start.
-            lv_obj_set_style_text_font(id(ckb_time), id(spleen_32), 0);
-            const int32_t tw = chars * 16, gap = 4, aw = 16;
-            const int32_t x0 = (W - (tw + gap + aw)) / 2, y0 = (H - 88) / 2;
-            lv_obj_set_pos(id(ckb_day), (W - (int32_t) strlen(kDays[(now.day_of_week + 6) % 7]) * 8) / 2, y0);
-            lv_obj_set_pos(id(ckb_time), x0, y0 + 28);
-            lv_obj_set_pos(id(ckb_ampm), x0 + tw + gap, y0 + 28 + 13);
-            lv_obj_set_pos(id(ckb_date), (W - (int32_t) strlen(date) * 8) / 2, y0 + 72);
           }
-          lv_obj_set_hidden(id(lbl_time), true);
-          lv_obj_set_hidden(id(lbl_date), true);
-          lv_obj_set_hidden(id(ckb_box), false);
+          ::espn::ClkNow &t = keep->now;
+          const int second = t.second;
+          const bool date = t.date;
+          t.ms = ms;
+          if (!id(gameday_ctl).clock_now(t))
+            return;  // the clock isn't set yet: the page's own lines say so
+          if (!keep->up) {
+            if (keep->canvas == nullptr) {
+              lv_draw_buf_t *buf = gameday::screen_picture();
+              keep->canvas = lv_canvas_create(page);
+              lv_canvas_set_draw_buf(keep->canvas, buf);
+              lv_obj_set_ignore_layout(keep->canvas, true);
+              lv_obj_set_hidden(keep->canvas, true);
+              lv_obj_set_pos(keep->canvas, 0, 0);
+              keep->frame.px = (uint16_t *) buf->data;
+              keep->frame.stride = (int) (buf->header.stride / 2);
+              keep->frame.w = (int) W;
+              keep->frame.h = (int) H;
+              // Showing can go to Weather and back before this runs again,
+              // with Weather's picture then in the canvas: hide it as the
+              // page loads, before the screen is drawn.
+              lv_obj_add_event_cb(
+                  page,
+                  [](lv_event_t *e) {
+                    auto *canvas = (lv_obj_t *) lv_event_get_user_data(e);
+                    if (gameday::screen_picture_by() != canvas)
+                      lv_obj_set_hidden(canvas, true);
+                  },
+                  LV_EVENT_SCREEN_LOAD_START, keep->canvas);
+            }
+            keep->up = true;
+            lv_obj_set_hidden(id(lbl_time), true);
+            lv_obj_set_hidden(id(lbl_date), true);
+          }
+          // Not another page's picture either
+          const bool shown = !lv_obj_is_hidden(keep->canvas) &&
+                             gameday::screen_picture_by() == keep->canvas;
+          if (!shown)
+            keep->look.fresh = true;
+          const bool turned = !shown || t.second != second;
+          if (turned)
+            t.sec_ms = ms;
+          if (!turned && keep->look.look == look && t.date == date && (int32_t) (ms - keep->at) < 0)
+            return;
+          keep->at = ms + ::espn::clk_draw(keep->frame, keep->look, look, t);
+          gameday::screen_picture_send(keep->canvas);
+          if (!shown)
+            lv_obj_set_hidden(keep->canvas, false);

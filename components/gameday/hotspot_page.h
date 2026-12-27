@@ -35,7 +35,9 @@ template<typename Str> inline void hotspot_html_escape(Str &out, const char *s) 
   }
 }
 
-// ssid: the network just saved. host: the panel's hostname, gameday-2f6a70.
+// It doesn't say the network is saved: a new panel keeps it only once it has
+// joined it (saved_networks.cpp, hotspot_save()).
+// ssid: the network typed. host: the panel's hostname, gameday-2f6a70.
 inline std::string hotspot_saved_page(const std::string &ssid, const std::string &host) {
   std::string net;
   hotspot_html_escape(net, ssid.empty() ? "your Wi-Fi" : ssid.c_str());
@@ -49,9 +51,9 @@ inline std::string hotspot_saved_page(const std::string &ssid, const std::string
        "text-align:center}h1{font-size:26px;margin:8px 0 12px}p{color:#b0b8c4;margin:0 auto 14px;max-width:340px}"
        "b{color:#e8ecf1}a.go{display:block;margin:26px auto;max-width:340px;padding:18px 12px;border-radius:14px;"
        "background:#ffd000;color:#000;font-size:21px;font-weight:700;text-decoration:none}"
-       "</style></head><body><h1>Saved</h1><p>Your scoreboard is joining <b>";
+       "</style></head><body><h1>Joining</h1><p>Your scoreboard is joining <b>";
   p += net;
-  p += "</b>. It shows <b>Connected</b> when it's on.</p><a class=go href=\"http://";
+  p += "</b>. Keep it plugged in until it shows <b>Connected</b>.</p><a class=go href=\"http://";
   p += h;
   p += ".local/\">Open my scoreboard</a><p>If it doesn't open, wait until your phone is back on <b>";
   p += net;

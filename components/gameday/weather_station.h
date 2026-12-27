@@ -159,14 +159,8 @@ inline uint8_t wx_report_code(const char *weather, int cover, bool cold) {
 namespace detail {
 
 inline void fill_stations_filter(JsonObject r) {
-  r["icaoId"] = true;
-  r["obsTime"] = true;
-  r["lat"] = true;
-  r["lon"] = true;
-  r["temp"] = true;
-  r["wxString"] = true;
-  r["cover"] = true;
-  r["clouds"][0]["cover"] = true;
+  keep(r, {"icaoId", "obsTime", "lat", "lon", "temp", "wxString", "cover"});
+  keep(keep_each(r, "clouds"), {"cover"});
 }
 
 // The stations nearest the town, nearest first, each with its newest report.
@@ -262,7 +256,7 @@ bool parse_stations(TInput &input, float lat, float lon, int64_t now, WxStation 
       out = nearest.s[i];
   return true;
 }
-bool parse_stations_from(WxSource &input, float lat, float lon, int64_t now, WxStation &out);
+bool parse_stations_from(ByteSource &input, float lat, float lon, int64_t now, WxStation &out);
 
 // The panel's reads of the stations: the report in use, and when the next
 // read is due. A failed read waits as long as a good one, or longer, so a

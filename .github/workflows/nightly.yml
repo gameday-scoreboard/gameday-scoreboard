@@ -17,6 +17,7 @@ jobs:
   build-beta:
     name: Build ${{ matrix.variant }} (ESPHome beta)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -34,7 +35,7 @@ jobs:
           ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || 'dev' }}
       - name: buildkit from a mirror, pinned
         uses: ./.github/actions/docker-hub-mirror
-      - uses: esphome/build-action@f0a331817f5535854a10a42621b6a8b7ebe95c4c # v7.2.0
+      - uses: esphome/build-action@1ea591a88df2ba3f54cdb205620eefea29400d2e # v8.2.0
         with:
           yaml-file: ${{ matrix.yaml }}
           version: beta

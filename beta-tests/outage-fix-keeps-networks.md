@@ -1,0 +1,2 @@
+- try: With your router off, put the panel on a phone's hotspot from the app. Turn the router on, then the hotspot off. The panel is back on your Wi-Fi in about a minute without restarting.
+- try: With your router off, put the panel on a phone's hotspot from its Game Day hotspot page. Turn the router on, then the phone's hotspot off. The panel is back on your Wi-Fi by itself.

@@ -12,6 +12,7 @@
 // totals and counts by hand, places and leaders by a separate replay script
 // of the same order. Build with `make` in tests/.
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -844,6 +845,69 @@ static void test_leader_ties() {
   }
 }
 
+// Six golfers in round 3 at the given totals to par, listed in that order.
+static void set_six(GolfCompetitor (&f)[6], const std::array<int, 6> &totals) {
+  static const char *const ids[6] = {"101", "102", "103", "104", "105", "106"};
+  for (int i = 0; i < 6; i++) {
+    f[i] = GolfCompetitor{};
+    strncpy(f[i].id.data(), ids[i], 11);
+    f[i].round_to_par[0] = -5;
+    f[i].round_to_par[1] = -5;
+    f[i].round_to_par[2] = static_cast<int8_t>(totals[i] + 10);
+    f[i].current_round = 3;
+  }
+}
+
+// A tie of five is one more than a film can name (kMaxTop). When it shrinks,
+// the golfers still in it all shared the lead already, the fifth one listed
+// too, so only a golfer who wasn't in it is crowned.
+static void test_leader_big_tie() {
+  static GolfMomentState state;
+  GolfMoments out;
+  GolfCompetitor f[6];
+  GolfRead read;
+  read.round = 3;
+  read.field = f;
+  read.count = 6;
+  // The new leader films for a read at `after`, after one with A to E tied
+  // at -10 and F two back.
+  auto from_five = [&](const std::array<int, 6> &after) {
+    reset_golf_moments(state);
+    set_six(f, {-10, -10, -10, -10, -10, -8});
+    detect_golf_moments(read, state, out);  // learns the field
+    set_six(f, after);
+    detect_golf_moments(read, state, out);
+    std::vector<GolfMoment> v;
+    for (int i = 0; i < out.count; i++)
+      if (out.list[i].kind == GolfMomentKind::kNewLeader) v.push_back(out.list[i]);
+    return v;
+  };
+  // B bogeys: A, C, D and E are left
+  CHECK_EQ(from_five({-10, -9, -10, -10, -10, -8}).size(), 0);
+  // the next read of the same standings has none either
+  detect_golf_moments(read, state, out);
+  CHECK_EQ(out.count, 0);
+  // A, B and C bogey: D and E are left
+  CHECK_EQ(from_five({-9, -9, -9, -10, -10, -8}).size(), 0);
+  // B and C bogey as F makes two birdies: F is the one who caught up, though
+  // E is listed first
+  std::vector<GolfMoment> v = from_five({-10, -9, -9, -10, -10, -10});
+  CHECK_EQ(v.size(), 1);
+  if (v.size() == 1) {
+    CHECK_EQ(v[0].top_count, 4);
+    CHECK_EQ(v[0].top[0], 5);
+    CHECK_EQ(v[0].total, -10);
+  }
+  // E birdies to lead alone: a new leader, as after any tie
+  v = from_five({-10, -10, -10, -10, -11, -8});
+  CHECK_EQ(v.size(), 1);
+  if (v.size() == 1) {
+    CHECK_EQ(v[0].top_count, 1);
+    CHECK_EQ(v[0].top[0], 4);
+    CHECK_EQ(v[0].margin, 1);
+  }
+}
+
 // reset_golf_moments, field by field, leaves what a fresh state has: a
 // state with every field set, then reset, matches a new one.
 static void test_reset_matches_fresh() {
@@ -890,6 +954,7 @@ int main() {
   test_athlete_number();
   test_reset_matches_fresh();
   test_leader_ties();
+  test_leader_big_tie();
   printf("sizeof(GolfMomentState) = %u, sizeof(GolfMoments) = %u\n", (unsigned)sizeof(GolfMomentState),
          (unsigned)sizeof(GolfMoments));
   printf("test_golf_moments: %d checks, %d failures\n", checks, failures);

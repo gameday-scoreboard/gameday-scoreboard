@@ -143,7 +143,7 @@ globals:
   - id: boot_qr_turns
     type: espn::BootQrTurns
   # True once the panel has had a real saved network this boot. A failed
-  # handover from the app calls clear_sta(), which makes has_sta() false
+  # handover from the app can leave no named network in memory
   # while the panel is still in an outage; this keeps it in the Wi-Fi lost
   # state instead of dropping to the setup lines. "Reset Wi-Fi" is the only
   # deliberate way to lose the network and it restarts the panel, which

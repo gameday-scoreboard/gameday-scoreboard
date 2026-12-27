@@ -132,7 +132,7 @@ trap 'rm -rf "$tmp"' EXIT
 # End the run when a board's beta is missing, saying why.
 missing() {
   if [ $release = 1 ]; then
-    echo "::error::This release's site goes out without the Follow beta channel, because $1. Panels with Follow beta on find no update until the site is deployed again: run the Site workflow on main."
+    echo "::error::This release's site goes out without the Follow beta channel, because $1. Panels with Follow beta on find no update until the site is deployed again: run this job again."
     [ -z "${GITHUB_OUTPUT:-}" ] || echo "missing=$1" >> "$GITHUB_OUTPUT"
     exit 0
   fi

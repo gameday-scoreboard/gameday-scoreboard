@@ -119,13 +119,18 @@ inline uint8_t nws_code(const char *words) {
   return sure != 255 ? sure : slight;
 }
 
+namespace detail {
+
+inline void fill_nws_grid_filter(JsonDocument &f) {
+  keep(keep_in(f.to<JsonObject>(), "properties"), {"gridId", "gridX", "gridY"});
+}
+
+}  // namespace detail
+
 // Parses the location lookup. False when it isn't one.
 template<typename TInput> bool parse_nws_grid(TInput &input, NwsGrid &out) {
   JsonDocument filter(detail::json_allocator());
-  JsonObject p = filter["properties"].to<JsonObject>();
-  p["gridId"] = true;
-  p["gridX"] = true;
-  p["gridY"] = true;
+  detail::fill_nws_grid_filter(filter);
   JsonDocument doc(detail::json_allocator());
   if (deserializeJson(doc, input, DeserializationOption::Filter(filter), DeserializationOption::NestingLimit(10)))
     return false;
@@ -144,6 +149,14 @@ template<typename TInput> bool parse_nws_grid(TInput &input, NwsGrid &out) {
   out = g;
   return true;
 }
+
+namespace detail {
+
+inline void fill_nws_period_filter(JsonDocument &f) {
+  keep(f.to<JsonObject>(), {"startTime", "isDaytime", "temperature", "temperatureUnit", "shortForecast"});
+}
+
+}  // namespace detail
 
 // Hands `each` the forecast's periods one at a time, so the document never
 // holds more than one. `each` returns false to stop the read there. False
@@ -166,11 +179,7 @@ template<typename TInput, typename F> bool nws_periods(TInput &input, F &&each) 
   if (next() != ':' || next() != '[')
     return false;
   JsonDocument filter(detail::json_allocator());
-  filter["startTime"] = true;
-  filter["isDaytime"] = true;
-  filter["temperature"] = true;
-  filter["temperatureUnit"] = true;
-  filter["shortForecast"] = true;
+  detail::fill_nws_period_filter(filter);
   JsonDocument doc(detail::json_allocator());
   for (int i = 0; i < kNwsPeriodsMax; i++) {
     if (deserializeJson(doc, input, DeserializationOption::Filter(filter), DeserializationOption::NestingLimit(5)))
@@ -227,10 +236,14 @@ template<typename TInput> bool parse_nws_days(TInput &input, NwsDays &out) {
 // "2026-12-22T21:00:00-06:00" as an epoch; 0 when it isn't one.
 inline int64_t nws_epoch(const char *t) {
   const int32_t local = wx_local_minutes(t);
-  char sign = 0;
-  int h = 0, m = 0;
-  if (local == 0 || strlen(t) != 25 || sscanf(t + 19, "%c%2d:%2d", &sign, &h, &m) != 3 || (sign != '+' && sign != '-') ||
-      h < 0 || h > 14 || m < 0 || m > 59)
+  if (local == 0 || strlen(t) != 25)
+    return 0;
+  const char sign = t[19];
+  int v[2];
+  if ((sign != '+' && sign != '-') || scan_counts(t + 20, "22", ":", v) != 2)
+    return 0;
+  const int h = v[0], m = v[1];
+  if (h > 14 || m > 59)
     return 0;
   return ((int64_t) local - (sign == '-' ? -1 : 1) * (h * 60 + m)) * 60;
 }
@@ -290,10 +303,10 @@ inline void wx_use_nws(WxForecast &f, const NwsDays &d) {
   }
 }
 
-// Compiled once for the HTTP reply, in espn_parse.cpp (weather.h WxSource).
-bool parse_nws_grid_from(WxSource &input, NwsGrid &out);
-bool parse_nws_days_from(WxSource &input, NwsDays &out);
-bool parse_nws_hour_from(WxSource &input, int64_t kickoff, WxHour &out);
+// Compiled once for the HTTP reply, in espn_parse.cpp (weather.h says why).
+bool parse_nws_grid_from(ByteSource &input, NwsGrid &out);
+bool parse_nws_days_from(ByteSource &input, NwsDays &out);
+bool parse_nws_hour_from(ByteSource &input, int64_t kickoff, WxHour &out);
 
 // The town's Weather Service reads. In PSRAM, main loop only.
 struct NwsTown {

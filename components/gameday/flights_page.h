@@ -117,6 +117,7 @@ struct FlView {
 
 struct FlPageIn {
   bool home{false};   // the weather town is found
+  bool finding{false};  // a town is set and its place still being looked up; home is false
   const char *addr{nullptr};  // the device page's address, for the ask with no town (wx_town_ask)
   bool fresh{false};  // the last good read is recent enough to draw
   FlErr err{FlErr::NONE};
@@ -163,7 +164,7 @@ inline void fl_message(FlView &v, const char *title, const char *sub) {
 // for none; route its route when one fits, else nullptr.
 inline void fl_compose(const FlPageIn &in, const Sky &sky, int card, const Route *route, FlView &v) {
   v = FlView{};
-  if (!in.home) {
+  if (!in.home && !in.finding) {
     char ask[sizeof(v.sub)];
     wx_town_ask(ask, sizeof(ask), in.addr);
     fl_message(v, "Flights", ask);
@@ -178,7 +179,7 @@ inline void fl_compose(const FlPageIn &in, const Sky &sky, int card, const Route
     fl_message(v, "Flight data paused", sub);
     return;
   }
-  if (!in.fresh) {
+  if (!in.home || !in.fresh) {
     if (in.err == FlErr::NET || in.err == FlErr::HTTP)
       fl_message(v, "Flights", "Can't reach flight data");
     else

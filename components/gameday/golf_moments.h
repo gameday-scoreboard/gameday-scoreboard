@@ -138,7 +138,7 @@ struct GolferMemo {
 // Only the main loop reads and writes it, as each golf read is applied.
 struct GolfMomentState {
   std::array<GolferMemo, kMaxField> golfers{};
-  std::array<uint32_t, kMaxTop> top{};  // the top in the read before
+  std::array<uint32_t, kMaxTop> top{};  // the top in the read before, the first kMaxTop of a bigger tie
   uint8_t top_count = 0;
   uint32_t last_sole_leader = 0;
   bool primed = false;
@@ -165,6 +165,7 @@ namespace detail {
 
 constexpr uint8_t kMemoTied = 1;
 constexpr uint8_t kMemoVisited = 2;
+constexpr uint8_t kMemoLed = 4;  // first, alone or tied, in the read before
 
 // "4585549" to 4585549; 0 for anything else.
 inline uint32_t athlete_number(const char *id) {
@@ -432,9 +433,11 @@ inline void detect_golf_moments(const GolfRead &read, GolfMomentState &state, Go
         detail::add(out, m);
       }
     }
+    const bool led = memo.place == 1;
     memo.total = totals[i];
     memo.place = place;
-    memo.flags = static_cast<uint8_t>(detail::kMemoVisited | (tied ? detail::kMemoTied : 0));
+    memo.flags = static_cast<uint8_t>(detail::kMemoVisited | (tied ? detail::kMemoTied : 0) |
+                                      (led ? detail::kMemoLed : 0));
   }
   // Golfers no longer in the read give up their slot.
   for (auto &memo : state.golfers) {
@@ -471,12 +474,12 @@ inline void detect_golf_moments(const GolfRead &read, GolfMomentState &state, Go
   } else if (top_changed && top.top_count >= 2 && top.top_count <= kMaxTop) {
     // A tie: the film crowns top[0], so that is a golfer who wasn't on top
     // in the read before, the first ESPN lists. A tie that only lost a
-    // golfer has none and is no new leader.
+    // golfer has none and is no new leader. Their own memo says who was on
+    // top: state.top has only the first kMaxTop of a bigger tie.
     int k = 0;
     for (; k < top.top_count; k++) {
-      bool was = false;
-      for (int j = 0; j < state.top_count && j < kMaxTop; j++) was |= state.top[j] == top_ids[k];
-      if (!was) break;
+      const int slot = detail::find_slot(state, top.top[k], top_ids[k]);
+      if (slot < 0 || !(state.golfers[slot].flags & detail::kMemoLed)) break;
     }
     if (k < top.top_count) {
       GolfMoment m = top;

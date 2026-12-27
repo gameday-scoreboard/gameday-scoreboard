@@ -1,0 +1,1 @@
+- try: On the Saturday or Sunday of a PGA Tour tournament, follow a golfer who missed the cut and, below them in your favorites, one who is still playing. On the Golf page, Your golfer shows the one still playing.
