@@ -108,7 +108,7 @@ Until the first picture arrives, the page draws the score itself: both logos, th
 
 - **Panel on** turns the panel's lights on or off.
 - **Brightness** is shown as a percent.
-- **Refresh** reads your teams from ESPN again right away. Use it when the score looks wrong, for example after a game moved. The app and Home Assistant call it **Refresh scores**.
+- **Refresh** reads your teams from ESPN again right away. Use it when the score looks wrong, for example after a game moved. Home Assistant calls it **Refresh scores**, and so does the Game Day app until its next update.
 
 :::note[Coming in the next app update]
 On Android, the app calls it **Refresh** too. Home Assistant keeps **Refresh scores**.

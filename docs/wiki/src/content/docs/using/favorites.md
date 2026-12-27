@@ -47,7 +47,7 @@ The device page's Teams tab has these settings, under **Before and after a game*
 | **Stays after the final** | How long the final stays up before the cards come back, 30 seconds to 60 minutes. | 30 seconds |
 | **The panel should**, when two of your teams play at once | **Stay with the higher team** shows the favorite higher in your list. **Take turns** switches between the games every **Switch every**, from 5 seconds to 30 minutes. | **Take turns** on a new panel |
 
-The Game Day app calls these **Take over**, **After the final** and **Two games at once**.
+The Game Day app calls these **Take over**, **After the final** and **Two games at once** until its next update.
 
 :::note[Coming in the next app update]
 On Android, the app uses the names in the table above. **After the final** is then a different setting: what the panel does once the final has been up a while. See [After the final](/using/brightness-and-clock/#after-the-final).
