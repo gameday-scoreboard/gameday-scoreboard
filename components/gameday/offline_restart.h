@@ -29,9 +29,9 @@
 // for as long as it keeps setup open (3 minutes, authorized_duration): a
 // restart then would close setup on an owner still getting their phone out,
 // who would have to press again. And so does a phone on the panel's hotspot,
-// which comes up 90 s into an outage: an owner without the app is on its setup
-// page, and a restart takes the page away and gives the hotspot a new password
-// (components/saved_networks/hotspot_key.h).
+// which comes up 90 s into an outage (30 with a press): an owner without the
+// app is on its setup page, and a restart takes the page away and gives the
+// hotspot a new password (components/saved_networks/hotspot_key.h).
 // So does a game people are keeping score of on the panel (keep_score.h),
 // which a restart would take off the screen in the middle of a point.
 //
