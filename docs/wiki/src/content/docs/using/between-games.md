@@ -23,7 +23,7 @@ On Android, the app calls it **After the final** too.
 
 **After the final** can also turn the panel off, and [Turn on for the game](/using/brightness-and-clock/#turn-on-for-the-game) turns it back on before your next game.
 
-If you picked [Flights](/using/flights/#when-your-team-plays) or [Weather](/using/weather/#when-your-team-plays) under **Showing** and your game took the panel from it, that page comes back after the final, and **After the final** leaves it up.
+If you picked [Flights](/using/flights/#when-your-team-plays) or [Weather](/using/weather/#when-your-team-plays) under **Choose what to show** and your game took the panel from it, that page comes back after the final, and **After the final** leaves it up.
 
 ## Cards that take turns on the scoreboard
 
@@ -41,4 +41,4 @@ Your own countdown, the weather and your message keep their turns while the cloc
 
 Your message, pictures, news and the other cards that take the screen never use up a turn you can't see. While Flights, Weather or the Smart board is up, or a [golf round](/using/golf/#the-golf-page), [race](/using/f1/), [bout](/using/ufc/) or [two or four games](/using/games-on-screen/) have the screen, or you're [keeping score](/using/keep-score/), they wait, and carry on where they stopped once the board is back. A picture you just added still comes up next.
 
-You can also pick any of these pages yourself at any time, under **Showing** on the Home tab, or have several take turns in [your own rotation](/using/rotation/).
+You can also pick any of these pages yourself at any time, under **Choose what to show** on the Home tab, or have several take turns in [your own rotation](/using/rotation/).

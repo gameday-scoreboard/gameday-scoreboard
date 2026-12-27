@@ -87,13 +87,13 @@ The rest of the choices:
 - **All favorites**: back to every favorite.
 - **Live games**: back to Live games, with your own leagues, and **Live games** shows on the board for a moment. In Live games it leaves the panel as it is. With one button on Live games, a favorite's button pressed during Live games is no longer a one-way trip into Favorite teams.
 - **Nothing**. The press changes nothing on the panel, and a dark panel stays dark.
-- A page under **Showing**: **Scoreboard**, **Clock**, **Smart board** or **Effects**. The button puts the panel on that page, the same as picking it under **Showing** in the app, so it stops [your list](/using/rotation/). Pressing it while that page is already up leaves it there.
+- A page under **Choose what to show**: **Scoreboard**, **Clock**, **Smart board** or **Effects**. The button puts the panel on that page, the same as picking it under **Choose what to show** in the app, so it stops [your list](/using/rotation/). Pressing it while that page is already up leaves it there.
 - **Keep score**: starts a game of your own on the panel, and turns the remote into its scorekeeper until the game ends. See [Keep score](/using/keep-score/#from-the-wizmote).
-- One of your [effect playlists](/using/effects/#effect-playlists), listed under **Showing** by name, like **Effect playlist: Party**. See [A button that plays an effect playlist](#a-button-that-plays-an-effect-playlist).
+- One of your [effect playlists](/using/effects/#effect-playlists), listed under **Choose what to show** by name, like **Effect playlist: Party**. See [A button that plays an effect playlist](#a-button-that-plays-an-effect-playlist).
 
 The Game Day app has all of these choices except **Keep score**, the sports with **All NFL live games** and **Another NFL team...** included.
 
-A button set to a team, a playlist, a sport, a league, **All favorites** or **Live games** also brings the panel back to the scoreboard when another page is up, so the press always shows. If the [Clock](/using/brightness-and-clock/#showing-the-scoreboard-or-the-clock), the [Smart board](/using/smart-board/) or an [effect](/using/effects/) is up, the button switches **Showing** back to **Scoreboard** and shows what you pressed. If **After the final** has the clock, the Smart board or an effect up between games, the press ends that too: the panel stays on what you pressed, and the clock, Smart board or effect comes back only after your next game's final. A button set to **Nothing** still does nothing.
+A button set to a team, a playlist, a sport, a league, **All favorites** or **Live games** also brings the panel back to the scoreboard when another page is up, so the press always shows. If the [Clock](/using/brightness-and-clock/#choose-what-to-show-the-scoreboard-or-the-clock), the [Smart board](/using/smart-board/) or an [effect](/using/effects/) is up, the button switches back to **Scoreboard** and shows what you pressed. If **After the final** has the clock, the Smart board or an effect up between games, the press ends that too: the panel stays on what you pressed, and the clock, Smart board or effect comes back only after your next game's final. A button set to **Nothing** still does nothing.
 
 ### One league's live games
 
@@ -119,7 +119,7 @@ When you pick **Effects** for a button, it saves what **Effects** is set to righ
 
 ### A button that plays an effect playlist
 
-A button set to an effect playlist switches **Showing** to **Effects** and plays that playlist from its first effect, or from a random one when **Shuffle** is on. Pressing it again while the playlist plays starts it over. It's the same as tapping **Play** on the playlist: picking an effect, palette, speed or intensity yourself afterwards stops it and keeps what you picked, and so does anything that takes **Showing** off **Effects**, like a button set to a team.
+A button set to an effect playlist switches to **Effects** and plays that playlist from its first effect, or from a random one when **Shuffle** is on. Pressing it again while the playlist plays starts it over. It's the same as tapping **Play** on the playlist: picking an effect, palette, speed or intensity yourself afterwards stops it and keeps what you picked, and so does anything that takes the panel off **Effects**, like a button set to a team.
 
 Under **Effects** on the device page's Display tab, an effect playlist a button plays shows **Button 2** (or whichever) beside its name. The picker lists only effect playlists that have effects in them.
 
