@@ -55,7 +55,7 @@ The Game Day app says so too: "Added, but the message card holds the board betwe
 
 Tap **Delete** next to it under **Pictures**. With no pictures left, the card is off.
 
-To stop the pictures for a while without deleting them, turn off **Show between games** at the top of **Pictures** on the [device page](/using/device-page/#your-message-pictures-and-countdown)'s Display tab.
+To stop the pictures for a while without deleting them, turn off **Show between games** at the top of **Pictures** on the [device page](/using/device-page/#your-message-pictures-and-countdown)'s Display tab. If you add one while it's off, the device page says to turn it on.
 
 ## Room on the panel
 
@@ -114,7 +114,7 @@ Every 3 minutes between games, the next picture in the library takes the screen,
 Each picture has its own rules, set on its sheet under **When it plays**: tap the picture on the Pictures tab. The line under each tile says its rules, and **When they play** under the tiles lists every rule with its pictures, read only; each row's **Open** brings up the picture to change it. A picture can have more than one rule on.
 
 - **Between games**: the picture takes its turn with the others, every 3 minutes between games. A new picture starts with this on.
-- **Game day morning**: from 6 AM until noon by the panel's clock, on a day one of your [favorites](/using/favorites/) plays, the picture joins the turns of the pictures on **Between games**, until the game starts. It counts with the panel on [Favorite teams](/using/modes/#favorite-teams), not in **Live games**. A game that starts before 6 AM or the next day doesn't make a game day morning.
+- **Game day morning**: from 6 AM until noon by the panel's clock, on a day one of your [favorites](/using/favorites/) plays, the picture joins the turns of the pictures on **Between games**, until the game starts. A game with no start time yet counts on its own day, all morning. It counts with the panel on [Favorite teams](/using/modes/#favorite-teams), not in **Live games**. A game that starts before 6 AM or the next day doesn't make a game day morning.
 - **On a date**: pick a month and a day. All that day, from midnight to midnight by the panel's clock, the picture has every turn between games, ahead of the pictures that take turns between games, which wait for the next day. Two pictures on the same date take turns with each other. It comes back every year; a picture on Feb 29 plays only in a leap year. Turning it on starts on today's date.
 
 With every rule off, the tile says **Not playing**, and the picture comes up only when you tap **Show now** or in [your own rotation](/using/rotation/). Turning **On a date** back on brings back the date it had.

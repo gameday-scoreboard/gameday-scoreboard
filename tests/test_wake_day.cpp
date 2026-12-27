@@ -1833,16 +1833,17 @@ struct Kept {
     memset(&this->night, 0xA5, sizeof(this->night));
     memset(&this->wake, 0xA5, sizeof(this->wake));
   }
-  // on_boot, then setup()
-  void start(int reason) {
+  // on_boot, then setup(). off: the boot log says the panel was off when it
+  // restarted itself.
+  void start(int reason, bool off = false) {
     this->light = {};
     this->boot = {};
     this->state = {};
     rtc_after_start(this->night, this->wake, reason);
-    this->dark = rtc_asleep(this->night, this->wake);
+    this->dark = rtc_asleep(this->night, this->wake, off);
     rtc_after_start(this->night, this->wake, reason);
     this->skip = rtc_skip(this->night);
-    rtc_load_light(this->night, this->light, this->boot);
+    rtc_load_light(this->night, this->light, this->boot, off);
     this->wake_read = rtc_load_wake(this->wake, this->state);
   }
 };
@@ -1900,6 +1901,24 @@ static void test_kept_over_restart() {
   rtc_save_skip(back.night, 0);
   back.start(kResetSoftware);
   CHECK(back.skip == 0 && back.wake_read);
+}
+
+// Off when it restarted itself, whoever turned it off, is off at the next
+// start. In the night hours the schedule still lights its own again, and
+// somebody else's off is over with the restart: there is nothing to light if
+// the hours ended meanwhile.
+static void test_kept_off() {
+  Kept day;
+  day.start(kResetPowerOn);
+  day.start(kResetSoftware, true);
+  CHECK(day.dark && !day.light.off && day.boot.kept == NightKept::NONE && !day.wake_read);
+  for (bool ours : {true, false}) {
+    Kept night;
+    night.start(kResetPowerOn);
+    rtc_save_light(night.night, NightLight{0, ours}, NightBoot{}, true);
+    night.start(kResetSoftware, true);
+    CHECK(night.dark && night.light.off == ours && night.boot.kept == (ours ? NightKept::OURS : NightKept::NONE));
+  }
 }
 
 static void test_kept_night_light() {
@@ -2011,6 +2030,7 @@ static void test_kept_forget_dark() {
 
 int main() {
   test_kept_over_restart();
+  test_kept_off();
   test_kept_night_light();
   test_kept_from_older_firmware();
   test_kept_forget_dark();

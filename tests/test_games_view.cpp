@@ -6,7 +6,9 @@
 #include <cstring>
 #include <fstream>
 #include <sstream>
+#include <vector>
 
+#include "games_field.h"
 #include "games_view.h"
 
 using namespace espn;
@@ -82,6 +84,11 @@ static void test_recorded() {
       {"soccer_full_time", Sport::SOCCER, 874, 1936, 401841255, F, "COR", "INT", 1, 2, "", "FINAL", ""},
       {"soccer_aet", Sport::SOCCER, 2597, 202, 760500, F, "CPV", "ARG", 2, 3, "AET", "FINAL", ""},
       {"soccer_pens", Sport::SOCCER, 359, 160, 401862897, F, "ARS", "PSG", 1, 1, "PENS", "FINAL", ""},
+      // The points of the set being played, and the sets won in the note
+      {"wcvb_live", Sport::VOLLEYBALL, 2641, 2132, 401887147, L, "TTU", "CIN", 19, 24, "SET", "3RD", "0-2"},
+      {"wcvb_setend", Sport::VOLLEYBALL, 2641, 2132, 401887147, L, "TTU", "CIN", 11, 25, "END", "2ND", "0-2"},
+      // ESPN's "End of 3rd" ten seconds before the third set's first point
+      {"wcvb_endglitch", Sport::VOLLEYBALL, 275, 158, 401931745, L, "WIS", "NEB", 0, 0, "SET", "3RD", "0-2"},
       {"wcvb_final5", Sport::VOLLEYBALL, 61, 344, 401931873, F, "UGA", "MSST", 3, 2, "", "FINAL", ""},
   };
   const struct tm now = at(12, 22, 2, 12, 0);
@@ -160,6 +167,59 @@ static void test_field() {
   CHECK(strcmp(t.when, "OT") == 0 && strcmp(t.clock, "TO 122") == 0);
 }
 
+// A final that penalties decided: the side that lost them is the one shown as
+// the loser (games_lost), whatever the goals say.
+static void test_penalties() {
+  using espn::detail::games_lost;
+  auto away_lost = [](const Spot &t) { return games_lost(t, 0) && !games_lost(t, 1); };
+  const struct tm now = at(12, 22, 2, 12, 0);
+  // Arsenal 1, Paris 1: Paris, at home, won 4-3 on penalties
+  for (uint32_t us : {359u, 160u}) {
+    GameSnapshot g;
+    CHECK(parse_event_str(slurp("soccer_pens"), Sport::SOCCER, us, g, "401862897"));
+    CHECK(away_lost(spot_from(g, now, now)));
+    // The second leg of a tie, lost 1-2 on the night and won on penalties
+    (g.team_home ? g.opp_score : g.team_score) = 2;
+    CHECK(away_lost(spot_from(g, now, now)));
+    // The shootout still on: nobody has lost
+    g.state = GameState::IN;
+    const Spot on = spot_from(g, now, now);
+    CHECK(!games_lost(on, 0) && !games_lost(on, 1));
+  }
+  // No shootout: the fewer goals, and in a draw nobody
+  CHECK(away_lost(live("soccer_aet", Sport::SOCCER, 202, "760500")));
+  Spot draw = live("soccer_full_time", Sport::SOCCER, 1936, "401841255");
+  CHECK(away_lost(draw));
+  draw.side[0].score = draw.side[1].score;
+  CHECK(!games_lost(draw, 0) && !games_lost(draw, 1));
+
+  // Drawn: in every look and size the final looks different from a draw with
+  // the same words
+  const Spot won = live("soccer_pens", Sport::SOCCER, 160, "401862897");
+  Spot level = draw;
+  for (int i = 0; i < 2; i++)
+    level.side[i] = won.side[i];
+  snprintf(level.when, sizeof(level.when), "%s", won.when);
+  const int sizes[][2] = {{128, 64}, {256, 64}, {128, 128}};
+  for (auto look : {games_board_draw, games_wall_draw, games_field_draw})
+    for (const auto &z : sizes)
+      for (uint8_t n : {(uint8_t) 2, (uint8_t) 4}) {
+        std::vector<uint16_t> px[2];
+        for (int k = 0; k < 2; k++) {
+          const Spot spots[kTilesMax] = {k ? won : level, k ? won : level, k ? won : level, k ? won : level};
+          px[k].assign((size_t) z[0] * z[1], 0);
+          GamesCanvas c;
+          c.px = px[k].data();
+          c.w = z[0], c.h = z[1], c.stride = z[0];
+          GamesIn in;
+          in.spot = spots;
+          in.n = n;
+          look(c, in);
+        }
+        CHECK(px[0] != px[1]);
+      }
+}
+
 static void test_start() {
   const struct tm now = at(12, 22, 2, 12, 0);  // a Tuesday
   auto words = [&](const struct tm &kick, bool tbd, const char *when, const char *clock) {
@@ -200,6 +260,23 @@ static void test_scored() {
   CHECK(spot_scored(a, b) == -1);  // another game took the spot
   CHECK(spot_scored(Spot{}, a) == -1);
 
+  // A new volleyball set starts at 0, and a final's numbers are the sets: no
+  // side scored. A point is one, with no show.
+  const Spot end = live("wcvb_setend", Sport::VOLLEYBALL, 2132, "401887147");
+  const Spot third = live("wcvb_live", Sport::VOLLEYBALL, 2132, "401887147");
+  CHECK(end.set == 2 && third.set == 3);
+  Spot next = end;
+  next.side[0].score = next.side[1].score = 0;
+  CHECK(end.side[1].score == 25 && spot_scored(end, next) == -1);
+  Spot point = third;
+  point.side[0].score = 20;
+  CHECK(spot_scored(third, point) == 0 && spot_score_word(Sport::VOLLEYBALL, 1)[0] == '\0');
+  Spot over = third;
+  over.state = TileState::FINAL;
+  over.side[0].score = 0;
+  over.side[1].score = 3;
+  CHECK(spot_scored(third, over) == -1);
+
   CHECK(strcmp(spot_score_word(Sport::FOOTBALL, 6), "TOUCHDOWN") == 0);
   CHECK(strcmp(spot_score_word(Sport::FOOTBALL, 7), "TOUCHDOWN") == 0);
   CHECK(strcmp(spot_score_word(Sport::FOOTBALL, 3), "FIELD GOAL") == 0);
@@ -210,6 +287,64 @@ static void test_scored() {
   CHECK(strcmp(spot_score_word(Sport::BASKETBALL, 3), "") == 0);
 }
 
+// A game that stopped has a word that fits between two scores.
+static void test_stopped_words() {
+  const struct tm now = at(12, 22, 2, 12, 0);
+  const char *const words[][2] = {{"Postponed", "PPD"}, {"Canceled", "CANC"}, {"Suspended", "SUSP"},
+                                  {"Abandoned", "ABAN"}, {"Forfeit", "FORF"}, {"Final", "FINAL"}};
+  for (const auto &w : words) {
+    GameSnapshot g;
+    g.state = GameState::POST;
+    g.event_id = "7";
+    g.short_detail = w[0];
+    const Spot t = spot_from(g, now, now);
+    CHECK(t.state == TileState::FINAL && t.when[0] == '\0' && strcmp(t.clock, w[1]) == 0);
+  }
+}
+
+// The break after an overtime is the overtime's, never the quarter with its
+// number. ESPN words it "End of 2nd OT" for some games and "End of 2OT" for
+// others.
+static void test_overtime_words() {
+  const struct tm now = at(12, 22, 2, 12, 0);
+  auto words = [&](Sport sport, int regulation, const char *detail, const char *when, const char *clock) {
+    GameSnapshot g;
+    g.state = GameState::IN;
+    g.event_id = "7";
+    g.sport = sport;
+    g.nba.regulation = (uint8_t) regulation;
+    g.short_detail = detail;
+    const Spot t = spot_from(g, now, now);
+    const bool ok = strcmp(t.when, when) == 0 && strcmp(t.clock, clock) == 0;
+    CHECK(ok);
+    if (!ok)
+      printf("  \"%s\": \"%s\" \"%s\"\n", detail, t.when, t.clock);
+  };
+  struct {
+    Sport sport;
+    int regulation;
+    const char *fourth;
+  } const kinds[] = {{Sport::FOOTBALL, 4, "Q4"},
+                     {Sport::BASKETBALL, 4, "Q4"},
+                     {Sport::BASKETBALL, 2, "4TH"},
+                     {Sport::LACROSSE, 4, SPORT_LACROSSE() ? "Q4" : "4TH"},
+                     {Sport::HOCKEY, 4, "4TH"}};
+  for (const auto &k : kinds) {
+    words(k.sport, k.regulation, "End of 1st OT", "END", "OT");
+    words(k.sport, k.regulation, "End of 2nd OT", "END", "2OT");
+    words(k.sport, k.regulation, "End of 3rd OT", "END", "3OT");
+    words(k.sport, k.regulation, "End of 4th OT", "END", "4OT");
+    words(k.sport, k.regulation, "End of 5th OT", "END", "5OT");
+    words(k.sport, k.regulation, "End of OT", "END", "OT");
+    words(k.sport, k.regulation, "End of 2OT", "END", "2OT");
+    words(k.sport, k.regulation, "1:12 - OT", "OT", "1:12");
+    words(k.sport, k.regulation, "1:12 - 2OT", "2OT", "1:12");
+    words(k.sport, k.regulation, "1:12 - 2nd OT", "2OT", "1:12");
+    words(k.sport, k.regulation, "End of 4th", "END", k.fourth);
+    words(k.sport, k.regulation, "1:12 - 4th", k.fourth, "1:12");
+  }
+}
+
 static void test_event_ids() {
   CHECK(spot_event("401871053") == 401871053u);
   CHECK(spot_event("") == 0 && spot_event("40x") == 0);
@@ -218,8 +353,11 @@ static void test_event_ids() {
 int main() {
   test_recorded();
   test_field();
+  test_penalties();
   test_start();
   test_scored();
+  test_stopped_words();
+  test_overtime_words();
   test_event_ids();
   printf("games view: %d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;

@@ -247,6 +247,15 @@ inline std::string recap_header(const RecapDay &d, int64_t now, LocalTm local, s
   return recap_scores_text(d.league, best, now, local);
 }
 
+// How a final score card's game ended, for its ticker: ESPN's words, "Final"
+// without any. A match won on penalties says who won, since its score is
+// level: "PSG win 4-3 on penalties", not "FT-Pens".
+inline std::string recap_final_detail(const GameSnapshot &g) {
+  if (shootout_decides(g))
+    return soccer_final_text(g);
+  return g.short_detail.empty() ? std::string("Final") : g.short_detail;
+}
+
 // The card before the games to come, by the day the first of them is on:
 // ESPN's day can end after the panel's midnight.
 inline const char *recap_later_header(const Pending &p, int64_t now, LocalTm local) {

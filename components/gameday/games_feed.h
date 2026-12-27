@@ -13,6 +13,7 @@
 #include <array>
 #include <cstdint>
 
+#include "celebrate.h"
 #include "games_board.h"
 #include "live_sports.h"
 
@@ -67,6 +68,8 @@ struct GamesRead {
   uint32_t good_ms{0};     // the last read that worked, 0 for none
   uint32_t scored_ms{0};   // the last score seen, 0 for none
   uint32_t final_ms{0};    // when it was seen to end, 0 if it was over at its first read
+  uint32_t left_ms{0};     // when Live games' list lost it while it was up (add_left), 0 for not
+  std::array<CelebScoreHold::Held, 2> back;  // a score ESPN took back, by side, so its return isn't a new one
   char logo[2][160]{};     // the two logos' addresses, made at the first read
 };
 
@@ -200,12 +203,29 @@ struct GamesFeed {
     if (r == nullptr || (r->ok && age_ms > now - r->good_ms))
       return false;  // not wanted any more, or it has a newer one
     now = now == 0 ? 1 : now;
-    const Spot before = r->spot;
+    Spot before = r->spot;
     const bool fresh = r->ok && now - r->read_ms < kGamesFreshMs;
+    // An older copy from ESPN (1-0, 0-0, 1-0) is not a second goal: before
+    // gets the score that was there, as on the one game board. Another set's
+    // points (or a final's sets) are no older copy: nothing is held across it.
+    const bool new_set =
+        spot.sport == Sport::VOLLEYBALL && before.state != TileState::PRE && spot.set != before.set;
+    for (int s = 0; s < 2; s++) {
+      if (!fresh || new_set)
+        r->back[s] = {};
+      if (new_set)
+        continue;
+      before.side[s].score = (int16_t) r->back[s].read(before.side[s].score, spot.side[s].score, now);
+    }
     r->spot = spot;
     r->spot.hit = before.hit;
     r->spot.word = before.word;
-    const int side = fresh ? spot_scored(before, spot) : -1;
+    // A new volleyball set starts at 0, and a final has the sets: neither blinks
+    // for the point before it.
+    if (spot.sport == Sport::VOLLEYBALL && before.hit >= 0 &&
+        spot.side[before.hit].score < before.side[before.hit].score)
+      r->scored_ms = 0;
+    const int side = fresh && !new_set ? spot_scored(before, spot) : -1;
     if (side >= 0) {
       const int points = spot.side[side].score - before.side[side].score;
       const char *word = spot_score_word(spot.sport, points);
@@ -244,6 +264,64 @@ struct GamesFeed {
       return;
     r->read_ms = now == 0 ? 1 : now;
     r->fails += r->fails < 255 ? 1 : 0;
+  }
+
+  // Live games' list starts over, as when the leagues followed change: a game
+  // up now that isn't on the new list didn't end, so add_left must not hold it.
+  // The first answer can come before an empty list is seen. What was read is
+  // kept, so a game still on is back at once.
+  void start_over() {
+    this->place = {};
+    this->n = 0;
+    this->up = this->traded = false;
+  }
+
+  // After the adds with favorites: a game on the screen that isn't listed and
+  // that followed(cand) says no to was a team or league since taken off. It
+  // leaves now, also while the one to take its place can't be read.
+  template<typename F> void drop_unfollowed(uint32_t now, F followed) {
+    std::array<uint32_t, kTilesMax> next{};
+    size_t w = 0;
+    for (size_t p = 0; p < this->n; p++) {
+      const GamesRead *r = this->find(this->place[p]);
+      bool stay = r == nullptr || followed(r->c);
+      for (size_t i = 0; i < this->cands && !stay; i++)
+        stay = this->cand[i].t.event == this->place[p];
+      if (stay)
+        next[w++] = this->place[p];
+    }
+    if (w == this->n)
+      return;
+    if (next[0] != this->place[0])
+      this->big_ms = now;
+    this->place = next;
+    this->n = (uint8_t) w;
+    this->traded = false;
+  }
+
+  // After the adds in Live games, whose list has only the games in progress: a
+  // game on the screen that the list lost has most likely ended. It is listed
+  // as over, so its own read goes next and its final gets its time. One that
+  // is never read as over (ESPN stopped serving it) goes after the same time.
+  // An empty list means nothing is on.
+  void add_left(uint32_t now) {
+    const size_t listed = this->cands;
+    for (GamesRead &r : this->pool) {
+      bool gone = listed != 0 && this->shown(r.c.t.event);
+      for (size_t i = 0; i < listed && gone; i++)
+        gone = this->cand[i].t.event != r.c.t.event;
+      if (!gone) {
+        r.left_ms = 0;
+        continue;
+      }
+      if (r.left_ms == 0)
+        r.left_ms = now == 0 ? 1 : now;
+      if (now - (r.final_ms != 0 ? r.final_ms : r.left_ms) >= kTileFinalHoldS * 1000)
+        continue;
+      GamesCand c = r.c;
+      c.t.state = TileState::FINAL;
+      this->add(c);
+    }
   }
 
   // What the board draws: spot i is the game at place i.

@@ -90,13 +90,28 @@ The [Home Assistant page](https://docs.gameday-scoreboard.com/using/home-assista
 
 ## Build it yourself
 
+You need the ESPHome version CI builds with, `ESPHOME_VERSION` at the top of `.github/workflows/build.yml`, and Python 3.12 or newer. [Build it yourself](https://docs.gameday-scoreboard.com/diy/build-from-source/) shows how to install them. Then:
+
 ```
 git clone https://github.com/gameday-scoreboard/gameday-scoreboard
-cd gameday-scoreboard/firmware
-esphome run gameday.yaml
+cd gameday-scoreboard
 ```
 
-`gameday.yaml` only names the build and picks the controller pin map from `firmware/controllers/`; everything else lives in `gameday-common.yaml`. The panel count is a saved preference applied at boot by `components/panel_layout`, so one binary serves both layouts. The scoreboard page is in `pages/gameday-live.yaml`, the ESPN logic in `components/gameday`, and the device web page in `firmware/web` (edit `app.js` or `app.css`, then run `python scripts/build_web.py` to refresh the embedded bundle). The theme and clock packages come from [hub75-studio](https://github.com/pavlov-net/hub75-studio), pinned to a commit.
+Build and flash the file for your board. For the Waveshare ESP32-S3-RGB-Matrix:
+
+```
+esphome run firmware/gameday-waveshare.yaml
+```
+
+For the MoonHub75 pinout:
+
+```
+esphome run firmware/gameday.yaml
+```
+
+The wrong file gives the panel the other board's pins and updates.
+
+Each file names the build, picks the controller pin map from `firmware/controllers/` and sets a few defaults for the board; everything else lives in `gameday-common.yaml`. The panel count is a saved preference applied at boot by `components/panel_layout`, so one binary serves every size. The scoreboard page is in `pages/gameday-live.yaml`, the ESPN logic in `components/gameday`, and the device web page in `firmware/web` (edit `app.js`, `panels.js` or `app.css`, then run `python3 scripts/build_web.py` (`python` on Windows) from the top of the repo to refresh the embedded bundle). The theme and clock packages come from [hub75-studio](https://github.com/pavlov-net/hub75-studio), pinned to a commit.
 
 ## How it works
 

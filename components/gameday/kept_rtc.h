@@ -5,7 +5,8 @@
 // What a panel keeps in RTC memory over its own restart, the nightly
 // update's among them: a skipped night, who switched the light off in the
 // night hours, and the wake's state (wake.h), so a panel After the game
-// turned off stays off and one woken for a game isn't woken again for it. A
+// turned off stays off and one woken for a game isn't woken again for it.
+// Whether the panel was off at all is in the boot log (health.h). A
 // power cut drops all of it (health.h, rtc_state_kept). gameday.cpp holds the
 // two records. Pure, no ESPHome includes, so the host tests cover it.
 //
@@ -101,11 +102,14 @@ inline void rtc_save_light(NightRtc &n, const NightLight &l, const NightBoot &b,
     n.light = 0;
 }
 
-inline void rtc_load_light(const NightRtc &n, NightLight &l, NightBoot &b) {
+// still_dark: this start left the panel off as it was (boot_log_dark).
+// Somebody else's off is then off like any other, with nothing to light if
+// the hours ended meanwhile.
+inline void rtc_load_light(const NightRtc &n, NightLight &l, NightBoot &b, bool still_dark) {
   l.off = n.light == kNightLightOurs;
-  b.kept = l.off                          ? NightKept::OURS
-           : n.light == kNightLightTheirs ? NightKept::THEIRS
-                                          : NightKept::NONE;
+  b.kept = l.off                                         ? NightKept::OURS
+           : n.light == kNightLightTheirs && !still_dark ? NightKept::THEIRS
+                                                         : NightKept::NONE;
   if (n.light == kNightLightTaken)
     b.taken_ms = 1;  // when is lost: counted from this start
 }
@@ -128,8 +132,11 @@ inline bool rtc_load_wake(const WakeRtc &w, WakeState &s) {
 }
 
 // Whether the panel starts with its light off, once rtc_after_start() ran.
-inline bool rtc_asleep(const NightRtc &n, const WakeRtc &w) {
-  if (n.light == kNightLightOurs || n.light == kNightLightTheirs)
+// still_dark: it was off, for any reason, when it restarted itself
+// (boot_log_dark). A crash or a watchdog lights it, but for a panel off in the
+// night hours and one After the game turned off.
+inline bool rtc_asleep(const NightRtc &n, const WakeRtc &w, bool still_dark) {
+  if (still_dark || n.light == kNightLightOurs || n.light == kNightLightTheirs)
     return true;
   WakeState s;
   return rtc_load_wake(w, s) && s.asleep;

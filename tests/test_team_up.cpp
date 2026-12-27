@@ -347,8 +347,13 @@ static void test_redraws() {
   CHECK(draw(touchdown(27, 14)) == 1);
   // Taken off after the review, and scored again two minutes later to the same number.
   ms += 30000;
+  auto read = [&](int us) { one.board(NFL, touchdown(0, 0).event, DAL, (uint16_t) us, PHI, 14, false, ms); };
+  read(27);
+  ms += 10000;
+  read(20);
   CHECK(draw(quiet) == 0);
   ms += 120000;
+  read(20);
   CHECK(draw(touchdown(27, 14)) == 1 && draw(touchdown(27, 14)) == 0);
   // Smaller scores never are, and the same numbers in another game are another score.
   TeamScore kick = touchdown(30, 14);
@@ -358,6 +363,103 @@ static void test_redraws() {
   CHECK(one.news(other));
   other.event++;
   CHECK(one.news(other) && !one.news(other));
+}
+
+// Three panels on DAL's game. Two read the touchdown at once and the third
+// late: from 60 seconds to 11 minutes, it is one celebration each. Then it is
+// taken off on review and scored again.
+static void test_late_read() {
+  for (uint32_t late : {60000u, 100000u, 110000u, 300000u, 660000u}) {
+    TeamScores p[3];
+    int played[3] = {};
+    int score[3] = {14, 14, 14};
+    uint32_t ms = 5000000;
+    // A read on panel i, as team_score_ and team_take_ go
+    auto read = [&](int i, int now) {
+      const TeamScore s = now > score[i] ? touchdown(now, 14) : TeamScore{};
+      score[i] = now;
+      p[i].board(NFL, touchdown(0, 0).event, 6, (uint16_t) now, 21, 14, false, ms);
+      if (!p[i].news(s) || p[i].seen(s, ms))
+        return;
+      p[i].keep(s, ms, true);
+      played[i]++;
+      for (int k = 0; k < 3; k++)
+        played[k] += k != i && p[k].take(s, ms) ? 1 : 0;
+    };
+    // Reads every 10 seconds, the third panel's old score up until its own
+    auto until = [&](uint32_t end, int a, int c) {
+      for (; ms < end; ms += 10000) {
+        read(0, a);
+        read(1, a);
+        read(2, c);
+      }
+    };
+    const uint32_t scored = ms;
+    until(scored + late, 21, 14);
+    until(scored + late + 60000, 21, 21);
+    CHECK(played[0] == 1 && played[1] == 1 && played[2] == 1);
+    // One old read from ESPN's cache is not a score taken back.
+    read(0, 14);
+    ms += 10000;
+    until(ms + 200000, 21, 21);
+    CHECK(played[0] == 1 && played[1] == 1 && played[2] == 1);
+    // Off on review for two minutes, then another touchdown to the same 21.
+    until(ms + 120000, 14, 14);
+    until(ms + 60000, 21, 21);
+    CHECK(played[0] == 2 && played[1] == 2 && played[2] == 2);
+  }
+  // A panel that had the touchdown and has another game on now can't see it
+  // taken off: the next one to the same number plays there, told by the other.
+  {
+    TeamScores p;
+    const uint64_t event = touchdown(0, 0).event;
+    p.keep(touchdown(21, 14), 1000, true);
+    p.board(NFL, event, DAL, 21, PHI, 14, false, 2000);
+    CHECK(!p.take(touchdown(21, 14), 110000));  // on the game: told late, not new
+    p.board(NFL, event + 1, 1, 0, 2, 0, false, 110000);
+    CHECK(p.take(touchdown(21, 14), 180000));
+  }
+  // The extra point alone taken off is not the touchdown taken off.
+  {
+    TeamScores p;
+    p.keep(touchdown(21, 14), 1000, true);
+    for (uint32_t ms = 2000; ms < 200000; ms += 10000)
+      p.board(NFL, touchdown(0, 0).event, DAL, 20, PHI, 14, false, ms);
+    CHECK(p.seen(touchdown(20, 14), 200000, true));
+  }
+#if LEAGUE_EPL() && LEAGUE_UCL()
+  // A goal another panel read in the league, taken off in this panel's own
+  // read of the same game under the cup.
+  {
+    TeamScores p;
+    TeamScore goal = touchdown(1, 0);
+    goal.kind = CelebKind::GOAL_NET;
+    goal.league = (uint8_t) League::EPL;
+    p.keep(goal, 1000, true);
+    CHECK(p.seen(goal, 2000));
+    p.board((uint8_t) League::UCL, goal.event, DAL, 0, PHI, 0, false, 2000);
+    p.board((uint8_t) League::UCL, goal.event, DAL, 0, PHI, 0, false, 2000 + kTeamBackHoldMs);
+    CHECK(!p.seen(goal, 2000 + kTeamBackHoldMs));
+  }
+#endif
+  // A win ESPN took back: the game goes on, and is won later at the same score.
+  TeamScores t;
+  TeamScore win = touchdown(21, 14);
+  win.kind = CelebKind::WIN;
+  t.keep(win, 1000);
+  t.board(NFL, win.event, 21, 14, 6, 21, true, 2000);  // the board has DAL on the other side
+  CHECK(t.seen(win, 3000));
+  t.board(NFL, win.event, 21, 14, 6, 21, false, 10000);
+  t.board(NFL, win.event, 21, 14, 6, 21, false, 99000);
+  CHECK(t.seen(win, 99000));
+  t.board(NFL, win.event, 21, 14, 6, 21, false, 100000);
+  CHECK(!t.seen(win, 100000));
+  // Another game's score says nothing about this one.
+  t.keep(win, 200000);
+  t.board(NFL, win.event, 6, 21, 21, 14, true, 200000);
+  t.board(NFL, win.event + 1, 6, 0, 21, 0, false, 200000);
+  t.board(NFL, win.event + 1, 6, 0, 21, 0, false, 400000);
+  CHECK(t.seen(win, 400000));
 }
 
 static void test_scores() {
@@ -426,6 +528,50 @@ static void test_other_side() {
   p = team_celeb_plan(win, CelebLevel::SUBTLE, true);
   CHECK(p.kind == CelebKind::MUTED && p.text == "DAL WINS!" && p.line2.empty() && p.duration_ms == 5000);
   CHECK(team_celeb_plan(win, CelebLevel::OFF, true).kind == CelebKind::NONE);
+}
+
+// A win on penalties, as the panel with the game tells it and the others show
+// it: Chicago (182) and Atlanta (18418) in MLS, the ids and numbers by hand.
+static void test_penalties() {
+  const TeamKey none = team_key("");
+  const uint8_t MLS = (uint8_t) League::MLS;
+  auto told = [&](int us, int them, int our_pens, int their_pens, bool left, size_t cut = 0) {
+    GameSnapshot g;
+    g.sport = Sport::SOCCER;
+    g.soc.team_shootout = our_pens;
+    g.soc.opp_shootout = their_pens;
+    TeamNote out, in;
+    out.kind = NoteKind::SCORE;
+    out.from = panel(7);
+    out.age_ms = 700;
+    out.score = {CelebKind::WIN, MLS, left ? 182u : 18418u, 401842600, (uint16_t) (left ? us : them),
+                 (uint16_t) (left ? them : us), 0x102141, left ? 18418u : 182u};
+    out.score = team_shootout(out.score, g, left);
+    uint8_t buf[kNoteMax];
+    std::vector<uint8_t> b(buf, buf + note_write(out, none, buf) - 8);
+    b.resize(b.size() - cut);  // the shorter note firmware from before the shootout sends
+    sign(b, none);
+    CHECK(note_read(b.data(), b.size(), none, in) == NoteRead::OK && in.age_ms == 700 && in.score.other != 0);
+    return in.score;
+  };
+  auto line = [](const TeamScore &s) { return team_celeb_plan(s, CelebLevel::FULL).line2; };
+  // The winner's numbers first, whichever side of the board it is on
+  CHECK(line(told(1, 1, 4, 3, true)) == "1-1 (4-3)");
+  CHECK(line(told(1, 1, 3, 4, false)) == "1-1 (4-3)");
+  // A second leg lost on the night
+  CHECK(line(told(1, 2, 4, 3, true)) == "1-2 (4-3)");
+  CHECK(line(told(0, 0, 11, 10, true)) == "0-0 (11-10)");
+  // No shootout: the score alone, and a goal in one never has it
+  CHECK(line(told(2, 1, -1, -1, true)) == "2-1");
+  TeamScore goal = told(2, 1, 4, 3, true);
+  goal.kind = CelebKind::GOAL_NET;
+  CHECK(line(goal).empty());
+  // From older firmware, two bytes shorter: a score that doesn't say who won is left out
+  CHECK(line(told(1, 1, 4, 3, true, 2)).empty() && line(told(1, 2, 4, 3, true, 2)).empty());
+  CHECK(line(told(2, 1, -1, -1, true, 2)) == "2-1");
+  CHECK(team_celeb_plan(told(1, 1, 4, 3, true, 2), CelebLevel::FULL).text == "CHI WINS!");
+  // One panel has the shootout in its read and the other doesn't yet: the same win
+  CHECK(told(1, 1, 4, 3, true).same_score(told(1, 1, 4, 3, true, 2)));
 }
 
 // The row the panels hang in, from their names, and the celebration running
@@ -839,8 +985,10 @@ int main() {
   test_strangers();
   test_offer();
   test_scores();
+  test_late_read();
   test_redraws();
   test_other_side();
+  test_penalties();
   test_wave();
   test_can_play();
   test_keep_score_frees_its_game();

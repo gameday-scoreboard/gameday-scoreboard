@@ -170,15 +170,15 @@ esphome:
     # driver exists (the display sets up at 400), and the driver starts at its
     # config default instead. Apply the light's level once the display is up,
     # or the panel lights at the wrong brightness. The light is on at every
-    # start (RESTORE_AND_ON); the ternary is for the sleep check just above.
+    # start (RESTORE_AND_ON); the ternary is for the off check just below.
     # The repaint is belt and braces: nothing has rendered this early and
     # HUB75Display::setup leaves the driver enabled, so on this path there
     # should be nothing dropped to redraw.
     - priority: 300.0
       then:
-        # After the game turned the panel off, or it was off in the night
-        # schedule's hours, and it restarted (the nightly update): it stays
-        # off until the wake, the schedule or the owner turns it on.
+        # The panel was off, whoever turned it off, and it restarted (the
+        # nightly update, a minute without Wi-Fi): it stays off until the
+        # wake, the schedule or the owner turns it on.
         - if:
             condition:
               lambda: 'return gameday::GamedayComponent::asleep_at_boot();'
@@ -520,10 +520,16 @@ wifi:
         id(gd_offline_seconds) = 0;
         // The next outage picks the name Lost Wi-Fi shows afresh.
         id(boot_lost_count) = -1;
+        // Setup after "Reset Wi-Fi" cut both waits to a second (on_boot).
+        // Left there, a drop of a few seconds brings the hotspot up, and
+        // ESPHome (2026.12.2) then waits 30 seconds between tries to join.
+        // Back to ESPHome's own wait and wifi_timeout below.
+        wifi::global_wifi_component->set_ap_timeout(90000);
         if (improv_ble::global_improv_component != nullptr) {
           // Setup is over once the panel is on a network: a failed handover
           // later this boot goes back to that one.
           improv_ble::global_improv_component->set_setup_mode(false);
+          improv_ble::global_improv_component->set_wifi_timeout(30000);
           improv_ble::global_improv_component->remember_sta(wifi::global_wifi_component->get_sta());
           improv_ble::global_improv_component->set_has_saved_network(true);
         }
@@ -581,7 +587,8 @@ script:
 
   # Point both logo slots at the cached logos. A logo that is still
   # downloading shows blank until the logo_ready action runs this again.
-  # A failed download is retried by the cache itself on a later board update.
+  # A failed download is retried by the cache itself, and until it loads that
+  # side shows its letters (gd_update has set them), like a team with no logo.
   - id: gd_show_logos
     then:
       - lambda: |-
@@ -591,6 +598,14 @@ script:
           image::Image *opp = logos.get(id(gd_opp_logo_url));
           lv_image_set_src(id(gd_team_logo_img), team != nullptr ? team : id(gd_logo_blank));
           lv_image_set_src(id(gd_opp_logo_img), opp != nullptr ? opp : id(gd_logo_blank));
+          auto letters = [&logos](const std::string &url, lv_obj_t *img, lv_obj_t *box, lv_obj_t *lbl) {
+            if (url.empty() || lv_label_get_text(lbl)[0] == '\0') return;  // as gd_update left it
+            const bool on = logos.missing(url);
+            lv_obj_set_hidden(img, on);
+            lv_obj_set_hidden(box, !on);
+          };
+          letters(id(gd_team_logo_url), id(gd_team_logo_img), id(gd_team_badge), id(gd_team_badge_lbl));
+          letters(id(gd_opp_logo_url), id(gd_opp_logo_img), id(gd_opp_badge), id(gd_opp_badge_lbl));
           // The game leaders card (pages/gameday-live.yaml) shows the same two at half size.
           lv_image_set_src(id(tt_ldr_team_img), team != nullptr ? team : id(gd_logo_blank));
           lv_image_set_src(id(tt_ldr_opp_img), opp != nullptr ? opp : id(gd_logo_blank));
@@ -772,7 +787,7 @@ improv_ble:
   authorized_duration: 3min
   # Ready when Bluetooth comes on (gd_ble_grace) and well before the offline
   # restart, so the app can reach a panel early in an outage.
-  wifi_timeout: 30s
+  wifi_timeout: 30s  # and in wifi: on_connect
 
 web_server:
   version: 3
@@ -909,8 +924,8 @@ gameday:
     beta: ${beta_update_source}
     check_every: 6h
   on_action:
-    # A logo came: the board's logos, and the setup screen's row if it waits
-    # on one. The setup screen changed: draw it (walk_screen.cpp). One lambda
+    # A logo came, or could not: the board's logos, and the setup screen's
+    # row if it waits on one. The setup screen changed: draw it (walk_screen.cpp). One lambda
     # for both: each if, condition and action here is an object in static
     # internal RAM, which has no room to spare.
     - lambda: |-
@@ -1269,8 +1284,8 @@ light:
     output: display_out
     icon: "mdi:television"
     # On at every start with the brightness it had, like the Power switch
-    # before it. The boot step at priority 300 turns it off again after a
-    # night the game put the panel to sleep.
+    # before it. The boot step at priority 300 turns it off again on a
+    # panel that was off when it restarted itself.
     restore_mode: RESTORE_AND_ON
     # A new panel starts at full brightness; one with a saved level keeps it.
     # The heat guard and the power mark still cap it (guard_brightness).
