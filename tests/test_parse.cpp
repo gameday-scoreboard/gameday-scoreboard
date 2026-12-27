@@ -3206,7 +3206,6 @@ static void test_fav_final_late() {
   // highest favorite's game, the second is on and the third ended three hours
   // ago, unread since. The second's final has its time, the third is read and
   // is over, and the countdown is back.
-  FavRules r;
   r.release_s = 30;
   std::vector<FavGame> rain = {fav(GameState::PRE, T - 7200), fav(GameState::POST, T - 9000, T),
                                fav(GameState::IN, T - 20000)};
