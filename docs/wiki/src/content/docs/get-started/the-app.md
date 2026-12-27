@@ -145,6 +145,16 @@ On iPhone too, a panel that stops answering keeps its last scores up for about 4
 On iPhone and Android, if the panel lost its Wi-Fi, see [A panel that lost its Wi-Fi](#a-panel-that-lost-its-wi-fi). If your phone's Bluetooth is on and doesn't hear the panel either, **Home** says the panel **isn't answering** and asks **Is it plugged in?** On iPhone, with Bluetooth off or not allowed for Game Day, it says **Can't reach** as before, since the app can't tell an unplugged panel from one that lost its Wi-Fi.
 :::
 
+:::note[Coming in the next app update]
+On iPhone, when the panel answers but its scores or forecast stop, **Home** says whose problem it is, in the same words as the panel and the device page:
+
+- **Can't get online**: there's no internet on the panel's Wi-Fi. Try restarting the router.
+- **Waiting on ESPN**: your internet is fine and ESPN isn't answering.
+- **Waiting on the forecast**: your internet is fine and the weather service isn't answering. This one shows with the panel on **Weather**.
+
+With no game up, the headline has a line under it that says what to do or when the panel tries again. During a game the headline sits by the score. It goes away by itself once the panel gets through. On the demo panel, **Stop the demo's scores or weather** in the menu under its name shows each one for a minute.
+:::
+
 #### A panel that lost its Wi-Fi
 
 :::note[Coming in the next app update]
