@@ -94,6 +94,8 @@ class WiFiComponent {
   void start_connecting(const WiFiAP &ap) { this->radio = ap; }
   int disconnects{0};
   int retries{0};
+  uint32_t ap_timeout{90000};
+  void set_ap_timeout(uint32_t ms) { this->ap_timeout = ms; }
   void retry_connect() { this->retries++; }
   bool no_wait{false};       // the next join starts at once
   // Between two tries, while it scans: no network is selected, and get_sta()
