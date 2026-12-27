@@ -1,4 +1,4 @@
-- try: On the Home tab, under Choose what to show, tap + Add and list the Weather, the Clock and one of your pictures, 10 seconds each. The panel goes round them in that order, and the page says what is up and what comes next.
+- try: On the Home tab, under Choose what to show, tap + Add to put in the Weather, the Clock and one of your pictures, 10 seconds each. The panel goes round them in that order, and the page says what is up and what comes next.
 - try: Tap a picture in the list. It goes up and stays up until you press play, then the list goes on from it.
 - try [power-cut]: Tap a picture in the list to keep it up, wait two seconds and unplug the panel. It comes back with that picture up.
 - try [live-game]: Leave the list playing when one of your teams plays. The game takes the panel near its start, and the list goes on once the final has been up a while.
