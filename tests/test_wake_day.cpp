@@ -1696,6 +1696,12 @@ static void test_followed_sport_at_night() {
   f.sport.on = f.sport.mine = kF1;
   CHECK(night_now(n, f, false) == Night::GAME);
   CHECK(night_now(n, f, true) == Night::SKIPPED);
+  // The owner's list has no turn for the Scoreboard, so nobody sees the race
+  f.off_board = true;
+  CHECK(night_now(n, f, false) == Night::DIM);
+  f.fav_in = true;  // a game of theirs does take the panel from it
+  CHECK(night_now(n, f, false) == Night::GAME);
+  f.off_board = f.fav_in = false;
   f.minute = 12 * 60;
   CHECK(night_now(n, f, false) == Night::DAY);
 }
@@ -1719,7 +1725,12 @@ static void test_update_waits_for_sport() {
   f.sport.on = kF1;
   a.live = update_waits(f);
   CHECK(auto_update_step(a) == AutoUpdateStep::WAIT_GAME);
-  // but not one on a panel that is off
+  // but not one the owner's list of screens has no turn for
+  f.off_board = true;
+  a.live = update_waits(f);
+  CHECK(auto_update_step(a) == AutoUpdateStep::INSTALL);
+  f.off_board = false;
+  // nor one on a panel that is off
   f.standby = true;
   a.live = update_waits(f);
   CHECK(auto_update_step(a) == AutoUpdateStep::INSTALL);

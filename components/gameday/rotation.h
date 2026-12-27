@@ -350,6 +350,19 @@ inline bool rot_kept_up(const RotPlay &p, uint8_t held) {
   return held != 0 && (!p.up || p.row + 1 == held);
 }
 
+// Whether the list l never gets to the Scoreboard as it plays now: another row
+// is kept up, or no row is the Scoreboard. A game that has the panel is on it.
+inline bool rot_off_board(const RotList &l, const RotPlay &p, uint8_t held) {
+  if (p.game && !p.up)
+    return false;
+  if (held <= l.count && rot_kept_up(p, held))
+    return l.row[held - 1].kind != (uint8_t) RotKind::BOARD;
+  for (uint8_t k = 0; k < l.count; k++)
+    if (l.row[k].kind == (uint8_t) RotKind::BOARD)
+      return false;
+  return true;
+}
+
 // A picture row that didn't come up is passed over this long. A bit and a time
 // for each row: with one memory for all of them, two that never load would
 // bring each other back, and the Scoreboard would never go up. Rows change

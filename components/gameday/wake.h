@@ -236,6 +236,7 @@ struct WakeFacts {
   bool scan_other{false};   // and another game of the owner's
   int64_t kick{0};          // the soonest start of a game of the owner's still ahead
   bool keep{false};         // Keep score is up on a lit panel (keep_score.h)
+  bool off_board{false};    // the owner's list plays and never gets to the Scoreboard (rot_off_board)
 };
 
 // The picked Weather page reads the owner's games for its bottom row.
@@ -262,9 +263,10 @@ inline bool followed_live(const WakeFacts &f) {
 
 // What the automatic update waits for: a game the panel follows, a game
 // somebody keeps score of on it, or a race, golf round or bout on a lit
-// Scoreboard.
+// Scoreboard. Those three only ever show there, so none counts while the
+// owner's list has no turn for it.
 inline bool update_waits(const WakeFacts &f) {
-  return f.keep || (f.sport.on != 0 && !f.standby) || followed_live(f);
+  return f.keep || (f.sport.on != 0 && !f.standby && !f.off_board) || followed_live(f);
 }
 
 // Whether a game of a favorite is in progress, for owner_live_night and
@@ -309,12 +311,14 @@ inline WakeInputs wake_inputs(const WakeFacts &f) {
 
 // The night schedule's state now. A game of the owner's, or a race, round or
 // bout of theirs, is only asked about inside the hours, where it matters.
-// With a page picked no sport is looked for, so none counts. A game people
+// With a page picked no sport is looked for, so none counts, nor while the
+// owner's list never gets to the Scoreboard. With the Scoreboard in the list it
+// counts all along: the brightness doesn't change with each turn. A game people
 // keep score of on the panel holds the night off until they are done, a
 // screen-off night too: they are using the panel.
 inline Night night_now(const NightPrefs &n, const WakeFacts &f, bool skipped) {
   const bool owner_live = n.on && f.clock_valid && night_window(n.start, n.end, f.minute) &&
-                          (f.sport.mine != 0 || owner_live_night(owner_games(f)));
+                          ((f.sport.mine != 0 && !f.off_board) || owner_live_night(owner_games(f)));
   const Night night = night_state(n, f.clock_valid, f.minute, owner_live, skipped);
   return f.keep && night_holding(night) ? Night::GAME : night;
 }

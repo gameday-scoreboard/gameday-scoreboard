@@ -4405,6 +4405,7 @@ bool GamedayComponent::owner_team_(uint8_t league, uint32_t id) const {
 void GamedayComponent::follow_facts_(::espn::WakeFacts &f) const {
   f.keep = this->keep_up() && this->display_on();
   f.sport = this->sport_.on;
+  f.off_board = this->rot_off_board_();
   f.standby = this->standby_;
   f.showing = this->showing_;
   f.weather = this->wxp_on_;

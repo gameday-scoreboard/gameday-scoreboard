@@ -76,6 +76,14 @@ bool GamedayComponent::rot_pictures_() const {
   return this->rotating() && ::espn::rot_has_picture(this->rotation_->store.list[this->rotation_->store.playing - 1]);
 }
 
+// For the night and the automatic update: a followed race, round or bout never
+// comes up while the list plays.
+bool GamedayComponent::rot_off_board_() const {
+  return this->rotating() &&
+         ::espn::rot_off_board(this->rotation_->store.list[this->rotation_->store.playing - 1], this->rotation_->play,
+                               this->rotation_->store.held);
+}
+
 uint32_t GamedayComponent::rot_left_ms_() const { return this->rotation_ != nullptr ? this->rotation_->play.left_ms : 0; }
 
 // From wake_tick_: a game of the owner's is near, on, or its final still up.

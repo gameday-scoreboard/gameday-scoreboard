@@ -33,7 +33,7 @@ The panel then stays dark until the end time. A live game of your team doesn't k
 
 With **Dim**, a live game for your team or one of your favorites keeps the panel at its normal brightness until the game ends, so a late game still shows. That holds when you pick another page, like the clock, during the game, in Favorite teams and Live games alike. Then the night setting comes back until the end time, on whatever page is up.
 
-A race, a golf round or a bout you follow does the same while the panel is on **Scoreboard**:
+A race, a golf round or a bout you follow does the same while the panel is on **Scoreboard**, or plays [a list of screens](/using/rotation/) with the Scoreboard in it:
 
 - **[F1](/using/f1/)**, for the driver you follow: a race, a sprint or qualifying, until the session ends. Its result stays up after that at the night brightness.
 - **[UFC](/using/ufc/)**, for a fighter you follow: their bout, until its result comes down.
