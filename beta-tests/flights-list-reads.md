@@ -1,0 +1,2 @@
+- try: On the Home tab pick Live games while a game is on, then put Weather and Flights in **Choose what to show** and tap Flights. Planes, or a line saying none are near, come up within about 10 seconds in place of **Looking for planes**.
+- bench: With a game live in Live games and Weather kept up from the list, the forecast is read again within a few minutes of being half an hour old.
