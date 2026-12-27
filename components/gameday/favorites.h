@@ -209,6 +209,13 @@ inline bool fav_final_first(const FavGame &g, int64_t now) {
          (g.final_new || now - g.final_epoch < kFinalFirstS);
 }
 
+// The final on the board has its first seconds, and then another favorite's
+// game takes turns with it: a card between games put up now would be cut off
+// by that game. other: another favorite's game is locked.
+inline bool fav_final_then_game(const FavGame &board, bool other, int64_t now, const FavRules &r) {
+  return r.alternate && other && fav_final_first(board, now);
+}
+
 // May the idle playlist show this card? `today` applies the today-only filter.
 inline bool fav_idle_ok(const FavGame &g, int64_t now, const FavRules &r, bool today) {
   if (!g.valid)

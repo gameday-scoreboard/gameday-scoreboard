@@ -3678,6 +3678,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool fav_polled_last_{false};  // the board's poll went after the last team read (team_read_first)
   void rebuild_favorites_(bool keep_cards);
   ::espn::FavRules fav_rules_() const;
+  bool fav_final_then_game_() const;  // no card yet: a final, then another favorite's game
   std::vector<::espn::FavGame> fav_games_() const;
   const ::espn::LeagueInfo *season_league_(const FavEntry &e) const;  // null for one the season cards leave out
   ::espn::FavGame fav_game_(const FavEntry &e, int64_t now) const;

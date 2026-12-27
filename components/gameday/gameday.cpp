@@ -2663,6 +2663,25 @@ uint32_t GamedayComponent::alt_flip_in_ms_() const {
   return ::espn::alternate_flip_in_ms(r, pinned, other, this->fav_base_since_, now);
 }
 
+// Favorite teams on Take turns, with the board's final in its first seconds and
+// another favorite's game next (favorites.h). Asked by the cards' ticks, so no
+// list is built.
+bool GamedayComponent::fav_final_then_game_() const {
+  if (!this->favorites_mode_() || this->prefs4_.collide != 1 || this->fav_shown_ < 0 || this->time_ == nullptr)
+    return false;
+  const int64_t now = (int64_t) this->time_->timestamp_now();
+  const ::espn::FavGame board = this->fav_game_(this->fav_[this->fav_shown_], now);
+  if (!::espn::fav_final_first(board, now))
+    return false;
+  const ::espn::FavRules r = this->fav_rules_();
+  bool other = false;
+  for (const auto &e : this->fav_) {
+    const ::espn::FavGame g = this->fav_game_(e, now);
+    other = other || ((!r.only_list || g.in_list) && ::espn::fav_locked(g, now, r) && !::espn::same_fav_game(g, board));
+  }
+  return ::espn::fav_final_then_game(board, other, now, r);
+}
+
 // Runs the pick and puts the chosen entry's card on the board when it differs
 // from what is up. Returns true on a switch.
 bool GamedayComponent::fav_choose_(int64_t now_epoch) {
@@ -12038,8 +12057,8 @@ void GamedayComponent::msg_show_(const std::string &page) {
   this->fire_action_("msg");  // gd_msg_card in firmware/pages/gameday-live.yaml
 }
 
-// Not over a live game, the demo, a splash, a final's ten seconds, the
-// panel's trouble line or the Game Day card.
+// Not over a live game, the demo, a splash, a final's ten seconds (fifteen with
+// another favorite's game next), the panel's trouble line or the Game Day card.
 bool GamedayComponent::card_between_(uint32_t now, bool message) const {
   return !this->gdcard_shown_ && this->board_between_(now, message);
 }
@@ -12053,7 +12072,7 @@ bool GamedayComponent::board_between_(uint32_t now, bool message) const {
   const bool trouble = ::espn::msg_trouble(this->misses_, this->captive_,
                                            ::espn::clock_late(this->clock_set_(), this->since_join_ms_()));
   return !this->demo_playing_() && this->last_fields_.game_state != "IN" && !trouble && !this->sport_.wins.on &&
-         !this->sport_.wins.plain_up() &&
+         !this->sport_.wins.plain_up() && !this->fav_final_then_game_() &&
          (this->splash_ms_ == 0 || now - this->splash_ms_ >= this->splash_hold_ms_);
 }
 

@@ -3222,6 +3222,22 @@ static void test_fav_final_late() {
   CHECK_EQ(pick_favorite(rain, T + 90, r, 2, T + 60, -1).index, 0);
 }
 
+// Take turns, a final on the board and another favorite's game on: no card
+// between games until the final's fifteen seconds are over and that game is up.
+static void test_fav_final_then_game() {
+  const int64_t T = 1786060800;
+  FavRules r;
+  r.alternate = true;
+  r.release_s = 1800;
+  const FavGame over = fav(GameState::POST, T - 9000, T);
+  CHECK(fav_final_then_game(over, true, T, r) && fav_final_then_game(over, true, T + 14, r));
+  CHECK(!fav_final_then_game(over, true, T + 15, r));
+  CHECK(!fav_final_then_game(over, false, T, r));  // nothing else on: the cards come as before
+  CHECK(!fav_final_then_game(fav(GameState::POST, T - 9000), true, T, r));  // it was over when first read
+  r.alternate = false;  // Stay with the higher team: the final has After the final, cards and all
+  CHECK(!fav_final_then_game(over, true, T, r));
+}
+
 static void test_fav_final_off_board() {
   const int64_t T = 1786060800;
   auto start = [&](bool alternate) {
@@ -16458,6 +16474,7 @@ int main() {
   test_fav_old_news();
   test_fav_look_every();
   test_fav_failed_reads();
+  test_fav_final_then_game();
   test_fav_final_off_board();
   test_fav_final_late();
   test_fav_action();

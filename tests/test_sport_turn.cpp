@@ -743,9 +743,11 @@ static void test_loss_and_a_sport() {
 static void test_final_and_what_is_due() {
   struct Case {
     SportUp up;
-    uint32_t final_ms, film_ms, done_ms;
+    uint32_t final_ms, film_ms, done_ms, next_ms;
   };
-  for (const Case &c : {Case{SportUp::NONE, 29500, 0, 39500}, Case{SportUp::UFC, 80000, 5000, 95000}}) {
+  // next_ms: the other favorite's game waits for the final's fifteen seconds
+  // too (kFinalFirstS), counted in whole seconds from second 29 and from 80
+  for (const Case &c : {Case{SportUp::NONE, 29500, 0, 39500, 44000}, Case{SportUp::UFC, 80000, 5000, 95000, 95500}}) {
     WinRun r;
     FavRules rules;
     rules.alternate = true;
@@ -762,7 +764,7 @@ static void test_final_and_what_is_due() {
     int shown = 0;
     uint32_t flip_ms = 0, card_ms = 0;
     bool card = false;
-    for (uint32_t now = 0; now <= c.done_ms + 5000; now += kTick) {
+    for (uint32_t now = 0; now <= c.next_ms + 5000; now += kTick) {
       if (now == c.final_ms) {
         CHECK(r.page() == c.up);
         games[0].state = GameState::POST;
@@ -775,7 +777,9 @@ static void test_final_and_what_is_due() {
         if (shown == 1)
           flip_ms = now;
       }
-      const bool between = now >= c.final_ms && !r.wins.on && !r.wins.plain_up();
+      const bool between = now >= c.final_ms && !r.wins.on && !r.wins.plain_up() &&
+                           !(shown == 0 && fav_final_then_game(games[0], fav_locked(games[1], kNow + now / 1000, rules),
+                                                               kNow + now / 1000, rules));
       if (msg_turn(true, between, card, now, 0, kMsgPageMs) == MsgTurn::SHOW && card_ms == 0) {
         card = true;
         card_ms = now;
@@ -787,8 +791,9 @@ static void test_final_and_what_is_due() {
     }
     // Only once the page's step has put up what comes next, and that step runs
     // after the picks here: a card before it would flash up in between
-    CHECK(flip_ms == c.done_ms + kTick);
-    CHECK(card_ms == c.done_ms + kTick);
+    CHECK(flip_ms == c.next_ms);
+    // The card isn't up for the seconds in between, to be cut off by that game
+    CHECK(card_ms == c.next_ms);
   }
 
   // The owner picks another game: the last one's final has nothing left to show
