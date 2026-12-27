@@ -243,6 +243,11 @@ static void scrub_tests() {
            "[W][wifi:1174]: Disconnected ssid='<wifi>' bssid=<mac> reason='x'", "ssid= name with a quote in it");
   check_eq(scrub("[W][wifi:1168]: Disconnected ssid='Ann' reason='Probe Request Unsuccessful'"),
            "[W][wifi:1168]: Disconnected ssid='***' reason='Probe Request Unsuccessful'", "short ssid= name");
+  const char *link_names[] = {"http://x' bssid=SmithHome", "http://wifi"};
+  check_eq(scrub("Disconnected ssid='http://x' bssid=SmithHome' bssid=aa:bb:cc:dd:ee:ff reason='x'", link_names, 2),
+           "Disconnected ssid='<wifi>' bssid=<mac> reason='x'", "a name that looks like a link, with ' bssid= in it");
+  check_eq(scrub("two SmithHomes: ssid='http://wifi' reason='x' and http://wifi.example.com/x?key=SECRET", link_names, 2),
+           "two SmithHomes: ssid='<wifi>' reason='x' and <url>", "a link that starts with the name still goes whole");
   check_eq(scrub("a ssid='' b"), "a ssid='' b", "empty ssid= name");
   check_eq(scrub("ssid='cut off\nnext line"), "ssid='<wifi>\nnext line", "ssid= name to the line's end");
   check_eq(scrub("ssid='x' then ssid='Y2' then ssid='Home'"), "ssid='*' then ssid='**' then ssid='****'",

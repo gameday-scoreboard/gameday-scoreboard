@@ -427,6 +427,21 @@ static void test_late_read() {
       p.board(NFL, touchdown(0, 0).event, DAL, 20, PHI, 14, false, ms);
     CHECK(p.seen(touchdown(20, 14), 200000, true));
   }
+#if SOCCER_TWO_LEGS()
+  // A goal another panel read in the league, taken off in this panel's own
+  // read of the same game under the cup.
+  {
+    TeamScores p;
+    TeamScore goal = touchdown(1, 0);
+    goal.kind = CelebKind::GOAL_NET;
+    goal.league = (uint8_t) League::EPL;
+    p.keep(goal, 1000, true);
+    CHECK(p.seen(goal, 2000));
+    p.board((uint8_t) League::UCL, goal.event, DAL, 0, PHI, 0, false, 2000);
+    p.board((uint8_t) League::UCL, goal.event, DAL, 0, PHI, 0, false, 2000 + kTeamBackHoldMs);
+    CHECK(!p.seen(goal, 2000 + kTeamBackHoldMs));
+  }
+#endif
   // A win ESPN took back: the game goes on, and is won later at the same score.
   TeamScores t;
   TeamScore win = touchdown(21, 14);

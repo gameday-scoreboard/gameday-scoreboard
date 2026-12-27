@@ -686,7 +686,7 @@ class TeamScores {
     this->on_ = event;
     for (auto &e : this->last_) {
       const TeamScore &s = e.score;
-      if (e.ms == 0 || s.league != league || s.event != event || (s.team != team && s.team != opp))
+      if (e.ms == 0 || !same_clubs(s.league, league) || s.event != event || (s.team != team && s.team != opp))
         continue;
       // The extra point alone taken off leaves the touchdown (same_score).
       const int least = s.us - (s.kind == CelebKind::TOUCHDOWN ? 2 : 0);

@@ -123,13 +123,18 @@ void GamedayComponent::games_list_(uint32_t now) {
       add(c, 0);
     }
   }
-  if (only)
-    return;
-  ::espn::LeagueMask followed = ::espn::league_bit((uint8_t) this->board_league_());
-  for (uint8_t i = 0; i < FAV_MAX; i++)
-    if (this->fav_counts_(i))
-      followed |= ::espn::league_bit((uint8_t) this->fav_league_(i));
-  ::espn::games_from_days(this->strip_.games, followed, add);
+  ::espn::LeagueMask followed = 0;
+  if (!only) {
+    followed = ::espn::league_bit((uint8_t) this->board_league_());
+    for (uint8_t i = 0; i < FAV_MAX; i++)
+      if (this->fav_counts_(i))
+        followed |= ::espn::league_bit((uint8_t) this->fav_league_(i));
+    ::espn::games_from_days(this->strip_.games, followed, add);
+  }
+  p.feed.drop_unfollowed(now, [&](const ::espn::GamesCand &c) {
+    return (followed & ::espn::league_bit(c.league)) != 0 ||
+           this->games_fav_(c.league, c.away_id, c.home_id) < (only ? (int) kGamesOutside : (int) ::espn::kTileNotFav);
+  });
 }
 
 // The board reads its own game more often than this would: that read counts

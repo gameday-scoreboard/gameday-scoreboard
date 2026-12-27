@@ -680,6 +680,72 @@ test("a rule the panel saved without its answer arriving shows once the list is 
   await expect(morning).toHaveAttribute("aria-checked", "true");
 });
 
+test("a second tap builds on a change the panel saved without answering", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Coffee" }] });
+  await page.goto("/#pictures");
+  await page.locator(".libtile").click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  const morning = sheet.getByRole("switch", { name: "Game day morning" });
+  const between = sheet.getByRole("switch", { name: "Between games" });
+  const held = await holdSets(page, async (route, nth) => {
+    if (nth) return route.continue();
+    await route.fetch();
+    await route.abort();
+  });
+  await morning.click();
+  await expect.poll(() => held.seen).toBe(1);
+  await between.click();
+  held.go();
+  await expect.poll(async () => (await libPosts(request)).map((p) => p.q.r)).toEqual(["5", "4"]);
+  await expect(morning).toHaveAttribute("aria-checked", "true");
+  await expect(between).toHaveAttribute("aria-checked", "false");
+  expect((await libDoc(request)).items[0].r).toBe(4);
+});
+
+test("On a date starts on the day of the tap, also when it is sent after midnight", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Coffee" }] });
+  await page.clock.setFixedTime(new Date(2026, 11, 24, 23, 59, 58));
+  await page.goto("/#pictures");
+  await page.locator(".libtile").click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  const held = await holdSets(page);
+  await sheet.getByRole("switch", { name: "Game day morning" }).click();
+  await expect.poll(() => held.seen).toBe(1);
+  await sheet.getByRole("switch", { name: "On a date" }).click();
+  await page.clock.setFixedTime(new Date(2026, 11, 25, 0, 0, 3));
+  held.go();
+  await expect.poll(async () => (await libPosts(request)).length).toBe(2);
+  expect((await libPosts(request))[1].q).toMatchObject({ m: "12", d: "24" });
+});
+
+test("a list asked for before a delete doesn't bring the picture back", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Coffee" }, { n: "Tree" }] });
+  await page.goto("/#pictures");
+  await expect(page.locator("#libCount")).toHaveText("Yours (2)");
+  // The list read after a rule change is held until the delete is through.
+  let reads = 0, late = 0;
+  let go;
+  const gate = new Promise((ok) => { go = ok; });
+  await page.route("**/gameday/library?_=*", async (route) => {
+    if (reads++) return route.continue();
+    const r = await route.fetch();
+    await gate;
+    await route.fulfill({ response: r });
+    late++;
+  });
+  await page.locator(".libtile").first().click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  await sheet.getByRole("switch", { name: "Game day morning" }).click();
+  await expect.poll(() => reads).toBe(1);
+  page.once("dialog", (d) => d.accept());
+  await sheet.locator("[data-del]").click();
+  await expect(page.locator("#libCount")).toHaveText("Yours (1)");
+  go();
+  await expect.poll(() => late).toBe(1);
+  await page.waitForTimeout(300);
+  await expect(page.locator("#libCount")).toHaveText("Yours (1)");
+});
+
 test("a sheet closed and opened again shows the changes still on their way", async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "Coffee" }] });
   await page.goto("/#pictures");

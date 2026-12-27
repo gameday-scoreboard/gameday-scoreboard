@@ -5759,24 +5759,27 @@ const libMB = (b) => (b / 1048576).toFixed(1) + " MB";
 const plural = (n, one) => n + " " + one + (n === 1 ? "" : "s");
 const libNote = (t) => { $("#libNote").textContent = t; $("#libNote").hidden = !t; };
 const LIB_STALE = "The panel didn't answer, so this list may be out of date. Try again in a minute.";
+const NO_ANSWER = "Device did not respond. Try again.";
 const libPost = async (query, body) => {
 const ms = body ? sendMs(body.size) : query.startsWith("delete=") ? SLOW_MS : ANSWER_MS;
 try {
 const r = await fetchIn("/gameday/library?" + query, body ? { method: "POST", headers: { "Content-Type": body.type }, body } : { method: "POST" }, withJson, ms);
+if (r.ok && !query.startsWith("play=")) libSaves++;
 return r.ok ? r.j : { error: r.j.error || "The panel answered " + r.status + "." };
 } catch (_) {
-return { error: "Device did not respond. Try again.", late: true };
+if (!query.startsWith("play=")) libSaves++;
+return { error: NO_ANSWER, late: true };
 }
 };
 let libLine = Promise.resolve();
-let libSaves = 0;  // changes the panel has answered, or not in time
+let libSaves = 0;
 let libWaiting = [];
 const libForget = (ids) => { libWaiting = libWaiting.filter((w) => !ids.includes(w.id)); };
 let libSync = () => {};  // draws the open sheet again
 const libSet = (id, change) =>
 fetchIn("/gameday/library?" + qs(Object.assign({ set: id }, change)), { method: "POST" }, async (r) =>
 r.ok ? "" : (await r.json().catch(() => ({}))).error || "The panel answered " + r.status + "."
-).catch(() => "Device did not respond. Try again.");
+).catch(() => NO_ANSWER);
 const libLoad = async (tries = 0) => {
 const saves = libSaves;
 try {
@@ -5931,9 +5934,10 @@ const why = await libSet(id, c);
 libSaves++;
 if (!why) Object.assign(latest(), withChange({}, c));
 if (libWaiting.includes(mine)) toast(why || "Saved");
+if (why === NO_ANSWER) await Promise.race([libLoad(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
 libWaiting = libWaiting.filter((w) => w !== mine);
 libSync();
-libLoad().then(() => libSync());
+if (why !== NO_ANSWER) libLoad().then(() => libSync());
 });
 };
 q("n").onchange = () => {
@@ -5945,10 +5949,10 @@ q("n").onkeydown = (ev) => { if (ev.key === "Enter") q("n").blur(); };
 for (const x of rules) {
 q("r" + x.bit).onclick = () => {
 const on = !(libRules(shown()) & x.bit);
+const now = new Date();  // the day of the tap: the change may wait past midnight
 save((p) => {
 const r = on ? libRules(p) | x.bit : libRules(p) & ~x.bit;
 if (x.bit !== 16 || !on || p.d) return { r };
-const now = new Date();
 return { r, m: now.getMonth() + 1, d: now.getDate() };
 });
 };
