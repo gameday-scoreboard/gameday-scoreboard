@@ -1,2 +1,2 @@
-- try [wifi-outage]: Turn off your router. When the panel says it can't find your network, press its top button, open the Game Day app and connect to the panel, then turn the router back on. The panel is back on your Wi-Fi without restarting.
+- try [wifi-outage]: Turn off your router. When it can't find your network, press its top button and connect to it in the Game Day app, then turn the router back on. The panel is back on your Wi-Fi without restarting.
 - bench: Eighty short Wi-Fi outages with a phone linked over Bluetooth, no crash report after any of them.
