@@ -2817,8 +2817,9 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
   // A read of the team, or of its next cup, may name its next game.
   const bool kept = this->fav_shown_ >= 0 && this->final_up();
   // The playlist's own teams first, so its cards come up before the rest. On
-  // a picked page, with a read a minute, the one tried longest ago.
-  const bool picked = this->showing_ == ::espn::Showing::PICKED && !this->standby_;
+  // a picked page watched for rare planes, with a read a minute, the one
+  // tried longest ago.
+  const bool picked = this->rare_takes_() && this->showing_ == ::espn::Showing::PICKED && !this->standby_;
   int refresh = -1;
   for (int pass = 0; pass < 2 && refresh < 0; pass++) {
     for (size_t i = 0; i < this->fav_.size(); i++) {
@@ -5645,16 +5646,15 @@ bool GamedayComponent::standby_read_due_() const {
   if (watch) {
     return ::espn::weather_watch_due(millis(), this->standby_ms_, this->game_read_ms_, this->game_read_failed_,
                                      ::espn::weather_watch_every_ms(live, epoch, kick, this->wake_.lead),
-                                     !live && this->watch_owed_(epoch));
+                                     !live && this->rare_takes_() && this->watch_owed_(epoch));
   }
   const uint32_t every = ::espn::standby_every_ms(this->wake_.on, epoch, kick, this->wake_.lead);
   // A live game has its own read a minute (away_watch_due_).
   return ::espn::standby_read_due(every, millis() - this->standby_ms_, !live && this->standby_owed_(epoch));
 }
 
-// The same under a picked page that watches the owner's games, in Favorite
-// teams. One whose final ESPN still names is asked again as seldom as in the
-// dark.
+// The same for rare planes, under a picked page in Favorite teams. One whose
+// final ESPN still names is asked again as seldom as in the dark.
 bool GamedayComponent::watch_owed_(int64_t now_epoch) const {
   if (!this->favorites_mode_())
     return false;

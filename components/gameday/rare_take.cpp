@@ -77,13 +77,16 @@ void GamedayComponent::rare_tick_() {
   }
 
   const auto *nets = saved_networks::global_saved_networks;
+  // A page that reads nothing from ESPN can't clear an old miss.
+  const uint32_t misses =
+      ::espn::misses_now(this->misses_, this->reads_paused_() && !this->games_watch_(), this->net_.net());
   ::espn::RareTakeInputs in;
   in.on = this->rare_takes_() && !this->demo_playing_();
   in.hold = d.hold;
   in.message = this->msg_shown_;
   in.banner = this->say_up_(now) || this->night_bye_up();
   in.wifi = !network::is_connected() || (nets != nullptr && nets->in_setup()) ||
-            ::espn::msg_trouble(this->misses_, this->captive_,
+            ::espn::msg_trouble(misses, this->captive_,
                                 ::espn::clock_late(this->clock_set_(), this->since_join_ms_()));
   in.busy = this->fl_on_ || this->keep_up() || this->preview_on() || ::espn::walk_shown(this->walk_.walk) ||
             (this->splash_ms_ != 0 && now - this->splash_ms_ < this->splash_hold_ms_);

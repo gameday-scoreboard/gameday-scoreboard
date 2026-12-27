@@ -6,3 +6,4 @@
 - bench: With a receiver serving a rare plane and a favorite's game about to start, the plane comes down within a second of the Turns on time.
 - bench: A team read that hangs or a failed cup read holds rare planes off and is tried again about 15 minutes later.
 - bench: Free internal memory with Take the panel on holds steady through a day of take-overs on 128x64 and 256x64.
+- bench: With a soccer favorite whose club is in no European or continental cup this season, Flights settings gets past "still finding out" within a few minutes and a rare plane comes up.
