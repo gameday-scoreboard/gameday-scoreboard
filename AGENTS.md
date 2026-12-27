@@ -83,7 +83,8 @@ people; this file is the short version.
 - Fuzzing: `make -j3 -C tests fuzz` runs mutated ESPN documents and set
   requests through the parsers under the address and undefined behavior
   sanitizers for 60 seconds a target, three targets at a time, as CI
-  does on every PR;
+  does on every PR into `dev` that changes more than docs, and on every
+  other run;
   `make -C tests fuzz-long` runs 30 minutes a target. clang with libFuzzer
   makes it coverage guided; other compilers get a random mutator. A crash
   leaves its input in `tests/build/crash-*`; pass that file to

@@ -745,6 +745,8 @@ jobs:
           fetch-depth: 2
       - uses: ./.github/actions/docs-only
         id: docs
+        with:
+          reads: docs/site/ # installer.spec.js opens the installer page
       - name: bundle.js and bundle-demo.js are built from the current sources
         if: steps.docs.outputs.only != 'true'
         run: |
