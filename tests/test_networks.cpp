@@ -1092,6 +1092,20 @@ static void test_fix_names_answer() {
     CHECK(out[n - 1] == (uint8_t) sum);
     CHECK((uint8_t) sum == 0x77);  // A0+07+04+48+6F+6D+65+01+42 = 0x277
   }
+  // The network that refused the panel goes first: the app asks for its
+  // password. One not saved, or none, changes nothing.
+  {
+    const char *names[] = {"Home", "Lake", "Cabin"};
+    auto order = [&names]() { return std::string(names[0]) + "," + names[1] + "," + names[2]; };
+    fix_names_lost_first(names, 3, "Cabin");
+    CHECK(order() == "Cabin,Home,Lake");
+    fix_names_lost_first(names, 3, "Cabin");
+    CHECK(order() == "Cabin,Home,Lake");
+    fix_names_lost_first(names, 3, "Hotel");
+    fix_names_lost_first(names, 3, "");
+    fix_names_lost_first(names, 0, "Lake");
+    CHECK(order() == "Cabin,Home,Lake");
+  }
   // Before the press: an empty list, A0 00 A0.
   {
     const size_t n = fix_names_answer(out, sizeof(out), nullptr, 0);

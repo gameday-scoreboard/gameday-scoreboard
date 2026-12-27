@@ -177,12 +177,26 @@ inline bool fix_names_readable(bool needs_button, bool authorized) { return need
 // RPC result: [command][length][name length][name]...[checksum], the
 // checksum the low byte of the sum of every byte before it, the way Improv
 // builds every result. The names in the order given: the network the panel
-// is trying to get back on first (the saved list keeps the last one joined in
-// front). A name that doesn't fit is left out with every name after it; an
+// is trying to get back on first (fix_names_lost_first()), as the app asks
+// for that one's password. A name that doesn't fit is left out with every name after it; an
 // empty list is the answer before the press. Returns the bytes written, or 0
 // when out can't hold even an empty answer.
 static constexpr uint8_t FIX_NAMES_COMMAND = 0xA0;
 static constexpr size_t FIX_NAMES_MAX_PAYLOAD = 255;
+
+// Moves lost to the front, the rest in their order. One not in names changes
+// nothing.
+inline void fix_names_lost_first(const char **names, size_t n, const char *lost) {
+  for (size_t i = 0; i < n; i++) {
+    if (strcmp(names[i], lost) != 0)
+      continue;
+    const char *const name = names[i];
+    for (; i > 0; i--)
+      names[i] = names[i - 1];
+    names[0] = name;
+    return;
+  }
+}
 
 inline size_t fix_names_answer(uint8_t *out, size_t cap, const char *const *names, size_t n) {
   if (out == nullptr || cap < 3)

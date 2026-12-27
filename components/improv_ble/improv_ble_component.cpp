@@ -1192,6 +1192,9 @@ void ImprovBLEComponent::handle_saved_names_() {
       names[n] = copy[n];
       n++;
     });
+    char lost[wifi_list::SSID_SIZE];
+    nets->lost_network(lost);
+    wifi_list::fix_names_lost_first(names, n, lost);
   }
   std::array<uint8_t, improv::RPC_RESPONSE_MAX_SIZE> buf;
   const size_t len = wifi_list::fix_names_answer(buf.data(), buf.size(), names, n);

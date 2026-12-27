@@ -191,17 +191,16 @@ globals:
     type: std::string
     initial_value: ''
   # The network the Lost Wi-Fi screen names, as gameday::panel_text gives
-  # it, so the label's own text compares equal. boot_lost_pick works it out
-  # once an outage: the saved list comes back as a copy, too much for every
-  # 500 ms poll. boot_lost_count is how many networks were saved when it
-  # did, -1 before the first pick and after each join; a Forget or an add
-  # changes the count and picks again. Main loop only.
+  # it, so the label's own text compares equal. boot_refresh sets it when
+  # SavedNetworks::lost_network() gives another name than boot_lost_picked,
+  # its fnv1_hash(), so nothing is allocated on the other polls. Main loop
+  # only.
   - id: boot_lost_name
     type: std::string
     initial_value: ''
-  - id: boot_lost_count
-    type: int
-    initial_value: '-1'
+  - id: boot_lost_picked
+    type: uint32_t
+    initial_value: '0'
   # The network the app last handed over by Bluetooth (improv_ble
   # on_provisioning), empty if none, cleared by the join that uses it. A
   # join to it was set up from the app.
@@ -684,7 +683,12 @@ script:
               const std::string &app_name = App.get_name();
               name = app_name.substr(app_name.rfind('-') + 1);
             } else if (lost) {
-              if (id(boot_lost_count) != (int) id(gd_networks).count()) id(boot_lost_pick).execute();
+              char ssid[wifi_list::SSID_SIZE];
+              const uint32_t picked = id(gd_networks).lost_network(ssid);
+              if (picked != id(boot_lost_picked)) {
+                id(boot_lost_picked) = picked;
+                id(boot_lost_name) = gameday::panel_text(*ssid != '\0' ? std::string(ssid) : w->get_sta().get_ssid().str());
+              }
             } else if (s.what != OffWifi::SETUP) {
               name = network();
             }
@@ -943,18 +947,6 @@ script:
   # happened instead of leaving a stale score on the board. Bluetooth is
   # switched back on by the wifi: on_disconnect handler so the app can find
   # the panel again, exactly as it does on a fresh unit.
-  # Sets boot_lost_name: the first saved network, which is the one the panel
-  # was last on (each connect puts its network at the front) or, after a
-  # Forget, the one it tries next. A network the owner just forgot is never
-  # named, since the panel won't try it again.
-  - id: boot_lost_pick
-    then:
-      - lambda: |-
-          const auto nets = id(gd_networks).list();
-          const std::string name = nets.empty() ? wifi::global_wifi_component->get_sta().get_ssid().str() : nets.front().ssid;
-          id(boot_lost_name) = gameday::panel_text(name);
-          id(boot_lost_count) = (int) nets.size();
-
   - id: boot_wifi_lost
     then:
       # The lines below can't show over an effect (pages/effects.yaml)
@@ -988,9 +980,7 @@ script:
             # boot_refresh's lines now: the fix's step, or Joining for a
             # network left on purpose (wifi: on_disconnect). Calls, not
             # actions: each action costs static RAM.
-            - lambda: |-
-                id(boot_lost_pick).execute();
-                id(boot_refresh).execute(false);
+            - lambda: 'id(boot_refresh).execute(false);'
 
   # The joined moment: the panel is on Wi-Fi it was just given. Connected
   # over the network's name, white, with the win celebration's confetti in

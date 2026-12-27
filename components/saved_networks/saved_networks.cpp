@@ -371,6 +371,7 @@ static bool driver_network(wifi_list::Network *out) {
 
 void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
   this->hotspot_during_app_ = false;
+  this->lost_named_ = 0;
   std::string ssid = ap.get_ssid().str();
   std::string password = ap.get_password().str();
   // The network the join used, from the driver. ap is what is selected in
@@ -628,12 +629,9 @@ SavedNetworks::HotspotFix SavedNetworks::hotspot_fix(bool from_page) {
     if (out.state == wifi_list::TryState::NONE && out.reason == wifi_list::LostReason::JOIN_FAILS) {
       // Any saved network's joins can be the ones failing. One forgotten
       // since says nothing about the rest.
-      const uint32_t failed = this->join_failed_;
-      size_t i = 0;
-      while (i < this->list_.count && fnv1_hash(this->list_.nets[i].ssid) != failed)
-        i++;
-      if (i < this->list_.count)
-        ssid = this->list_.nets[i].ssid;
+      const char *failed = this->saved_ssid_(this->join_failed_);
+      if (failed != nullptr)
+        ssid = failed;
       else
         out.reason = wifi_list::LostReason::UNKNOWN;
     }
@@ -642,6 +640,35 @@ SavedNetworks::HotspotFix SavedNetworks::hotspot_fix(bool from_page) {
   if (tell)
     this->set_timeout("hotspot-hold", wifi_list::HOTSPOT_READ_MS, [this]() { this->end_hotspot_hold_(); });
   return out;
+}
+
+const char *SavedNetworks::saved_ssid_(uint32_t hash) const {
+  for (size_t i = 0; i < this->list_.count; i++) {
+    if (fnv1_hash(this->list_.nets[i].ssid) == hash)
+      return this->list_.nets[i].ssid;
+  }
+  return nullptr;
+}
+
+uint32_t SavedNetworks::lost_network(char (&ssid)[wifi_list::SSID_SIZE]) {
+  auto reason = wifi_list::LostReason::UNKNOWN;
+#ifdef USE_IMPROV_BLE
+  // Before join_failed_, as in hotspot_fix().
+  if (improv_ble::global_improv_component != nullptr)
+    reason = improv_ble::global_improv_component->lost_reason();
+#endif
+  std::lock_guard<std::mutex> lock(this->mutex_);
+  const char *name = nullptr;
+  if (reason == wifi_list::LostReason::JOIN_FAILS)
+    name = this->saved_ssid_(this->join_failed_);
+  else if (reason == wifi_list::LostReason::UNKNOWN)
+    name = this->saved_ssid_(this->lost_named_);
+  if (name == nullptr)
+    name = this->list_.count > 0 ? this->list_.nets[0].ssid : "";
+  strncpy(ssid, name, sizeof(ssid) - 1);
+  ssid[sizeof(ssid) - 1] = '\0';
+  this->lost_named_ = fnv1_hash(name);
+  return this->lost_named_;
 }
 
 void SavedNetworks::note_join_failed(const uint8_t *ssid, size_t len) {
