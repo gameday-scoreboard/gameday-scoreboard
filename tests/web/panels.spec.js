@@ -167,15 +167,18 @@ test("the power button switches that panel, and all of them at once", async ({ p
   await page.getByRole("button", { name: "Turn Office off" }).click();
   await expect(card(page, "Office").locator(".panline")).toHaveText("Panel is off");
   await expect(page.getByRole("button", { name: "Turn Office on" })).toHaveAttribute("aria-pressed", "false");
-  expect(asked).toContain("POST 192.168.1.21/gameday/panels?on=0");
+  // The button changes with the tap, before the panels are asked, so what
+  // reached them is waited for.
+  await expect.poll(() => asked).toContain("POST 192.168.1.21/gameday/panels?on=0");
   // One is still on, so the button turns all off, then all on.
+  const own = async () => (await (await request.get("/_log")).json()).filter((l) => l.path === "/gameday/panels").map((l) => l.q.on);
   await page.locator("#pansAll").click();
   await expect(page.locator("#pansAll")).toHaveText("Turn all on");
+  await expect.poll(own).toEqual(["0"]);
   await page.locator("#pansAll").click();
   await expect(page.locator("#pansAll")).toHaveText("Turn all off");
-  expect(net["192.168.1.21"].me.on).toBe(true);
-  const log = await (await request.get("/_log")).json();
-  expect(log.filter((l) => l.path === "/gameday/panels").map((l) => l.q.on)).toEqual(["0", "1"]);
+  await expect.poll(() => net["192.168.1.21"].me.on).toBe(true);
+  await expect.poll(own).toEqual(["0", "1"]);
 });
 
 test("a panel that stops answering says so with when it was last seen, and can be removed", async ({ page, request, net }) => {
@@ -561,7 +564,7 @@ test("a panel switched off on the card stays out of the list's Team up switch, T
   expect(net[KITCHEN].me.teamup).toBe("off");
   await page.locator("#pansAll").click();
   await expect(page.locator("#pansAll")).toHaveText("Turn all on");
-  expect(net[KITCHEN].me.on).toBe(false);
+  await expect.poll(() => net[KITCHEN].me.on).toBe(false);
   expect(net[GARAGE].me).toMatchObject({ on: true, teamup: "off" });
   expect(posts(asked).filter((a) => a.includes(GARAGE))).toEqual([]);
   // Another panel's page keeps its own, so the link hands it over.
