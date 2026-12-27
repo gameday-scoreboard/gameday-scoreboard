@@ -200,6 +200,7 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - 🌺 Hawai'i home games that start after midnight Eastern come up in Live games, and on a panel you turn on during one
 - ⚽ In **Live games** with no favorites, the final score of a soccer match won on penalties says who won, like **PSG win 4-3 on penalties**. It used to say only **FT-Pens**
 - 🏆 With two of your teams on at once and **Take turns** picked, a win is celebrated even when it comes while the other game is up. The final takes the board as soon as it's in, for its whole **Stays after the final** time. It used to pass with no celebration about one time in three
+- ⏱️ With **Stay with the higher team** picked and **Score banner** off, a favorite still playing gets the board once the higher team's final has had its **Stays after the final** time. Finals from hours before used to go first, for that long each
 
 ## v2026.12.1
 
