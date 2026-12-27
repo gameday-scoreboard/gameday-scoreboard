@@ -60,6 +60,13 @@ FINAL = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 # A PR into dev that changes nothing else skips the firmware builds.
 DOCS_ONLY = re.compile(r"^(docs|beta-tests)/|^[^/]+\.md$")
 
+
+def docs_only(changed, reads=""):
+    """Whether only docs changed, and none of them in `reads`, a folder the
+    job's own tests read ("docs/site/")."""
+    return all(DOCS_ONLY.search(p) and not (reads and p.startswith(reads)) for p in changed)
+
+
 # What counts as a firmware change. The generated web bundles don't.
 FIRMWARE = re.compile(r"^(firmware|components)/")
 GENERATED = re.compile(r"^firmware/web/(bundle|bundle-demo)\.js$")
@@ -421,6 +428,9 @@ def selftest():
         assert DOCS_ONLY.search(f), f
     for f in ("firmware/gameday.yaml", "components/gameday/x.h", WORKFLOW, "scripts/x.py", "firmware/README.md"):
         assert not DOCS_ONLY.search(f), f
+    site, page = "docs/site/index.html", "docs/wiki/x.md"
+    assert docs_only([site, page]) and docs_only([page], "docs/site/")
+    assert not docs_only([page, site], "docs/site/") and not docs_only([page, "scripts/x.py"])
     assert NO_DOCS.search("x\n- No owner-visible change, no docs: test fixtures only\n")
     assert NO_DOCS.search("* no OWNER-visible change, no docs:refactor")
     for body in ("No owner-visible change, no docs: <why>", "No owner-visible change, no docs:\nfixtures only",
@@ -596,6 +606,7 @@ def main():
     ap.add_argument("--body-file", help="the PR description (default: BODY from the environment)")
     ap.add_argument("--label", action="append", default=[], help="a label the PR has")
     ap.add_argument("--docs-only", action="store_true", help="print true when the PR needs no firmware build")
+    ap.add_argument("--reads", default="", metavar="FOLDER", help="with --docs-only: docs the job's tests read, like docs/site/")
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
     # Windows' console encoding can't print an emoji from the changelog.
@@ -622,7 +633,7 @@ def main():
         os.chdir(text("rev-parse", "--show-toplevel").strip())
         if args.docs_only:
             pr = make_pr()
-            print("true" if pr.base_name == "dev" and all(DOCS_ONLY.search(p) for p in pr.changed) else "false")
+            print("true" if pr.base_name == "dev" and docs_only(pr.changed, args.reads) else "false")
             return 0
         return run(args.rules, make_pr)
     except (Bad, CantRun, OSError) as e:
