@@ -146,13 +146,15 @@ On iPhone and Android, if the panel lost its Wi-Fi, see [A panel that lost its W
 :::
 
 :::note[Coming in the next app update]
-On Android, when the panel answers but its scores or forecast stop, **Home** says whose problem it is, in the same words as the panel and the device page:
+When the panel answers but its scores or forecast stop, **Home** says whose problem it is, in the same words as the panel and the device page:
 
 - **Can't get online**: there's no internet on the panel's Wi-Fi. Try restarting the router.
-- **Waiting on ESPN**: your internet is fine and ESPN isn't answering.
-- **Waiting on the forecast**: your internet is fine and the weather service isn't answering. This one shows with the panel on **Weather**, and on the **Weather** card's settings.
+- **Waiting on ESPN**: ESPN isn't answering. If it stays up, your internet works.
+- **Waiting on the forecast**: the weather service isn't answering. If it stays up, your internet works. This one shows with the panel on **Weather**, and on Android on the **Weather** card's settings too.
 
-With no game up, the headline has a line under it that says what to do or when the panel tries again. During a game the headline sits by the score. It goes away by itself once the panel gets through. On the demo panel, every fourth tap on **Refresh** shows one of them for a minute. A real panel needs firmware newer than v2026.12.1.
+With no game up, the headline gets a line under it that says what to do or when the panel tries again. On iPhone that line comes with the panel on **Scoreboard** or **Weather**, once the panel has checked your internet. During a game, just the headline shows: at the top of the card on iPhone, by the score on Android. On iPhone, **Can't get online** shows with another page up too, like **Clock**. The headline goes away by itself once the panel gets through.
+
+To see them on the demo panel, tap **Stop the demo's scores or weather** in the menu under its name on iPhone. On Android, every fourth tap on **Refresh** shows one. Each stays for a minute. A real panel needs firmware newer than v2026.12.1.
 :::
 
 #### A panel that lost its Wi-Fi
