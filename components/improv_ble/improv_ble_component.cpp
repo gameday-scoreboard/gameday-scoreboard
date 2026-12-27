@@ -22,8 +22,8 @@
 #include "esphome/components/provisioning/provisioning.h"
 #endif
 // GAMEDAY: begin
+#include "app_handover.h"
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
-#include "esphome/components/saved_networks/app_handover.h"
 #include "esphome/components/saved_networks/saved_networks.h"
 #include "esphome/components/saved_networks/setup_network.h"
 #endif
@@ -572,16 +572,10 @@ void ImprovBLEComponent::process_incoming_data_() {
         sta.set_password(command.password.c_str());
         this->connecting_sta_ = sta;
         // GAMEDAY: begin
-        // Only a real network counts: "Reset Wi-Fi" leaves a blank SSID, and
-        // a retry after a failed handover already holds the old network.
-        // get_sta() is blank while ESPHome rescans between reconnect attempts,
-        // so fall back to the network the panel was last connected to.
-        if (this->state_ != improv::STATE_PROVISIONING) {
-          wifi::WiFiAP current = wifi::global_wifi_component->get_sta();
-          if (current.get_ssid().empty())
-            current = this->last_connected_sta_;
-          this->restore_sta_ = current.get_ssid().empty() ? wifi::WiFiAP{} : current;
-        }
+        // The network to go back to, the one last connected to when none is
+        // selected right now. Still blank on a new panel.
+        this->restore_sta_ =
+            wifi_list::named_or(wifi::global_wifi_component->get_sta(), this->last_connected_sta_);
         this->joined_since_handover_ = false;
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
         // Joins that fail from here are the app's network, not the saved one.
@@ -668,70 +662,30 @@ void ImprovBLEComponent::on_wifi_connect_timeout_() {
   // Put the right network in memory before the state change below: improv's
   // on_start (pages/boot.yaml) redraws the screen from it at once, and a
   // failed network still there reads as a real one the panel has lost.
-  if (this->setup_mode_) {
-    // After "Reset Wi-Fi" the panel had a blank network, which is what keeps
-    // it in setup (components/saved_networks). Put that back rather than
-    // clearing the list: Bluetooth and the hotspot stay up, the app can send
-    // the name and password again, and gd_setup_window takes the panel back
-    // to its saved networks once the owner has gone. setup_network() is
-    // blank too but matches no open network nearby (setup_network.h).
+  auto *w = wifi::global_wifi_component;
+  const wifi_list::GoBack back = wifi_list::go_back(
+      this->setup_mode_, !this->restore_sta_.get_ssid().empty(),
+      [this]() { return this->restore_networks_ && this->restore_networks_(); },
+      [this]() {
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
-    wifi::global_wifi_component->set_sta(saved_networks::setup_network());
+        return this->lost_unsaved_.load();
 #else
-    wifi::global_wifi_component->set_sta(wifi::WiFiAP{});
+        return false;
 #endif
-  } else if (!this->restore_sta_.get_ssid().empty()) {
-    // Go back to the network the panel had, which is still the one saved in
-    // flash. Upstream clears the list here, which left a panel with a wrong
-    // password offline until a power cycle and kept the offline restart in
-    // gameday-common.yaml from firing. The handover narrowed the live list
-    // to the new network, so the other saved networks come back too.
-    wifi::WiFiAP back = this->restore_sta_;
-    // Keep in step with give_up() in the host stub
-    // (tests/wifi_stubs/.../improv_ble_component.h), which test_saved_networks
-    // runs this decision through.
-    if (this->restore_networks_) {
+      });
+  if (back.live == wifi_list::LiveList::BEFORE) {
+    w->set_sta(this->restore_sta_);
+  } else if (back.live == wifi_list::LiveList::SETUP) {
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
-      const bool unsaved = this->lost_unsaved_.load();
-#endif
-      // No list handed back (every saved network forgotten): the live list
-      // is still the app's failed network, and ESPHome's retries after the
-      // one below would try only that.
-      if (!this->restore_networks_())
-        wifi::global_wifi_component->set_sta(this->restore_sta_);
-#ifdef USE_GAMEDAY_SAVED_NETWORKS
-      // The handover began during the hotspot page's minute, so restore_sta_
-      // is the network typed there. Handing the list back ended that try
-      // (saved_networks apply_()), and joining it again now would count its
-      // wrong password against the saved networks once the quiet is over.
-      // The front saved network instead, as the hotspot minute's end does.
-      if (unsaved && !this->lost_unsaved_.load()) {
-        const wifi::WiFiAP front = wifi::global_wifi_component->get_sta();
-        if (!front.get_ssid().empty())
-          back = front;
-      }
-#endif
-    } else {
-      wifi::global_wifi_component->set_sta(this->restore_sta_);
-    }
-    wifi::global_wifi_component->start_connecting(back);
-  } else {
-    // A new panel, nothing to go back to: back to setup, with the setup
-    // network in memory as after "Reset Wi-Fi". Upstream's clear_sta() leaves
-    // no network, and ESPHome 2026.12.2 looks at a join only while it has one
-    // (WiFiComponent::loop(), has_sta()). On Wi-Fi that takes over 30 seconds
-    // to let the panel in, the radio then got on unnoticed: nothing was saved
-    // and the panel stayed in setup, on every try.
-    // Not over a network typed on the hotspot page during this try, which is
-    // in memory and nowhere else until it joins: restore_networks_() is true
-    // for that one. In step with give_up() in the host stub, as above.
-#ifdef USE_GAMEDAY_SAVED_NETWORKS
-    if (!this->restore_networks_ || !this->restore_networks_())
-      wifi::global_wifi_component->set_sta(saved_networks::setup_network());
+    w->set_sta(saved_networks::setup_network());
 #else
-    wifi::global_wifi_component->clear_sta();
+    w->clear_sta();
 #endif
   }
+  if (back.join == wifi_list::JoinNow::FRONT)
+    w->start_connecting(wifi_list::named_or(w->get_sta(), this->restore_sta_));
+  else if (back.join == wifi_list::JoinNow::BEFORE)
+    w->start_connecting(this->restore_sta_);
   // GAMEDAY: end
   this->set_error_(improv::ERROR_UNABLE_TO_CONNECT);
   this->set_state_(improv::STATE_AUTHORIZED);
@@ -755,14 +709,10 @@ void ImprovBLEComponent::check_wifi_connection_() {
 
   if (this->state_ == improv::STATE_PROVISIONING) {
     // GAMEDAY: begin
-    // is_connected() stays true for a moment after the handover starts, on
-    // the network the panel already had. Only a network joined since, with
-    // the name sent, is a success to report and save.
-    if (!this->joined_since_handover_)
-      return;
     std::array<char, wifi::SSID_BUFFER_SIZE> now{};
     wifi::global_wifi_component->wifi_ssid_to(now);
-    if (strncmp(now.data(), this->connecting_sta_.get_ssid().c_str(), now.size()) != 0)
+    if (!wifi_list::on_sent_network(this->joined_since_handover_, now.data(),
+                                    this->connecting_sta_.get_ssid().c_str()))
       return;
     // A network list still going out would land after the result below and
     // replace it on the characteristic.
