@@ -233,6 +233,7 @@ inline void games_number(GamesCanvas &c, int cx, int y, int v, GamesNum n, uint3
   if (len > 2) {
     n.w -= n.w > 9 ? 4 : n.w > 6 ? 2 : 0;
     n.tx = n.tx > 2 ? n.tx - 1 : n.tx;
+    n.tx = std::min<int>(n.tx, (n.w - 1) / 2);  // a hole left in the 0, 6, 8 and 9
     n.gap = 1;
   }
   int wide = len * n.w + (len - 1) * n.gap;
