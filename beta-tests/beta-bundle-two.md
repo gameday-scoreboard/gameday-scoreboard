@@ -4,4 +4,4 @@
 - bench: On a computer, open a setting from Find a setting, then click its own tab. The page beside the list has no Home link that does nothing.
 - bench [update]: Tap Turn on for tonight, then update from the current beta. The screen comes back on and stays on until the night hours end.
 - bench [update]: During the night hours, switch the screen off by hand, then update from the current beta. The screen stays off, and comes back on when the night hours end.
-- bench [update]: With no night hours on, switch the screen off by hand, then update from the current beta. The screen comes back on, as it does after any restart.
+- bench [update]: With no night hours on, switch the screen off by hand, then update from the current beta. The screen comes back on this once, because the old version doesn't remember it was off. Switch it off again and tap Reboot. It stays off.
