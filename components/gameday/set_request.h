@@ -56,6 +56,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "takeover", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
+                                     "rots", "rot", "rotgo", "rothold",
                                      "f1scenes", "f1moments", "f1driver", "f1look", "celebnow", "golfscenes", "walk",
                                      "golfmoments", "hometeams", "offer", "big", "scores", "serpentine",
                                      "ufccards", "ufcfighters", "teamword", "teamup", "teamask",
@@ -71,6 +72,8 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
 // keepfav, fxlist, which effect playlist plays now (like Showing, not kept),
+// rot, rotgo and rothold, whether the rotation is on, the row it goes to and
+// the one it keeps up (the same),
 // tourney, a tournament row that is only there while its tournament is on,
 // celebnow, a celebration played now (celeb_now.h), walk, the setup
 // screen while a phone's setup walkthrough is open (walk.h), hometeams,
@@ -79,8 +82,9 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
 inline bool set_key_once(const char *k) {
   return strcmp(k, "keepfav") == 0 || strcmp(k, "fxlist") == 0 || strcmp(k, "tourney") == 0 ||
          strcmp(k, "celebnow") == 0 || strcmp(k, "walk") == 0 || strcmp(k, "hometeams") == 0 ||
-         strcmp(k, "offer") == 0 || strcmp(k, "teamask") == 0 || strcmp(k, "tv_sync") == 0 ||
-         strcmp(k, "tv_pick") == 0 || strcmp(k, "tv_reject") == 0;
+         strcmp(k, "offer") == 0 || strcmp(k, "rot") == 0 || strcmp(k, "rotgo") == 0 || strcmp(k, "rothold") == 0 ||
+         strcmp(k, "teamask") == 0 || strcmp(k, "tv_sync") == 0 || strcmp(k, "tv_pick") == 0 ||
+         strcmp(k, "tv_reject") == 0;
 }
 
 // Set keys whose value is a secret: never in the state document or the
@@ -669,6 +673,10 @@ enum class SetKind : uint8_t {
   KEEPFAV,      // team: a button-only team (playlists.h) becomes a full favorite
   FX_LISTS,     // text, every effect playlist (fx_playlists.h parse_fx_lists); "" clears them
   FX_LIST,      // value, the effect playlist to play from the top, 0 = stop the one playing
+  ROTS,         // text, the owner's rotation (rotation.h rot_parse); "" clears it
+  ROT,          // on, the rotation plays
+  ROT_GO,       // value, the row of the rotation to put up now, from 1; text, what it shows ("lib:12"), "" when not said
+  ROT_HOLD,     // value, the row to keep up until play, as ROT_GO; 0 plays on
   F1_SCENES,    // mask, the F1 page's scenes picked (racing_settings.h f1_scenes_from); at least one
   F1_MOMENTS,   // on, the F1 page's moments (lights out, overtakes, the chequered flag)
   F1_DRIVER,    // text, the driver the F1 page follows, "NOR"; "" for none
@@ -974,6 +982,28 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.kind = SetKind::FX_LISTS;
     op.text = v;
     return true;
+  }
+  if (k == "rots") {
+    // Rows this firmware can't show are left out where it is saved.
+    op.kind = SetKind::ROTS;
+    op.text = v;
+    return true;
+  }
+  if (k == "rot")
+    return on(SetKind::ROT);
+  if (k == "rothold" && v == "0") {
+    op.kind = SetKind::ROT_HOLD;
+    op.value = 0;
+    return true;
+  }
+  if (k == "rotgo" || k == "rothold") {
+    // "2" or "2:lib:12": a row's place, 1 to 16 (rotation.h kRotRows), and
+    // what it shows, so rows moved since still find it. One that isn't there,
+    // or with the rotation off, does nothing where the rows are known.
+    op.kind = k == "rotgo" ? SetKind::ROT_GO : SetKind::ROT_HOLD;
+    const size_t colon = v.find(':');
+    op.text = colon == std::string::npos ? "" : v.substr(colon + 1);
+    return parse_whole_int(v.substr(0, colon), op.value) && op.value >= 1 && op.value <= 16;
   }
   if (k == "f1scenes") {
     // "track,battle": the scene words in any order, at least one

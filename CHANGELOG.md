@@ -37,7 +37,7 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-The device page is new, with a live picture of your panel you can tap to change it. Keep score of your own games, put two or four live games up at once and team up your panels. Some things work differently, so read Heads up.
+The device page is new, with a live picture of your panel. Put your screens and pictures in a list the panel goes round, keep score of your own games, and see two or four live games at once. Some things work differently, so read Heads up.
 
 ### ⚠️ Heads up
 
@@ -73,14 +73,14 @@ The device page is new, with a live picture of your panel you can tap to change 
 - 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Flights** on the Display tab
 - 📍 A panel with no town finds it by itself and asks **Is this your town?** when you pick **Weather** or **Flights** under **Showing**
 - 🏠 **Home** on the device page: while the panel shows Weather, Flights or any screen other than the Scoreboard, the choice of **Favorite teams** or **Live games** folds into one line with **Back to scores**
-- 🖼️ **Showing** on Home picks the screen by picture: a tile for each one with what the panel draws there, in place of the dropdown
+- 🔁 **Showing** on the Home tab is now one list of your screens and pictures: set the order and how long each stays up, and the panel goes round them. Tap one's picture to keep it up until you press play. Your team's game still takes over, and the list goes on after the final
 - 🛰️ **Flights**: with no plane nearby, the panel looks out to 50 miles and shows the nearest one, or the weather or the clock (**When the sky is empty**)
 - 🛰️ **Flights** shows the Space Station while it passes over your home, with where to look and whether you can see it (**Show the Space Station passing over**, on to start)
 - 🏁 **F1**: **Look** on the F1 card picks what a 256x64 or 128x128 screen shows during a race or sprint: the big track and the timing tower taking turns, or either one all race
 - ⛳ **Golf** page's leaderboard on a 64x64 or 128x64 panel races the top three in three tall lanes, with each name beside its lane and the score in big type
 - ⛳ **Golf leaderboard** between games puts the leader on a strip of course with a pin flag on their hole, and shows each change since its last turn as it happens, with the golfers you follow taking turns in the third row
 - ⛳ **Golf** page on a 256x64 or 128x128 screen: the leaderboard, **How they got here**, **Movers today**, **Your golfer**, the **Course map**, the **Hole cam** and the short films fill the whole screen, in bigger letters, with the scorecard's and the course map's 18 holes in one row on the strip
-- 🥊 **UFC** board on a 256x64 or 128x128 screen: bigger faces and a round clock twice the size fill the whole screen, with the names, records, round, place on the card and weight class around them. Up next, the flags board, the result splash and the knockdown fill it too
+- 🥊 **UFC** board on a 256x64 or 128x128 screen: bigger faces and a round clock twice the size fill the whole screen, with the names, records, round, place on the card and weight class around them. Up next, the flags board and the result splash fill it too, and a knockdown bursts gold behind the word and shakes the screen
 - 📐 **Panel size** on the device page and setup's **Which panels does it drive?** offer **192x64**, for three 64x64 panels in a row: the game with two more scores or the time and date beside it, and Weather, Flights, Golf, F1 and **UFC** use the third panel for more of their page
 - ✈️ **Flights**: a fifth **Look**, **The trip**, draws the plane's route as a line with the plane moving along it, and where it is in its flight, like **Climbing out of DFW** or **Landing at DAL in 6 min**. **Take turns** includes it when the plane's route is known
 - 🖼️ **Pictures** tab on a Waveshare board with a storage area: a library of up to 200 of your GIFs and pictures, up to 1 MB each, that take turns between games. Add a video clip and the device page makes it a GIF for the panel. Tap one to rename it or **Show now**, and **Select** deletes several at once, or all of them. A factory reset erases them, so keep your own copies

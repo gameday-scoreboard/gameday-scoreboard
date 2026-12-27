@@ -30,6 +30,10 @@ constexpr uint32_t kGamesSoonMs = 60u * 1000, kGamesLaterMs = 5u * 60 * 1000;
 constexpr uint32_t kGamesFailMs = 15u * 1000;
 // A score after a longer gap than this between two reads is old news.
 constexpr uint32_t kGamesFreshMs = 90u * 1000;
+// A live game whose last good read is this old leaves the screen, since
+// nothing there says how old a score is. About the third miss in a row, when
+// the board's ticker starts to say "no update for".
+constexpr uint32_t kGamesStaleMs = 3u * 60 * 1000;
 // A row's own show plays this far before its game takes the big place.
 constexpr uint32_t kGamesTradeMs = 2300;
 
@@ -56,13 +60,20 @@ struct GamesCand {
 struct GamesRead {
   GamesCand c;
   Spot spot;
-  bool ok{false};          // spot is a read of it
+  bool ok{false};          // spot is a read of it, and not an old one (kGamesStaleMs)
   uint8_t fails{0};        // reads failed in a row
   uint32_t read_ms{0};     // the last try
+  uint32_t good_ms{0};     // the last read that worked, 0 for none
   uint32_t scored_ms{0};   // the last score seen, 0 for none
   uint32_t final_ms{0};    // when it was seen to end, 0 if it was over at its first read
   char logo[2][160]{};     // the two logos' addresses, made at the first read
 };
+
+// Whether the board's copy of its own game can stand for the feed's read: a
+// live score isn't an old one. age_ms: since that game was read, not since the
+// board's last read of any. Alternate puts a favorite's game up as it was last
+// read, which can be long ago when only that game's reads fail.
+inline bool games_board_read_counts(bool live, uint32_t age_ms) { return !live || age_ms < kGamesStaleMs; }
 
 struct GamesFeed {
   std::array<GamesCand, kGamesCandMax> cand;
@@ -123,6 +134,10 @@ struct GamesFeed {
   // equal: the places are the same size (games_both_big, or an even look), so
   // no trades.
   void step(uint8_t spots, bool equal, uint32_t now) {
+    for (GamesRead &r : this->pool) {
+      if (r.ok && r.spot.state == TileState::LIVE && now - r.good_ms >= kGamesStaleMs)
+        r.ok = false;  // off the screen until a read of it works
+    }
     for (size_t i = 0; i < this->cands; i++)
       this->cand[i].t = this->fresh_(this->cand[i].t, now);
     std::array<TileGame, kGamesCandMax> &all = this->tiles_;
@@ -135,7 +150,9 @@ struct GamesFeed {
       if (k >= pick.n)
         continue;
       const TileGame &t = all[pick.at[k]];
-      live += t.state == TileState::LIVE ? 1 : 0;
+      const GamesRead *r = this->find(t.event);
+      const bool stale = r != nullptr && !r->ok && r->good_ms != 0;
+      live += t.state == TileState::LIVE && !stale ? 1 : 0;
       held += t.state == TileState::FINAL && t.ended_s < kTileFinalHoldS ? 1 : 0;
       this->keep_(this->cand[pick.at[k]]);
     }
@@ -146,7 +163,7 @@ struct GamesFeed {
     for (size_t k = 0; k < pick.n; k++) {
       const GamesRead *r = this->find(this->want[k]);
       ready += r != nullptr && r->ok ? 1 : 0;
-      tried += r != nullptr && (r->ok || r->fails > 0) ? 1 : 0;
+      tried += r != nullptr && r->read_ms != 0 ? 1 : 0;
     }
     const bool enough = live >= 2 || (this->up && live == 1 && held >= 1);
     this->up = spots >= 2 && enough && this->n >= 2 && (this->up || (ready >= 2 && tried == pick.n));
@@ -175,10 +192,11 @@ struct GamesFeed {
     return best;
   }
 
-  void read_ok(uint32_t event, const Spot &spot, uint32_t now) {
+  // age_ms: how long ago it was read, for the board's copy.
+  void read_ok(uint32_t event, const Spot &spot, uint32_t now, uint32_t age_ms = 0) {
     GamesRead *r = this->find(event);
-    if (r == nullptr)
-      return;
+    if (r == nullptr || (r->ok && age_ms > now - r->good_ms))
+      return;  // not wanted any more, or it has a newer one
     now = now == 0 ? 1 : now;
     const Spot before = r->spot;
     const bool fresh = r->ok && now - r->read_ms < kGamesFreshMs;
@@ -214,6 +232,7 @@ struct GamesFeed {
     r->ok = true;
     r->fails = 0;
     r->read_ms = now;
+    r->good_ms = now - age_ms == 0 ? 1 : now - age_ms;
   }
 
   void read_failed(uint32_t event, uint32_t now) {
@@ -330,9 +349,11 @@ struct GamesFeed {
       if (r != nullptr && r->ok)
         on[c++] = e;
     }
-    for (size_t p = 0; p < this->n && c < most; p++)  // still up until the new one is read
-      if (!in_(on, this->place[p]) && this->find(this->place[p]) != nullptr)
+    for (size_t p = 0; p < this->n && c < most; p++) {  // still up until the new one is read
+      const GamesRead *r = this->find(this->place[p]);
+      if (!in_(on, this->place[p]) && r != nullptr && r->ok)
         on[c++] = this->place[p];
+    }
     std::array<uint32_t, kTilesMax> next{};
     for (size_t p = 0; p < this->n; p++)
       next[p] = in_(on, this->place[p]) ? this->place[p] : 0;

@@ -46,6 +46,10 @@ In football the big game has the down and distance too. The rows have the score,
 
 The big game, or the first one in the other looks, is read from ESPN every 10 seconds and the others every 20.
 
+## When scores stop coming in
+
+A live game the panel hasn't been able to read for about three minutes leaves the screen, so an old score never sits there looking live. With no internet they all leave, and the normal board comes back with [**no update for**](/using/ticker/) and the minutes in its ticker. The games come back by themselves once ESPN can be read again.
+
 ## What each size shows
 
 With **Hot seat**:
