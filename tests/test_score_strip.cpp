@@ -235,7 +235,7 @@ static void test_games_followed() {
     }
     std::unique_ptr<GamesFeed> feed(new GamesFeed());
     uint32_t now = kNow;
-    auto run = [&](uint16_t followed, const uint8_t *lg, size_t n) {
+    auto run = [&](LeagueMask followed, const uint8_t *lg, size_t n) {
       strip_show(reads, days, lg, ticker ? n : 0, now, kClock);  // ticker_put_
       for (int i = 0; i < 20; i++, now += 500) {
         feed->clear();
@@ -259,17 +259,17 @@ static void test_games_followed() {
       return n;
     };
     // The Saturday has three on, the baseball day has one
-    run(scan_league_bit(ncaa) | scan_league_bit(mlb), both, 2);
+    run(league_bit(ncaa) | league_bit(mlb), both, 2);
     CHECK(feed->up && from(ncaa) == 3 && from(mlb) == 1);
     // The last baseball team comes off the favorites: the fourth place goes
     // to the next college kickoff
-    run(scan_league_bit(ncaa), &ncaa, 1);
+    run(league_bit(ncaa), &ncaa, 1);
     CHECK(feed->up && from(ncaa) == 4 && from(mlb) == 0);
     CHECK(!days.empty() && std::any_of(days.begin(), days.end(), [&](const StripGame &g) { return g.league == mlb; }));
     // From Live games to Favorite teams: the days it went through are kept,
     // and the screen starts from the favorites' leagues
     feed.reset(new GamesFeed());
-    run(scan_league_bit(ncaa), &ncaa, 1);
+    run(league_bit(ncaa), &ncaa, 1);
     CHECK(feed->up && from(ncaa) == 4 && from(mlb) == 0);
   }
 }

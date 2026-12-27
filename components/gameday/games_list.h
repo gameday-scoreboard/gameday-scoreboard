@@ -8,18 +8,18 @@
 #include <cstdint>
 
 #include "games_feed.h"
-#include "live_scan.h"
+#include "league_mask.h"
 #include "score_strip.h"
 
 namespace espn {
 
-// Every game of the leagues in `followed` (scan_league_bit), handed to add
+// Every game of the leagues in `followed` (league_bit), handed to add
 // with its interest. The days of a league no longer followed stay in the
 // list, in case it is back soon, but nothing reads them again. A game's `on`
 // is the ticker's own: false for all while its other scores are off.
-template<typename Add> void games_from_days(const StripList &days, uint16_t followed, Add add) {
+template<typename Add> void games_from_days(const StripList &days, LeagueMask followed, Add add) {
   for (const StripGame &g : days) {
-    if ((followed & scan_league_bit(g.league)) == 0)
+    if ((followed & league_bit(g.league)) == 0)
       continue;
     GamesCand c;
     c.t.event = g.event;

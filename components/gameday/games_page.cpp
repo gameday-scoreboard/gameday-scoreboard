@@ -125,10 +125,10 @@ void GamedayComponent::games_list_(uint32_t now) {
   }
   if (only)
     return;
-  uint16_t followed = ::espn::scan_league_bit((uint8_t) this->board_league_());
+  ::espn::LeagueMask followed = ::espn::league_bit((uint8_t) this->board_league_());
   for (uint8_t i = 0; i < FAV_MAX; i++)
     if (this->fav_counts_(i))
-      followed |= ::espn::scan_league_bit((uint8_t) this->fav_league_(i));
+      followed |= ::espn::league_bit((uint8_t) this->fav_league_(i));
   ::espn::games_from_days(this->strip_.games, followed, add);
 }
 
