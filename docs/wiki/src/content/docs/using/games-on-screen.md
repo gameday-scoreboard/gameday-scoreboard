@@ -24,7 +24,7 @@ A single 64x64 panel has no room for a second game, so the setting isn't on its 
 - **Your favorites come first**, in the order of your list, however many games are on that day.
 - **Then the closest games with the least time left.** In Favorite teams they come from the leagues of your favorites; in Live games, from the leagues you follow.
 - **With four places and fewer live games**, the rest go to your favorites' next games, then the next ones to start.
-- **A final stays up** for two minutes, or 30 seconds when another live game is waiting for its place.
+- **A final stays up** for two minutes, or 30 seconds when another live game is waiting for its place. The side that lost is dimmed, on penalties too.
 
 A game that was postponed says **PPD**, a canceled one **CANC** and a suspended one **SUSP**. The narrow rows in Hot seat on 128x64 have room for three letters.
 

@@ -47,8 +47,12 @@ inline bool games_both_big(int w, int h) { return w >= 256 || h >= 128; }
 
 namespace detail {
 
+// Dimmed on a final: the side with fewer points, or the one that lost on
+// penalties, whose goals are level (or more, in a second leg).
 inline bool games_lost(const Spot &g, int i) {
-  return g.state == TileState::FINAL && g.side[i].score < g.side[1 - i].score;
+  if (g.state != TileState::FINAL)
+    return false;
+  return g.pens >= 0 ? g.pens != i : g.side[i].score < g.side[1 - i].score;
 }
 inline uint32_t games_score_rgb(const Spot &g, int i, uint32_t t) {
   if (games_lost(g, i))
