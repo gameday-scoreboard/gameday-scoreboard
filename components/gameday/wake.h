@@ -7,8 +7,8 @@
 // game's final has been up for the league's linger: stay on the scoreboard
 // (as before), turn off, or show the clock until the next game is near. The night schedule
 // (night.h) still has the last word on brightness, so a panel woken inside
-// its hours stays dim until the game is live, or dark until they end. Off out
-// of the box.
+// its hours stays dim until the game, race, round or bout is on, or dark until
+// the hours end. Off out of the box.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -185,6 +185,7 @@ struct SportsOn {
   bool look{false};  // sports are looked for now: never on a picked page, nor dark with Wake off or for the night
   uint8_t on{0};     // on now, so After the game waits for it
   uint8_t due{0};    // with a driver, golfer or fighter the owner follows, on or about to start: wakes the panel
+  uint8_t mine{0};   // on, with one of them: a dimmed night goes to the normal brightness for it
   uint8_t read{0};   // read lately enough to know that it is not on
   uint64_t event[kSportBits]{};  // for each bit of due, ESPN's id of that session or bout; 1 for golf
 };
@@ -235,6 +236,7 @@ struct WakeFacts {
   bool scan_other{false};   // and another game of the owner's
   int64_t kick{0};          // the soonest start of a game of the owner's still ahead
   bool keep{false};         // Keep score is up on a lit panel (keep_score.h)
+  bool off_board{false};    // the owner's list plays and never gets to the Scoreboard (rot_off_board)
 };
 
 // The picked Weather page reads the owner's games for its bottom row.
@@ -257,6 +259,14 @@ inline bool followed_live(const WakeFacts &f) {
   if ((f.standby || watch) && f.read_age_ms > 5u * 60u * 1000u)
     return false;
   return f.board_in || f.awaits_read || f.fav_in;
+}
+
+// What the automatic update waits for: a game the panel follows, a game
+// somebody keeps score of on it, or a race, golf round or bout on a lit
+// Scoreboard. Those three only ever show there, so none counts while the
+// owner's list has no turn for it.
+inline bool update_waits(const WakeFacts &f) {
+  return f.keep || (f.sport.on != 0 && !f.standby && !f.off_board) || followed_live(f);
 }
 
 // Whether a game of a favorite is in progress, for owner_live_night and
@@ -299,13 +309,16 @@ inline WakeInputs wake_inputs(const WakeFacts &f) {
   return in;
 }
 
-// The night schedule's state now. A game of the owner's is only asked about
-// inside the hours, where it matters. A game people keep score of on the
-// panel holds the night off until they are done, a screen-off night too: they
-// are using the panel.
+// The night schedule's state now. A game of the owner's, or a race, round or
+// bout of theirs, is only asked about inside the hours, where it matters.
+// With a page picked no sport is looked for, so none counts, nor while the
+// owner's list never gets to the Scoreboard. With the Scoreboard in the list it
+// counts all along: the brightness doesn't change with each turn. A game people
+// keep score of on the panel holds the night off until they are done, a
+// screen-off night too: they are using the panel.
 inline Night night_now(const NightPrefs &n, const WakeFacts &f, bool skipped) {
   const bool owner_live = n.on && f.clock_valid && night_window(n.start, n.end, f.minute) &&
-                          owner_live_night(owner_games(f));
+                          ((f.sport.mine != 0 && !f.off_board) || owner_live_night(owner_games(f)));
   const Night night = night_state(n, f.clock_valid, f.minute, owner_live, skipped);
   return f.keep && night_holding(night) ? Night::GAME : night;
 }

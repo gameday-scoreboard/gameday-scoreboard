@@ -1847,12 +1847,22 @@ void test_list_sports() {
   SCHECK(sport_list_scan(NFL | NBA, teams).size() == 2, "a team's league that is a sport already: read once");
   SCHECK(sport_list_scan(NHL, {}).size() == 1, "sports alone");
   const uint8_t nfl = (uint8_t) League::NFL, nba = (uint8_t) League::NBA;
-  SCHECK(sport_list_keeps(NFL, teams, nfl, 21, 22), "any NFL game");
-  SCHECK(sport_list_keeps(NFL, teams, nba, 6, 13) && sport_list_keeps(NFL, teams, nba, 13, 6),
-         "the Mavericks game, home or away");
-  SCHECK(!sport_list_keeps(NFL, teams, nba, 13, 2), "another NBA game isn't in the rotation");
-  SCHECK(!sport_list_keeps(NFL, teams, (uint8_t) League::WNBA, 6, 2), "the same id in another league isn't the team");
-  SCHECK(sport_list_keeps(0, teams, nba, 13, 2), "no sport playlist: every game");
+  SCHECK(!sport_list_teams_only(NFL, nfl), "every NFL game");
+  SCHECK(sport_list_teams_only(NFL, nba), "the NBA for the Mavericks alone");
+  SCHECK(!sport_list_teams_only(0, nba), "no sport playlist: every game");
+  // The finals rotation's days are read again when the games they leave out
+  // change, and only then.
+  const std::vector<TeamRef> mavs = {{nba, 6}}, spurs = {{nba, 24}}, wnba = {{(uint8_t) League::WNBA, 6}};
+  const uint32_t key = sport_list_finals_key(0, NFL, teams);
+  SCHECK(sport_list_finals_key(0, 0, {}) == 0, "Live games: every game");
+  SCHECK(sport_list_finals_key(0, NFL | NBA, teams) == 0, "both teams' leagues read whole: every game");
+  SCHECK(sport_list_finals_key(0, NFL, {{nba, 0}}) == 0, "an empty slot is no team");
+  SCHECK(key != 0 && key == sport_list_finals_key(0, NFL, mavs), "the Cowboys' league is read whole anyway");
+  SCHECK(key == sport_list_finals_key(0, NFL, {teams[1], teams[0]}), "the order changes nothing");
+  SCHECK(key != sport_list_finals_key(0, NFL, spurs), "another team");
+  SCHECK(key != sport_list_finals_key(0, NFL, wnba), "the same id in another league");
+  SCHECK(sport_list_finals_key(1, NFL, mavs) != key, "a tournament row");
+  SCHECK(sport_list_finals_key(1, NFL, {}) != sport_list_finals_key(2, NFL, {}), "another tournament row");
 
   // '@lg' alone (the settings import, for a playlist sent without sports)
   // keeps the sports the playlist of that name has.
@@ -2257,6 +2267,18 @@ void test_remote() {
   SCHECK(solo_unused(1u << 0, favs, btn, 4) == 1, "the mark alone decides, not where it is");
   remote_parse("team:nhl:25", btn[3]);
   SCHECK(solo_unused(solo, favs, btn, 4) == 0, "any of the four buttons keeps it");
+  // Button 4's team is up on its own. Its mark goes once the team is no
+  // button-only team any more, and stays while it only moves.
+  SCHECK(!held_team_gone(4, btn, 4, favs, solo), "a button-only team up lost its mark");
+  SCHECK(!held_team_gone(0, btn, 4, favs, solo) && !held_team_gone(5, btn, 4, favs, solo), "no such button is held");
+  SCHECK(!held_team_gone(3, btn, 4, favs, solo), "a league button's mark is not a team's");
+  SCHECK(held_team_gone(4, btn, 4, favs, 0), "a full favorite now, still marked as held");
+  std::vector<TeamRef> left = favs, moved_to(favs.rbegin(), favs.rend());
+  for (auto &f : left)
+    if (f == TeamRef{NHL, 25})
+      f = TeamRef{};
+  SCHECK(held_team_gone(4, btn, 4, left, remap_mask(solo, favs, left)), "out of the favorites, still marked as held");
+  SCHECK(!held_team_gone(4, btn, 4, moved_to, remap_mask(solo, favs, moved_to)), "a move lost the held mark");
 
   SCHECK(parse_set("keepfav", "nfl:21", op, kFavMax) && op.kind == SetKind::KEEPFAV && op.team.league == NFL &&
              op.team.id == 21,

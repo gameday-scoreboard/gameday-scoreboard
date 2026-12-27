@@ -45,7 +45,7 @@ Every 3 minutes between games, the next picture takes the screen for 10 seconds.
 
 Your pictures work like your [message between games](/using/messages/#a-message-between-games):
 
-- They never cover a live game, a celebration, or the panel's own trouble messages, like **No internet**.
+- They never cover a live game, a celebration, or the panel's own trouble messages, like **Can't get online**.
 - They wait while a golf round, a race, a bout or two or four games have the screen, while you're [keeping score](/using/keep-score/), and while a page or an effect from [After the final](/using/between-games/#a-page-that-takes-over-after-the-final) is up. The next picture in line, or one you just added, comes up once the board is back.
 - They take turns with your message, the [news](/using/news/) and the [College Top 25](/using/top-25/): only one is on the screen at a time. A message on **Whenever no game is on** keeps the board, so the pictures wait. If you add one then, the device page says so; to give pictures a turn, change **Show it** under **Message between games** to a time, like **Every 2 minutes**.
 
@@ -114,7 +114,7 @@ Every 3 minutes between games, the next picture in the library takes the screen,
 Each picture has its own rules, set on its sheet under **When it plays**: tap the picture on the Pictures tab. The line under each tile says its rules, and **When they play** under the tiles lists every rule with its pictures, read only; each row's **Open** brings up the picture to change it. A picture can have more than one rule on.
 
 - **Between games**: the picture takes its turn with the others, every 3 minutes between games. A new picture starts with this on.
-- **Game day morning**: from 6 AM until noon by the panel's clock, on a day one of your [favorites](/using/favorites/) plays, the picture joins the turns of the pictures on **Between games**, until the game starts. It counts with the panel on [Favorite teams](/using/modes/#favorite-teams), not in **Live games**. A game that starts before 6 AM or the next day doesn't make a game day morning.
+- **Game day morning**: from 6 AM until noon by the panel's clock, on a day one of your [favorites](/using/favorites/) plays, the picture joins the turns of the pictures on **Between games**, until the game starts. A game with no start time yet counts on its own day, all morning. It counts with the panel on [Favorite teams](/using/modes/#favorite-teams), not in **Live games**. A game that starts before 6 AM or the next day doesn't make a game day morning.
 - **On a date**: pick a month and a day. All that day, from midnight to midnight by the panel's clock, the picture has every turn between games, ahead of the pictures that take turns between games, which wait for the next day. Two pictures on the same date take turns with each other. It comes back every year; a picture on Feb 29 plays only in a leap year. Turning it on starts on today's date.
 
 With every rule off, the tile says **Not playing**, and the picture comes up only when you tap **Show now** or in [your own rotation](/using/rotation/). Turning **On a date** back on brings back the date it had.

@@ -2,3 +2,4 @@
 - try: On a 128x64 or bigger panel, set **Games at once** to **Four games** with a favorite playing. When it wins, the win takes the whole screen for 10 seconds, then the games come back
 - bench: two favorites win within seconds of each other with four games up, and the wins play one after the other
 - try: The same with a loss: the board shows the final score for 10 seconds, with no celebration, then the other sport comes back
+- bench: While a list of screens plays, a favorite's win takes the whole screen for 10 seconds, a loss shows its final score for 10 seconds with no celebration, and the list goes on after each

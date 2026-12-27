@@ -85,6 +85,10 @@ struct WinTurns {
     return up;
   }
 
+  // One is on the screen or about to be. The owner's list of screens stays on
+  // the Scoreboard for it (rotation_screen.cpp): off it, step() drops them.
+  bool showing() const { return this->on || this->n != 0 || this->held_ms != 0; }
+
   bool keeps(uint32_t event) const { return event == this->plain_event && this->plain_up(); }
 
   // The game on the board now. Another one, picked by the owner, has no use

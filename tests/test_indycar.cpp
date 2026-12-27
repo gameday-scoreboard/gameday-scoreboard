@@ -193,7 +193,8 @@ static void test_follow() {
 #if LEAGUE_NASCAR()
   CHECK(kBoards == 2 && board_at(SportUp::NASCAR) == 0);
   // One hands the page to the other
-  CHECK(sport_want(SportUp::NASCAR, true, true, true, SportUp::INDYCAR) == SportUp::INDYCAR);
+  CHECK(sport_want(SportUp::NASCAR, true, true, false, SportUp::INDYCAR) == SportUp::INDYCAR);
+  CHECK(sport_want(SportUp::NASCAR, true, true, true, SportUp::INDYCAR) == SportUp::UFC);
   CHECK(sport_want(SportUp::INDYCAR, false, false, false, SportUp::NASCAR) == SportUp::NASCAR);
   char keys[kLiveSportsText];
   live_sports_keys(kLiveSportsAll, keys);

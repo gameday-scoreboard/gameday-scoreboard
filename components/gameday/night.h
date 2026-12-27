@@ -3,10 +3,10 @@
 // The night schedule: between two times the owner sets, the panel runs at
 // its own night brightness or switches its light off. A dimmed night goes to
 // the normal brightness for a live game of the owner's team or one of their
-// favorites until it ends; a screen-off night stays dark whatever is on. The
-// owner can skip the rest of either (a remote press, a team pick, Power on).
-// Off out of the box. Pure, with no ESPHome includes, so the host tests
-// compile it directly.
+// favorites, or a race, golf round or bout they follow, until it ends; a
+// screen-off night stays dark whatever is on. The owner can skip the rest of
+// either (a remote press, a team pick, Power on). Off out of the box. Pure,
+// with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
 #include <cstdint>
@@ -119,7 +119,7 @@ enum class Night : uint8_t {
   DAY = 0,   // off, outside its hours, or no clock yet
   DIM,       // at the night brightness
   DARK,      // screen off
-  GAME,      // its hours, at the normal brightness: a dimmed night with a live game of the owner's, or Keep score up (wake.h)
+  GAME,      // its hours, at the normal brightness: a dimmed night with a game, race, round or bout of the owner's, or Keep score up (wake.h)
   SKIPPED,   // its hours, but the owner turned it off for the rest of this night
 };
 
@@ -263,7 +263,7 @@ inline bool night_wait_clock(bool kept_off, bool clock_valid, bool in_setup, uin
 enum class NightKept : uint8_t {
   NONE = 0,
   OURS,    // off, switched off by the schedule
-  THEIRS,  // off, switched off by anybody else
+  THEIRS,  // off, switched off by anybody else, before a crash or a dip in the power
 };
 struct NightBoot {
   NightKept kept{NightKept::NONE};
@@ -282,7 +282,7 @@ inline NightLightDo night_boot_step(NightBoot &b, Night next, bool clock_valid, 
     return theirs && !b.moved ? NightLightDo::ON : NightLightDo::NONE;
   if (clock_valid && next != Night::DAY)
     return theirs && b.moved ? NightLightDo::OFF : NightLightDo::NONE;
-  // The hours are over, so it lights as after any other restart, or the
+  // The hours are over, so it lights as after any other crash, or the
   // wait for the time is.
   const bool light = theirs && !b.moved && !asleep;
   b.moved = b.moved || b.kept != NightKept::NONE;

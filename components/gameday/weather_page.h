@@ -120,7 +120,7 @@ struct WxPageIn {
   const char *addr{nullptr};  // the device page's address ("gameday-74de74.local"), for the ask with no town
   bool not_found{false};  // the lookup answered and knows no such place
   bool fresh{false};      // a forecast read within kWxFreshMs
-  bool failing{false};    // the last read or lookup failed
+  Trouble trouble{Trouble::NONE};  // the last read or lookup failed, and why (trouble.h)
   bool fahrenheit{true};
   WxHold hold{WxHold::TURNS};  // the bottom line's setting
   WxLook look{WxLook::SKY};    // the look up now (wx_look_now)
@@ -549,7 +549,7 @@ inline void wx_page_compose(const WxPageIn &in, const WxForecast &f, WxPageView 
   wx_town_ask(ask, sizeof(ask), in.addr);
   const char *msg = !in.town                   ? ask
                     : in.not_found             ? "Town not found"
-                    : !in.fresh || !f.valid    ? (in.failing ? "Can't reach the weather" : "Getting the forecast")
+                    : !in.fresh || !f.valid    ? (in.trouble != Trouble::NONE ? trouble_head(in.trouble) : "Getting the forecast")
                                                : nullptr;
   if (msg != nullptr) {
     wx_page_message(v, msg);

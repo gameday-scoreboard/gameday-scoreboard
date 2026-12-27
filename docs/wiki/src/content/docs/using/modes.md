@@ -52,7 +52,7 @@ With **Switch every** under a minute, the panel moves between the games it found
 
 Leave **Pick the best game** off for a random game and a move every **Switch every**.
 
-A late game, like a 10:30 PM Eastern college football kickoff on the West Coast, stays in Live games until it ends, past midnight too.
+A late game, like a 10:30 PM Eastern college football kickoff on the West Coast, stays in Live games until it ends, past midnight too. A Hawai'i home game that starts after midnight Eastern comes up too.
 
 A soccer match has no stops in play, so it counts as at a break from the 45th minute to halftime and from the 90th minute on. The panel looks once per break: a long break, like a hockey intermission, gets one look instead of one every **Switch every**.
 
@@ -63,7 +63,7 @@ Turn on **Favorites take over**, on the Teams tab under **Switch every**, and a 
 - The panel moves to a favorite's game when it starts, even in the middle of another game, and stays there until it ends. A panel that loses power during the game comes back to it and stays there too.
 - When the game on the board ends, its final and your team's win show before the panel moves on to another game.
 - Your favorite is the panel's own team, on the left, and its scores always get a splash, the same as in Favorite teams. The other side's follow **Opponent scores too**.
-- **Two teams at once** on the Teams tab picks what happens when two of them play, the same setting Favorite teams uses. **Stay with the higher team** stays on the favorite higher in your list, and moves to a higher one when its game starts. **Take turns** switches between your favorites' games every **Switch every**.
+- **Two teams at once** on the Teams tab picks what happens when two of them play, the same setting Favorite teams uses. **Stay with the higher team** stays on the favorite higher in your list, and moves to a higher one when its game starts, after a power cut too. **Take turns** switches between your favorites' games every **Switch every**.
 - Only favorites in the leagues Live games follows count. On automatic leagues, that's all of them.
 
 Turning **Favorites take over** on, or adding a favorite while it's on, brings a favorite's game that's on now to the board within a few seconds.
@@ -80,18 +80,20 @@ Until you pick any, Live games follows the leagues of your favorites, and the pa
 
 With no favorites, or only golfers, it follows every league, as a new panel does, with men's and women's college basketball from the Top 25 games, so tapping Live games on a new panel keeps what it was showing. No league shows as a chip then. Tapping one under **More leagues** follows only that league; tap more to add them.
 
-**F1**, **Golf** and **UFC** are in the same list, under **Racing**, **Golf** and **Fighting**. With one on, the Scoreboard puts that sport's page up by itself while a race, a sprint or qualifying ([F1](/using/f1/)), a round on the Golf page's tours ([Golf](/using/golf/#the-golf-page)) or a bout ([UFC](/using/ufc/)) is on, whoever is in it, and goes back to the live games after. With a live game on too, the two take turns, each for **Switch every** (at least 30 seconds), and a switch waits up to 15 seconds for a celebration or a film to finish. If a favorite of yours wins its game during the sport's turn, the win screen takes the whole screen for its 10 seconds, then the sport comes back. If the game on the board ends in a loss or a tie, the final score has the screen for 10 seconds, with no celebration, before the sport comes up. With **Celebrations** on **Off** a win does the same. They're apart from the leagues: turning one on or off leaves your leagues as they are, and the panel stays on **Scoreboard**.
+**F1**, **Golf** and **UFC** are in the same list, under **Racing**, **Golf** and **Fighting**. With one on, the Scoreboard puts that sport's page up by itself while a race, a sprint or qualifying ([F1](/using/f1/)), a round on the Golf page's tours ([Golf](/using/golf/#the-golf-page)) or a bout ([UFC](/using/ufc/)) is on, whoever is in it, and goes back to the live games after. With a live game on too, the two take turns, each for **Switch every** (at least 30 seconds), and a switch waits up to 15 seconds for a celebration or a film to finish. If a favorite of yours wins its game during the sport's turn, the win screen takes the whole screen for its 10 seconds, then the sport comes back. If the game on the board ends in a loss or a tie, the final score has the screen for 10 seconds, with no celebration, before the sport comes up. With **Celebrations** on **Off** a win does the same. With two or more live games on and **Pick the best game** off, only the time a game is on the screen counts toward its **Switch every**, so each still gets its share. They're apart from the leagues: turning one on or off leaves your leagues as they are, and the panel stays on **Scoreboard**.
 
 ### When nothing is live
 
 What the panel shows depends on whether you have favorites:
 
 - **With favorites**, it shows your first favorite's card, as in [How a team's game is shown](#how-a-teams-game-is-shown), with a line like "No live NFL games, showing DAL" at the front of the ticker. It keeps looking, and switches to a live game when one starts. When you switch to Live games, that card comes up at once if the panel read it in the last six hours, while the panel checks what's on; the line joins the ticker once it has checked, and a game that's on takes the board as soon as the panel finds it, usually within a second or two.
-- **With no favorites**, it rotates through the games still to come today under **Later today**, each with both logos, the start time and the TV channel, then the latest final scores for every league it follows, under headers like "Yesterday's NHL scores". Games that start after midnight in your time zone come under **Tomorrow**. The days are your own time zone's. For final scores, a day lasts until 4 AM: at 1 AM tonight's games are still today's, and a game that started at 1 AM counts with the evening before. When no game is left today, a "Next" card names the next matchup and its time, like "Next: BOS at NYR Thu 6:00 PM", or "vs" for a game at a neutral site, like a bowl game or a tournament game. A game drops off the Later today list once it starts.
+- **With no favorites**, it rotates through the games still to come today under **Later today**, each with both logos, the start time and the TV channel, then the latest final scores for every league it follows, under headers like "Yesterday's NHL scores". Games that start after midnight in your time zone come under **Tomorrow**. The days are your own time zone's. For final scores, a day lasts until 4 AM: at 1 AM tonight's games are still today's, and a game that started at 1 AM counts with the evening before. When no game is left today, a "Next" card names the next matchup and its time, like "Next: BOS at NYR Thu 6:00 PM", or "vs" for a game at a neutral site, like a bowl game or a tournament game. A game drops off the Later today list once it starts, or when ESPN lists it as postponed or canceled. After a night with the screen off, or days on another page, the panel looks up what it missed, so a game that ended while you slept is there in the morning.
 
 A ranked college team has its AP rank on the tickers of the Later today and final score cards too, like "#19 ILL" at the end of the line, the same as in a game's own [ticker](/using/ticker/#what-it-shows).
 
-The panel waits for the next kickoff before it checks again, instead of checking every few minutes, and never waits more than 3 hours.
+On the final score card of a soccer match won on penalties, the ticker says who won, like "PSG win 4-3 on penalties".
+
+The panel waits for the next kickoff before it checks again, instead of checking every few minutes, and never waits more than 3 hours. It also checks when the day's list of games changes, at 4 AM Eastern (5 AM in summer), so an early match in Europe comes up when it kicks off.
 
 A check that fails, on a slow or dropped connection or because ESPN answered with an error, is tried again within a few minutes instead of waiting for that kickoff. The check for a live game comes first: a day of final scores that won't load is tried again after it, so it never holds up a game that kicked off.
 

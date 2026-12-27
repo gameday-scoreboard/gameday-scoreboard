@@ -639,7 +639,35 @@ static void test_set() {
   CHECK(set_key_once("rot") && set_key_once("rotgo") && set_key_once("rothold"));
 }
 
+// Whether the list ever gets to the Scoreboard, where a followed race would be
+static void test_off_board() {
+  const auto list = [](const char *text) {
+    RotStore st{};
+    rot_parse(text, st);
+    return st.list[0];
+  };
+  const RotList both = list("A=clock|10,scoreboard|10,lib:3|20"), none = list("A=clock|10,weather|10");
+  RotPlay p;
+  p.up = true;
+  CHECK(!rot_off_board(both, p, 0));  // on the clock now, the Scoreboard still to come
+  CHECK(rot_off_board(none, p, 0));
+  // The clock kept up, then the Scoreboard
+  CHECK(rot_off_board(both, p, 1));
+  p.row = 1;
+  CHECK(!rot_off_board(both, p, 2));
+  // The kept picture is gone and the others have their turns
+  CHECK(!rot_off_board(both, p, 3));
+  // A game has the panel, then a row asked for over it
+  p.row = 0;
+  p.up = false;
+  p.game = true;
+  CHECK(!rot_off_board(none, p, 1));
+  p.up = p.now = true;
+  CHECK(rot_off_board(none, p, 1));
+}
+
 int main() {
+  test_off_board();
   test_text();
   test_saved();
   test_order();

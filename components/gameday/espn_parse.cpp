@@ -329,6 +329,8 @@ GameSnapshot final_snapshot(const Final &f) {
   g.opp_logo = team_logo_url((League) f.league, f.home_id, f.home_abbr.c_str());
   g.sport = league_sport((League) f.league);
   hockey_snapshot((League) f.league, g);
+  g.soc.team_shootout = f.away_shootout;
+  g.soc.opp_shootout = f.home_shootout;
   g.game_name = f.round;  // "" off a tournament row; a card's snapshot, built once per card like the logos above
   return g;
 }
@@ -736,18 +738,15 @@ using detail::records_line;
 using detail::venue_line;
 
 std::string no_game_text(bool clock_set, bool live_mode, bool no_game_confirmed, uint32_t misses, bool captive,
-                         uint32_t since_join_ms) {
+                         uint32_t since_join_ms, Net net) {
   if (captive)
     return "Wi-Fi needs a sign-in";
-  if (clock_late(clock_set, since_join_ms))
-    return "No internet";
-  if (!clock_set)
+  const bool late = clock_late(clock_set, since_join_ms);
+  if (!clock_set && !late)
     return "Getting ready";
-  if (live_mode)
+  if (!late && no_game_confirmed && !(live_mode && misses >= kLiveMisses))
     return "";
-  if (!no_game_confirmed && misses > 0)
-    return "Can't reach ESPN";
-  return "";
+  return trouble_head(score_trouble(late, misses, net));
 }
 
 std::string status_text(const GameSnapshot &s, const TickerOptions &o, const std::string &kickoff_local) {

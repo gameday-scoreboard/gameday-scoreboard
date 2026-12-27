@@ -273,14 +273,14 @@ test("a favorite says no game scheduled only once ESPN said so", async ({ page, 
   const t = (abbr, name, id) => ({ l: "nfl", id, abbr, name });
   await reset(request, {
     mode: 4,
-    game: { s: "NOT_FOUND", l: "nfl", why: "Can't reach ESPN" },
+    game: { s: "NOT_FOUND", l: "nfl", why: "Waiting on ESPN" },
     next: [
       { slot: 1, t: t("DAL", "Dallas Cowboys", 6) },
       { slot: 2, t: t("HOU", "Houston Texans", 34), none: true },
     ],
   });
   await page.goto("/");
-  await expect(page.locator("#msg")).toHaveText("Can't reach ESPN");
+  await expect(page.locator("#msg")).toHaveText("Waiting on ESPN");
   await expect(page.locator("#upnextList .un.fav .w")).toHaveText(["Not checked yet", "No game scheduled"]);
 });
 
@@ -337,20 +337,20 @@ test("no game renders the empty board for favorites and for live modes", async (
 });
 
 test("an empty board shows the panel's reason, and the default only when the panel has none", async ({ page, request }) => {
-  await reset(request, { game: { s: "NOT_FOUND", l: "nfl", why: "Can't reach ESPN" }, next: [] });
+  await reset(request, { game: { s: "NOT_FOUND", l: "nfl", why: "Waiting on ESPN" }, next: [] });
   await page.goto("/");
   await expect(page.locator("#board")).toHaveClass(/empty/);
   await expect(page.locator("#gstate")).toHaveText("NO GAME");
-  await expect(page.locator("#msg")).toHaveText("Can't reach ESPN");
+  await expect(page.locator("#msg")).toHaveText("Waiting on ESPN");
 
   await reset(request, { game: { s: "NOT_FOUND", l: "nfl", why: "Getting ready" }, next: [] });
   await page.reload();
   await expect(page.locator("#msg")).toHaveText("Getting ready");
 
   // Favorites with teams has its own default, but the panel's reason wins
-  await reset(request, { mode: 4, game: { s: "NOT_FOUND", l: "nfl", why: "Can't reach ESPN" }, next: [] });
+  await reset(request, { mode: 4, game: { s: "NOT_FOUND", l: "nfl", why: "Waiting on ESPN" }, next: [] });
   await page.reload();
-  await expect(page.locator("#msg")).toHaveText("Can't reach ESPN");
+  await expect(page.locator("#msg")).toHaveText("Waiting on ESPN");
 
   await reset(request, { game: { s: "NOT_FOUND", l: "nfl" }, next: [] });
   await page.reload();
@@ -4623,6 +4623,24 @@ for (const [city, timezoneId] of [["Indianapolis", "America/Indiana/Indianapolis
   });
 }
 
+// British Columbia stopped changing its clocks in 2026, so US Pacific is an hour off all winter.
+test.describe("in Vancouver", () => {
+  test.use({ timezoneId: "America/Vancouver" });
+  test("the panel gets British Columbia's own zone", async ({ page, request }) => {
+    await reset(request);  // US Central, following the browser
+    await page.goto("/");
+    await expectSet(request, { tz: "14" });
+    await expect(page.locator("#toast")).toHaveText("Timezone set to British Columbia and Yukon from this browser");
+    await expect(page.locator("#toast")).toBeVisible();
+    await page.goto("/#device/time");
+    await expect(page.locator("#tzline")).toBeVisible();
+    await expect(page.locator("#tzline")).toContainText("British Columbia and Yukon · set from this browser");
+    await page.getByRole("button", { name: "choose manually" }).click();
+    await expect(page.locator("#tzsel")).toBeVisible();
+    await expect(page.locator("#tzsel option", { hasText: /British Columbia|Alberta|Manitoba/ })).toHaveText(["British Columbia and Yukon", "Alberta and Saskatchewan", "Manitoba"]);
+  });
+});
+
 test.describe("in New York", () => {
   test.use({ timezoneId: "America/New_York" });
   test("a browser zone the panel never got isn't called set, and goes again once the panel answers", async ({ page, request }) => {
@@ -5549,6 +5567,95 @@ test("a Wi-Fi that wants a sign-in says how to fix it, in place of the panel's r
   await page.reload();
   await expect(page.locator("#stale")).toHaveText("data stale");
   await expect(page.locator("#stale")).toBeVisible();
+});
+
+// The panel's own words (trouble.h), as the fixture has them.
+const NO_NET = { s: "offline", head: "Can't get online", text: "No internet on this Wi-Fi. Try restarting the router." };
+const NO_ESPN = { s: "espn", head: "Waiting on ESPN", text: "Your internet is fine. Scores will be back soon." };
+const NO_WX = { s: "weather", head: "Waiting on the forecast", text: "Your internet is fine. Trying again in 5 minutes." };
+
+test("an empty board says whose problem it is, with what to do under it", async ({ page, request }) => {
+  for (const t of [NO_NET, NO_ESPN]) {
+    await reset(request, { misses: 3, trouble: t, game: { s: "NOT_FOUND", l: "nfl", why: t.head }, next: [] });
+    await page.goto("/");
+    await page.reload();
+    await expect(page.locator("#msg")).toHaveText(t.head);
+    await expect(page.locator("#msgWhy")).toHaveText(t.text);
+    await expect(page.locator("#stale")).toBeHidden();  // said once, in the middle
+  }
+  // Before the internet has been checked there is only the headline
+  await reset(request, { misses: 1, trouble: { s: "espn", head: NO_ESPN.head }, game: { s: "NOT_FOUND", l: "nfl", why: NO_ESPN.head }, next: [] });
+  await page.reload();
+  await expect(page.locator("#msg")).toHaveText(NO_ESPN.head);
+  await expect(page.locator("#msgWhy")).toBeHidden();
+  // Scores are back
+  await reset(request);
+  await page.reload();
+  await expect(page.locator("#gstate")).toHaveText("UPCOMING");
+  await expect(page.locator("#msg")).toBeHidden();
+  await expect(page.locator("#msgWhy")).toBeHidden();
+});
+
+test("a game whose score stopped keeps it up, with the reason in the corner", async ({ page, request }) => {
+  const g = (await (await request.get("/gameday/state")).json()).game;
+  for (const t of [NO_NET, NO_ESPN]) {
+    await reset(request, { misses: 3, stale_s: 600, trouble: t, game: { ...g, ...LIVE } });
+    await page.goto("/");
+    await page.reload();
+    await expect(page.locator("#gstate")).toHaveText("LIVE");
+    await expect(page.locator("#stale")).toHaveText(t.head);
+    await expect(page.locator("#stale")).toBeVisible();
+    await expect(page.locator("#msgWhy")).toBeHidden();
+  }
+});
+
+test("weather page: no forecast says whose problem it is, above the picture and in the settings", async ({ page, request }) => {
+  const wx = { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 0, wait_s: 290 };
+  for (const t of [NO_WX, NO_NET]) {
+    await reset(request, { town: "75019", wxon: true, wx: { ...wx, trouble: t } });
+    await page.goto("/");
+    await page.reload();
+    await pickPage(page, "Weather");
+    await expect(page.locator("#trouble")).toBeVisible();
+    await expect(page.locator("#troubleName")).toHaveText(t.head);
+    await expect(page.locator("#troubleText")).toHaveText(t.text);
+    await expect(page.locator("#pageStatus")).toBeHidden();  // said once
+    await open(page, "display/weather");
+    await expect(page.locator("#wxRead")).toBeVisible();
+    await expect(page.locator("#wxRead")).toHaveText(t.head + ". " + t.text);
+  }
+  // An old forecast is still shown there, and why no newer one came
+  await reset(request, { town: "75019", wxon: true, wx: { ...wx, read_s: 4 * 3600, temp: 60, hi: 70, lo: 50, unit: "F", trouble: NO_NET } });
+  await page.goto("/");
+  await page.reload();
+  await open(page, "display/weather");
+  await expect(page.locator("#wxRead")).toBeVisible();
+  await expect(page.locator("#wxRead")).toContainText("high 70, low 50. " + NO_NET.head + ". " + NO_NET.text);
+  // Not read once since the panel started, for want of the internet
+  await reset(request, { town: "75019", wxon: true, wx: { ...wx, read: -1, wait_s: 0, trouble: NO_NET } });
+  await page.goto("/");
+  await page.reload();
+  await open(page, "display/weather");
+  await expect(page.locator("#wxRead")).toBeVisible();
+  await expect(page.locator("#wxRead")).toHaveText(NO_NET.head + ". " + NO_NET.text);
+  // A Wi-Fi with a sign-in page isn't the weather service's trouble
+  await reset(request, { town: "75019", wxon: true, captive: true, wx });
+  await page.goto("/");
+  await page.reload();
+  await pickPage(page, "Weather");
+  await expect(page.locator("#trouble")).toBeVisible();
+  await expect(page.locator("#troubleName")).toHaveText("Wi-Fi needs a sign-in");
+  await expect(page.locator("#troubleText")).toHaveText("Use a home network or a hotspot.");
+  // The town's own lookup, before there is a place
+  await reset(request, { town: "Dallas", wx: { place: "", lat: 0, lon: 0, lookup: 0, read: -1, trouble: NO_WX } });
+  await page.goto("/");
+  await page.reload();
+  await pickPage(page, "Weather");
+  await expect(page.locator("#ptPlace b")).toHaveText(NO_WX.head);
+  await expect(page.locator("#ptPlace small")).toHaveText(NO_WX.text);
+  // Flights waits for the town, not the forecast
+  await pickPage(page, "Flights");
+  await expect(page.locator("#pageStatus")).toHaveText("Flights · couldn't reach Open-Meteo");
 });
 
 test("says when the panel stops answering, and clears it when the panel is back", async ({ page, request }) => {
@@ -6800,6 +6907,9 @@ test("night schedule: off by default, its times, screen and brightness post, hid
   await expectSet(request, { night: "1", nightscreen: "0" });
   await expect(page.locator("#nightLevelRow")).toBeHidden();
   await expect(page.locator("#nightHint")).toHaveText("The screen stays dark, even during a live game.");
+  await pick("Dim").click();
+  await expect(page.locator("#nightHint")).toHaveText("A live game, or a race, round or bout you follow, brings it back to full brightness.");
+  await expect(page.locator("#nightHint")).toBeVisible();
 
   await reset(request, { night: null, night_now: null });
   await page.goto("/");
@@ -6911,11 +7021,15 @@ test("night mode says it is on, until when, and when a live game holds it off", 
   await page.reload();
   await expect(page.locator("#nightName")).toHaveText("Night mode until 6:30 AM");
   await expect(page.locator("#nightText")).toContainText("dimmed for the night");
+  await expect(page.locator("#nightText")).toContainText("or a race, round or bout you follow, brings it back");
+  await expect(page.locator("#nightText")).toBeVisible();
 
   await reset(request, { night: true, night_now: "game" });
   await page.reload();
-  await expect(page.locator("#nightName")).toHaveText("Night mode paused for a live game");
+  await expect(page.locator("#nightName")).toHaveText("Night mode paused");
   await expect(page.locator("#nightText")).toContainText("until 7:00 AM");
+  await expect(page.locator("#nightText")).toContainText("Your live game, race, round or bout");
+  await expect(page.locator("#nightText")).toBeVisible();
 
   await reset(request, { night: true, night_now: "" });
   await page.reload();
@@ -6950,10 +7064,10 @@ test("night mode can be turned off for the rest of tonight and back on, from its
   await expect(page.locator("#nightOff")).toBeHidden();
   await expect(page.locator("#nightName")).toHaveText("Night mode off until 11:00 PM");
 
-  // A live game already has it lit: nothing to turn on.
+  // A live game, race, round or bout already has it lit: nothing to turn on.
   await reset(request, { night: true, night_now: "game" });
   await page.reload();
-  await expect(page.locator("#nightName")).toHaveText("Night mode paused for a live game");
+  await expect(page.locator("#nightName")).toHaveText("Night mode paused");
   await expect(page.locator("#nightBtn")).toBeHidden();
 
   // Panel on while the night has it dim skips the night too; off doesn't.
@@ -9402,6 +9516,23 @@ test("setup's Welcome says what the panel shows now", async ({ page, request }) 
   await expect(page.locator("#wizNow")).toHaveText("On your panel now: DAL 21, PHI 17, 3rd quarter");
 });
 
+test("Quick start: a town the weather service didn't answer for isn't called unknown", async ({ page, request }) => {
+  const wx = { place: "", lat: 0, lon: 0, lookup: 0, read: -1 };
+  for (const [w, words] of [
+    [{ ...wx, trouble: NO_WX }, NO_WX.head + ". " + NO_WX.text],
+    [{ ...wx, trouble: NO_NET }, NO_NET.head + ". " + NO_NET.text],
+    [{ ...wx, lookup: 200 }, "Couldn't find Coppell. Try the city and state, or a ZIP code."],
+  ]) {
+    await reset(request, { ...NEW_PANEL, town: "Coppell", wx: w });
+    await page.goto("/");
+    await page.reload();
+    await page.getByRole("button", { name: /^Quick start/ }).click();
+    await page.locator("#wizSkip").click();
+    await expect(wizTitle(page)).toHaveText("Where's home?");
+    await expect(page.locator("#wizPlace")).toHaveText(words);
+  }
+});
+
 test("Quick start: home, what the panel is for and the payoff, each choice sent as it is made", async ({ page, request }) => {
   await reset(request, { ...NEW_PANEL, next: COWBOYS_NEXT });
   await page.goto("/");
@@ -9527,7 +9658,8 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   await expectSet(request, { nightstart: "22:00" });
   await slide(page.locator("#wizNightLevel"), 40);
   await expectSet(request, { nightlevel: "40" });
-  await expect(page.locator("#wizNightLate")).toHaveText("A game of yours that runs late stays at full brightness until it ends.");
+  await expect(page.locator("#wizNightLate")).toHaveText("A game, race, round or bout of yours that runs late stays at full brightness until it ends.");
+  await expect(page.locator("#wizNightLate")).toBeVisible();
   await page.getByRole("radio", { name: "Go dark" }).click();
   await expectSet(request, { nightscreen: "0" });
   await expect(page.locator("#wizNightLevelRow")).toBeHidden();

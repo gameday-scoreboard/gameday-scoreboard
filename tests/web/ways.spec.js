@@ -221,39 +221,41 @@ test("Home says which part of the connection broke, and the check lists each par
   await page.goto("/");
   await expect(page.locator("#board")).toBeVisible();
   await expect(page.locator("#trouble")).toBeHidden();
-  // What the panel sends in each case (gameday.cpp build_state_). health.espn is
-  // the last ESPN read's HTTP status and wx.read the forecast's, 0 for no answer.
+  // The panel says whose problem it is (trouble.h). text is left out until it
+  // has checked the internet.
+  const OFF = { s: "offline", head: "Can't get online", text: "No internet on this Wi-Fi. Try restarting the router." };
+  const ESPN = { s: "espn", head: "Waiting on ESPN", text: "Your internet is fine. Scores will be back soon." };
+  const WX = { s: "weather", head: "Waiting on the forecast", text: "Your internet is fine. Trying again in 5 minutes." };
+  const head = ({ s, head }) => ({ s, head });
   const wx = (read, more) => ({ town: "75019", wxon: true, wx: Object.assign({ place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read }, more) });
-  // health.espn_out is how long ESPN has been silent, stale_s how old the last game read is.
-  const none = { misses: 3, health: { espn: 0, espn_ago: 5, espn_out: 90 } };
-  const NONE = { s: "NOT_FOUND", why: "No internet" };
+  const none = (t) => ({ s: "NOT_FOUND", why: t.head });
   const Internet = page.locator("#checkList .checkrow").nth(1);
-  for (const [what, state, name, says] of [
-    ["a sign-in page", { captive: true }, "Wi-Fi needs a look", "Waiting for Wi-Fi."],
-    ["no clock since it joined", { misses: 0, espn_kb: 0, game: NONE, health: {} }, "No internet", "Check your router."],
-    ["ESPN and the weather both silent", { ...none, ...wx(0, { wait_s: 40 }) }, "No internet", "Check your router."],
-    ["ESPN silent, the weather read a minute ago", { ...none, stale_s: 180, ...wx(200, { read_s: 60 }) }, "ESPN isn't answering", "Working."],
-    ["ESPN silent, the last forecast from before it stopped", { ...none, stale_s: 180, ...wx(200, { read_s: 600 }) }, "No scores right now", "Can't tell yet."],
-    ["no game for hours, then silence after a forecast", { ...none, stale_s: 10800, ...wx(200, { read_s: 420 }) }, "No scores right now", "Can't tell yet."],
-    ["a forecast between the last game read and the silence", { ...none, stale_s: 900, ...wx(200, { read_s: 300 }) }, "No scores right now", "Can't tell yet."],
-    ["no game for hours, and a forecast during the silence", { ...none, stale_s: 10800, ...wx(200, { read_s: 30 }) }, "ESPN isn't answering", "Working."],
-    ["ESPN refusing", { misses: 3, health: { espn: 503, espn_ago: 5 } }, "ESPN isn't answering", "Working."],
-    ["ESPN silent, nothing to compare", none, "No scores right now", "Can't tell yet."],
-    ["ESPN silent, a forecast from before the weather was turned off", { ...none, ...wx(0), wxon: false }, "No scores right now", "Can't tell yet."],
+  for (const [what, state, name, text, says] of [
+    ["a sign-in page", { captive: true }, "Wi-Fi needs a sign-in", "Use a home network or a hotspot.", "Waiting for Wi-Fi."],
+    ["no clock since it joined, not checked yet", { misses: 0, espn_kb: 0, trouble: head(OFF), game: none(OFF), health: {} }, OFF.head, "The panel keeps trying.", "Check your router."],
+    ["no internet, with a score still up", { misses: 3, trouble: OFF }, OFF.head, OFF.text, OFF.text],
+    ["no internet, found by the forecast", wx(0, { wait_s: 40, trouble: OFF }), OFF.head, OFF.text, OFF.text],
+    ["ESPN down", { misses: 3, trouble: ESPN }, ESPN.head, ESPN.text, "Working."],
+    ["ESPN down on an empty board", { misses: 1, trouble: ESPN, game: none(ESPN) }, ESPN.head, ESPN.text, "Working."],
+    ["ESPN silent, the internet not checked yet", { misses: 3, trouble: head(ESPN) }, ESPN.head, "The panel keeps trying.", "Can't tell yet."],
   ]) {
     await reset(request, state);
     await page.reload();
+    await expect(page.locator("#trouble"), what).toBeVisible();
     await expect(page.locator("#troubleName"), what).toHaveText(name);
+    await expect(page.locator("#troubleText"), what).toHaveText(text);
     await expect(Internet, what).toContainText(says);
   }
   // The forecast alone is worth a line only while the Weather page is up
-  await reset(request, wx(0, { wait_s: 40 }));
+  await reset(request, wx(0, { wait_s: 290, trouble: WX }));
   await page.reload();
   await expect(page.locator("#checkList .checkrow.bad")).toContainText("Weather");
   await expect(page.locator("#trouble")).toBeHidden();
   await request.post("/select/Select%20Page/set?option=Weather");
-  await expect(page.locator("#troubleName")).toHaveText("The weather isn't answering");
-  await reset(request, { misses: 3, health: { espn: 503, espn_ago: 5 } });
+  await expect(page.locator("#trouble")).toBeVisible();
+  await expect(page.locator("#troubleName")).toHaveText(WX.head);
+  await expect(page.locator("#troubleText")).toHaveText(WX.text);
+  await reset(request, { misses: 3, trouble: ESPN });
   await page.reload();
   await page.getByRole("button", { name: "Check the connection" }).click();
   await expect(panel(page, "device/check")).toBeVisible();
@@ -421,4 +423,35 @@ test("the checks and the panel list don't claim what the panel hasn't read yet",
   await request.post("/_reset", { data: { state: { town: "75019", wx: { place: "Coppell", read: 200, read_s: 60 } } } });
   await page.reload();
   await expect(weather.locator(".val")).toHaveText("OK");
+});
+
+// On a computer a list keeps its first page beside it. That page can be the
+// one last opened from another tab, and its way back there is over by then.
+test("on a computer no page beside a list has a way back that goes nowhere", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await reset(request);
+  for (const name of ["teams", "display", "device"]) {
+    await page.goto("/");
+    await tab(page, name);
+    const open = page.locator(`#pane-${name} .rowpage:visible`);
+    await expect(open).toHaveCount(1);
+    const title = await open.locator(".rowtitle").textContent();
+    // Open that same page from Home, by the search.
+    await tab(page, "board");
+    await page.getByRole("button", { name: "Find a setting" }).click();
+    await page.getByRole("searchbox", { name: "Find a setting" }).fill(title);
+    await page.locator("#findList .row").filter({ has: page.locator(".rn > span").getByText(title, { exact: true }) }).first().click();
+    await expect(open.locator(".back"), name).toHaveText("Home");
+    await open.locator(".back").click();
+    await expect(page.locator("#home"), name).toBeVisible();
+    await page.goForward();
+    await expect(open.locator(".back"), name).toBeVisible();
+    // Its tab, from there and by way of another one.
+    await tab(page, name);
+    await expect(open.locator(".rowtitle"), name).toHaveText(title);
+    await expect(open.locator(".back"), name).toBeHidden();
+    await tab(page, "board");
+    await tab(page, name);
+    await expect(open.locator(".back"), name).toBeHidden();
+  }
 });

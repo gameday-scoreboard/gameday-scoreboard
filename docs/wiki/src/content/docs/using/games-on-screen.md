@@ -24,9 +24,13 @@ A single 64x64 panel has no room for a second game, so the setting isn't on its 
 - **Your favorites come first**, in the order of your list, however many games are on that day.
 - **Then the closest games with the least time left.** In Favorite teams they come from the leagues of your favorites; in Live games, from the leagues you follow.
 - **With four places and fewer live games**, the rest go to your favorites' next games, then the next ones to start.
-- **A final stays up** for two minutes, or 30 seconds when another live game is waiting for its place.
+- **A final stays up** for two minutes, or 30 seconds when another live game is waiting for its place. The side that lost is dimmed, on penalties too.
+
+A game that was postponed says **PPD**, a canceled one **CANC** and a suspended one **SUSP**. The narrow rows in Hot seat on 128x64 have room for three letters.
 
 A [playlist](/using/favorites/#playlists) with **Only this list's games** on, or a remote button's team, shows its own teams' games alone.
+
+In Live games the panel looks for games that started or ended at least every three minutes, also while [**Pick the best game**](/using/modes/#live-games) waits for a break in play.
 
 ## The three looks
 
@@ -42,7 +46,7 @@ A touchdown or a goal plays in its game's own place in all three. In football th
 
 A game that scores sweeps into the big place. Otherwise the panel gives the big place to the game with the most going on, like a team in the red zone, and leaves it there for at least 30 seconds.
 
-In football the big game has the down and distance too. The rows have the score, the clock, and an arrow for who has the ball or is at bat. The arrow is red in the red zone, or with a runner on second or third.
+In football the big game has the down and distance too. In volleyball the big numbers are the points in the set being played, as on the [normal board](/using/volleyball/#during-the-match), with the sets won under them where there's room. The rows have the score, the clock, and an arrow for who has the ball or is at bat. The arrow is red in the red zone, or with a runner on second or third.
 
 The big game, or the first one in the other looks, is read from ESPN every 10 seconds and the others every 20.
 

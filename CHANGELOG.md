@@ -69,7 +69,7 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - 🌤️ In the US, the Weather card's and Weather page's highs, lows and skies for each day, and the forecast for kickoff when ESPN has none, now come from the National Weather Service. Open-Meteo fills in if it doesn't answer, and still has every other country
 - 📈 At halftime and the final, football and basketball games take turns with a chart of the whole game's win chance, so a comeback is one picture. **Win chance** turns it off
 - 📐 **Panel size** on the device page offers **256x64** and **128x128** for a panel you built, with **Layout** (**One game, full screen** or **Game + other scores**), and **Serpentine** on 128x128 for a bottom panel mounted upside down
-- 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves while they're on: in **Favorite teams** for the driver, golfer or fighter you follow, and in **Live games** with their new chips beside the leagues. They take turns with a live game, each turn showing the race or the bout as it is now, and **Turn on for the game** turns the panel on for the ones you follow, with no team needed. If your team's game ends during their turn, the win, or the final score after a loss, takes the screen for 10 seconds
+- 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves while they're on: in **Favorite teams** for the driver, golfer or fighter you follow, and in **Live games** with their new chips beside the leagues. When more than one is on, a bout goes first, then a race, then a golf round. They take turns with a live game, each turn showing the race or the bout as it is now, and **Turn on for the game** turns the panel on for the ones you follow, with no team needed. If your team's game ends during their turn, the win, or the final score after a loss, takes the screen for 10 seconds. On a dimmed night, the ones you follow keep the panel at its normal brightness until they're over (for golf, on the PGA Tour only)
 - 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Flights** on the Display tab
 - 📍 A panel with no town finds it by itself and asks **Is this your town?** when you pick **Weather** or **Flights** under **Choose what to show**
 - 🏠 **Home** on the device page: while the panel shows Weather, Flights or any screen other than the Scoreboard, the choice of **Favorite teams** or **Live games** folds into one line with **Back to scores**
@@ -87,18 +87,21 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - 🗓️ Each picture on the **Pictures** tab has **When it plays**: **Between games**, **Game day morning** before a favorite's game, or **On a date** to have every turn that day each year, like a birthday GIF. The tile says when it plays, and **When they play** under the tiles lists them all
 - 🌤️ **Weather** page, sky look: the temperature, what it feels like and the words start on one edge, a few pixels in from the side, and the next hours turn shows one hour in bigger letters, a later one each time round (2, 4, then 6 hours out)
 - 🕰️ The **Clock** fills every screen size, and starts as the time in the sky over a ballpark, with the sun, the moon and the date. **Clock settings**, under **Choose what to show**, has a **Look** to pick: **Ballpark sky** (the one it starts on), **Digital**, **Nixie tubes**, **Wall clock**, **Night dial**, **Flip cards** or **Old scoreboard**. Turn off Digital's **Show date** and the numbers fill the screen
+- 📡 When scores or the weather stop, the panel, its page and the ticker say why: **Can't get online** when your internet is out, **Waiting on ESPN** or **Waiting on the forecast** when those aren't answering
 - 🧪 With **Follow beta** on, the device page says what's new in each beta and what to try, once per update
 - 🏆 When your team wins the College Football Playoff title game or the Super Bowl, a **Champions** card shows between games for two days, with the final score and every playoff win on the way. A panel playing **Bowl season** or **NFL playoffs** shows it too
 
 ### 🐛 Fixes
 
 - 🏀 Small colleges on a bigger school's schedule, like Justice at Grand Canyon, now show their logo. Many left an empty space, or froze the panel for most of a second, because ESPN sent the picture at full size
+- 🌙 Last night's late games are in the final scores the next morning, after a night with the screen off. A postponed game leaves **Later today**, and a tournament no longer mixes in other games from your teams' leagues
 - 📶 When your Wi-Fi is out for up to about a minute, as when a router restarts quickly, the panel rejoins without restarting itself. A longer outage still gets one restart, 90 seconds in, but never while your phone is connected to fix its Wi-Fi, or in the 3 minutes after you press the top button
 - 📱 A panel no longer restarts itself now and then as its Wi-Fi comes back while the Game Day app is connected over Bluetooth
 - 🖼️ Uploading a PNG while the panel loads a team logo or another PNG no longer leaves specks of the wrong color in it
 - 🕐 In Indianapolis, Louisville and some smaller US places, opening the device page now sets the panel to your timezone. It used to say your zone wasn't in the list and leave the panel on US Central, an hour off for most
+- 🍁 British Columbia, Alberta and Manitoba stopped changing their clocks this year, which left a panel there an hour slow all winter. Each has its own **Timezone** now, and a panel that follows your browser picks it up when you open the device page
 - ⛈️ When it's storming or raining, the weather says so: the temperature and sky now come from the weather station nearest your town instead of a forecast
-- 🔌 With **Favorites take over** on, a panel back from a power cut during your favorite's game is locked on it again right away. Until its next look for a game, it used to celebrate the other team's scores as big as yours
+- 🔌 With **Favorites take over** on, a panel back from a power cut during your favorite's game is locked on it again right away, and with **Stay with the higher team** it moves to a higher favorite's game when that starts. Until its next look for a game, up to 30 minutes, it used to miss that start and celebrate the other team's scores as big as yours
 - 🏆 With **Favorites take over** on, Live games shows your team's final and its win before it moves on, where a game that ended between two looks at ESPN was left just before its final
 - 📆 When ESPN drops a game, as with one put back under a new number, the panel looks up your team again right away. It used to stay on that game until you tapped **Refresh**, and could miss your other favorites' games
 - 📡 In **Favorite teams** with no game near, a failed look at your team's next game is tried again within 15 minutes. It could wait six hours, and leave **no update for** on the ticker though ESPN was answering again
@@ -108,6 +111,8 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - 💡 **Reset Wi-Fi** and **Factory reset** from the app, the device page or Home Assistant always bring the setup screen up lit. With **After the final** on **Turn off**, the panel could come back dark, or go dark partway through setup
 - 🔤 On a single 64x64 panel, a banner like **NCAA volleyball is over** keeps each word on one line, in smaller letters when it has to. It used to break a long word in two
 - 📜 With **Score banner** and **Jump to the action** both off, the ticker keeps up with the other games while two of your favorites play at once. Their scores used to go old and drop off
+- 📥 After your teams' games, two or more finals taking turns no longer have the panel download each game's stats again on every turn, several hundred times an hour. Each is read once
+- 🕢 A time, a price or a score in a banner, a message card or a news headline stays on one line. **Trivia night 7:30** used to show **7:** on one line and **30** on the next
 - 🤼 When two of your favorites play each other, the teams keep their places on the board for the whole game, and each score and the final are celebrated once. They used to swap sides every **Switch every** and celebrate again
 - 🏒 **Hockey**: a long record like 12-10-2 no longer touches **End of 2nd** between periods, a men's college team's record stays a record on its final and coming-up cards, where it could turn into NHL points, and goals that arrive together each get their own line and score in the final's goal list
 - 🏆 Back in **Favorite teams** after a while in **Live games** or on a playlist, the panel no longer celebrates a favorite's win from hours or days ago, or sends it to Home Assistant as a new event
@@ -176,10 +181,10 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - 📰 **Other games' scores** on the ticker: a league whose day can't be read leaves the ticker after a few minutes, where its last scores stayed up as live for hours, and its reads slow down while they keep failing
 - ⛳ **Golf** films play only for what just happened: when the screen was off or on another page for more than 15 minutes of a round, eagles and lead changes from then no longer play as new. One that lands while your team's game has the screen plays when Golf is back up, where it was lost
 - 🏈 **Season recap** names a college team's bowl behind a long sponsor, like **won Gasparilla Bowl**, where it said **won Union Home Mortgage**
+- 💾 Restoring a settings backup brings every favorite back, where a team that was a favorite in the backup but only on a remote button on the panel went missing, or stayed on the button only. During a playlist's **Plays on** hours it keeps playing what you restored, where another panel's backup played for under a minute
 - 🌍 **Later today**, **Today's** and **Yesterday's** over games and final scores go by your own time zone, and games after your midnight come under **Tomorrow**, where they went by the time in New York
 - 🔌 On a new panel, a wrong password on the **Game Day** hotspot page and an unplug bring back **Scan to set up**, where the panel waited for your router and then said **Lost Wi-Fi**. After **Save** the page says **Joining**, and a network typed there is kept when the app's own try fails
 - 🏈 A blocked field goal run back for a touchdown says **blocked FG return** in the ticker's list of scores, not a field goal
-- 💾 Restoring a settings backup brings every favorite back, where a team that was a favorite in the backup but only on a remote button on the panel went missing, or stayed on the button only
 - ⛳ **Golf** page: when the first golfer you follow missed the cut, **Your golfer** and the **Course map** show the next one you follow who is still playing
 - ⛳ **Golf**: when five or more golfers share the lead and one drops back, the **New leader** film no longer plays for a golfer who was already tied for it
 - 🩺 The recent log in **Report a problem** has the reason when the panel couldn't join your Wi-Fi, so support can tell a wrong password from a router that's off
@@ -191,6 +196,18 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - 📝 On the device page, a Smart board row that's too long says so and keeps what you typed, where it used to close as if it had saved. The team chooser says when your phone or computer couldn't reach ESPN, where it used to say **No games today**
 - 🔁 A live game that ESPN calls final, suspended or postponed by mistake or for a while comes back to the panel within minutes of going on again, where the panel could stay off it for 3 to 6 hours
 - 🖼️ On the device page, adding a picture while **Show between games** is off under **Pictures** says to turn it on, where it said the picture was up next
+- ⚽ Live games shows an early match in Europe when it kicks off, not up to half an hour later
+- 🌺 Hawai'i home games that start after midnight Eastern come up in Live games, and on a panel you turn on during one
+- ⚽ In **Live games** with no favorites, the final score of a soccer match won on penalties says who won, like **PSG win 4-3 on penalties**. It used to say only **FT-Pens**
+- 🏆 With two of your teams on at once and **Take turns** picked, a win is celebrated even when it comes while the other game is up. The final takes the board as soon as it's in, for its whole **Stays after the final** time. It used to pass with no celebration about one time in three
+- ⏱️ With **Stay with the higher team** picked and **Score banner** off, a favorite still playing gets the board once the higher team's final has had its **Stays after the final** time. Finals from hours before used to go first, for that long each
+- 🔐 **Report a problem** always leaves your message list's and webhook's whole address out. Part of it, a sharing key too, could stay in when the address had a quote mark or your Wi-Fi network's name in it
+- 🔤 A team whose logo can't be loaded shows its letters in the logo's place, not a black square
+- 🏀 On a single 64x64 panel, a three by a team with a four letter name, like **SEMO THREE!**, fits on the screen. Its bottom used to be cut off
+- 🔢 The **College Top 25** card shows a whole record for a basketball team with ten losses or more. 23-11 used to read 23-1
+- 📣 **Score banner** sits along the bottom, under the scores, when one game fills a 128x128 or 256x64 screen. It used to cover the logos
+- 📡 After **Reset Wi-Fi** and a new setup, a Wi-Fi drop of a few seconds is over in seconds again. Until its next restart, the panel used to put its **Game Day** hotspot up at once and take half a minute longer to get back on
+- 😴 A panel you turned off stays off when it restarts for an update or after losing its Wi-Fi, with or without a **Night schedule**. A power cut still brings it back on
 
 ## v2026.12.1
 

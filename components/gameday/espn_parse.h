@@ -16,6 +16,7 @@
 #include "season.h"
 #include "teams.h"
 #include "tourney.h"
+#include "trouble.h"
 
 namespace espn {
 
@@ -452,6 +453,7 @@ struct Final {
   uint8_t league{0};
   uint8_t rank{99};  // the better AP rank of the two sides, 99 when neither is ranked
   uint8_t away_rank{99}, home_rank{99};  // each side's AP rank for its logo, 99 when unranked
+  int8_t away_shootout{-1}, home_shootout{-1};  // soccer: the penalties each side scored, -1 for no shootout
   int64_t kickoff_epoch{0};
   std::string detail;  // "Final", "Final/OT"
   uint32_t away_id{0}, home_id{0};
@@ -569,8 +571,79 @@ std::string scan_url(League league, int64_t now_epoch, bool top25 = false, uint3
 // every league. ESPN lists a game under the Eastern date it started on, keeps
 // it off the next date while it is on, and rejects date ranges. West Coast
 // games run past midnight Eastern (a 10:30 PM college kickoff ends near
-// 2 AM), and no league starts a game between midnight and 6 AM Eastern.
+// 2 AM), and only a college game in Hawaii starts between midnight and 6 AM
+// Eastern (late_start_day).
 inline int64_t scan_day_shift(League) { return 9 * 3600; }
+// The day after the one scan_url() reads, as an epoch to give it, while a game
+// that started after midnight Eastern can be on: 04:00Z (midnight Eastern in
+// summer) to 09:00Z, for the leagues Hawaii plays home games in. A 7 PM tip in
+// Honolulu is midnight Eastern in winter and 1 AM in summer, and ESPN lists it
+// under the new day. 0 the rest of the time and for every other league.
+inline bool late_start_league(League league) {
+  return league == League::NCAA || league == League::MCBB || league == League::WCBB || league == League::WCVB ||
+         league == League::CBASE || league == League::CSOFT;
+}
+inline int64_t late_start_day(League league, int64_t now_epoch) {
+  if (!late_start_league(league))
+    return 0;
+  const int64_t into_day = now_epoch % 86400;
+  return now_epoch >= 1000000000 && into_day >= 4 * 3600 && into_day < 9 * 3600 ? now_epoch + scan_day_shift(league) : 0;
+}
+// When Live games reads that day again after a read that found nothing on: at
+// its next kickoff (next_kickoff, 0 for none), or not before the hours above
+// are over. A college Saturday is up to 750 KB, too much for every look.
+// With a game on it is read at every look, like the day before it.
+inline int64_t late_start_again(int64_t now_epoch, bool on, int64_t next_kickoff) {
+  if (on)
+    return 0;
+  const int64_t over = now_epoch - now_epoch % 86400 + 9 * 3600;
+  return next_kickoff != 0 && next_kickoff < over ? next_kickoff : over;
+}
+// What one league's last read of that day found, so a look that doesn't read
+// it again still knows the kickoffs in those hours.
+struct LateDay {
+  int64_t again{0};    // when it is read next (late_start_again)
+  int64_t next{0};     // its first kickoff in those hours, 0 for none
+  int64_t watched{0};  // the same for the favorites Live games watches
+  uint32_t key{0};     // what the read was for: a tournament's games, whose favorites
+  bool done{false};    // read at all in these hours
+  // Is a read due at this look? One for something else doesn't count, nor one
+  // from before the clock was set right.
+  bool due(int64_t now_epoch, uint32_t for_key) {
+    if (this->key != for_key || this->again > now_epoch + 5 * 3600)
+      *this = LateDay{};
+    this->key = for_key;
+    return now_epoch >= this->again;
+  }
+  void read(int64_t now_epoch, bool on, int64_t next_kickoff, int64_t watched_kickoff) {
+    this->done = true;
+    // The new day's other games are left to the read of that day itself.
+    const int64_t over = late_start_again(now_epoch, false, 0);
+    this->next = next_kickoff < over ? next_kickoff : 0;
+    this->watched = watched_kickoff < over ? watched_kickoff : 0;
+    const int64_t first =
+        this->next == 0 || (this->watched != 0 && this->watched < this->next) ? this->watched : this->next;
+    this->again = late_start_again(now_epoch, on, first);
+  }
+};
+// A wait after a look that found nothing on (no_live_rescan_ms), cut short so
+// the next look comes when those hours start, since that look didn't have
+// their games, or at the kickoff the last read of them found (late.next). A
+// look that began before those hours and ended in them read none: min_ms.
+inline uint32_t wait_for_late_starts(League league, int64_t now_epoch, const LateDay &late, uint32_t min_ms,
+                                     uint32_t wait_ms) {
+  if (!late_start_league(league) || now_epoch < 1000000000)
+    return wait_ms;
+  const int64_t into_day = now_epoch % 86400;
+  int64_t ms = wait_ms;
+  if (into_day < 4 * 3600)
+    ms = (4 * 3600 - into_day + 1) * 1000;  // a second into them: now_epoch is whole seconds
+  else if (into_day < 9 * 3600 && !late.done)
+    ms = min_ms;
+  else if (into_day < 9 * 3600 && late.next != 0)
+    ms = late.next - now_epoch > (int64_t) min_ms / 1000 ? (late.next - now_epoch) * 1000 : min_ms;
+  return ms < (int64_t) wait_ms ? (uint32_t) ms : wait_ms;
+}
 // One game on its own, 8 to 20 KB, where the day's scoreboard it sits in is
 // up to 260 KB (NFL) or 750 KB (college). Every league polls this.
 std::string event_url(League league, const std::string &event_id);
@@ -659,7 +732,7 @@ constexpr int64_t kClockSetEpoch = 1546300800;
 // 5 s after joining; past this, neither has answered.
 constexpr uint32_t kClockGraceMs = 30 * 1000;
 // No clock kClockGraceMs after joining Wi-Fi: neither the time server nor
-// ESPN answered, so the panel has no internet. since_join_ms is 0 off Wi-Fi.
+// ESPN answered. since_join_ms is 0 off Wi-Fi.
 inline bool clock_late(bool clock_set, uint32_t since_join_ms) {
   return !clock_set && since_join_ms >= kClockGraceMs;
 }
@@ -695,14 +768,16 @@ inline bool clock_reread_due(const ClockReread &c) {
 inline uint32_t ms_stamp(uint32_t now) { return now == 0 ? 1 : now; }
 // The board and ticker with no game on the board, in place of the page's
 // "No upcoming game": "Getting ready" until the clock is set (nothing can
-// be read from ESPN before it), "No internet" once that has taken
-// kClockGraceMs since joining Wi-Fi, "Can't reach ESPN" while reads fail and
-// ESPN has never said this team has no game. Empty for the default, and in
-// a live mode, which has its own words. captive (captive.h: the Wi-Fi answered
+// be read from ESPN before it), then trouble.h's headline once that has taken
+// kClockGraceMs since joining Wi-Fi, or while reads fail and ESPN has never
+// said this team has no game. A live mode has its own words until a scan
+// fails; once one has said nothing is on (no_game_confirmed), they stay for
+// kLiveMisses. Empty for the default. captive (captive.h: the Wi-Fi answered
 // with a sign-in page and ESPN has not answered since) wins over all of it,
 // live modes included, since nothing can be read until it ends.
 std::string no_game_text(bool clock_set, bool live_mode, bool no_game_confirmed, uint32_t misses,
-                         bool captive = false, uint32_t since_join_ms = 0);
+                         bool captive = false, uint32_t since_join_ms = 0, Net net = Net::UNKNOWN);
+constexpr uint32_t kLiveMisses = 3;  // as the ticker's "no update"
 // Bench only. Every ESPN URL starts with this root; a bench build points
 // it at a host that does not exist to make ESPN unreachable without
 // touching the network. Pass a string literal: only the pointer is kept,
@@ -826,6 +901,7 @@ std::string pwhl_board_record(const std::string &record, bool live = false);
 // Soccer (sport_soccer.cpp).
 std::string soccer_status_text(const GameSnapshot &s, const TickerOptions &o, const std::string &kickoff_local);
 std::string soccer_clock_text(const GameSnapshot &s);
+std::string soccer_final_text(const GameSnapshot &s);  // "Full time", "PSG win 4-3 on penalties"
 Splash soccer_splash(const GameSnapshot &prev, const GameSnapshot &cur, bool opponent_splashes, bool neutral);
 // The latest goal for the 128-wide situation row, at most `max` characters:
 // "52' Saka", "55' Hany OG", "52' Saka (P)". "" before the first goal.
@@ -977,20 +1053,24 @@ inline bool team_names_game_on_now(League league) { return league == League::NFL
 
 // How long a live mode waits after a scan that found nothing in progress:
 // until the day's next kickoff, but at least min_ms (the game is due and
-// not under way yet) and at most max_ms (kickoffs move, and the day the scan
-// reads rolls over). With no kickoff left (next_kickoff 0) it waits max_ms,
-// and with no clock min_ms.
+// not under way yet) and at most max_ms (kickoffs move). With no kickoff left
+// (next_kickoff 0) it waits max_ms, and with no clock min_ms. It never waits
+// more than a second past the change of the day scan_url() reads: the new
+// day's games aren't in the scan it goes by, and a match in Europe can start
+// less than max_ms after it (12:30 PM in London in summer is two and a half
+// hours).
 inline uint32_t no_live_rescan_ms(int64_t now_epoch, int64_t next_kickoff, uint32_t min_ms, uint32_t max_ms) {
   if (now_epoch < 1000000000)
     return min_ms;
-  if (next_kickoff == 0)
-    return max_ms;
-  int64_t ms = (next_kickoff - now_epoch) * 1000;
+  int64_t ms = next_kickoff == 0 ? (int64_t) max_ms : (next_kickoff - now_epoch) * 1000;
   if (ms < (int64_t) min_ms)
-    return min_ms;
+    ms = min_ms;
   if (ms > (int64_t) max_ms)
-    return max_ms;
-  return (uint32_t) ms;
+    ms = max_ms;
+  // The shift is the same for every league. A second into the new day, since
+  // now_epoch is whole seconds and the wait is counted on another clock.
+  const int64_t new_day_ms = (86400 - (now_epoch - scan_day_shift(League::EPL)) % 86400 + 1) * 1000;
+  return (uint32_t) (ms < new_day_ms ? ms : new_day_ms);
 }
 
 }  // namespace espn
