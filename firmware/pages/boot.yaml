@@ -500,6 +500,7 @@ script:
               jf.fix = keep.shown;
               join = ::espn::boot_join(jf);
               keep.shown = false;
+              keep.join_fails = false;
               keep.back_on_ms = join.back_on ? (millis() == 0 ? 1 : millis()) : 0;
               moment = join.moment;
               if (join.save) {
@@ -618,29 +619,26 @@ script:
             // Setup over Bluetooth waits for the button on a panel with a
             // saved network (improv_ble in gameday-common.yaml).
             const auto setup_state = imp != nullptr ? imp->get_improv_state() : improv::STATE_STOPPED;
-            f.needs_press = setup_state == improv::STATE_AWAITING_AUTHORIZATION;
-            f.pressed = setup_state == improv::STATE_AUTHORIZED && imp->needs_button();
-            f.app_linked = improv_ble::ImprovBLEComponent::open_links() > 0;
+            const bool pressed = setup_state == improv::STATE_AUTHORIZED && imp->needs_button();
             // The step of the Wi-Fi fix, the same number the app gets over
-            // Bluetooth (components/saved_networks/fix_step.h). Step 4's
-            // words follow from the last of steps 1 and 2 shown: a password
-            // to type, or a network to pick.
+            // Bluetooth (components/saved_networks/fix_step.h), and
+            // whether step 4 asks for a password or a network to pick.
             auto &keep = ::espn::boot_fix_keep();
             // A network typed on the hotspot page or sent over USB counts
             // in the step as the app's does (joining, then didn't join).
             if (imp != nullptr) imp->note_typed_join(typed_show == ::espn::TypedJoin::Show::JOINING, typed_join.failed_ms());
             f.step = imp != nullptr ? imp->fix_step() : 0;
+            if (imp != nullptr) keep.join_fails = wifi_list::fix_wants_password(keep.join_fails, imp->lost_reason());
             f.join_fails = keep.join_fails;
             // From the latest press, also one made before Bluetooth was up,
             // which the rule counts as step 3 though Improv waits to open. A
             // press while setup is open starts its 3 minutes again.
             const uint32_t press_at = imp != nullptr ? imp->press_start_ms() : 0;
-            f.press_ms = (f.pressed || f.step == 3) && press_at != 0 ? std::max<uint32_t>(f.now_ms - press_at, 1) : 0;
+            f.press_ms = (pressed || f.step == 3) && press_at != 0 ? std::max<uint32_t>(f.now_ms - press_at, 1) : 0;
             const ::espn::OffWifiScreen s = ::espn::off_wifi_screen(f, wide);
             using ::espn::CantJoin;
             using ::espn::OffWifi;
             const bool fix = s.what == OffWifi::FIX;
-            if (fix && (s.step == 1 || s.step == 2)) keep.join_fails = s.step == 2;
             if (s.what == OffWifi::SETUP) {
               id(boot_was_setup) = true;
               // Back in setup: the next join decides again how it was set up.

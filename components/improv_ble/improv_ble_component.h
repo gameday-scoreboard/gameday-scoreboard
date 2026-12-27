@@ -213,14 +213,8 @@ class ImprovBLEComponent final : public Component,
   bool status_indicator_state_{false};
   bool advertising_device_name_{false};
   bool advertising_requested_{false};
-  // GAMEDAY: note_typed_join()'s facts, in the gap before restore_sta_. Main
-  // loop only. typed_failed_: the hand-typed join tried now failed, and its
-  // "didn't join" is already marked; set once a try. typed_stale_: a try
-  // started while the screen still reported an earlier one's failure (the
-  // same name and password saved again), which isn't this try's.
-  bool typed_joining_ : 1 {false};
-  bool typed_failed_ : 1 {false};
-  bool typed_stale_ : 1 {false};
+  // GAMEDAY: note_typed_join()'s facts, one byte in the gap before restore_sta_.
+  wifi_list::HandTyped typed_;
   // GAMEDAY: begin
   // The network the panel was using before a handover, put back if the new
   // one fails, so a wrong password does not leave the panel with none.

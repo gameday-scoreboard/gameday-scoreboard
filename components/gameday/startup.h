@@ -258,9 +258,6 @@ class BootQrTurns {
     return frame;
   }
 
-  // Whose run the last frame() was for (BootQrOwner).
-  int owner() const { return this->key_ / 2; }
-
  private:
   uint32_t since_ms_{0};
   int key_{0};
@@ -373,14 +370,11 @@ struct OffWifiFacts {
   bool has_sta;                 // the Wi-Fi component has a network in memory
   bool ap_active;               // the hotspot is up
   bool in_setup;                // setup after "Reset Wi-Fi"
-  bool needs_press = false;     // Bluetooth is on and waits for the button before setup
-  bool pressed = false;         // the button was pressed: setup over Bluetooth is open for a while
-  bool app_linked = false;      // a phone is connected over Bluetooth
-  // The step of the Wi-Fi fix the panel is on (wifi_list::fix_step), and the
-  // last of steps 1 and 2 the screen showed, which picks step 4's words.
+  // The step of the Wi-Fi fix the panel is on (wifi_list::fix_step), and
+  // whether step 4 asks for the password (wifi_list::fix_wants_password).
   uint8_t step = 0;
   bool join_fails = false;
-  uint32_t press_ms = 0;        // since the press while pressed, else 0
+  uint32_t press_ms = 0;        // since the button press while it holds, else 0
 };
 
 struct OffWifiScreen {
@@ -412,7 +406,7 @@ struct BootFixKeep {
   uint32_t back_on_ms = 0;  // millis() when Back on started, 0 for none
   uint8_t bar_still = 0;    // the bar stands still at BootLines.left + 1 percent, 0 while it moves
   bool shown = false;       // a step of the fix showed since the panel last joined
-  bool join_fails = false;  // the last of steps 1 and 2 shown was 2
+  bool join_fails = false;  // OffWifiFacts.join_fails, since the panel last joined
 };
 inline BootFixKeep &boot_fix_keep() {
   static BootFixKeep keep;
@@ -453,9 +447,13 @@ inline bool boot_lost(const OffWifiFacts &f) {
 // which the rule gives on Wi-Fi) only once the panel counts as lost: before
 // that it is Connecting, or Waiting for a router after a power cut. The
 // press, a phone, a join and a failed join show at once, the wait included:
-// someone acting on the panel is past the power cut.
+// someone acting on the panel is past the power cut. A press in the first
+// BOOT_GRACE_MS of a start waits those out: nothing is known to be wrong yet,
+// and the panel is likely about to join. Still off Wi-Fi then, it shows.
 inline uint8_t boot_fix_step(const OffWifiFacts &f) {
   if (!f.had_creds)
+    return 0;
+  if (f.step == 3 && !f.ever_connected && f.now_ms <= BOOT_GRACE_MS)
     return 0;
   if (f.step >= 3 && f.step != 6 && f.step <= 7)
     return f.step;
