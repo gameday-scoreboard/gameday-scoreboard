@@ -91,6 +91,8 @@ What the panel shows depends on whether you have favorites:
 
 A ranked college team has its AP rank on the tickers of the Later today and final score cards too, like "#19 ILL" at the end of the line, the same as in a game's own [ticker](/using/ticker/#what-it-shows).
 
+On the final score card of a soccer match won on penalties, the ticker says who won, like "PSG win 4-3 on penalties".
+
 The panel waits for the next kickoff before it checks again, instead of checking every few minutes, and never waits more than 3 hours. It also checks when the day's list of games changes, at 4 AM Eastern (5 AM in summer), so an early match in Europe comes up when it kicks off.
 
 A check that fails, on a slow or dropped connection or because ESPN answered with an error, is tried again within a few minutes instead of waiting for that kickoff. The check for a live game comes first: a day of final scores that won't load is tried again after it, so it never holds up a game that kicked off.

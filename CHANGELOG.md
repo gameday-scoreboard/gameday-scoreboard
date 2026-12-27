@@ -196,6 +196,7 @@ The device page is new, with a live picture of your panel you can tap to change 
 - 🔁 A live game that ESPN calls final, suspended or postponed by mistake or for a while comes back to the panel within minutes of going on again, where the panel could stay off it for 3 to 6 hours
 - ⚽ Live games shows an early match in Europe when it kicks off, not up to half an hour later
 - 🌺 Hawai'i home games that start after midnight Eastern come up in Live games, and on a panel you turn on during one
+- ⚽ In **Live games** with no favorites, the final score of a soccer match won on penalties says who won, like **PSG win 4-3 on penalties**. It used to say only **FT-Pens**
 
 ## v2026.12.1
 

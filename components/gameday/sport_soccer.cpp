@@ -442,7 +442,7 @@ static std::string stats_line(const GameSnapshot &s) {
 static std::string records_part(const GameSnapshot &s) { return pair_line("W-D-L", s, s.team_record, s.opp_record); }
 
 // "Full time", "After extra time", "PSG win 4-3 on penalties".
-static std::string final_line(const GameSnapshot &s) {
+std::string soccer_final_text(const GameSnapshot &s) {
   const Soccer &f = s.soc;
   std::string w = final_word(s);
   if (w == "PENS") {
@@ -503,7 +503,7 @@ std::string soccer_status_text(const GameSnapshot &s, const TickerOptions &o, co
       add_part(out, detail::venue_line(s, o));
       return ascii_fold(out);
     case GameState::POST:
-      out = final_line(s);
+      out = soccer_final_text(s);
 #if SOCCER_TWO_LEGS()
       add_part(out, leg_line(s));
 #endif
