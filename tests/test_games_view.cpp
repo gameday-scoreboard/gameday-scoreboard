@@ -264,6 +264,7 @@ static void test_scored() {
   // side scored. A point is one, with no show.
   const Spot end = live("wcvb_setend", Sport::VOLLEYBALL, 2132, "401887147");
   const Spot third = live("wcvb_live", Sport::VOLLEYBALL, 2132, "401887147");
+  CHECK(end.set == 2 && third.set == 3);
   Spot next = end;
   next.side[0].score = next.side[1].score = 0;
   CHECK(end.side[1].score == 25 && spot_scored(end, next) == -1);

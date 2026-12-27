@@ -276,6 +276,66 @@ static void test_new_set() {
   }
 }
 
+// The visitors lose a set 1 to 25 and score first in the next: their 1 is a
+// point, not the last set's 1 come back. Within a set an old copy still isn't.
+static void test_first_point_of_a_set() {
+  Sunday s;
+  s.run(2);
+  Spot v = Sunday::spot(s.at(102));
+  v.sport = Sport::VOLLEYBALL;
+  std::array<Spot, kTilesMax> spots{};
+  auto read = [&](int set, int away, int home) {
+    s.now += 5000;
+    v.set = (uint8_t) set;
+    v.side[0].score = (int16_t) away;
+    v.side[1].score = (int16_t) home;
+    s.feed->read_ok(102, v, s.now);
+    s.feed->board(spots, s.now + 1000);
+    for (const Spot &g : spots)
+      if (g.event == 102)
+        return g;
+    return Spot{};
+  };
+  read(1, 1, 24);
+  Spot g = read(1, 1, 25);
+  CHECK(g.hit == 1 && g.hit_ms == 1000);
+  g = read(2, 0, 0);
+  CHECK(g.event == 102 && g.hit_ms >= kGamesBlinkMs);
+  g = read(2, 1, 0);
+  CHECK(g.hit == 0 && g.hit_ms == 1000);
+  read(2, 0, 0);
+  g = read(2, 1, 0);
+  CHECK(g.hit == 0 && g.hit_ms > 1000);
+  // ESPN's old copy of the first set, and back: no point either time
+  g = read(1, 1, 25);
+  CHECK(g.hit_ms >= kGamesBlinkMs);
+  g = read(2, 1, 0);
+  CHECK(g.hit_ms >= kGamesBlinkMs);
+}
+
+// A league comes off the favorites while the games to take its places can't
+// be read: its game leaves at once, and the ones still followed stay.
+static void test_unfollowed() {
+  Sunday s;
+  s.run(3);
+  CHECK(s.feed->n == 4 && s.feed->shown(105));
+  s.at(104).fails = true;
+  s.at(105).event = 104;  // off the list
+  s.at(105).state = TileState::PRE;
+  auto followed = [](const GamesCand &c) { return c.t.event != 105; };
+  s.tick();
+  CHECK(s.feed->shown(105));  // as before: it waits for the next one's read
+  s.feed->drop_unfollowed(s.now, followed);
+  CHECK(!s.feed->shown(105) && s.feed->n == 3 && s.feed->place[3] == 0);
+  s.run(3);
+  CHECK(s.feed->up && s.feed->n == 3 && !s.feed->shown(105));
+  for (uint32_t e : {101u, 102u, 103u})
+    CHECK(s.feed->shown(e));
+  // One that is listed stays, whatever is followed
+  s.feed->drop_unfollowed(s.now, [](const GamesCand &) { return false; });
+  CHECK(s.feed->n == 3);
+}
+
 // A game that ends leaves after its final has been up, the next one takes
 // its place, and the others don't move.
 static void test_replaced() {
@@ -820,6 +880,8 @@ int main() {
   test_try_after_a_touchdown();
   test_old_score();
   test_new_set();
+  test_first_point_of_a_set();
+  test_unfollowed();
   test_replaced();
   test_outage();
   test_no_flicker();
