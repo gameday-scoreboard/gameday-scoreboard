@@ -4,8 +4,9 @@
 // A field missing from its list reads as absent on the panel and nothing says
 // so; a field too many costs memory on every read. So each list is compared
 // with fixtures/filters.json, which was written by the code as it was when
-// each field had a line of its own (dev c556615b). A read that starts keeping
-// another field adds it to that file by hand.
+// each field had a line of its own (dev c556615b, 3b645722 for the F1, UFC,
+// National Weather Service, single hour, ticker and Top 25 reads). A read that
+// starts keeping another field adds it to that file by hand.
 //
 // Build with `make` in tests/. `./build/test_filters --print` prints every
 // list as it is now, in the file's shape.
@@ -25,6 +26,11 @@
 #include "game_leaders.h"
 #include "golf_course.h"
 #include "golf_scores.h"
+#include "nws.h"
+#include "racing.h"
+#include "ufc.h"
+#include "ufc_result.h"
+#include "ufc_week.h"
 #include "weather.h"
 #include "weather_station.h"
 
@@ -101,6 +107,22 @@ static const std::vector<std::pair<const char *, std::function<void(JsonDocument
     {"where", [](JsonDocument &f) { espn::detail::fill_where_filter(f); }},
     {"forecast", [](JsonDocument &f) { espn::detail::fill_forecast_filter(f); }},
     {"stations", [](JsonDocument &f) { espn::detail::fill_stations_filter(f.to<JsonObject>()); }},
+    {"hour", [](JsonDocument &f) { espn::detail::fill_hour_filter(f); }},
+    {"nws grid", [](JsonDocument &f) { espn::detail::fill_nws_grid_filter(f); }},
+    {"nws period", [](JsonDocument &f) { espn::detail::fill_nws_period_filter(f); }},
+    {"strip", [](JsonDocument &f) { espn::detail::fill_strip_filter(f, (uint8_t) espn::League::NFL); }},
+#if LEAGUE_CBASE()
+    {"strip college baseball",
+     [](JsonDocument &f) { espn::detail::fill_strip_filter(f, (uint8_t) espn::League::CBASE); }},
+#endif
+    {"rankings", [](JsonDocument &f) { espn::detail::fill_rankings_filter(f); }},
+    {"f1 weekend", [](JsonDocument &f) { espn::detail::fill_f1_weekend_filter(f); }},
+    {"f1 status", [](JsonDocument &f) { espn::detail::fill_f1_status_filter(f); }},
+    {"f1 stat", [](JsonDocument &f) { espn::detail::fill_f1_stat_filter(f); }},
+    {"ufc card", [](JsonDocument &f) { espn::detail::fill_ufc_card_filter(f); }},
+    {"ufc bout", [](JsonDocument &f) { espn::detail::fill_ufc_bout_filter(f); }},
+    {"ufc result", [](JsonDocument &f) { espn::detail::fill_ufc_result_filter(f); }},
+    {"ufc tape", [](JsonDocument &f) { espn::detail::fill_ufc_tape_filter(f); }},
 };
 
 static std::string text(JsonVariantConst v) {
@@ -127,12 +149,57 @@ int main(int argc, char **argv) {
   JsonDocument want;
   DeserializationError err = deserializeJson(want, ss.str(), DeserializationOption::NestingLimit(40));
   CHECK_MSG(!err, "fixtures/filters.json: %s", err.c_str());
+#if LEAGUE_GLEAGUE()
+  // Read only while the G League is on, so not in the file: which of ESPN's leagues a game is in,
+  // and which part of the season a day's games are.
+  want["event basketball"]["uid"] = true;
+  for (const char *scan : {"scan", "scan finals", "scan pending"})
+    want[scan]["events"][0]["season"]["type"] = true;
+#endif
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  // College baseball and softball, in no build an owner installs: which of
+  // the two a game is, and the school's name for one sent with no letters.
+  want["event baseball"]["uid"] = true;
+  want["event baseball"]["competitions"][0]["competitors"][0]["team"]["location"] = true;
+  want["team"]["team"]["nextEvent"][0]["competitions"][0]["competitors"][0]["team"]["location"] = true;
+#endif
+#if LEAGUE_PWHL()
+  want["strip"]["events"][0]["uid"] = true;  // pwhl_level_final
+#endif
+#if LEAGUE_CBASE()
+  // The ticker names a school with no letters too; the other leagues' days don't pay for it.
+  want["strip college baseball"] = want["strip"];
+  want["strip college baseball"]["events"][0]["competitions"][0]["competitors"][0]["team"]["location"] = true;
+#endif
+
+#if SOCCER_TWO_LEGS()
+  // Read only while a league with two-leg ties is on, so not in the file.
+  JsonObject soccer = want["event soccer"], season = want["season"]["events"][0]["competitions"][0];
+  soccer["competitions"][0]["leg"]["value"] = true;
+  soccer["competitions"][0]["competitors"][0]["aggregateScore"] = true;
+#if LEAGUE_LIGAMX()
+  soccer["uid"] = true;
+#endif
+  season["leg"]["value"] = true;
+  season["competitors"][0]["score"]["aggregateScore"] = true;
+  season["competitors"][0]["score"]["shootoutScore"] = true;
+#endif
+
+  if (espn::kRacingBoards)  // read only while a series with its own board is on
+    want["f1 status"]["type"]["name"] = true;
 
   std::set<std::string> seen;
   for (const auto &f : kFilters) {
     JsonDocument got;
     f.second(got);
     seen.insert(f.first);
+#if LEAGUE_PWHL()
+    // With the PWHL on, a scan also keeps what tells its level finals (pwhl_level_final).
+    if (strncmp(f.first, "scan", 4) == 0) {
+      want[f.first]["events"][0]["uid"] = true;
+      want[f.first]["events"][0]["status"]["type"]["completed"] = true;
+    }
+#endif
     JsonVariantConst w = want[f.first];
     CHECK_MSG(w.is<JsonObjectConst>(), "\"%s\" isn't in fixtures/filters.json", f.first);
     // Compared as JSON: the same fields, in any order.

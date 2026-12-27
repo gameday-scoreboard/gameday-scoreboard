@@ -132,7 +132,8 @@ A fix we want that is only in an ESPHome beta, in order:
 
 ### Setup
 
-- [ESPHome](https://esphome.io/) 2026.12.2, the version CI builds with.
+- [ESPHome](https://esphome.io/) 2026.12.2, the version CI builds with. It needs
+  Python 3.12 or newer.
 - g++ for the host tests.
 - Node and Python 3 for the device page tests.
 
@@ -150,7 +151,7 @@ The device page has browser tests against a mock panel. In `tests/web`,
 run `npm ci` and `npx playwright install chromium` once, then `npm test`.
 
 If you edit `firmware/web/app.js`, `panels.js` or `app.css`, run
-`python scripts/build_web.py` and commit the regenerated `bundle.js` and
+`python3 scripts/build_web.py` (`python` on Windows) and commit the regenerated `bundle.js` and
 `bundle-demo.js`. CI fails the PR if either is stale.
 
 If you change what the panel does, run it on a panel for a while
@@ -174,7 +175,7 @@ write `No beta test: <why>` in the description instead.
 
 The docs at [docs.gameday-scoreboard.com](https://docs.gameday-scoreboard.com/)
 are built from `docs/wiki` (Astro + Starlight). GitHub Pages publishes
-this repo's `main`, so they always describe what customers run. If your change alters what
+this repo's `main`, plus a few early docs fixes, so they always describe what customers run. If your change alters what
 the panel shows, a setting, a button hold or anything else an owner or
 DIY builder would notice, update or add the page for it under
 `docs/wiki/src/content/docs/` in the same pull request. CI fails a PR

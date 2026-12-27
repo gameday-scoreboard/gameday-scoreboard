@@ -52,10 +52,11 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "msgevery", "best",   "jump",   "banner",  "leaders", "night",
                                     "nightstart", "nightend", "nightscreen", "nightlevel", "favtake",
                                     "nick",   "lists",    "list",   "sport",   "tourney", "hook",    "pregame",
-                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "flrad",   "flface",  "fllook",  "flrare", "flkind", "flempty", "fliss", "flrx",
+                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "clklook", "clkdate", "flrad",   "flface",  "fllook",  "flrare", "flkind", "flempty", "fliss", "flrx",
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "takeover", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
+                                     "rots", "rot", "rotgo", "rothold",
                                      "f1scenes", "f1moments", "f1driver", "f1look", "celebnow", "golfscenes", "walk",
                                      "golfmoments", "hometeams", "offer", "big", "scores", "serpentine",
                                      "ufccards", "ufcfighters", "teamword", "teamup", "teamask",
@@ -63,11 +64,16 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
 #if LEAGUE_NASCAR()
                                      "nascardriver",
 #endif
+#if LEAGUE_INDYCAR()
+                                     "indycardriver",
+#endif
                                     };
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
 // keepfav, fxlist, which effect playlist plays now (like Showing, not kept),
+// rot, rotgo and rothold, whether the rotation is on, the row it goes to and
+// the one it keeps up (the same),
 // tourney, a tournament row that is only there while its tournament is on,
 // celebnow, a celebration played now (celeb_now.h), walk, the setup
 // screen while a phone's setup walkthrough is open (walk.h), hometeams,
@@ -76,8 +82,9 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
 inline bool set_key_once(const char *k) {
   return strcmp(k, "keepfav") == 0 || strcmp(k, "fxlist") == 0 || strcmp(k, "tourney") == 0 ||
          strcmp(k, "celebnow") == 0 || strcmp(k, "walk") == 0 || strcmp(k, "hometeams") == 0 ||
-         strcmp(k, "offer") == 0 || strcmp(k, "teamask") == 0 || strcmp(k, "tv_sync") == 0 ||
-         strcmp(k, "tv_pick") == 0 || strcmp(k, "tv_reject") == 0;
+         strcmp(k, "offer") == 0 || strcmp(k, "rot") == 0 || strcmp(k, "rotgo") == 0 || strcmp(k, "rothold") == 0 ||
+         strcmp(k, "teamask") == 0 || strcmp(k, "tv_sync") == 0 || strcmp(k, "tv_pick") == 0 ||
+         strcmp(k, "tv_reject") == 0;
 }
 
 // Set keys whose value is a secret: never in the state document or the
@@ -139,6 +146,20 @@ inline int clamp_tv_delay(int seconds) {
   return seconds < kTvDelayMinSeconds ? kTvDelayMinSeconds : seconds > kTvDelayMaxSeconds ? kTvDelayMaxSeconds : seconds;
 }
 
+#if LEAGUE_UCL() || LEAGUE_UEL()
+// A club picked in the Champions League or the Europa League is followed in
+// its own league when this firmware has that: every game it plays, the cup's
+// too, and never the same club twice.
+inline uint8_t own_league(uint8_t league, uint32_t id) {
+  if (league != (uint8_t) League::UCL && league != (uint8_t) League::UEL)
+    return league;
+  for (const Team &t : kTeams)
+    if (t.espn_id == id && t.league != League::UCL && t.league != League::UEL && same_clubs((uint8_t) t.league, league))
+      return (uint8_t) t.league;
+  return league;
+}
+#endif
+
 // "nfl:6" -> league + id. False for "none"/"" (id 0) or garbage.
 inline bool parse_team_ref(const std::string &v, uint8_t &league, uint32_t &id) {
   league = 0;
@@ -152,6 +173,9 @@ inline bool parse_team_ref(const std::string &v, uint8_t &league, uint32_t &id) 
   if (info == nullptr)
     return false;
   league = (uint8_t) info->league;
+#if LEAGUE_UCL() || LEAGUE_UEL()
+  league = own_league(league, id);
+#endif
   return id != 0;
 }
 
@@ -320,6 +344,8 @@ inline bool live_scan_changed(uint8_t mode, const std::vector<League> &before, c
 //                    defaults to Default, speed and intensity to 128.
 //   fxlist:<name>    Showing: Effects, playing one of the effect playlists
 //                    (fx_playlists.h) by name from its start
+//   keep             Keep score (keep_score.h): a new game of the kind last
+//                    played, over whatever is showing
 // The pages (scoreboard to fxlist:) pick what Showing shows; the rest pick
 // what the panel follows. A button whose team, playlist, sport row, effect
 // or effect playlist is gone does what its default does, and the state says
@@ -338,10 +364,11 @@ enum class RemoteKind : uint8_t {
   EFFECTS = 10,
   LEAGUE = 11,
   FXLIST = 12,
+  KEEP = 13,
 };
 // The highest kind this firmware knows; a saved button past it (flash from a
 // newer build) goes back to its own favorite at boot.
-constexpr uint8_t kRemoteKindLast = (uint8_t) RemoteKind::FXLIST;
+constexpr uint8_t kRemoteKindLast = (uint8_t) RemoteKind::KEEP;
 constexpr size_t kRemoteNameMax = 16;  // a playlist's or effect playlist's name (playlists.h kListNameMax)
 // EFFECTS keeps its setup in the fields the other kinds use, so a saved
 // button stays the same size: name is the effect (the panel's spelling; the
@@ -459,7 +486,8 @@ inline bool remote_parse(const std::string &v, RemoteTarget &t) {
                 {"live", RemoteKind::LIVE},
                 {"scoreboard", RemoteKind::SCOREBOARD},
                 {"clock", RemoteKind::CLOCK},
-                {"smartboard", RemoteKind::SMART}};
+                {"smartboard", RemoteKind::SMART},
+                {"keep", RemoteKind::KEEP}};
   for (const auto &w : kWords)
     if (v == w.word) {
       t.kind = (uint8_t) w.kind;
@@ -541,6 +569,8 @@ inline std::string remote_text(const RemoteTarget &t) {
       return "clock";
     case RemoteKind::SMART:
       return "smartboard";
+    case RemoteKind::KEEP:
+      return "keep";
     case RemoteKind::EFFECTS:
       return "fx:" + remote_name(t) + "," + remote_fx_palette(t) + "," + std::to_string((unsigned) t.sport) + "," +
              std::to_string((unsigned) (t.id & 0xFF));
@@ -618,6 +648,8 @@ enum class SetKind : uint8_t {
   WXUNIT,       // value, the weather's degrees: kWxUnitAuto, kWxUnitF or kWxUnitC (weather.h)
   WXLINE,       // value, the Weather page's bottom line: a WxHold (weather.h), 0 the facts take turns
   WXLOOK,       // value, the Weather page's look: 0 they take turns, 1 sky, 2 big picture, 3 day ahead (weather.h, kWxLookPicks)
+  CLOCK_LOOK,   // value, the Clock page's look: a ClkLook (clock_look.h), 0 digital
+  CLOCK_DATE,   // on, Digital's small line with the date and AM or PM (clock_digital.h)
   LEADERBOARDS, // value, the leaderboard leagues picked, a bit per League; named, the leagues the request sets (leaderboards.h)
   FL_RADIUS,    // value, the Flights page's distance step, 0 to kFlRadiusSteps - 1 (flights.h)
   FL_FACE,      // value, kept and ignored: the window's way (0 any, 1 to 8 for N to NW); the card's plane is the highest now (flights.h pick_card)
@@ -641,6 +673,10 @@ enum class SetKind : uint8_t {
   KEEPFAV,      // team: a button-only team (playlists.h) becomes a full favorite
   FX_LISTS,     // text, every effect playlist (fx_playlists.h parse_fx_lists); "" clears them
   FX_LIST,      // value, the effect playlist to play from the top, 0 = stop the one playing
+  ROTS,         // text, the owner's rotation (rotation.h rot_parse); "" clears it
+  ROT,          // on, the rotation plays
+  ROT_GO,       // value, the row of the rotation to put up now, from 1; text, what it shows ("lib:12"), "" when not said
+  ROT_HOLD,     // value, the row to keep up until play, as ROT_GO; 0 plays on
   F1_SCENES,    // mask, the F1 page's scenes picked (racing_settings.h f1_scenes_from); at least one
   F1_MOMENTS,   // on, the F1 page's moments (lights out, overtakes, the chequered flag)
   F1_DRIVER,    // text, the driver the F1 page follows, "NOR"; "" for none
@@ -660,6 +696,9 @@ enum class SetKind : uint8_t {
   TV_REJECT,     // Wrong play?: not the one it was set by
 #if LEAGUE_NASCAR()
   NASCAR_DRIVER,  // text, the driver NASCAR's board follows, "4480:Chris Buescher"; "" for none
+#endif
+#if LEAGUE_INDYCAR()
+  INDYCAR_DRIVER,  // and IndyCar's
 #endif
 };
 
@@ -944,6 +983,28 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.text = v;
     return true;
   }
+  if (k == "rots") {
+    // Rows this firmware can't show are left out where it is saved.
+    op.kind = SetKind::ROTS;
+    op.text = v;
+    return true;
+  }
+  if (k == "rot")
+    return on(SetKind::ROT);
+  if (k == "rothold" && v == "0") {
+    op.kind = SetKind::ROT_HOLD;
+    op.value = 0;
+    return true;
+  }
+  if (k == "rotgo" || k == "rothold") {
+    // "2" or "2:lib:12": a row's place, 1 to 16 (rotation.h kRotRows), and
+    // what it shows, so rows moved since still find it. One that isn't there,
+    // or with the rotation off, does nothing where the rows are known.
+    op.kind = k == "rotgo" ? SetKind::ROT_GO : SetKind::ROT_HOLD;
+    const size_t colon = v.find(':');
+    op.text = colon == std::string::npos ? "" : v.substr(colon + 1);
+    return parse_whole_int(v.substr(0, colon), op.value) && op.value >= 1 && op.value <= 16;
+  }
   if (k == "f1scenes") {
     // "track,battle": the scene words in any order, at least one
     op.kind = SetKind::F1_SCENES;
@@ -979,6 +1040,14 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
 #if LEAGUE_NASCAR()
   if (k == "nascardriver") {
     op.kind = SetKind::NASCAR_DRIVER;
+    op.text = v;
+    BoardDriver d;
+    return board_driver_from(v, d);
+  }
+#endif
+#if LEAGUE_INDYCAR()
+  if (k == "indycardriver") {
+    op.kind = SetKind::INDYCAR_DRIVER;
     op.text = v;
     BoardDriver d;
     return board_driver_from(v, d);
@@ -1129,6 +1198,12 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.kind = SetKind::WXLOOK;
     return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kWxLookPicks;
   }
+  if (k == "clklook") {
+    op.kind = SetKind::CLOCK_LOOK;
+    return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kClkLooks;
+  }
+  if (k == "clkdate")
+    return on(SetKind::CLOCK_DATE);
   if (k == "flrad") {
     op.kind = SetKind::FL_RADIUS;
     return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kFlRadiusSteps;

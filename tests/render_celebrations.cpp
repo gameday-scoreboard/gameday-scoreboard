@@ -50,6 +50,9 @@ int main(int argc, char **argv) {
       {"sack", CelebKind::SACK, "SACK!", "", 0xE31837},
       {"grand-slam", CelebKind::GRAND_SLAM, "GRAND SLAM!", "", 0x002D72},
       {"walk-off", CelebKind::WALK_OFF, "WALK-OFF!", "", 0x005A9C},
+#if SPORT_LACROSSE()
+      {"goal-lacrosse", CelebKind::LAX_GOAL, "GOAL!", "", 0xFF671F},
+#endif
   };
   std::vector<uint16_t> buf((size_t) w * h);
   for (const Show &s : shows) {
@@ -80,6 +83,9 @@ int main(int argc, char **argv) {
       case CelebKind::SACK: p.duration_ms = kCelebSackMs; break;
       case CelebKind::GRAND_SLAM: p.duration_ms = kCelebGrandSlamMs; break;
       case CelebKind::WALK_OFF: p.duration_ms = kCelebWalkOffMs; break;
+#if SPORT_LACROSSE()
+      case CelebKind::LAX_GOAL: p.duration_ms = kCelebLaxGoalMs; break;
+#endif
       default: p.duration_ms = kCelebFlashMs; break;
     }
     Celebration c;

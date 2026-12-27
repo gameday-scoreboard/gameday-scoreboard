@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -98,7 +99,7 @@ static void test_live_masks() {
   CHECK(live_every_league(0, with_gap("")) && live_leagues(0, {GAP}) == no_team_leagues());
 
   const Leagues all = no_team_leagues();
-  CHECK(all.size() == kGameLeagueCount);
+  CHECK(all.size() == std::size(kNoTeamLeagues) - 1);  // the gap's
   CHECK(std::find(all.begin(), all.end(), League::MCHK) == all.end());
   CHECK(std::find(all.begin(), all.end(), League::NWSL) != all.end());
   CHECK(scan_leagues((uint8_t) Mode::LIVE, all) == all);
@@ -154,7 +155,7 @@ static void test_finals() {
     finals.push_back(f);
   }
   RecapDays days;
-  recap_absorb(days, finals, {}, noon);
+  recap_absorb(days, finals, {}, 0, noon);
   CHECK(recap_count(days, ABOVE) == 1);
   // A header and a final for each league picked, and none for hockey.
   const RecapCards cards = recap_cards(days, live_mask_from_keys("nhl,mchk,nwsl"), false, noon, utc_tm);

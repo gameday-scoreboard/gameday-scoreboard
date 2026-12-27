@@ -235,6 +235,8 @@
   "wxunit": 0,
   "wxline": 0,
   "wxlook": 1,
+  "clklook": 0,
+  "clkdate": true,
   "leaderboards": "golf:pga",
   "lbleagues": [
     {"key": "pga", "name": "PGA Tour", "sport": "golf"},
@@ -248,6 +250,11 @@
     "lookup": 200,
     "read": 200,
     "wait_s": 0,
+    "trouble": {
+      "s": "weather",
+      "head": "Waiting on the forecast",
+      "text": "Your internet is fine. Trying again in 5 minutes."
+    },
     "held": true,
     "read_s": 412,
     "unit": "F",
@@ -345,28 +352,50 @@
   "takeover": true,
   "takeback": "",
   "wake_now": "",
+  "rots": "My rotation=weather|60,pic:2849137201|20,scoreboard|60",
+  "rot": true,
+  "rotrow": 2,
+  "rotgame": false,
+  "rothold": false,
+  "rotrows": 16,
   "autoupd": false,
   "beta": false,
   "update_check": "failed",
   "update_failed": "2026.10.2",
   "update_important": true,
   "update_shown": 1793142120,
+  "unverified": [
+    "scores",
+    "updates"
+  ],
   "msg": "",
   "msgurl": "http://homeassistant.local:8123/local/gameday.txt",
   "msgevery": 2,
   "msgread": {
-    "status": 200,
+    "status": 0,
+    "page": true,
     "entries": 3
   },
   "hook": "http://192.168.1.20:1880/gameday",
   "pregame": 15,
+  "hooksaved": true,
   "hookpost": {
     "status": 200,
     "sent": 4,
-    "dropped": 0
+    "dropped": 0,
+    "started": true
+  },
+  "eventtest": {
+    "n": 1,
+    "ha": true
   },
   "misses": 0,
   "captive": false,
+  "trouble": {
+    "s": "espn",
+    "head": "Waiting on ESPN",
+    "text": "Your internet is fine. Scores will be back soon."
+  },
   "espn_kb": 3241,
   "espn_reads": 197,
   "stale_s": 0,
@@ -381,7 +410,7 @@
   },
   "game": {
     "s": "IN",
-    "why": "Can't reach ESPN",
+    "why": "Waiting on ESPN",
     "l": "nfl",
     "ta": "DAL",
     "ti": 6,
@@ -497,6 +526,7 @@
     "rssi": -54,
     "espn": 200,
     "espn_ago": 5,
+    "espn_out": 0,
     "version": "2026.10.1",
     "built": 1792630693,
     "channel": "stable",
@@ -526,6 +556,9 @@
   "preview": {
     "on": true,
     "left": 22
+  },
+  "keep": {
+    "on": false
   },
   "ages": {
     "wx_read_s": 312,

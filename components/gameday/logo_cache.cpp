@@ -6,6 +6,7 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
+#include "cert_trust.h"
 #include "logo_lru.h"
 #include "png_lock.h"
 
@@ -252,6 +253,8 @@ void LogoCache::run_() {
         job->state = State::FAILED;
         job->failed_ms = millis();
         ::espn::logo_failed(job->fails, job->wait_ms, throttled, retry_after_ms, random_uint32(), missing);
+        if (job->fails == 1)
+          this->missed_ = true;
         wait_ms = job->wait_ms;
       }
     }
@@ -277,6 +280,7 @@ bool LogoCache::download_(const std::string &url, Bytes &body, bool &throttled, 
       {"Accept", "image/png,*/*;q=0.8"},
   };
   status = 0;
+  ::espn::UnverifiedOk unverified_ok(::espn::Source::LOGOS);
   auto container = this->http_->get(url, headers, {"retry-after"});
   if (container == nullptr)
     return false;
@@ -372,6 +376,8 @@ bool LogoCache::loop() {
       job->state = State::FAILED;
       job->failed_ms = millis();
       ::espn::logo_failed(job->fails, job->wait_ms, false, 0, random_uint32());
+      if (job->fails == 1)
+        this->missed_ = true;
     }
   }
 }

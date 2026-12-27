@@ -425,7 +425,7 @@ int main() {
   }
 #if LEAGUE_NASCAR()
   // The same page's NASCAR reads (racing_board.h; fixtures/nascar/README.md):
-  // three races with their entries, a round's order of 45 cars, the points.
+  // four races with their entries, a round's order of 45 cars, the points.
   {
     std::string json = slurp("fixtures/nascar/races_daytona_2026.json");
     measure("nascar_races", [&] {
@@ -443,6 +443,30 @@ int main() {
   {
     std::string json = slurp("fixtures/nascar/points_2026.json");
     measure("nascar_points", [&] {
+      BoardPoints p;
+      return parse_board_points(json, 0, p) && p.n > 0;
+    });
+  }
+#endif
+#if LEAGUE_INDYCAR()
+  // And IndyCar's: the Indianapolis 500 and the next two.
+  {
+    std::string json = slurp("fixtures/indycar/races_indy_500_2026.json");
+    measure("indycar_races", [&] {
+      F1Weekend w;
+      return parse_board_races(json, 1779638400, w, kIndycarSeries) && w.valid;  // 2026-05-24 16:00 UTC
+    });
+  }
+  {
+    std::string json = slurp("fixtures/indycar/order_indy_500_2026.json");
+    measure("indycar_order", [&] {
+      F1Order o;
+      return parse_f1_order(json, o) && o.n == 33;
+    });
+  }
+  {
+    std::string json = slurp("fixtures/indycar/points_2026.json");
+    measure("indycar_points", [&] {
       BoardPoints p;
       return parse_board_points(json, 0, p) && p.n > 0;
     });

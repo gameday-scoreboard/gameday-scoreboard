@@ -1,0 +1,3 @@
+- try: Follow a driver through an F1 weekend and a fighter through a UFC card. The session, the bouts and the results match ESPN's.
+- try: Turn the College Top 25 on. The ranks match the AP poll.
+- try: Follow a team with an outdoor game in the next day. The weather for kickoff is on its card.
