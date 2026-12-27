@@ -35,14 +35,6 @@ change, a panel that won't start) starts its summary line with
 says "Important update ready" instead of "Update ready", and the app is told
 through `update_important` in the panel's state.
 
-## Unreleased
-
-Match the scores to a TV that runs behind, right from the device page.
-
-### ✨ New
-
-- 📺 **Sync with my TV** is on the device page's **Teams** tab now: tap **My TV just showed it** right after any play on your TV and the scores wait to match. If it went by the wrong play, **Wrong play?** lists the last ones to pick from
-
 ## v2026.12.2
 
 The device page is new, with a live picture of your panel. Put your screens in a list the panel goes round, keep score of your own games, see up to four live games and link your scoreboards. Some things work differently, so read Heads up.
@@ -70,9 +62,10 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - 🏈 **Games at once** on the Display tab puts **Two games** or **Four games** on the panel together while more than one is on: your favorites first, then the closest ones. Pick a **Look**: **Hot seat**, one big game that changes with the action, **Color wall** or **Every field**. On 128x64, 256x64 and 128x128. A favorite's win takes the whole screen for 10 seconds, then the games come back
 - 🤝 Two or more panels on the same Wi-Fi can work together with **Link scoreboards**: the device page offers it once it finds the second one, and turns it on at all of them. They split the live games so no two show the same one, and a touchdown, home run, goal or win of a favorite runs from one to the next while a rival's panel goes gray
 - ⛳ **Golf** page's leaderboard on a 64x64 or 128x64 panel puts the leader on a strip of course with a pin flag, with second and third racing to the pin under it, and a new leader rolls up into the strip
-- 📺 Scores showing up before your TV? **Sync with my TV** holds the game on the board back by up to 90 seconds to match. In Home Assistant, press **My TV just showed it** right after any play on your TV and the panel finds the delay by itself
+- 📺 Scores showing up before your TV? **Sync with my TV** holds the game on the board back by up to 90 seconds to match. Tap **My TV just showed it** on the device page's **Teams** tab, or press it in Home Assistant, right after any play on your TV and the panel finds the delay by itself. If it went by the wrong play, **Wrong play?** lists the last ones to pick from
 - 🔎 **Add a team** starts with a list of sports: tap one for its leagues, then a league for its teams. Once you have teams, you get their leagues as tabs, and **More leagues** has the rest by sport. **Live games**, setup and a playlist's **Sports** go by sport too, and **On now** starts with the leagues you follow
 - 🌈 In **Effects**, **Colored Bursts** and **Rotozoomer** fill a 128x64 display, **Plasma Ball** is redrawn and runs faster there, and **Metaballs**, **Polar Lights**, **Sun Radiation** and **Crazy Bees** are drawn to fit the display's size. The circles in **Blobs** are rounder
+- 🛜 A panel that lost its Wi-Fi says whether it **Can't find** or **Can't join** your network and walks you through the fix on its screen one step at a time, in the same words as the app. About 20 seconds after a press of the top button, a 128x64 panel shows a QR code that joins your phone to its hotspot in one scan, where the hotspot used to take a minute and a half to come up
 - 🛜 On a panel that lost its Wi-Fi, the **Game Day** hotspot's page asks only for that network's password and says why it's off. It stays open until the panel is **Back on** your network, or asks again if it **Couldn't join**
 - 🌤️ In the US, the Weather card's and Weather page's highs, lows and skies for each day, and the forecast for kickoff when ESPN has none, now come from the National Weather Service. Open-Meteo fills in if it doesn't answer, and still has every other country
 - 📈 At halftime and the final, football and basketball games take turns with a chart of the whole game's win chance, so a comeback is one picture. **Win chance** turns it off

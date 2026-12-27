@@ -637,6 +637,7 @@ static void test_hotspot_try_kept_out_of_the_advert() {
   p.hotspot_save("Home", "typo");
   CHECK(p.app.unsaved);
   CHECK(p.app.unsaved_tries == 1);
+  CHECK(p.app.tried == "Home");
   // 59.999 s on, only the typo is still tried.
   p.run(SavedNetworks::PENDING_MS - 1);
   CHECK(p.app.unsaved);
@@ -666,6 +667,7 @@ static void test_hotspot_try_kept_out_of_the_advert() {
   j.boot();
   j.hotspot_save("Cabin", "pw-cabin");
   CHECK(j.app.unsaved);
+  CHECK(j.app.tried == "Cabin");
   j.join();
   CHECK(!j.app.unsaved);
   j.run(SavedNetworks::PENDING_MS);
@@ -683,9 +685,13 @@ static void test_hotspot_try_kept_out_of_the_advert() {
   const int tries = r.app.unsaved_tries;
   r.hotspot_save("Hoem", "pw-Home");
   CHECK(r.app.unsaved_tries == tries + 1);
+  r.app.tried.clear();
   r.boot();
   CHECK(r.app.unsaved);
   CHECK(r.app.unsaved_tries == tries + 2);
+  // The restart's try is named from the slot, not from the live list,
+  // where five saved networks follow it.
+  CHECK(r.app.tried == "Hoem");
   CHECK(r.live() == "Hoem,Home,iPhone,Library,Friend,Cabin");
   r.run(SavedNetworks::PENDING_MS - 1);
   CHECK(r.app.unsaved);
@@ -2106,6 +2112,60 @@ static void test_form_names_the_network_that_failed() {
   CHECK(form_says(p) == "Home: unknown");
 }
 
+// The name on the start-up screen and first in the app's list.
+static std::string lost_name(Panel &p) {
+  char ssid[wifi_list::SSID_SIZE];
+  const uint32_t hash = p.nets->lost_network(ssid);
+  CHECK(hash == fnv1_hash(ssid));
+  return ssid;
+}
+static void test_screen_names_the_network_that_failed() {
+  using wifi_list::LostEvent;
+  Panel p;
+  const std::string longest(32, 'x');
+  home_lost(p);
+  p.nets->add("Cabin", "pw-cabin");
+  p.nets->add(longest, "pw-long");
+  p.run(0);
+  auto lost = [&p](LostEvent e) { p.app.lost_state = wifi_list::lost_step(p.app.lost_state, e); };
+  CHECK(lost_name(p) == "Home");  // why isn't known yet
+  join_failed(p, "Cabin");
+  CHECK(lost_name(p) == "Home");
+  join_failed(p, "Cabin");
+  CHECK(lost_name(p) == "Cabin");  // "Can't join Cabin", and the page's form agrees
+  CHECK(form_says(p) == "Cabin: join fails");
+
+  // A password typed for Cabin starts the reason over: "Type the password
+  // for Cabin" still, once that try has failed.
+  lost(LostEvent::START_OVER);
+  CHECK(lost_name(p) == "Cabin");
+  lost(LostEvent::SCAN_SEEN);
+  CHECK(lost_name(p) == "Cabin");
+  // Out of range of them all: about the first one.
+  lost(LostEvent::SCAN_NOT_SEEN);
+  CHECK(lost_name(p) == "Home");
+
+  join_failed(p, longest);
+  join_failed(p, longest);
+  CHECK(lost_name(p) == longest);
+  // A forgotten network is never named.
+  p.nets->forget(longest);
+  CHECK(lost_name(p) == "Home");
+  p.nets->forget("Home");
+  CHECK(lost_name(p) == "Cabin");
+
+  // Back on, then lost again: about the first one until a reason is known.
+  p.nets->add("Lake", "pw-lake");
+  p.run(0);
+  join_failed(p, "Lake");
+  join_failed(p, "Lake");
+  CHECK(lost_name(p) == "Lake");
+  p.join();
+  lost(LostEvent::START_OVER);
+  CHECK(p.saved() == "Cabin,Lake");
+  CHECK(lost_name(p) == "Cabin");
+}
+
 // A second Save lands between the first one's refusal and its second try.
 static void test_second_save_beats_the_retry() {
   Panel p;
@@ -2535,7 +2595,10 @@ static void test_an_early_press_counts_from_the_hotspots_start() {
   radio_mode = WIFI_MODE_STA;
   const int before = p.wifi.disconnects;
   const int retries = p.wifi.retries;
+  // With no press the hotspot waits ESPHome's 90 s.
+  CHECK(p.wifi.ap_timeout == 90000);
   p.nets->note_hotspot_press();
+  CHECK(p.wifi.ap_timeout == wifi_list::USE_HOTSPOT_MS);
   p.run(50000);
   // No hotspot, no phone to keep: the panel's own try goes on.
   CHECK(p.wifi.disconnects == before);
@@ -2696,6 +2759,7 @@ int main() {
   test_tries_wait_after_a_slow_failure();
   test_no_wait_in_setup();
   test_form_names_the_network_that_failed();
+  test_screen_names_the_network_that_failed();
   test_hotspot_page_follows_the_try();
   test_second_save_beats_the_retry();
   test_hotspot_not_held_for_nobody();

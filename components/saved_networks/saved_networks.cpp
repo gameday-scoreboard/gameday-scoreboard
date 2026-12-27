@@ -54,10 +54,10 @@ static void names_to(const NetworkList &list, char *buf, size_t size) {
 // A network that isn't saved yet is being tried, or that try is over: its
 // failed joins stay out of the Bluetooth advert's reason, which is about the
 // saved networks (lost_reason.h). A join ends it too, in improv_ble.
-static void trying_unsaved(bool trying) {
+static void trying_unsaved(bool trying, const char *ssid = nullptr) {
 #ifdef USE_IMPROV_BLE
   if (improv_ble::global_improv_component != nullptr)
-    improv_ble::global_improv_component->set_trying_unsaved(trying);
+    improv_ble::global_improv_component->set_trying_unsaved(trying, ssid);
 #endif
 }
 
@@ -178,7 +178,7 @@ void SavedNetworks::setup() {
     this->new_hotspot_key_();
   this->apply_();
   if (this->spare_.pending.ssid[0] != '\0') {
-    trying_unsaved(true);
+    trying_unsaved(true, this->spare_.pending.ssid);
     this->set_timeout("pending", PENDING_MS, [this]() { this->pending_timeout_(); });
   }
 }
@@ -371,6 +371,7 @@ static bool driver_network(wifi_list::Network *out) {
 
 void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
   this->hotspot_during_app_ = false;
+  this->lost_named_ = 0;
   std::string ssid = ap.get_ssid().str();
   std::string password = ap.get_password().str();
   // The network the join used, from the driver. ap is what is selected in
@@ -543,7 +544,7 @@ bool SavedNetworks::hotspot_save(const std::string &ssid, const std::string &pas
       if (this->try_.state != wifi_list::TryState::JOINING && !w->is_connected())
         this->try_.begin(ssid.c_str(), password.c_str());
     }
-    trying_unsaved(true);
+    trying_unsaved(true, ssid.c_str());
     this->hotspot_during_app_ = app_provisioning();  // see app_gave_up_()
     if (this->slot_ != Slot::WRITTEN && this->count() == 0) {
       // The first network of a panel that has never been set up. In the slot
@@ -628,12 +629,9 @@ SavedNetworks::HotspotFix SavedNetworks::hotspot_fix(bool from_page) {
     if (out.state == wifi_list::TryState::NONE && out.reason == wifi_list::LostReason::JOIN_FAILS) {
       // Any saved network's joins can be the ones failing. One forgotten
       // since says nothing about the rest.
-      const uint32_t failed = this->join_failed_;
-      size_t i = 0;
-      while (i < this->list_.count && fnv1_hash(this->list_.nets[i].ssid) != failed)
-        i++;
-      if (i < this->list_.count)
-        ssid = this->list_.nets[i].ssid;
+      const char *failed = this->saved_ssid_(this->join_failed_);
+      if (failed != nullptr)
+        ssid = failed;
       else
         out.reason = wifi_list::LostReason::UNKNOWN;
     }
@@ -642,6 +640,35 @@ SavedNetworks::HotspotFix SavedNetworks::hotspot_fix(bool from_page) {
   if (tell)
     this->set_timeout("hotspot-hold", wifi_list::HOTSPOT_READ_MS, [this]() { this->end_hotspot_hold_(); });
   return out;
+}
+
+const char *SavedNetworks::saved_ssid_(uint32_t hash) const {
+  for (size_t i = 0; i < this->list_.count; i++) {
+    if (fnv1_hash(this->list_.nets[i].ssid) == hash)
+      return this->list_.nets[i].ssid;
+  }
+  return nullptr;
+}
+
+uint32_t SavedNetworks::lost_network(char (&ssid)[wifi_list::SSID_SIZE]) {
+  auto reason = wifi_list::LostReason::UNKNOWN;
+#ifdef USE_IMPROV_BLE
+  // Before join_failed_, as in hotspot_fix().
+  if (improv_ble::global_improv_component != nullptr)
+    reason = improv_ble::global_improv_component->lost_reason();
+#endif
+  std::lock_guard<std::mutex> lock(this->mutex_);
+  const char *name = nullptr;
+  if (reason == wifi_list::LostReason::JOIN_FAILS)
+    name = this->saved_ssid_(this->join_failed_);
+  else if (reason == wifi_list::LostReason::UNKNOWN)
+    name = this->saved_ssid_(this->lost_named_);
+  if (name == nullptr)
+    name = this->list_.count > 0 ? this->list_.nets[0].ssid : "";
+  strncpy(ssid, name, sizeof(ssid) - 1);
+  ssid[sizeof(ssid) - 1] = '\0';
+  this->lost_named_ = fnv1_hash(name);
+  return this->lost_named_;
 }
 
 void SavedNetworks::note_join_failed(const uint8_t *ssid, size_t len) {
@@ -718,6 +745,9 @@ void SavedNetworks::note_hotspot_phones(uint8_t phones) {
 
 void SavedNetworks::note_hotspot_press() {
   this->hotspot_use_.press(millis());
+  // on_connect in gameday-common.yaml puts the 90 s back.
+  if (wifi::global_wifi_component != nullptr)
+    wifi::global_wifi_component->set_ap_timeout(wifi_list::USE_HOTSPOT_MS);
   this->defer([this]() { this->stop_own_try_(); });
 }
 
