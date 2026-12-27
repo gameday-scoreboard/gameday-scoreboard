@@ -41,6 +41,9 @@ enum class CelebKind : uint8_t {
   GOAL_LAMP,  // hockey: the red goal lamp spins
   THREE,      // basketball, three points in one read: the ball drops through the hoop
   WIN,        // the victory screen: the name, the final score, confetti
+#if SPORT_LACROSSE()
+  LAX_GOAL,   // lacrosse: the stick whips the ball into the net, which lights up
+#endif
   // The big plays: frame-by-frame pixel art (celeb_art.h), one kind a play,
   // picked by celeb_<sport>.h and drawn from celeb_art_index.h. New plays go
   // at the end, so every kind from DUNK on is art.
@@ -100,6 +103,9 @@ constexpr uint32_t kCelebHomeRunMs = 4500;
 constexpr uint32_t kCelebGoalMs = 4500;
 constexpr uint32_t kCelebThreeMs = 3000;
 constexpr uint32_t kCelebWinMs = 10000;
+#if SPORT_LACROSSE()
+constexpr uint32_t kCelebLaxGoalMs = 3500;  // a game has 20 or more, four times hockey's
+#endif
 // The big plays: each art's frames / fps, so the last frame holds to the end.
 constexpr uint32_t kCelebDunkMs = 2500;
 constexpr uint32_t kCelebAlleyOopMs = 3500;

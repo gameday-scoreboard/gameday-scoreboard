@@ -120,7 +120,7 @@ struct WxPageIn {
   const char *addr{nullptr};  // the device page's address ("gameday-74de74.local"), for the ask with no town
   bool not_found{false};  // the lookup answered and knows no such place
   bool fresh{false};      // a forecast read within kWxFreshMs
-  bool failing{false};    // the last read or lookup failed
+  Trouble trouble{Trouble::NONE};  // the last read or lookup failed, and why (trouble.h)
   bool fahrenheit{true};
   WxHold hold{WxHold::TURNS};  // the bottom line's setting
   WxLook look{WxLook::SKY};    // the look up now (wx_look_now)
@@ -153,6 +153,11 @@ inline uint8_t wx_page_cols(int w, int h, WxLook look) {
 
 // The line's letters: 12 on a 64 wide screen, else one per 5 pixels.
 inline size_t wx_line_max(int w) { return w < 128 ? 12 : (size_t) w / 5; }
+
+// The high and low's letters: 13 on a 64 wide screen. They end in a digit,
+// whose last column is blank in Spleen 5x8, so "Hi -23 Lo -29" is whole on
+// its 64 pixels.
+inline size_t wx_hilo_max(int w) { return w < 128 ? kWxRowNarrow : wx_line_max(w); }
 
 // Letters in UTF-8 text: "°" is one.
 inline size_t wx_letters(const char *s) {
@@ -285,7 +290,8 @@ inline bool wx_sun_text(char *out, size_t n, const WxForecast &f, int32_t now_mi
 }
 
 // Tomorrow's high and low: "Tomorrow 81 / 63" ("Tmrw 81/63" on a 64 wide
-// screen). False when the forecast has no tomorrow.
+// screen, "Tmrw-136/-140" when that is over its 13 letters). False when the
+// forecast has no tomorrow.
 inline bool wx_tomorrow_text(char *out, size_t n, const WxForecast &f, int32_t now_min, bool fahrenheit, bool wide) {
   if (f.day0 == 0)
     return false;
@@ -293,7 +299,10 @@ inline bool wx_tomorrow_text(char *out, size_t n, const WxForecast &f, int32_t n
   if (ahead < 1 || ahead > 2)
     return false;
   const WxDay &d = f.next[ahead - 1];
-  snprintf(out, n, wide ? "Tomorrow %d / %d" : "Tmrw %d/%d", wx_deg(d.hi10, fahrenheit), wx_deg(d.lo10, fahrenheit));
+  const int hi = wx_deg(d.hi10, fahrenheit), lo = wx_deg(d.lo10, fahrenheit);
+  snprintf(out, n, wide ? "Tomorrow %d / %d" : "Tmrw %d/%d", hi, lo);
+  if (!wide && wx_letters(out) > kWxRowNarrow)
+    snprintf(out, n, "Tmrw%d/%d", hi, lo);
   return true;
 }
 
@@ -432,7 +441,13 @@ inline void wx_fact_text(char *out, size_t n, uint32_t &rgb, WxFact fact, const 
       const int local_hour = (int) (((now_hour % 24) + 24) % 24);
       if (local_hour >= kWxLateHour && wx_tomorrow_text(out, n, f, in.now_min, fahr, wide))
         return;
-      snprintf(out, n, wide ? "Hi %d  Lo %d" : "Hi %d Lo %d", wx_deg(f.today.hi10, fahr), wx_deg(f.today.lo10, fahr));
+      const int hi = wx_deg(f.today.hi10, fahr), lo = wx_deg(f.today.lo10, fahr);
+      snprintf(out, n, wide ? "Hi %d  Lo %d" : "Hi %d Lo %d", hi, lo);
+      // From -99 to 199 the longest is 13. Only a low of -100 or under is
+      // over it ("Hi -90 Lo -105"), and the readers keep -150 to 200 F, so
+      // "Hi-150 Lo-150" is the longest left.
+      if (wx_letters(out) > wx_hilo_max(in.w))
+        snprintf(out, n, "Hi%d Lo%d", hi, lo);
       return;
     }
     case WxFact::HOURS: {
@@ -534,7 +549,7 @@ inline void wx_page_compose(const WxPageIn &in, const WxForecast &f, WxPageView 
   wx_town_ask(ask, sizeof(ask), in.addr);
   const char *msg = !in.town                   ? ask
                     : in.not_found             ? "Town not found"
-                    : !in.fresh || !f.valid    ? (in.failing ? "Can't reach the weather" : "Getting the forecast")
+                    : !in.fresh || !f.valid    ? (in.trouble != Trouble::NONE ? trouble_head(in.trouble) : "Getting the forecast")
                                                : nullptr;
   if (msg != nullptr) {
     wx_page_message(v, msg);
@@ -863,9 +878,10 @@ inline void wx_page_draw(F1Frame &f, const WxPageView &v, uint32_t ms, WxsTexts 
     wxs_put(out, e - wxs_lead(v.words, WxsFont::F8), 42, v.words, WxsFont::F8, kWxsWhite, edge, true);
     if (strip) {
       // The right of the strip: a shade of the outline behind the columns
+      WxsBlend shade(edge, 0.72f);
       for (int y = 12; y < 46; y++)
         for (int x = 123; x < 254; x++)
-          f1_px(f, x, y, wxs_mix(wxs_get(f, x, y), edge, 0.72f));
+          shade(f.px[y * (f.stride > 0 ? f.stride : f.w) + x]);
       wxs_columns(out, v, 123, 15, 22);
     }
   }

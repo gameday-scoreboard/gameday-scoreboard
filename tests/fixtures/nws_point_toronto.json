@@ -1,0 +1,8 @@
+{
+    "correlationId": "f9bccfa",
+    "title": "Data Unavailable For Requested Point",
+    "type": "https://api.weather.gov/problems/InvalidPoint",
+    "status": 404,
+    "detail": "Unable to provide data for requested point 43.6532,-79.3832",
+    "instance": "https://api.weather.gov/requests/f9bccfa"
+}

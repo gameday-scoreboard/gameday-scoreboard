@@ -87,6 +87,56 @@ inline uint32_t backoff_left_ms(uint32_t since_ms, uint32_t wait_ms, uint32_t no
   return age >= wait_ms ? 0 : wait_ms - age;
 }
 
+// When the fallback team's list of coming games (Up next) is read. Each team
+// read asks for it, and it goes on a cycle of its own, after the game on the
+// board. A read the job's time limit stopped is tried again after a failed
+// read's wait, kUpcomingTries reads in all, and never before the game on the
+// board was read again: on a link that slow one try takes the 90 s the limit
+// allows, and the score can't wait behind several. A read the loop wrote off
+// at the job's deadline counts as stopped too. One that failed any other way
+// waits for the next team read. Main loop only.
+static const uint8_t kUpcomingTries = 3;
+struct UpcomingDue {
+  bool due{false};
+  bool after_poll{false};  // not before the board's game was read
+  uint8_t stops{0};        // reads the limit stopped since ask()
+  uint32_t since_ms{0};    // when the last of them ended
+  uint32_t wait_ms{0};     // and the wait after it
+
+  void ask(bool behind_game = false) {
+    *this = UpcomingDue{};
+    this->due = true;
+    this->after_poll = behind_game;
+  }
+  void clear() { *this = UpcomingDue{}; }
+  void game_read() { this->after_poll = false; }
+  // Read it now? `has_game`: the board has a game to read first.
+  bool ready(uint32_t now, bool has_game) const {
+    return this->due && !(this->after_poll && has_game) && this->left(now) == 0;
+  }
+  uint32_t left(uint32_t now) const { return backoff_left_ms(this->since_ms, this->wait_ms, now); }
+  // The wait before the board's next cycle, `phase_ms` without a list due.
+  uint32_t next_in(uint32_t now, uint32_t phase_ms) const {
+    if (!this->due)
+      return phase_ms;
+    const uint32_t ms = this->left(now);
+    return ms < phase_ms ? ms : phase_ms;
+  }
+  // A read of the list ended; `stopped`: at the time limit. `rnd` is any
+  // random number. True when it will be tried again after wait_ms.
+  bool ended(bool stopped, uint32_t now, uint32_t rnd) {
+    if (!stopped || this->stops + 1 >= kUpcomingTries) {
+      this->clear();
+      return false;
+    }
+    this->stops++;
+    this->since_ms = now;
+    this->wait_ms = backoff_ms(this->stops, false, 0, rnd);
+    this->after_poll = true;
+    return true;
+  }
+};
+
 // The count of failed reads in a row after one more. It stops at 255 instead
 // of wrapping to 0, which would read as "ESPN answered" after about 42 hours
 // of outage.
@@ -150,6 +200,34 @@ inline bool reread_team_after_poll(bool cache_unconfirmed, bool gone, bool throt
     return false;
   return cache_unconfirmed || (gone && !again);
 }
+
+// Favorite teams, the board's poll and another favorite's team read both due:
+// does the team read go first? Not while ESPN answers, since the live score
+// comes first. After a failed read (streak: how many in a row) they take
+// turns, so one game or one team ESPN won't give never holds up the rest.
+// polled_last: of the two, the board's poll went last.
+inline bool team_read_first(uint8_t streak, bool polled_last) { return streak != 0 && polled_last; }
+
+// A favorite's team read worked: is the run of failed reads over? Not when
+// the same job's game read was refused, or a longer wait after a refusal
+// would start over each time, nor when another favorite's game read failed,
+// which says nothing about the board's.
+inline bool team_read_ends_run(bool board, bool game_ok, bool no_event, bool throttled) {
+  return game_ok || no_event || (board && !throttled);
+}
+
+// Live games: read the leagues for another game now, since ESPN doesn't serve
+// the one on the board (gone). asked: its poll or Refresh scores asked for a
+// fresh look. Two polls in a row have to fail (misses), as one 404 can be a
+// hiccup.
+inline bool scan_for_gone_game(bool asked, bool gone, uint8_t misses) { return asked && gone && misses >= 2; }
+
+// ESPN doesn't serve the game on the board, and it is read again: wait out
+// the back-off first? In Live games from the second failed read in a row,
+// since the next read is then a look through every league. That look can
+// name another game ESPN won't serve, and only a game that reads ends the
+// run, so without the wait the panel would go round all the leagues nonstop.
+inline bool gone_game_waits(bool live, uint8_t misses) { return live && misses >= 2; }
 
 // Whether a soccer cup job (one cup's team read, then the game poll when the
 // pick moved) must back off. A poll is the job's last read, so its result

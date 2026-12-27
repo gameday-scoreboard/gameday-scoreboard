@@ -33,6 +33,7 @@ jobs:
     # Release notes come from CHANGELOG.md. On a tag the section must exist.
     name: Release notes
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       summary: ${{ steps.notes.outputs.summary }}
       beta_version: ${{ steps.beta.outputs.version }}
@@ -87,6 +88,7 @@ jobs:
     # skips) when they don't apply and build still runs.
     name: Branch rules
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       # The override label on a promotion PR.
@@ -113,7 +115,7 @@ jobs:
           set -euo pipefail
           LABELS=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '[.labels[].name] | join("|")')
           export LABELS
-          python3 scripts/pr_check.py branch-name promotion private-notes esphome-final showing \
+          python3 scripts/pr_check.py branch-name promotion private-notes esphome-final showing memory \
             --base HEAD^1 --base-name="$BASE_REF" --head-name="$HEAD_REF"
       - name: No private notes
         if: github.event_name != 'pull_request'
@@ -149,6 +151,7 @@ jobs:
     # waiting.
     name: What changed
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       firmware: ${{ steps.files.outputs.firmware }}
     steps:
@@ -178,6 +181,7 @@ jobs:
     name: Build ${{ matrix.variant }}
     needs: [notes, branch-rules, changes]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       matrix:
         variant: [moonhub75, waveshare]
@@ -205,6 +209,15 @@ jobs:
           path: firmware/.esphome/external_components
           key: esphome-components-${{ env.ESPHOME_VERSION }}-${{ hashFiles('firmware/**/*.yaml') }}
           restore-keys: esphome-components-${{ env.ESPHOME_VERSION }}-
+      # Compiles only what changed since a recent build of dev. What panels
+      # install is compiled from nothing: the action does nothing on main,
+      # beta and release tags.
+      - name: Compiled files from dev
+        if: needs.changes.outputs.firmware == 'true'
+        uses: ./.github/actions/compile-cache
+        with:
+          variant: ${{ matrix.variant }}
+          save: "true"
       # On the beta branch this is also the beta channel for panels with
       # "Follow beta" on: the "-beta.<run>" version the Release notes job
       # worked out, and publish-beta puts it on the site. beta_version.py
@@ -233,10 +246,12 @@ jobs:
       - name: buildkit from a mirror, pinned
         if: needs.changes.outputs.firmware == 'true'
         uses: ./.github/actions/docker-hub-mirror
+      # Compiles what panels install, so it's pinned to a commit: a tag can be
+      # moved to other code. Dependabot (.github/dependabot.yml) opens the bumps.
       - name: Build firmware
         if: needs.changes.outputs.firmware == 'true'
         id: esphome
-        uses: esphome/build-action@v7
+        uses: esphome/build-action@1ea591a88df2ba3f54cdb205620eefea29400d2e # v8.2.0
         with:
           yaml-file: ${{ steps.yaml.outputs.file }}
           version: ${{ env.ESPHOME_VERSION }}
@@ -275,6 +290,13 @@ jobs:
         env:
           VARIANT: ${{ matrix.variant }}
         run: python3 scripts/device_page_check.py "out/$VARIANT/gameday-esp32s3.ota.bin"
+      # A panel that lacks a root its servers move to loses scores and updates
+      # at once, and no release can reach it. This looks for ours in the image.
+      - name: The image trusts Let's Encrypt's new roots
+        if: needs.changes.outputs.firmware == 'true'
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: python3 scripts/trusted_roots_check.py "out/$VARIANT/gameday-esp32s3.ota.bin"
       # The installer would say "Installing Game Day.Scoreboard".
       - name: Product name in the manifest
         if: needs.changes.outputs.firmware == 'true'
@@ -337,6 +359,7 @@ jobs:
     name: Size budget
     needs: [build, host-tests, changes]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       actions: read
@@ -483,6 +506,7 @@ jobs:
     if: ${{ !startsWith(github.ref, 'refs/tags/') && !(github.event_name == 'pull_request' && github.base_ref == 'dev') }}
     needs: branch-rules
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       matrix:
         include:
@@ -496,7 +520,7 @@ jobs:
         uses: ./.github/actions/docker-hub-mirror
       - name: Build firmware
         id: esphome
-        uses: esphome/build-action@v7
+        uses: esphome/build-action@1ea591a88df2ba3f54cdb205620eefea29400d2e # v8.2.0
         with:
           yaml-file: ${{ matrix.yaml }}
           version: ${{ env.ESPHOME_VERSION }}
@@ -518,11 +542,14 @@ jobs:
     needs: [build, host-tests, web-tests, notes]
     if: github.ref == 'refs/heads/beta' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
       actions: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2  # beta_notes.py compares with the beta before
       - uses: actions/download-artifact@v8
         with:
           name: firmware-moonhub75
@@ -543,6 +570,11 @@ jobs:
           done
           ls -R stage
           bash scripts/check_site_firmware.sh --follow-beta stage "$BETA"
+          # What's new and what to try, for the pop-up on the device page and in the apps.
+          python3 scripts/beta_notes.py "$BETA" --out stage/beta-notes.json
+          for v in moonhub75 waveshare; do
+            [ ! -f stage/beta-notes.json ] || cp stage/beta-notes.json "stage/firmware/$v-beta/"
+          done
           mkdir -p release
           for v in moonhub75 waveshare; do
             (cd stage/firmware && zip -r "../../release/firmware-$v-beta.zip" "$v-beta")
@@ -585,6 +617,7 @@ jobs:
   host-tests:
     name: Parser tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       # The test and fuzz programs build side by side, one per core. The tests
@@ -612,32 +645,43 @@ jobs:
           python3 scripts/burnin_monitor.py --selftest
           python3 scripts/improv_scan.py --selftest
           python3 scripts/crash_report.py --selftest
+          bash scripts/check_site_firmware.sh --selftest
           python3 scripts/site_seo.py --selftest
           python3 scripts/beta_version.py --selftest
+          python3 scripts/beta_notes.py --selftest
           python3 scripts/newest_release.py --selftest
           python3 scripts/discord_post.py --selftest
           bash scripts/add_beta_channel.sh --selftest
+          bash scripts/check_live_site.sh --selftest
           python3 scripts/changelog_check.py --selftest
           python3 scripts/showing_check.py --selftest
           python3 scripts/promote.py --selftest
           python3 scripts/not_tested_check.py --selftest
           python3 scripts/docs_coverage.py --selftest
           python3 scripts/pr_check.py --selftest
+          python3 scripts/beta_tests.py --selftest
           python3 scripts/restore_sync_lint.py --selftest
           python3 scripts/saved_size_lint.py --selftest
+          python3 scripts/memory_lint.py --selftest
           python3 scripts/sdkconfig_check.py --selftest
           python3 scripts/device_page_check.py --selftest
+          python3 scripts/trusted_roots_check.py --selftest
           python3 scripts/psram_gap_check.py --selftest
           python3 scripts/entity_fixture.py --selftest
           python3 scripts/build_home_teams.py --selftest
+          python3 scripts/build_web.py --selftest
+          python3 scripts/switch_leagues.py --selftest
           python3 scripts/osm_golf_course.py --selftest
           python3 scripts/espn_fixture_trim.py --selftest
           python3 scripts/build_f1_circuits.py --selftest
+          python3 scripts/build_race_tracks.py --selftest
           python3 scripts/version_folders.py --selftest
       - name: Golf hole shapes header matches its data
         run: python3 scripts/build_golf_holes.py --check
       - name: F1 circuit outlines header matches its data
         run: python3 scripts/build_f1_circuits.py --check
+      - name: Race track outlines header matches its data
+        run: python3 scripts/build_race_tracks.py --check
       - name: Restored YAML values reach flash at once
         run: python3 scripts/restore_sync_lint.py .
       - name: Saved structs have their size asserted
@@ -651,8 +695,10 @@ jobs:
         run: python3 scripts/site_seo.py check docs/site
       - name: Device page mock matches the firmware's set table
         run: python3 tests/web/mock_device.py --selftest
-      - name: Fuzz the parsers (30 s a target)
-        run: make -j"$(nproc)" --output-sync=line -C tests fuzz
+      # Three at a time, for a minute each. They share the runner's cores, so
+      # a target tries about half as many inputs a second as it does alone.
+      - name: Fuzz the parsers (60 s a target)
+        run: make -j3 --output-sync=line -C tests fuzz
       # libFuzzer names the input after what went wrong: a crash, a hang
       # (timeout), a leak or running out of memory (oom).
       - name: Keep the input a failed fuzz run left
@@ -667,11 +713,25 @@ jobs:
             tests/build/oom-*
           if-no-files-found: ignore
 
+  sanitized-tests:
+    # The same tests under the address, undefined behavior and leak
+    # sanitizers, which stop on a read of freed memory or past the end of a
+    # list. Beside Parser tests, so a pull request doesn't wait longer.
+    name: Parser tests, memory checked
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: make -j"$(nproc)" --output-sync=line -C tests sanitize
+
   web-tests:
     # The device page (firmware/web/bundle.js) in Chromium against
     # tests/web/mock_device.py.
     name: Device page tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: tests/web
@@ -688,31 +748,37 @@ jobs:
             echo "::error::firmware/web/bundle.js or bundle-demo.js is out of date or missing. Run python scripts/build_web.py and commit both."
             exit 1
           fi
-      - uses: actions/setup-node@v7
+      - &node
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: tests/web/package-lock.json
-      - run: npm ci
+      - &node-packages
+        run: npm ci
       # The browser comes from Playwright's download host and its system
       # libraries from Ubuntu's apt mirrors, and a DNS blip on the runner
       # failed whole runs at that step. So the browser is cached per
       # Playwright version, downloads are retried, and apt runs only when a
       # library is missing (the runner image normally has them all).
-      - name: Playwright version
+      - &playwright-version
+        name: Playwright version
         id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-      - name: Chromium from the cache
+      - &chromium-cache
+        name: Chromium from the cache
         id: chromium-cache
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
-      - name: Download Chromium
+      - &chromium
+        name: Download Chromium
         if: steps.chromium-cache.outputs.cache-hit != 'true'
         # Headless runs use only the headless shell, so skip full Chromium.
         run: ../../scripts/retry.sh npx playwright install --only-shell chromium
-      - name: Chromium's system libraries
+      - &chromium-libraries
+        name: Chromium's system libraries
         run: |
           # Playwright checks the same way at launch: ldd on the browser and
           # its .so files.
@@ -730,11 +796,119 @@ jobs:
           ../../scripts/retry.sh npx playwright install-deps chromium
       - run: npm test
 
+  # The same firmware and tests with every league on, the ones an owner build
+  # leaves out included (components/gameday/league_switches.h), so a league
+  # that is off can't break unseen. Nothing waits for these three jobs, and
+  # none leaves an artifact: this firmware never reaches a panel's update.
+  every-league-build:
+    name: Build waveshare, every league on
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - &every-league
+        name: Every league on
+        working-directory: .
+        run: python3 scripts/switch_leagues.py all
+      - name: External components from the last build
+        uses: actions/cache/restore@v6
+        with:
+          path: firmware/.esphome/external_components
+          key: esphome-components-${{ env.ESPHOME_VERSION }}-${{ hashFiles('firmware/**/*.yaml') }}
+          restore-keys: esphome-components-${{ env.ESPHOME_VERSION }}-
+      - name: Compiled files from dev
+        uses: ./.github/actions/compile-cache
+        with:
+          variant: waveshare
+      - name: buildkit from a mirror, pinned
+        uses: ./.github/actions/docker-hub-mirror
+      - name: Build firmware
+        id: esphome
+        uses: esphome/build-action@1ea591a88df2ba3f54cdb205620eefea29400d2e # v8.2.0
+        with:
+          yaml-file: firmware/gameday-waveshare.yaml
+          version: ${{ env.ESPHOME_VERSION }}
+      # Not held to the budget, which is for what owners get.
+      - name: Flash and static RAM
+        env:
+          BUILD: ${{ steps.esphome.outputs.name }}
+        run: |
+          python3 scripts/size_budget.py firmware "$BUILD" waveshare every-league.json
+          { echo "Every league on, waveshare:"; echo '```json'; cat every-league.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  every-league-host-tests:
+    name: Parser tests, every league on
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - *every-league
+      - run: |
+          make -j"$(nproc)" --output-sync=line -C tests programs
+          make -C tests
+      - name: Device page mock matches the firmware's set table
+        run: python3 tests/web/mock_device.py --selftest
+
+  every-league-web-tests:
+    name: Device page tests, every league on
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tests/web
+    steps:
+      - uses: actions/checkout@v7
+      - *every-league
+      - *node
+      - *node-packages
+      - *playwright-version
+      - *chromium-cache
+      - *chromium
+      - *chromium-libraries
+      - run: npm test
+
+  rehearse-release:
+    # Runs publish below, the Site workflow and Discord's release post on this
+    # run's firmware, with nothing published: gh, curl and the deploy are
+    # stand-ins (scripts/rehearse_release.py). Otherwise the first try of a
+    # change to them, their scripts or build-action is on release day. It has
+    # no token to publish with, and no other job waits for it.
+    name: Release rehearsal
+    needs: [build, changes]
+    if: needs.changes.outputs.firmware == 'true' && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: firmware-*
+          path: /tmp/firmware
+          merge-multiple: true
+      - run: python3 scripts/rehearse_release.py /tmp/firmware
+
   publish:
     name: Publish flasher and release
     needs: [build, host-tests, web-tests, notes]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # site.yml's group: one deploy of the site at a time. A Site run beside
+    # this job reads the release before as the latest one, since this one is
+    # created after the deploy, and could put it back on the site. queue: max
+    # keeps a waiting release from being canceled by the next Site run.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
       pages: write
@@ -802,8 +976,13 @@ jobs:
           # docs/site/.well-known has to reach the site; v4 and later drop
           # dotfiles unless asked.
           include-hidden-files: true
+          # A name per attempt: a rerun finds the one before still there, and
+          # deploy-pages refuses two with one name.
+          name: github-pages-${{ github.run_attempt }}
       - id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
       - name: Create the release with notes and binaries
         env:
           GH_TOKEN: ${{ github.token }}
@@ -843,10 +1022,15 @@ jobs:
           } > release/body.md
           gh release create "$GITHUB_REF_NAME" $ASSETS --title "$GITHUB_REF_NAME" --notes-file release/body.md || \
           { gh release upload "$GITHUB_REF_NAME" $ASSETS --clobber; gh release edit "$GITHUB_REF_NAME" --notes-file release/body.md; }
+      # After the release is created, so a slow CDN doesn't hold it back. When
+      # this or the step after it fails, run the failed job again: it deploys
+      # the site again, and Discord hears of a release once its Build passes.
+      - name: The site serves this release
+        run: bash scripts/check_live_site.sh site
       - name: The site has the Follow beta channel
         if: steps.beta.outputs.missing != ''
         env:
           MISSING: ${{ steps.beta.outputs.missing }}
         run: |
-          echo "::error::The release is out, but its site has no Follow beta channel, because $MISSING. Panels with Follow beta on find no update until the site is deployed again: run the Site workflow on main."
+          echo "::error::The release is out, but its site has no Follow beta channel, because $MISSING. Panels with Follow beta on find no update until the site is deployed again: run this job again."
           exit 1

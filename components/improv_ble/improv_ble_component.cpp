@@ -6,8 +6,8 @@
 // says in the advert whether the panel has a saved network and why it can't
 // get back on it, sends the lost Wi-Fi fix's step (in the advert and on a
 // characteristic of its own), tells the app the saved networks' names after
-// the button press, and hangs up on
-// phones and counts open links so Bluetooth can be turned off without a stall.
+// the button press, and stops advertising, hangs up on phones and counts open
+// links so Bluetooth can be turned off without a stall or a crash.
 // Every change from upstream sits between "GAMEDAY: begin" and "GAMEDAY: end".
 
 #include "improv_ble_component.h"
@@ -22,6 +22,7 @@
 #include "esphome/components/provisioning/provisioning.h"
 #endif
 // GAMEDAY: begin
+#include "app_handover.h"
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
 #include "esphome/components/saved_networks/saved_networks.h"
 #include "esphome/components/saved_networks/setup_network.h"
@@ -143,6 +144,10 @@ void ImprovBLEComponent::setup() {
           ESP_LOGI(TAG, "Button pressed, setup over Bluetooth is open");
         this->authorized_start_ = millis();
         this->identify_start_ = 0;
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+        if (this->authorizing_press_ && saved_networks::global_saved_networks != nullptr)
+          saved_networks::global_saved_networks->note_hotspot_press();
+#endif
       }
     });
   }
@@ -567,16 +572,10 @@ void ImprovBLEComponent::process_incoming_data_() {
         sta.set_password(command.password.c_str());
         this->connecting_sta_ = sta;
         // GAMEDAY: begin
-        // Only a real network counts: "Reset Wi-Fi" leaves a blank SSID, and
-        // a retry after a failed handover already holds the old network.
-        // get_sta() is blank while ESPHome rescans between reconnect attempts,
-        // so fall back to the network the panel was last connected to.
-        if (this->state_ != improv::STATE_PROVISIONING) {
-          wifi::WiFiAP current = wifi::global_wifi_component->get_sta();
-          if (current.get_ssid().empty())
-            current = this->last_connected_sta_;
-          this->restore_sta_ = current.get_ssid().empty() ? wifi::WiFiAP{} : current;
-        }
+        // The network to go back to, the one last connected to when none is
+        // selected right now. Still blank on a new panel.
+        this->restore_sta_ =
+            wifi_list::named_or(wifi::global_wifi_component->get_sta(), this->last_connected_sta_);
         this->joined_since_handover_ = false;
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
         // Joins that fail from here are the app's network, not the saved one.
@@ -632,6 +631,22 @@ void ImprovBLEComponent::process_incoming_data_() {
 void ImprovBLEComponent::on_wifi_connect_timeout_() {
   // GAMEDAY: begin
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
+  // Before anything below, which is for a panel still off Wi-Fi.
+  std::array<char, wifi::SSID_BUFFER_SIZE> now{};
+  wifi::global_wifi_component->wifi_ssid_to(now);
+  if (wifi_list::on_another_network(this->joined_since_handover_, wifi::global_wifi_component->is_connected(),
+                                    now.data(), this->connecting_sta_.get_ssid().c_str())) {
+    ESP_LOGI(TAG, "On another network since the app sent one; staying on it");
+    this->connecting_sta_ = {};
+    this->restore_sta_ = {};
+    // Bluetooth is off by now (gd_ble_off), unless a phone held its link.
+    // Left in PROVISIONING, saved_networks goes on waiting for this setup.
+    if (this->state_ == improv::STATE_PROVISIONING) {
+      this->set_state_(improv::STATE_PROVISIONED);
+      this->stop();
+    }
+    return;
+  }
   // The failed joins were the app's network. Back to the saved ones, with
   // nothing known about them yet, and the app's last try kept out a moment.
   this->lost_quiet_until_ = std::max<uint32_t>(millis() + wifi_list::HANDOVER_QUIET_MS, 1);
@@ -647,57 +662,30 @@ void ImprovBLEComponent::on_wifi_connect_timeout_() {
   // Put the right network in memory before the state change below: improv's
   // on_start (pages/boot.yaml) redraws the screen from it at once, and a
   // failed network still there reads as a real one the panel has lost.
-  if (this->setup_mode_) {
-    // After "Reset Wi-Fi" the panel had a blank network, which is what keeps
-    // it in setup (components/saved_networks). Put that back rather than
-    // clearing the list: Bluetooth and the hotspot stay up, the app can send
-    // the name and password again, and gd_setup_window takes the panel back
-    // to its saved networks once the owner has gone. setup_network() is
-    // blank too but matches no open network nearby (setup_network.h).
+  auto *w = wifi::global_wifi_component;
+  const wifi_list::GoBack back = wifi_list::go_back(
+      this->setup_mode_, !this->restore_sta_.get_ssid().empty(),
+      [this]() { return this->restore_networks_ && this->restore_networks_(); },
+      [this]() {
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
-    wifi::global_wifi_component->set_sta(saved_networks::setup_network());
+        return this->lost_unsaved_.load();
 #else
-    wifi::global_wifi_component->set_sta(wifi::WiFiAP{});
+        return false;
 #endif
-  } else if (!this->restore_sta_.get_ssid().empty()) {
-    // Go back to the network the panel had, which is still the one saved in
-    // flash. Upstream clears the list here, which left a panel with a wrong
-    // password offline until a power cycle and kept the offline restart in
-    // gameday-common.yaml from firing. The handover narrowed the live list
-    // to the new network, so the other saved networks come back too.
-    wifi::WiFiAP back = this->restore_sta_;
-    // Keep in step with give_up() in the host stub
-    // (tests/wifi_stubs/.../improv_ble_component.h), which test_saved_networks
-    // runs this decision through.
-    if (this->restore_networks_) {
+      });
+  if (back.live == wifi_list::LiveList::BEFORE) {
+    w->set_sta(this->restore_sta_);
+  } else if (back.live == wifi_list::LiveList::SETUP) {
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
-      const bool unsaved = this->lost_unsaved_.load();
+    w->set_sta(saved_networks::setup_network());
+#else
+    w->clear_sta();
 #endif
-      // No list handed back (every saved network forgotten): the live list
-      // is still the app's failed network, and ESPHome's retries after the
-      // one below would try only that.
-      if (!this->restore_networks_())
-        wifi::global_wifi_component->set_sta(this->restore_sta_);
-#ifdef USE_GAMEDAY_SAVED_NETWORKS
-      // The handover began during the hotspot page's minute, so restore_sta_
-      // is the network typed there. Handing the list back ended that try
-      // (saved_networks apply_()), and joining it again now would count its
-      // wrong password against the saved networks once the quiet is over.
-      // The front saved network instead, as the hotspot minute's end does.
-      if (unsaved && !this->lost_unsaved_.load()) {
-        const wifi::WiFiAP front = wifi::global_wifi_component->get_sta();
-        if (!front.get_ssid().empty())
-          back = front;
-      }
-#endif
-    } else {
-      wifi::global_wifi_component->set_sta(this->restore_sta_);
-    }
-    wifi::global_wifi_component->start_connecting(back);
-  } else {
-    // A new panel, nothing to go back to: back to setup, as upstream.
-    wifi::global_wifi_component->clear_sta();
   }
+  if (back.join == wifi_list::JoinNow::FRONT)
+    w->start_connecting(wifi_list::named_or(w->get_sta(), this->restore_sta_));
+  else if (back.join == wifi_list::JoinNow::BEFORE)
+    w->start_connecting(this->restore_sta_);
   // GAMEDAY: end
   this->set_error_(improv::ERROR_UNABLE_TO_CONNECT);
   this->set_state_(improv::STATE_AUTHORIZED);
@@ -721,14 +709,10 @@ void ImprovBLEComponent::check_wifi_connection_() {
 
   if (this->state_ == improv::STATE_PROVISIONING) {
     // GAMEDAY: begin
-    // is_connected() stays true for a moment after the handover starts, on
-    // the network the panel already had. Only a network joined since, with
-    // the name sent, is a success to report and save.
-    if (!this->joined_since_handover_)
-      return;
     std::array<char, wifi::SSID_BUFFER_SIZE> now{};
     wifi::global_wifi_component->wifi_ssid_to(now);
-    if (strncmp(now.data(), this->connecting_sta_.get_ssid().c_str(), now.size()) != 0)
+    if (!wifi_list::on_sent_network(this->joined_since_handover_, now.data(),
+                                    this->connecting_sta_.get_ssid().c_str()))
       return;
     // A network list still going out would land after the result below and
     // replace it on the characteristic.
@@ -738,6 +722,10 @@ void ImprovBLEComponent::check_wifi_connection_() {
     this->connecting_sta_ = {};
     this->restore_sta_ = {};  // GAMEDAY
     this->cancel_timeout("wifi-connect-timeout");
+    // GAMEDAY: begin
+    if (this->on_saved_ != nullptr)
+      this->on_saved_();
+    // GAMEDAY: end
 
     // Build the URL list directly into a stack buffer with no heap allocation
     std::array<uint8_t, improv::RPC_RESPONSE_MAX_SIZE> buf;
@@ -811,6 +799,25 @@ uint16_t ImprovBLEComponent::open_links() {
   return BTM_GetNumAclLinks();
 }
 
+bool ImprovBLEComponent::pause_advertising() {
+  this->advertising_paused_ = true;
+  const bool was_on = this->advertising_requested_;
+  // Improv's request is the only one: ESPHome's BLE server asks for itself
+  // only when the YAML gives it services or manufacturer data. With none
+  // left, a dropped link or a new state in the advert doesn't start it again.
+  this->release_advertising_();
+  return was_on;
+}
+
+void ImprovBLEComponent::resume_advertising() {
+  if (!this->advertising_paused_)
+    return;
+  this->advertising_paused_ = false;
+  // Stopped, start() asks for it once the service runs again.
+  if (this->state_ != improv::STATE_STOPPED)
+    this->request_advertising_();
+}
+
 void ImprovBLEComponent::hang_up() {
   auto *server = esp32_ble_server::global_ble_server;
   if (server == nullptr)
@@ -829,6 +836,14 @@ bool ImprovBLEComponent::needs_button() const {
 #else
   return false;
 #endif
+}
+
+bool ImprovBLEComponent::press_open(uint32_t now) const {
+  // A press counts before Bluetooth is on too (setup()'s authorizer
+  // callback), and Improv keeps it while a phone is connected.
+  const bool press_holds = this->authorized_start_ != 0 && now - this->authorized_start_ < this->authorized_duration_;
+  return this->needs_button() && (this->state_ == improv::STATE_AUTHORIZED ||
+                                  this->state_ == improv::STATE_PROVISIONING || press_holds);
 }
 
 void ImprovBLEComponent::set_has_saved_network(bool saved) {
@@ -869,7 +884,8 @@ void ImprovBLEComponent::update_advertising_type_() {
 }
 
 void ImprovBLEComponent::request_advertising_() {
-  if (this->advertising_requested_)
+  // GAMEDAY: not while pause_advertising() holds it off
+  if (this->advertising_requested_ || this->advertising_paused_)
     return;
   this->advertising_requested_ = true;
   esp32_ble::global_ble->advertising_start();
@@ -1010,7 +1026,7 @@ void ImprovBLEComponent::lost_event_(wifi_list::LostEvent e) {
   }
 }
 
-void ImprovBLEComponent::lost_note_(wifi_list::LostEvent e) {
+bool ImprovBLEComponent::lost_note_(wifi_list::LostEvent e) {
   // Read in this order: the tries' flags, then the quiet, then the time. A
   // try's end sets the quiet before it clears its flag (on_wifi_connect_timeout_(),
   // set_trying_unsaved()), so a failed join that races it sees one or the
@@ -1031,8 +1047,10 @@ void ImprovBLEComponent::lost_note_(wifi_list::LostEvent e) {
       now = millis();
   }
   g.quiet_until_ms = quiet;
-  if (wifi_list::lost_counts(g, e, now))
-    this->lost_event_(e);
+  if (!wifi_list::lost_counts(g, e, now))
+    return false;
+  this->lost_event_(e);
+  return true;
 }
 
 void ImprovBLEComponent::set_trying_unsaved(bool trying, const char *ssid) {
@@ -1073,8 +1091,9 @@ void ImprovBLEComponent::on_wifi_event_(void *arg, esp_event_base_t base, int32_
   } else if (id == WIFI_EVENT_STA_DISCONNECTED) {
     self->lost_link_up_ = false;
     const auto *d = static_cast<const wifi_event_sta_disconnected_t *>(data);
-    if (d != nullptr && wifi_list::join_failure(d->reason))
-      self->lost_note_(wifi_list::LostEvent::JOIN_FAILED);
+    if (d != nullptr && wifi_list::join_failure(d->reason) && self->lost_note_(wifi_list::LostEvent::JOIN_FAILED) &&
+        saved_networks::global_saved_networks != nullptr)
+      saved_networks::global_saved_networks->note_join_failed(d->ssid, d->ssid_len);
     if (d != nullptr && wifi_list::password_failure(d->reason) && saved_networks::global_saved_networks != nullptr)
       saved_networks::global_saved_networks->note_password_refused();
   } else if (id == WIFI_EVENT_SCAN_DONE) {
@@ -1128,11 +1147,7 @@ wifi_list::FixFacts ImprovBLEComponent::fix_facts_(uint32_t now) {
   f.on_wifi = w != nullptr && w->is_connected();
   f.joining = wifi_list::fix_joining(this->state_ == improv::STATE_PROVISIONING, this->lost_unsaved_.load(),
                                      this->typed_joining_, this->typed_failed_, nets != nullptr && nets->switching());
-  // A press counts before Bluetooth is on too (setup()'s authorizer
-  // callback), and Improv keeps it while a phone is connected.
-  const bool press_holds = this->authorized_start_ != 0 && now - this->authorized_start_ < this->authorized_duration_;
-  f.pressed = this->needs_button() && (this->state_ == improv::STATE_AUTHORIZED ||
-                                       this->state_ == improv::STATE_PROVISIONING || press_holds);
+  f.pressed = this->press_open(now);
   f.ble_link = open_links() > 0;
   wifi_sta_list_t hotspot{};
   f.hotspot_client = esp_wifi_ap_get_sta_list(&hotspot) == ESP_OK && hotspot.num > 0;

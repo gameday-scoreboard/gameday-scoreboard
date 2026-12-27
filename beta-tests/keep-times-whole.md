@@ -1,0 +1,2 @@
+- try: Show the banner "Trivia night 7:30", then "Happy hour 5:30". The time stays on one line, on any size of panel.
+- try: Put a price or a score in your message card, like "Wings tonight $5.50". It isn't split between two lines when the card comes up.
