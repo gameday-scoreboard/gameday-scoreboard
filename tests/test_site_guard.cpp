@@ -52,6 +52,13 @@ int main() {
            "scoreboard/x", "[", "[]", "[fe80::1", "[fe80::1]x", "[fe80::1]:", "[example.com]", "sc\xc3\xb6re"})
     check(!host_is_panel(no, NAME), std::string("somebody else's: ") + no);
 
+  // The address its owner gave it (own_address.h), next to its own name.
+  for (const char *yes : {"scoreboard.local", "Scoreboard.local:80", "scoreboard.local.", "gameday-2f6a70.local"})
+    check(host_is_panel(yes, NAME, "scoreboard"), std::string("its owner's: ") + yes);
+  for (const char *no : {"scoreboard.lan", "scoreboard.local.example.com", "score.local", "myscoreboard.local", ".local"})
+    check(!host_is_panel(no, NAME, "scoreboard"), std::string("not its owner's: ") + no);
+  check(!host_is_panel(".local", NAME, ""), "no address of its own is not an empty one");
+
   // Everything the panel answers to fits the buffer the header is read into.
   const std::string longest = std::string(63, 'a') + ":65535";
   check(host_is_panel(longest.c_str(), NAME) && longest.size() < kHostMax, "the longest one-word name fits");

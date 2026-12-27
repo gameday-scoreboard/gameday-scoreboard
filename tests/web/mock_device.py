@@ -221,6 +221,7 @@ LIMITS = {k: int(v) for k, v in re.findall(r"(?:constexpr|static const) (?:int|s
                                              (REPO / "components/gameday/rotation.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/fx_playlists.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/hook.h").read_text(encoding="utf-8") +
+                                             (REPO / "components/gameday/own_address.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/weather.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/wake.h").read_text(encoding="utf-8"))}
 # A playlist's colors and icons by key (playlists.h kListColors, kListIcons).
@@ -382,6 +383,8 @@ INITIAL = {
     # cards.h: the Between games list, rebuilt by state_doc() from these choices.
     "cards": [{"id": cid, "on": on} for cid, _name, on, _hint in CARDS],
     "msg": "", "msgurl": "", "msgevery": 2, "nick": "",
+    # The panel's own address (own_address.h): saved, asked for, and how that goes.
+    "addr": "", "addr_try": "", "addr_note": "",
     # The picture card (picture.h): what each kept file is, and how big the next upload can be.
     "pics": [], "picroom": 65536,
     # The game events (ha_events.h, hook.h): the webhook and the reminder's lead.
@@ -1232,6 +1235,31 @@ def message_clean(v, cap, lines):
     if len(raw) > cap:
         out = raw[:cap].decode("utf-8", "ignore").rstrip(" \n")
     return out
+
+
+# What something else on the mock's network has: refused as an address.
+ADDR_TAKEN = ("printer",)
+
+
+def addr_clean(v):
+    """addr_clean() in components/gameday/own_address.h."""
+    v = v.strip(" \t")
+    v = "".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in v)
+    return v[:-len(".local")] if v.endswith(".local") else v
+
+
+def addr_ok(v):
+    """addr_ok() in components/gameday/own_address.h."""
+    return (re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?", v) is not None and len(v) <= LIMITS["kAddrMax"]
+            and re.fullmatch(r"gameday-[0-9a-f]{6}", v) is None)
+
+
+def addr_want(name):
+    """The panel's own address, as if the network answered at once."""
+    taken = name in ADDR_TAKEN
+    STATE["addr_try"], STATE["addr_note"] = (name, "taken") if taken else ("", "")
+    if not taken:
+        STATE["addr"] = "" if name == STATE["name"] else name
 
 
 def msg_url_ok(v):
@@ -2232,6 +2260,10 @@ def apply_set(kv):
         elif k == "nick":
             # utf8_only(): parse_qs turns bytes that aren't UTF-8 into U+FFFD; the firmware drops them.
             STATE["nick"] = message_clean(v.replace("\ufffd", ""), LIMITS["kNickMax"], False)
+        elif k == "addr":
+            name = addr_clean(v)
+            if not name or addr_ok(name):
+                addr_want(name)
         elif k == "msgurl":
             if msg_url_ok(v):
                 STATE["msgurl"] = v
@@ -2728,8 +2760,10 @@ def import_settings(doc):
                 skipped += [f"{k}={e}" for e in lb_skipped]
                 if named:
                     kv.append((k, v))
-            elif k == "nick" and not same_panel:
-                if v != STATE.get("nick", ""):
+            elif k == "addr" and addr_clean(v) and not addr_ok(addr_clean(v)):
+                skipped.append(f"{k}={v}")
+            elif k in ("nick", "addr") and not same_panel:
+                if (addr_clean(v) if k == "addr" else v) != STATE.get(k, ""):
                     kept.append(k)
             elif (k in ("nightstart", "nightend") and not night_time(v)) or (k == "flrx" and not fl_text_ok(v)):
                 return fail(k + " isn't a value the panel takes.")

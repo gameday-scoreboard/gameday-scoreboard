@@ -45,6 +45,7 @@
 #include "celebrate_lvgl.h"
 #include "champ_card.h"
 #include "page_change.h"
+#include "own_address.h"
 #include "panels_near.h"
 #include "screen_answer.h"
 #include "screen_mirror.h"
@@ -450,6 +451,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void select_timezone(const std::string &option);
   void select_mode(const std::string &option);
   std::string hostname() const;  // the device name, with its MAC suffix
+  // The owner's own name for it, "" for none (own_address.cpp). Any task.
+  const char *own_address() const { return this->own_addr_.guard.load(); }
   // Favorites: the first four slots are the remote's numbered buttons.
   // False for an empty slot, which does nothing.
   bool press_favorite(uint8_t slot);
@@ -1095,6 +1098,30 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t self_ms{0};
   };
   PanelsNear &near_{psram_object<PanelsNear>()};
+  // The owner's own address, scoreboard.local (own_address.h, own_address.cpp).
+  struct PrefsAddr {
+    char text[::espn::kAddrMax + 1];
+  } __attribute__((packed));
+  static_assert(sizeof(PrefsAddr) == 32,
+                "PrefsAddr is saved: a new size needs a new preference key or a migration, not a new number");
+  struct OwnAddr {
+    // Main loop only.
+    ::espn::OwnAddress a;
+    ESPPreferenceObject pref;
+    void *search{nullptr};  // the search under way (mdns_search_once_t)
+    uint32_t asked_ms{0};   // when it began, 0 for never
+    uint32_t asked_ip{0};   // and the panel's address then
+    uint8_t shown_at{0};    // which copy guard points at
+    // Written by the main loop, read by the web server task through guard.
+    char shown[2][::espn::kAddrMax + 1]{};
+    std::atomic<const char *> guard{""};
+  };
+  OwnAddr &own_addr_{psram_object<OwnAddr>()};
+  void load_addr_();
+  void set_addr_(const std::string &name);  // from /gameday/set; "" removes it
+  void save_addr_(const char *name);
+  void addr_show_();
+  void addr_tick_();  // every loop: asks whether the name is free, answers to it
 #ifdef USE_GAMEDAY_CRASH_REPORT
   void handle_report_(AsyncWebServerRequest *request);
   // The report's reply and its copy of the log, in PSRAM, allocated on the

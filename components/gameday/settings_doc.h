@@ -28,7 +28,7 @@
 // a league, a time zone or a page's scene from newer firmware, a number out of
 // its range, a favorite past its 16, a UFC choice or fighter, a message list
 // address it can't read) is left out and listed, so a backup still restores
-// across versions. The nickname and
+// across versions. The nickname, the panel's own address and
 // the panel layout describe the panel, not the owner's choices: they come
 // back only onto the panel the file was saved from (its "name", the hostname,
 // which a factory reset keeps), and a file from another panel lists them as
@@ -81,7 +81,7 @@ inline SettingType setting_type(const char *k) {
                                      "release", "collide", "msgevery", "nightlevel", "list", "pregame",
                                      "wakelead", "celebrate", "wxunit", "wxline", "wxlook", "clklook", "flrad", "flface", "fllook", "flrare", "flkind", "flempty", "f1look", "games", "gameslook", "tv_delay"};
   static const char *const kText[] = {"fav1", "fav2", "fav3",       "fav4",     "tz",   "msg",
-                                      "msgurl", "nightstart", "nightend", "nick", "cdname", "cddate", "hook",
+                                      "msgurl", "nightstart", "nightend", "nick", "addr", "cdname", "cddate", "hook",
                                       "sport", "livesp", "town", "after", "records", "teamup", "remote1", "remote2", "remote3", "remote4", "flrx",
                                       "f1scenes", "f1driver", "golfscenes", "leaderboards", "big", "ufccards", "ufcfighters", "rots",
 #if LEAGUE_NASCAR()
@@ -154,7 +154,7 @@ inline void settings_from_state(JsonObjectConst s, LeagueMask live_mask, int bri
     out["name"] = s["name"];
   // In the device page's order. Ints, switches and text have the state's
   // key and type; the rest are converted.
-  static const char *const kKeys[] = {"nick",     "mode",     "favs",     "rotate",      "rotsec",     "lockon",     "release",
+  static const char *const kKeys[] = {"nick",     "addr",     "mode",     "favs",     "rotate",      "rotsec",     "lockon",     "release",
                                       "tv_delay", "collide",  "today",    "jump",     "banner",      "favtake",    "live",       "livesp",     "games", "gameslook",
                                       "tz",       "tzauto",   "down",     "count",       "match",      "play",
                                       "odds",     "leaders",  "scores",   "field",    "winbar",      "spark",      "records",    "teamup",   "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
@@ -325,6 +325,7 @@ inline bool backup_after_best_default_on(JsonVariantConst version) {
 struct SettingsTarget {
   std::string name;  // this panel's hostname, as the export writes it
   std::string nick;  // its nickname now
+  std::string addr;  // and its own address (own_address.h)
   size_t fav_max{16};
   int panels{0};      // modules wide now; 0 when the build has no panel layout
   int max_panels{0};  // the most it drives
@@ -507,7 +508,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
         // A sport this firmware has no row for (newer firmware may have more)
         // is left out and listed, like a team it doesn't know.
         if ((k == "tz" && timezone_index(text.c_str()) < 0) || (k == "msgurl" && !msg_url_ok(text)) ||
-            (k == "hook" && !hook_url_ok(text)) ||
+            (k == "hook" && !hook_url_ok(text)) || (k == "addr" && !text.empty() && !addr_ok(addr_clean(text))) ||
             (k == "sport" && text != "none" && sport_row_from_key(text.c_str()) == 0) ||
             (k == "after" && after_parse(text) < 0) || (k == "records" && records_live_parse(text) < 0) ||
             (k == "teamup" && team_up_parse(text) < 0) ||
@@ -521,9 +522,9 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
         if (k == "big" && panel_shape::bigger(target.panels, target.rows) &&
             panel_shape::big_parse(text.c_str()) != target.big)
           out.restart = true;
-        if (k == "nick" && !same_panel) {
+        if ((k == "nick" || k == "addr") && !same_panel) {
           parse_set(k, text, op, target.fav_max);
-          if (op.text != target.nick)
+          if (op.text != (k == "nick" ? target.nick : target.addr))
             out.kept.push_back(k);
           continue;
         }

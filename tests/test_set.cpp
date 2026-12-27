@@ -118,7 +118,7 @@ struct Settings {
   uint8_t live_sports{0};
   int games{1};
   int gameslook{0};
-  std::string msg, msgurl, nick, hook;
+  std::string msg, msgurl, nick, addr, hook;
   std::string town;
   bool wxon{false};
   int wxunit{0};
@@ -358,6 +358,8 @@ void load(Settings &s, JsonObjectConst o) {
     s.msgurl = o["msgurl"].as<const char *>();
   if (o["nick"].is<const char *>())
     s.nick = o["nick"].as<const char *>();
+  if (o["addr"].is<const char *>())
+    s.addr = o["addr"].as<const char *>();
   int collide = s.collide ? 1 : 0;
   num("collide", collide);
   s.collide = collide != 0;
@@ -724,6 +726,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::MSGURL: s.msgurl = op.text; break;
     case SetKind::MSGEVERY: s.msgevery = op.value; break;
     case SetKind::NICK: s.nick = op.text; break;
+    case SetKind::ADDR: s.addr = op.text; break;  // as if nothing else has the name
     case SetKind::HOOK: s.hook = op.text; break;
     case SetKind::PREGAME: s.pregame = op.value; break;
     // set_town(): a new town turns the card on, "" turns it off, the same
@@ -963,6 +966,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["msgurl"] = s.msgurl;
   doc["msgevery"] = s.msgevery;
   doc["nick"] = s.nick;
+  doc["addr"] = s.addr;
   doc["hook"] = s.hook;
   doc["pregame"] = s.pregame;
   doc["town"] = s.town;
@@ -1301,6 +1305,10 @@ void test_parse_set() {
   SCHECK(parse_set("msg", std::string(300, 'x'), op, kFavMax) && op.text.size() == kMsgTextMax, "msg is capped");
   SCHECK(parse_set("msg", "Caf\xE9 \xC3\xA9t\xC3", op, kFavMax) && op.text == "Caf \xC3\xA9t",
          "bytes that aren't UTF-8 are left out of a message");
+  SCHECK(parse_set("addr", " Den.local", op, kFavMax) && op.kind == SetKind::ADDR && op.text == "den", "addr");
+  SCHECK(parse_set("addr", "", op, kFavMax) && op.text.empty(), "an empty addr clears it");
+  SCHECK(!parse_set("addr", "den tv", op, kFavMax) && !parse_set("addr", "gameday-2f6a70", op, kFavMax),
+         "an address the panel can't have is refused");
   SCHECK(parse_set("nick", "Garage", op, kFavMax) && op.kind == SetKind::NICK && op.text == "Garage", "nick");
   SCHECK(parse_set("nick", std::string(100, 'x'), op, kFavMax) && op.text.size() == kNickMax, "nick is capped");
   SCHECK(parse_set("nick", "a\nb", op, kFavMax) && op.text == "a b", "nick is one line");

@@ -707,6 +707,7 @@ void GamedayComponent::setup() {
     keep_found_rtc = 0;  // a start from power, as rtc_after_start
   this->keep_found_set_(::espn::keep_found(keep_found_rtc, this->keep_.g.on));
   this->load_nick_();
+  this->load_addr_();
   this->load_hook_();
   this->load_wx_();
   this->load_fl_();
@@ -3341,6 +3342,7 @@ void GamedayComponent::loop() {
   this->standby_tick_();  // a dark screen stops them too, but for what could light it
   this->celeb_now_block_.store((uint8_t) this->celeb_now_block_now_());
   this->panels_tick_();  // the other panels on the network (panels_near.cpp)
+  this->addr_tick_();  // the owner's own address (own_address.cpp)
   if (this->logo_held_ && this->logo_hold_done_())
     this->draw_(this->last_fields_);
 #ifdef USE_LVGL
@@ -11067,6 +11069,11 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   const GameSnapshot &g = this->game_;
   doc["name"] = this->hostname();
   doc["nick"] = this->nick_;  // "" until the owner names the panel
+  // The panel's own address without .local, "" for none; one asked for and not
+  // saved; and "checking" or "taken" about that one, or about addr without one.
+  doc["addr"] = (const char *) this->own_addr_.a.saved;
+  doc["addr_try"] = (const char *) this->own_addr_.a.wanted;
+  doc["addr_note"] = ::espn::addr_note(this->own_addr_.a);
   doc["version"] = App.get_comment();
   doc["board"] = this->board_;  // waveshare or moonhub75 (gameday-common.yaml)
   doc["setup"] = this->flag_(FLAG_SETUP);
@@ -14939,6 +14946,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
       case ::espn::SetKind::NICK:
         this->set_nick_(op.text);
         break;
+      case ::espn::SetKind::ADDR:
+        this->set_addr_(op.text);
+        break;
       case ::espn::SetKind::HOOK:
         hook_url = op.text;
         hook_url_set = true;
@@ -15187,13 +15197,16 @@ void GamedayComponent::handle_settings_(AsyncWebServerRequest *request) {
       ::espn::SettingsTarget target;
       target.name = this->hostname();
       {
-        // The nickname from the cached state document: this runs on the web
-        // server's task, and the main loop owns nick_.
+        // The nickname and address from the cached state document: this runs on
+        // the web server's task, and the main loop owns both.
         JsonDocument filter(::espn::detail::json_allocator()), state(::espn::detail::json_allocator());
         filter["nick"] = true;
+        filter["addr"] = true;
         PsString json = this->current_state_json_();
-        if (deserializeJson(state, json.data(), json.size(), DeserializationOption::Filter(filter)) == DeserializationError::Ok)
+        if (deserializeJson(state, json.data(), json.size(), DeserializationOption::Filter(filter)) == DeserializationError::Ok) {
           target.nick = state["nick"] | "";
+          target.addr = state["addr"] | "";
+        }
       }
       target.fav_max = FAV_MAX;
       if (this->panels_ != nullptr) {
