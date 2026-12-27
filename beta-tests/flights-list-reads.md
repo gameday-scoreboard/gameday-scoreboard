@@ -1,0 +1,2 @@
+- try: With a game on, pick Live games, put Flights in **Choose what to show** and tap it. Planes, or a line saying none are near, replace **Looking for planes** within about 10 seconds.
+- bench: With a game live in Live games and Weather kept up from the list, the forecast is read again within a few minutes of being half an hour old.
