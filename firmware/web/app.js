@@ -6519,10 +6519,11 @@ const homeColleges = (state) => {
         if (libWaiting.includes(mine)) toast(why || "Saved");
         // With no answer the panel may have it all the same, so the next change
         // waits for the list, though not for a panel that has gone.
-        if (why === NO_ANSWER) await Promise.race([libLoad(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
+        const read = () => libLoad().then(() => libSync());
+        if (why === NO_ANSWER) await Promise.race([read(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
         libWaiting = libWaiting.filter((w) => w !== mine);
         libSync();
-        if (why !== NO_ANSWER) libLoad().then(() => libSync());
+        if (why !== NO_ANSWER) read();
       });
     };
     q("n").onchange = () => {

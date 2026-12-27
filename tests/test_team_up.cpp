@@ -427,7 +427,7 @@ static void test_late_read() {
       p.board(NFL, touchdown(0, 0).event, DAL, 20, PHI, 14, false, ms);
     CHECK(p.seen(touchdown(20, 14), 200000, true));
   }
-#if SOCCER_TWO_LEGS()
+#if LEAGUE_EPL() && LEAGUE_UCL()
   // A goal another panel read in the league, taken off in this panel's own
   // read of the same game under the cup.
   {
