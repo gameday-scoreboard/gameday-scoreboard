@@ -290,13 +290,19 @@ inline uint32_t rotate_lead_ms(uint32_t due_at, uint32_t list_ms, int switch_s, 
 // Pick the best game can be a quarter away, and after a restart it goes back
 // to its game with no look at all. So with a list this old, or none, the
 // leagues are read for that list alone and the board keeps its game. list_ms
-// is when the list came in and look_ms when such a look last started, 0 for
-// neither.
+// is when the list came in and look_ms when such a look last started or failed,
+// 0 for neither.
 constexpr uint32_t kGamesLookMs = 3u * 60 * 1000, kGamesLookRetryMs = 60u * 1000;
 inline bool games_look_due(uint32_t now, uint32_t list_ms, uint32_t look_ms) {
   if (look_ms != 0 && now - look_ms < kGamesLookRetryMs)
     return false;
   return list_ms == 0 || now - list_ms >= kGamesLookMs;
+}
+// Such a look is over. The wait after one that failed counts from here: counted
+// from its start, one that took a minute to fail made the next due at once, and
+// the board's own game was never read.
+inline void games_look_over(bool ok, uint32_t now, uint32_t &list_ms, uint32_t &look_ms) {
+  (ok ? list_ms : look_ms) = now == 0 ? 1 : now;
 }
 
 // Switch every while two or four games can be on the screen, which hides the
