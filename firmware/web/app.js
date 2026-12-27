@@ -353,7 +353,7 @@ const homeColleges = (state) => {
       ],
       device: [
         { name: "This panel", rows: [
-          { id: "name", name: "Name and address", icon: "tag", say: "What this panel is called on your network.", words: "nickname ip host rename start", cards: ["nameCard"] },
+          { id: "name", name: "Name and address", icon: "tag", say: "What this panel is called on your network.", words: "nickname ip host rename start own custom local address url", cards: ["nameCard", "addrHelp"] },
           { id: "updates", name: "Updates", icon: "down", say: "New versions of the panel's software.", words: "firmware version install beta upgrade", cards: ["fwCard"] },
           { id: "wifi", name: "Wi-Fi", icon: "wifi", say: "Where the panel gets its scores and updates.", words: "network password internet router ssid change", cards: ["netsCard"] },
           { id: "panels", name: "Other panels", icon: "two", say: "Every Game Day panel on this network.", words: "multiple switch search list", cards: ["pansRow"] },
@@ -998,10 +998,23 @@ const homeColleges = (state) => {
             <label class="fl" for="nick">Nickname<small>A name for this panel, like Living room.</small></label>
             <div class="named"><input type="text" id="nick" class="field" placeholder="Living room" autocomplete="off" enterkeyhint="done"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.500 4.500l3 3L8 19z"/><path d="M14 7l3 3"/></svg></div>
           </div>
-          <div class="ctl"><label>Address</label><span class="val" id="ip"></span></div>
-          <div class="ctl"><label>Name</label><span class="val" id="hostname"></span></div>
+          <div id="ownRow" hidden>
+            <label class="fl" for="ownAddr">Your own address<small>Optional. Pick a name and open this page at it in a browser on your Wi-Fi.</small></label>
+            <div class="ownline"><div class="ownbox"><input type="text" id="ownAddr" class="field" placeholder="my-scoreboard" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"><span>.local</span></div><button class="btn primary" id="ownSave">Save</button></div>
+            <div class="ownnote" id="ownNote" role="status" hidden></div>
+          </div>
+          <div class="ctl" id="ownIs" hidden><label>Your address</label><span class="val" id="ownName"></span></div>
+          <div class="ctl"><label>Original address</label><span class="val" id="hostname"></span></div>
+          <div class="ctl"><label>IP address</label><span class="val" id="ip"></span></div>
           <div class="ctl"><label>Show how to connect when the panel starts<small>Holding the panel's button always shows it, with a code to scan.</small></label>
             <button class="sw" data-set="bootaddr" aria-label="Show how to connect when the panel starts"></button></div>
+        </div>
+      </div>
+      <div class="card" id="addrHelp">
+        <div class="cbody">
+          <h3>Address not opening?</h3>
+          <p class="hint">Some phones can't open addresses that end in .local, and a VPN can block them. Use the IP address there.</p>
+          <p class="hint">If your router lets you name the panel, one word like scoreboard works in a browser too, at http://scoreboard.</p>
         </div>
       </div>
       <div class="card" id="pansRow" hidden><p id="pansHint"></p><button class="btn" id="pansOpen" aria-haspopup="dialog">See the panels</button></div>
@@ -7013,6 +7026,108 @@ const homeColleges = (state) => {
   };
   enterResends($("#nick"));
 
+  // ---- the panel's own address (components/gameday/own_address.h) ----------------
+  // The panel saves a name only once nothing else on the network answers to it,
+  // which takes it about 2 s, so this box has a button and waits for the panel's
+  // word. A name it can't have never leaves the page: the panel would skip it.
+  const OWN_MAX = 31;  // kAddrMax
+  const OWN_WAIT_MS = 12000;
+  const ownBox = $("#ownAddr");
+  let ownBusy = "";  // the button's word while the panel is at it
+  let ownSaid = null;  // {ok|warn, text, small}: what the last tap came to
+  const ownClean = (v) => v.trim().toLowerCase().replace(/\.local$/, "");
+  // The nearest name the panel takes: "Brandon's Den" -> "brandons-den".
+  const ownNear = (v) => ownClean(v).normalize("NFD").replace(/[\u0300-\u036f'\u2019]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, OWN_MAX).replace(/-+$/, "");
+  const ownWrong = (name) => {
+    if (/^gameday-[0-9a-f]{6}$/.test(name)) return { warn: true, text: "That's a panel's original address.", small: "Nothing was saved. Pick another name." };
+    const text = name.length > OWN_MAX && /^[a-z0-9-]+$/.test(name) ? "Use up to " + OWN_MAX + " letters."
+      : !/^[a-z0-9-]+$/.test(name) ? "Use only letters, numbers and hyphens."
+      : /^-|-$/.test(name) ? "Start and end with a letter or a number." : "";
+    const near = text && ownNear(name);
+    return text ? { warn: true, text, small: "Nothing was saved." + (near ? " Try " + near + "." : "") } : null;
+  };
+  const ownTaken = (name) => ({ warn: true, text: "Something else on your Wi-Fi already uses that name.",
+    small: "Nothing was saved. Try " + name.slice(0, OWN_MAX - 2).replace(/-+$/, "") + "-2." });
+  const renderOwn = () => {
+    $("#ownRow").hidden = !S || S.addr === undefined;
+    if (!S || S.addr === undefined) return;
+    fillBox(ownBox, S.addr);
+    const typed = ownClean(ownBox.value), off = !!S.addr && (!typed || typed === S.addr);
+    const btn = $("#ownSave");
+    btn.textContent = ownBusy || (off ? "Remove" : "Save");
+    btn.classList.toggle("primary", !off);
+    btn.disabled = !!ownBusy || (!typed && !S.addr);
+    ownBox.readOnly = !!ownBusy;
+    $("#ownIs").hidden = !S.addr;
+    $("#ownName").textContent = S.addr ? S.addr + ".local" : "";
+    const say = ownBusy === "Checking" ? { text: "Checking that nothing else uses that name." } : ownSaid
+      || (S.addr && !S.addr_try && S.addr_note === "taken"
+        ? { warn: true, text: "Something else on your Wi-Fi is using " + S.addr + ".local.", small: "Use one of the addresses below. The panel tries yours again every few minutes." } : null);
+    const note = $("#ownNote");
+    note.hidden = !say;
+    note.className = "ownnote" + (say && say.ok ? " ok" : say && say.warn ? " warn" : "");
+    const words = say ? say.text + "|" + (say.small || "") : "";
+    if (note.dataset.say === words) return;  // so a screen reader hears it once
+    note.dataset.say = words;
+    note.textContent = say ? say.text : "";
+    if (say && say.small) note.appendChild(el("small", "", say.small));
+  };
+  // What became of name, from the panel: "ok", "taken", or "" for no word yet.
+  // here: this page is open at the address that goes away, where the panel
+  // refuses every read once it has.
+  const ownOutcome = async (name, here) => {
+    const end = Date.now() + OWN_WAIT_MS;
+    while (Date.now() < end) {
+      await pause(700);
+      try {
+        const got = await fetchIn("/gameday/state?_=" + Date.now(), { cache: "no-store" }, async (r) => ({ status: r.status, doc: r.ok ? await r.json() : null }));
+        if (here && got.status === 403) return "ok";
+        if (got.doc && got.doc.addr === name && !got.doc.addr_try) return "ok";
+        if (got.doc && got.doc.addr_try === name && got.doc.addr_note === "taken") return "taken";
+      } catch (_) { /* a busy panel: asked again */ }
+    }
+    return "";
+  };
+  const ownSend = async (name) => {
+    const was = S.addr, here = !!was && location.hostname.toLowerCase() === was + ".local";
+    ownBusy = name ? "Checking" : "Removing";
+    ownSaid = null;
+    renderOwn();
+    const sent = await setGD({ addr: name });
+    const end = sent ? await ownOutcome(name, here) : "";
+    ownBusy = "";
+    // The address this page is open at is gone (or can't be found any more):
+    // the same page at one that works.
+    if (here && sent && end !== "taken") {
+      location.replace("http://" + ((end && name) || S.name) + ".local" + (location.port ? ":" + location.port : "") + "/" + location.hash);
+      return;
+    }
+    if (end === "ok") {
+      setBox(ownBox, name);
+      toast(name ? "Address saved" : "Address removed");
+      ownSaid = name ? { ok: true, text: "Saved and ready to use.", small: "The original address still works, and the app keeps using it." }
+        : { text: was + ".local no longer opens this page.", small: "Use one of the addresses below." };
+    } else if (end === "taken") {
+      ownSaid = ownTaken(name);
+    } else if (sent) {
+      ownSaid = { warn: true, text: "The panel hasn't answered yet.", small: "Look here again in a minute." };
+    }
+    renderOwn();
+    fetchState(true);
+  };
+  ownBox.oninput = () => { ownSaid = null; if (S) renderOwn(); };
+  ownBox.onkeydown = (e) => { if (e.key === "Enter" && !$("#ownSave").disabled && ownClean(ownBox.value) !== S.addr) $("#ownSave").click(); };
+  $("#ownSave").onclick = () => {
+    if (ownBusy) return;
+    const name = ownClean(ownBox.value);
+    if (S.addr && (!name || name === S.addr)) return ownSend("");
+    ownSaid = ownWrong(name);
+    if (ownSaid) return renderOwn();
+    ownBox.value = name;
+    ownSend(name);
+  };
+
   // ---- panel picker ------------------------------------------------------------
   // Picking a layout restarts the device; the page waits it out.
   // The tiles' set values ("2", "1", "3", "4", "2x2") and their names.
@@ -7157,7 +7272,7 @@ const homeColleges = (state) => {
     const from = other && typeof doc.name === "string" ? " (saved from " + doc.name + ")" : "";
     // Serpentine is how this panel's rows are cabled, so it stays too: named
     // only on a panel of two rows, the one place the page shows it.
-    const own = other ? ", and so do this panel's " + ((S.rows || 1) > 1 ? "nickname, panel size and Serpentine" : "nickname and panel size") : "";
+    const own = other ? ", and so do this panel's " + (S.addr ? "nickname, own address" : "nickname") + ((S.rows || 1) > 1 ? ", panel size and Serpentine" : " and panel size") : "";
     if (!confirm("Replace this panel's settings with " + f.name + from + "? Wi-Fi networks and the WiZmote pairing stay as they are" + own + ".")) return;
     let r;
     try {
@@ -7169,7 +7284,7 @@ const homeColleges = (state) => {
     const j = r.j;
     if (!r.ok) { backupNote("Not restored: " + (j.error || "the panel answered " + r.status + ".") + " Nothing was changed."); return; }
     const left = (j.skipped || []).join(", ");
-    const kept = (j.kept || []).map((k) => ({ nick: "nickname", panels: "panel size", serpentine: "Serpentine setting" })[k] || k).join(" and ");
+    const kept = (j.kept || []).map((k) => ({ nick: "nickname", addr: "address", panels: "panel size", serpentine: "Serpentine setting" })[k] || k).join(" and ");
     backupNote("Restored." + (kept ? " This panel kept its own " + kept + "." : "") +
       (left ? " This panel's firmware doesn't have: " + left + "." : ""));
     if (j.restart) {
@@ -8351,6 +8466,7 @@ const homeColleges = (state) => {
     renderTime();
     if (S && S.name) $("#hostname").textContent = S.name + ".local";
     renderNick();
+    renderOwn();
     renderData();
     renderHealth();
     renderWifi();

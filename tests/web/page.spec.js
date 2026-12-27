@@ -6346,6 +6346,70 @@ test("the nickname names the page and the header, and saving it posts nick", asy
   await expect(page.locator("#devname")).not.toHaveText("Living room");
 });
 
+test("a panel gets an address of its own, and Remove takes it away", async ({ page, request }) => {
+  await reset(request, { addr: "" });
+  await page.goto("/");
+  await tab(page, "device");
+  await open(page, "device/name");
+  const box = page.locator("#ownAddr"), save = page.locator("#ownSave"), note = page.locator("#ownNote");
+  await expect(save).toHaveText("Save");
+  await expect(save).toBeDisabled();
+  await expect(page.locator("#ownIs")).toBeHidden();
+  await expect(note).toBeHidden();
+
+  await box.fill(" Brandon-Scoreboard.local ");
+  await save.click();
+  await expectSet(request, { addr: "brandon-scoreboard" });
+  await expect(page.locator("#toast")).toHaveText("Address saved");
+  await expect(note).toContainText("Saved and ready to use.");
+  await expect(box).toHaveValue("brandon-scoreboard");
+  await expect(page.locator("#ownName")).toHaveText("brandon-scoreboard.local");
+  await expect(page.locator("#hostname")).toHaveText("gameday-2f6a70.local");
+  expect((await deviceState(request)).name).toBe("gameday-2f6a70");
+
+  // Still there on the next visit.
+  await page.reload();
+  await expect(box).toHaveValue("brandon-scoreboard");
+  await expect(save).toHaveText("Remove");
+  await expect(note).toBeHidden();
+  await save.click();
+  await expectSet(request, { addr: "" });
+  await expect(page.locator("#toast")).toHaveText("Address removed");
+  await expect(note).toContainText("brandon-scoreboard.local no longer opens this page.");
+  await expect(page.locator("#ownIs")).toBeHidden();
+  await expect(box).toHaveValue("");
+});
+
+test("an address something else has, or one the panel can't take, saves nothing and offers one near it", async ({ page, request }) => {
+  await reset(request, { addr: "den" });
+  await page.goto("/");
+  await tab(page, "device");
+  await open(page, "device/name");
+  const box = page.locator("#ownAddr"), note = page.locator("#ownNote");
+  await expect(box).toHaveValue("den");
+  await box.fill("printer");  // the mock's network has one (ADDR_TAKEN)
+  await box.press("Enter");
+  await expectSet(request, { addr: "printer" });
+  await expect(note).toContainText("Something else on your Wi-Fi already uses that name.");
+  await expect(note).toContainText("Try printer-2.");
+  await expect(box).toHaveValue("printer");
+  await expect(page.locator("#ownName")).toHaveText("den.local");
+
+  for (const [typed, says] of [
+    ["Brandon's Café", "Use only letters, numbers and hyphens.Nothing was saved. Try brandons-cafe."],
+    ["-den-", "Start and end with a letter or a number.Nothing was saved. Try den."],
+    ["a".repeat(32), "Use up to 31 letters.Nothing was saved. Try " + "a".repeat(31) + "."],
+    ["gameday-61dc8c", "That's a panel's original address.Nothing was saved. Pick another name."],
+    ["🏈", "Use only letters, numbers and hyphens.Nothing was saved."],
+  ]) {
+    await box.fill(typed);
+    await expect(note).toBeHidden();
+    await page.locator("#ownSave").click();
+    await expect(note).toHaveText(says);
+  }
+  expect((await deviceState(request)).addr).toBe("den");
+});
+
 test("a nickname of emoji alone is refused and the old one stays; emoji beside words are left out", async ({ page, request }) => {
   await reset(request, { nick: "Garage" });
   await page.goto("/");

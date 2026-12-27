@@ -13,7 +13,7 @@ You need the panel's address. Any of these works:
 
 - Its name on your network, `gameday-xxxxxx.local`, with your panel's six characters, like `gameday-2f6a70.local`. **Name and address** on the device page's Device tab shows it.
 - The address you gave it on the device page, like `scoreboard.local`.
-- Its IP address, like `192.168.1.63`, from the **Address** row in the same place, or your router's list of devices.
+- Its IP address, like `192.168.1.63`, from the **IP address** row in the same place, or your router's list of devices.
 - Hold the button on top of the panel for about 1.5 seconds and the screen shows both.
 - A name of one word that you gave it in your router, like `scoreboard`. The panel refuses a name with a dot in it, other than its own `.local` ones (see [A name from your router](/using/wifi/#a-name-from-your-router)).
 
