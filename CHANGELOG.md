@@ -101,7 +101,7 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - 🕐 In Indianapolis, Louisville and some smaller US places, opening the device page now sets the panel to your timezone. It used to say your zone wasn't in the list and leave the panel on US Central, an hour off for most
 - 🍁 British Columbia, Alberta and Manitoba stopped changing their clocks this year, which left a panel there an hour slow all winter. Each has its own **Timezone** now, and a panel that follows your browser picks it up when you open the device page
 - ⛈️ When it's storming or raining, the weather says so: the temperature and sky now come from the weather station nearest your town instead of a forecast
-- 🔌 With **Favorites take over** on, a panel back from a power cut during your favorite's game is locked on it again right away. Until its next look for a game, it used to celebrate the other team's scores as big as yours
+- 🔌 With **Favorites take over** on, a panel back from a power cut during your favorite's game is locked on it again right away, and with **Stay with the higher team** it moves to a higher favorite's game when that starts. Until its next look for a game, up to 30 minutes, it used to miss that start and celebrate the other team's scores as big as yours
 - 🏆 With **Favorites take over** on, Live games shows your team's final and its win before it moves on, where a game that ended between two looks at ESPN was left just before its final
 - 📆 When ESPN drops a game, as with one put back under a new number, the panel looks up your team again right away. It used to stay on that game until you tapped **Refresh**, and could miss your other favorites' games
 - 📡 In **Favorite teams** with no game near, a failed look at your team's next game is tried again within 15 minutes. It could wait six hours, and leave **no update for** on the ticker though ESPN was answering again
@@ -195,6 +195,18 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - 📱 Your phone stays on the panel's **Game Day** hotspot while you fix the Wi-Fi password. The panel's own tries to get back online could knock it off
 - 📝 On the device page, a Smart board row that's too long says so and keeps what you typed, where it used to close as if it had saved. The team chooser says when your phone or computer couldn't reach ESPN, where it used to say **No games today**
 - 🔁 A live game that ESPN calls final, suspended or postponed by mistake or for a while comes back to the panel within minutes of going on again, where the panel could stay off it for 3 to 6 hours
+- ⚽ Live games shows an early match in Europe when it kicks off, not up to half an hour later
+- 🌺 Hawai'i home games that start after midnight Eastern come up in Live games, and on a panel you turn on during one
+- ⚽ In **Live games** with no favorites, the final score of a soccer match won on penalties says who won, like **PSG win 4-3 on penalties**. It used to say only **FT-Pens**
+- 🏆 With two of your teams on at once and **Take turns** picked, a win is celebrated even when it comes while the other game is up. The final takes the board as soon as it's in, for its whole **Stays after the final** time. It used to pass with no celebration about one time in three
+- ⏱️ With **Stay with the higher team** picked and **Score banner** off, a favorite still playing gets the board once the higher team's final has had its **Stays after the final** time. Finals from hours before used to go first, for that long each
+- 🔐 **Report a problem** always leaves your message list's and webhook's whole address out. Part of it, a sharing key too, could stay in when the address had a quote mark or your Wi-Fi network's name in it
+- 🔤 A team whose logo can't be loaded shows its letters in the logo's place, not a black square
+- 🏀 On a single 64x64 panel, a three by a team with a four letter name, like **SEMO THREE!**, fits on the screen. Its bottom used to be cut off
+- 🔢 The **College Top 25** card shows a whole record for a basketball team with ten losses or more. 23-11 used to read 23-1
+- 📣 **Score banner** sits along the bottom, under the scores, when one game fills a 128x128 or 256x64 screen. It used to cover the logos
+- 📡 After **Reset Wi-Fi** and a new setup, a Wi-Fi drop of a few seconds is over in seconds again. Until its next restart, the panel used to put its **Game Day** hotspot up at once and take half a minute longer to get back on
+- 😴 A panel you turned off stays off when it restarts for an update or after losing its Wi-Fi, with or without a **Night schedule**. A power cut still brings it back on
 
 ## v2026.12.1
 

@@ -133,7 +133,7 @@ data:
 ## When they come
 
 - The events of one moment come together and in order: a touchdown that takes the lead is a `score`, then a `lead_change`. A score on the last play arrives with the final.
-- Each one comes once. When the board takes turns between games, in Live games or with two favorites playing at once, a score in the game that's off the board arrives when the board comes back to that game.
+- Each one comes once. When the board takes turns between games, in Live games or with two favorites playing at once, a score in the game that's off the board arrives when the board comes back to that game. With two favorites on **Take turns**, a final brings its game to the board by itself.
 - Events come only while the panel is on the Scoreboard and the panel is lit. On any other page, with **Panel on** off, or with the screen off for the night, the panel sends none. Back on the Scoreboard the first event is the next thing that happens: a score from while it was away never fires.
 - A favorite's game in progress that the panel didn't read for over an hour, because it was in Live games, on a playlist without that team or without internet, is picked up as it stands. Game Status and the scores update, and what happened in between sends no events, the final included.
 - After the panel restarts, or starts following a game already under way, the first event is the next thing that happens, not the ones before it. A panel turned on inside the heads-up window sends no heads-up for that game.

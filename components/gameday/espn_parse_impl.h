@@ -219,7 +219,7 @@ inline void fill_scan_filter(JsonDocument &f, bool finals = false, bool pending 
   if (!finals)
     return;
   keep(type, {"completed", "shortDetail"});
-  keep(c, {"winner"});
+  keep(c, {"winner", "shootoutScore"});
 }
 
 inline void fill_team_filter(JsonDocument &f) {
@@ -1973,6 +1973,9 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
         fin.home_rank = g.opp_rank;
         fin.away_score = g.team_score;
         fin.home_score = g.opp_score;
+        for (JsonObjectConst c : ev["competitions"][0]["competitors"].as<JsonArrayConst>())
+          (detail::str_or_empty(c["homeAway"]) == "home" ? fin.home_shootout : fin.away_shootout) =
+              c["shootoutScore"] | (int8_t) -1;
         fin.away_abbr = g.team_abbr;
         fin.home_abbr = g.opp_abbr;
         fin.away_color = g.team_color;

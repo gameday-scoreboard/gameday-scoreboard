@@ -132,7 +132,8 @@ A fix we want that is only in an ESPHome beta, in order:
 
 ### Setup
 
-- [ESPHome](https://esphome.io/) 2026.12.2, the version CI builds with.
+- [ESPHome](https://esphome.io/) 2026.12.2, the version CI builds with. It needs
+  Python 3.12 or newer.
 - g++ for the host tests.
 - Node and Python 3 for the device page tests.
 
@@ -150,7 +151,7 @@ The device page has browser tests against a mock panel. In `tests/web`,
 run `npm ci` and `npx playwright install chromium` once, then `npm test`.
 
 If you edit `firmware/web/app.js`, `panels.js` or `app.css`, run
-`python scripts/build_web.py` and commit the regenerated `bundle.js` and
+`python3 scripts/build_web.py` and commit the regenerated `bundle.js` and
 `bundle-demo.js`. CI fails the PR if either is stale.
 
 If you change what the panel does, run it on a panel for a while

@@ -11,6 +11,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "espn_parse.h"  // GameState, tbd_day_epoch
+
 namespace espn {
 
 constexpr int kLibMax = 200;                  // pictures kept, at most
@@ -185,17 +187,32 @@ constexpr int kLibMorningUntil = 12;
 // A favorite's next game, as the morning rule reads it.
 struct LibGame {
   bool pre{false};          // not started yet
+  bool tbd{false};          // no start time yet: kickoff is ESPN's midnight Eastern placeholder
   int64_t kickoff{0};       // epoch seconds, 0 when unknown
-  uint8_t month{0}, day{0};  // the kickoff's local date
+  uint8_t month{0}, day{0};  // the game's local date
 };
+
+// The rule's view of a favorite's game (a GameSnapshot). local(epoch) is the
+// panel's local date at that moment, in month and day_of_month (ESPTime).
+template<typename Game, typename Local> inline LibGame lib_game(const Game &s, Local local) {
+  LibGame g;
+  g.pre = s.state == GameState::PRE;
+  g.tbd = s.time_tbd;
+  g.kickoff = s.kickoff_epoch;
+  const auto date = local(s.time_tbd ? tbd_day_epoch(s.kickoff_epoch) : s.kickoff_epoch);
+  g.month = date.month;
+  g.day = date.day_of_month;
+  return g;
+}
 
 // Whether the game makes now a game day morning: the panel's clock is set,
 // it is from 6 AM to noon, and the game kicks off later the same day. A
 // game that is running, over, or past its kickoff and still not started
-// (a delay) doesn't count.
+// (a delay) doesn't count. One with no start time yet counts all its
+// morning, while it hasn't started: its kickoff is no real time to wait for.
 inline bool lib_game_morning(const LibNow &now, int hour, int64_t now_epoch, const LibGame &g) {
-  return now.clock_ok && hour >= kLibMorningFrom && hour < kLibMorningUntil && g.pre && g.kickoff > now_epoch &&
-         g.month == now.month && g.day == now.day;
+  return now.clock_ok && hour >= kLibMorningFrom && hour < kLibMorningUntil && g.pre &&
+         (g.tbd || g.kickoff > now_epoch) && g.month == now.month && g.day == now.day;
 }
 
 // The days a month can have: February's 29th is a date an owner may pick,

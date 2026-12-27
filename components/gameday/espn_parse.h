@@ -453,6 +453,7 @@ struct Final {
   uint8_t league{0};
   uint8_t rank{99};  // the better AP rank of the two sides, 99 when neither is ranked
   uint8_t away_rank{99}, home_rank{99};  // each side's AP rank for its logo, 99 when unranked
+  int8_t away_shootout{-1}, home_shootout{-1};  // soccer: the penalties each side scored, -1 for no shootout
   int64_t kickoff_epoch{0};
   std::string detail;  // "Final", "Final/OT"
   uint32_t away_id{0}, home_id{0};
@@ -570,8 +571,87 @@ std::string scan_url(League league, int64_t now_epoch, bool top25 = false, uint3
 // every league. ESPN lists a game under the Eastern date it started on, keeps
 // it off the next date while it is on, and rejects date ranges. West Coast
 // games run past midnight Eastern (a 10:30 PM college kickoff ends near
-// 2 AM), and no league starts a game between midnight and 6 AM Eastern.
+// 2 AM), and only a college game in Hawaii starts between midnight and 6 AM
+// Eastern (late_start_day).
 inline int64_t scan_day_shift(League) { return 9 * 3600; }
+// The day after the one scan_url() reads, as an epoch to give it, while a game
+// that started after midnight Eastern can be on: 04:00Z (midnight Eastern in
+// summer) to 09:00Z, for the leagues Hawaii plays home games in. A 7 PM tip in
+// Honolulu is midnight Eastern in winter and 1 AM in summer, and ESPN lists it
+// under the new day. 0 the rest of the time and for every other league.
+inline bool late_start_league(League league) {
+  return league == League::NCAA || league == League::MCBB || league == League::WCBB || league == League::WCVB ||
+         league == League::CBASE || league == League::CSOFT;
+}
+inline int64_t late_start_day(League league, int64_t now_epoch) {
+  if (!late_start_league(league))
+    return 0;
+  const int64_t into_day = now_epoch % 86400;
+  return now_epoch >= 1000000000 && into_day >= 4 * 3600 && into_day < 9 * 3600 ? now_epoch + scan_day_shift(league) : 0;
+}
+// When Live games reads that day again after a read that found nothing on: at
+// its next kickoff (next_kickoff, 0 for none), or not before the hours above
+// are over. A college Saturday is up to 750 KB, too much for every look.
+// With a game on it is read at every look, like the day before it.
+inline int64_t late_start_again(int64_t now_epoch, bool on, int64_t next_kickoff) {
+  if (on)
+    return 0;
+  const int64_t over = now_epoch - now_epoch % 86400 + 9 * 3600;
+  return next_kickoff != 0 && next_kickoff < over ? next_kickoff : over;
+}
+// What one league's last read of that day found, so a look that doesn't read
+// it again still knows the kickoffs in those hours.
+struct LateDay {
+  int64_t again{0};    // when it is read next (late_start_again)
+  int64_t next{0};     // its first kickoff in those hours, 0 for none
+  int64_t watched{0};  // the same for the favorites Live games watches
+  uint32_t key{0};     // what the read was for: a tournament's games, whose favorites
+  bool done{false};    // read at all in these hours
+  // Is a read due at this look? One for something else doesn't count, nor one
+  // from before the clock was set right.
+  bool due(int64_t now_epoch, uint32_t for_key) {
+    if (this->key != for_key || this->again > now_epoch + 5 * 3600)
+      *this = LateDay{};
+    this->key = for_key;
+    return now_epoch >= this->again;
+  }
+  void read(int64_t now_epoch, bool on, int64_t next_kickoff, int64_t watched_kickoff) {
+    this->done = true;
+    // The new day's other games are left to the read of that day itself.
+    const int64_t over = late_start_again(now_epoch, false, 0);
+    this->next = next_kickoff < over ? next_kickoff : 0;
+    this->watched = watched_kickoff < over ? watched_kickoff : 0;
+    const int64_t first =
+        this->next == 0 || (this->watched != 0 && this->watched < this->next) ? this->watched : this->next;
+    this->again = late_start_again(now_epoch, on, first);
+  }
+};
+// What such a read is for (LateDay::key): a playlist's teams alone (teams_only)
+// and the whole league are different reads.
+inline uint32_t late_day_key(uint8_t tourney, bool top25, bool teams_only, const std::vector<uint32_t> &watch) {
+  uint32_t key = tourney * 4u + (top25 ? 2u : 0u) + (teams_only ? 1u : 0u);
+  for (uint32_t id : watch)
+    key = key * 31u + id;
+  return key;
+}
+// A wait after a look that found nothing on (no_live_rescan_ms), cut short so
+// the next look comes when those hours start, since that look didn't have
+// their games, or at the kickoff the last read of them found (late.next). A
+// look that began before those hours and ended in them read none: min_ms.
+inline uint32_t wait_for_late_starts(League league, int64_t now_epoch, const LateDay &late, uint32_t min_ms,
+                                     uint32_t wait_ms) {
+  if (!late_start_league(league) || now_epoch < 1000000000)
+    return wait_ms;
+  const int64_t into_day = now_epoch % 86400;
+  int64_t ms = wait_ms;
+  if (into_day < 4 * 3600)
+    ms = (4 * 3600 - into_day + 1) * 1000;  // a second into them: now_epoch is whole seconds
+  else if (into_day < 9 * 3600 && !late.done)
+    ms = min_ms;
+  else if (into_day < 9 * 3600 && late.next != 0)
+    ms = late.next - now_epoch > (int64_t) min_ms / 1000 ? (late.next - now_epoch) * 1000 : min_ms;
+  return ms < (int64_t) wait_ms ? (uint32_t) ms : wait_ms;
+}
 // One game on its own, 8 to 20 KB, where the day's scoreboard it sits in is
 // up to 260 KB (NFL) or 750 KB (college). Every league polls this.
 std::string event_url(League league, const std::string &event_id);
@@ -829,6 +909,7 @@ std::string pwhl_board_record(const std::string &record, bool live = false);
 // Soccer (sport_soccer.cpp).
 std::string soccer_status_text(const GameSnapshot &s, const TickerOptions &o, const std::string &kickoff_local);
 std::string soccer_clock_text(const GameSnapshot &s);
+std::string soccer_final_text(const GameSnapshot &s);  // "Full time", "PSG win 4-3 on penalties"
 Splash soccer_splash(const GameSnapshot &prev, const GameSnapshot &cur, bool opponent_splashes, bool neutral);
 // The latest goal for the 128-wide situation row, at most `max` characters:
 // "52' Saka", "55' Hany OG", "52' Saka (P)". "" before the first goal.
@@ -980,20 +1061,29 @@ inline bool team_names_game_on_now(League league) { return league == League::NFL
 
 // How long a live mode waits after a scan that found nothing in progress:
 // until the day's next kickoff, but at least min_ms (the game is due and
-// not under way yet) and at most max_ms (kickoffs move, and the day the scan
-// reads rolls over). With no kickoff left (next_kickoff 0) it waits max_ms,
-// and with no clock min_ms.
-inline uint32_t no_live_rescan_ms(int64_t now_epoch, int64_t next_kickoff, uint32_t min_ms, uint32_t max_ms) {
+// not under way yet) and at most max_ms (kickoffs move). With no kickoff left
+// (next_kickoff 0) it waits max_ms, and with no clock min_ms. It never waits
+// more than a second past the change of the day scan_url() reads: the new
+// day's games aren't in the scan it goes by, and a match in Europe can start
+// less than max_ms after it (12:30 PM in London in summer is two and a half
+// hours). scan_epoch is the time the scan's day was picked at: one that began
+// before the change and ended after it read the old day, so it waits min_ms.
+inline uint32_t no_live_rescan_ms(int64_t now_epoch, int64_t next_kickoff, uint32_t min_ms, uint32_t max_ms,
+                                  int64_t scan_epoch) {
   if (now_epoch < 1000000000)
     return min_ms;
-  if (next_kickoff == 0)
-    return max_ms;
-  int64_t ms = (next_kickoff - now_epoch) * 1000;
-  if (ms < (int64_t) min_ms)
+  const int64_t shift = scan_day_shift(League::EPL);
+  if ((scan_epoch - shift) / 86400 != (now_epoch - shift) / 86400)
     return min_ms;
+  int64_t ms = next_kickoff == 0 ? (int64_t) max_ms : (next_kickoff - now_epoch) * 1000;
+  if (ms < (int64_t) min_ms)
+    ms = min_ms;
   if (ms > (int64_t) max_ms)
-    return max_ms;
-  return (uint32_t) ms;
+    ms = max_ms;
+  // The shift is the same for every league. A second into the new day, since
+  // now_epoch is whole seconds and the wait is counted on another clock.
+  const int64_t new_day_ms = (86400 - (now_epoch - shift) % 86400 + 1) * 1000;
+  return (uint32_t) (ms < new_day_ms ? ms : new_day_ms);
 }
 
 }  // namespace espn

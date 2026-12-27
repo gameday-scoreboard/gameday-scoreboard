@@ -5765,10 +5765,21 @@ return r.ok ? r.j : { error: r.j.error || "The panel answered " + r.status + "."
 return { error: "Device did not respond. Try again.", late: true };
 }
 };
+let libLine = Promise.resolve();
+let libSaves = 0;  // changes the panel has answered, or not in time
+let libWaiting = [];
+const libForget = (ids) => { libWaiting = libWaiting.filter((w) => !ids.includes(w.id)); };
+let libSync = () => {};  // draws the open sheet again
+const libSet = (id, change) =>
+fetchIn("/gameday/library?" + qs(Object.assign({ set: id }, change)), { method: "POST" }, async (r) =>
+r.ok ? "" : (await r.json().catch(() => ({}))).error || "The panel answered " + r.status + "."
+).catch(() => "Device did not respond. Try again.");
 const libLoad = async (tries = 0) => {
+const saves = libSaves;
 try {
 const r = await fetch("/gameday/library?_=" + Date.now(), { cache: "no-store" });
 const j = r.ok ? await r.json() : null;
+if (saves !== libSaves) return;
 L = j && j.present ? j : null;
 libKnown = r.ok || r.status === 404;
 } catch (_) {
@@ -5852,7 +5863,9 @@ const ids = [...libPick];
 if (!ids.length || !confirm("Delete " + plural(ids.length, "picture") + " from the panel?")) return;
 let j = { deleted: 0 };
 for (let i = 0; i < ids.length; i += 25) {
-const r = await libPost("delete=" + ids.slice(i, i + 25).join(","));
+const some = ids.slice(i, i + 25);
+const r = await libPost("delete=" + some.join(","));
+if (!r.error || r.late) libForget(some);
 j = { ...r, deleted: j.deleted + (r.deleted || 0) };
 if (r.error) break;
 }
@@ -5886,52 +5899,67 @@ const [, close, q] = libLayer("Picture", `<div class="lhead"><h3>Picture</h3><bu
 q("x").onclick = close;
 q("kind").textContent = it.k === "gif" && it.f > 1 ? "GIF, " + it.f + " frames" : it.k.toUpperCase();
 if (q("m")) MONTHS.forEach((m, i) => q("m").appendChild(new Option(m, i + 1)));
+const withChange = (p, c) => Object.assign({}, p, c, c.name === undefined ? {} : { n: c.name });
+const shown = () => libWaiting.filter((w) => w.id === id).reduce((p, w) => withChange(p, w.change(p)), it);
+const latest = () => (it = (L && L.items.find((x) => x.id === id)) || it);
 const sync = () => {
-it = (L && L.items.find((x) => x.id === id)) || it;
-if (document.activeElement !== q("n")) q("n").value = it.n;
-for (const x of rules) setOn(q("r" + x.bit), !!(libRules(it) & x.bit), "aria-checked");
-q("none").hidden = !!(libRules(it) & (L.rules || 0));
+latest();
+const p = shown();
+if (document.activeElement !== q("n")) q("n").value = p.n;
+for (const x of rules) setOn(q("r" + x.bit), !!(libRules(p) & x.bit), "aria-checked");
+q("none").hidden = !!(libRules(p) & ((L && L.rules) || 0));
 if (!q("m")) return;
-q("drow").hidden = !(libRules(it) & 16);
-const m = it.m || new Date().getMonth() + 1;
+q("drow").hidden = !(libRules(p) & 16);
+const m = p.m || new Date().getMonth() + 1;
 q("m").value = String(m);
 const days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
 q("d").textContent = "";
 for (let i = 1; i <= days; i++) q("d").appendChild(new Option(i, i));
-q("d").value = String(Math.min(days, it.d || new Date().getDate()));
+q("d").value = String(Math.min(days, p.d || new Date().getDate()));
 };
-const save = async (change) => {
-const j = await libPost(qs(Object.assign({ set: id }, change)));
-toast(j.error || "Saved");
-if (!j.error) {
-if (change.r !== undefined) it.r = change.r;
-if (change.m !== undefined) Object.assign(it, { m: change.m, d: change.d });
-}
-await libLoad();
+const save = (change) => {
+const mine = { id, change };
+libWaiting.push(mine);
 sync();
+libLine = libLine.catch(() => {}).then(async () => {
+if (!libWaiting.includes(mine)) return;
+const c = change(latest());
+const why = await libSet(id, c);
+libSaves++;
+if (!why) Object.assign(latest(), withChange({}, c));
+if (libWaiting.includes(mine)) toast(why || "Saved");
+libWaiting = libWaiting.filter((w) => w !== mine);
+libSync();
+libLoad().then(() => libSync());
+});
 };
 q("n").onchange = () => {
 const n = q("n").value.trim();
-if (!n || n === it.n) { q("n").value = it.n; return; }
-save({ name: n });
+if (!n || n === shown().n) { q("n").value = shown().n; return; }
+save(() => ({ name: n }));
 };
 q("n").onkeydown = (ev) => { if (ev.key === "Enter") q("n").blur(); };
 for (const x of rules) {
 q("r" + x.bit).onclick = () => {
-const r = libRules(it) ^ x.bit;
-if (x.bit === 16 && r & 16 && !it.d) {
+const on = !(libRules(shown()) & x.bit);
+save((p) => {
+const r = on ? libRules(p) | x.bit : libRules(p) & ~x.bit;
+if (x.bit !== 16 || !on || p.d) return { r };
 const now = new Date();
-return save({ r, m: now.getMonth() + 1, d: now.getDate() });
-}
-save({ r });
+return { r, m: now.getMonth() + 1, d: now.getDate() };
+});
 };
 }
 if (q("m")) {
 q("m").onchange = () => {
 const days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][Number(q("m").value) - 1];
-save({ m: Number(q("m").value), d: Math.min(days, Number(q("d").value)) });
+const picked = { m: Number(q("m").value), d: Math.min(days, Number(q("d").value)) };
+save(() => picked);
 };
-q("d").onchange = () => save({ m: Number(q("m").value), d: Number(q("d").value) });
+q("d").onchange = () => {
+const picked = { m: Number(q("m").value), d: Number(q("d").value) };
+save(() => picked);
+};
 }
 q("play").onclick = async () => {
 const j = await libPost("play=" + id);
@@ -5942,11 +5970,13 @@ q("del").onclick = async () => {
 if (!confirm("Delete " + it.n + " from the panel?")) return;
 const j = await libPost("delete=" + id);
 if (j.error && !j.late) { toast(j.error); return; }
+libForget([id]);
 toast(j.late ? LATE : "Deleted");
 q("n").value = it.n;
 close();
 libLoad(j.late ? 2 : 0);
 };
+libSync = sync;
 sync();
 q("x").focus();
 };
