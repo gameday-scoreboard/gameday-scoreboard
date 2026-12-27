@@ -603,6 +603,66 @@ jobs:
             echo "::warning::main's Site workflow doesn't take beta publishes yet, so this beta goes live with the next release."
           fi
 
+  announce-beta:
+    # Posts a new beta in the Discord server's releases channel. discord.yml
+    # does releases; its release job runs as it is on the default branch and
+    # knows only version tags. A job of its own, so a Discord that is down
+    # leaves the beta published, and running just this one again posts it.
+    # The discord/beta status on the commit keeps a rerun from posting twice.
+    name: Post the beta
+    needs: [notes, publish-beta]
+    if: github.ref == 'refs/heads/beta' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2  # beta_notes.py compares with the beta before
+          persist-credentials: false
+      - name: Send it to Discord once panels can get it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+          BETA: ${{ needs.notes.outputs.beta_version }}
+        run: |
+          set -euo pipefail
+          if [ -z "$WEBHOOK" ]; then
+            echo "::notice::DISCORD_RELEASES_WEBHOOK isn't set, so nothing is posted."
+            exit 0
+          fi
+          posted=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/statuses?per_page=100" \
+                     --jq '[.[] | select(.context == "discord/beta" and .state == "success")] | length')
+          if [ "$posted" != 0 ]; then
+            echo "This beta is already posted, so it isn't posted again."
+            exit 0
+          fi
+          python3 scripts/beta_notes.py "$BETA" --out beta-notes.json
+          if [ ! -f beta-notes.json ]; then
+            echo "Nothing new since the beta before, so nothing is posted."
+            exit 0
+          fi
+          # publish-beta only starts the site's deploy, which takes a few minutes.
+          live=
+          for _ in $(seq 40); do
+            live=$(curl -fsS -m 20 https://install.gameday-scoreboard.com/firmware/waveshare-beta/manifest.json | jq -r .version || true)
+            if [ "$live" = "$BETA" ]; then break; fi
+            sleep 30
+          done
+          if [ "$live" != "$BETA" ]; then
+            echo "::error::The site still offers ${live:-no beta}, not $BETA, so nothing is posted. Run this job again once it does."
+            exit 1
+          fi
+          python3 scripts/discord_post.py beta beta-notes.json > post.json
+          curl -sS --fail-with-body --retry 3 -H 'Content-Type: application/json' -d @post.json "$WEBHOOK?with_components=true"
+          if ! bash scripts/retry.sh gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=success \
+                 -f context=discord/beta -f description="$BETA is posted in Discord" > /dev/null; then
+            echo "::error::$BETA is posted, but its commit didn't get the discord/beta status. Running this job again would post it twice."
+            exit 1
+          fi
+
   host-tests:
     name: Parser tests
     runs-on: ubuntu-latest
