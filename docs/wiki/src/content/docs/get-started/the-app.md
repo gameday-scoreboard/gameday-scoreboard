@@ -172,7 +172,7 @@ On iPhone and Android, when the panel couldn't verify the server its scores, log
 :::
 
 :::note[Coming in the next app update]
-On Android, that notice also says when the panel has no time because it couldn't verify the server it would take it from. The panel needs the time before it can show scores, so until its clock is set, **Home** says **No internet** in place of a game.
+On iPhone and Android, that notice also says when the panel has no time because it couldn't verify the server it would take it from. The panel needs the time before it can show scores, so until its clock is set, **Home** says **No internet** in place of a game.
 :::
 
 While the night schedule has the panel dimmed or dark, **Home** says so under the game, like **Night mode until 7:00 AM**, with what brings the panel back. See [Night schedule](/using/brightness-and-clock/#night-schedule).
