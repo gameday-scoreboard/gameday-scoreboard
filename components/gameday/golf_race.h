@@ -14,8 +14,8 @@
 //   (places_moved).
 //
 // Pure functions over fixed arrays: no ESPHome, no heap. Host-tested in
-// tests/test_golf_race.cpp. Timings and pixel positions match the design
-// mockup at 128x64 and 64x64.
+// tests/test_golf_race.cpp. The race's timings, and where the climb and the
+// movers sit at 128x64 and 64x64, match the design mockup.
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -26,8 +26,8 @@ namespace golf {
 // Golfers in one race: the top six before the change and the top six after,
 // so twelve when none of them overlap.
 constexpr int kRaceRows = 12;
-// Lanes on the screen at most; a golfer sorted below the last lane is off
-// the bottom. 64 x 64 and 128 x 64 show three (RaceLayout::lanes).
+// Lanes on the screen; a golfer sorted below the last lane is off the
+// bottom. A 64 x 64 or 128 x 64 screen draws golf_spotlight.h's race instead.
 constexpr int kRaceLanes = 6;
 constexpr int kLaneTop = 9;  // y of the first lane, under the 8 px header
 constexpr int kLaneH = 9;
@@ -68,23 +68,14 @@ struct RaceLayout {
   int8_t ball{2};              // the ball's size, and its trail's spacing
   int16_t flag_x{0};           // the country flag
   int8_t flag_y{1};
-  int16_t place_r{0};          // right edge of the place; 0 for none
+  int16_t place_r{0};          // right edge of the place
   int8_t name_chars{3};        // letters of the name
   bool big{false};             // words in the 12 px font
-  int8_t lanes{kRaceLanes};    // lanes on the screen
-  // The top three, big: three tall lanes with the name and total beside
-  // each and no flag, place or header (the golf page draws the words).
-  bool top_three{false};
 };
 
-// 128 x 64 and 64 x 64 show the top three, big: three 19 px lanes from
-// y 4, the mowed lane filling each but its top and bottom rows, seven
-// letters of the name beside it on 128 (the total in the 12 px font at the
-// right), three on 64 (the total under the name's line, right of the lane).
-// Anything narrower than 128 gets the 64 layout. The 256 x 64 strip shows
-// six lanes with place, flag and the whole name; the 128 x 128 square puts
-// each golfer's words in the bigger font over a mowed lane as wide as the
-// screen.
+// The 256 x 64 strip shows six lanes with place, flag and the whole name;
+// the 128 x 128 square puts each golfer's words in the bigger font over a
+// mowed lane as wide as the screen.
 inline RaceLayout race_layout(int width, int height = 64) {
   if (width >= 128 && height >= 128) {
     RaceLayout l{29, 0, 118, 14};
@@ -102,21 +93,10 @@ inline RaceLayout race_layout(int width, int height = 64) {
     l.big = true;
     return l;
   }
-  if (width >= 256) {
-    RaceLayout l{25, 90, 226, 14};
-    l.flag_x = 17;
-    l.place_r = 15;
-    l.name_chars = 12;
-    return l;
-  }
-  RaceLayout l = width >= 128 ? RaceLayout{0, 38, 104, 8} : RaceLayout{0, 17, 43, 4};
-  l.lanes = 3;
-  l.top_three = true;
-  l.lane_top = 4;
-  l.lane_h = 19;
-  l.track_y = 1;
-  l.track_h = 17;
-  l.name_chars = width >= 128 ? 7 : 3;
+  RaceLayout l{25, 90, 226, 14};
+  l.flag_x = 17;
+  l.place_r = 15;
+  l.name_chars = 12;
   return l;
 }
 
@@ -219,7 +199,7 @@ inline size_t race_frame(const RaceRow *rows, size_t count, const RaceLayout &l,
     const RaceRow &r = rows[i];
     LaneFrame &f = out[i];
     f.slot = lerp(o.slot_before[i], o.slot_after[i], k);
-    f.visible = f.slot <= l.lanes - 0.5f;
+    f.visible = f.slot <= kRaceLanes - 0.5f;
     f.y = static_cast<int16_t>(l.lane_top + std::lround(f.slot * l.lane_h));
     float arrive = clamp01((t - kArriveStart - o.slot_before[i] * kArriveStagger) / kArriveLen);
     f.total = lerp(r.prev_total, r.total, k);

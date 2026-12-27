@@ -1,4 +1,4 @@
-// Shared storage (components/storage): the folder names features may use,
+// Shared storage (components/storage_area): the folder names features may use,
 // the checks that keep a failed mount from formatting an area with files in
 // it (or one it couldn't read), a Factory Reset that empties it whatever
 // the power does, and the Waveshare flash map that holds the area
@@ -19,7 +19,7 @@
 
 #include "storage_path.h"
 
-using namespace esphome::storage;
+using namespace esphome::storage_area;
 
 static int checks = 0, failures = 0;
 

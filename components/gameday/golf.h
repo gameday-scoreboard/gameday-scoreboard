@@ -214,6 +214,17 @@ inline bool golf_cut_read_due(const GolfBoard &b) {
   return b.round > c.round || (b.round == c.round && b.round_done) || b.state == GolfState::POST;
 }
 
+// Whether the read for the cut goes ahead, counted as one of its tries. One
+// the job has no time left for is never sent, so it uses none and comes with
+// the next board read. A read that starts always counts, one stopped at the
+// job's limit too, so a slow link still ends after kGolfCutTries.
+inline bool golf_cut_try(GolfBoard &b, bool time_up) {
+  if (time_up)
+    return false;
+  b.cut.tries++;
+  return true;
+}
+
 // Takes a leaderboard read that worked. A read again for the cut that comes
 // back without a course or a cut round (a block ESPN left out) keeps what
 // the first read found, so the course stays and the cut is still read.
@@ -356,6 +367,18 @@ struct GolfCardLine {
   uint32_t score_rgb{kGolfWhite};
 };
 
+// The surname up to a hyphen or a slash (Neergaard-Petersen, a pair's
+// "Smalley/S") in capitals, at most `max` letters, without a space it would
+// end on (Varner III).
+inline void golf_card_name(const GolfRow &r, size_t max, char (&out)[8]) {
+  size_t n = 0;
+  for (const char *p = r.last[0] != '\0' ? r.last : r.name; *p != '\0' && *p != '-' && *p != '/' && n < max && n < 7; p++)
+    out[n++] = (*p >= 'a' && *p <= 'z') ? (char) (*p - 'a' + 'A') : *p;
+  while (n > 0 && out[n - 1] == ' ')
+    n--;
+  out[n] = '\0';
+}
+
 struct GolfCardText {
   GolfCardLine line[kGolfCardLines];
   uint8_t n{0};
@@ -384,12 +407,6 @@ inline void golf_card(const GolfBoard &b, uint32_t step, bool wide, const uint32
       snprintf(l.place, sizeof(l.place), "%s%u", wide && r->tied ? "T" : "", (unsigned) (r->place % 10000));
     long_place = long_place || strlen(l.place) >= 3;
     l.place_rgb = !gone && r->place == 1 ? kGolfGold : kGolfDim;
-    // The surname up to a hyphen or a slash (Neergaard-Petersen, a pair's
-    // "Smalley/S"), without a space it would end on (Varner III).
-    size_t n = 0;
-    for (const char *p = r->last[0] != '\0' ? r->last : r->name; *p != '\0' && *p != '-' && *p != '/' && n < 7; p++)
-      l.name[n++] = (*p >= 'a' && *p <= 'z') ? (char) (*p - 'a' + 'A') : *p;
-    l.name[n] = '\0';
     if (r->favorite) {
       for (size_t k = 0; follow != nullptr && k < nfollow; k++)
         if (follow[k] == r->id)
@@ -409,13 +426,8 @@ inline void golf_card(const GolfBoard &b, uint32_t step, bool wide, const uint32
   }
   out.name_x = wide ? 28 : long_place ? 16 : 11;
   const size_t chars = wide ? 7 : long_place ? 4 : 5;
-  for (uint8_t i = 0; i < out.n; i++) {
-    char *nm = out.line[i].name;
-    if (strlen(nm) > chars)
-      nm[chars] = '\0';
-    for (size_t k = strlen(nm); k > 0 && nm[k - 1] == ' '; k--)
-      nm[k - 1] = '\0';
-  }
+  for (uint8_t i = 0; i < out.n; i++)
+    golf_card_name(*golf_card_row(b, step, i), chars, out.line[i].name);
 }
 
 // The tour the next turn shows: of the fresh ones the panel follows (bit

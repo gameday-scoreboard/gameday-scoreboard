@@ -7,10 +7,11 @@
 // the one PictureCard, so only one picture is decoded at a time: Show now
 // takes it from the card. In a file of its own so gameday.cpp's literal
 // pool stays in range.
-#include "esphome/core/defines.h"  // USE_STORAGE
+#include "esphome/core/defines.h"  // USE_STORAGE_AREA
 #include "gameday.h"
+#include "picture_over.h"
 
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
 
 #include <cstring>
 #include <new>
@@ -30,11 +31,13 @@ using ::espn::LibItem;
 struct GamedayComponent::LibView {
   uint32_t last_id{0};      // the picture whose turn came last
   uint32_t prev_id{0};      // the one before it, for a turn dropped before it loaded
-  lv_obj_t *top{nullptr};   // Show now's black box on LVGL's top layer, made the first time
-  lv_obj_t *top_img{nullptr};
-  lv_image_dsc_t dsc{};     // Show now's picture, pointing at PictureCard's canvas
+  PictureOver over;         // Show now's box on LVGL's top layer
   uint32_t now_id{0};       // Show now's picture, 0 when none
   uint32_t now_ms{0};       // when it went up
+  // now_id is up for a row of the owner's rotation (rotation_screen.cpp),
+  // which takes it down itself; load_rot, the one being read is.
+  bool now_rot{false};
+  bool load_rot{false};
   // The picture whose file is being read, a piece each loop pass
   // (library_load_tick_), for Show now or else for the card's turn. One
   // at a time: a later ask takes the place of the one going.
@@ -148,17 +151,24 @@ bool GamedayComponent::show_now_up() const { return this->lib_view_ != nullptr &
 // Over the Effects page, "show_now" pauses the effect and "show_now_done"
 // starts it again (pages/effects.yaml gd_fx_hold, gd_fx_unhold): the
 // effect draws with LVGL paused, so the picture would play unseen.
-void GamedayComponent::library_now_(uint32_t id) {
+// rot: for a row of the owner's rotation, which keeps it up for the row's
+// time. A tap on the picture a row has up, or on its way, makes it Show
+// now's own.
+void GamedayComponent::library_now_(uint32_t id, bool rot) {
   LibView *v = this->lib_view_;
   if (v == nullptr)
     return;
-  if (v->load.active() && v->load_now && v->load.it.id == id)
+  if (v->load.active() && v->load_now && v->load.it.id == id) {
+    v->load_rot = rot;
     return;  // another tap on the picture on its way
+  }
   if (id == v->now_id) {
     // Up already: its time starts again, with no second read. Any other
     // picture on its way gives way to this tap.
     v->load.clear();
     v->now_ms = millis();
+    v->now_rot = rot;
+    v->over.front(!rot);
     ESP_LOGI(TAG, "Show now: %u again, for %u s", (unsigned) id, (unsigned) (this->pictures_.page_ms() / 1000));
     return;
   }
@@ -166,9 +176,11 @@ void GamedayComponent::library_now_(uint32_t id) {
   const int found = this->media_->try_find(id, it);
   if (found < 0) {
     // The web server task is saving the list (media_store.h): next pass,
-    // unless a later tap has asked for another picture by then.
+    // unless a later tap has asked for another picture by then. The
+    // rotation asks again itself.
     uint32_t none = 0;
-    this->now_want_.compare_exchange_strong(none, id);
+    if (!rot)
+      this->now_want_.compare_exchange_strong(none, id);
     return;
   }
   if (found == 0) {
@@ -184,6 +196,7 @@ void GamedayComponent::library_now_(uint32_t id) {
   }
   v->load.clear();
   v->load_now = true;
+  v->load_rot = rot;
   v->load_pieces = 0;
   v->load_max_us = 0;
   if (!this->media_->load_start(it, v->load))
@@ -211,12 +224,13 @@ bool GamedayComponent::library_now_in_() {
   ::espn::PsBytes file;
   file.swap(v->load.file);
   v->load.clear();
+  this->rot_slot_down_();  // one of the four pictures up for the rotation: decode frees its canvas
   if (!decode(this->pictures_, it, file)) {
     // Until put back, the page and the top layer point at a canvas that
     // was freed; both are set again before LVGL next draws.
     if (was_now != 0) {
       if (this->library_reload_(was_slot, back)) {
-        this->library_now_up_(back, was_now_ms);
+        this->library_now_up_(back, was_now_ms, v->now_rot);
         ESP_LOGI(TAG, "Show now: kept \"%s\" (%u)", back.name, (unsigned) was_now);
       } else {
         this->library_now_end_();
@@ -239,9 +253,10 @@ bool GamedayComponent::library_now_in_() {
     this->pic_since_ms_ = millis();
     this->fire_action_("picture");
   }
-  this->library_now_up_(it, millis());
-  ESP_LOGI(TAG, "Show now: \"%s\" (%u), %ux%u on %dx%d, for %u s, read in %u pieces, longest %u ms", it.name,
-           (unsigned) id, it.w, it.h, (int) screen_w(), (int) screen_h(), (unsigned) (this->pictures_.page_ms() / 1000),
+  this->library_now_up_(it, millis(), v->load_rot);
+  ESP_LOGI(TAG, "%s: \"%s\" (%u), %ux%u on %dx%d, for %u s, read in %u pieces, longest %u ms",
+           v->now_rot ? "Rotation" : "Show now", it.name, (unsigned) id, it.w, it.h, (int) screen_w(), (int) screen_h(),
+           (unsigned) ((v->now_rot ? this->rot_left_ms_() : this->pictures_.page_ms()) / 1000),
            (unsigned) v->load_pieces, (unsigned) ((v->load_max_us + 999) / 1000));
   this->fire_action_("show_now");
   return true;
@@ -276,43 +291,18 @@ void GamedayComponent::library_load_tick_() {
   }
   if (v->load_now)
     this->library_now_in_();
-  else
+  else if (this->card_between_(millis()))
     this->library_show_in_();
+  // Else another page has the screen since the last check: library_tick_
+  // drops the turn, and the picture keeps its place.
 }
 
-// The picture in PictureCard over the whole screen, whatever its shape,
-// with the picture in the middle: pixel for pixel, or half size when it is
-// wider than the screen. since_ms is when its time on screen started.
-void GamedayComponent::library_now_up_(const LibItem &it, uint32_t since_ms) {
+// The picture in PictureCard over the whole screen (picture_over.h).
+// since_ms is when its time on screen started.
+void GamedayComponent::library_now_up_(const LibItem &it, uint32_t since_ms, bool rot) {
   LibView *v = this->lib_view_;
-  if (v->top == nullptr) {
-    v->top = lv_obj_create(lv_layer_top());
-    lv_obj_remove_style_all(v->top);
-    lv_obj_set_style_bg_color(v->top, lv_color_hex(0x000000), 0);
-    lv_obj_set_style_bg_opa(v->top, LV_OPA_COVER, 0);
-    lv_obj_remove_flag(v->top, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(v->top, LV_OBJ_FLAG_CLICKABLE);
-    v->top_img = lv_image_create(v->top);
-  }
-  const int32_t W = screen_w(), H = screen_h();
-  const uint16_t w = this->pictures_.width(), h = this->pictures_.height();
-  lv_obj_set_pos(v->top, 0, 0);
-  lv_obj_set_size(v->top, W, H);
-  memset(&v->dsc, 0, sizeof(v->dsc));
-  v->dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
-  v->dsc.header.cf = LV_COLOR_FORMAT_RGB565;
-  v->dsc.header.w = w;
-  v->dsc.header.h = h;
-  v->dsc.header.stride = w * 2;
-  v->dsc.data = this->pictures_.pixels();
-  v->dsc.data_size = (uint32_t) w * h * 2;
-  lv_image_set_src(v->top_img, &v->dsc);
-  lv_obj_set_size(v->top_img, w, h);
-  lv_image_set_pivot(v->top_img, w / 2, h / 2);
-  lv_image_set_scale(v->top_img, ::espn::pic_scale(w, W));
-  lv_obj_center(v->top_img);
-  lv_obj_move_foreground(v->top);
-  lv_obj_remove_flag(v->top, LV_OBJ_FLAG_HIDDEN);
+  v->over.up(this->pictures_, !rot);
+  v->now_rot = rot;
   v->now_id = it.id;
   v->now_ms = since_ms;
 }
@@ -330,13 +320,15 @@ void GamedayComponent::library_now_end_(bool tell) {
   LibView *v = this->lib_view_;
   if (v == nullptr || v->now_id == 0)
     return;
-  lv_obj_add_flag(v->top, LV_OBJ_FLAG_HIDDEN);
-  lv_image_set_src(v->top_img, nullptr);  // nothing points at a canvas PictureCard frees
+  v->over.down();  // nothing points at a canvas PictureCard frees
+  const bool rot = v->now_rot;
   v->now_id = 0;
+  v->now_rot = false;
   this->pictures_.hide();
   this->pic_since_ms_ = millis();  // the card's next turn counts from here
-  ESP_LOGI(TAG, "Show now: done");
-  if (tell)
+  if (!rot)
+    ESP_LOGI(TAG, "Show now: done");
+  if (tell && !this->keep_up())  // Keep score is still over it
     this->fire_action_("show_now_done");
 }
 
@@ -355,7 +347,7 @@ void GamedayComponent::library_tick_() {
   // A GIF's frames keep their own time, checked every loop.
   if (this->pictures_.shown() && this->pictures_.tick(now)) {
     if (v->now_id != 0)
-      lv_obj_invalidate(v->top_img);  // the build keeps no image cache: a redraw reads the canvas
+      v->over.frame();
     else if (this->pic_shown_)
       this->fire_action_("picture_frame");
   }
@@ -366,9 +358,10 @@ void GamedayComponent::library_tick_() {
   // list, rather than wait on it (media_store.h).
   LibItem it;
   if (v->now_id != 0) {
-    // Show now stays for its time, unless its picture was deleted.
+    // Show now stays for its time, unless its picture was deleted. The
+    // rotation takes its own down.
     const int found = this->media_->try_find(v->now_id, it);
-    if (found == 0 || now - v->now_ms >= this->pictures_.page_ms())
+    if (found == 0 || (!v->now_rot && now - v->now_ms >= this->pictures_.page_ms()))
       this->library_now_end_();
     return;
   }
@@ -392,18 +385,42 @@ void GamedayComponent::library_tick_() {
     // A turn's picture on its way is dropped when the card's time ends
     // before it is in, and has the next turn; Show now's comes up over any
     // page.
-    if (!v->load_now && !(between && this->card_on(::espn::Card::PICTURE))) {
+    if (!v->load_now && !(between && this->card_on(::espn::Card::PICTURE) && !this->rot_pictures_())) {
       ESP_LOGI(TAG, "Picture %u: its turn ended before it loaded", (unsigned) v->load.it.id);
       v->load.clear();
       v->last_id = v->prev_id;
     }
     return;
   }
+  // The date and morning rules play by the panel's local time, once the
+  // clock is set.
+  ::espn::LibNow ln;
+  if (this->time_ != nullptr) {
+    const ESPTime t = this->time_->now();
+    ln.clock_ok = t.is_valid();
+    ln.month = t.month;
+    ln.day = t.day_of_month;
+    // Game day morning follows the favorites: their entries are the main
+    // loop's (favorites.h), and a button-only team counts only while its
+    // button is in use.
+    if (ln.clock_ok && t.hour >= ::espn::kLibMorningFrom && t.hour < ::espn::kLibMorningUntil &&
+        this->favorites_mode_())
+      for (const auto &e : this->fav_) {
+        if (this->fav_off_(e) || !e.game.valid || e.game.kickoff_epoch <= 0)
+          continue;
+        const ::espn::LibGame g =
+            ::espn::lib_game(e.game, [](int64_t at) { return ESPTime::from_epoch_local((time_t) at); });
+        if (::espn::lib_game_morning(ln, t.hour, (int64_t) t.timestamp, g)) {
+          ln.morning = true;
+          break;
+        }
+      }
+  }
   LibItem next;
-  const int any = this->media_->try_next_turn(v->last_id, next);
+  const int any = this->media_->try_next_turn(v->last_id, ln, next);
   if (any < 0)
     return;
-  const bool on = any > 0 && this->card_on(::espn::Card::PICTURE);
+  const bool on = any > 0 && this->card_on(::espn::Card::PICTURE) && !this->rot_pictures_();
   ::espn::MsgTurn turn = ::espn::msg_turn(on, between, this->pic_shown_, now - this->pic_since_ms_,
                                           ::espn::kPicEveryMin, this->pictures_.page_ms());
   if (turn == ::espn::MsgTurn::NONE)
@@ -416,6 +433,65 @@ void GamedayComponent::library_tick_() {
   }
 }
 
+// ---- A library picture as a row of the owner's rotation (rotation_screen.cpp) ----
+
+// Whether the library has the picture: 1 yes, 0 no, -1 while the web server
+// task saves the list.
+int GamedayComponent::library_rot_has_(uint32_t id) const {
+  if (this->media_ == nullptr || !this->media_->ready() || this->lib_view_ == nullptr)
+    return 0;
+  LibItem it;
+  return this->media_->try_find(id, it);
+}
+
+bool GamedayComponent::library_rot_up_(uint32_t id) const {
+  const LibView *v = this->lib_view_;
+  return v != nullptr && v->now_id == id && v->now_rot;
+}
+
+bool GamedayComponent::library_rot_loading_(uint32_t id) const {
+  const LibView *v = this->lib_view_;
+  return v != nullptr && v->load.active() && v->load_now && v->load_rot && v->load.it.id == id;
+}
+
+// A picture somebody tapped Show now on is up or on its way.
+bool GamedayComponent::library_tapped_() const {
+  const LibView *v = this->lib_view_;
+  return v != nullptr && ((v->now_id != 0 && !v->now_rot) || (v->load.active() && v->load_now && !v->load_rot) ||
+                          this->now_want_.load(std::memory_order_relaxed) != 0);
+}
+
+// The rotation's Show now takes over from one tapped on a picture: that one
+// is let go, up, on its way or waiting.
+void GamedayComponent::library_untap_() {
+  LibView *v = this->lib_view_;
+  this->now_want_.store(0);
+  if (v == nullptr)
+    return;
+  if (v->load.active() && v->load_now && !v->load_rot)
+    v->load.clear();
+  if (!v->now_rot)
+    this->library_now_end_();
+}
+
+// The rotation moved to the library picture id. Another of its rows still
+// loading is dropped, or it would come up over this one when it was in.
+void GamedayComponent::library_rot_only_(uint32_t id) {
+  LibView *v = this->lib_view_;
+  if (v != nullptr && v->load.active() && v->load_now && v->load_rot && v->load.it.id != id)
+    v->load.clear();
+}
+
+void GamedayComponent::library_rot_end_() {
+  LibView *v = this->lib_view_;
+  if (v == nullptr)
+    return;
+  if (v->load.active() && v->load_now && v->load_rot)
+    v->load.clear();
+  if (v->now_rot)
+    this->library_now_end_();
+}
+
 }  // namespace esphome::gameday
 
-#endif  // USE_STORAGE
+#endif  // USE_STORAGE_AREA

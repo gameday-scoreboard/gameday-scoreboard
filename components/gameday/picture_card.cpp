@@ -12,6 +12,7 @@
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
 #include "media_lib.h"
+#include "png_lock.h"
 #include "pngle.h"
 
 namespace esphome::gameday {
@@ -58,6 +59,7 @@ bool decode_png(const uint8_t *data, size_t size, uint16_t *canvas, uint32_t w, 
   PngTarget target{canvas, w, h, 0};
   pngle_set_user_data(pngle, &target);
   pngle_set_draw_callback(pngle, png_draw);
+  std::lock_guard<std::mutex> one(png_lock());
   // pngle_feed takes a non-const pointer but only reads it.
   const int fed = pngle_feed(pngle, const_cast<uint8_t *>(data), size);
   if (fed < 0)

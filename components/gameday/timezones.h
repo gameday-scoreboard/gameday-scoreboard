@@ -36,6 +36,11 @@ constexpr Timezone kTimezones[] = {
     {"Central Europe", "CET-1CEST,M3.5.0,M10.5.0/3", "Europe/Berlin"},
     {"Australia Eastern", "AEST-10AEDT,M10.1.0,M4.1.0/3", "Australia/Sydney"},
     {"UTC", "UTC0", "UTC"},
+    // British Columbia, Alberta and Manitoba stopped changing their clocks in
+    // 2026 and stay on summer time (tzdata 2026b, 2026c and 2026e).
+    {"British Columbia and Yukon", "MST7", "America/Vancouver"},
+    {"Alberta and Saskatchewan", "CST6", "America/Edmonton"},
+    {"Manitoba", "EST5", "America/Winnipeg"},
 };
 
 constexpr size_t kTimezoneCount = sizeof(kTimezones) / sizeof(kTimezones[0]);

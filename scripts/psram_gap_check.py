@@ -25,8 +25,15 @@ The ESP32-S3 has separate instruction and data address spaces
 (SOC_MMU_DI_VADDR_SHARED is unset), so ESP-IDF never adds the instruction
 slack; it's printed, not checked.
 
-The steps are ESP-IDF 5.5's. A build on another ESP-IDF fails until someone
-reads those three functions in it and adds the version to CHECKED.
+The steps are ESP-IDF 5.5's. ESP-IDF 6.1.1 (ESPHome 2026.12) has the same
+heap/multi_heap.c, heap/tlsf/tlsf.c, TLSF and multi_heap headers and PSRAM
+gap code (mmu_psram_flash.c, esp_psram_extram_add_to_heap_allocator), byte
+for byte, and the ESP32-S3 doesn't use the ROM's TLSF, so 6.1 follows the
+same steps. 6.1 builds use picolibc, not newlib; the crash band still fails,
+since tlsf_add_pool makes the same early printf, though no panel has booted
+a build in the band on picolibc to show what it does. A build on another
+ESP-IDF fails until someone reads those three functions in it and adds the
+version to CHECKED.
 
 CI's Build job runs it for every board.
 
@@ -41,9 +48,9 @@ import sys
 from pathlib import Path
 
 PAGE = 0x10000                      # CONFIG_MMU_PAGE_SIZE
-CHECKED = ("5.5",)                  # ESP-IDF major.minor whose heap code this follows
+CHECKED = ("5.5", "6.1")           # ESP-IDF major.minor whose heap code this follows
 
-# 32-bit ESP-IDF 5.5, heap poisoning off (our sdkconfig).
+# 32-bit ESP-IDF 5.5 and 6.1, heap poisoning off (our sdkconfig).
 HEAP_T = 20                         # multi_heap.c heap_t: lock, three size_t, heap_data
 CONTROL_T = 36                      # tlsf control_t: block_null (16), bitfields, size, fl_bitmap, two pointers
 BLOCK_SIZE_MIN = 12                 # sizeof(block_header_t) - sizeof(block_header_t *)
@@ -133,7 +140,7 @@ def check(elf):
     m = re.match(r"v?(\d+\.\d+)", idf or "")
     if not m or m.group(1) not in CHECKED:
         problems.append(f"built with ESP-IDF {idf or '(version not found)'}, and this check follows "
-                        f"ESP-IDF {', '.join(CHECKED)}'s heap code. Read multi_heap_register_impl "
+                        f"ESP-IDF {' and '.join(CHECKED)}'s heap code. Read multi_heap_register_impl "
                         f"(heap/multi_heap.c), control_construct and tlsf_add_pool (heap/tlsf/tlsf.c) "
                         f"in the new version, update region() if they changed, and add it to CHECKED")
     end = syms["_rodata_reserved_end"]
@@ -206,6 +213,9 @@ SELFTEST = {
     "rodata ending on a page passes": (fake_elf(0x3C320000), []),
     "ESP-IDF 5.5.6 passes": (fake_elf(0x3C31FA18, idf=b"v5.5.6"), []),
     "ESP-IDF 6.0 fails until checked": (fake_elf(0x3C31FA18, idf=b"v6.0"), ["built with ESP-IDF v6.0"]),
+    "ESP-IDF 6.1.1 passes": (fake_elf(0x3C31FA18, idf=b"v6.1.1"), []),
+    "ESP-IDF 6.1.1 in the band fails": (fake_elf(0x3C31FF28, idf=b"v6.1.1"), ["this build won't boot"]),
+    "ESP-IDF 6.2 fails until checked": (fake_elf(0x3C31FA18, idf=b"v6.2.0"), ["built with ESP-IDF v6.2.0"]),
     "no app description fails": (fake_elf(0x3C31FA18, app_desc=False), ["built with ESP-IDF (version"]),
 }
 

@@ -5,8 +5,9 @@
 // panel unplugged within the minute of a change comes back without it. The
 // firmware asks for the write itself after an owner's change (sync_prefs_ in
 // gameday.cpp); this gate folds the several changes of one /gameday/set request
-// or one settings restore into a single write at its end. Pure, so the host
-// tests compile it directly.
+// or one settings restore into a single write at its end. A second one does the
+// same for the /gameday/state document (rebuild_state_), which each change
+// rebuilds. Pure, so the host tests compile it directly.
 #pragma once
 
 #include <cstdint>
@@ -15,8 +16,8 @@ namespace espn {
 
 class PrefsSyncGate {
  public:
-  // A setting was saved. True: write flash now. False: a batch is still
-  // applying its keys, and the write is owed when it ends.
+  // A setting was saved. True: write flash (or build the document) now. False:
+  // a batch is still applying its keys, and the write is owed when it ends.
   bool request() {
     if (this->depth_ == 0)
       return true;

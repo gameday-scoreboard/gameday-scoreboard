@@ -264,6 +264,22 @@ static void test_pick_six_lead() {
   }
 }
 
+#if LEAGUE_UFL()
+// The UFL's try can come in the touchdown's own read, at up to 9 points; the
+// 3-point one alone and the 4-point field goal get the field goal's show.
+static void test_ufl_points() {
+  Play p = load("sack", 12);
+  for (int points : {3, 4, 6, 7, 8, 9}) {
+    GameSnapshot g = p.before;
+    g.team_score += points;
+    g.ufl = true;
+    const CelebPlan c = plan(p.before, g);
+    CHECK(c.kind == (points >= 6 ? CelebKind::TOUCHDOWN : CelebKind::WAVE));
+    CHECK_EQ(c.text, std::string(points >= 6 ? "TOUCHDOWN!" : "FIELD GOAL!"));
+  }
+}
+#endif
+
 int main() {
   test_types();
   test_recorded_plays();
@@ -271,6 +287,9 @@ int main() {
   test_other_sports_quiet();
   test_art();
   test_pick_six_lead();
+#if LEAGUE_UFL()
+  test_ufl_points();
+#endif
   printf("%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }

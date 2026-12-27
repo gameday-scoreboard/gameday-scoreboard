@@ -23,6 +23,7 @@ export default defineConfig({
 					label: 'GitHub',
 					href: 'https://github.com/gameday-scoreboard/gameday-scoreboard',
 				},
+				{ icon: 'discord', label: 'Discord', href: 'https://discord.gg/zvCpKDwKab' },
 			],
 			editLink: {
 				baseUrl: 'https://github.com/gameday-scoreboard/gameday-scoreboard/edit/dev/docs/wiki/',

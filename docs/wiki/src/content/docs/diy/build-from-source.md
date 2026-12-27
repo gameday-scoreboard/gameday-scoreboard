@@ -17,6 +17,7 @@ Build from the YAML when your board has its own pins, when you want to change so
 | `firmware/gameday-common.yaml` | Everything else: version, update feed, Wi-Fi, the panel size, the pages and settings. Don't build it directly. |
 | `firmware/pages/` | The pages drawn on the panel. The scoreboard is `gameday-live.yaml`. |
 | `firmware/web/` | The device page. |
+| `firmware/certs/` | Two newer certificates the panel trusts on top of ESP-IDF's list, so it can keep reading scores and updates. |
 | `components/` | The firmware's own ESPHome components. |
 | `tests/` | Host tests for the parser and game logic, and browser tests for the device page. |
 
@@ -27,19 +28,23 @@ The components in `components/` are:
 - `improv_ble`: Bluetooth Wi-Fi setup for the Game Day app.
 - `saved_networks`: the up to five Wi-Fi networks the panel remembers.
 - `crash_report`: keeps the report of the last crash, watchdog or power dip restart in flash, read back from `/gameday/crash`.
-- `storage`: the storage area on the Waveshare board, where features keep their files, in a folder each (see [the Waveshare board's flash layout](/diy/boards/#flash-layout-and-storage)).
+- `storage_area`: the storage area on the Waveshare board, where features keep their files, in a folder each (see [the Waveshare board's flash layout](/diy/boards/#flash-layout-and-storage)).
 
-`gameday-common.yaml` also pulls in [lvgl-page-manager](https://github.com/pavlov-net/lvgl-page-manager) and, for the Effects page, [esphome-wled-fx](https://github.com/bharvey88/esphome-wled-fx) at fixed versions, and the theme and clock packages from [hub75-studio](https://github.com/pavlov-net/hub75-studio), pinned to a commit so a build always gets the same thing.
+`gameday-common.yaml` also pulls in [lvgl-page-manager](https://github.com/pavlov-net/lvgl-page-manager) and the theme and clock packages from [hub75-studio](https://github.com/pavlov-net/hub75-studio), each pinned to a commit so a build always gets the same thing, and, for the Effects page, [esphome-wled-fx](https://github.com/bharvey88/esphome-wled-fx) at a fixed version.
 
 ## Install ESPHome
 
-Use the ESPHome version CI builds with. It's `ESPHOME_VERSION` at the top of `.github/workflows/build.yml`, 2026.11.3 on the `dev` branch. Install it in a Python virtual environment.
+Use the ESPHome version CI builds with. It's `ESPHOME_VERSION` at the top of `.github/workflows/build.yml`, 2026.12.2 on the `dev` branch. It needs Python 3.12 or newer. The Python that comes with macOS is older, so on a Mac install one from [python.org](https://www.python.org/downloads/) or with Homebrew first, then open a new Terminal window. Debian and Ubuntu also need the `python3-venv` package.
+
+Install ESPHome in a Python virtual environment. On macOS or Linux, check the version, then make the environment and turn it on:
 
 ```sh
-python -m venv esphome-venv
+python3 --version
 ```
 
-On macOS or Linux:
+```sh
+python3 -m venv esphome-venv
+```
 
 ```sh
 source esphome-venv/bin/activate
@@ -48,13 +53,29 @@ source esphome-venv/bin/activate
 On Windows:
 
 ```powershell
+py --version
+```
+
+```powershell
+py -m venv esphome-venv
+```
+
+```powershell
 esphome-venv\Scripts\activate
 ```
 
-Then install the pinned version:
+If PowerShell says that running scripts is disabled, run this in the same window and activate it again:
+
+```powershell
+Set-ExecutionPolicy -Scope Process RemoteSigned
+```
+
+With the environment on, `python` and `pip` are its own on every system.
+
+Install the pinned version:
 
 ```sh
-pip install esphome==2026.11.3
+pip install esphome==2026.12.2
 ```
 
 The `dev` and `beta` branches may build on an ESPHome beta. `main`, which every release and the update feed come from, builds only on a final ESPHome release.
@@ -73,23 +94,35 @@ cd gameday-scoreboard
 
 ## Compile
 
+For the Waveshare ESP32-S3-RGB-Matrix:
+
+```sh
+esphome compile firmware/gameday-waveshare.yaml
+```
+
+For the MoonHub75 pinout:
+
 ```sh
 esphome compile firmware/gameday.yaml
 ```
-
-That's the MoonHub75 build. For the Waveshare ESP32-S3-RGB-Matrix, compile `firmware/gameday-waveshare.yaml` instead.
 
 Use `compile` to check a change, not `config`. `config` doesn't catch C++ errors. Both builds drive every panel size; setup on the device page asks which one.
 
 ## Flash over USB
 
-Plug the board in and run:
+Plug the board in and run the file for your board. The wrong one gives the panel the other board's pins and updates. For the Waveshare board:
+
+```sh
+esphome run firmware/gameday-waveshare.yaml
+```
+
+For the MoonHub75 pinout:
 
 ```sh
 esphome run firmware/gameday.yaml
 ```
 
-On the Waveshare board, run `firmware/gameday-waveshare.yaml`. ESPHome builds the firmware and asks which port to flash. Pick the USB port. Joining Wi-Fi and picking a team then work the same as after the [browser installer](/diy/install/).
+ESPHome builds the firmware and asks which port to flash. Pick the USB port. Joining Wi-Fi and picking a team then work the same as after the [browser installer](/diy/install/).
 
 :::caution
 A build that keeps the variant `moonhub75` (or `waveshare`) reads that board's release feed. When the next release comes out, the device page offers it, and installing it replaces your build. For a board with its own pins, give your copy its own `variant` name. See [Other boards](/diy/boards/#other-boards).
@@ -131,7 +164,7 @@ npm test
 
 ## Edit the device page
 
-The device page is plain HTML and JavaScript in `firmware/web`. The firmware embeds a generated bundle, so after you edit `app.js` or `app.css`, rebuild it:
+The device page is plain HTML and JavaScript in `firmware/web`. The firmware embeds a generated bundle, so after you edit `app.js`, `panels.js` or `app.css`, rebuild it from the top of the repository, not from `tests/web`:
 
 ```sh
 python scripts/build_web.py
