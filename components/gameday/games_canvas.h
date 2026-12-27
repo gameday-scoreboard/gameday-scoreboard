@@ -99,18 +99,30 @@ struct GamesColors {
   uint32_t side[2];
 };
 
-// Both sides' colors, the right one's second color when the two would look
-// alike.
+// Whether two colors look alike
+inline bool games_alike(uint32_t a, uint32_t b) {
+  int apart = 0;
+  for (int s = 16; s >= 0; s -= 8) {
+    const int d = (int) (a >> s & 255) - (int) (b >> s & 255);
+    apart += d < 0 ? -d : d;
+  }
+  return apart < 90;
+}
+
+// Both sides' colors. When the two would look alike the right one gets its
+// second color, or the left one does where that is no help, unless it is
+// white: the scores are.
 inline GamesColors games_colors(const Spot &g, int to) {
   const SpotSide &a = g.side[0], &b = g.side[1];
   GamesColors out{{games_lift(a.rgb, a.alt, to), games_lift(b.rgb, b.alt, to)}};
-  int apart = 0;
-  for (int s = 16; s >= 0; s -= 8) {
-    const int d = (int) (out.side[0] >> s & 255) - (int) (out.side[1] >> s & 255);
-    apart += d < 0 ? -d : d;
-  }
-  if (apart < 90 && games_peak(b.alt) > 60)
-    out.side[1] = games_lift(b.alt, 0, to);
+  if (!games_alike(out.side[0], out.side[1]))
+    return out;
+  const uint32_t right = games_peak(b.alt) > 60 ? games_lift(b.alt, 0, to) : out.side[1];
+  const uint32_t left = games_peak(a.alt) > 60 ? games_lift(a.alt, 0, to) : out.side[0];
+  if (games_alike(out.side[0], right) && !games_alike(left, out.side[1]) && !games_alike(left, kGamesWhite))
+    out.side[0] = left;
+  else
+    out.side[1] = right;
   return out;
 }
 
