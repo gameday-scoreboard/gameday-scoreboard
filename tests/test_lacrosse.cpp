@@ -485,7 +485,7 @@ static void test_nll_day() {
   for (Final &f : finals)
     f.league = (uint8_t) League::NLL;
   RecapDays days;
-  recap_absorb(days, finals, pending, now);
+  recap_absorb(days, finals, pending, 0, now);
   CHECK_EQ((int) recap_count(days, (uint8_t) League::NLL), 3);
   CHECK_EQ(days.empty() ? std::string() : recap_header(days[0], now, utc_tm), std::string("Yesterday's NLL scores"));
   if (!finals.empty()) {

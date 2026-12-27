@@ -3,10 +3,10 @@
 // The night schedule: between two times the owner sets, the panel runs at
 // its own night brightness or switches its light off. A dimmed night goes to
 // the normal brightness for a live game of the owner's team or one of their
-// favorites until it ends; a screen-off night stays dark whatever is on. The
-// owner can skip the rest of either (a remote press, a team pick, Power on).
-// Off out of the box. Pure, with no ESPHome includes, so the host tests
-// compile it directly.
+// favorites, or a race, golf round or bout they follow, until it ends; a
+// screen-off night stays dark whatever is on. The owner can skip the rest of
+// either (a remote press, a team pick, Power on). Off out of the box. Pure,
+// with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
 #include <cstdint>
@@ -119,7 +119,7 @@ enum class Night : uint8_t {
   DAY = 0,   // off, outside its hours, or no clock yet
   DIM,       // at the night brightness
   DARK,      // screen off
-  GAME,      // its hours, at the normal brightness: a dimmed night with a live game of the owner's, or Keep score up (wake.h)
+  GAME,      // its hours, at the normal brightness: a dimmed night with a game, race, round or bout of the owner's, or Keep score up (wake.h)
   SKIPPED,   // its hours, but the owner turned it off for the rest of this night
 };
 

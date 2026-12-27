@@ -1,0 +1,3 @@
+- try: On a Friday or Sunday of a PGA Tour event, have the panel in Live games with the Golf chip on when the round ends. Friday's cut line and a playoff's winner play to their end, then the board comes back.
+- try: Do the same with a live game on. If the round ends during the game's turn, Golf comes up once more for the film.
+- bench: In Favorite teams, a followed golfer's birdie on 18 plays before the Golf page goes down.

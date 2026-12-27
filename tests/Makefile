@@ -50,6 +50,8 @@ TEST_PROGRAMS += build/test_keep_score
 TEST_PROGRAMS += build/test_champ_card
 # A league switched off below one that is on (league_gap.h).
 TEST_PROGRAMS += build/test_league_gap
+# Whose problem it is when reads fail (trouble.h).
+TEST_PROGRAMS += build/test_trouble
 # The other panels on the network (panels_near.h).
 TEST_PROGRAMS += build/test_panels_near
 # The addresses the panel answers to (site_guard.h).
@@ -109,6 +111,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_schedule_walk
 	./build/test_score_strip
 	./build/test_league_gap
+	./build/test_trouble
 	./build/test_sport_turn
 	./build/test_win_chart
 	./build/test_flights
@@ -299,6 +302,10 @@ build/test_score_strip: test_score_strip.cpp $(PARSER_ONLY) $(wildcard ../compon
 
 # The league lookups, picks and masks with a gap in the League numbers. It
 # compiles the parser itself, so every source agrees on which leagues exist.
+build/test_trouble: test_trouble.cpp ../components/gameday/trouble.h ../components/gameday/captive.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_trouble.cpp -o $@ $(LDFLAGS)
+
 build/test_league_gap: test_league_gap.cpp league_gap.h $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -include league_gap.h test_league_gap.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
@@ -331,7 +338,7 @@ build/test_smart_board: test_smart_board.cpp ../components/gameday/smart_board.h
 
 # A day of Game-day wake, After the game and the night schedule, walked one
 # minute at a time (wake.h, night.h).
-build/test_wake_day: test_wake_day.cpp ../components/gameday/wake.h ../components/gameday/night.h ../components/gameday/showing.h ../components/gameday/leagues.h ../components/gameday/league_switches.h
+build/test_wake_day: test_wake_day.cpp ../components/gameday/auto_update.h ../components/gameday/kept_rtc.h ../components/gameday/health.h ../components/gameday/wake.h ../components/gameday/night.h ../components/gameday/showing.h ../components/gameday/leagues.h ../components/gameday/league_switches.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_wake_day.cpp -o $@ $(LDFLAGS)
 
@@ -579,7 +586,7 @@ build/test_site_guard: test_site_guard.cpp ../components/gameday/site_guard.h
 
 # The font and line width a full-screen message gets (board_text.h), against a
 # stand-in for LVGL.
-build/test_board_text: test_board_text.cpp ../components/gameday/board_text.h ../components/gameday/card_size.h $(wildcard lvgl_stubs/*.h lvgl_stubs/*/*/*.h)
+build/test_board_text: test_board_text.cpp ../components/gameday/board_text.h ../components/gameday/card_size.h ../components/gameday/psram.h $(wildcard lvgl_stubs/*.h lvgl_stubs/*/*/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -Ilvgl_stubs test_board_text.cpp -o $@ $(LDFLAGS)
 

@@ -736,18 +736,15 @@ using detail::records_line;
 using detail::venue_line;
 
 std::string no_game_text(bool clock_set, bool live_mode, bool no_game_confirmed, uint32_t misses, bool captive,
-                         uint32_t since_join_ms) {
+                         uint32_t since_join_ms, Net net) {
   if (captive)
     return "Wi-Fi needs a sign-in";
-  if (clock_late(clock_set, since_join_ms))
-    return "No internet";
-  if (!clock_set)
+  const bool late = clock_late(clock_set, since_join_ms);
+  if (!clock_set && !late)
     return "Getting ready";
-  if (live_mode)
+  if (!late && no_game_confirmed && !(live_mode && misses >= kLiveMisses))
     return "";
-  if (!no_game_confirmed && misses > 0)
-    return "Can't reach ESPN";
-  return "";
+  return trouble_head(score_trouble(late, misses, net));
 }
 
 std::string status_text(const GameSnapshot &s, const TickerOptions &o, const std::string &kickoff_local) {

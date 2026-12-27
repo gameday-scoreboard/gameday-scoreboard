@@ -206,9 +206,9 @@ size_t recap(FinalList finals, PendingList pending, int64_t next_kickoff, int64_
   for (auto &p : pending)
     p.league = league;
   RecapDays days;
-  recap_absorb(days, finals, pending, now);
+  recap_absorb(days, finals, pending, 0, now);
   // A second scan the next day with the same games, as the walk back reads.
-  recap_absorb(days, finals, pending, now + 86400);
+  recap_absorb(days, finals, pending, ~0ull, now + 86400);
   size_t n = recap_count(days, league);
   int64_t next = recap_scan_next(next_kickoff, pending, now);
   RecapCards cards = recap_cards(days, ~0ull, next != 0, now, panel_tm);

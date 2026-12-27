@@ -574,6 +574,7 @@ const homeColleges = (state) => {
       <div class="mirrortag" id="mirrorTag" hidden><i></i><span>Live from your panel</span></div>
       <div class="gname" id="gname" hidden></div>
       <div class="msg" id="msg" hidden></div>
+      <div class="msgtext" id="msgWhy" hidden></div>
       <div class="ticker" id="ticker">Waiting for the device</div>
       <div class="gone" id="gone" hidden></div>
       <div class="offtag" id="offTag" hidden>The panel's screen is off</div>
@@ -1470,6 +1471,8 @@ const homeColleges = (state) => {
     }
   };
   const paintBack = () => {
+    // A tab's first page can still have the way back of when it was opened.
+    for (const b of document.querySelectorAll(".back.must")) b.classList.remove("must");
     const x = curRow && ROWS[curPane + "/" + curRow];
     if (!x) return;
     const b = x.page.querySelector(".back");
@@ -2661,6 +2664,10 @@ const homeColleges = (state) => {
     $("#sbView .sbhint").hidden = any;
   };
 
+  // Whose problem it is when reads stop, in the panel's own words (trouble.h):
+  // S.trouble for the scores, S.wx.trouble for the forecast.
+  const troubleLine = (t) => t.head + "." + (t.text ? " " + t.text : "");
+
   const renderBoard = () => {
     const b = $("#board");
     renderPage();
@@ -2670,11 +2677,16 @@ const homeColleges = (state) => {
     // misses is top level in the state document, not in game. Three in a row is
     // where the firmware adds "no update" to the ticker, with or without a game.
     // captive: the panel's Wi-Fi answered with a sign-in page, which the
-    // panel can't get past, so say how to fix it rather than "data stale".
+    // panel can't get past, so say how to fix it.
     const captive = !!(S && S.captive);
+    const trouble = (S && S.trouble) || null;
+    const said = !!(trouble && g && g.s === "NOT_FOUND" && g.why === trouble.head);  // in the middle, not the corner
     const stale = $("#stale");
-    stale.textContent = captive ? "Wi-Fi needs a sign-in" : "data stale";
-    stale.classList.toggle("on", captive || ((S && S.misses) || 0) >= 3);
+    stale.textContent = captive ? "Wi-Fi needs a sign-in" : trouble ? trouble.head : "data stale";
+    stale.classList.toggle("on", captive || (((S && S.misses) || 0) >= 3 && !said));
+    msg.classList.toggle("trouble", said);
+    $("#msgWhy").textContent = (said && trouble.text) || "";
+    $("#msgWhy").hidden = !$("#msgWhy").textContent;
     // Bowl or playoff name, when ESPN gives the game one
     const gname = $("#gname");
     gname.textContent = (g && g.s !== "NOT_FOUND" && g.gn) || "";
@@ -2686,7 +2698,7 @@ const homeColleges = (state) => {
       msg.hidden = false;
       // Favorites with no team set runs the live board.
       const favMode = S && String(S.mode) === "4" && (S.favs || []).some(refKey);
-      // why is the panel's own reason ("Can't reach ESPN", "Getting ready"),
+      // why is the panel's own reason ("Waiting on ESPN", "Getting ready"),
       // sent only when its board says something other than its default.
       msg.textContent = !g ? "Waiting for the first fetch"
         : captive ? "This Wi-Fi needs a sign-in. Use a home network or a hotspot."
@@ -3336,17 +3348,18 @@ const homeColleges = (state) => {
     if (w.place) place.textContent = `Found: ${w.place}`;
     else if (w.lookup === -1) place.textContent = "Looking up...";
     else if (w.lookup === 200) place.textContent = `No place found for "${S.town}". Try the town and state, or a ZIP code.`;
-    else place.textContent = `Couldn't reach Open-Meteo${retry}.`;
+    else place.textContent = w.trouble ? troubleLine(w.trouble) : `Couldn't reach Open-Meteo${retry}.`;
     if (!w.place) return;
     read.hidden = false;
     if (w.read_s !== undefined) {
       read.textContent = `Read ${ago(w.read_s)}: ${w.temp}°${w.unit || "F"}, ${w.cond ? w.cond.toLowerCase() + ", " : ""}high ${w.hi}, low ${w.lo}.${wxFrom(w)}`;
       if (w.held) read.textContent += " The next read waits for the game to end.";
+      else if (w.trouble) read.textContent += " " + troubleLine(w.trouble);
       else if (w.read !== 200 && w.read !== -1) read.textContent += ` The last read failed${retry}.`;
     } else if (w.held) {
       read.textContent = "Not read yet: waiting for the game to end.";
-    } else if (w.read !== -1) {
-      read.textContent = `Couldn't reach Open-Meteo${retry}.`;
+    } else if (w.read !== -1 || w.trouble) {
+      read.textContent = w.trouble ? troubleLine(w.trouble) : `Couldn't reach Open-Meteo${retry}.`;
     } else {
       read.textContent = "Not read yet.";
     }
@@ -3588,7 +3601,12 @@ const homeColleges = (state) => {
     const page = entValue("Select Page");
     const wx = page === "Weather", fl = page === "Flights" && !!S.fl;
     const status = $("#pageStatus");
-    const words = pageStatusText(page);
+    // Flights only borrows the weather's town, so of the weather's troubles it has just the internet.
+    const wt = (S.wx || {}).trouble;
+    const trouble = S.captive && (wx || fl) ? { head: "Wi-Fi needs a sign-in", text: "Use a home network or a hotspot." }
+      : wt && (wx || (fl && !S.wx.place && wt.s === "offline")) ? wt : null;
+    // The line above the picture says it then (renderTrouble).
+    const words = trouble ? "" : pageStatusText(page);
     status.hidden = !words;
     if (words) {
       const span = status.querySelector("span");
@@ -3641,9 +3659,10 @@ const homeColleges = (state) => {
     } else {
       const retry = w.wait_s > 0 ? `, tries again in ${mins(w.wait_s)} min` : "";
       $("#ptPlace b").textContent = w.place ? (fl ? "Planes near " : "Weather for ") + w.place
-        : w.lookup === -1 ? "Looking up " + S.town + "..." : "Couldn't reach Open-Meteo" + retry;
-      $("#ptPlace small").textContent = w.place ? "The same town as " + (fl ? "Weather" : "Flights") + " and your home teams." : "";
-      $("#ptPlace small").hidden = !w.place;
+        : w.lookup === -1 ? "Looking up " + S.town + "..." : trouble ? trouble.head : "Couldn't reach Open-Meteo" + retry;
+      $("#ptPlace small").textContent = w.place ? "The same town as " + (fl ? "Weather" : "Flights") + " and your home teams."
+        : (trouble && trouble.text) || "";
+      $("#ptPlace small").hidden = !$("#ptPlace small").textContent;
     }
   };
   // Weather's and Flights' looks and choices, on their own pages.
@@ -5448,15 +5467,15 @@ const homeColleges = (state) => {
     $("#nightLevelRow").hidden = !S.nightscreen;
     const pick = !S.night ? 0 : S.nightscreen ? 1 : 2;
     [...$("#nightPick").children].forEach((b, i) => setOn(b, i === pick, "aria-pressed"));
-    $("#nightHint").textContent = ["", "A live game brings it back to full brightness.", "The screen stays dark, even during a live game."][pick];
+    $("#nightHint").textContent = ["", "A live game, or a race, round or bout you follow, brings it back to full brightness.", "The screen stays dark, even during a live game."][pick];
     // A dark or dim panel that doesn't look broken
     const until = clock12(S.nightend, true);
     const skipped = S.night_now === "skipped";
-    $("#nightName").textContent = S.night_now === "game" ? "Night mode paused for a live game"
+    $("#nightName").textContent = S.night_now === "game" ? "Night mode paused"
       : skipped ? "Night mode off until " + clock12(S.nightstart, true) : "Night mode until " + until;
-    $("#nightText").textContent = S.night_now === "dim" ? "The panel is dimmed for the night. A live game of your team or a favorite brings it back to normal brightness."
+    $("#nightText").textContent = S.night_now === "dim" ? "The panel is dimmed for the night. A live game of your team or a favorite, or a race, round or bout you follow, brings it back to normal brightness."
         : skipped ? "The panel is at normal brightness for the rest of tonight. Night mode starts again at " + clock12(S.nightstart, true) + "."
-          : "Your game keeps the panel at normal brightness. Night mode comes back when it ends, until " + until + ".";
+          : "Your live game, race, round or bout keeps the panel at normal brightness. Night mode comes back when it ends, until " + until + ".";
     const btn = $("#nightBtn");
     btn.hidden = S.night_now === "game" || S.night_now === "off";
     btn.textContent = skipped ? "Back to night mode" : "Turn on for tonight";
@@ -7939,19 +7958,26 @@ const homeColleges = (state) => {
     "America/Indiana/Marengo": "America/New_York", "America/Indiana/Petersburg": "America/New_York", "America/Indiana/Vevay": "America/New_York",
     "America/Indiana/Vincennes": "America/New_York", "America/Indiana/Winamac": "America/New_York", "America/Kentucky/Monticello": "America/New_York",
     "US/Eastern": "America/New_York", "US/East-Indiana": "America/New_York", "US/Michigan": "America/New_York", "EST5EDT": "America/New_York",
-    "America/Winnipeg": "America/Chicago", "America/Indiana/Knox": "America/Chicago", "America/Menominee": "America/Chicago",
+    "America/Indiana/Knox": "America/Chicago", "America/Menominee": "America/Chicago",
     "America/North_Dakota/Center": "America/Chicago", "America/Matamoros": "America/Chicago", "America/Ojinaga": "America/Chicago",
     "America/North_Dakota/Beulah": "America/Chicago", "America/North_Dakota/New_Salem": "America/Chicago",
     "America/Indiana/Tell_City": "America/Chicago", "America/Knox_IN": "America/Chicago",
     "US/Central": "America/Chicago", "US/Indiana-Starke": "America/Chicago", "CST6CDT": "America/Chicago",
-    "America/Edmonton": "America/Denver", "America/Boise": "America/Denver", "America/Ciudad_Juarez": "America/Denver",
+    "America/Boise": "America/Denver", "America/Ciudad_Juarez": "America/Denver",
     "America/Shiprock": "America/Denver", "Navajo": "America/Denver", "US/Mountain": "America/Denver", "MST7MDT": "America/Denver",
     "US/Arizona": "America/Phoenix", "MST": "America/Phoenix",
-    "America/Vancouver": "America/Los_Angeles", "America/Tijuana": "America/Los_Angeles",
+    "America/Tijuana": "America/Los_Angeles",
     "US/Pacific": "America/Los_Angeles", "PST8PDT": "America/Los_Angeles",
     "America/Juneau": "America/Anchorage", "America/Sitka": "America/Anchorage", "America/Nome": "America/Anchorage",
     "America/Metlakatla": "America/Anchorage", "America/Yakutat": "America/Anchorage", "US/Alaska": "America/Anchorage",
     "US/Hawaii": "Pacific/Honolulu", "HST": "Pacific/Honolulu",
+    "America/Dawson_Creek": "America/Vancouver", "America/Fort_Nelson": "America/Vancouver", "America/Creston": "America/Vancouver",
+    "America/Whitehorse": "America/Vancouver", "America/Dawson": "America/Vancouver",
+    "America/Regina": "America/Edmonton", "America/Swift_Current": "America/Edmonton",
+    "America/Inuvik": "America/Edmonton", "America/Yellowknife": "America/Edmonton",
+    "America/Rainy_River": "America/Winnipeg",
+    "Canada/Pacific": "America/Vancouver", "Canada/Yukon": "America/Vancouver", "Canada/Mountain": "America/Edmonton",
+    "Canada/Saskatchewan": "America/Edmonton", "Canada/Central": "America/Winnipeg",
     "Europe/Dublin": "Europe/London", "Europe/Paris": "Europe/Berlin", "Europe/Madrid": "Europe/Berlin", "Europe/Rome": "Europe/Berlin",
     "Europe/Amsterdam": "Europe/Berlin", "Europe/Brussels": "Europe/Berlin", "Europe/Vienna": "Europe/Berlin", "Europe/Zurich": "Europe/Berlin",
     "Europe/Stockholm": "Europe/Berlin", "Europe/Oslo": "Europe/Berlin", "Europe/Copenhagen": "Europe/Berlin", "Europe/Warsaw": "Europe/Berlin",
@@ -8087,47 +8113,36 @@ const homeColleges = (state) => {
   // null while there's nothing to go on.
   const checks = () => {
     const w = (S && S.wx) || {};
-    const espnBad = !!S && ((S.misses || 0) >= 3 || (!!game && game.why === "Can't reach ESPN"));
-    const wxBad = !!w.place && w.read !== undefined && w.read !== 200 && w.read !== -1 && !w.held;
-    // A forecast read after ESPN went silent (health.espn_out) is proof that
-    // the internet works. An older one may be from before the internet went
-    // out. Before ESPN's first answer or miss, any forecast is.
-    const out = S && S.health ? S.health.espn_out : undefined;
-    const wxGood = w.read === 200 && w.read_s < 1800 && (out ? w.read_s < out : noneYet());
-    // Any answer from ESPN, a refusal too, came over the internet. With none,
-    // the weather service tells the internet from ESPN: it's somebody else's,
-    // so both silent is the internet. No forecast to go by, and it can't say.
-    const heard = !!S && !!S.health && S.health.espn > 0;
-    const wxSilent = wxBad && w.read === 0 && (S.wxon || S.wxpage);
-    const link = !S ? "" : S.captive ? "wifi" : game && game.why === "No internet" ? "internet"
-      : espnBad ? (wxGood || heard ? "espn" : wxSilent ? "internet" : "unsure") : "";
+    const t = S && S.trouble, wt = w.trouble;
+    const wxBad = !!wt || (!!w.place && w.read !== undefined && w.read !== 200 && w.read !== -1 && !w.held);
+    // Before ESPN's first answer, a forecast is proof that the internet works.
+    const wxGood = w.read === 200 && w.read_s < 1800;
+    // With no text under its headline, the panel hasn't checked the internet yet.
+    const offline = [t, wt].find((x) => x && x.s === "offline");
+    const link = !S ? "" : S.captive ? "wifi" : offline ? "internet" : t ? (t.text ? "espn" : "unsure") : "";
     const up = connected && !downSince;
     const past = link === "wifi" || link === "internet";
     // stale_s counts from the start until the first score, so it can't say this.
     const unread = !link && noneYet();
     const list = [
       { name: "Wi-Fi", ok: link !== "wifi", text: link === "wifi" ? "This Wi-Fi needs a sign-in. Use a home network or a hotspot." : S && S.wifi && S.wifi.weak ? "Connected, but the signal is weak." : "Connected." },
-      { name: "Internet", ok: link === "wifi" || link === "unsure" || (unread && !wxGood) ? null : link !== "internet", text: link === "wifi" ? "Waiting for Wi-Fi." : link === "internet" ? "Your Wi-Fi works, but the internet doesn't. Check your router." : link === "unsure" || (unread && !wxGood) ? "Can't tell yet." : "Working." },
+      { name: "Internet", ok: link === "wifi" || link === "unsure" || (unread && !wxGood) ? null : link !== "internet", text: link === "wifi" ? "Waiting for Wi-Fi." : link === "internet" ? offline.text || "The panel can't get online. Check your router." : link === "unsure" || (unread && !wxGood) ? "Can't tell yet." : "Working." },
       { name: "Scores from ESPN", say: unread ? "Not read yet" : "", ok: past || unread ? null : link !== "espn" && link !== "unsure", text: past ? "Waiting for the internet." : link === "espn" || link === "unsure" ? "ESPN isn't answering. The panel keeps trying." : unread ? "Waiting for the first answer." : S && S.stale_s !== undefined && game && game.s !== "NOT_FOUND" ? "Read " + ago(S.stale_s) + "." : "Working." },
     ];
     if (S && S.town) list.push({ name: "Weather", ok: past || (w.read_s === undefined && !wxBad) ? null : !wxBad, say: past ? "" : "Not read yet", text: past ? "Waiting for the internet." : wxBad ? "The weather service isn't answering. The panel keeps trying." : w.read_s !== undefined ? "Read " + ago(w.read_s) + "." : "Read when it's on screen." });
     if (!up) return [{ name: "The panel", ok: false, text: "It isn't answering. Check that it's plugged in and on the same Wi-Fi as you." }];
     return list;
   };
-  const TROUBLE = {
-    wifi: ["Wi-Fi needs a look", "The panel can't get online with this Wi-Fi."],
-    internet: ["No internet", "Your Wi-Fi works, but the internet doesn't. Check your router."],
-    espn: ["ESPN isn't answering", "Your internet works. Scores come back by themselves."],
-    unsure: ["No scores right now", "The panel can't reach ESPN. It keeps trying."],
-    weather: ["The weather isn't answering", "The panel keeps trying."],
-  };
   const renderTrouble = () => {
     const list = checks();
-    const bad = list.find((c) => c.ok === false);
-    const unsure = list.some((c) => c.name === "Internet" && c.ok === null && c.text === "Can't tell yet.");
-    const key = !bad || bad.name === "The panel" ? "" : bad.name === "Wi-Fi" ? "wifi" : bad.name === "Internet" ? "internet" : bad.name === "Weather" ? (entValue("Select Page") === "Weather" ? "weather" : "") : unsure ? "unsure" : "espn";
-    $("#trouble").hidden = !key;
-    if (key) { $("#troubleName").textContent = TROUBLE[key][0]; $("#troubleText").textContent = TROUBLE[key][1]; }
+    const wt = S && S.wx && S.wx.trouble;
+    // The panel's own words (trouble.h). The forecast alone counts only while
+    // the Weather page is up.
+    const t = !S || !connected || downSince ? null
+      : S.captive ? { head: "Wi-Fi needs a sign-in", text: "Use a home network or a hotspot." }
+      : S.trouble || (wt && (wt.s === "offline" || entValue("Select Page") === "Weather") ? wt : null);
+    $("#trouble").hidden = !t;
+    if (t) { $("#troubleName").textContent = t.head; $("#troubleText").textContent = t.text || "The panel keeps trying."; }
     const host = $("#checkList");
     const sig = JSON.stringify(list);
     if (host.dataset.sig === sig) return;
@@ -9436,13 +9451,13 @@ const homeColleges = (state) => {
       const wx = S.wx;
       const place = $("#wizPlace");
       place.textContent = !S.town ? "" : !wx || wx.lookup === undefined || wx.lookup < 0 ? "Looking up " + S.town + "..."
-        : wx.place ? "Found " + wx.place + "." : "Couldn't find " + S.town + ". Try the city and state, or a ZIP code.";
+        : wx.place ? "Found " + wx.place + "." : wx.trouble ? troubleLine(wx.trouble) : "Couldn't find " + S.town + ". Try the city and state, or a ZIP code.";
       renderHome();
     }
     if (scr === "Y2") {
       $("#wizNightSet").hidden = !S.night;
       $("#wizNightLevelRow").hidden = !S.nightscreen;
-      $("#wizNightLate").textContent = S.nightscreen ? "A game of yours that runs late stays at full brightness until it ends."
+      $("#wizNightLate").textContent = S.nightscreen ? "A game, race, round or bout of yours that runs late stays at full brightness until it ends."
         : "The panel stays dark for those hours, during a game of yours too.";
     }
     if (scr === "P") {

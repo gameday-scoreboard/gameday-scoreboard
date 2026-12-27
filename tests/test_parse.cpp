@@ -6,6 +6,7 @@
 #include <fstream>
 #include <map>
 #include <sstream>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -2104,9 +2105,9 @@ static void test_wrap_stamps() {
 static void test_no_game_text() {
   // Favorites: ESPN said "no game" only once every favorite's read answered.
   // An off-season first favorite read before ESPN went away says nothing of
-  // the three unread ones, so the board still says Can't reach ESPN.
+  // the three unread ones, so the board still says Waiting on ESPN.
   CHECK(!no_game_said(4, 1, true));
-  CHECK_EQ(no_game_text(true, false, no_game_said(4, 1, true), 2), std::string("Can't reach ESPN"));
+  CHECK_EQ(no_game_text(true, false, no_game_said(4, 1, true), 2), std::string("Waiting on ESPN"));
   CHECK(no_game_said(4, 4, false));
   CHECK_EQ(no_game_text(true, false, no_game_said(4, 4, false), 2), std::string(""));
   CHECK(no_game_said(0, 0, true));  // My team, and the Live fallback's card
@@ -2121,34 +2122,42 @@ static void test_no_game_text() {
   // Clock set, first read still out
   CHECK_EQ(no_game_text(true, false, false, 0), std::string(""));
   // Reads failing, ESPN never answered for this team: after boot or a team change
-  CHECK_EQ(no_game_text(true, false, false, 1), std::string("Can't reach ESPN"));
-  CHECK_EQ(no_game_text(true, false, false, 7), std::string("Can't reach ESPN"));
+  CHECK_EQ(no_game_text(true, false, false, 1), std::string("Waiting on ESPN"));
+  CHECK_EQ(no_game_text(true, false, false, 7), std::string("Waiting on ESPN"));
   // ESPN said there is no game: stays so when later reads fail (the ticker adds the age)
   CHECK_EQ(no_game_text(true, false, true, 0), std::string(""));
   CHECK_EQ(no_game_text(true, false, true, 3), std::string(""));
-  // Live modes keep their own "Looking for a live game"
-  CHECK_EQ(no_game_text(true, true, false, 1), std::string(""));
-  CHECK_EQ(no_game_text(true, true, false, 3), std::string(""));
+  // Live modes keep their own "Looking for a live game" until a scan fails,
+  // and "No live games right now" for a miss or two after one that worked
+  CHECK_EQ(no_game_text(true, true, false, 0), std::string(""));
+  CHECK_EQ(no_game_text(true, true, false, 1), std::string("Waiting on ESPN"));
+  CHECK_EQ(no_game_text(true, true, true, 2), std::string(""));
+  CHECK_EQ(no_game_text(true, true, true, 3), std::string("Waiting on ESPN"));
+  // Nothing on the internet answered either
+  CHECK_EQ(no_game_text(true, false, false, 2, false, 600000, Net::OFFLINE), std::string("Can't get online"));
+  CHECK_EQ(no_game_text(true, true, false, 2, false, 600000, Net::OFFLINE), std::string("Can't get online"));
+  CHECK_EQ(no_game_text(true, false, true, 2, false, 600000, Net::OFFLINE), std::string(""));
+  // No clock on a network that only blocks the time servers, with ESPN out
+  CHECK_EQ(no_game_text(false, false, false, 0, false, 30000, Net::ONLINE), std::string("Waiting on ESPN"));
   // A sign-in Wi-Fi says so in place of all of them, live modes too
   CHECK_EQ(no_game_text(false, false, false, 0, true), std::string("Wi-Fi needs a sign-in"));
   CHECK_EQ(no_game_text(true, false, false, 2, true), std::string("Wi-Fi needs a sign-in"));
   CHECK_EQ(no_game_text(true, true, false, 1, true), std::string("Wi-Fi needs a sign-in"));
-  CHECK_EQ(no_game_text(true, false, false, 2, false), std::string("Can't reach ESPN"));
-  // No clock: "Getting ready" for the first 30 s on Wi-Fi, then "No internet"
+  CHECK_EQ(no_game_text(true, false, false, 2, false), std::string("Waiting on ESPN"));
+  // No clock: "Getting ready" for the first 30 s on Wi-Fi, then "Can't get online"
   // (no time server and no ESPN Date header answered), live modes too
   CHECK_EQ(kClockGraceMs, (uint32_t) 30000);
   CHECK_EQ(no_game_text(false, false, false, 0, false, 0), std::string("Getting ready"));  // off Wi-Fi
   CHECK_EQ(no_game_text(false, false, false, 0, false, 29999), std::string("Getting ready"));
-  CHECK_EQ(no_game_text(false, false, false, 0, false, 30000), std::string("No internet"));
-  CHECK_EQ(no_game_text(false, true, false, 0, false, 30000), std::string("No internet"));
-  CHECK_EQ(no_game_text(false, false, true, 5, false, 600000), std::string("No internet"));
+  CHECK_EQ(no_game_text(false, false, false, 0, false, 30000), std::string("Can't get online"));
+  CHECK_EQ(no_game_text(false, true, false, 0, false, 30000), std::string("Can't get online"));
+  CHECK_EQ(no_game_text(false, false, true, 5, false, 600000), std::string("Can't get online"));
   // A sign-in page answered: that, before or after the 30 s
   CHECK_EQ(no_game_text(false, false, false, 0, true, 1000), std::string("Wi-Fi needs a sign-in"));
   CHECK_EQ(no_game_text(false, false, false, 0, true, 30000), std::string("Wi-Fi needs a sign-in"));
   // The clock is set: the time on Wi-Fi no longer matters
   CHECK_EQ(no_game_text(true, false, false, 0, false, 600000), std::string(""));
-  CHECK_EQ(no_game_text(true, false, false, 1, false, 600000), std::string("Can't reach ESPN"));
-  CHECK_EQ(no_game_text(true, true, false, 3, false, 600000), std::string(""));
+  CHECK_EQ(no_game_text(true, false, false, 1, false, 600000), std::string("Waiting on ESPN"));
   CHECK_EQ(kClockSetEpoch, parse_iso8601_z("2019-01-01T00:00:00Z"));
   CHECK(!clock_late(true, 600000));
   CHECK(!clock_late(false, 29999));
@@ -5938,7 +5947,9 @@ static void test_timezone_index() {
   // Positions still work for the device page, which is built from this list.
   CHECK_EQ(espn::timezone_index("0"), 0);
   CHECK_EQ(espn::timezone_index("13"), 13);
-  CHECK_EQ(espn::timezone_index("14"), -1);
+  CHECK_EQ(espn::timezone_index("America/Vancouver"), 14);
+  CHECK_EQ(espn::timezone_index("16"), 16);
+  CHECK_EQ(espn::timezone_index("17"), -1);
   CHECK_EQ(espn::timezone_index("99999999999999999999"), -1);
   // Nothing close enough to guess at.
   CHECK_EQ(espn::timezone_index("us central"), -1);
@@ -5956,7 +5967,8 @@ static void test_timezone_index() {
   static const char *const kSaved[] = {"US Eastern",  "US Central",      "US Mountain",         "US Arizona",
                                        "US Pacific",  "US Alaska",       "US Hawaii",           "Canada Atlantic",
                                        "Canada Newfoundland", "Mexico City", "UK and Ireland", "Central Europe",
-                                       "Australia Eastern", "UTC"};
+                                       "Australia Eastern", "UTC", "British Columbia and Yukon",
+                                       "Alberta and Saskatchewan", "Manitoba"};
   CHECK(espn::kTimezoneCount >= sizeof(kSaved) / sizeof(kSaved[0]));
   for (size_t i = 0; i < sizeof(kSaved) / sizeof(kSaved[0]) && i < espn::kTimezoneCount; i++)
     CHECK_EQ(std::string(espn::kTimezones[i].name), std::string(kSaved[i]));
@@ -5971,6 +5983,28 @@ static void test_timezone_index() {
   // Ojinaga keeps US Central time since tzdata 2022g; Ciudad Juarez keeps Mountain.
   CHECK_EQ(aliases["America/Ojinaga"], std::string("America/Chicago"));
   CHECK_EQ(aliases["America/Ciudad_Juarez"], std::string("America/Denver"));
+  // Western Canada, with the rule its clocks keep: British Columbia, Alberta
+  // and Manitoba stopped changing them in 2026, Yukon and Saskatchewan
+  // earlier. Copied from tzdata 2026f, the last line of each zone's file.
+  static const struct {
+    const char *name, *posix;
+  } kWest[] = {
+      {"America/Vancouver", "MST7"},     {"America/Creston", "MST7"},     {"America/Dawson_Creek", "MST7"},
+      {"America/Fort_Nelson", "MST7"},   {"America/Whitehorse", "MST7"},  {"America/Dawson", "MST7"},
+      {"America/Edmonton", "CST6"},      {"America/Yellowknife", "CST6"}, {"America/Inuvik", "CST6"},
+      {"America/Regina", "CST6"},        {"America/Swift_Current", "CST6"},
+      {"America/Winnipeg", "EST5"},      {"America/Rainy_River", "EST5"},
+      {"Canada/Pacific", "MST7"},        {"Canada/Yukon", "MST7"},        {"Canada/Mountain", "CST6"},
+      {"Canada/Saskatchewan", "CST6"},   {"Canada/Central", "EST5"},
+  };
+  for (const auto &z : kWest) {
+    const auto to = aliases.find(z.name);
+    const int i = espn::timezone_index(to != aliases.end() ? to->second.c_str() : z.name);
+    const std::string got = i >= 0 ? espn::kTimezones[i].posix : "no zone";
+    if (got != z.posix)
+      printf("a browser on %s: want %s, the page picks %s\n", z.name, z.posix, got.c_str());
+    CHECK_EQ(got, std::string(z.posix));
+  }
 }
 
 // Every name a browser in the US can report, with the rule its clocks keep:
@@ -6477,23 +6511,74 @@ static void test_recap_walk() {
   // Back, on a Monday with no NFL final today: Sunday has 13, so the walk
   // reads Sunday and stops.
   RecapWalk back;
-  CHECK(back.back_due(mon, 0, day));
+  CHECK(back.back_due(mon, 0, 0, day));
   CHECK_EQ(day, mon - 1);
-  back.back_read(mon, 13);
+  back.back_read(13);
   CHECK_EQ(back.step, RecapWalk::kDone);
-  CHECK(!back.back_due(mon, 13, day));  // done for today
-  CHECK(!back.back_due(mon + 1, 13, day));  // a new day with finals held: still done
+  CHECK(!back.back_due(mon, 13, 0, day));  // done for today
+
+  // The next day, with Sunday's 13 held: Monday was last read while it was
+  // being played, so it is read again. Its one game makes one final, and
+  // what is older was read after it was over: no more reads.
+  CHECK(back.back_due(mon + 1, 14, 0, day) && day == mon);
+  back.back_read(1);
+  CHECK(!back.back_due(mon + 1, 14, 0, day));
+  CHECK_EQ(back.step, RecapWalk::kDone);
+  CHECK(!back.back_due(mon + 1, 14, 0, day));
 
   // An empty Sunday (a bye week), then Saturday has three, then Friday one:
   // four, enough.
   back = RecapWalk{};
-  CHECK(back.back_due(mon, 0, day) && day == mon - 1);
-  back.back_read(mon, 0);
-  CHECK(back.back_due(mon, 0, day) && day == mon - 2);
-  back.back_read(mon, 3);
-  CHECK(back.back_due(mon, 3, day) && day == mon - 3);
-  back.back_read(mon, 4);
-  CHECK(!back.back_due(mon, 4, day));
+  CHECK(back.back_due(mon, 0, 0, day) && day == mon - 1);
+  back.back_read(0);
+  CHECK(back.back_due(mon, 0, 0, day) && day == mon - 2);
+  back.back_read(3);
+  CHECK(back.back_due(mon, 3, 0, day) && day == mon - 3);
+  back.back_read(4);
+  CHECK(!back.back_due(mon, 4, 0, day));
+
+  // Off from Monday night to Friday morning: Thursday, Wednesday and Tuesday
+  // were never read, and Monday's late games ended in the dark. All four are
+  // read, though six old finals are held; Sunday was read after it was over.
+  back = RecapWalk{};
+  CHECK(back.back_due(mon, 0, 0, day));
+  back.back_read(6);
+  for (int ago = 1; ago <= 4; ago++) {
+    CHECK(back.back_due(mon + 4, 6, 0, day));
+    CHECK_EQ(day, mon + 4 - ago);
+    back.back_read(0);
+  }
+  CHECK(!back.back_due(mon + 4, 6, 0, day));
+  // Or Thursday alone has enough.
+  back = RecapWalk{};
+  CHECK(back.back_due(mon, 0, 0, day));
+  back.back_read(6);
+  CHECK(back.back_due(mon + 4, 6, 0, day) && day == mon + 3);
+  back.back_read(9);
+  CHECK(!back.back_due(mon + 4, 15, 0, day));
+  // Or today's scan does.
+  back = RecapWalk{};
+  CHECK(back.back_due(mon, 0, 0, day));
+  back.back_read(6);
+  CHECK(!back.back_due(mon + 4, 10, 4, day));
+
+  // The day turns over while a day is being read, and that day has enough:
+  // the new yesterday is still read.
+  back = RecapWalk{};
+  CHECK(back.back_due(mon, 0, 0, day) && day == mon - 1);
+  back.back_read(6);
+  CHECK(back.back_due(mon + 1, 6, 0, day) && day == mon);
+
+  // A walk cut off by the end of the day starts again from the new
+  // yesterday, and still reads every day it had not got to.
+  back = RecapWalk{};
+  CHECK(back.back_due(mon, 0, 0, day) && day == mon - 1);
+  back.back_read(2);
+  CHECK(back.back_due(mon + 1, 2, 0, day) && day == mon);
+  back.back_read(0);
+  CHECK(back.back_due(mon + 1, 2, 0, day) && day == mon - 1);
+  back.back_read(2);
+  CHECK(back.back_due(mon + 1, 2, 0, day) && day == mon - 2);
 
   // Live games with the rotation up, and Sunday's read failing every time:
   // a failed read leaves the walk where it was, so Sunday is due again after
@@ -6504,7 +6589,7 @@ static void test_recap_walk() {
   int asked = 0;
   auto sunday = [&] {
     asked++;
-    return back.back_due(mon, 0, day);
+    return back.back_due(mon, 0, 0, day);
   };
   CHECK(recap_next_read(false, sunday) == RecapRead::kDay && day == mon - 1);
   CHECK(recap_next_read(false, sunday) == RecapRead::kDay && day == mon - 1);  // failed: the same day
@@ -6514,26 +6599,26 @@ static void test_recap_walk() {
   CHECK(recap_next_read(live_rescan_due(up_ms + 60000, up_ms, rescan, true), sunday) == RecapRead::kScan);
   CHECK_EQ(asked, 2);
   // With every day read, nothing until the rescan.
-  back.back_read(mon, 4);
+  back.back_read(4);
   CHECK(recap_next_read(false, sunday) == RecapRead::kWait);
 
   // Today's scan already had enough: no read at all.
   back = RecapWalk{};
-  CHECK(!back.back_due(mon, 5, day));
+  CHECK(!back.back_due(mon, 5, 5, day));
   CHECK_EQ(back.step, RecapWalk::kDone);
 
   // A week back with nothing: it stops after the six days recap_trim keeps,
   // stays stopped for the rest of the day, and walks again the next day.
   back = RecapWalk{};
   int reads = 0;
-  while (back.back_due(mon, 0, day)) {
+  while (back.back_due(mon, 0, 0, day)) {
     CHECK_EQ(day, mon - 1 - reads);
-    back.back_read(mon, 0);
+    back.back_read(0);
     reads++;
   }
   CHECK_EQ(reads, kRecapMaxDays - 1);
-  CHECK(!back.back_due(mon, 0, day));
-  CHECK(back.back_due(mon + 1, 0, day) && day == mon);
+  CHECK(!back.back_due(mon, 0, 0, day));
+  CHECK(back.back_due(mon + 1, 0, 0, day) && day == mon);
 
   // Forward, no game left today: tomorrow has none, the day after has a
   // kickoff at 7 PM. The walk stops there until that kickoff passes.
@@ -6820,7 +6905,7 @@ static void test_recap_day_words() {
     ZoneScope hawaii("HST10");
     const int64_t now = at("2026-11-15T09:30Z");
     RecapDays days;
-    recap_absorb(days, {}, {mkpending(NFL, 99, at("2026-11-15T18:00Z"), "NYG")}, now);
+    recap_absorb(days, {}, {mkpending(NFL, 99, at("2026-11-15T18:00Z"), "NYG")}, 0, now);
     CHECK_EQ(days.size(), (size_t) 1);
     RecapCards cards = recap_cards(days, league_bit(League::NFL), false, now, zone_tm);
     CHECK_EQ(cards.size(), (size_t) 2);
@@ -6840,7 +6925,7 @@ static void test_recap_day_words() {
     const int64_t now = at("2026-11-18T20:00Z"), midnight = at("2026-11-19T00:00Z");
     RecapDays days;
     recap_absorb(days, {}, {mkpending(NBA, 99, at("2026-11-18T22:00Z"), "BOS"), mkpending(NBA, 99, midnight, "NY"),
-                            mkpending(NBA, 99, midnight + 1800, "CHI")}, now);
+                            mkpending(NBA, 99, midnight + 1800, "CHI")}, 0, now);
     RecapCards cards = recap_cards(days, league_bit(NBA), false, now, zone_tm);
     CHECK_EQ(cards.size(), (size_t) 5);
     std::string shown;
@@ -6888,7 +6973,7 @@ static void test_recap_day_words() {
       finals.push_back(mkfinal(NCAA, 99, early, "U"));
     finals.push_back(mkfinal(NCAA, 3, late, "R"));
     finals.push_back(mkfinal(NCAA, 8, late, "Q"));
-    recap_absorb(days, finals, {}, now);
+    recap_absorb(days, finals, {}, 0, now);
     CHECK_EQ(days.size(), (size_t) 1);
     for (size_t cap : {(size_t) 2, (size_t) 22}) {
       const RecapCards cards = recap_cards(days, league_bit(League::NCAA), false, now, zone_tm, cap);
@@ -7206,7 +7291,7 @@ static void test_later_today() {
       mkpending(NHL, 99, noon + 7 * h, "H3"),        mkpending(NHL, 99, noon + 8 * h, "H4"),
       mkpending(MLB, 99, noon + 4 * h, "B1"),
   };
-  recap_absorb(days, {}, later, noon);
+  recap_absorb(days, {}, later, 0, noon);
   const LeagueMask three = league_bit(NBA) | league_bit(NHL) | league_bit(MLB);
   RecapCards cards = recap_cards(days, three, true, noon, zone_tm);
   // "Later today" and the seven in kickoff order, then the finals: the
@@ -7274,12 +7359,33 @@ static void test_later_today() {
   // kept; N1, N2 and H4 are. Today's MLB day now holds the final.
   FinalList today_finals = {mkfinal(MLB, 99, noon + 4 * h, "B1")};
   PendingList still = {later[0], later[1], later[4], later[5]};
-  recap_absorb(days, today_finals, still, noon + 7 * h + 60);
+  recap_absorb(days, today_finals, still, 0, noon + 7 * h + 60);
   CHECK_EQ(recap_count(days, MLB), (size_t) 6);
   size_t stored = 0;
   for (const auto &d : days)
     stored += d.later.size();
   CHECK_EQ(stored, (size_t) 3);
+  // The NBA's two games are postponed at 7:05 PM: a scan ESPN answered for the
+  // NBA leaves nothing on "Later today" for it. One it didn't answer for
+  // keeps what the last read said, and H4 is on either way.
+  PendingList hockey_left = {later[5]};
+  RecapDays failed = days;
+  recap_absorb(failed, today_finals, hockey_left, league_bit(NHL) | league_bit(MLB), noon + 7 * h + 300);
+  recap_absorb(days, today_finals, hockey_left, league_bit(NHL) | league_bit(MLB) | league_bit(NBA),
+               noon + 7 * h + 300);
+  auto later_of = [](const RecapDays &from, uint8_t league) {
+    size_t n = 0;
+    for (const auto &d : from)
+      if (d.league == league)
+        n += d.later.size();
+    return n;
+  };
+  CHECK_EQ(later_of(failed, NBA), (size_t) 2);
+  CHECK_EQ(later_of(days, NBA), (size_t) 0);
+  CHECK_EQ(later_of(days, NHL), (size_t) 1);
+  CHECK_EQ(recap_count(days, NBA), (size_t) 3);  // yesterday's finals stay
+  CHECK_EQ(recap_count(days, NBA, thu - 1), (size_t) 3);
+  CHECK_EQ(recap_count(days, NBA, thu), (size_t) 0);
   // The next day the games to come are gone; the finals stay
   recap_trim(days, noon + 24 * h);
   stored = 0;
@@ -7302,7 +7408,7 @@ static void test_later_today() {
     two_each.push_back(mkpending(l, 99, noon + 3 * h, "B"));
   }
   recap_merge(all, finals_day(NFL, espn_day(noon, NFL) - 4, 20));
-  recap_absorb(all, {}, two_each, noon);
+  recap_absorb(all, {}, two_each, 0, noon);
   stored = 0;
   for (const auto &d : all) {
     stored += d.later.size();
@@ -7817,7 +7923,7 @@ static void test_fav_side_polls() {
   CHECK_EQ(side_poll_wait_ms(255, base), 60 * min);
 
   // A side poll that worked clears nothing: the board's own poll may be the
-  // one failing, and its "Can't reach ESPN" must still come.
+  // one failing, and its "Waiting on ESPN" must still come.
   FavPollEffect fx = fav_poll_effect(true, true, false, false);
   CHECK(!fx.mark_good && !fx.clear_backoff && !fx.count_miss && !fx.back_off);
   // One that failed counts no miss and starts no back-off, so the board's
@@ -14927,6 +15033,106 @@ static void test_logo_url_matches_game() {
   }
 }
 
+// Each game's leaders are read once a stage, however many finals take turns
+// on the board (they used to share one place, and each turn read again).
+static void test_leaders_book() {
+  std::unique_ptr<LeadersBook> b(new LeadersBook);
+  auto read = [](const std::string &id, LeadersStage st, const char *name) {
+    GameLeaders l;
+    l.valid = true;
+    l.event_id = id;
+    l.stage = st;
+    if (name != nullptr)
+      l.team.add(name, "40 pts");
+    return l;
+  };
+  // Ten-second turns between finals, for two hours, served
+  // or refused: the reads for each.
+  auto evening = [&](int finals, bool served) {
+    *b = LeadersBook{};
+    std::vector<int> reads(finals, 0);
+    uint32_t now = 0xFFFFFFFFu - 60 * 1000;  // millis() wraps on the way
+    for (int turn = 0; turn < 720; turn++, now += 10000) {
+      const int i = turn % finals;
+      const std::string id = std::to_string(401910051 + i);
+      if (!b->due(id, LeadersStage::FINAL, now))
+        continue;
+      b->start(id, LeadersStage::FINAL, 2, now);
+      reads[i]++;
+      if (served)
+        b->done(read(id, LeadersStage::FINAL, "Tatum"));
+    }
+    return reads;
+  };
+  for (int finals : {1, 2, 3, (int) kLeadersGames}) {
+    for (int n : evening(finals, true))
+      CHECK_EQ(n, 1);
+    for (int i = 0; i < finals; i++)
+      CHECK(b->read_at(std::to_string(401910051 + i), LeadersStage::FINAL) != nullptr);
+    for (int n : evening(finals, false))
+      CHECK_EQ(n, 3);
+    CHECK(b->read_at("401910051", LeadersStage::FINAL) == nullptr);
+  }
+
+  // One game from halftime to its final, with another game's in between
+  *b = LeadersBook{};
+  CHECK(b->due("1", LeadersStage::HALF, 1000));
+  b->start("1", LeadersStage::HALF, 2, 1000);
+  CHECK(!b->due("1", LeadersStage::HALF, 1000 + kLeadersRetryMs - 1));  // under way, or failed a moment ago
+  CHECK(b->due("1", LeadersStage::HALF, 1000 + kLeadersRetryMs));
+  b->done(read("1", LeadersStage::HALF, "Tatum"));
+  CHECK(!b->due("1", LeadersStage::HALF, 1000 + kLeadersRetryMs));
+  b->find("1")->half_shown = true;
+  b->start("2", LeadersStage::FINAL, 2, 2000);
+  b->done(read("2", LeadersStage::FINAL, "George"));
+  CHECK(b->find("1")->half_shown);  // the other game's read doesn't bring its card back
+  CHECK_EQ(b->read_at("1", LeadersStage::HALF)->team.lines[0].name, std::string("Tatum"));
+  CHECK_EQ(b->read_at("2", LeadersStage::FINAL)->team.lines[0].name, std::string("George"));
+  CHECK(b->read_at("1", LeadersStage::FINAL) == nullptr);
+  CHECK(b->due("1", LeadersStage::FINAL, 2001));  // the final reads again, with its own tries
+  b->start("1", LeadersStage::FINAL, 2, 2001);
+  CHECK(b->read_at("1", LeadersStage::HALF) == nullptr);
+  CHECK_EQ((int) b->find("1")->tries, 1);
+  // A read that answers for a stage the game has left is dropped
+  b->done(read("1", LeadersStage::HALF, "Tatum"));
+  CHECK(!b->find("1")->leaders.valid);
+  // A summary with no leaders in it counts as read
+  b->done(read("1", LeadersStage::FINAL, nullptr));
+  CHECK(!b->due("1", LeadersStage::FINAL, 2001 + kLeadersRetryMs));
+
+  // A seventeenth game takes the place of the one tried longest ago
+  *b = LeadersBook{};
+  for (int i = 0; i < (int) kLeadersGames; i++) {
+    b->start(std::to_string(100 + i), LeadersStage::FINAL, 2, i);
+    b->done(read(std::to_string(100 + i), LeadersStage::FINAL, "Tatum"));
+  }
+  b->start("200", LeadersStage::FINAL, 2, 50);
+  CHECK(b->find("100") == nullptr);
+  CHECK(b->read_at("101", LeadersStage::FINAL) != nullptr);
+  CHECK(b->find("200") != nullptr);
+  CHECK(b->find("") == nullptr);  // no game on the board isn't a free place
+
+  // Two favorites that played each other: the final is on the board from
+  // either side, another final between them. One read, and each side's lines
+  // stay with their team.
+  *b = LeadersBook{};
+  b->start("1", LeadersStage::FINAL, 8, 0);  // read for DET
+  GameLeaders both = read("1", LeadersStage::FINAL, "Cunningham");
+  both.opp.add("Ball", "31 pts");
+  b->done(both);
+  b->start("2", LeadersStage::FINAL, 22, 1000);
+  b->done(read("2", LeadersStage::FINAL, "Simons"));
+  CHECK(!b->due("1", LeadersStage::FINAL, 500000));
+  for (int width : {64, 128}) {
+    LeadersCardText det = leaders_card_text(*b->read_at("1", LeadersStage::FINAL), width, 55, b->other_side("1", 8));
+    LeadersCardText cha = leaders_card_text(*b->read_at("1", LeadersStage::FINAL), width, 55, b->other_side("1", 30));
+    CHECK_EQ(det.team_body, width == 64 ? std::string("Cunni 40 pts") : std::string("Cunningham 40 pts"));
+    CHECK_EQ(det.opp_body, std::string("Ball 31 pts"));
+    CHECK_EQ(cha.team_body, det.opp_body);
+    CHECK_EQ(cha.opp_body, det.team_body);
+  }
+}
+
 // This game's leaders at halftime and the final (game_leaders.h), from the
 // recorded summary documents: each sport, a game with no leaders yet, a
 // document cut short, and the card at both widths.
@@ -15535,6 +15741,47 @@ void test_tourney() {
   CHECK(parse_live_games(oct, live, &next, &finals, &later, nullptr, nullptr, 2, &title));
   CHECK(live.empty());
 
+  // A league read for a playlist's or a tournament row's teams alone: their
+  // games are all it has, live, to come and next (watched_only). 245 is live
+  // and 96 plays at 23:30Z, the last of the five games to come.
+  live.clear();
+  next = watched = 0;
+  watch = {245, 96};
+  CHECK(parse_live_games(oct, live, &next, &finals, &later, &watch, &watched, 0, nullptr, true));
+  CHECK_EQ(live.size(), (size_t) 1);
+  CHECK_EQ(next, (int64_t) 1792279800);
+  CHECK_EQ(watched, (int64_t) 1792279800);
+  CHECK_EQ(later.size(), (size_t) 1);
+  if (!later.empty())
+    CHECK(later[0].away_id == 96 || later[0].home_id == 96);
+  CHECK(finals.empty());
+  // Read whole, the same day has all three live and five to come.
+  live.clear();
+  later.clear();
+  CHECK(parse_live_games(oct, live, &next, &finals, &later, &watch, &watched, 0, nullptr, false));
+  CHECK_EQ(live.size(), (size_t) 3);
+  CHECK_EQ(later.size(), (size_t) 5);
+  CHECK_EQ(next, (int64_t) 1792265400);
+  // Its finals too: Wild Card weekend, for one of the teams in it.
+  live.clear();
+  finals.clear();
+  later.clear();
+  CHECK(parse_live_games(wc, live, &next, &finals, nullptr));
+  CHECK_EQ(finals.size(), (size_t) 2);
+  const uint32_t played = finals.empty() ? 0 : finals[0].home_id;
+  finals.clear();
+  watch = {played};
+  CHECK(parse_live_games(wc, live, &next, &finals, nullptr, &watch, &watched, 0, nullptr, true));
+  CHECK_EQ(finals.size(), (size_t) 1);
+  if (!finals.empty())
+    CHECK_EQ(finals[0].home_id, played);
+  // With no team of theirs in it, nothing.
+  finals.clear();
+  watch = {0};
+  CHECK(parse_live_games(wc, live, &next, &finals, nullptr, &watch, &watched, 0, nullptr, true));
+  CHECK(parse_live_games(wc, live, &next, &finals, nullptr, nullptr, nullptr, 0, nullptr, true));
+  CHECK(finals.empty() && live.empty());
+
   // The tickers carry the round.
   Pending p;
   p.league = (uint8_t) League::NCAA;
@@ -15824,6 +16071,7 @@ int main() {
   test_ha_fields();
   test_line_score();
   test_game_leaders();
+  test_leaders_book();
   test_score_log();
 #if LEAGUE_UFL()
   test_ufl();
