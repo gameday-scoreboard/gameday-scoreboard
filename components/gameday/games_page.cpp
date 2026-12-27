@@ -62,9 +62,10 @@ int GamedayComponent::games_fav_(uint8_t league, uint32_t away_id, uint32_t home
 
 // Every game that could take a place. Favorite teams: the board's own, the
 // favorites' and the day's others in their leagues. Live games: what its last
-// look found. A playlist on Only this list's games, or a remote button's
-// team, plays its own teams alone here too.
-void GamedayComponent::games_list_() {
+// look found, and the ones on the screen that ended since. A playlist on Only
+// this list's games, or a remote button's team, plays its own teams alone here
+// too.
+void GamedayComponent::games_list_(uint32_t now) {
   SportPick::Games &p = this->sport_.games;
   p.feed.clear();
   const int64_t tnow = (int64_t) this->time_->timestamp_now();
@@ -100,6 +101,7 @@ void GamedayComponent::games_list_() {
       c.home_id = g.home_id;
       add(c, ::espn::live_interest(g));
     }
+    p.feed.add_left(now);
     return;
   }
   const bool only = this->fav_rules_().only_list;
@@ -172,7 +174,7 @@ bool GamedayComponent::games_step_(uint32_t now) {
     p.page = false;
     return was;
   }
-  this->games_list_();
+  this->games_list_(now);
   this->games_take_board_(now);
   lv_display_t *disp = lv_display_get_default();
   const bool equal = this->games_look() != ::espn::GamesLook::HOT_SEAT ||
