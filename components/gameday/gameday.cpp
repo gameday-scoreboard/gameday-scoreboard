@@ -222,6 +222,7 @@ static const char *const MODE_FAVORITES = "Favorite teams";
 static const char *const MODE_LIVE = "Live games";
 static const char *mode_option(uint8_t m) { return m == (uint8_t) Mode::FAVORITES ? MODE_FAVORITES : MODE_LIVE; }
 static const uint32_t FAV_TICK = 1000;  // playlist / lock decisions re-run this often
+static const uint32_t FINAL_TICK = 500;  // reads held back by a plain final look again this often
 // A live favorite that is not on the board is polled this often, for Jump to
 // the action and the score banner. One game's read is 8 to 20 KB.
 static const uint32_t FAV_SIDE_INTERVAL = 30 * 1000;
@@ -2695,8 +2696,7 @@ uint32_t GamedayComponent::alt_flip_in_ms_() const {
 // Runs the pick and puts the chosen entry's card on the board when it differs
 // from what is up. Returns true on a switch.
 bool GamedayComponent::fav_choose_(int64_t now_epoch) {
-  // The final of the game on the board has its ten seconds first (win_turn.h)
-  if (this->fav_shown_ >= 0 && this->sport_.wins.keeps(::espn::spot_event(this->game_.event_id)))
+  if (this->fav_shown_ >= 0 && this->final_up())
     return false;
   std::vector<::espn::FavGame> games = this->fav_games_();
   ::espn::FavChoice c = ::espn::pick_favorite(games, now_epoch, this->fav_rules_(), this->fav_base_,
@@ -2775,13 +2775,15 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
     if (this->fav_released_(e, now, tnow))
       e.stale = true;  // released: the team endpoint now points at the next game
   }
+  // A read of the team, or of its next cup, may name its next game.
+  const bool kept = this->fav_shown_ >= 0 && this->final_up();
   // The playlist's own teams first, so its cards come up before the rest.
   int refresh = -1;
   for (int pass = 0; pass < 2 && refresh < 0; pass++) {
     for (size_t i = 0; i < this->fav_.size(); i++) {
       const FavEntry &e = this->fav_[i];
       // A button-only team is read only while its button is in use.
-      if (this->fav_off_(e) || this->fav_in_list_(e.slot - 1) != (pass == 0))
+      if (this->fav_off_(e) || this->fav_in_list_(e.slot - 1) != (pass == 0) || (kept && (int) i == this->fav_shown_))
         continue;
       if (this->fav_team_due_(e, now, false)) {
         refresh = (int) i;
@@ -2790,7 +2792,7 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
     }
   }
   bool forced = false;
-  if (this->force_schedule_) {
+  if (this->force_schedule_ && !kept) {
     // Refresh Now in Favorites mode. Re-read the team that is on the board,
     // since that is the one the owner is looking at, and it is one fetch
     // rather than the whole list. The others keep their own six hour cycle.
@@ -2823,7 +2825,7 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
   int cup = -1;
   for (size_t i = 0; refresh == -1 && side < 0 && last < 0 && cup < 0 && i < this->fav_.size(); i++) {
     const FavEntry &c = this->fav_[i];
-    if (c.comp_next > 0 && c.comp_next < (int) c.comps.size())
+    if (c.comp_next > 0 && c.comp_next < (int) c.comps.size() && !(kept && (int) i == this->fav_shown_))
       cup = (int) i;
   }
   if ((refresh == -1 && side < 0 && last < 0 && cup < 0) || this->backing_off_()) {
@@ -4143,6 +4145,10 @@ League GamedayComponent::board_league_() const {
   if (this->favorites_mode_() && this->fav_shown_ >= 0 && this->fav_shown_ < (int) this->fav_.size())
     league = this->fav_[this->fav_shown_].team->league;
   return league;
+}
+
+bool GamedayComponent::final_up() const {
+  return this->sport_.wins.keeps(::espn::spot_event(this->game_.event_id));
 }
 
 bool GamedayComponent::leaders_card_due() const {
@@ -6284,6 +6290,12 @@ void GamedayComponent::start_job_() {
   }
   if (this->favorites_mode_()) {
     this->start_fav_job_(now);
+    return;
+  }
+  // Every read below may put another game on the board: a scan, Team up's
+  // pick, the team's season or its next cup.
+  if (this->final_up()) {
+    this->schedule_next_(FINAL_TICK);
     return;
   }
   // Favorites take over: a scan when a favorite's game is due to start.

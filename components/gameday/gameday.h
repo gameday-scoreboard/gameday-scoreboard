@@ -635,6 +635,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // leaders at halftime and the final, on by default.
   bool game_leaders_on() const { return this->card_on(::espn::Card::LEADERS); }
   void set_game_leaders(bool on);
+  // The board's game just ended in a loss or a tie, and its plain final has
+  // its ten seconds (win_turn.h): no card and no other game takes its place.
+  bool final_up() const;
   // The card for the board's game, laid out for width_px; font 0 when none is
   // due (pages/gameday-live.yaml draws it in turns with the line score).
   ::espn::LeadersCardText leaders_card(int width_px) const;

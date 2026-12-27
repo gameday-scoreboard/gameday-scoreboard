@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "best_game.h"
 #include "favorites.h"
 #include "golf_page.h"
 #include "live_sports.h"
@@ -715,6 +716,48 @@ static void test_final_and_what_is_due() {
   CHECK(win.wins.on && !win.wins.over(1500) && !win.wins.plain_up());
 }
 
+// Live games on a favorite's game, two teams taking turns, and the favorite
+// loses just before Switch every runs out. The read of the final asks for the
+// next one when the switch is due, and a scan then finds this game over and
+// puts another up.
+static void test_final_and_a_scan() {
+  struct Case {
+    uint32_t switch_ms, final_ms, film_ms, scan_ms;
+  };
+  // Worked out by hand: a final on the board has 10 s from its read, one read
+  // during a film 10 s from the film's end, or from 15 s in when that is longer
+  for (const Case &c : {Case{60000, 57000, 0, 67000}, Case{60000, 57000, 8000, 75000}, Case{60000, 57000, 30000, 82000},
+                        Case{5000, 4000, 0, 14000}}) {
+    WinRun r;
+    if (c.film_ms != 0)
+      r.t.up = SportUp::GOLF;
+    // The next read after the final's, held or not (POST_INTERVAL is a minute)
+    uint32_t read_ms = c.final_ms + rotate_wait_ms(60000, c.final_ms, c.switch_ms, false, true, false);
+    CHECK(read_ms == c.switch_ms);
+    uint32_t scan_ms = 0, seen = 0;
+    int shown = 11;
+    for (uint32_t now = 0; now <= c.scan_ms + 5000; now += kTick) {
+      if (now == c.final_ms)
+        r.wins.add_plain(11, r.t.up, false, now);
+      if (now >= read_ms && scan_ms == 0) {
+        CHECK(rotate_due(now, c.switch_ms, false, true, false, false, false));
+        if (r.wins.keeps(shown)) {
+          read_ms = now + kTick;
+        } else {
+          scan_ms = now;
+          shown = 12;
+        }
+      }
+      r.wins.board_game(shown);
+      r.tick(now, SportUp::GOLF, now < c.final_ms, now >= c.final_ms && now < c.final_ms + c.film_ms);
+      if (now >= c.final_ms && r.page() == SportUp::NONE && shown == 11)
+        seen += kTick;
+    }
+    CHECK(scan_ms == c.scan_ms + kTick);  // the step that takes the final down comes after the reads
+    CHECK(seen == 10000);
+  }
+}
+
 // A favorite wins with two or four games up, and a second one right after it.
 static void test_win_over_games() {
   WinRun r;
@@ -1410,6 +1453,7 @@ int main() {
   test_plain_final();
   test_loss_and_a_sport();
   test_final_and_what_is_due();
+  test_final_and_a_scan();
   test_golf_gate();
   test_card_turns();
   test_fx_has_screen();
