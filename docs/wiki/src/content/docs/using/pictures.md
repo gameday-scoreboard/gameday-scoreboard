@@ -117,7 +117,9 @@ Each picture has its own rules, set on its sheet under **When it plays**: tap th
 - **Game day morning**: from 6 AM until noon by the panel's clock, on a day one of your [favorites](/using/favorites/) plays, the picture joins the turns of the pictures on **Between games**, until the game starts. It counts with the panel on [Favorite teams](/using/modes/#favorite-teams), not in **Live games**. A game that starts before 6 AM or the next day doesn't make a game day morning.
 - **On a date**: pick a month and a day. All that day, from midnight to midnight by the panel's clock, the picture has every turn between games, ahead of the pictures that take turns between games, which wait for the next day. Two pictures on the same date take turns with each other. It comes back every year; a picture on Feb 29 plays only in a leap year. Turning it on starts on today's date.
 
-With every rule off, the tile says **Not playing**, and the picture comes up only when you tap **Show now**. Turning **On a date** back on brings back the date it had.
+With every rule off, the tile says **Not playing**, and the picture comes up only when you tap **Show now** or in [your own rotation](/using/rotation/). Turning **On a date** back on brings back the date it had.
+
+To have a picture take turns with whole screens, like the Weather and the Clock, for as long as you say, or stay up all the time, put it in [your own rotation](/using/rotation/). It shows there whatever its rules are.
 
 Every rule plays in the picture card's turns, so **Show between games** has to be on, and a message on **Whenever no game is on** holds them back as it does every picture. A panel on firmware from before **When it plays** shows no switches, and every picture in its library takes turns between games.
 

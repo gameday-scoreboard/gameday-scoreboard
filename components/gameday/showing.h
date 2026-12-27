@@ -6,9 +6,10 @@
 // Showing) it reads nothing from ESPN and sends Home Assistant nothing about
 // games until the Scoreboard is back, except a picked Weather page, which
 // reads the owner's games the way a dark screen does, and every minute while
-// one is live, for its bottom row's score. A page After the game put up between games keeps
-// the reads that bring the scoreboard back for the next game, and still
-// sends Home Assistant nothing.
+// one is live, for its bottom row's score. A page After the game put up
+// between games, or one of the owner's rotation (rotation.h), keeps the reads
+// that bring the scoreboard back for the next game, and still sends Home
+// Assistant nothing.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -25,9 +26,14 @@ enum class Showing : uint8_t { BOARD, AUTO, PICKED };
 // published one, which counts as the Scoreboard. fx_ours: the panel put the
 // Effects page up for After the game. sb_pinned, fl_pinned and wx_pinned:
 // somebody picked the Smart board, Flights or Weather under Showing.
-inline Showing showing_now(const char *page, bool fx_ours, bool sb_pinned, bool fl_pinned, bool wx_pinned = false) {
+// rotating: the owner's rotation (rotation.h) puts the pages up, so none of
+// them is a pick: the reads that see the next game coming go on.
+inline Showing showing_now(const char *page, bool fx_ours, bool sb_pinned, bool fl_pinned, bool wx_pinned = false,
+                           bool rotating = false) {
   if (page == nullptr || *page == '\0' || strcmp(page, "Scoreboard") == 0)
     return Showing::BOARD;
+  if (rotating)
+    return Showing::AUTO;
   if (strcmp(page, "Effects") == 0 && fx_ours)
     return Showing::AUTO;
   if (strcmp(page, "Smart board") == 0 && !sb_pinned)
@@ -40,7 +46,7 @@ inline Showing showing_now(const char *page, bool fx_ours, bool sb_pinned, bool 
 }
 
 inline const char *showing_word(Showing s) {
-  return s == Showing::BOARD ? "the Scoreboard" : s == Showing::AUTO ? "a page After the game put up" : "a picked page";
+  return s == Showing::BOARD ? "the Scoreboard" : s == Showing::AUTO ? "a page the panel put up" : "a picked page";
 }
 
 // Somebody has the panel on something other than their teams' games, for

@@ -103,11 +103,16 @@ const choose = async (sel, option) => {
 const patient = expect.configure({ timeout: 30000 });
 // A tap that leaves the focus in the box or dropdown that has it, as Safari does.
 const tapHeld = (host, name) => host.getByRole("button", { name, exact: true }).evaluate((b) => b.click());
-// Showing's page tiles: the group, a tap on one, and the one marked.
+// The page the panel is on: picked as Home Assistant or the app does, and as
+// the Home tab names it.
+const home = async (page) => { if (!(await page.locator("#showCard").isVisible())) await tab(page, "board"); };
+const pickPage = async (page, name) => { await home(page); await page.request.post("/select/Select%20Page/set?option=" + encodeURIComponent(name)); };
+const expectPage = async (page, name) => { await home(page); await expect(page.locator("#rotWhat")).toHaveText(name); };
+// Firmware from before the list has a tile a page: the group, a tap on one, and the one marked.
+const NO_LIST = { rots: null, rot: null, rotrow: null, rotgame: null, rothold: null, rotrows: null };
 const pageTiles = (page) => page.getByRole("group", { name: "Showing" });
-const home = async (page) => { if (!(await page.locator("#showCtls").isVisible())) await tab(page, "board"); };
-const pickPage = async (page, name) => { await home(page); await pageTiles(page).getByRole("button", { name, exact: true }).click(); };
-const expectPage = async (page, name) => { await home(page); await expect(pageTiles(page).locator('[aria-pressed="true"]')).toHaveText([name]); };
+const pickTile = (page, name) => pageTiles(page).getByRole("button", { name, exact: true }).click();
+const expectTile = (page, name) => expect(pageTiles(page).locator('[aria-pressed="true"]')).toHaveText([name]);
 // The playlists as the last post left them. A save reads the panel first, so with
 // slow reads two saves in a row take longer than the usual 5 seconds.
 const expectLists = (request, lists) =>
@@ -357,7 +362,7 @@ test("a device that never answers /gameday/state leaves the page waiting, not br
   await page.goto("/");
   // Entity controls still come from the event stream.
   await expect(page.locator("#quickCtls .ctl")).toHaveCount(2);
-  await expect(page.locator("#showCtls .looktile")).toHaveCount(6);
+  await expect(page.locator("#showCard")).toBeVisible();
   await open(page, "display/line");
   await expect(page.locator("#panelCtls .ctl")).toHaveCount(1);
   await tab(page, "board");
@@ -820,11 +825,9 @@ test("Showing Effects reveals the effect controls, and they post", async ({ page
   await page.goto("/");
   // Showing and the effect controls are on the Home tab, under the panel's power and brightness.
   await expectPage(page, "Scoreboard");
-  await expect(pageTiles(page).getByRole("button")).toHaveText(["Scoreboard", "Clock", "Weather", "Flights", "Effects", "Smart board"]);
   await expect(page.locator("#fxCtls")).toBeHidden();
   // The Panel card's own controls are untouched by the hidden effect rows.
   await expect(page.locator("#quickCtls .ctl")).toHaveCount(2);
-  await expect(page.locator("#showCtls .looktile")).toHaveCount(6);
 
   // Picking the Effects page: the mock applies it and pushes the new value on
   // the event stream, which is what reveals the controls.
@@ -860,15 +863,15 @@ test("Showing Effects reveals the effect controls, and they post", async ({ page
   await pickPage(page, "Scoreboard");
   await expect(page.locator("#fxCtls")).toBeHidden();
   await tab(page, "board");
-  await expect(page.locator("#showCtls .looktile")).toHaveCount(6);
+  await expect(page.locator("#rotWhat")).toHaveText("Scoreboard");
 });
 
-test("Showing picks a page by its picture, and the marked tile follows the panel", async ({ page, request }) => {
-  await reset(request);
+test("on firmware from before the list, Showing picks a page by its picture, and the marked tile follows the panel", async ({ page, request }) => {
+  await reset(request, NO_LIST);
   await page.goto("/");
   const tiles = pageTiles(page).getByRole("button");
   await expect(tiles).toHaveCount(6);
-  await expectPage(page, "Scoreboard");
+  await expectTile(page, "Scoreboard");
   // Each tile carries a 128x64 picture of its page, the panel's own size.
   const pics = pageTiles(page).locator("img");
   await expect(pics).toHaveCount(6);
@@ -877,26 +880,27 @@ test("Showing picks a page by its picture, and the marked tile follows the panel
     await expect.poll(() => img.evaluate((i) => i.naturalWidth + "x" + i.naturalHeight)).toBe("128x64");
   }
 
-  await pickPage(page, "Clock");
+  await pickTile(page, "Clock");
   await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/select/Select%20Page/set", q: { option: "Clock" } });
-  await expectPage(page, "Clock");
+  await expectTile(page, "Clock");
 
   // A page picked somewhere else (Home Assistant, the app) moves the mark,
   // and that page's own settings open under the tiles.
   await request.post("/select/Select%20Page/set?option=Effects");
-  await expectPage(page, "Effects");
+  await expectTile(page, "Effects");
   await open(page, "display/effects");
   await expect(page.locator("#fxCtls")).toBeVisible();
+  await home(page);
 
   // A tap on the page already showing sends nothing: only the Clock tap after
   // it reaches the panel.
   const pagePosts = async (option) => (await entityPosts(request))
     .filter((p) => p.path === "/select/Select%20Page/set" && p.q.option === option).length;
-  await pickPage(page, "Effects");
-  await pickPage(page, "Clock");
+  await pickTile(page, "Effects");
+  await pickTile(page, "Clock");
   await expect.poll(() => pagePosts("Clock")).toBe(2);
   expect(await pagePosts("Effects")).toBe(1);
-  await expectPage(page, "Clock");
+  await expectTile(page, "Clock");
 
   // On a phone the tiles sit three to a row, inside the page's width.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -6148,7 +6152,7 @@ test("the board says the panel's screen is off in place of its last picture whil
   await expect(view).toHaveText("The panel's screen is off");
   // Another page while dark: still dark, no picture
   await request.post("/select/Select%20Page/set?option=Smart%20board");
-  await expect(page.getByRole("button", { name: "Smart board" })).toHaveAttribute("aria-pressed", "true");
+  await expectPage(page, "Smart board");
   await expect(view).toHaveText("The panel's screen is off");
   await expect(page.locator("#sbView")).toBeHidden();
   await expect(mirror).toBeHidden();
@@ -6715,6 +6719,91 @@ test("the game events card saves the heads-up and the webhook, refuses https, an
 
   await page.locator("#evTest").click();
   await expect.poll(() => actions(request)).toContainEqual({ do: "event_test" });
+  await expect(page.locator("#toast")).toHaveText("Test event sent to Home Assistant, and on its way to your address");
+});
+
+test("a test event says it wasn't sent to Home Assistant when none is connected", async ({ page, request }) => {
+  await reset(request, {}, ["noha"]);
+  await page.goto("/");
+  await tab(page, "device");
+  await open(page, "device/events");
+  await toastLog(page);
+  const said = () => page.evaluate(() => window.toastLog);
+  await page.locator("#evTest").click();
+  await expect.poll(said).toEqual(["Not sent: Home Assistant isn't connected"]);
+  // With a web address too, and after a test already on the panel's count.
+  await page.locator("#evHook").fill("http://192.168.1.20:1880/gameday");
+  await page.locator("#evSave").click();
+  await expect.poll(said).toContain("Events go to that address too");
+  await page.locator("#evTest").click();
+  await expect.poll(said).toContain("Home Assistant isn't connected, so only your address gets the test event");
+  // Connected again
+  await reset(request);
+  await page.reload();
+  await open(page, "device/events");
+  await toastLog(page);
+  await page.locator("#evTest").click();
+  await expect.poll(said).toEqual(["Test event sent to Home Assistant"]);
+});
+
+test("a webhook or heads-up the panel couldn't write to flash isn't called saved, and Save tries again", async ({ page, request }) => {
+  const LOST = "The panel couldn't save this. It works until the panel restarts, then the old setting is back. Press Save to try again.";
+  await reset(request, {}, ["nosave_hook"]);
+  await page.goto("/");
+  await tab(page, "device");
+  await open(page, "device/events");
+  await toastLog(page);
+  const said = () => page.evaluate(() => window.toastLog);
+  await page.locator("#evHook").fill("http://192.168.1.20:1880/gameday");
+  await page.locator("#evSave").click();
+  await expect.poll(said).toEqual(["The panel couldn't save this"]);
+  await expect(page.locator("#evHookRead")).toHaveText(LOST);
+
+  // The flash takes it on the second try, with the same address.
+  await reset(request, { hook: "http://192.168.1.20:1880/gameday", hooksaved: false });
+  await page.reload();
+  await open(page, "device/events");
+  await expect(page.locator("#evHookRead")).toHaveText(LOST);
+  await toastLog(page);
+  await page.locator("#evSave").click();
+  await expect.poll(said).toEqual(["Events go to that address too"]);
+  await expect(page.locator("#evHookRead")).toHaveText("Nothing posted yet. The next event goes there.");
+
+  // The heads-up is in the same record, with or without an address.
+  await reset(request, {}, ["nosave_hook"]);
+  await page.reload();
+  await open(page, "device/events");
+  await toastLog(page);
+  await page.locator("#evPregame").selectOption("30");
+  await expect.poll(said).toEqual(["The panel couldn't save this"]);
+  await expect(page.locator("#evHookRead")).toHaveText(LOST);
+});
+
+test("a webhook saved again that the panel takes a moment to apply isn't called unsaved", async ({ page, request }) => {
+  await reset(request, { hook: "http://192.168.1.20:1880/gameday", hooksaved: false }, ["late_hook"]);
+  await page.goto("/");
+  await tab(page, "device");
+  await open(page, "device/events");
+  await toastLog(page);
+  await page.locator("#evSave").click();
+  await expect.poll(() => page.evaluate(() => window.toastLog)).toEqual(["Events go to that address too"]);
+  await expect(page.locator("#evHookRead")).toHaveText("Nothing posted yet. The next event goes there.");
+});
+
+test("a webhook the panel answers for but never takes isn't called saved, and an address with no host isn't sent", async ({ page, request }) => {
+  await reset(request, {}, ["lost_hook"]);
+  await page.goto("/");
+  await tab(page, "device");
+  await open(page, "device/events");
+  await toastLog(page);
+  const said = () => page.evaluate(() => window.toastLog);
+  await page.locator("#evHook").fill("http://:1880/gameday");
+  await page.locator("#evSave").click();
+  await expect.poll(said).toEqual(["Put a name or IP address after http://"]);
+  expect(await sets(request)).toEqual([]);
+  await page.locator("#evHook").fill("http://192.168.1.20:1880/gameday");
+  await page.locator("#evSave").click();
+  await expect.poll(said).toEqual(["Put a name or IP address after http://", "The panel hasn't confirmed this. Check it and save again."]);
 });
 
 test("the game events card says how the last post went, and hides on firmware without it", async ({ page, request }) => {
@@ -6726,6 +6815,13 @@ test("the game events card says how the last post went, and hides on firmware wi
   await reset(request, { hook: "http://192.168.1.20/a", hookpost: { status: 0, sent: 0, dropped: 0 } });
   await page.reload();
   await expect(page.locator("#evHookRead")).toHaveText("The last post got no answer. Check the address and that the listener is running.");
+  await reset(request, { hook: "http://192.168.1.20/a", hookpost: { status: 200, sent: 1, dropped: 2, started: true } });
+  await page.reload();
+  await expect(page.locator("#evHookRead")).toHaveText("Posting fine: 1 event delivered, 2 never went out.");
+  // No memory for the task that posts: status 0 too, but nothing was sent.
+  await reset(request, { hook: "http://192.168.1.20/a", hookpost: { status: 0, sent: 0, dropped: 1, started: false } });
+  await page.reload();
+  await expect(page.locator("#evHookRead")).toHaveText("The panel was too low on memory to post the last event, so it's lost. The next event tries again.");
   await reset(request, { pregame: null, hook: null });
   await page.reload();
   await open(page, "device/name");
@@ -7698,16 +7794,16 @@ for (const { id, at, state, was, pick, sent } of [
 }
 
 test("Showing and Brightness go back when the panel never got them", async ({ page, request }) => {
-  await reset(request);
+  await reset(request, NO_LIST);
   await page.goto("/");
   const bright = page.getByRole("slider", { name: "Brightness" });
-  await expectPage(page, "Scoreboard");
+  await expectTile(page, "Scoreboard");
   await expect(bright).not.toHaveValue("100");
   const was = await bright.inputValue();
   await page.route(/[/](select|light|number)[/]/, (r) => r.fulfill({ status: 500 }));
-  await pickPage(page, "Clock");
+  await pickTile(page, "Clock");
   await expect(page.locator("#toast")).toHaveText(FAILED);
-  await expectPage(page, "Scoreboard");
+  await expectTile(page, "Scoreboard");
   await bright.fill("100");
   await expect(bright).toHaveValue(was);
 });
@@ -9798,6 +9894,7 @@ test("a letter typed in the middle of a full name is refused, and the cursor sta
   await reset(request, { nick: "The big bar beside the back door" });
   await page.goto("/");
   await tab(page, "device");
+  await open(page, "device/name");
   const nick = page.locator("#nick");
   await expect(nick).toHaveValue("The big bar beside the back door");
   await nick.evaluate((b) => { b.focus(); b.setSelectionRange(3, 3); });
@@ -9986,6 +10083,324 @@ test("games take over: its switch, and the page that comes back while a game has
   await open(page, "teams/play");
   await expect(page.locator("#release")).toBeVisible();
   await expect(row).toBeHidden();
+});
+
+// The list as the page draws it: "Weather/60 Clock/30*", the one up starred.
+const rotRows = (page) => page.locator(".rotrow").evaluateAll((rows) => rows.map((r) =>
+  r.querySelector("b").textContent + "/" + r.querySelector("select").value + (r.classList.contains("on") ? "*" : "")).join(" "));
+const rotDeck = (page, what, next) => Promise.all([
+  expect(page.locator("#rotWhat")).toHaveText(what), expect(page.locator("#rotNext")).toHaveText(next)]);
+const addTo = async (page, ...names) => {
+  await page.getByRole("button", { name: "+ Add" }).click();
+  for (const name of names) await page.getByRole("dialog").getByRole("button", { name: "Add " + name, exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+};
+
+test("the list: what is up is all of it, then adding, the order, times, keeping one up, play and taking out", async ({ page, request }) => {
+  await reset(request, {});
+  for (const f of ["box_d2.gif", "blue.png"])
+    await request.post("/gameday/picture", { data: fs.readFileSync(require("path").join(__dirname, "../fixtures/pictures", f)) });
+  await page.goto("/");
+  await expect.poll(() => rotRows(page)).toBe("Scoreboard/60*");
+  await rotDeck(page, "Scoreboard", "The only one in your list, so it stays up");
+  await expect(page.locator("#rotPlay")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Take out Scoreboard" })).toBeDisabled();
+  await expect(pageTiles(page)).toBeHidden();
+  // The first one added starts it
+  await addTo(page, "Weather", "Picture 1", "Clock");
+  await expect.poll(async () => (await deviceState(request)).rots).toMatch(/^My rotation=scoreboard\|60,weather\|60,pic:\d+\|20,clock\|60$/);
+  await expect.poll(async () => (await deviceState(request)).rot).toBe(true);
+  await expect.poll(() => rotRows(page)).toBe("Scoreboard/60* Weather/60 Picture 1/20 Clock/60");
+  await rotDeck(page, "Scoreboard", /hen Weather$/);
+  await expect(page.getByRole("button", { name: /^When your team plays/ })).toBeVisible();
+  // The one up stays the one up when another moves over it
+  await page.getByRole("button", { name: "Move up Weather" }).click();
+  await expect.poll(() => rotRows(page)).toBe("Weather/60 Scoreboard/60* Picture 1/20 Clock/60");
+  await page.getByLabel("How long Clock stays up").selectOption("300");
+  await expect.poll(async () => (await deviceState(request)).rots).toMatch(/^My rotation=weather\|60,scoreboard\|60,pic:\d+\|20,clock\|300$/);
+  // A tap on a picture keeps it up until play
+  await page.getByRole("button", { name: "Keep Picture 1 up" }).click();
+  await expectSet(request, { rothold: expect.stringMatching(/^3:pic:\d+$/) });
+  await expect.poll(() => rotRows(page)).toBe("Weather/60 Scoreboard/60 Picture 1/20* Clock/300");
+  await rotDeck(page, "Picture 1", "Stays up until you press play");
+  await page.getByRole("button", { name: "Play the list" }).click();
+  await expectSet(request, { rothold: "0" });
+  await rotDeck(page, "Picture 1", /hen Clock$/);
+  await expect.poll(async () => (await deviceState(request)).rothold).toBe(false);
+  // Pause keeps the one up now
+  await page.getByRole("button", { name: "Keep this one up" }).click();
+  await expect.poll(async () => { const s = await deviceState(request); return [s.rothold, s.rotrow]; }).toEqual([true, 3]);
+  // Taking it out goes on with the rest
+  await page.getByRole("button", { name: "Take out Picture 1" }).click();
+  await expect.poll(() => rotRows(page)).toBe("Weather/60 Scoreboard/60 Clock/300*");
+  await expect.poll(async () => { const s = await deviceState(request); return [s.rothold, s.rotrow]; }).toEqual([false, 3]);
+  await expect.poll(() => rotRows(page)).toBe("Weather/60 Scoreboard/60 Clock/300*");
+  // Down to the Scoreboard alone, the panel is as it is with no list; one more starts it again
+  await page.getByRole("button", { name: "Take out Weather" }).click();
+  await page.getByRole("button", { name: "Take out Clock" }).click();
+  await expect.poll(async () => { const s = await deviceState(request); return [s.rots, s.rot]; }).toEqual(["My rotation=scoreboard|60", false]);
+  await expect.poll(() => rotRows(page)).toBe("Scoreboard/60*");
+  await rotDeck(page, "Scoreboard", "The only one in your list, so it stays up");
+  await expect(page.locator("#rotPlay")).toBeHidden();
+  await addTo(page, "Clock");
+  await expect.poll(async () => (await deviceState(request)).rot).toBe(true);
+  await rotDeck(page, "Scoreboard", /hen Clock$/);
+});
+
+test("the list: a screen's own settings show while it stays up, and a page picked elsewhere stops it", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=clock|60,effects|60", town: "Coppell" });
+  await page.goto("/");
+  const more = (name) => page.locator("#showMore").getByRole("button", { name: new RegExp("^" + name + " settings") });
+  await expect.poll(() => rotRows(page)).toBe("Clock/60* Effects/60");
+  await expect(more("Effects")).toBeHidden();
+  await page.getByRole("button", { name: "Keep Effects up" }).click();
+  await expect(more("Effects")).toBeVisible();
+  await page.getByRole("button", { name: "Play the list" }).click();
+  await expect(more("Effects")).toBeHidden();
+  // Home Assistant picked a page: the list is stopped, and kept
+  await pickPage(page, "Weather");
+  await rotDeck(page, "Weather", "Your list isn't playing. Press play to start it.");
+  await expect.poll(() => rotRows(page)).toBe("Clock/60 Effects/60");
+  await expect(more("Weather")).toBeVisible();
+  await page.getByRole("button", { name: "Play the list" }).click();
+  await expectSet(request, { rot: "1" });
+  await expect.poll(() => rotRows(page)).toBe("Clock/60* Effects/60");
+  // Stopped, a tap on a picture starts it there
+  await pickPage(page, "Weather");
+  await rotDeck(page, "Weather", "Your list isn't playing. Press play to start it.");
+  await page.getByRole("button", { name: "Keep Effects up" }).click();
+  await expectSet(request, { rot: "1", rothold: "2:effects" });
+  await rotDeck(page, "Effects", "Stays up until you press play");
+});
+
+test("the list: with one thing in it, a tap has it up over a game and play gives the game back; one in it twice is taken out for good", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=clock|60", rotgame: true });
+  await page.goto("/");
+  await rotDeck(page, "Your game has the panel", "Your list goes on after the final");
+  await page.getByRole("button", { name: "Keep Clock up" }).click();
+  await expectSet(request, { rothold: "1:clock" });
+  await rotDeck(page, "Clock", "Stays up until you press play");
+  await page.getByRole("button", { name: "Play the list" }).click();
+  await expectSet(request, { rothold: "0" });
+  await rotDeck(page, "Your game has the panel", "Your list goes on after the final");
+  // The same screen in it twice: taking out the one kept up keeps neither
+  await reset(request, { rot: true, rots: "Mine=clock|60,weather|60,clock|30" });
+  await page.reload();
+  await page.getByRole("button", { name: "Keep Clock up" }).first().click();
+  await rotDeck(page, "Clock", "Stays up until you press play");
+  await page.getByRole("button", { name: "Take out Clock" }).first().click();
+  await expectSet(request, { rots: "Mine=weather|60,clock|30", rothold: "0" });
+  await expect.poll(async () => (await deviceState(request)).rothold).toBe(false);
+});
+
+test("the list: another phone's change stays when this one adds or moves, and a tap the panel ignored doesn't say it stays up", async ({ page, request }) => {
+  const behind = await twoPhones(page);
+  const other = async (q) => expect((await request.post("/gameday/set?" + q)).ok()).toBe(true);
+  const rots = (v) => "rots=" + encodeURIComponent("Mine=" + v);
+  const now = async () => (await deviceState(request)).rots;
+  await reset(request, { rot: true, rots: "Mine=weather|60,clock|30" });
+  await page.goto("/");
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Clock/30");
+  // Added on the other phone, then one here: both are in
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await behind(() => other(rots("weather|60,clock|30,flights|45")),
+    () => page.getByRole("dialog").getByRole("button", { name: "Add Effects", exact: true }).click());
+  await expect.poll(now).toBe("Mine=weather|60,clock|30,flights|45,effects|60");
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Clock/30 Flights/45 Effects/60");
+  await settled(page);
+  // Taken out there, moved here: nothing is saved, and this page says so
+  await behind(() => other(rots("weather|60,flights|45,effects|60")),
+    () => page.getByRole("button", { name: "Move up Effects" }).click());
+  await expect(page.locator("#toast")).toHaveText("Your list just changed, so nothing was saved. Try again.");
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Flights/45 Effects/60");
+  expect(await now()).toBe("Mine=weather|60,flights|45,effects|60");
+  await settled(page);
+  // Two taps in a row are both done
+  await page.getByRole("button", { name: "Move up Effects" }).click();
+  await page.getByRole("button", { name: "Move up Effects" }).click();
+  await expect.poll(now).toBe("Mine=effects|60,weather|60,flights|45");
+  await expect.poll(() => rotRows(page)).toBe("Effects/60 Weather/60* Flights/45");
+  await settled(page);
+  // The list stopped somewhere else: the tap does nothing there
+  await behind(() => other("rot=0"), () => page.getByRole("button", { name: "Keep Flights up" }).click());
+  await expect(page.locator("#toast")).toHaveText("Your list just changed, so Flights isn't kept up. Try again.");
+  await expect.poll(async () => (await deviceState(request)).rothold).toBe(false);
+  // And one it did
+  await expect(page.locator("#rotNext")).toHaveText("Your list isn't playing. Press play to start it.");
+  await page.getByRole("button", { name: "Keep Flights up" }).click();
+  await expect(page.locator("#toast")).toHaveText("Flights stays up until you press play");
+});
+
+test("the list: a picture added while it plays without the Scoreboard isn't promised a turn between games", async ({ page, request }) => {
+  const add = async (rots, note) => {
+    await reset(request, { rot: true, rots });
+    await page.goto("/");
+    await open(page, "display/pictures");
+    await page.locator("#picFile").setInputFiles(require("path").join(__dirname, "../fixtures/pictures/blue.png"));
+    await expect(page.locator("#picNote")).toHaveText(note);
+  };
+  await add("Mine=weather|60,clock|30", "Added. Put it in your list on Home to show it.");
+  await add("Mine=weather|60,scoreboard|30", "Added. It's up next between games.");
+});
+
+test("the list: a game has the panel, a deleted picture, the library's, a dark screen, another phone, a full one, and firmware without it", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=weather|60,pic:5|20,clock|45", rotgame: true });
+  await page.goto("/");
+  await rotDeck(page, "Your game has the panel", "Your list goes on after the final");
+  await expect(page.locator("#rotPlay")).toBeHidden();
+  await expect.poll(() => rotRows(page)).toBe("Weather/60 A picture that was deleted/20 Clock/45");
+  await expect(page.getByRole("button", { name: "Keep A picture that was deleted up" })).toBeDisabled();
+  // One put up over the game, until play gives it back
+  await page.getByRole("button", { name: "Keep Clock up" }).click();
+  await rotDeck(page, "Clock", "Stays up until you press play");
+  await page.getByRole("button", { name: "Play the list" }).click();
+  await rotDeck(page, "Your game has the panel", "Your list goes on after the final");
+  // The library's pictures come from a sheet, and the name the owner gave stays
+  await request.post("/_reset", { data: { state: { rot: true, rots: "Mine=weather|60,lib:9|20,clock|30" },
+    library: { present: true, items: [{ id: 7, n: "Buddy", k: "gif", w: 128, h: 64, f: 4, b: 900 }] } } });
+  await page.reload();
+  await rotDeck(page, "Weather", /hen Clock$/);  // past the one that was deleted
+  await addTo(page, "Buddy");
+  await expect.poll(async () => (await deviceState(request)).rots).toBe("Mine=weather|60,lib:9|20,clock|30,lib:7|20");
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* A picture that was deleted/20 Clock/30 Buddy/20");
+  // A dark screen says so
+  await reset(request, { rot: true, rots: "Mine=weather|60,clock|30", night_now: "off" });
+  await page.reload();
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Clock/30");
+  await page.getByRole("button", { name: "Keep Clock up" }).click();
+  await expect(page.locator("#toast")).toHaveText("The panel's screen is dark right now, so there's nothing to see.");
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Clock/30");
+  // Another phone takes Weather out while its time is open here: the choice
+  // doesn't land on the row now in its place
+  await reset(request, { rot: true, rots: "Mine=weather|60,clock|30,effects|30" });
+  await page.reload();
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Clock/30 Effects/30");
+  const time = page.getByLabel("How long Weather stays up");
+  await time.focus();
+  await request.post("/gameday/set?rots=" + encodeURIComponent("Mine=clock|30,effects|30"));
+  await push(request);  // the panel's next update: the page reads the rows again
+  await expect(page.locator("#rotWhat")).toHaveText("Clock");
+  await time.selectOption("300");
+  await expect(page.locator("#toast")).toHaveText("Your list just changed, so nothing was saved. Try again.");
+  await expect.poll(() => rotRows(page)).toBe("Clock/30* Effects/30");
+  expect((await deviceState(request)).rots).toBe("Mine=clock|30,effects|30");
+  // Full
+  await reset(request, { rot: true, rots: "Mine=" + Array(16).fill("clock|30").join(",") });
+  await page.reload();
+  await expect(page.locator(".rotrow")).toHaveCount(16);
+  await expect(page.getByRole("button", { name: "+ Add" })).toBeDisabled();
+  // Firmware from before it
+  await reset(request, NO_LIST);
+  await page.reload();
+  await expect(pageTiles(page).getByRole("button", { name: "Clock" })).toBeVisible();
+  await expect(page.locator("#rotDeck")).toBeHidden();
+  await expect(page.locator("#rotBox")).toBeHidden();
+});
+
+test("the list: it waits under a game you're keeping score of, and says what happens when your team plays", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=clock|60,weather|60", takeover: true });
+  await page.goto("/");
+  await rotDeck(page, "Clock", /hen Weather$/);
+  await request.post("/gameday/keep", { form: { do: "start", game: "hoops" } });
+  await push(request);
+  await rotDeck(page, "Clock", "Waits until the game you're keeping score of is over");
+  await request.post("/gameday/keep", { form: { do: "end" } });
+  await push(request);
+  await rotDeck(page, "Clock", /hen Weather$/);
+  await page.getByRole("button", { name: /^When your team plays/ }).click();
+  await expect(page.locator("#takeRow small")).toHaveText(
+    "When one of your teams plays, the game takes the panel near its start, and your list goes on after the final.");
+});
+
+test("the list: it asks for the town while it plays, with the Weather in it and no town, or one the panel guessed", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=clock|60,weather|60", town: "" });
+  await page.goto("/");
+  await expect(page.locator("#ptAsk")).toBeVisible();
+  await page.locator("#ptTown").fill("75019");
+  await page.getByRole("button", { name: "Save town" }).click();
+  await expectSet(request, { town: "75019" });
+  await expect(page.locator("#pageTown")).toBeHidden();
+  await reset(request, { rot: true, rots: "Mine=clock|60,flights|60", town: "Dallas", townguess: true });
+  await page.reload();
+  await expect(page.locator("#ptGuess")).toBeVisible();
+  // Nothing in the list needs one
+  await reset(request, { rot: true, rots: "Mine=clock|60,effects|60", town: "" });
+  await page.reload();
+  await rotDeck(page, "Clock", /hen Effects$/);
+  await expect(page.locator("#pageTown")).toBeHidden();
+});
+
+test("the list: a library that didn't answer isn't a deleted picture", async ({ page, request }) => {
+  const state = { rot: true, rots: "Mine=weather|60,lib:7|20,clock|30" };
+  const library = { present: true, items: [{ id: 7, n: "Buddy", k: "gif", w: 128, h: 64, f: 4, b: 900 }] };
+  await request.post("/_reset", { data: { state, library } });
+  let fail = true;
+  await page.route(/\/gameday\/library\?_=/, (r) => (fail ? r.fulfill({ status: 503, body: "busy" }) : r.fallback()));
+  await page.goto("/");
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* A picture/20 Clock/30");
+  await rotDeck(page, "Weather", /hen A picture$/);
+  await expect(page.getByRole("button", { name: "Keep A picture up" })).toBeEnabled();
+  fail = false;
+  await page.reload();
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Buddy/20 Clock/30");
+});
+
+test("the list: the old tiles stay away until the panel's settings are read", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=weather|60,clock|30" });
+  let go;
+  const held = new Promise((r) => { go = r; });
+  await page.route(/\/gameday\/state/, async (r) => { await held; await r.fallback(); });
+  await page.goto("/");
+  // The panel's controls are in, from its own stream
+  await expect(page.locator("#quickCtls").getByRole("switch")).toHaveCount(1);
+  await expect(page.locator("#showCtls button")).not.toHaveCount(0);
+  await expect(page.locator("#showCtls")).toBeHidden();
+  go();
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Clock/30");
+  await expect(page.locator("#showCtls")).toBeHidden();
+});
+
+test("the list: with the screen dark it says it waits, and Keep score over one screen says whose the panel is", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=weather|60,clock|30", night_now: "off" });
+  await page.goto("/");
+  await rotDeck(page, "Weather", "Goes on when the screen is back on");
+  await reset(request, {});
+  await request.post("/gameday/keep", { form: { do: "start", game: "hoops" } });
+  await page.reload();
+  await rotDeck(page, "Scoreboard", "The game you're keeping score of has the panel");
+});
+
+test("the list: an add the panel didn't take is out of the sheet again", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=weather|60,effects|30" });
+  await page.goto("/");
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Effects/30");
+  await page.route(/\/gameday\/set/, (r) => r.abort());
+  await page.getByRole("button", { name: "+ Add" }).click();
+  const clock = page.getByRole("dialog").getByRole("button", { name: "Add Clock" });
+  await clock.click();
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Effects/30");
+  await expect(clock).toHaveAttribute("aria-label", "Add Clock");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Add Weather, in your list" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "+ Add" })).toBeFocused();
+});
+
+test("the list: an arrow keeps the focus on the row it moved, also with the same screen twice", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=clock|60,weather|60,clock|30,effects|30" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Move up Clock, 3 of 4" }).focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => rotRows(page)).toBe("Clock/60* Clock/30 Weather/60 Effects/30");
+  await expect(page.getByRole("button", { name: "Move up Clock, 2 of 4" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => rotRows(page)).toBe("Clock/30 Clock/60* Weather/60 Effects/30");
+  // At the top there is no further up
+  await expect(page.getByRole("button", { name: "Move down Clock, 1 of 4" })).toBeFocused();
+  await page.getByRole("button", { name: "Take out Effects" }).focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => rotRows(page)).toBe("Clock/30 Clock/60* Weather/60");
+  await expect(page.getByRole("button", { name: "Take out Weather" })).toBeFocused();
 });
 
 // Keep score posts to its own route, which answers with the game.
