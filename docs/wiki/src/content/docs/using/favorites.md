@@ -55,7 +55,7 @@ On Android, the app uses the names in the table above. **After the final** is th
 
 With **Stay with the higher team**, a start held up by weather doesn't keep the panel on a countdown: 15 minutes past the set time, another favorite's game that's on takes over until the delayed one starts. If ESPN posts a new start time, the delayed game takes the panel back as many minutes before that as **Game comes up before the start** says.
 
-The time for **Take turns** is the same setting as **Switch every** in Live games, so changing one changes the other.
+The time for **Take turns** is the same setting as **Switch every** in Live games, so changing one changes the other. When [F1](/using/f1/), [Golf](/using/golf/) or [UFC](/using/ufc/) takes turns with your games, only the time a game is on the screen counts, so each game gets its share of it.
 
 A game that ended while the panel was in Live games, or on a playlist without that team, isn't celebrated when Favorite teams comes back more than an hour later. The board shows its final for the **Stays after the final** time, with no win screen. With **Stay with the higher team** and both **Score banner** and **Jump to the action** off, it goes on to a favorite's game that's on now instead, or to your team's next game. A win during a short internet outage still is, but not one from an outage of over an hour.
 
