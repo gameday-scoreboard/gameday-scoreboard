@@ -221,6 +221,7 @@ struct Health {
   int rssi;
   int espn_status;      // HTTP status of the last ESPN read, 0 for no answer
   int64_t espn_ago;     // seconds since it, -1 before the first read
+  int64_t espn_out;     // seconds since ESPN's first missing answer, 0 while it answers
   const char *version;  // the release, "2026.10.0"
   int64_t built;        // the build's compile time, Unix seconds
   const char *channel;  // stable, beta, bar or none
@@ -241,9 +242,10 @@ inline int health_json(char *buf, size_t size, const Health &h) {
   char rssi[24] = "";
   if (h.wifi)
     snprintf(rssi, sizeof(rssi), ",\"rssi\":%d", h.rssi);
-  char espn[48] = "";
+  char espn[80] = "";
   if (h.espn_ago >= 0)
-    snprintf(espn, sizeof(espn), ",\"espn\":%d,\"espn_ago\":%lld", h.espn_status, (long long) h.espn_ago);
+    snprintf(espn, sizeof(espn), ",\"espn\":%d,\"espn_ago\":%lld,\"espn_out\":%lld", h.espn_status,
+             (long long) h.espn_ago, (long long) h.espn_out);
   return snprintf(buf, size,
                   "{\"up\":%lld,\"start\":\"%s\",\"boots\":%u%s,\"heap_kb\":%.1f,\"block_kb\":%.1f,"
                   "\"psram_kb\":%.1f%s%s,\"version\":\"%s\",\"built\":%lld,\"channel\":\"%s\"}",

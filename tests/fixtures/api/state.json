@@ -235,6 +235,8 @@
   "wxunit": 0,
   "wxline": 0,
   "wxlook": 1,
+  "clklook": 0,
+  "clkdate": true,
   "leaderboards": "golf:pga",
   "lbleagues": [
     {"key": "pga", "name": "PGA Tour", "sport": "golf"},
@@ -359,7 +361,8 @@
   "msgurl": "http://homeassistant.local:8123/local/gameday.txt",
   "msgevery": 2,
   "msgread": {
-    "status": 200,
+    "status": 0,
+    "page": true,
     "entries": 3
   },
   "hook": "http://192.168.1.20:1880/gameday",
@@ -501,6 +504,7 @@
     "rssi": -54,
     "espn": 200,
     "espn_ago": 5,
+    "espn_out": 0,
     "version": "2026.10.1",
     "built": 1792630693,
     "channel": "stable",
@@ -530,6 +534,9 @@
   "preview": {
     "on": true,
     "left": 22
+  },
+  "keep": {
+    "on": false
   },
   "ages": {
     "wx_read_s": 312,

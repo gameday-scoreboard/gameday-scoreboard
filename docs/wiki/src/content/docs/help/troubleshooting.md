@@ -70,7 +70,7 @@ Right after a power cut, the panel says **Waiting for** your network and **Power
 
 ## The panel says Can't reach ESPN
 
-Check that other devices on the same network can get online. The panel keeps trying by itself and waits a little longer after each failed try. Once the internet is back, tap **Refresh scores** on the device page to try right away.
+Check that other devices on the same network can get online. The panel keeps trying by itself and waits a little longer after each failed try. Once the internet is back, tap **Refresh** on the device page's Home tab to try right away.
 
 **Why:** the panel is on your Wi-Fi but can't get an answer from ESPN, where the scores come from. That's usually the internet connection, and sometimes ESPN itself. When nothing at all gets through for half an hour, as with a mesh point that lost its link to the router, the panel leaves the Wi-Fi and joins it again by itself. See [When Wi-Fi drops](/using/wifi/#when-wi-fi-drops).
 
@@ -94,6 +94,8 @@ Check that other devices on the same network can get online, then restart the ro
 
 **Why:** the panel joined your Wi-Fi, but 30 seconds later neither a time server nor ESPN had answered, so the network isn't reaching the internet. The panel needs the time from the internet before it can read any scores.
 
+On a panel that hasn't been updated in years, or on a work or school network, look at the device page too. If it says **Couldn't verify where the time comes from**, the internet may be fine. See [The device page says it couldn't verify a server](#the-device-page-says-it-couldnt-verify-a-server).
+
 ## Half the board is blank, or the picture shows twice
 
 Open the device page, go to the Device tab and open **Panel size**. Tap the size that matches your panel:
@@ -102,6 +104,7 @@ Open the device page, go to the Device tab and open **Panel size**. Tap the size
 | --- | --- |
 | The 128x64 panel from the Game Day Scoreboard, or two 64x64 panels side by side | **128x64** |
 | A single 64x64 panel | **64x64** |
+| Three 64x64 panels side by side (a 192x64 screen you built) | **192x64** |
 | Two 128x64 panels side by side (a 256x64 screen you built) | **256x64** |
 | Two 128x64 panels, one above the other (a 128x128 screen you built) | **128x128** |
 
@@ -127,7 +130,7 @@ Look at **Signal** under **Diagnostics** on the device page's Device tab. It's i
 
 ## I need to reset Wi-Fi
 
-Use **Reset Wi-Fi** in the red box at the bottom of the device page's Device tab, or the top button if you can't reach the page:
+Use **Reset Wi-Fi** under **Restart or reset** on the device page's Device tab, or the top button if you can't reach the page:
 
 1. Hold the top button. At about 1.5 seconds the panel shows its address.
 2. At 5 seconds it says **Keep holding to reset Wi-Fi** and counts down.
@@ -151,7 +154,7 @@ After a Wi-Fi reset the panel keeps its saved networks and stays in setup for 15
 
 ## Start over from scratch
 
-Use **Factory reset** in the red box at the bottom of the device page's Device tab. It erases every setting (Wi-Fi, team, favorites and the rest) and your [pictures](/using/pictures/#factory-reset-and-backups), so keep your own copies of those. The panel restarts into setup the way it came out of the box. Do this before you sell or give the panel away.
+Use **Factory reset** under **Restart or reset** on the device page's Device tab. It erases every setting (Wi-Fi, team, favorites and the rest) and your [pictures](/using/pictures/#factory-reset-and-backups), so keep your own copies of those. The panel restarts into setup the way it came out of the box. Do this before you sell or give the panel away.
 
 After a reset from the device page, leave the page open. Once the app puts the panel back on your Wi-Fi, the page reloads by itself, and after a factory reset setup opens on it.
 
@@ -176,11 +179,11 @@ If it stays dark or keeps restarting, check that it's on the power supply that c
 
 ## The panel goes dark or dim at night
 
-Check **Night schedule** under **Schedule** on the device page's Display tab. While it's on, the Home tab says **Night mode until** and the time it ends. Turn the schedule off, change its hours, or set **Screen at night** to On to keep the panel lit at its night brightness.
+Check **Night schedule** on the device page's Display tab. While it's on, the Home tab says **Night mode until** and the time it ends. Pick **Stay on** to turn the schedule off, change its hours, or pick **Dim** to keep the panel lit at its night brightness.
 
 To light the panel for the rest of one night, press the top button, **Turn on for tonight** on the device page, or **ON** on the remote.
 
-**Why:** the night schedule dims the panel, or turns its screen off, between the times you set. Before the screen goes off, the panel says **Good night** for 8 seconds, with the time it comes back on. A live game for your team or a favorite brings it back to normal brightness until the game ends. See [Night schedule](/using/brightness-and-clock/#night-schedule).
+**Why:** the night schedule dims the panel, or turns its screen off, between the times you set. Before the screen goes off, the panel says **Good night** for 8 seconds, with the time it comes back on. A live game for your team or a favorite brings a dimmed panel back to normal brightness until the game ends. On **Go dark**, the panel stays dark during a game too: press the top button to turn it on for the rest of the night. See [Night schedule](/using/brightness-and-clock/#night-schedule).
 
 ## The panel shows a thermometer or a plug in the corner
 
@@ -190,7 +193,7 @@ A small icon pulsing slowly in the top right corner says something happened to t
 
 **A plug, and Power dipped:** the panel restarted because its power dipped. It lit up at half brightness for 3 seconds, then went to your brightness. Use the power supply that came with it, not a phone charger or a USB port. The icon goes once the panel has run 10 minutes without another dip.
 
-**Why:** the controller's chip runs warmer than the air around the panel, so 75 C on the chip is about 50 C around the panel, from direct sun or no air behind it. A power supply too weak for the panel makes it restart as it lights up, and starting at half brightness gets it past that moment. The device page shows the same words under the board, and **Diagnostics** has **Chip temperature** and **Power dips**, how many it has had. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
+**Why:** the controller's chip runs warmer than the air around the panel, so 75 C on the chip is about 50 C around the panel, from direct sun or no air behind it. A power supply too weak for the panel makes it restart as it lights up, and starting at half brightness gets it past that moment. The device page shows the same words by its picture of the panel, and **Diagnostics** has **Chip temperature** and **Power dips**, how many it has had. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
 
 ## The device page says an update didn't take
 
@@ -209,11 +212,14 @@ The panel carries a list of the companies that vouch for websites' certificates,
 - **Scores, logos and the forecast** still show. The panel can't be sure they're real: someone on your network, or between you and the internet, could send it wrong ones. The panel sends no password or key with them. The forecast request does carry your town's place on the map, and looking up a town you type sends what you typed.
 - **Updates** are never installed from a server the panel can't verify. The page says **Couldn't verify the update server, so nothing was installed.**
 - **Flights and a [message list](/using/messages/)** at an `https://` address stop working when the panel can't verify the server, because they can carry a key or something private.
+- **The time** is never set from a server the panel can't verify, because someone on the network could send it a false date. This only matters on a network that blocks time servers, where the panel would take the time from ESPN instead. It then has no clock, so it can't show scores, logos or the forecast. The panel says **No internet**, and the device page says **Couldn't verify where the time comes from**.
 
 What to do:
 
-1. Check the panel's network. A work, school or hotel network that inspects traffic causes the same notice. Try a phone hotspot or your home Wi-Fi.
+1. Check the panel's network. A work, school or hotel network that inspects traffic causes the same notice. Try a phone hotspot or your home Wi-Fi. If the notice is about the time, you can also let the panel reach UDP port 123 (NTP) in your router's firewall.
 2. Tap **Check for updates** on the **Device** tab. If an update is out, install it: it brings the newer list.
 3. If the page says it couldn't verify the update server, the panel can't update itself. On a panel you built, [install the firmware over USB](/get-started/install-firmware/), which erases its settings. For a Game Day Scoreboard you bought, don't open the case: use **Report a problem** under **Help** on the **Device** tab, or [contact support](https://support.gameday-scoreboard.com/).
 
-The notice about scores, logos and the forecast goes away within a day of the last time the panel couldn't verify a server. The one about updates goes away when the panel next checks for an update and that problem is gone. A restart clears both.
+The notice about scores, logos and the forecast goes away within a day of the last time the panel couldn't verify a server. The one about the time goes away as soon as the panel's clock is set, or when the panel can't reach ESPN at all, as when your internet is out.
+
+The one about updates stays up while the panel's own checks can't reach the update server. It goes away when one of them connects to the server, and comes back if the panel still can't verify it. Tapping **Check for updates** or switching **Follow beta** also clears it before the new check, even if that check then can't reach the server. So a missing notice doesn't mean the server is verified: look for the answer the check gives. A restart clears all three until the panel next runs into the problem.

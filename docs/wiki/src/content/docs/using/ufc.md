@@ -9,17 +9,17 @@ sidebar:
 
 ## Turning it on
 
-UFC is a sport you follow, not a page under **Showing**. Follow a fighter on the **UFC** card on the [device page](/using/device-page/)'s Teams tab (see [What you follow](#what-you-follow)), or turn on **UFC** in [Live games](/using/modes/#live-games).
+UFC is a sport you follow, not a page under **Showing**. Follow a fighter in **UFC** on the [device page](/using/device-page/#other-games)'s Teams tab (see [What you follow](#what-you-follow)), or turn on **UFC** under **Leagues** in [Live games](/using/modes/#live-games).
 
 ### On the Scoreboard
 
-With a fighter you follow (see [What you follow](#what-you-follow)) and the panel in **Favorite teams**, the Scoreboard puts UFC up by itself, with or without a team picked, for that fighter's bout, from the walkouts to a few minutes after the result, and goes back to the board after it. **Showing** stays on **Scoreboard** the whole time. **Fight cards** alone doesn't put the page up. If one of your teams is playing at the same time, the game and the bout take turns on the panel, each for **Switch every** (at least 30 seconds). The panel keeps reading the bout during the game's turns, so the bout's turn shows the round and clock as they are. A switch waits for a celebration, a knockdown or a result splash on the screen to finish, up to 15 seconds. When more than one of F1, Golf and UFC is on, a bout comes first, then a race, then a golf round. Picking **Scoreboard** again under **Showing** while the bout is up, from Home Assistant say, brings the bout straight back. With **Game-day wake** on, a panel that is off comes on for it: see [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game).
+With a fighter you follow (see [What you follow](#what-you-follow)) and the panel in **Favorite teams**, the Scoreboard puts UFC up by itself, with or without a team picked, for that fighter's bout, from the walkouts to a few minutes after the result, and goes back to the board after it. **Showing** stays on **Scoreboard** the whole time. **Fight cards** alone doesn't put the page up. If one of your teams is playing at the same time, the game and the bout take turns on the panel, each for **Switch every** (at least 30 seconds). The panel keeps reading the bout during the game's turns, so the bout's turn shows the round and clock as they are. A switch waits for a celebration, a knockdown or a result splash on the screen to finish, up to 15 seconds. When more than one of F1, Golf and UFC is on, a bout comes first, then a race, then a golf round. Picking **Scoreboard** again under **Showing** while the bout is up, from Home Assistant say, brings the bout straight back. With **Turn on for the game** on, a panel that is off comes on for it: see [Turn on for the game](/using/brightness-and-clock/#turn-on-for-the-game).
 
-A status line at the bottom of the **UFC** card says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. The age at the end, in seconds, counts up until the next read.
+A status line at the bottom of **UFC** on the Teams tab says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. The age at the end, in seconds, counts up until the next read.
 
 ## What you follow
 
-Two settings sit on the **UFC** card on the device page's Teams tab.
+**UFC** on the device page's Teams tab has two settings.
 
 **Fight cards** is how much of every card you see:
 
@@ -80,7 +80,7 @@ Between bouts, the Up next screen fills the screen the same way: the faces of th
 
 The flags board fills the screen too: a taller row for each fighter, with the bar in their corner's color, a bigger flag, the name in bigger letters and the record under it. On the square the round, its dots, the clock in numbers twice the size, the place on the card and the weight class are under the two rows. On the strip they are to the right of the rows.
 
-When a bout ends, the result splash keeps both faces up: under them on the square and between them on the strip. A gold bar appears under the winner's face once the word has flashed, and a draw or no contest gets no bar. A knockdown still flashes the whole screen gold, with **KNOCK** and **DOWN**, the round and the clock in letters twice the size on the square, and **KNOCKDOWN** twice the size across the strip.
+When a bout ends, the result splash keeps both faces up: under them on the square and between them on the strip. A gold bar appears under the winner's face once the word has flashed, and a draw or no contest gets no bar. A knockdown hits harder there: a gold burst with a white-hot center flares behind **KNOCK** and **DOWN** on the square, or **KNOCKDOWN** across the strip, and the whole screen shakes for about a second. Then the burst dims and the word turns gold over the round and the clock until the bout comes back.
 
 A message, like **No fight data right now, trying again**, sits in the middle of the screen.
 
@@ -92,7 +92,7 @@ When a bout first comes up, the faces can take a few seconds to appear.
 
 ## Knockdowns and submission attempts
 
-When ESPN logs a knockdown in the bout on the board, the board flashes gold with **KNOCKDOWN**, both names, the round and the clock, then goes back to the bout after about 4 seconds. Each knockdown flashes once. A submission attempt is quieter: **SUB ATTEMPT** takes the weight class's line for about 6 seconds.
+When ESPN logs a knockdown in the bout on the board, the board flashes gold with **KNOCKDOWN**, both names, the round and the clock (on a 256x64 or 128x128 screen it bursts and shakes instead, as above), then goes back to the bout after about 4 seconds. Each knockdown flashes once. A submission attempt is quieter: **SUB ATTEMPT** takes the weight class's line for about 6 seconds.
 
 One that happened before you turned the page on, or while the panel couldn't reach ESPN for more than about a minute, isn't shown late. One that comes during your team's turn on the panel flashes when the bout is back up, with the round and clock it happened at, if that's within two minutes. A submission attempt then isn't shown. A knockdown that ends the fight can go straight to the result.
 
@@ -143,4 +143,4 @@ When the panel's reads have stopped working for about a minute past the next one
 
 The title fight and the place on the card come from a second read for each bout. If ESPN turns that read away, the panel waits a few minutes before asking again, longer each time it's turned away, while the fighters, the round and the clock keep updating. Until then the board and the Up next screen leave out **CO-MAIN EVENT** or the part of the card, and a title fight shows its weight class without the gold. How a bout ended waits the same way: its board says **FINAL**, and the splash plays only if the result comes while the bout is still up.
 
-With a fighter you follow, or with the **UFC** chip on in Live games, the panel also reads the card while the Scoreboard shows something else, so it knows when a bout is on. A panel that is off reads it only with **Game-day wake** on and a fighter followed: every half hour, and once a minute from an hour before the card. In a night that turns the screen off it doesn't read it.
+With a fighter you follow, or with the **UFC** chip on in Live games, the panel also reads the card while the Scoreboard shows something else, so it knows when a bout is on. A panel that is off reads it only with **Turn on for the game** on and a fighter followed: every half hour, and once a minute from an hour before the card. In a night that turns the screen off it doesn't read it.

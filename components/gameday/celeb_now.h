@@ -115,6 +115,13 @@ inline CelebPlan celeb_now_plan(CelebLevel level, bool has_team, Sport sport, ui
         p.text = "GOAL!";
         p.duration_ms = kCelebGoalMs;
         break;
+#if SPORT_LACROSSE()
+      case Sport::LACROSSE:
+        p.kind = CelebKind::LAX_GOAL;
+        p.text = "GOAL!";
+        p.duration_ms = kCelebLaxGoalMs;
+        break;
+#endif
       case Sport::VOLLEYBALL:
       default:
         p.kind = CelebKind::WAVE;

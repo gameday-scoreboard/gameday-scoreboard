@@ -6,24 +6,13 @@
 // list each February.
 #pragma once
 
-#include "racing_page.h"
+#include "race_art.h"
 
 #if LEAGUE_NASCAR()
 
 namespace espn {
 
-struct CarPaint {
-  uint32_t body, trim, ink;
-};
-
-struct NascarPaint {
-  uint8_t num;
-  uint16_t body, trim, ink;  // as the panel's pixels, to keep the list small
-  constexpr NascarPaint(uint8_t n, uint32_t b, uint32_t t, uint32_t i)
-      : num(n), body(f1_565(b)), trim(f1_565(t)), ink(f1_565(i)) {}
-};
-
-inline constexpr NascarPaint kNascarPaint[] = {
+inline constexpr PaintRow kNascarPaint[] = {
     {1, 0xFFFFFF, 0x5AB4FF, 0x0F2896},  // Ross Chastain
     {2, 0xD7FF00, 0x0A2378, 0x18181C},  // Austin Cindric
     {3, 0xE61423, 0x18181C, 0xFFFFFF},  // Austin Dillon

@@ -110,10 +110,10 @@ These show on the board or in the ticker.
 | **Next: BOS at NYR Thu 6:00 PM** | No game is left today. This is the next one. | Nothing. |
 | **National Championship**, or a bowl or round, over two teams and a time | No game is left today in the [tournament](/using/favorites/#tournament-rows-bowl-games-nfl-playoffs-and-ncaa-volleyball) the panel is playing. This is the next one. | Nothing. |
 | A clock, with **Next:** and a date, or only the date | Your team is between seasons. The clock is in your team's colors, or gray with no team picked. Under it is the next game once it's on the schedule. | Nothing. See [Brightness and the clock](/using/brightness-and-clock/). |
-| **Postponed**, **Canceled** or **Suspended** | The game ended without being played out. | Nothing. |
+| **Postponed**, **Canceled** or **Suspended** | The game stopped without being played out. | Nothing. If it goes on later the same evening, the panel [picks it up again](/using/modes/#how-a-teams-game-is-shown). |
 | **Sat TBD** | ESPN hasn't set the game's start time yet. | Nothing. The time shows once ESPN has it. |
 
-Your own [message card](/using/messages/) also steps aside while three reads from ESPN in a row have failed (**no update** in the ticker), while the Wi-Fi wants a sign-in, and while the panel says **No internet**.
+Your own [message](/using/messages/) also steps aside while three reads from ESPN in a row have failed (**no update** in the ticker), while the Wi-Fi wants a sign-in, and while the panel says **No internet**.
 
 A running [effect](/using/effects/) gives the screen back for **Lost Wi-Fi**, **Wi-Fi needs sign-in**, **No internet**, the heat and power marks, a banner, the button's address and a firmware install: the panel puts **Showing** back to the Scoreboard, the board shows the line, and the device page and Home Assistant show the page change.
 
@@ -133,12 +133,12 @@ These show in place of the page, under its name, like **GOLF**, **UFC**, **Weath
 | **No timing right now, trying again** | A session is on, and the F1 page hasn't had a good read of the timing for two minutes. | Wait. The timing comes back by itself. See [F1](/using/f1/#what-it-cant-show). |
 | **No fight data right now, trying again** | The UFC page can't read the fight card, or its reads have stopped working. | Check the internet connection. The page catches up once a read works. |
 | **No fighter you follow on this card** | **Fight cards** is off, and none of your fighters is on this card. | Nothing, or pick more under **Fight cards**. See [What you follow](/using/ufc/#what-you-follow). |
-| **Fight cards is off in UFC settings** | **Fight cards** is off and you follow no fighters, so there is no bout to show. | Pick a **Fight cards** choice or a fighter on the **UFC** card on the Teams tab. |
+| **Fight cards is off in UFC settings** | **Fight cards** is off and you follow no fighters, so there is no bout to show. | Pick a **Fight cards** choice or a fighter in **UFC** on the Teams tab. |
 | **Pick your town at** and an address, like **Pick your town at gameday-74de74.local** | The Weather or Flights page has no town to work from, and the panel couldn't find one by itself. Flights uses the town you set for Weather. | Open that address in a browser on the same Wi-Fi and type your town or ZIP code under **Showing** on Home. See [Set your town](/using/weather/#set-your-town). |
 | **Town not found** | The Weather page couldn't find the town you set. The device page says **No place found**. | Type the town and state, or a ZIP code. See [Set your town](/using/weather/#set-your-town). |
 | **Getting the forecast** | The Weather page is reading the forecast. | Wait. |
 | **Can't reach the weather** | The Weather page can't read the forecast. | Check the internet connection. See [Weather page messages](/using/weather/#messages). |
-| **Looking for planes** | The Flights page's first read hasn't come back yet. | Wait. |
+| **Looking for planes** | The Flights page's first read hasn't come back yet, or you just changed your town and the panel is reading the sky there. | Wait. |
 | **No planes within 10 mi**, or your own distance | Nothing is flying that close to home right now. | Nothing. To see the nearest plane farther out, or the weather or the clock instead, see [When the sky is empty](/using/flights/#when-the-sky-is-empty). |
 | **Quiet sky**, **Looking out 50 mi** | No plane is within your distance, so the next read, within a minute, looks out to 50 miles. | Nothing. |
 | **Quiet sky**, **No planes within 50 mi** | Looking farther out found no plane within 50 miles either. | Nothing. |

@@ -1,0 +1,2 @@
+- try: Tap a playlist's from box on the Teams tab. On another phone, remove the playlist above it. Back on the first phone, tap Move down on yours: that one moves, not another.
+- try: On an iPhone, change the second effect's palette in an effect playlist, then tap Move up twice on the third effect. It ends up first.

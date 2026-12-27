@@ -221,6 +221,13 @@ std::string scan_url(League league, int64_t now_epoch, bool top25, uint32_t grou
 std::string dark_logo(const char *url) {
   if (url == nullptr)
     return "";
+  // ".../guid/<id>/logos/default.png", where ESPN keeps some small schools' logos.
+  const char *guid = strstr(url, "/guid/");
+  const char *file = guid != nullptr ? strstr(guid, "/default.png") : nullptr;
+  if (file != nullptr)
+    return std::string("https://a.espncdn.com/combiner/i?img=")
+        .append(guid, file - guid)
+        .append("/default-dark.png&w=64&h=64");
   // "/500/" becomes "/500-dark/", and a team logo goes through the resizer.
   const char *dark = strstr(url, "/500/");
   const char *path = strstr(url, "/i/teamlogos/");
@@ -240,8 +247,8 @@ std::string dark_logo(const char *url) {
 }
 
 // The same URL the scoreboard gives this team, so the logo cache downloads it
-// once. The scoreboard's NFL, MLB, NBA and NHL logos sit under /scoreboard/,
-// and that variant is not always the same picture (the Jets').
+// once. The scoreboard's NFL, MLB, NBA, NHL and PWHL logos sit under
+// /scoreboard/, and that variant is not always the same picture (the Jets').
 std::string team_logo_url(League league, uint32_t espn_id, const char *abbr) {
   std::string a = abbr ? abbr : "";
   for (auto &c : a)
@@ -249,10 +256,54 @@ std::string team_logo_url(League league, uint32_t espn_id, const char *abbr) {
   const LeagueInfo *l = league_info(league);
   if (l == nullptr)
     return "";
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  // ESPN gives a school a team id of its own in these two, but its logo
+  // files go by the number every other college league has it under.
+  if (league == League::CBASE || league == League::CSOFT) {
+    const Team *t = std::find_if(std::begin(kTeams), std::end(kTeams),
+                                 [&](const Team &x) { return x.league == league && x.espn_id == espn_id; });
+    if (t == std::end(kTeams))
+      return "";
+    char png[64];
+    snprintf(png, sizeof(png), "https://a.espncdn.com/i/teamlogos/%s/500/%u.png", l->logo_dir, (unsigned) t->group);
+    return dark_logo(png);
+  }
+#endif
   std::string file = l->logo_by_id ? std::to_string(espn_id) : a;
-  bool scoreboard = league == League::NFL || league == League::MLB || league == League::NBA || league == League::NHL;
+  bool scoreboard = league == League::NFL || league == League::MLB || league == League::NBA || league == League::NHL ||
+                    (LEAGUE_PWHL() != 0 && league == League::PWHL);
+#if LEAGUE_UFL()
+  scoreboard = scoreboard || league == League::UFL;
+#endif
+#if LEAGUE_GLEAGUE()
+  if (league == League::GLEAGUE) {
+    const char *guid = espn_id == 22  ? "ed81f2d5-eaa5-343d-5b76-c685a731f733"   // Coachella Valley
+                       : espn_id == 7 ? "373d77e0-4edd-aaeb-ec83-eefc2ca511cb"  // Noblesville
+                                      : nullptr;
+    if (guid != nullptr)
+      return dark_logo((std::string("https://a.espncdn.com/guid/") + guid + "/logos/default.png").c_str());
+    // Two go by ESPN's longer names, and Rip City's is with the plain ones.
+    scoreboard = espn_id != 128019;
+    file = espn_id == 128019 ? "rcity" : espn_id == 129713 ? "valley" : file;
+  }
+#endif
   return dark_logo((std::string("https://a.espncdn.com/i/teamlogos/") + l->logo_dir +
                     (scoreboard ? "/500/scoreboard/" : "/500/") + file + ".png").c_str());
+}
+
+// What a hockey league's own rules and colors add to a game built from the
+// day's list, which has no event to read them from (hockey_from_event).
+static void hockey_snapshot([[maybe_unused]] League league, [[maybe_unused]] GameSnapshot &g) {
+#if LEAGUE_PWHL() || LEAGUE_WCHK()
+  if (g.sport != Sport::HOCKEY)
+    return;
+  fill_hockey_color(league, g.team_id, g.team_color);
+  fill_hockey_color(league, g.opp_id, g.opp_color);
+#endif
+#if LEAGUE_PWHL()
+  g.nhl.pwhl = league == League::PWHL;
+#endif
+  g.nhl.college = college_hockey(league);
 }
 
 GameSnapshot final_snapshot(const Final &f) {
@@ -277,6 +328,7 @@ GameSnapshot final_snapshot(const Final &f) {
   g.team_logo = team_logo_url((League) f.league, f.away_id, f.away_abbr.c_str());
   g.opp_logo = team_logo_url((League) f.league, f.home_id, f.home_abbr.c_str());
   g.sport = league_sport((League) f.league);
+  hockey_snapshot((League) f.league, g);
   g.game_name = f.round;  // "" off a tournament row; a card's snapshot, built once per card like the logos above
   return g;
 }
@@ -302,6 +354,7 @@ GameSnapshot pending_snapshot(const Pending &p) {
   g.team_logo = team_logo_url((League) p.league, p.away_id, p.away_abbr.c_str());
   g.opp_logo = team_logo_url((League) p.league, p.home_id, p.home_abbr.c_str());
   g.sport = league_sport((League) p.league);
+  hockey_snapshot((League) p.league, g);
   g.game_name = p.round;  // as final_snapshot's
   return g;
 }
@@ -438,8 +491,8 @@ bool parse_f1_weekend_from(ByteSource &input, int64_t now, F1Weekend &out, const
 bool parse_f1_order_from(ByteSource &input, F1Order &out) { return parse_f1_order(input, out); }
 bool parse_f1_status_from(ByteSource &input, F1Status &out) { return parse_f1_status(input, out); }
 bool parse_f1_stat_from(ByteSource &input, F1Stat &out) { return parse_f1_stat(input, out); }
-#if LEAGUE_NASCAR()
-bool parse_board_races_from(ByteSource &input, int64_t now, F1Weekend &out, const RacingSeries &series) {
+#if RACING_BOARDS()
+bool parse_board_races_from(ByteSource &input, int64_t now, F1Weekend &out, const BoardSeries &series) {
   return parse_board_races(input, now, out, series);
 }
 bool parse_board_points_from(ByteSource &input, uint32_t follow, BoardPoints &out) {
@@ -491,6 +544,10 @@ Splash decide_splash(const GameSnapshot &prev, const GameSnapshot &cur, bool opp
     return hockey_splash(prev, cur, opponent_splashes, neutral);
   if (cur.sport == Sport::VOLLEYBALL)
     return volleyball_splash(prev, cur, opponent_splashes, neutral);
+#if SPORT_LACROSSE()
+  if (cur.sport == Sport::LACROSSE)
+    return lacrosse_splash(prev, cur, opponent_splashes, neutral);
+#endif
   Splash none;
   if (!prev.valid || !cur.valid || prev.event_id != cur.event_id)
     return none;
@@ -507,12 +564,18 @@ Splash decide_splash(const GameSnapshot &prev, const GameSnapshot &cur, bool opp
   }
   if (prev.state != GameState::IN || cur.state != GameState::IN)
     return none;
-  int delta = cur.team_score - prev.team_score;
+  int delta = football_points(cur, cur.team_score - prev.team_score);
+#if LEAGUE_UFL()
+  if (cur.three_try && delta > 0)
+    return Splash{neutral ? cur.team_abbr + " 3-POINT" : "3-POINT!", parse_color(cur.team_color)};
+  if (cur.three_try)
+    return opponent_splashes ? Splash{cur.opp_abbr + " 3-POINT", parse_color(cur.opp_color)} : none;
+#endif
   if (delta > 0 && neutral)
     return Splash{cur.team_abbr + " " + score_word(delta, false), parse_color(cur.team_color)};
   if (delta > 0)
     return Splash{score_word(delta, true), parse_color(cur.team_color)};
-  int odelta = cur.opp_score - prev.opp_score;
+  int odelta = football_points(cur, cur.opp_score - prev.opp_score);
   if (odelta > 0 && opponent_splashes)
     return Splash{cur.opp_abbr + " " + score_word(odelta, false), parse_color(cur.opp_color)};
   return none;
@@ -698,6 +761,10 @@ std::string status_text(const GameSnapshot &s, const TickerOptions &o, const std
     return hockey_status_text(s, o, kickoff_local);
   if (s.sport == Sport::VOLLEYBALL)
     return volleyball_status_text(s, o, kickoff_local);
+#if SPORT_LACROSSE()
+  if (s.sport == Sport::LACROSSE)
+    return lacrosse_status_text(s, o, kickoff_local);
+#endif
   std::string out;
   switch (s.state) {
     case GameState::NOT_FOUND:
@@ -735,6 +802,11 @@ std::string status_text(const GameSnapshot &s, const TickerOptions &o, const std
   }
   if (o.odds && !o.row_win && o.win_due)
     add_part(out, win_chance(s));
+#if LEAGUE_UFL()
+  // ESPN sends no plays for it: the network, not the clock a second time
+  if (out.empty() && s.ufl)
+    out = s.tv;
+#endif
   if (out.empty())
     out = s.short_detail.empty() ? "In Progress" : s.short_detail;
   return out;
@@ -848,6 +920,10 @@ std::string short_game_name(const std::string &headline) {
   size_t n = sizeof(kPlayoffs) - 1;
   if (s.size() > n && s.compare(s.size() - n, n, kPlayoffs) == 0)
     s.resize(s.size() - n);
+#if LEAGUE_MCVB()
+  // The NCAA's: "NC" is National Collegiate, one title for every division.
+  replace_first(s, "NC Men's Volleyball Tournament", "NCAA Tournament");
+#endif
   for (const char *bowl : kBowls) {
     // "<bowl> Bowl" at the start or after a space: the first time it is there
     const size_t len = strlen(bowl);
@@ -910,16 +986,31 @@ static int64_t epoch_from_civil(int y, int mo, int d, int h, int mi, int sec) {
   return days * 86400 + h * 3600 + mi * 60 + sec;
 }
 
+int scan_counts(const char *s, const char *widths, const char *seps, int *out) {
+  int n = 0;
+  for (; widths[n] != '\0'; n++) {
+    if (n != 0 && *s++ != seps[n - 1])
+      return n;
+    int v = 0, digits = 0;
+    for (; digits < widths[n] - '0' && *s >= '0' && *s <= '9'; digits++)
+      v = v * 10 + (*s++ - '0');
+    if (digits == 0)
+      return n;
+    out[n] = v;
+  }
+  return n;
+}
+
 // "2026-09-05T19:30Z" or "2026-09-05T19:30:00Z" (ESPN always sends UTC).
 // The field widths keep a run of digits from overflowing an int, and a date
 // out of range reads as no date, like garbage does.
 int64_t parse_iso8601_z(const char *s) {
   if (s == nullptr)
     return 0;
-  int y = 0, mo = 0, d = 0, h = 0, mi = 0, sec = 0;
-  int n = sscanf(s, "%4d-%2d-%2dT%2d:%2d:%2d", &y, &mo, &d, &h, &mi, &sec);
-  if (n < 5 || y < 1970 || mo < 1 || mo > 12 || d < 1 || d > 31 || h < 0 || h > 23 || mi < 0 || mi > 59 ||
-      sec < 0 || sec > 60)
+  int t[6] = {};
+  const int n = scan_counts(s, "422222", "--T::", t);
+  const int y = t[0], mo = t[1], d = t[2], h = t[3], mi = t[4], sec = t[5];
+  if (n < 5 || y < 1970 || mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || sec > 60)
     return 0;
   return epoch_from_civil(y, mo, d, h, mi, sec);
 }

@@ -5,7 +5,7 @@ sidebar:
   order: 10
 ---
 
-The ticker is the line that scrolls along the bottom of the panel. It carries what doesn't fit on the board: the kickoff time and odds before a game, the situation and the last play during it, and the result after.
+The ticker is the line that scrolls along the bottom of the panel. The device page calls it **Line at the bottom**, and the Game Day app calls it **Ticker**. It carries what doesn't fit on the board: the kickoff time and odds before a game, the situation and the last play during it, and the result after.
 
 ## What it shows
 
@@ -38,7 +38,7 @@ Accented letters in names, like the é in Atlético or the ñ in Peña, show in 
 
 ## The switches
 
-**Ticker** on the device page's Display tab has a switch for each part. All of them start on.
+**Line at the bottom** on the device page's Display tab has a switch for each part. All of them start on.
 
 | Switch | What it adds |
 | --- | --- |
@@ -52,7 +52,7 @@ In football, **Last play** also adds how the drive went after a touchdown or fie
 
 On a 128-wide board the row under the clock says some things itself, so the ticker leaves them out instead of saying them twice:
 
-- In football, while **Win chance** under **Live pictures** is on, the win chance is on the row and not in the ticker. With it off, or on a single 64x64 panel, the ticker keeps it. Either way it shows only when it's news: when the game comes up, after a touchdown, field goal or turnover, and when ESPN's number moves 10 points or more since it last showed, no more than once every 3 minutes for a move. In the ticker it then stays until the next play, so a full pass reaches it.
+- In football, while **Win chance** under **Field and win chance** is on, the win chance is on the row and not in the ticker. With it off, or on a single 64x64 panel, the ticker keeps it. Either way it shows only when it's news: when the game comes up, after a touchdown, field goal or turnover, and when ESPN's number moves 10 points or more since it last showed, no more than once every 3 minutes for a move. In the ticker it then stays until the next play, so a full pass reaches it.
 - In football, the down and distance, like "3rd & 4 at FIU 31", is on the field strip (or the row under the clock with **Field strip** off), so the ticker leaves it out and goes straight to the last play. A single 64x64 panel keeps it in the ticker.
 - In basketball, the ticker's row belongs to the row above it during the game: the two tell one story at a time, with the team and what's happening over the detail (see [Basketball](/using/basketball/#during-the-game)). The ticker is back at halftime, before and after the game, and when it has a notice to show. A single 64x64 panel keeps the ticker.
 
@@ -79,11 +79,11 @@ Each time the line comes around, the next three games take their place, so a bus
 - The game on the board is left out, since its score is already there. Its own line reads the same as with the switch off, a college team's rank included: `#8 ORE, #19 ILL | PHI 7 ARI 14 1st 6:43`.
 - The leagues are the board's own and your favorites' leagues, up to four. As Live games moves from one league to another, the scores change with it. Golf, F1 and UFC have no games to list.
 
-The panel reads each league's day of games every 2 minutes while one of its games is on or about to start, and every 15 minutes otherwise. It reads them only between its own score reads, and drops a day read when the game's next score read comes due, so the score on the board updates as quickly as with the switch off.
+The panel reads each league's day of games every 2 minutes while one of its games is on or about to start, and every 15 minutes otherwise. It reads them only between its own score reads, and drops a day read when the game's next score read comes due, so the score on the board updates as quickly as with the switch off. With two of your favorites on at once, the other scores keep coming, whether **Score banner** and **Jump to the action** are on or off.
 
 When a league's day can't be read, its scores stay up for 6 minutes from its last good read while one of its games is on, and 30 minutes otherwise, then leave the ticker until a read gets through, so an old score never shows as live. The panel tries that league again after a minute, then less and less often, until it tries about every 5 to 10 minutes. When ESPN turns the panel away it waits longer: a few minutes at first, then longer each time up to about an hour, or as long as ESPN asks when that is longer, up to about an hour.
 
-In [Live games](/using/modes/#live-games) with **Switch every** at 5 seconds, the ticker shows only the line of the game on the board, since the panel moves on before it could read the other scores. They show at 10 seconds and up, and at 5 seconds while **Pick the best game** decides when to move. Favorite teams shows them at any **Switch every**. On **Alternate** at the shortest times, a league with a big day, like college football on a Saturday, can take longer to read than one game's turn: the panel moves on on time and tries that league again a minute later.
+In [Live games](/using/modes/#live-games) with **Switch every** at 5 seconds, the ticker shows only the line of the game on the board, since the panel moves on before it could read the other scores. They show at 10 seconds and up, and at 5 seconds while **Pick the best game** decides when to move. Favorite teams shows them at any **Switch every**. With two favorites on **Take turns** at the shortest times, a league with a big day, like college football on a Saturday, can take longer to read than one game's turn: the panel moves on on time and tries that league again a minute later.
 
 The scores show while the board has a game up, before, during and after it. They wait while a recap or the demo plays. During a basketball game on a 128-wide board, the row under the clock takes the ticker's place as usual (see [The switches](#the-switches)), so the scores show at breaks and before and after the game.
 
@@ -102,11 +102,11 @@ For the messages that take over the whole board, see [Panel messages](/help/pane
 
 A panel that runs warm, or restarted because its power dipped, says so on its bottom line every two minutes, for 15 seconds: "Running warm" in orange or "Power dipped" in red. It stays at your brightness for both. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
 
-## Ticker speed
+## Speed
 
-**Ticker speed** in the **Ticker** card on the Display tab sets how fast the ticker scrolls, from 1 (slowest) to 20 (fastest). Each step is a little faster than the one before it, by about the same amount all the way up, so the middle of the range is comfortable reading speed:
+**Speed**, at the top of **Line at the bottom** on the Display tab, sets how fast the ticker scrolls, from 1 (slowest) to 20 (fastest). Each step is a little faster than the one before it, by about the same amount all the way up, so the middle of the range is comfortable reading speed:
 
-| Ticker speed | About how many letters a second |
+| Speed | About how many letters a second |
 | --- | --- |
 | 1 | 1 |
 | 5 | 2 |
@@ -116,4 +116,4 @@ A panel that runs warm, or restarted because its power dipped, says so on its bo
 
 A new panel starts at 10. The speed stays the same whatever the length of the line, so a long last play scrolls at the same pace as a short one.
 
-Ticker speed used to run from 1 to 10. A panel updating from that scale goes to 10, which is the old scale's 1, and you can set it again from there.
+The ticker speed used to run from 1 to 10. A panel updating from that scale goes to 10, which is the old scale's 1, and you can set it again from there.

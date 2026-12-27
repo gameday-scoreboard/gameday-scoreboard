@@ -52,7 +52,7 @@ int GamedayComponent::games_fav_(uint8_t league, uint32_t away_id, uint32_t home
   int best = ::espn::kTileNotFav;
   for (uint8_t i = 0; i < FAV_MAX; i++) {
     const uint32_t id = this->fav_id_(i);
-    if (!this->fav_counts_(i) || (uint8_t) this->fav_league_(i) != league || (id != away_id && id != home_id))
+    if (!this->fav_counts_(i) || !::espn::same_clubs(this->fav_league_(i), league) || (id != away_id && id != home_id))
       continue;
     const int at = this->fav_in_list_(i) ? i : i + kGamesOutside;
     best = at < best ? at : best;
