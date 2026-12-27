@@ -4430,7 +4430,9 @@ test("sync with my TV: the tap, Wrong play?, catching up, a TV ahead, and older 
   await expect(card.locator("#tvDelayVal")).toHaveText("27 s");
   await expect(card.locator("#tvNote")).toBeHidden();
   await page.evaluate(() => { Date.now = window.realNow; });
-  // Two quick taps here are both this page's.
+  // Two quick taps here are both this page's. The page's clock stands still for
+  // them, so a slow machine can't make the second one late.
+  await page.evaluate(() => { const at = Date.now(); Date.now = () => at; });
   await go.click();
   await expectSet(request, { tv_sync: "1" });
   // (Each answer has its own delay, to tell when the page has read it.)
@@ -4456,6 +4458,53 @@ test("sync with my TV: the tap, Wrong play?, catching up, a TV ahead, and older 
   await tab(page, "teams");
   await expect(page.locator("#row-teams-teamup")).toBeVisible();
   await expect(page.locator("#row-teams-tv")).toBeHidden();
+});
+
+test("sync with my TV: a tap from somewhere else, two in one second, and a play that ages under the keyboard", async ({ page, request }) => {
+  const card = page.locator("#tvCard");
+  const go = card.getByRole("button", { name: "My TV just showed it" });
+  const nothing = "Nothing new came in. Try again after the next play.";
+  const at = 1766000000;
+  const sync = { tap: at, at: 0, away: "DAL", home: "NYG", scores: [] };
+  const panelSays = async (state) => { await reset(request, state); await push(request); };
+  // The page's clock, in seconds after the panel's tap.
+  const clock = (s) => page.evaluate((ms) => { Date.now = () => ms; }, (at + s) * 1000);
+
+  // Home Assistant's button starts a wait while the page is on Home, and it
+  // ends there: nobody here asked, so the card has nothing to say about it.
+  await reset(request, {});
+  await page.goto("/");
+  await settingsIn(page);
+  await clock(5);
+  await panelSays({ tv_sync: { ...sync, result: "waiting" } });
+  await expect(page.locator("#tvAsk")).toHaveJSProperty("hidden", false);
+  await panelSays({ tv_delay: 3, tv_sync: { ...sync, result: "none" } });
+  await expect(page.locator("#tvAsk")).toHaveJSProperty("hidden", true);
+  await open(page, "teams/tv");
+  await expect(card.locator("#tvDelayVal")).toHaveText("3 s");
+  await expect(card.locator("#tvNote")).toBeHidden();
+
+  // A tap here in the same second as the last one: the panel's time for it is
+  // the same. Home Assistant's a while later still isn't this page's.
+  await page.route("**/gameday/set?*", (route) => route.fulfill({ status: 200, body: "OK" }));
+  await go.click();
+  await panelSays({ tv_delay: 4, tv_sync: { ...sync, result: "none" } });
+  await expect(card.locator("#tvDelayVal")).toHaveText("4 s");
+  await expect(card.locator("#tvNoteText")).toHaveText(nothing);
+  await page.unroute("**/gameday/set?*");
+  await clock(25);
+  await panelSays({ tv_delay: 5, tv_sync: { ...sync, tap: at + 24, result: "none" } });
+  await expect(card.locator("#tvDelayVal")).toHaveText("5 s");
+  await expect(card.locator("#tvNote")).toBeHidden();
+
+  // The newest play stops being new while the keyboard is on it, and keeps it.
+  const row = card.locator("#tvPlays .tvplay").first();
+  await panelSays({ tv_sync: { ...sync, tap: at + 24, result: "waiting", scores: [{ kind: "play", text: "D.Prescott incomplete to J.Ferguson", ago: -4, away: 0, home: 0, clock: "8:11 2nd", down: "", team: "" }] } });
+  await expect(row).toContainText("just now");
+  await row.focus();
+  await clock(60);
+  await expect(row).toContainText("4 s after");
+  await expect(row).toBeFocused();
 });
 
 test("team records during games: at breaks by default, always and never, and older firmware", async ({ page, request }) => {

@@ -2881,8 +2881,9 @@ const homeColleges = (state) => {
     [tvTapped, tvOwed] = before;
     renderTvSync();
   };
-  $("#tvWrong").onclick = () => setGD({ tv_reject: 1 });
-  $("#tvLater").onclick = () => setGD({ tv_pick: -1 });
+  const tvAnswer = (params) => { tvOwed = true; setGD(params); };
+  $("#tvWrong").onclick = () => tvAnswer({ tv_reject: 1 });
+  $("#tvLater").onclick = () => tvAnswer({ tv_pick: -1 });
   $("#tvCancel").onclick = () => setGD({ tv_sync: 0 });
   // Seconds since the tap: this page's own clock when it sent it, else the
   // panel's time for it, which is 0 before the panel has the time.
@@ -2890,16 +2891,16 @@ const homeColleges = (state) => {
     const from = tvTapped || (S.tv_sync.tap || 0) * 1000;
     return from ? Math.max(0, (Date.now() - from) / 1000) : null;
   };
-  const tvRow = (e, i, waiting, fresh) => {
-    const row = el("button", "tvplay" + (fresh ? " fresh" : ""));
+  const tvRow = (e, i, waiting) => {
+    const row = el("button", "tvplay");
     const what = el("b", null, e.text);
     if (e.kind === "score") what.prepend(el("i", "tvscore", "Score"), " ");
     const sync = S.tv_sync;
     const under = [e.kind === "score" ? sync.away + " " + e.away + " \u2013 " + sync.home + " " + e.home : e.down, e.clock];
     const words = el("span");
     words.append(what, el("small", null, under.filter(Boolean).join(" \u00b7 ")));
-    row.append(words, el("span", null, waiting ? (fresh ? "just now" : -e.ago + " s after") : e.ago + " s ago"));
-    row.onclick = () => setGD({ tv_pick: i });
+    row.append(words, el("span", null, waiting ? -e.ago + " s after" : e.ago + " s ago"));
+    row.onclick = () => tvAnswer({ tv_pick: i });
     return row;
   };
   const renderTvPlays = () => {
@@ -2910,13 +2911,21 @@ const homeColleges = (state) => {
     // first while waiting; the newest is on top here either way.
     let plays = (sync.scores || []).map((e, i) => [e, i]);
     if (waiting) plays = plays.reverse();
-    const fresh = (e, n) => n === 0 && since !== null && since + e.ago < 10;
-    const sig = JSON.stringify([sync.result, sync.scores, plays.length > 0 && fresh(plays[0][0], 0)]);
-    if (sig === tvSig) return;
-    tvSig = sig;
-    $("#tvPlays").replaceChildren(...plays.map(([e, i], n) => tvRow(e, i, waiting, fresh(e, n))));
+    const sig = JSON.stringify([sync.result, sync.scores]);
+    if (sig !== tvSig) {
+      tvSig = sig;
+      $("#tvPlays").replaceChildren(...plays.map(([e, i]) => tvRow(e, i, waiting)));
+    }
+    if (!waiting || !plays.length) return;
+    // In place, or the row a keyboard is on would lose it as the play ages.
+    const top = $("#tvPlays").firstElementChild, ago = plays[0][0].ago;
+    const fresh = since !== null && since + ago < 10;
+    top.classList.toggle("fresh", fresh);
+    top.lastElementChild.textContent = fresh ? "just now" : -ago + " s after";
   };
   const tvTick = () => {
+    // Asked here only if it's on screen: from Home, nobody saw the question.
+    if ($("#tvAsk").offsetParent) tvOwed = true;
     const since = tvSince();
     const left = since === null ? null : Math.max(0, Math.ceil(TV_SYNC_S - since));
     $("#tvLeft").textContent = left === null ? "" : " " + left + " s left";
@@ -2944,7 +2953,9 @@ const homeColleges = (state) => {
     if ($("#tvCard").hidden) return;
     if (sync.tap && sync.tap !== tvTap) {
       // Home Assistant's button, or another page. Not the second of two quick taps here.
-      if (!tvSent && Date.now() - tvTapped > 5000) { tvTapped = 0; tvOwed = false; }
+      // The panel's time for a tap is whole seconds, so two in one second read
+      // as one and the second's answer never shows here: tvSent runs out too.
+      if (Date.now() - tvTapped > (tvSent ? 15000 : 5000)) { tvTapped = 0; tvOwed = false; }
       tvSent = false;
       tvTap = sync.tap;
     }
@@ -2952,7 +2963,6 @@ const homeColleges = (state) => {
     $("#tvMain").hidden = asking;
     $("#tvAsk").hidden = !asking;
     if (asking) {
-      tvOwed = true;
       $("#tvWhich").hidden = waiting;
       $("#tvLater").hidden = waiting;
       $("#tvCatch").hidden = !waiting;

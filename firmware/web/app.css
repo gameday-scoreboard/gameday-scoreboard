@@ -515,7 +515,7 @@ body.keeping .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); 
 .tvcatch small { margin-top: 3px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .tvcatch #tvBar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); transition: width 1s linear; }
 #tvAsk .actions { justify-content: flex-end; margin-top: 12px; }
-@media (prefers-reduced-motion: reduce) { #tvBar { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tvcatch #tvBar { transition: none; } }
 .card .sub { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
 .card .sub:first-of-type { margin-top: 4px; }
 .ctl .val { color: var(--muted); font-size: 12px; min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }

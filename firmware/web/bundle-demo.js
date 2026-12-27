@@ -2768,23 +2768,24 @@ tvSent = false;
 [tvTapped, tvOwed] = before;
 renderTvSync();
 };
-$("#tvWrong").onclick = () => setGD({ tv_reject: 1 });
-$("#tvLater").onclick = () => setGD({ tv_pick: -1 });
+const tvAnswer = (params) => { tvOwed = true; setGD(params); };
+$("#tvWrong").onclick = () => tvAnswer({ tv_reject: 1 });
+$("#tvLater").onclick = () => tvAnswer({ tv_pick: -1 });
 $("#tvCancel").onclick = () => setGD({ tv_sync: 0 });
 const tvSince = () => {
 const from = tvTapped || (S.tv_sync.tap || 0) * 1000;
 return from ? Math.max(0, (Date.now() - from) / 1000) : null;
 };
-const tvRow = (e, i, waiting, fresh) => {
-const row = el("button", "tvplay" + (fresh ? " fresh" : ""));
+const tvRow = (e, i, waiting) => {
+const row = el("button", "tvplay");
 const what = el("b", null, e.text);
 if (e.kind === "score") what.prepend(el("i", "tvscore", "Score"), " ");
 const sync = S.tv_sync;
 const under = [e.kind === "score" ? sync.away + " " + e.away + " \u2013 " + sync.home + " " + e.home : e.down, e.clock];
 const words = el("span");
 words.append(what, el("small", null, under.filter(Boolean).join(" \u00b7 ")));
-row.append(words, el("span", null, waiting ? (fresh ? "just now" : -e.ago + " s after") : e.ago + " s ago"));
-row.onclick = () => setGD({ tv_pick: i });
+row.append(words, el("span", null, waiting ? -e.ago + " s after" : e.ago + " s ago"));
+row.onclick = () => tvAnswer({ tv_pick: i });
 return row;
 };
 const renderTvPlays = () => {
@@ -2793,13 +2794,19 @@ const waiting = sync.result === "waiting";
 const since = waiting ? tvSince() : null;
 let plays = (sync.scores || []).map((e, i) => [e, i]);
 if (waiting) plays = plays.reverse();
-const fresh = (e, n) => n === 0 && since !== null && since + e.ago < 10;
-const sig = JSON.stringify([sync.result, sync.scores, plays.length > 0 && fresh(plays[0][0], 0)]);
-if (sig === tvSig) return;
+const sig = JSON.stringify([sync.result, sync.scores]);
+if (sig !== tvSig) {
 tvSig = sig;
-$("#tvPlays").replaceChildren(...plays.map(([e, i], n) => tvRow(e, i, waiting, fresh(e, n))));
+$("#tvPlays").replaceChildren(...plays.map(([e, i]) => tvRow(e, i, waiting)));
+}
+if (!waiting || !plays.length) return;
+const top = $("#tvPlays").firstElementChild, ago = plays[0][0].ago;
+const fresh = since !== null && since + ago < 10;
+top.classList.toggle("fresh", fresh);
+top.lastElementChild.textContent = fresh ? "just now" : -ago + " s after";
 };
 const tvTick = () => {
+if ($("#tvAsk").offsetParent) tvOwed = true;
 const since = tvSince();
 const left = since === null ? null : Math.max(0, Math.ceil(TV_SYNC_S - since));
 $("#tvLeft").textContent = left === null ? "" : " " + left + " s left";
@@ -2823,7 +2830,7 @@ tvTimer = 0;
 }
 if ($("#tvCard").hidden) return;
 if (sync.tap && sync.tap !== tvTap) {
-if (!tvSent && Date.now() - tvTapped > 5000) { tvTapped = 0; tvOwed = false; }
+if (Date.now() - tvTapped > (tvSent ? 15000 : 5000)) { tvTapped = 0; tvOwed = false; }
 tvSent = false;
 tvTap = sync.tap;
 }
@@ -2831,7 +2838,6 @@ const asking = waiting || sync.result === "pick";
 $("#tvMain").hidden = asking;
 $("#tvAsk").hidden = !asking;
 if (asking) {
-tvOwed = true;
 $("#tvWhich").hidden = waiting;
 $("#tvLater").hidden = waiting;
 $("#tvCatch").hidden = !waiting;
