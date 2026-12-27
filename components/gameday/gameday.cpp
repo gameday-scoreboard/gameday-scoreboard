@@ -82,6 +82,10 @@ static_assert(::espn::kResetPowerOn == ESP_RST_POWERON && ::espn::kResetSoftware
 
 // Survives a restart, a crash and a watchdog (health.h)
 RTC_NOINIT_ATTR static ::espn::BootLog boot_log;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+// Set by forget_dark(), for the restart it comes before: setup needs the screen.
+static bool light_next_start = false;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+// asleep_at_boot() left the panel off as it was when it restarted itself.
+static bool still_dark = false;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 // A skipped night, the night's light and the wake's state, over the panel's
 // own restart (kept_rtc.h).
@@ -765,7 +769,7 @@ void GamedayComponent::setup() {
   // first loop rather than at full brightness until the first tick, 10 s on.
   ::espn::rtc_after_start(night_rtc, wake_rtc, (int) esp_reset_reason());
   this->night_skip_until_ = ::espn::rtc_skip(night_rtc);
-  ::espn::rtc_load_light(night_rtc, this->night_light_, this->night_boot_);
+  ::espn::rtc_load_light(night_rtc, this->night_light_, this->night_boot_, still_dark);
   this->defer([this]() { this->night_tick_(); });
   if (::espn::rtc_load_wake(wake_rtc, this->wake_state_) && this->wake_state_.asleep)
     ESP_LOGI(TAG, "Game-day wake: off since the last game, as After the game asks");
@@ -3258,7 +3262,7 @@ void GamedayComponent::dump_config() {
 }
 
 void GamedayComponent::on_shutdown() {
-  ::espn::boot_log_planned(boot_log);
+  ::espn::boot_log_planned(boot_log, this->display_ != nullptr && !this->display_on() && !light_next_start);
   this->team_leave_();  // another panel can have this one's game now
   bool sync = false;
   // An effect picked just before Reboot or an install, still waiting out
@@ -4568,10 +4572,14 @@ void GamedayComponent::save_night_skip_() { ::espn::rtc_save_skip(night_rtc, thi
 
 bool GamedayComponent::asleep_at_boot() {
   ::espn::rtc_after_start(night_rtc, wake_rtc, (int) esp_reset_reason());
-  return ::espn::rtc_asleep(night_rtc, wake_rtc);
+  still_dark = ::espn::boot_log_dark(boot_log, (int) esp_reset_reason());
+  return ::espn::rtc_asleep(night_rtc, wake_rtc, still_dark);
 }
 
-void GamedayComponent::forget_dark() { ::espn::rtc_forget_dark(night_rtc, wake_rtc); }
+void GamedayComponent::forget_dark() {
+  ::espn::rtc_forget_dark(night_rtc, wake_rtc);
+  light_next_start = true;
+}
 
 void GamedayComponent::save_wake_state_() { ::espn::rtc_save_wake(wake_rtc, this->wake_state_); }
 
