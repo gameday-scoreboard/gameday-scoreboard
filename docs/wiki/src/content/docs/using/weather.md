@@ -195,4 +195,4 @@ Tap **The usual sources** under **Weather from** to go back at any time. The key
 
 ## In a backup
 
-The town, the switch, **Degrees**, **Bottom line**, **Look** and **Weather from** are kept in a [settings backup](/using/backup/). The key isn't: paste it in again on a panel you restore onto. Until you do, the weather comes from the usual sources.
+The town, the switch, **Degrees**, **Bottom line**, **Look** and **Weather from** are kept in a [settings backup](/using/backup/). The key isn't. Restoring leaves a key the panel already has as it was. On a panel with no key, like a new one or one after a factory reset, paste yours in again; until you do, the weather comes from the usual sources.
