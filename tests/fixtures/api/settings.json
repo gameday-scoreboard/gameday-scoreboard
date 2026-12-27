@@ -79,6 +79,8 @@
   "wxunit": 0,
   "wxline": 0,
   "wxlook": 1,
+  "clklook": 0,
+  "clkdate": true,
   "flrad": 1,
   "flface": 0,
   "fllook": 0,
@@ -169,6 +171,7 @@
       ]
     }
   ],
+  "rots": "My rotation=weather|60,pic:2849137201|20,scoreboard|60",
   "big": "game",
   "serpentine": false,
   "panels": 2,

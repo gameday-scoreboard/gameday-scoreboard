@@ -13,13 +13,15 @@ To keep the board busy, add favorites from leagues that are in season, or switch
 
 ## Does it work during the offseason?
 
-Yes. Between seasons it shows the clock above, with your team's next game when ESPN has one. You can also show the clock page any time: set **Showing** under the board on the device page's Home tab. See [Brightness and the clock](/using/brightness-and-clock/).
+Yes. Between seasons it shows the clock above, with your team's next game when ESPN has one. You can also show the clock page any time: add **Clock** to the list under **Choose what to show** on the device page's Home tab and tap its picture. See [Brightness and the clock](/using/brightness-and-clock/).
 
 ## My team is playing. Why does it still show the clock?
 
-**Showing** is set to another page. A page you pick there, like **Clock**, **Effects** or **Smart board**, stays up until somebody picks another, even while your team is playing. To go back, open the app or the device page, and on the Home tab set **Showing** to **Scoreboard**.
+The panel is on another page. A **Clock**, **Effects** or **Smart board** page picked in the app, in Home Assistant or with the remote stays up until somebody picks another, even while your team is playing. To go back, set **Choose what to show** in the app to **Scoreboard**, or tap the Scoreboard's picture in the list under **Choose what to show** on the device page's Home tab.
 
-To have a clock or an effect only between games, leave **Showing** on **Scoreboard** and set **After the game** on the Display tab instead. See [Showing](/using/brightness-and-clock/#showing-the-scoreboard-or-the-clock).
+With a list playing on the device page, the game takes the panel only while **Games take over** is on. It's under **Before and after a game** on the Teams tab. See [Your own rotation](/using/rotation/#when-your-team-plays).
+
+To have a clock or an effect only between games, leave the panel on the **Scoreboard** and set **After the final** on the Display tab instead. See [Choose what to show](/using/brightness-and-clock/#choose-what-to-show-the-scoreboard-or-the-clock).
 
 ## Which leagues does it cover?
 
@@ -37,7 +39,7 @@ No. Every time on the panel is 12-hour, like **7:05 PM**: the clock, kickoff tim
 
 ## Can it turn off at night?
 
-Yes. Turn on **Night schedule** under **Schedule** on the device page's Display tab and pick the hours. It can dim the panel to a night brightness or turn the screen off, and a live game for your team or a favorite keeps it bright until the game ends. See [Night schedule](/using/brightness-and-clock/#night-schedule).
+Yes. Open **Night schedule** on the device page's Display tab, pick **Dim** or **Go dark**, and set the hours. **Dim** takes the panel down to a night brightness, and a live game for your team or a favorite, or a race, a golf round or a bout you follow, keeps it bright until it ends. **Go dark** turns the screen off, and it stays dark during a game too. See [Night schedule](/using/brightness-and-clock/#night-schedule).
 
 ## Can I use it outside?
 
@@ -82,7 +84,7 @@ If your internet plan has a data cap, **ESPN data** under **Diagnostics** on the
 
 ## Can I follow more than one team?
 
-Yes. **Favorite teams** holds up to 16 teams from any league, in priority order. Turn on **Only today's games** to cycle through only the favorites playing today. When two favorites play at once, the panel sticks with the higher one, or alternates between them if you choose **Alternate**. See [Favorite teams](/using/favorites/).
+Yes. **Favorite teams** holds up to 16 teams from any league, in priority order. Turn on **Only today's games** to cycle through only the favorites playing today. When two favorites play at once, the panel sticks with the higher one, or takes turns between them if you choose **Take turns**. See [Favorite teams](/using/favorites/).
 
 ## Can I use a remote?
 
@@ -96,7 +98,7 @@ See [Remote](/using/remote/).
 
 ## Will it update itself?
 
-It checks for a new release every six hours, and the device page shows an **Install** button when one is out. If you turn on **Install updates automatically** on the device page's Device tab, the panel installs a new release on its own between 3 and 5 AM, never during a live game it's showing. That switch is off unless you turn it on. While it's off and a release is waiting, the ticker says **Update ready: open the Game Day app** for an hour a day, from 5 PM or the first time after that it's on screen, never during a live game the panel follows.
+It checks for a new release every six hours, and the device page shows an **Install** button when one is out. If you turn on **Install updates automatically** on the device page's Device tab, the panel installs a new release on its own between 3 and 5 AM, never during a live game it's showing, or a race, a golf round or a bout. That switch is off unless you turn it on. While it's off and a release is waiting, the ticker says **Update ready: open the Game Day app** for an hour a day, from 5 PM or the first time after that it's on screen, never during a live game the panel follows.
 
 Your team and settings stay through an update. See [Updates](/using/updates/).
 

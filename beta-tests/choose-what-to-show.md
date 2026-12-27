@@ -1,0 +1,1 @@
+- try: On the Home tab, the list of screens and pictures is called Choose what to show. With a remote paired, open Remote and a button's list: the same name heads the Scoreboard, Clock, Smart board and Effects choices.

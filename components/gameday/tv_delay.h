@@ -334,12 +334,17 @@ class TvHold {
   bool final_waits(const GameSnapshot &board) const {
     return this->count_ != 0 && this->state_ == GameState::POST && board.state != GameState::POST;
   }
-  // A Live games scan no longer lists the board's game: true to stay on it
-  // and read it, so a game that ended since its last read still gets its
-  // waiting scores and its final up. Once a game: one that reads as still on
-  // is left out of the list for another reason, and Switch every may leave it.
-  bool stay_for_end(const GameSnapshot &board) {
-    if (this->delay_ == 0 || board.state != GameState::IN || !this->follows(board))
+  // A Live games scan is back. listed: the board's game is among the live
+  // ones. True to stay on a game that isn't and read it, so one that ended
+  // since its last read still gets its waiting scores, its final and its win
+  // up. With a delay for any game, without one for a favorite's (fav), which
+  // Favorites take over keeps up until it ends. Once until it is listed
+  // again: a game that reads as still on is left out of the list for another
+  // reason, and Switch every may leave it.
+  bool stay_for_end(const GameSnapshot &board, bool fav, bool listed) {
+    if (listed)
+      this->end_asked_ = false;
+    if (listed || (this->delay_ == 0 && !fav) || board.state != GameState::IN || !this->follows(board))
       return false;
     if (this->final_waits(board))
       return true;
@@ -540,7 +545,7 @@ class TvHold {
   uint32_t tap_ms_{0};    // the press
   uint32_t asked_ms_{0};  // Wrong play?, which can come long after it
   bool tap_here_{false};  // it was for the game the reads are of
-  bool end_asked_{false};  // stay_for_end() was true for this game
+  bool end_asked_{false};  // stay_for_end() was true since a scan last listed this game
   char tap_away_[8]{}, tap_home_[8]{};
   uint8_t before_{0};  // the delay before the press
   uint32_t steps_{0};

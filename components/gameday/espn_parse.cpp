@@ -221,15 +221,13 @@ std::string scan_url(League league, int64_t now_epoch, bool top25, uint32_t grou
 std::string dark_logo(const char *url) {
   if (url == nullptr)
     return "";
-#if LEAGUE_GLEAGUE() || LEAGUE_MCVB()
-  // ".../guid/<id>/logos/default.png", where ESPN keeps a few teams' logos.
+  // ".../guid/<id>/logos/default.png", where ESPN keeps some small schools' logos.
   const char *guid = strstr(url, "/guid/");
   const char *file = guid != nullptr ? strstr(guid, "/default.png") : nullptr;
   if (file != nullptr)
     return std::string("https://a.espncdn.com/combiner/i?img=")
         .append(guid, file - guid)
         .append("/default-dark.png&w=64&h=64");
-#endif
   // "/500/" becomes "/500-dark/", and a team logo goes through the resizer.
   const char *dark = strstr(url, "/500/");
   const char *path = strstr(url, "/i/teamlogos/");
@@ -305,9 +303,7 @@ static void hockey_snapshot([[maybe_unused]] League league, [[maybe_unused]] Gam
 #if LEAGUE_PWHL()
   g.nhl.pwhl = league == League::PWHL;
 #endif
-#if LEAGUE_WCHK()
-  g.nhl.college = league == League::WCHK;
-#endif
+  g.nhl.college = college_hockey(league);
 }
 
 GameSnapshot final_snapshot(const Final &f) {
@@ -333,6 +329,8 @@ GameSnapshot final_snapshot(const Final &f) {
   g.opp_logo = team_logo_url((League) f.league, f.home_id, f.home_abbr.c_str());
   g.sport = league_sport((League) f.league);
   hockey_snapshot((League) f.league, g);
+  g.soc.team_shootout = f.away_shootout;
+  g.soc.opp_shootout = f.home_shootout;
   g.game_name = f.round;  // "" off a tournament row; a card's snapshot, built once per card like the logos above
   return g;
 }
@@ -740,18 +738,15 @@ using detail::records_line;
 using detail::venue_line;
 
 std::string no_game_text(bool clock_set, bool live_mode, bool no_game_confirmed, uint32_t misses, bool captive,
-                         uint32_t since_join_ms) {
+                         uint32_t since_join_ms, Net net) {
   if (captive)
     return "Wi-Fi needs a sign-in";
-  if (clock_late(clock_set, since_join_ms))
-    return "No internet";
-  if (!clock_set)
+  const bool late = clock_late(clock_set, since_join_ms);
+  if (!clock_set && !late)
     return "Getting ready";
-  if (live_mode)
+  if (!late && no_game_confirmed && !(live_mode && misses >= kLiveMisses))
     return "";
-  if (!no_game_confirmed && misses > 0)
-    return "Can't reach ESPN";
-  return "";
+  return trouble_head(score_trouble(late, misses, net));
 }
 
 std::string status_text(const GameSnapshot &s, const TickerOptions &o, const std::string &kickoff_local) {
@@ -990,16 +985,31 @@ static int64_t epoch_from_civil(int y, int mo, int d, int h, int mi, int sec) {
   return days * 86400 + h * 3600 + mi * 60 + sec;
 }
 
+int scan_counts(const char *s, const char *widths, const char *seps, int *out) {
+  int n = 0;
+  for (; widths[n] != '\0'; n++) {
+    if (n != 0 && *s++ != seps[n - 1])
+      return n;
+    int v = 0, digits = 0;
+    for (; digits < widths[n] - '0' && *s >= '0' && *s <= '9'; digits++)
+      v = v * 10 + (*s++ - '0');
+    if (digits == 0)
+      return n;
+    out[n] = v;
+  }
+  return n;
+}
+
 // "2026-09-05T19:30Z" or "2026-09-05T19:30:00Z" (ESPN always sends UTC).
 // The field widths keep a run of digits from overflowing an int, and a date
 // out of range reads as no date, like garbage does.
 int64_t parse_iso8601_z(const char *s) {
   if (s == nullptr)
     return 0;
-  int y = 0, mo = 0, d = 0, h = 0, mi = 0, sec = 0;
-  int n = sscanf(s, "%4d-%2d-%2dT%2d:%2d:%2d", &y, &mo, &d, &h, &mi, &sec);
-  if (n < 5 || y < 1970 || mo < 1 || mo > 12 || d < 1 || d > 31 || h < 0 || h > 23 || mi < 0 || mi > 59 ||
-      sec < 0 || sec > 60)
+  int t[6] = {};
+  const int n = scan_counts(s, "422222", "--T::", t);
+  const int y = t[0], mo = t[1], d = t[2], h = t[3], mi = t[4], sec = t[5];
+  if (n < 5 || y < 1970 || mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || sec > 60)
     return 0;
   return epoch_from_civil(y, mo, d, h, mi, sec);
 }

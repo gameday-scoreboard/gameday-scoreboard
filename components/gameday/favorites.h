@@ -23,7 +23,10 @@ struct FavGame {
   GameState state{GameState::NOT_FOUND};
   int64_t kickoff_epoch{0};
   bool time_tbd{false};    // no kickoff time yet: kickoff_epoch is a midnight Eastern placeholder
-  int64_t final_epoch{0};  // when the panel first saw it go final; 0 = fetched already final
+  // When the panel first saw it go final, 0 = fetched already final. A final
+  // seen while another favorite had the board counts again from its turn.
+  int64_t final_epoch{0};
+  bool final_new{false};  // that final hasn't had the board yet
   // How far ahead (or back, for a final) a card may be and still cycle while
   // idle; 0 = no limit. Football has none, so a bye week never hides a team;
   // other leagues use it to drop a team that is out of season.
@@ -54,6 +57,18 @@ inline bool fav_read_due(bool missing, uint32_t fetched_ms, uint32_t now, uint32
 // The retry on a dark screen: a football final can stay the team's "next"
 // game for days, and every read of it would be one the owner never sees.
 static const uint32_t kFavDarkRetryMs = 15u * 60u * 1000u;
+
+// How long until the team is read again when its page still names the final it
+// had. lookahead is the look at the coming days (Job::lookahead): 2 found no
+// game, so with the six-hour refresh. Otherwise (it failed, or the league has
+// none, which season_list in leagues.h says) every 15 minutes, since ESPN can
+// name the next game any time. Football plays once a week, so every hour from
+// 12 hours after its kickoff, as after a team's last game of the season.
+inline uint32_t fav_same_final_ms(bool football, int lookahead, int64_t since_kickoff_s, uint32_t refresh_ms) {
+  if (lookahead == 2)
+    return refresh_ms;
+  return (football && lookahead == 0 && since_kickoff_s >= 12 * 3600 ? 60u : 15u) * 60u * 1000u;
+}
 
 // The stamp a favorite keeps when the answer to its read is thrown away,
 // because the owner changed the favorites or the mode while it ran. That read
@@ -119,6 +134,32 @@ struct FavChoice {
   bool again{false};  // the playlist moved on and came back to the card already up (a playlist of one)
 };
 
+// A final seen while another favorite had the board waits this long for its
+// turn (Stick with the higher team can keep it waiting). Later it is old news.
+constexpr int64_t kFinalWaitS = 5 * 60;
+// A final keeps the board this long before another favorite's game takes it,
+// so a win is celebrated to its end (kCelebWinMs) and the score can be read.
+constexpr int64_t kFinalFirstS = 15;
+
+// The final has had its time on the board (After the final), or waited too
+// long for a turn. A game fetched already final never had one coming.
+inline bool fav_final_over(int64_t final_epoch, bool final_new, int64_t now, int64_t release_s) {
+  return now - final_epoch >= (final_new && release_s < kFinalWaitS ? kFinalWaitS : release_s);
+}
+
+// On Stick with Score banner and Jump to the action both off, nothing reads the
+// other favorites' games until the one on the board is over, hours later.
+constexpr int64_t kFinalLateS = 5 * 60;
+
+// There, when a game just found over went final, for After the final: now, or
+// the last read of it when that is longer ago. It ended some time since, and a
+// game that ended long ago doesn't keep a live one off the board. on_board: the
+// board has had it since before last_read, or it was picked with the remote,
+// so it gets its whole time however long ago that read was.
+inline int64_t fav_final_epoch(int64_t now, int64_t last_read, bool on_board) {
+  return on_board || last_read == 0 || now - last_read <= kFinalLateS ? now : last_read;
+}
+
 inline bool fav_locked(const FavGame &g, int64_t now, const FavRules &r) {
   if (!g.valid)
     return false;
@@ -130,7 +171,7 @@ inline bool fav_locked(const FavGame &g, int64_t now, const FavRules &r) {
       // A TBD game has no kickoff to count down to; it locks once it starts.
       return !g.time_tbd && g.kickoff_epoch - now <= r.lockon_s;
     case GameState::POST:
-      return g.final_epoch != 0 && now - g.final_epoch < r.release_s;
+      return g.final_epoch != 0 && !fav_final_over(g.final_epoch, g.final_new, now, r.release_s);
     default:
       return false;
   }
@@ -142,6 +183,37 @@ constexpr int64_t kLateStartS = 15 * 60;
 // Reads a FavGame or a GameSnapshot.
 template<typename G> inline bool fav_start_late(const G &g, int64_t now) {
   return g.state == GameState::PRE && !g.time_tbd && now - g.kickoff_epoch > kLateStartS;
+}
+
+// Does a favorite's game that is off the board get polls of its own? While it
+// is under way, or due to be (ESPN can say PRE a poll or two past kickoff):
+// for Jump to the action and the score banner (extras), or for what Stick
+// needs for a delayed start (pick_favorite), which is the delayed game itself,
+// to see it begin, and with its countdown on the board the others, to see one
+// that is on. Two favorites playing each other are covered by the board's own
+// poll. What fills the gaps between reads (the ticker's other games, two or
+// four games on screen) waits for these polls and no others, or it would wait
+// for one that never comes. Reads GameSnapshots.
+template<typename G> inline bool fav_side_polled(const G &g, const G &board, bool extras, bool stick, int64_t now) {
+  if (!g.valid || g.event_id == board.event_id)
+    return false;
+  if (!extras && !(stick && (fav_start_late(board, now) || fav_start_late(g, now))))
+    return false;
+  return g.state == GameState::IN || (g.state == GameState::PRE && !g.time_tbd && g.kickoff_epoch <= now);
+}
+
+// A final nothing but the remote moves off the board yet: it waits for its
+// turn, or its turn just began.
+inline bool fav_final_first(const FavGame &g, int64_t now) {
+  return g.valid && g.state == GameState::POST && g.final_epoch != 0 &&
+         (g.final_new || now - g.final_epoch < kFinalFirstS);
+}
+
+// The final on the board has its first seconds, and then another favorite's
+// game takes turns with it: a card between games put up now would be cut off
+// by that game. other: another favorite's game is locked.
+inline bool fav_final_then_game(const FavGame &board, bool other, int64_t now, const FavRules &r) {
+  return r.alternate && other && fav_final_first(board, now);
 }
 
 // May the idle playlist show this card? `today` applies the today-only filter.
@@ -232,10 +304,14 @@ inline FavChoice pick_favorite(const std::vector<FavGame> &games, int64_t now, c
           c.index = i;
           break;
         }
-    } else if (locked(current) && now - shown_since < r.rotate_s) {
-      c.index = current;
     } else {
-      c.index = fav_next_(games, current, locked);
+      // A final seen while another game had the board takes it now, not at the
+      // next flip. Two together go one after the other.
+      const int fin = fav_next_(games, current, [&](int i) { return locked(i) && games[i].final_new; });
+      if (locked(current) && (fav_final_first(games[current], now) || (fin < 0 && now - shown_since < r.rotate_s)))
+        c.index = current;
+      else
+        c.index = fin >= 0 ? fin : fav_next_(games, current, locked);
     }
     return c;
   }
@@ -476,6 +552,16 @@ struct FavRef {
   uint32_t id{0};
 };
 
+// The ids of the favorites that can play in one league (same_clubs), for a
+// read of its games.
+inline std::vector<uint32_t> watched_ids(const std::vector<FavRef> &favs, uint8_t league) {
+  std::vector<uint32_t> ids;
+  for (const auto &f : favs)
+    if (same_clubs(f.league, league))
+      ids.push_back(f.id);
+  return ids;
+}
+
 // The list position (the priority) of the best favorite playing in g, -1
 // when no favorite is.
 inline int live_fav_rank(const LiveGame &g, const std::vector<FavRef> &favs) {
@@ -537,6 +623,14 @@ inline int64_t take_over_rescan_at(int64_t now, int64_t fav_kickoff) {
     return fav_kickoff;
   return now + (now - fav_kickoff < 20 * 60 ? 2 * 60 : 10 * 60);
 }
+
+// The same for Live games back, after a restart, on the game it followed
+// before (startup.h, LiveCache): it got there with no scan, so nothing has
+// said when another favorite's game starts. With a favorite's game up
+// (live_fav, its place in the list) the scan is due now: it stays on that game
+// unless take_over_pick has another. Any other game keeps what was set: a scan
+// can move a random pick to another game, and a restart shouldn't.
+inline int64_t take_over_rescan_back(int live_fav, int64_t scan_at) { return live_fav >= 0 ? 1 : scan_at; }
 
 // The same after a scan where a league's read failed: that league's favorite
 // kickoff can be missing from `next`, so the rescan already set stays when it

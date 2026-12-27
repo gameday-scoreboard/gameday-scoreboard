@@ -270,23 +270,24 @@ static void test_edges() {
   e.read(game(7, 3));
   e.wait(10000);
   CHECK(e.read(game(14, 3)));
-  CHECK(e.hold.stay_for_end(e.shown));
-  CHECK(!e.hold.stay_for_end(e.shown));
+  CHECK(e.hold.stay_for_end(e.shown, false, false));
+  CHECK(!e.hold.stay_for_end(e.shown, false, false));
   CHECK(e.read(game(14, 3)));  // it reads as still on: Switch every may leave it
-  CHECK(!e.hold.stay_for_end(e.shown));
+  CHECK(!e.hold.stay_for_end(e.shown, false, false));
   CHECK(e.read(game(14, 3, GameState::POST)));
-  CHECK(e.hold.stay_for_end(e.shown) && e.hold.stay_for_end(e.shown));
+  CHECK(e.hold.stay_for_end(e.shown, false, false) && e.hold.stay_for_end(e.shown, false, false));
   e.wait(60000);
-  CHECK(e.shown.state == GameState::POST && !e.hold.stay_for_end(e.shown));
-  // Another game gets its own look. None with nothing on the board or no delay.
+  CHECK(e.shown.state == GameState::POST && !e.hold.stay_for_end(e.shown, false, false));
+  // Another game gets its own look. None with nothing on the board, or with
+  // no delay for a game that isn't a favorite's.
   e.shown = GameSnapshot{};
   e.loop();
-  CHECK(!e.hold.stay_for_end(e.shown));
+  CHECK(!e.hold.stay_for_end(e.shown, false, false));
   e.read(game(0, 0, GameState::IN, "401772002", 12));
-  CHECK(e.hold.stay_for_end(e.shown));
+  CHECK(e.hold.stay_for_end(e.shown, false, false));
   Board z(0);
   z.read(game(7, 3));
-  CHECK(!z.hold.stay_for_end(z.shown));
+  CHECK(!z.hold.stay_for_end(z.shown, false, false));
 
   // A shorter delay lets go of what is old enough at the next pass; off lets
   // go of all of it.
@@ -746,11 +747,52 @@ static void test_words() {
   CHECK(points(Sport::SOCCER, 1) == "goal" && points(Sport::VOLLEYBALL, 1) == "score");
 }
 
+// Favorites take over, no delay: the favorite's game ends between the board's
+// last read and the next look for live games, which no longer lists it.
+static void test_ended_before_the_look() {
+  Board b(0);
+  b.read(game(24, 21));
+  b.wait(8000);
+  const GameSnapshot last = b.shown;
+  CHECK(last.state == GameState::IN);
+  // Moving on here would leave the win unread. The board stays and reads.
+  CHECK(b.hold.stay_for_end(b.shown, true, false));
+  GameSnapshot over = game(24, 21, GameState::POST);
+  over.completed = true;
+  CHECK(!b.read(over));  // up at once
+  CHECK(b.shown.state == GameState::POST);
+  CHECK(decide_splash(last, b.shown, false, false).text == "DAL WINS!");
+  CHECK(!b.hold.stay_for_end(b.shown, true, false));  // its final is up: the next look moves on
+
+  // Nobody's favorite: the board moves on, as Switch every does.
+  Board n(0);
+  n.read(game(24, 21));
+  CHECK(!n.hold.stay_for_end(n.shown, false, false));
+
+  // ESPN still calls it in progress, or doesn't give it: once, then the next
+  // look may leave it.
+  Board s(0);
+  s.read(game(24, 21));
+  CHECK(s.hold.stay_for_end(s.shown, true, false));
+  CHECK(!s.read(game(24, 21)));
+  CHECK(!s.hold.stay_for_end(s.shown, true, false));
+  Board f(0);
+  f.read(game(24, 21));
+  CHECK(f.hold.stay_for_end(f.shown, true, false));
+  CHECK(!f.hold.stay_for_end(f.shown, true, false));
+
+  // One look in the third quarter that missed the game doesn't use up its
+  // final: the looks after it listed the game again.
+  CHECK(!s.hold.stay_for_end(s.shown, true, true));
+  CHECK(s.hold.stay_for_end(s.shown, true, false));
+}
+
 int main() {
   test_whole();
   test_off();
   test_thirty();
   test_edges();
+  test_ended_before_the_look();
   test_sync();
   test_wrong_play();
   test_not_here_yet();

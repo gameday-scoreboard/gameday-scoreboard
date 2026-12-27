@@ -21,7 +21,7 @@ namespace esphome {
 namespace gameday {
 
 // A panel that holds its game for the TV tells of a score that much later.
-static_assert(::espn::kTeamCelebKeepMs >= ::espn::kTvDelayMaxSeconds * 1000u + 20000u,
+static_assert(::espn::kTeamHeardKeepMs >= ::espn::kTvDelayMaxSeconds * 1000u + 20000u,
               "a score told after the longest TV delay is still one celebrated here");
 
 static const char *const TAG = "gameday.team";
@@ -207,10 +207,11 @@ void GamedayComponent::team_send_(::espn::TeamNote &note, bool all) {
 }
 
 // The game this panel has on its board, and why. None while nobody can see
-// it (a dark screen, another page under Showing), so another panel may have it.
+// it (team_has_board()).
 ::espn::GameClaim GamedayComponent::team_claim_() const {
   ::espn::GameClaim c;
-  if (this->standby_ || this->showing_ != ::espn::Showing::BOARD || this->demo_playing_())
+  if (!::espn::team_has_board(this->standby_, this->showing_ == ::espn::Showing::BOARD, this->demo_playing_(),
+                              this->keep_up()))
     return c;
   if (this->favorites_mode_()) {
     if (!this->fav_locked_ || this->fav_shown_ < 0 || this->fav_shown_ >= (int) this->fav_.size() ||
@@ -274,7 +275,9 @@ const char *GamedayComponent::team_name_() const {
 }
 
 bool GamedayComponent::team_can_play_(uint32_t now) {
-  return ::espn::team_can_play(this->screen_dark(), this->board_page_up_(), this->splash_ms_, now);
+  // Nor over a win that has the screen for its ten seconds (win_turn.h)
+  return !this->sport_.wins.on &&
+         ::espn::team_can_play(this->screen_dark(), this->board_page_up_(), this->splash_ms_, now);
 }
 
 bool GamedayComponent::team_follows_(uint8_t league, uint32_t id) const {
@@ -351,6 +354,8 @@ void GamedayComponent::team_score_(::espn::CelebPlan &celeb) {
       this->prev_, g, ::espn::decide_splash(this->prev_, g, true, true), ::espn::CelebLevel::FULL, true, true, false);
   const bool left = p.kind == ::espn::CelebKind::WIN ? ::espn::celeb_team_won(g) : g.team_score > this->prev_.team_score;
   const uint16_t us = (uint16_t) std::max(g.team_score, 0), them = (uint16_t) std::max(g.opp_score, 0);
+  t->scores.board((uint8_t) this->board_league_(), ::espn::event_number(g.event_id), g.team_id, us, g.opp_id, them,
+                  g.state == GameState::POST, millis());
   const ::espn::TeamScore s = {p.kind,
                                (uint8_t) this->board_league_(),
                                left ? g.team_id : g.opp_id,
@@ -368,8 +373,8 @@ void GamedayComponent::team_score_(::espn::CelebPlan &celeb) {
     celeb = ::espn::CelebPlan{};
     return;
   }
-  t->scores.keep(s, now);
-  this->team_say_(s, this->team_follows_(s.league, s.team), now);
+  t->scores.keep(s, now, true);
+  this->team_say_(::espn::team_shootout(s, g, left), this->team_follows_(s.league, s.team), now);
 }
 
 // A celebration the owner asked to see (celebrate_now_): the others play it

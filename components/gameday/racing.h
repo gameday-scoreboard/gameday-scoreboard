@@ -385,31 +385,32 @@ inline int64_t f1_time(const char *iso) { return parse_iso8601_z(iso); }
 
 // ---- The weekend read ------------------------------------------------------
 
+namespace detail {
+
+inline void fill_f1_weekend_filter(JsonDocument &f) {
+  JsonObject root = f.to<JsonObject>();
+  keep(keep_each(keep_each(root, "leagues"), "calendar"), {"label", "startDate", "endDate"});
+  JsonObject ev = keep_each(root, "events");
+  keep(ev, {"id", "name", "endDate"});
+  keep(keep_in(ev, "circuit"), {"id"});
+  JsonObject c = keep_each(ev, "competitions");
+  keep(c, {"id", "date"});
+  keep(keep_in(c, "type"), {"abbreviation", "text"});
+  keep(keep_in(keep_in(c, "status"), "type"), {"state"});
+  JsonObject a = keep_each(c, "competitors");
+  keep(a, {"id"});
+  keep(keep_in(a, "athlete"), {"shortName", "displayName"});
+}
+
+}  // namespace detail
+
 // ESPN's site scoreboard for a series: the weekend it lists (events[0]),
 // and the season calendar's next Grand Prix after `now` once that weekend
 // is over. True for a scoreboard document, even one with no event.
 template<typename TInput>
 bool parse_f1_weekend(TInput &input, int64_t now, F1Weekend &out, const RacingSeries &series = kF1Series) {
   JsonDocument filter(detail::json_allocator());
-  JsonObject cal = filter["leagues"][0]["calendar"][0].to<JsonObject>();
-  cal["label"] = true;
-  cal["startDate"] = true;
-  cal["endDate"] = true;
-  JsonObject ev = filter["events"][0].to<JsonObject>();
-  ev["id"] = true;
-  ev["name"] = true;
-  ev["endDate"] = true;
-  ev["circuit"]["id"] = true;
-  JsonObject c = ev["competitions"][0].to<JsonObject>();
-  c["id"] = true;
-  c["date"] = true;
-  c["type"]["abbreviation"] = true;
-  c["type"]["text"] = true;
-  c["status"]["type"]["state"] = true;
-  JsonObject a = c["competitors"][0].to<JsonObject>();
-  a["id"] = true;
-  a["athlete"]["shortName"] = true;
-  a["athlete"]["displayName"] = true;
+  detail::fill_f1_weekend_filter(filter);
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                              DeserializationOption::NestingLimit(20));
@@ -474,6 +475,30 @@ bool parse_f1_weekend(TInput &input, int64_t now, F1Weekend &out, const RacingSe
   w.valid = true;
   out = w;
   return true;
+}
+
+// ---- The drivers to follow -------------------------------------------------
+
+// The grid's codes, so Follow has drivers to pick before any read: the panel
+// reads the weekend only once F1 is followed, and ESPN names nobody until a
+// weekend's first session. ESPN's 22 at Abu Dhabi 2026, the season's last
+// race, who are also the 2027 grid Formula 1 announced on 2026-11-26. Each
+// is what f1_code makes of ESPN's name, so the race finds the driver by it.
+inline constexpr char kF1Grid[][4] = {"ALB", "ALO", "ANT", "BEA", "BOR", "BOT", "CAM", "COL", "GAS", "HAD", "HAM",
+                                      "HUL", "LAW", "LEC", "LIN", "NOR", "PER", "PIA", "RUS", "SAI", "STR", "VER"};
+
+// The codes Follow lists, each once: add(const char *) for this weekend's
+// drivers, then for the rest of the grid.
+template<typename F> void f1_follow_codes(const F1Weekend &w, F &&add) {
+  for (uint8_t i = 0; i < w.nn; i++)
+    add((const char *) w.names[i].code);
+  for (const char *code : kF1Grid) {
+    bool listed = false;
+    for (uint8_t i = 0; i < w.nn && !listed; i++)
+      listed = strcmp(w.names[i].code, code) == 0;
+    if (!listed)
+      add(code);
+  }
 }
 
 // ---- A session's reads -----------------------------------------------------
@@ -558,14 +583,23 @@ struct F1Status {
 inline bool board_finished(const char *status) { return status[0] == '\0' || !strcmp(status, "STATUS_FINAL"); }
 #endif
 
+namespace detail {
+
+inline void fill_f1_status_filter(JsonDocument &f) {
+  JsonObject root = f.to<JsonObject>();
+  keep(root, {"period", "flag"});
+  JsonObject type = keep_in(root, "type");
+  keep(type, {"state"});
+  if (kRacingBoards)
+    keep(type, {"name"});
+}
+
+}  // namespace detail
+
 // The competition's status: the lap (period), the flag and the state.
 template<typename TInput> bool parse_f1_status(TInput &input, F1Status &out) {
   JsonDocument filter(detail::json_allocator());
-  filter["period"] = true;
-  filter["flag"] = true;
-  filter["type"]["state"] = true;
-  if (kRacingBoards)
-    filter["type"]["name"] = true;
+  detail::fill_f1_status_filter(filter);
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                              DeserializationOption::NestingLimit(10));
@@ -591,12 +625,18 @@ struct F1Stat {
   uint8_t pits{0};  // pitsTaken
 };
 
+namespace detail {
+
+inline void fill_f1_stat_filter(JsonDocument &f) {
+  keep(keep_each(keep_each(keep_in(f.to<JsonObject>(), "splits"), "categories"), "stats"), {"name", "value"});
+}
+
+}  // namespace detail
+
 // One driver's statistics.
 template<typename TInput> bool parse_f1_stat(TInput &input, F1Stat &out) {
   JsonDocument filter(detail::json_allocator());
-  JsonObject st = filter["splits"]["categories"][0]["stats"][0].to<JsonObject>();
-  st["name"] = true;
-  st["value"] = true;
+  detail::fill_f1_stat_filter(filter);
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                              DeserializationOption::NestingLimit(10));

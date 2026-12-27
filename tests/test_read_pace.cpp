@@ -279,6 +279,18 @@ static void test_read_status() {
   CHECK(s.job() == 0);
   CHECK(s.shown() == 0);
   CHECK(s.shown_ms() == 130 * 1000);
+  // ESPN's silence counts from the first miss, not the latest, and a read
+  // that was never sent changes nothing.
+  CHECK(s.silent_ms() == 130 * 1000);
+  s.not_sent();
+  s.answered(0, 160 * 1000);
+  CHECK(s.silent_ms() == 130 * 1000);
+  s.answered(503, 190 * 1000);  // a refusal is an answer
+  CHECK(s.silent_ms() == 0);
+  s.not_sent();
+  CHECK(s.silent_ms() == 0);
+  s.answered(0, 0);  // millis() wrapped to 0: still a miss
+  CHECK(s.silent_ms() == 1);
   s.answered(200, 0);  // millis() wrapped to 0: still a read
   CHECK(s.shown_ms() == 1);
 }
