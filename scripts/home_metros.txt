@@ -6,7 +6,7 @@
 # name | region | country | latitude | longitude | teams
 #
 # region is the US state or Canadian province code, or the country's own name
-# for England. The point is the main city's center: an owner gets the metro
+# elsewhere. The point is the main city's center: an owner gets the metro
 # whose point is nearest, up to max_km. A team is its league key from
 # leagues.h and its abbreviation in teams.h; a team may be in more than one
 # metro (the Packers are Milwaukee's too). A line of just a name above and teams
@@ -69,6 +69,18 @@ Toronto | ON | CA | 43.65 | -79.38 | mlb:TOR mls:TOR nba:TOR wnba:TOR nhl:TOR
 Vancouver | BC | CA | 49.28 | -123.12 | mls:VAN nhl:VAN
 Winnipeg | MB | CA | 49.90 | -97.14 | nhl:WPG
 
+Boston | pwhl:BOS
+Detroit | pwhl:DET
+Las Vegas | pwhl:VGS
+Minneapolis-Saint Paul | pwhl:MIN
+Montreal | pwhl:MTL
+New York | pwhl:NY
+Ottawa | pwhl:OTT
+San Francisco Bay Area | pwhl:SJ
+Seattle | pwhl:SEA
+Toronto | pwhl:TOR pwhl:HAM
+Vancouver | pwhl:VAN
+
 Birmingham | England | GB | 52.49 | -1.89 | epl:AVL
 Bournemouth | England | GB | 50.72 | -1.88 | epl:BOU
 Brighton | England | GB | 50.82 | -0.14 | epl:BHA
@@ -82,3 +94,267 @@ Manchester | England | GB | 53.48 | -2.24 | epl:MAN epl:MNC
 Newcastle | England | GB | 54.98 | -1.61 | epl:NEW
 Nottingham | England | GB | 52.95 | -1.15 | epl:NFO
 Sunderland | England | GB | 54.91 | -1.38 | epl:SUN
+
+A Coruña | Spain | ES | 43.36 | -8.41 | laliga:DEP laliga:CEL
+Barcelona | Spain | ES | 41.39 | 2.17 | laliga:BAR laliga:ESP
+Bilbao | Spain | ES | 43.26 | -2.93 | laliga:ATH
+Elche | Spain | ES | 38.27 | -0.70 | laliga:ELC
+Madrid | Spain | ES | 40.42 | -3.70 | laliga:RMA laliga:ATM laliga:GET laliga:RAY
+Málaga | Spain | ES | 36.72 | -4.42 | laliga:MCF
+Pamplona | Spain | ES | 42.81 | -1.65 | laliga:OSA
+San Sebastián | Spain | ES | 43.32 | -1.98 | laliga:RSO
+Santander | Spain | ES | 43.46 | -3.81 | laliga:RAC
+Seville | Spain | ES | 37.39 | -5.98 | laliga:SEV laliga:BET
+Valencia | Spain | ES | 39.47 | -0.38 | laliga:VAL laliga:LEV laliga:VIL
+Vigo | Spain | ES | 42.24 | -8.72 | laliga:CEL laliga:DEP
+Villarreal | Spain | ES | 39.94 | -0.10 | laliga:VIL laliga:VAL laliga:LEV
+Vitoria-Gasteiz | Spain | ES | 42.85 | -2.67 | laliga:ALA
+
+Augsburg | Germany | DE | 48.37 | 10.90 | bundesliga:FCA bundesliga:MUN
+Berlin | Germany | DE | 52.52 | 13.41 | bundesliga:FCU
+Bremen | Germany | DE | 53.08 | 8.80 | bundesliga:SVW
+Cologne | Germany | DE | 50.94 | 6.96 | bundesliga:KOE bundesliga:B04 bundesliga:BMG
+Dortmund | Germany | DE | 51.51 | 7.47 | bundesliga:DOR bundesliga:S04
+Frankfurt | Germany | DE | 50.11 | 8.68 | bundesliga:SGE bundesliga:M05
+Freiburg | Germany | DE | 48.00 | 7.85 | bundesliga:SCF
+Gelsenkirchen | Germany | DE | 51.52 | 7.09 | bundesliga:S04 bundesliga:DOR
+Hamburg | Germany | DE | 53.55 | 9.99 | bundesliga:HSV
+Hoffenheim | Germany | DE | 49.27 | 8.84 | bundesliga:TSG
+Leipzig | Germany | DE | 51.34 | 12.37 | bundesliga:RBL
+Mainz | Germany | DE | 50.00 | 8.27 | bundesliga:M05 bundesliga:SGE
+Mönchengladbach | Germany | DE | 51.19 | 6.44 | bundesliga:BMG bundesliga:KOE bundesliga:B04
+Munich | Germany | DE | 48.14 | 11.58 | bundesliga:MUN bundesliga:FCA
+Paderborn | Germany | DE | 51.72 | 8.75 | bundesliga:SCP
+Saarbrücken | Germany | DE | 49.23 | 7.00 | bundesliga:ELV
+Stuttgart | Germany | DE | 48.78 | 9.18 | bundesliga:VFB
+
+Bergamo | Italy | IT | 45.70 | 9.67 | seriea:ATA
+Bologna | Italy | IT | 44.49 | 11.34 | seriea:BOL
+Cagliari | Italy | IT | 39.22 | 9.12 | seriea:CAG
+Como | Italy | IT | 45.81 | 9.09 | seriea:COMO seriea:MIL seriea:INT
+Florence | Italy | IT | 43.77 | 11.26 | seriea:FIO
+Frosinone | Italy | IT | 41.64 | 13.34 | seriea:FRO
+Genoa | Italy | IT | 44.41 | 8.93 | seriea:GEN
+Lecce | Italy | IT | 40.35 | 18.17 | seriea:LEC
+Milan | Italy | IT | 45.46 | 9.19 | seriea:MIL seriea:INT seriea:MON
+Naples | Italy | IT | 40.85 | 14.27 | seriea:NAP
+Parma | Italy | IT | 44.80 | 10.33 | seriea:PAR
+Reggio Emilia | Italy | IT | 44.70 | 10.63 | seriea:SAS
+Rome | Italy | IT | 41.90 | 12.50 | seriea:ROMA seriea:LAZ
+Turin | Italy | IT | 45.07 | 7.69 | seriea:JUV seriea:TOR
+Udine | Italy | IT | 46.07 | 13.24 | seriea:UDI
+Venice | Italy | IT | 45.44 | 12.32 | seriea:VEN
+
+Angers | France | FR | 47.48 | -0.56 | ligue1:ANG
+Auxerre | France | FR | 47.80 | 3.57 | ligue1:AUX
+Brest | France | FR | 48.39 | -4.49 | ligue1:BRE
+Le Havre | France | FR | 49.49 | 0.11 | ligue1:HAC
+Le Mans | France | FR | 48.01 | 0.20 | ligue1:MNS
+Lens | France | FR | 50.43 | 2.83 | ligue1:RCL ligue1:LILL
+Lille | France | FR | 50.63 | 3.07 | ligue1:LILL ligue1:RCL
+Lorient | France | FR | 47.75 | -3.37 | ligue1:LOR
+Lyon | France | FR | 45.76 | 4.84 | ligue1:LYON
+Marseille | France | FR | 43.30 | 5.37 | ligue1:OLM
+Monaco | Monaco | MC | 43.74 | 7.42 | ligue1:MON ligue1:NICE
+Nice | France | FR | 43.70 | 7.27 | ligue1:NICE ligue1:MON
+Paris | France | FR | 48.86 | 2.35 | ligue1:PSG ligue1:PAR
+Rennes | France | FR | 48.11 | -1.68 | ligue1:REN
+Strasbourg | France | FR | 48.57 | 7.75 | ligue1:STR
+Toulouse | France | FR | 43.60 | 1.44 | ligue1:TOU
+Troyes | France | FR | 48.30 | 4.08 | ligue1:TRY
+
+Aguascalientes | Mexico | MX | 21.88 | -102.29 | ligamx:NCX
+Ciudad Juárez | Mexico | MX | 31.69 | -106.42 | ligamx:JUA
+Guadalajara | Mexico | MX | 20.67 | -103.35 | ligamx:GDL ligamx:ATS
+León | Mexico | MX | 21.12 | -101.68 | ligamx:LEO
+Mexico City | Mexico | MX | 19.43 | -99.13 | ligamx:AME ligamx:CAZ ligamx:UNAM ligamx:ATL gleague:MXC
+Monterrey | Mexico | MX | 25.69 | -100.32 | ligamx:MTY ligamx:UANL
+Pachuca | Mexico | MX | 20.12 | -98.73 | ligamx:PAC
+Puebla | Mexico | MX | 19.04 | -98.21 | ligamx:PUE
+Querétaro | Mexico | MX | 20.59 | -100.39 | ligamx:QRO
+San Luis Potosí | Mexico | MX | 22.16 | -100.99 | ligamx:ASL
+Toluca | Mexico | MX | 19.28 | -99.66 | ligamx:TOL
+Torreón | Mexico | MX | 25.54 | -103.41 | ligamx:SAN
+# Tijuana is San Diego's neighbor: a metro of its own would take the south of San Diego from the Padres.
+San Diego | ligamx:TIJ
+Bristol | England | GB | 51.45 | -2.59 | eflc:BRC
+Cardiff | Wales | GB | 51.48 | -3.18 | eflc:CAR
+Middlesbrough | England | GB | 54.57 | -1.23 | eflc:MID
+Norwich | England | GB | 52.63 | 1.30 | eflc:NOR
+Sheffield | England | GB | 53.38 | -1.47 | eflc:SHU
+Southampton | England | GB | 50.90 | -1.40 | eflc:POR eflc:SOU
+Stoke-on-Trent | England | GB | 53.00 | -2.18 | eflc:STK
+Swansea | Wales | GB | 51.62 | -3.94 | eflc:SWA
+Birmingham | eflc:BIR eflc:WBA eflc:WOL wsl:AVL wsl:BIR
+Brighton | wsl:BHA
+Liverpool | eflc:WXM wsl:EVE wsl:LIV
+London | eflc:CHA eflc:MIL eflc:QPR eflc:WAT eflc:WHU wsl:ARS wsl:CHA wsl:CHE wsl:CRY wsl:LCL wsl:TOT wsl:WHU
+Manchester | eflc:BLK eflc:BOL eflc:BUR eflc:PNE wsl:MAN wsl:MNC
+Nottingham | eflc:DER eflc:LCN
+
+# Box lacrosse. Rochester's fans have Buffalo's other teams too.
+Halifax | NS | CA | 44.65 | -63.58 | nll:HFX
+Saskatoon | SK | CA | 52.13 | -106.67 | nll:SAS
+Buffalo | nll:BUF nll:ROC
+Toronto | nll:TOR nll:OSH
+Atlanta | nll:GA
+Calgary | nll:CGY
+Denver | nll:COL
+Las Vegas | nll:LV
+San Diego | nll:SD
+Vancouver | nll:VAN
+
+# The PLL's home cities: the Redwoods play San Diego's weekend, the Whipsnakes
+# Baltimore's and the Chaos Charlotte's.
+Boston | pll:CAN
+New York | pll:ATL
+Philadelphia | pll:WAT
+Baltimore | pll:WHP
+Charlotte | pll:CHA
+Denver | pll:OUT
+Salt Lake City | pll:ARC
+San Diego | pll:RED
+
+# College lacrosse's schools with no team in a bigger college sport here
+college 118 MD
+college 174 NY
+
+# The Champions League's and the Europa League's clubs from other countries. One that plays in a league above
+# is in its metro already.
+Alkmaar | Netherlands | NL | 52.63 | 4.75 | uel:AZ
+Athens | Greece | GR | 37.98 | 23.73 | ucl:AEK uel:OLY
+Baku | Azerbaijan | AZ | 40.41 | 49.87 | ucl:SAB
+Be'er Sheva | Israel | IL | 31.25 | 34.79 | uel:HBE
+Białystok | Poland | PL | 53.13 | 23.16 | uel:JAG
+Bodø | Norway | NO | 67.28 | 14.40 | ucl:BODO
+Bratislava | Slovakia | SK | 48.15 | 17.11 | ucl:SLB
+Bruges | Belgium | BE | 51.21 | 3.22 | ucl:BRU
+Brussels | Belgium | BE | 50.85 | 4.35 | uel:AND uel:USG
+Budapest | Hungary | HU | 47.50 | 19.04 | uel:FER
+Celje | Slovenia | SI | 46.23 | 15.26 | uel:NKC
+Donetsk | Ukraine | UA | 48.00 | 37.80 | ucl:SHK
+Eindhoven | Netherlands | NL | 51.44 | 5.47 | ucl:PSV
+Glasgow | Scotland | GB | 55.86 | -4.25 | uel:CEL
+Graz | Austria | AT | 47.07 | 15.44 | uel:STG
+Heraklion | Greece | GR | 35.34 | 25.13 | uel:OFI
+Istanbul | Türkiye | TR | 41.01 | 28.98 | ucl:FEN ucl:GAL uel:BES
+Linz | Austria | AT | 48.31 | 14.29 | ucl:LAS
+Lisbon | Portugal | PT | 38.72 | -9.14 | ucl:SCP uel:SLB uel:TOR
+Nicosia | Cyprus | CY | 35.19 | 33.38 | uel:OMON
+Nijmegen | Netherlands | NL | 51.84 | 5.85 | uel:NEC
+Oslo | Norway | NO | 59.91 | 10.75 | uel:LSK
+Plzeň | Czechia | CZ | 49.75 | 13.38 | uel:PLZ
+Porto | Portugal | PT | 41.15 | -8.61 | ucl:FCP
+Poznań | Poland | PL | 52.41 | 16.93 | uel:LECH
+Prague | Czechia | CZ | 50.08 | 14.44 | ucl:SLP uel:SPP
+Rotterdam | Netherlands | NL | 51.92 | 4.48 | ucl:FEY
+Salzburg | Austria | AT | 47.81 | 13.06 | uel:SLZ
+Sofia | Bulgaria | BG | 42.70 | 23.32 | uel:LEV
+Stavanger | Norway | NO | 58.97 | 5.73 | ucl:VFK
+Yerevan | Armenia | AM | 40.18 | 44.51 | uel:ARA
+Zagreb | Croatia | HR | 45.81 | 15.98 | uel:DZG
+
+# Schools in no other league, where ESPN's venue has no state or can't be kept.
+college 121934 NH  # Franklin Pierce, Rindge
+college 127962 MA  # Assumption, Worcester
+college 24059 MN   # Minnesota State, Mankato
+college 260 VT     # Saint Michael's, Colchester
+college 2830 NH    # Saint Anselm, Manchester
+college 430 CT     # Post, Waterbury
+
+# Division I in baseball alone.
+college 2164 TX  # Dallas Baptist
+
+# The G League. A club in no metro above goes in its state's, or else the
+# nearest: a metro of its own would take the big clubs from the owners there.
+Phoenix | gleague:VAL
+Atlanta | gleague:CPS
+Austin | gleague:AUS
+Boston | gleague:MNE
+Charlotte | gleague:GBO
+Chicago | gleague:WCB
+Cleveland | gleague:CLC
+Dallas-Fort Worth | gleague:TEX
+Detroit | gleague:MCC gleague:GRD
+Green Bay | gleague:WIS
+Indianapolis | gleague:NOB
+Kansas City | gleague:IWA
+Los Angeles | gleague:CVL
+Memphis | gleague:MHU
+Milwaukee | gleague:WIS
+Minneapolis-Saint Paul | gleague:SXF
+New Orleans | gleague:LAK
+New York | gleague:LIN gleague:WES
+Oklahoma City | gleague:OKL
+Orlando | gleague:OSC
+Philadelphia | gleague:DEL
+Portland | gleague:RCR
+Raleigh | gleague:GBO
+Sacramento | gleague:STO
+Salt Lake City | gleague:SLC
+San Antonio | gleague:RGV
+San Diego | gleague:SAN
+San Francisco Bay Area | gleague:SCW
+Washington | gleague:CAP
+Toronto | gleague:RAP
+
+# The UFL, Birmingham in its nearest metro.
+Atlanta | ufl:BHAM
+Columbus | ufl:CLB
+Dallas-Fort Worth | ufl:DAL
+Houston | ufl:HOU
+Louisville | ufl:LOU
+Orlando | ufl:ORL
+St. Louis | ufl:STL
+Washington | ufl:DC
+
+# Men's college volleyball's schools in no other college league here.
+college 111369 CA  # Concordia University Irvine Golden Eagles
+college 117485 FL  # Edward Waters Tigers
+college 118348 CA  # Menlo Oaks
+college 119333 CA  # Vanguard Lions
+college 119676 KY  # Thomas More Saints
+college 121117 CA  # Jessup Warriors
+college 121290 IL  # Roosevelt Lakers
+college 121312 CA  # UC Merced Bobcats
+college 122556 WV  # Charleston (WV) Golden Eagles
+college 123 NY  # St. Thomas Aquinas Spartans
+college 123447 TN  # Lincoln Memorial Railsplitters
+college 123448 NC  # Queens University Royals
+college 125228 SC  # North Greenville Trailblazers
+college 125254 MO  # Maryville (MO) Saints
+college 125314 NY  # Daemen Wildcats
+college 125353 OH  # Central State Marauders
+college 125354 NY  # Long Island University Sharks
+college 125583 NJ  # Fairleigh Dickinson Knights
+college 125660 GA  # Emmanuel (GA) Lions
+college 125665 TN  # Tusculum Pioneers
+college 127262 MA  # Merrimack Warriors
+college 127336 MO  # Missouri S&T Miners
+college 127650 MA  # American International Yellow Jackets
+college 128930 GA  # Fort Valley State Wildcats
+college 128989 KY  # Kentucky State Thorobreds
+college 129349 NY  # Dominican (NY) Chargers
+college 130474 FL  # Barry Buccaneers
+college 130478 NY  # D'Youville Saints
+college 130481 NY  # Roberts Wesleyan Redhawks
+college 2054 NC  # Barton Bulldogs
+college 2058 NC  # Belmont Abbey Crusaders
+college 2059 SC  # Benedict Tigers
+college 2107 NC  # Catawba Indians
+college 2215 SC  # Erskine Flying Fleet
+college 2327 NC  # Lees McRae Bobcats
+college 2332 IL  # Lewis Flyers
+college 2384 NY  # Mercy Flyers
+college 2418 NC  # Mount Olive Trojans
+college 2444 SC  # Newberry Wolves
+college 2525 MO  # Rockhurst Hawks
+college 2586 MO  # Southwest Baptist Bearcats
+college 2598 PA  # Saint Francis Red Wolves
+college 2816 IL  # McKendree Bearcats
+college 2825 IL  # Quincy Hawks
+college 2889 PR  # Puerto Rico-Bayamon Pirates
+college 2917 TN  # LeMoyne-Owen Magicians
+college 2939 ND  # Jamestown Jimmies
+college 3259 TN  # King (TN)
+college 435 PR  # Puerto Rico-Rio Piedras

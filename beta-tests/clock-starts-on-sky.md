@@ -1,0 +1,2 @@
+- try: Put the Clock up on a panel where you never picked a Look. It shows Ballpark sky, with the right time and date.
+- try [restart]: In Clock settings, pick Digital and restart the panel. The Clock is still on Digital.

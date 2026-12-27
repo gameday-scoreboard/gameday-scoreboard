@@ -41,17 +41,21 @@ struct Spot {
   TileState state{TileState::LIVE};
   SpotSide side[2];   // away, home
   char when[6]{};     // "Q4", "TOP", "SUN", "END"
-  char clock[9]{};    // "2:07", "5TH", "7:20", "HALF"
-  char note[8]{};     // "3&7", "3&GOAL", "2 OUT"
+  char clock[9]{};    // "2:07", "5TH", "7:20", "HALF", "SUSP"
+  char note[8]{};     // "3&7", "3&GOAL", "2 OUT", "0-2" (sets)
   int8_t poss{-1};    // the side with the ball or at bat
   int8_t ball{-1};    // football: yards from the left side's goal line
   int8_t first{-1};   // football: the line to gain, counted the same way
   bool threat{false};  // the red zone, or a runner in scoring position
   uint8_t bases{0};   // baseball: Baseball::FIRST and on
   int8_t outs{-1};
+  int8_t pens{-1};    // a final decided on penalties: the side that won them
   int8_t hit{-1};     // the side that scored last
   uint32_t hit_ms{UINT32_MAX};  // since it did
   const char *word{""};         // "TOUCHDOWN", "" for a score with no show
+#if SPORT_LACROSSE()
+  bool two_point_goals{false};  // a PLL game
+#endif
 };
 
 // An ESPN event id as a number, 0 for one that isn't.
@@ -70,10 +74,17 @@ inline void spot_upper(char *out, size_t n, const char *s) {
   out[i] = '\0';
 }
 
-// "4th" in football and pro basketball is "Q4"; elsewhere it stays "4TH",
-// and overtime stays "OT" or "2OT".
+// "4th" in football, lacrosse and pro basketball is "Q4"; elsewhere it stays "4TH".
+// Overtime is "OT" or "2OT", as on the one-game board, also where ESPN says
+// "1st OT" and "2nd OT" (between two overtimes).
 inline void spot_period(char *out, size_t n, const GameSnapshot &g, const char *s) {
-  const bool quarters = g.sport == Sport::FOOTBALL || (g.sport == Sport::BASKETBALL && g.nba.regulation == 4);
+  const std::string end = clock_detail(std::string("End of ") + s);
+  if (end.compare(0, 7, "End of ") != 0) {  // "End 2OT"
+    spot_upper(out, n, end.c_str() + 4);
+    return;
+  }
+  const bool quarters = g.sport == Sport::FOOTBALL || is_lacrosse(g.sport) ||
+                        (g.sport == Sport::BASKETBALL && g.nba.regulation == 4);
   if (quarters && s[0] >= '1' && s[0] <= '4' && isalpha((unsigned char) s[1]) && s[1] != 'O')
     snprintf(out, n, "Q%c", s[0]);
   else
@@ -87,7 +98,8 @@ inline void spot_live_words(Spot &t, const GameSnapshot &g) {
     spot_upper(t.clock, sizeof(t.clock), std::string(d, (size_t) (dash - d)).c_str());
     spot_period(t.when, sizeof(t.when), g, dash + 3);
   } else if (strncmp(d, "End of ", 7) == 0) {
-    snprintf(t.when, sizeof(t.when), "END");
+    // ESPN can say "End of 3rd" for seconds before the third set's first point
+    snprintf(t.when, sizeof(t.when), "%s", g.sport == Sport::VOLLEYBALL && !volleyball_set_over(g) ? "SET" : "END");
     spot_period(t.clock, sizeof(t.clock), g, d + 7);
   } else if (strncmp(d, "Half", 4) == 0 || strcmp(d, "HT") == 0) {
     snprintf(t.clock, sizeof(t.clock), "HALF");
@@ -104,7 +116,9 @@ inline void spot_live_words(Spot &t, const GameSnapshot &g) {
 inline void spot_final_words(Spot &t, const GameSnapshot &g) {
   const char *d = g.short_detail.c_str();
   if (!g.completed && strncmp(d, "Final", 5) != 0 && d[0] != '\0') {
-    spot_upper(t.clock, sizeof(t.clock), strncmp(d, "Postponed", 9) == 0 ? "PPD" : d);
+    // The whole word is wider than the room between two scores: "PPD", and
+    // four letters of the rest, "CANC", "SUSP".
+    spot_upper(t.clock, sizeof(t.clock), strncmp(d, "Postponed", 9) == 0 ? "PPD" : std::string(d, strnlen(d, 4)).c_str());
     return;
   }
   snprintf(t.clock, sizeof(t.clock), "FINAL");
@@ -148,17 +162,23 @@ inline Spot spot_from(const GameSnapshot &g, const struct tm &kick, const struct
     s.rgb = color.size() == 6 ? (uint32_t) strtoul(color.c_str(), nullptr, 16) : 0;
     s.alt = alt;
   };
-  side(t.side[us], g.team_abbr, g.team_score, g.team_color, g.team_alt);
-  side(t.side[1 - us], g.opp_abbr, g.opp_score, g.opp_color, g.opp_alt);
+  // The one-game board's numbers: in volleyball the points of the set on now
+  side(t.side[us], g.team_abbr, board_team_score(g), g.team_color, g.team_alt);
+  side(t.side[1 - us], g.opp_abbr, board_opp_score(g), g.opp_color, g.opp_alt);
   if (t.state == TileState::PRE) {
     spot_start_words(t, kick, now, g.time_tbd);
     return t;
   }
   if (t.state == TileState::FINAL) {
     detail::spot_final_words(t, g);
+    if (shootout_decides(g))
+      t.pens = (int8_t) (g.soc.team_shootout > g.soc.opp_shootout ? us : 1 - us);
     return t;
   }
   detail::spot_live_words(t, g);
+#if SPORT_LACROSSE()
+  t.two_point_goals = g.two_point_goals;
+#endif
   if (g.possession == 1 || g.possession == 2)
     t.poss = (int8_t) (g.possession == 1 ? us : 1 - us);
   if (g.sport == Sport::FOOTBALL) {
@@ -182,18 +202,26 @@ inline Spot spot_from(const GameSnapshot &g, const struct tm &kick, const struct
     t.threat = (g.mlb.bases & (Baseball::SECOND | Baseball::THIRD)) != 0;
     if (g.mlb.outs >= 0)
       snprintf(t.note, sizeof(t.note), "%d OUT", g.mlb.outs % 10);
+  } else if (g.sport == Sport::VOLLEYBALL) {  // the sets won, in the sides' order
+    snprintf(t.note, sizeof(t.note), "%u-%u", (unsigned) (g.team_home ? g.opp_score : g.team_score) % 10,
+             (unsigned) (g.team_home ? g.team_score : g.opp_score) % 10);
   }
   return t;
 }
 
 // What a score of `points` is called where it gets a show, "" where scores
-// come too often for one (basketball, volleyball, an extra point).
+// come too often for one (basketball, volleyball, an extra point). Two points
+// in football are 2-POINT, as on the one-game board: the score alone doesn't
+// tell a conversion from a safety, and conversions are far more common.
 inline const char *spot_score_word(Sport sport, int points) {
   switch (sport) {
     case Sport::FOOTBALL:
-      return points >= 6 ? "TOUCHDOWN" : points == 3 ? "FIELD GOAL" : points == 2 ? "SAFETY" : "";
+      return points >= 6 ? "TOUCHDOWN" : points == 3 ? "FIELD GOAL" : points == 2 ? "2-POINT" : "";
     case Sport::HOCKEY:
     case Sport::SOCCER:
+#if SPORT_LACROSSE()
+    case Sport::LACROSSE:
+#endif
       return "GOAL";
     case Sport::BASEBALL:
       return points >= 4 ? "4 RUNS" : points == 3 ? "3 RUNS" : points == 2 ? "2 RUNS" : "RUN";

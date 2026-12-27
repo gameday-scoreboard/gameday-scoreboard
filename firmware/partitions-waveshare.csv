@@ -8,7 +8,7 @@
 # This map keeps otadata, phy_init and nvs at exactly those offsets and sizes,
 # so saved settings stay where every build looks for them. Both app slots
 # shrink to 10 MB, and the space between app1 and nvs (11.5 MiB) is
-# "storage", a LittleFS area that components/storage mounts at /storage for
+# "storage", a LittleFS area that components/storage_area mounts at /storage for
 # any feature that keeps files.
 #
 # A panel updated over Wi-Fi keeps the table it already has: an update writes

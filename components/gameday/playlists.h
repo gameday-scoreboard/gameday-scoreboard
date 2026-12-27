@@ -17,9 +17,10 @@
 #include <string>
 #include <vector>
 
-#include "leagues.h"
+#include "league_mask.h"
 #include "message.h"
 #include "set_request.h"
+#include "tourney.h"
 
 namespace espn {
 
@@ -156,18 +157,14 @@ inline std::string list_mark_text(uint8_t mark) {
   return out;
 }
 
-// A 17th league needs every 16-bit league mask widened. The saved ones
-// (gameday.h Prefs7 live_mask and Prefs13) must move to a new preference key
-static_assert(kLeagueCount <= 16, "a playlist's sports hold a bit per League value in 16 bits");
-
 // A playlist's sports: whole leagues beside its teams, '@lg:<key>' tokens
-// like the options ("Sunday=nfl:6,nba:6,@lg:nfl"), a bit per League. A
+// like the options ("Sunday=nfl:6,nba:6,@lg:nfl"), kept as a LeagueMask. A
 // playlist with one plays as Live games over those leagues, and its own
 // teams take the panel while their game is on, whatever their league
-// (sport_list_scan, sport_list_keeps). '@lg' alone keeps the sports the
+// (sport_list_scan, sport_list_teams_only). '@lg' alone keeps the sports the
 // playlist of that name has now: the settings import writes it for a
 // playlist sent with no sports field, from an app that doesn't know them yet.
-inline bool list_league_token(const std::string &tok, uint16_t &leagues, bool *keep = nullptr) {
+inline bool list_league_token(const std::string &tok, LeagueMask &leagues, bool *keep = nullptr) {
   if (tok == "@lg") {
     if (keep != nullptr)
       *keep = true;
@@ -176,73 +173,72 @@ inline bool list_league_token(const std::string &tok, uint16_t &leagues, bool *k
   if (tok.compare(0, 4, "@lg:") != 0)
     return false;
   const LeagueInfo *l = league_by_key(tok.c_str() + 4);
-  if (l != nullptr && !leaderboard_sport(l->sport))
-    leagues |= (uint16_t) (1u << (uint8_t) l->league);
+  if (l != nullptr)
+    leagues |= game_leagues(league_bit(l->league));
   return true;
 }
 
-// Only the leagues this firmware has, and has games for.
-inline uint16_t list_leagues_known(uint16_t leagues) {
-  uint16_t known = 0;
-  for (const auto &l : kLeagues)
-    if (!leaderboard_sport(l.sport))
-      known |= (uint16_t) (1u << (uint8_t) l.league);
-  return leagues & known;
-}
-
 // The sports back as their tokens, in kLeagues order: ",@lg:nfl,@lg:nba" ("" for none).
-inline std::string list_leagues_text(uint16_t leagues) {
+inline std::string list_leagues_text(LeagueMask leagues) {
   std::string out;
   for (const auto &l : kLeagues)
-    if ((leagues >> (uint8_t) l.league) & 1u)
+    if (leagues & league_bit(l.league))
       out += std::string(",@lg:") + l.key;
   return out;
 }
 
 // The leagues a sport playlist's scan reads, in kLeagues order: its own,
 // and the league of each of its teams, read for that team's game alone.
-inline std::vector<League> sport_list_scan(uint16_t leagues, const std::vector<TeamRef> &teams) {
-  uint16_t mask = list_leagues_known(leagues);
+inline std::vector<League> sport_list_scan(LeagueMask leagues, const std::vector<TeamRef> &teams) {
+  LeagueMask mask = leagues;
   for (const auto &t : teams)
-    if (t.id != 0 && t.league < 16)
-      mask |= (uint16_t) (1u << t.league);
-  mask = list_leagues_known(mask);
+    if (t.id != 0)
+      mask |= league_bit(t.league);
+  mask = game_leagues(mask);
   std::vector<League> out;
   for (const auto &l : kLeagues)
-    if ((mask >> (uint8_t) l.league) & 1u)
+    if (mask & league_bit(l.league))
       out.push_back(l.league);
   return out;
 }
 
-// Does a live game a sport playlist's scan found stay in it? Every game in
-// its leagues does; from a league it reads only for its teams, only their
-// games. leagues 0 (no sport playlist playing): every game.
-inline bool sport_list_keeps(uint16_t leagues, const std::vector<TeamRef> &teams, uint8_t league, uint32_t away,
-                             uint32_t home) {
-  if (leagues == 0 || (league < 16 && ((leagues >> league) & 1u)))
-    return true;
-  for (const auto &t : teams)
-    if (t.id != 0 && t.league == league && (t.id == away || t.id == home))
-      return true;
-  return false;
+// Does a sport playlist's scan read this league for its teams alone, so only
+// their games count (parse_live_games watched_only)? leagues 0: no sport
+// playlist playing, every game counts.
+inline bool sport_list_teams_only(LeagueMask leagues, uint8_t league) {
+  return leagues != 0 && (leagues & league_bit(league)) == 0;
 }
 
-// The sports the playing playlist holds, a bit per League, 0 when Favorite
+// Which games the finals rotation's days (recap.h) leave out: a tournament
+// row keeps its own, and a sport playlist (leagues) only its teams' games in
+// the leagues it reads for them alone. Days read under one key are the wrong
+// ones under another. 0: every game of every league. The teams' order changes
+// nothing, nor does a team in a league read whole.
+inline uint32_t sport_list_finals_key(uint8_t tourney, LeagueMask leagues, const std::vector<TeamRef> &teams) {
+  uint32_t key = tourney;
+  for (const auto &t : teams)
+    if (t.id != 0 && sport_list_teams_only(leagues, t.league))
+      key += ((t.league + 1u) * 0x9E3779B1u) ^ (t.id * 0x85EBCA6Bu);
+  return key;
+}
+
+// The sports the playing playlist holds, 0 when Favorite
 // teams plays as ever: not in Favorite teams, a button-only team holding
 // the panel, every favorite or a sport row playing, or a playlist of teams
 // alone. leagues[n] belongs to playlist n + 1.
-inline uint16_t sport_list_playing(bool fav_mode, bool held, uint8_t active, uint8_t count, const uint16_t *leagues) {
+inline LeagueMask sport_list_playing(bool fav_mode, bool held, uint8_t active, uint8_t count,
+                                     const LeagueMask *leagues) {
   if (!fav_mode || held || active == 0 || active > count || active > kListMax)
     return 0;
-  return list_leagues_known(leagues[active - 1]);
+  return game_leagues(leagues[active - 1]);
 }
 
 struct ListDef {
   std::string name;
   std::vector<TeamRef> teams;
   ListOpt opt;
-  uint8_t mark{0};       // its color and icon (list_color, list_icon)
-  uint16_t leagues{0};   // its sports, a bit per League (list_league_token)
+  uint8_t mark{0};        // its color and icon (list_color, list_icon)
+  LeagueMask leagues{0};  // its sports (list_league_token)
   bool keep_leagues{false};  // '@lg': the sports the playlist of this name has now
 };
 
@@ -402,11 +398,14 @@ inline std::string list_renamed(const std::vector<std::string> &before, const st
 }
 
 // Where playlist n (1-based, 0 for none) is once the playlists were posted
-// again: found by its name, or by its new one. 0 when it is gone.
-inline int list_place_after(const std::vector<std::string> &before, const std::vector<std::string> &after, int n) {
+// again: found by its name, or by its new one. 0 when it is gone. A backup's
+// playlists (restore) rename none: another panel's playlist in the same place
+// is another playlist, so only the same name counts.
+inline int list_place_after(const std::vector<std::string> &before, const std::vector<std::string> &after, int n,
+                            bool restore = false) {
   if (n < 1 || (size_t) n > before.size())
     return 0;
-  const std::string to = list_renamed(before, after, before[n - 1]);
+  const std::string to = restore ? std::string() : list_renamed(before, after, before[n - 1]);
   const std::string &name = to.empty() ? before[n - 1] : to;
   for (size_t k = after.size(); k > 0; k--)
     if (after[k - 1] == name)
@@ -456,21 +455,21 @@ inline std::vector<ListDef> parse_lists(const std::string &v, size_t fav_max) {
   return out;
 }
 
-// The sports playlist n (0-based) of the new playlists gets: its own, or with
-// keep_leagues the ones the playlist of its name had (after a rename, the
-// one it was renamed from), none for a new name.
-inline uint16_t list_leagues_after(const std::vector<ListDef> &lists, size_t n, const std::vector<std::string> &old_names,
-                                   const uint16_t *old_leagues) {
+// The sports playlist n (0-based) of the new playlists gets: its own, and
+// from the playlist of its name (after a rename, the one it was renamed
+// from) with keep_leagues all it had, else only what the owner can't see
+// here (missing_leagues). restore: as list_place_after.
+inline LeagueMask list_leagues_after(const std::vector<ListDef> &lists, size_t n,
+                                     const std::vector<std::string> &old_names, const LeagueMask *old_leagues,
+                                     bool restore = false) {
   const ListDef &d = lists[n];
-  if (!d.keep_leagues)
-    return list_leagues_known(d.leagues);
   std::vector<std::string> new_names;
   for (const auto &l : lists)
     new_names.push_back(l.name);
   for (size_t k = 0; k < old_names.size(); k++)
-    if (old_names[k] == d.name || list_renamed(old_names, new_names, old_names[k]) == d.name)
-      return list_leagues_known(old_leagues[k] | d.leagues);
-  return list_leagues_known(d.leagues);
+    if (old_names[k] == d.name || (!restore && list_renamed(old_names, new_names, old_names[k]) == d.name))
+      return d.leagues | (d.keep_leagues ? live_mask_games(old_leagues[k]) : missing_leagues(old_leagues[k]));
+  return d.leagues;
 }
 
 // The playlists' names and count in one number (FNV-1a), saved beside
@@ -522,7 +521,14 @@ inline bool list_has(uint16_t mask, bool chosen, size_t i) {
 // are leagues.h's kSportKeys). "All ..." beside All favorites, so an owner's
 // own playlist named Football never shares a name with one.
 constexpr const char *kSportRowNames[kSportCount] = {"All football", "All baseball", "All basketball", "All hockey",
-                                                     "All soccer",   "All volleyball", "All golf"};
+                                                     "All soccer",   "All volleyball", "All golf",
+#if SPORT_LACROSSE()
+                                                     "All lacrosse"
+#endif
+};
+// A list that is short ends in nullptr, which the comparisons below would read.
+static_assert(kSportRowNames[kSportCount - 1] != nullptr, "a name per Sport");
+static_assert(kSportCount <= 8, "sport_bit and sport_rows have a bit per Sport in a uint8_t");
 
 // The bit of a favorite's sport (bit s = Sport s), 0 for a league byte this
 // firmware doesn't know and for a leaderboard sport, which has no games to
@@ -540,6 +546,27 @@ inline uint8_t sport_rows(uint8_t sports) { return (sports & (sports - 1)) != 0 
 // Is row (1 + Sport) one of these rows?
 inline bool sport_row_has(uint8_t rows, uint8_t row) {
   return row >= 1 && row <= kSportCount && ((rows >> (row - 1)) & 1u) != 0;
+}
+
+// A playlist's name in Home Assistant's Playlist select, given the sport and
+// tournament rows it offers now, a bit each. One the owner named like a row
+// above the playlists ("All favorites", "Bowl season") gets a word after it:
+// with two the same, picking it played the row. While that row isn't on offer
+// the playlist keeps its own name, which automations already use.
+inline std::string list_option_name(const std::string &name, uint8_t sport_rows, uint8_t tourney_rows) {
+  bool row = name == "All favorites";
+  for (uint8_t r = 1; r <= kSportCount; r++)
+    row = row || (sport_row_has(sport_rows, r) && name == kSportRowNames[r - 1]);
+  for (uint8_t t = 0; t < kTourneyCount; t++)
+    row = row || (((tourney_rows >> t) & 1u) != 0 && name == kTourneys[t].name);
+  return row ? name + " playlist" : name;
+}
+
+// Is option this playlist's? By either name, whichever the select lists now:
+// ESPHome drops a pick that isn't listed. Only a row's name has a second one, at
+// 17 bytes or more too long to be another playlist's own (kListNameMax).
+inline bool list_is_option(const std::string &name, const std::string &option) {
+  return name == option || list_option_name(name, 0xFF, 0xFF) == option;
 }
 
 // What played before a schedule: a playlist, a sport row or a tournament row
@@ -568,8 +595,12 @@ inline SchedBack schedule_back(SchedBack back, uint8_t sport_rows, uint8_t tourn
 // is the owner's pick, as on a new panel, and the next tick starts the hours
 // again. No when it plays the scheduled playlist itself, as a backup from
 // before backups kept the owner's pick does: what the hours go back to stays.
-inline bool sched_lets_go(bool picks, int applied, int active, bool other, uint8_t sport, uint8_t tourney) {
-  return picks && applied != 0 && (other || active != applied || sport != 0 || tourney != 0);
+// Yes again when the restored playlist of that name has no hours on now
+// (on_now): no schedule put it on, so it is the owner's pick, and the next tick
+// would end hours that aren't there.
+inline bool sched_lets_go(bool picks, int applied, int active, bool other, uint8_t sport, uint8_t tourney,
+                          bool on_now = true) {
+  return picks && applied != 0 && (other || active != applied || sport != 0 || tourney != 0 || !on_now);
 }
 
 // What Favorite teams plays once a restore let go of the schedule
@@ -577,9 +608,11 @@ inline bool sched_lets_go(bool picks, int applied, int active, bool other, uint8
 // when the restore left the scheduled playlist itself under another mode (a
 // backup from before backups kept the owner's pick, saved in Live games
 // during the hours), what the hours go back to (schedule_back), as the end of
-// the hours would have kept it.
-inline SchedBack sched_let_go_playing(int applied, int active, uint8_t sport, uint8_t tourney, SchedBack back) {
-  if (active == applied && sport == 0 && tourney == 0)
+// the hours would have kept it. With its hours not on (on_now) that playlist
+// is the restored pick too.
+inline SchedBack sched_let_go_playing(int applied, int active, uint8_t sport, uint8_t tourney, SchedBack back,
+                                      bool on_now = true) {
+  if (on_now && active == applied && sport == 0 && tourney == 0)
     return back;
   return {(uint8_t) active, sport, tourney};
 }
@@ -717,11 +750,12 @@ inline SchedTick schedule_tick(int want, const SchedSaved &saved, const SchedPan
 // names): the playlist a schedule put on follows its name through a rename;
 // gone, the schedule lets go and what plays stays. So does the one to go
 // back to: a deleted one gives way to every favorite, since its old number
-// could point at another playlist, or past the end of the list.
+// could point at another playlist, or past the end of the list. In a restore
+// only the same name counts (list_place_after).
 inline SchedSaved sched_after_lists(const std::vector<std::string> &old_names,
-                                    const std::vector<std::string> &new_names, SchedSaved s) {
-  s.applied = list_place_after(old_names, new_names, s.applied);
-  s.before = list_place_after(old_names, new_names, s.before);
+                                    const std::vector<std::string> &new_names, SchedSaved s, bool restore = false) {
+  s.applied = list_place_after(old_names, new_names, s.applied, restore);
+  s.before = list_place_after(old_names, new_names, s.before, restore);
   if (s.applied == 0)
     s.before = s.sport = s.tourney = s.pending = 0;
   return s;
@@ -752,6 +786,33 @@ inline std::vector<TeamRef> sport_list_teams(uint16_t mask, const std::vector<Te
     if (((mask >> i) & 1u) && fav_counts(favs, solo, i))
       out.push_back(favs[i]);
   return out;
+}
+
+// The button-only marks after the favorites changed from before to after: each
+// mark moves with its team, and goes with it. A backup's list (restore) names
+// only full favorites and leaves a button-only team's place empty
+// (settings_doc.h), so no mark from before stays on it: the remote buttons
+// restored after the list bring their own teams back. A mark left on would
+// take the team out of the favorites with the first button set to something
+// else (solo_unused).
+inline uint16_t solo_after_favs(uint16_t solo, const std::vector<TeamRef> &before, const std::vector<TeamRef> &after,
+                                bool restore) {
+  return restore ? 0 : remap_mask(solo, before, after);
+}
+
+// Is a button still marked as held (1 up, 0 none) though its team is no
+// button-only team any more: taken out of the favorites, or made a full one?
+// The panel plays the favorites again then, so the mark goes. Left on, it
+// would show the team by itself, with no press, once it is on that button
+// only again.
+inline bool held_team_gone(uint8_t held, const RemoteTarget *btn, size_t buttons, const std::vector<TeamRef> &favs,
+                           uint16_t solo) {
+  if (held < 1 || held > buttons || btn[held - 1].kind != (uint8_t) RemoteKind::TEAM)
+    return false;
+  for (size_t i = 0; i < favs.size() && i < 16; i++)
+    if (((solo >> i) & 1u) && favs[i].id == btn[held - 1].id && favs[i].league == btn[held - 1].league)
+      return false;
+  return true;
 }
 
 // Where a button-only team goes: the first empty place after the last team,
@@ -851,6 +912,7 @@ inline RemoteAction remote_resolve(uint8_t button, const RemoteTarget &t, const 
     case RemoteKind::SCOREBOARD:
     case RemoteKind::CLOCK:
     case RemoteKind::SMART:
+    case RemoteKind::KEEP:
       a.kind = (RemoteKind) t.kind;
       return a;
     case RemoteKind::EFFECTS: {

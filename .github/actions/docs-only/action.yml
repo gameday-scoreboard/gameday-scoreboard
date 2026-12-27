@@ -1,5 +1,5 @@
 name: Docs only
-description: Whether this run is a pull request into dev that changes only docs/ and the top-level .md files
+description: Whether this run is a pull request into dev that changes only docs/, beta-tests/ and the top-level .md files
 
 # Needs actions/checkout with fetch-depth 2: HEAD is the pull request's merge,
 # and the commit before it is the base it merges into. The rule is DOCS_ONLY in

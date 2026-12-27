@@ -73,6 +73,9 @@ class LogoCache {
   // starts the logo task again if it could not start.
   // True when at least one logo became ready.
   bool loop();
+  // True once after a logo that had not failed before couldn't be loaded:
+  // time for the board to show that team's letters (missing()).
+  bool take_missed() { return this->missed_.exchange(false); }
   // Logo bytes downloaded since boot, any task.
   uint32_t bytes_downloaded() const { return this->bytes_downloaded_.load(); }
 
@@ -126,6 +129,7 @@ class LogoCache {
   StaticTask task_;
   uint16_t start_fails_{0};  // failed task starts in a row
   std::atomic<bool> downloaded_{false};
+  std::atomic<bool> missed_{false};  // a logo's first failure in a row
   std::atomic<uint32_t> bytes_downloaded_{0};
 };
 

@@ -788,6 +788,8 @@ struct OnPanel {
     }
   }
 
+  BootAddress address;  // the lines point into it, so it outlives poll()
+
   // One poll on `ssid`. Returns false with the screen hidden.
   bool poll(const char *ssid, OnWifiScreen &s, BootLines &l, int &frame) {
     if (this->hide_at != 0 && this->now >= this->hide_at) {
@@ -826,7 +828,7 @@ struct OnPanel {
       this->flash.writes++;
     }
     frame = this->turns.frame(this->now, s.owner, s.extra);
-    BootAddress a;
+    BootAddress &a = this->address;
     espn::boot_address(a, "gameday-2f6a70", "192.168.1.63");
     l = espn::on_wifi_lines(s, frame, this->wide, a, "Bears");
     if (this->ip_shown_ms == 0) {
