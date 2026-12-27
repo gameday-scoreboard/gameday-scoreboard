@@ -354,6 +354,12 @@ On iPhone, **Check for updates** says when it can't reach the update server too,
 :::
 
 :::note[Coming in the next app update]
+On iPhone and Android, **Device > Home** has three more timezones: **British Columbia and Yukon**, **Alberta and Saskatchewan**, and **Manitoba**. British Columbia, Alberta and Manitoba stopped changing their clocks in 2026, and these stay on the same time all year. A panel that follows your phone gets the right one when you open the app there.
+
+The panel needs firmware that has them. Until then the app sets the closest US timezone, which can be an hour slow in winter: US Pacific for British Columbia and Yukon, US Mountain for Alberta, and US Central for Manitoba. A phone in Saskatchewan gets US Central. If you pick one of the three by hand, the app says it needs newer firmware and which timezone the panel is on for now.
+:::
+
+:::note[Coming in the next app update]
 On Android, when an update's download fails, the app says so within about 10 seconds: **The update didn't install.**, with the version the panel is still on. Tap **Install** to try again.
 :::
 
