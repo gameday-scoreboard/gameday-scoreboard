@@ -835,7 +835,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void weather_view(::espn::WxPageView &v, int w, int h) const;
   // The Clock page's look (clock_look.h), and the time for it
   // (firmware/pages/clock_big.yaml); false until the clock is set.
-  uint8_t clock_look() const { return this->wake_.clock_look; }
+  uint8_t clock_look() const { return ::espn::clk_look_from_saved(this->wake_.clock_look); }
   bool clock_now(::espn::ClkNow &t) const;
   // The Weather page came up: with the looks taking turns, the next one.
   // Once until the page goes down again (pages/weather.yaml's on_load).
