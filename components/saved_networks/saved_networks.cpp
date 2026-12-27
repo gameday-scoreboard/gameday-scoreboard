@@ -718,6 +718,9 @@ void SavedNetworks::note_hotspot_phones(uint8_t phones) {
 
 void SavedNetworks::note_hotspot_press() {
   this->hotspot_use_.press(millis());
+  // on_connect in gameday-common.yaml puts the 90 s back.
+  if (wifi::global_wifi_component != nullptr)
+    wifi::global_wifi_component->set_ap_timeout(wifi_list::USE_HOTSPOT_MS);
   this->defer([this]() { this->stop_own_try_(); });
 }
 

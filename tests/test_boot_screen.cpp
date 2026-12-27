@@ -10,6 +10,7 @@
 #include <string>
 
 #include "fix_step.h"
+#include "hotspot_use.h"
 #include "startup.h"
 
 using espn::BootLines;
@@ -28,6 +29,10 @@ using espn::TypedJoin;
 
 static_assert(espn::BOOT_BACK_ON_MS == wifi_list::FIX_BACK_ON_MS, "Back on shows as long as the step lasts");
 static_assert(espn::BOOT_CANT_JOIN_MS == wifi_list::FIX_DIDNT_JOIN_MS, "Didn't join shows as long as the step lasts");
+// A drop shows on the screen 10 s in (boot_wifi_lost_later in boot.yaml).
+static const uint32_t LOST_SHOWS_MS = 10000;
+static_assert(wifi_list::USE_HOTSPOT_MS <= LOST_SHOWS_MS + espn::FIX_NO_PHONE_MS, "a press when the screen asks has its join code on time");
+static_assert(wifi_list::USE_HOTSPOT_MS >= espn::BOOT_GRACE_MS, "a press in a start never shows first setup");
 
 // The fix's step from the facts boot_refresh has, the way improv_ble's
 // fix_step() gathers them: a join is the app's, a typed network's or a
@@ -648,6 +653,38 @@ static void stories() {
     p.ap_active = false;
     check(p.hold(960000, [&](const Shot &s) { return s.s.owner == espn::QR_LOST && !shows_pw(s); }),
           "no hotspot, no join code");
+  }
+  {
+    // The button pressed as soon as the screen asks, 10 s into a drop: the
+    // hotspot is up in time for the join code 20 s later.
+    Panel p;
+    p.wide = true;
+    p.has_sta = true;
+    p.ssid = p.saved = p.joined = "Home";
+    p.ever_connected = true;
+    const uint32_t drop = 600000;
+    p.now = drop + LOST_SHOWS_MS;
+    p.pressed = true;
+    check(p.hold(drop + wifi_list::USE_HOTSPOT_MS, [](const Shot &s) { return s.s.owner == espn::QR_LOST; }),
+          "an early press: the app's link for its 20 s");
+    p.ap_active = true;
+    check(p.hold(drop + 40000, [](const Shot &s) { return s.s.owner == espn::QR_LOST_JOIN; }),
+          "then the hotspot's turns at once, not at 90 s into the drop");
+  }
+  {
+    // The button pressed 5 s into a start that can't join: the hotspot comes
+    // up on the poll that ends Connecting, and it never reads as setup.
+    Panel p;
+    p.wide = true;
+    p.has_sta = true;
+    p.ssid = p.saved = "Home";
+    p.now = 5000;
+    p.pressed = true;
+    check(p.hold(wifi_list::USE_HOTSPOT_MS + 500, [](const Shot &s) { return s.s.what == OffWifi::CONNECTING; }),
+          "a press in a start: Connecting for its 30 s");
+    p.ap_active = true;
+    check(p.hold(60000, [](const Shot &s) { return s.s.what == OffWifi::FIX && s.s.owner == espn::QR_LOST_JOIN; }),
+          "then the hotspot's turns, never Scan to set up");
   }
   {
     // The same on 64 px: the link takes turns with Got it, then after 20 s

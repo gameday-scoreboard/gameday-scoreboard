@@ -468,10 +468,11 @@ inline OffWifiScreen off_wifi_screen(const OffWifiFacts &f, bool wide) {
   const bool app_failed = f.app_failed_ms != 0 && f.now_ms - f.app_failed_ms < BOOT_CANT_JOIN_MS;
   const uint8_t step = boot_fix_step(f);
   if (step != 0) {
-    // Ahead of setup on purpose: the hotspot starts 90 s into any outage,
-    // and setup would then tell an owner whose settings are fine to set the
-    // panel up again. One screen a step, no QR before the press and none once a phone is
-    // connected, nothing taking turns but step 3's codes.
+    // Ahead of setup on purpose: the hotspot starts 90 s into any outage (30
+    // with a press), and setup would then tell an owner whose settings are
+    // fine to set the panel up again. One screen a step, no QR before the
+    // press and none once a phone is connected, nothing taking turns but
+    // step 3's codes.
     s.what = OffWifi::FIX;
     s.step = step;
     s.join_fails = f.join_fails;

@@ -742,7 +742,7 @@ build/test_typed_join: test_typed_join.cpp ../components/gameday/typed_join.h
 	$(CXX) $(CXXFLAGS) test_typed_join.cpp -o $@ $(LDFLAGS)
 
 # What the boot screen shows off Wi-Fi, and its text and QR turns.
-build/test_boot_screen: test_boot_screen.cpp ../components/gameday/startup.h ../components/gameday/typed_join.h ../components/saved_networks/fix_step.h
+build/test_boot_screen: test_boot_screen.cpp ../components/gameday/startup.h ../components/gameday/typed_join.h ../components/saved_networks/fix_step.h ../components/saved_networks/hotspot_use.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -I../components/saved_networks test_boot_screen.cpp -o $@ $(LDFLAGS)
 

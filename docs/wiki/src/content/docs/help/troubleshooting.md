@@ -58,7 +58,7 @@ Stay on the panel's **Game Day** network, open a browser and go to `http://192.1
 
 If your router restarted or the internet dropped, wait. The panel rejoins by itself when the network comes back, says **Back on** your network and the score returns.
 
-If you changed your router or your Wi-Fi password, press the top button once, then open the Game Day app and give the panel the new network or password, the same way as the first time. Without the app, join the panel's **Game Day** hotspot once it comes up, within a few minutes. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password).
+If you changed your router or your Wi-Fi password, press the top button once, then open the Game Day app and give the panel the new network or password, the same way as the first time. Without the app, join the panel's **Game Day** hotspot: about 20 seconds after the press the panel shows how. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password).
 
 :::note[Coming in the next app update]
 On iPhone and Android, the app's Home tab says the same, with **Fix**, which walks you through it. See [A panel that lost its Wi-Fi](/get-started/the-app/#a-panel-that-lost-its-wi-fi).

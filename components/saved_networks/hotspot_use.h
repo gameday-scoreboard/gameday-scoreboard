@@ -18,8 +18,14 @@ namespace wifi_list {
 // From the button press that shows the hotspot's password, to join with it. A
 // phone that joined during a scan was gone 4 s later, so none may be running.
 static constexpr uint32_t USE_PRESS_MS = 120000;
-// The screen asks for the press before the hotspot is up (90 s into an
-// outage). A press this recent counts again from the hotspot's start. The
+// How far into an outage, or a start, the hotspot comes up once the button is
+// pressed; with no press it waits ESPHome's 90 s. A press made as soon as the
+// screen asks (10 s in) has it up by the time the join code shows, 20 s after
+// the press (FIX_NO_PHONE_MS). Not under the 30 s a start gets to join
+// (BOOT_GRACE_MS): until then a hotspot reads as first setup on the screen.
+static constexpr uint32_t USE_HOTSPOT_MS = 30000;
+// The screen asks for the press before the hotspot is up (USE_HOTSPOT_MS).
+// A press this recent counts again from the hotspot's start. The
 // same 3 minutes setup stays open for (authorized_duration in the YAML).
 static constexpr uint32_t USE_EARLY_MS = 180000;
 // From joining the hotspot to opening the page.

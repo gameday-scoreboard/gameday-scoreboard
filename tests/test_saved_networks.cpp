@@ -2541,7 +2541,10 @@ static void test_an_early_press_counts_from_the_hotspots_start() {
   radio_mode = WIFI_MODE_STA;
   const int before = p.wifi.disconnects;
   const int retries = p.wifi.retries;
+  // With no press the hotspot waits ESPHome's 90 s.
+  CHECK(p.wifi.ap_timeout == 90000);
   p.nets->note_hotspot_press();
+  CHECK(p.wifi.ap_timeout == wifi_list::USE_HOTSPOT_MS);
   p.run(50000);
   // No hotspot, no phone to keep: the panel's own try goes on.
   CHECK(p.wifi.disconnects == before);
