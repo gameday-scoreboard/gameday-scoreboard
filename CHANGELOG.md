@@ -35,14 +35,6 @@ change, a panel that won't start) starts its summary line with
 says "Important update ready" instead of "Update ready", and the app is told
 through `update_important` in the panel's state.
 
-## Unreleased
-
-A rare plane near home can take over the panel for 20 seconds, whatever screen is up. It's off until you pick it.
-
-### ✨ New
-
-- 🛩️ **Rare planes** in Flights settings can **Take the panel**: a military or notable plane near home shows for 20 seconds over any screen. Never during your teams' games, and not in Live games while you have a favorite team
-
 ## v2026.12.2
 
 The device page is new, with a live picture of your panel. Put your screens in a list the panel goes round, keep score of your own games, see up to four live games and link your scoreboards. Some things work differently, so read Heads up.
@@ -73,12 +65,13 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - 📺 Scores showing up before your TV? **Sync with my TV** holds the game on the board back by up to 90 seconds to match. In Home Assistant, press **My TV just showed it** right after any play on your TV and the panel finds the delay by itself
 - 🔎 **Add a team** starts with a list of sports: tap one for its leagues, then a league for its teams. Once you have teams, you get their leagues as tabs, and **More leagues** has the rest by sport. **Live games**, setup and a playlist's **Sports** go by sport too, and **On now** starts with the leagues you follow
 - 🌈 In **Effects**, **Colored Bursts** and **Rotozoomer** fill a 128x64 display, **Plasma Ball** is redrawn and runs faster there, and **Metaballs**, **Polar Lights**, **Sun Radiation** and **Crazy Bees** are drawn to fit the display's size. The circles in **Blobs** are rounder
+- 🛜 A panel that lost its Wi-Fi says whether it **Can't find** or **Can't join** your network and walks you through the fix on its screen one step at a time, in the same words as the app. About 20 seconds after a press of the top button, a 128x64 panel shows a QR code that joins your phone to its hotspot in one scan, where the hotspot used to take a minute and a half to come up
 - 🛜 On a panel that lost its Wi-Fi, the **Game Day** hotspot's page asks only for that network's password and says why it's off. It stays open until the panel is **Back on** your network, or asks again if it **Couldn't join**
 - 🌤️ In the US, the Weather card's and Weather page's highs, lows and skies for each day, and the forecast for kickoff when ESPN has none, now come from the National Weather Service. Open-Meteo fills in if it doesn't answer, and still has every other country
 - 📈 At halftime and the final, football and basketball games take turns with a chart of the whole game's win chance, so a comeback is one picture. **Win chance** turns it off
 - 📐 **Panel size** on the device page offers **256x64** and **128x128** for a panel you built, with **Layout** (**One game, full screen** or **Game + other scores**), and **Serpentine** on 128x128 for a bottom panel mounted upside down
 - 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves while they're on: in **Favorite teams** for the driver, golfer or fighter you follow, and in **Live games** with their new chips beside the leagues. When more than one is on, a bout goes first, then a race, then a golf round. They take turns with a live game, each turn showing the race or the bout as it is now, and **Turn on for the game** turns the panel on for the ones you follow, with no team needed. If your team's game ends during their turn, the win, or the final score after a loss, takes the screen for 10 seconds. On a dimmed night, the ones you follow keep the panel at its normal brightness until they're over (for golf, on the PGA Tour only)
-- 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Flights** on the Display tab
+- 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Flights** on the Display tab. Set **Rare planes** to **Take the panel** and one near home shows for those 20 seconds over any screen, never during your teams' games, and not in **Live games** while you have a favorite team
 - 📍 A panel with no town finds it by itself and asks **Is this your town?** when you pick **Weather** or **Flights** under **Choose what to show**
 - 🏠 **Home** on the device page: while the panel shows Weather, Flights or any screen other than the Scoreboard, the choice of **Favorite teams** or **Live games** folds into one line with **Back to scores**
 - 🔁 **Showing** on the Home tab is now **Choose what to show**, one list of your screens and pictures: set the order and how long each stays up, and the panel goes round them. Tap one's picture to keep it up until you press play. Your team's game still takes over, and the list goes on after the final

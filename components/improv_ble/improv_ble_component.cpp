@@ -985,6 +985,7 @@ void ImprovBLEComponent::on_wifi_connect_state(StringRef ssid, std::span<const u
             : 0;
     this->fix_mark_failed_ = false;
     this->fix_was_on_ = true;
+    this->typed_.joined();
 #endif
     // GAMEDAY: end
     this->joined_since_handover_ = true;
@@ -1051,18 +1052,32 @@ bool ImprovBLEComponent::lost_note_(wifi_list::LostEvent e) {
   return true;
 }
 
-void ImprovBLEComponent::set_trying_unsaved(bool trying) {
+void ImprovBLEComponent::set_trying_unsaved(bool trying, const char *ssid) {
   // Nothing to end: a join ended it already, or nothing was tried.
   if (!trying && !this->lost_unsaved_.load())
     return;
   // The failure of the last join can still be on its way.
   if (!trying)
     this->lost_quiet_until_ = std::max<uint32_t>(millis() + wifi_list::HANDOVER_QUIET_MS, 1);
+  bool marks = false;
+  if (trying)
+    this->typed_.start();
+  else
+    marks = this->typed_.over();
   // Over with the panel still off Wi-Fi: the network typed didn't join.
-  if (!trying && wifi::global_wifi_component != nullptr && !wifi::global_wifi_component->is_connected()) {
+  // When the start-up screen already called a hand-typed join failed
+  // (note_typed_join()), its "didn't join" started then and isn't started
+  // again here, 30 s later, at this component's own timeout.
+  // Didn't join names the network from the try's start (a saved name typed
+  // with a new password on the hotspot page is no TypedJoin of the
+  // screen's): get_sta() is blank while ESPHome rescans between attempts,
+  // and after the restart's pending try may be another saved network.
+  if (marks && wifi::global_wifi_component != nullptr && !wifi::global_wifi_component->is_connected()) {
     this->fix_mark_ms_ = std::max<uint32_t>(millis(), 1);
     this->fix_mark_failed_ = true;
   }
+  if (trying && ssid != nullptr)
+    this->failed_ssid_ = ssid;
   this->lost_unsaved_ = trying;
   this->lost_event_(wifi_list::LostEvent::START_OVER);
   this->check_lost_reason_();
@@ -1098,6 +1113,15 @@ static uint32_t later_ms(uint32_t a, uint32_t b, uint32_t now) {
   return now - a <= now - b ? a : b;
 }
 
+uint8_t ImprovBLEComponent::fix_step() { return wifi_list::fix_step(this->fix_facts_(millis())); }
+
+void ImprovBLEComponent::note_typed_join(bool joining, uint32_t failed_ms) {
+  if (!this->typed_.note(joining, failed_ms))
+    return;
+  this->fix_mark_ms_ = this->fix_mark_failed_ ? later_ms(this->fix_mark_ms_, failed_ms, millis()) : failed_ms;
+  this->fix_mark_failed_ = true;
+}
+
 wifi_list::FixFacts ImprovBLEComponent::fix_facts_(uint32_t now) {
   // A time that is over is cleared, so a turn of millis() can't bring it
   // back.
@@ -1109,8 +1133,8 @@ wifi_list::FixFacts ImprovBLEComponent::fix_facts_(uint32_t now) {
   wifi_list::FixFacts f;
   f.saved = this->has_saved_network_ && !this->setup_mode_;
   f.on_wifi = w != nullptr && w->is_connected();
-  f.joining = this->state_ == improv::STATE_PROVISIONING || this->lost_unsaved_.load() ||
-              (nets != nullptr && nets->switching());
+  f.joining = wifi_list::fix_joining(this->state_ == improv::STATE_PROVISIONING, this->lost_unsaved_.load(),
+                                     this->typed_.joining, this->typed_.failed, nets != nullptr && nets->switching());
   f.pressed = this->press_open(now);
   f.ble_link = open_links() > 0;
   wifi_sta_list_t hotspot{};
@@ -1168,6 +1192,9 @@ void ImprovBLEComponent::handle_saved_names_() {
       names[n] = copy[n];
       n++;
     });
+    char lost[wifi_list::SSID_SIZE];
+    nets->lost_network(lost);
+    wifi_list::fix_names_lost_first(names, n, lost);
   }
   std::array<uint8_t, improv::RPC_RESPONSE_MAX_SIZE> buf;
   const size_t len = wifi_list::fix_names_answer(buf.data(), buf.size(), names, n);
