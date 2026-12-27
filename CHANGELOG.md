@@ -35,6 +35,14 @@ change, a panel that won't start) starts its summary line with
 says "Important update ready" instead of "Update ready", and the app is told
 through `update_important` in the panel's state.
 
+## Unreleased
+
+A heavy thunderstorm says **Storms** on the panel, where the Weather page and card showed the storm picture with no words.
+
+### 🐛 Fixes
+
+- ⛈️ A heavy thunderstorm says **Storms** with its picture on the **Weather** page and card, where the words were missing
+
 ## v2026.12.2
 
 The device page is new, with a live picture of your panel. Put your screens in a list the panel goes round, keep score of your own games, see up to four live games and link your scoreboards. Some things work differently, so read Heads up.
