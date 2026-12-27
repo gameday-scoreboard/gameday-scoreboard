@@ -26,6 +26,8 @@ A single 64x64 panel has no room for a second game, so the setting isn't on its 
 - **With four places and fewer live games**, the rest go to your favorites' next games, then the next ones to start.
 - **A final stays up** for two minutes, or 30 seconds when another live game is waiting for its place.
 
+A game that was postponed says **PPD**, a canceled one **CANC** and a suspended one **SUSP**. The narrow rows in Hot seat on 128x64 have room for three letters.
+
 A [playlist](/using/favorites/#playlists) with **Only this list's games** on, or a remote button's team, shows its own teams' games alone.
 
 ## The three looks
