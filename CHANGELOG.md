@@ -204,6 +204,7 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - 🔐 **Report a problem** always leaves your message list's and webhook's whole address out. Part of it, a sharing key too, could stay in when the address had a quote mark or your Wi-Fi network's name in it
 - 🔤 A team whose logo can't be loaded shows its letters in the logo's place, not a black square
 - 🏀 On a single 64x64 panel, a three by a team with a four letter name, like **SEMO THREE!**, fits on the screen. Its bottom used to be cut off
+- 🔢 The **College Top 25** card shows a whole record for a basketball team with ten losses or more. 23-11 used to read 23-1
 
 ## v2026.12.1
 
