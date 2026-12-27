@@ -70,7 +70,9 @@ inline bool f1_on_for(const F1Weekend &w, int64_t now, bool follows_driver) {
 }
 
 // Golf: a round is being played and a golfer the owner follows is on the
-// course: started the round (thru 1 to 17) and not cut or out.
+// course: started the round (thru 1 to 17) and not cut or out. The PGA Tour's
+// golfers only: the LPGA's and the DP World Tour's documents list no holes,
+// so thru stays 0 there.
 inline bool golf_on_for(const GolfBoard &b) {
   if (!b.valid || !b.round_live)
     return false;
@@ -115,6 +117,15 @@ inline uint32_t sport_turn_ms(int switch_s) {
 // is out there.
 inline bool golf_round_on(const GolfBoard &b) { return b.valid && b.round_live; }
 
+// Golf stays on past its round, or past the followed golfer's 18th, until the
+// films found while it was on have played: the read that ends the round is the
+// one that finds the cut line and a playoff's winner. on: by golf_on_for or
+// golf_round_on. was_on: this answer at the last look, so a film found with
+// Golf off doesn't bring the page up. film: golf_film_on. other: a race
+// (f1_holds, so not its result) or a bout is on, which doesn't wait for more
+// than the film on the screen (kSportBusyMaxMs).
+inline bool golf_stays(bool on, bool was_on, bool film, bool other) { return on || (was_on && film && !other); }
+
 // Live games with the UFC chip: any bout walking out, fought, or just ended
 // (held), whoever is in it.
 inline bool ufc_any_on(const UfcCard &c, uint32_t held) {
@@ -136,13 +147,30 @@ inline bool ufc_any_on(const UfcCard &c, uint32_t held) {
 // which goes by the chips as Live games does.
 inline bool sport_by_chips(bool live, bool no_team, bool sport_list) { return live && (!no_team || sport_list); }
 
+// Whether F1 still holds off After the game: a session about to start or
+// running. Its result stays on the Scoreboard for hours after (f1_active),
+// and After the game doesn't wait for that. ESPN keeps a race "in" about 18
+// minutes past the flag, so the podium is up first.
+inline bool f1_holds(const F1Weekend &w, int64_t now, bool follows_driver) {
+  return f1_on_for(w, now, follows_driver) && w.s[f1_active(w, now)].state != F1State::POST;
+}
+
+// Whether a race, F1's or a racing board's, goes to sport_want as on. Its
+// result stays on the Scoreboard for hours after (f1_active), but not in front
+// of a golf round being played: with one on (golf), only a session about to
+// start or running counts.
+inline bool f1_wants(const F1Weekend &w, int64_t now, bool follows_driver, bool golf) {
+  return golf ? f1_holds(w, now, follows_driver) : f1_on_for(w, now, follows_driver);
+}
+
 // What a racing board (racing_board.h) has on: its race over and the result
 // shown, or on the grid, under way or ended with the result still to show.
 enum class BoardOn : uint8_t { NO, OVER, RACE };
 
-// shown: the race whose result has had a run to itself (BoardClock).
-inline BoardOn board_on_for(const F1Weekend &w, RacingId shown, int64_t now, bool follows_driver) {
-  if (!f1_on_for(w, now, follows_driver))
+// shown: the race whose result has had a run to itself (BoardClock). golf: as
+// in f1_wants.
+inline BoardOn board_on_for(const F1Weekend &w, RacingId shown, int64_t now, bool follows_driver, bool golf = false) {
+  if (!f1_wants(w, now, follows_driver, golf))
     return BoardOn::NO;
   return shown == w.s[f1_active(w, now)].comp ? BoardOn::OVER : BoardOn::RACE;
 }
@@ -170,18 +198,16 @@ inline int board_turn(const BoardOn *on, const uint32_t *away_ms, const uint32_t
   return best;
 }
 
-// Which of the three goes up: the one up stays while it is still on, else
-// the shortest first (a bout, then a race, then a golf round), so the long
-// one never keeps a short one off the board. board: the racing board that is
-// on (board_turn), which can change while one is up.
+// Which of the three goes up: the shortest that is on (a bout, then a race,
+// then a golf round), also over a longer one already up, so the long one
+// never keeps a short one off the board. The longer one comes back after it.
+// Of two races, F1's and a racing board's, the one up stays while it is still
+// on. board: the racing board that is on (board_turn), which can change while
+// one is up.
 inline SportUp sport_want(SportUp cur, bool f1, bool golf, bool ufc, SportUp board = SportUp::NONE) {
-  if ((cur == SportUp::F1 && f1) || (cur == SportUp::GOLF && golf) || (cur == SportUp::UFC && ufc))
-    return cur;
-  if (board != SportUp::NONE && sport_is_race_board(cur))
-    return board;
   if (ufc)
     return SportUp::UFC;
-  if (f1)
+  if (f1 && !(board != SportUp::NONE && sport_is_race_board(cur)))
     return SportUp::F1;
   if (kRacingBoards && board != SportUp::NONE)
     return board;
@@ -212,14 +238,6 @@ inline bool sport_read_may_start(bool paused, bool side_wait, uint32_t quiet_ms)
 // never when ESPN refused reads (throttled): that wait stands.
 inline bool ufc_up_clears_fail(bool throttled, uint32_t down_ms, uint32_t now, uint32_t backoff_ms) {
   return !throttled && down_ms != 0 && now - down_ms >= backoff_ms;
-}
-
-// Whether F1 still holds off After the game: a session about to start or
-// running. Its result stays on the Scoreboard for hours after (f1_active),
-// and After the game doesn't wait for that. ESPN keeps a race "in" about 18
-// minutes past the flag, so the podium is up first.
-inline bool f1_holds(const F1Weekend &w, int64_t now, bool follows_driver) {
-  return f1_on_for(w, now, follows_driver) && w.s[f1_active(w, now)].state != F1State::POST;
 }
 
 // Game-day wake's start for F1 and the race board: a race, sprint or qualifying
@@ -292,15 +310,19 @@ inline bool sport_read_known(bool dark, bool valid, uint32_t ok_ms, uint32_t now
 // One sport for After the game and Game-day wake. shown: the Scoreboard puts
 // it up at all, by a pick or a chip. known: sport_read_known. due: the id of
 // the session or bout, 0 for none due. Golf has no id to tell one golfer's
-// round from another's, so 1.
+// round from another's, so 1. mine: the one on has a driver, golfer or fighter
+// the owner follows, not only a chip.
 static_assert(kLiveSportsAll < (1u << kSportBits), "a new sport needs a place in SportsOn::event");
-inline void sport_note(SportsOn &s, uint8_t bit, bool shown, bool known, bool on, uint64_t due) {
+inline void sport_note(SportsOn &s, uint8_t bit, bool shown, bool known, bool on, uint64_t due,
+                       bool mine) {
   if (!shown || known)
     s.read |= bit;
   if (!shown || !known)
     return;
   if (on)
     s.on |= bit;
+  if (on && mine)
+    s.mine |= bit;
   if (due == 0)
     return;
   s.due |= bit;
@@ -359,6 +381,24 @@ inline bool sport_step(SportTurn &t, SportUp want, bool team_live, uint32_t now,
   return true;
 }
 
+// How long a sport has had the screen in the board's place so far, 0 with the
+// board up.
+inline uint32_t sport_hid_ms(const SportTurn &t, uint32_t now) {
+  return t.up == SportUp::NONE ? 0 : now - t.since_ms;
+}
+
+// Two games taking turns on the board (Two games at once, Live games) and the
+// board taking turns with a sport all run on Switch every. A game's turn
+// stands still while a sport hides the board, or the same game tends to be up
+// each time the board comes back and the other is hardly seen. since: when the
+// game's turn began; hid: how long the board has been hidden, up to now. The
+// answer is `since` moved on by the part of the turn nobody saw. In
+// milliseconds or seconds, all three the same.
+template<typename T> inline T turn_since(T since, T hid, T now) {
+  const T age = now - since;
+  return since + (age < hid ? age : hid);
+}
+
 // Whether a sport that is up needs its page put back: Showing is on the
 // Scoreboard and the board's own page is on the screen. Picking Scoreboard
 // again (Home Assistant's select, an app) makes the page manager load the
@@ -386,9 +426,10 @@ inline bool fx_has_screen(bool between, bool want, bool ours, bool mark) { retur
 // They wait instead, places kept. fx_between: After the game has an effect
 // up, or its place on the board while the effect steps aside, which it does
 // for the message card alone of these (gameday.cpp, fx_between_check_).
+// keep: Keep score has the screen, over all of them.
 enum class CardTurns : uint8_t { NONE, MESSAGE, ALL };
-inline CardTurns card_turns(Showing showing, SportUp up, bool fx_between) {
-  if (showing == Showing::PICKED || up != SportUp::NONE)
+inline CardTurns card_turns(Showing showing, SportUp up, bool fx_between, bool keep = false) {
+  if (keep || showing == Showing::PICKED || up != SportUp::NONE)
     return CardTurns::NONE;
   if (fx_between)
     return CardTurns::MESSAGE;

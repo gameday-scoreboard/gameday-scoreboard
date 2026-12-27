@@ -33,21 +33,19 @@ template<size_t N> static void put(char (&dst)[N], const char *src, size_t len) 
 namespace detail {
 
 void fill_hockey_filter(JsonObject ev) {
-  ev["uid"] = true;
-  ev["season"]["type"] = true;
-  JsonObject comp = ev["competitions"][0];
-  comp["series"]["type"] = true;
-  comp["series"]["summary"] = true;
-  JsonObject stat = comp["competitors"][0]["statistics"].add<JsonObject>();
-  stat["name"] = true;
-  stat["displayValue"] = true;
+  keep(ev, {"uid"});
+  keep(keep_in(ev, "season"), {"type"});
+  JsonObject comp = keep_each(ev, "competitions");
+  keep(keep_in(comp, "series"), {"type", "summary"});
+  JsonObject c = keep_each(comp, "competitors");
+  keep(keep_each(c, "statistics"), {"name", "displayValue"});
   // The hat trick: who has how many goals (fill_leaders_filter keeps the
   // leader lists; this adds the player's id).
-  JsonObject list = comp["competitors"][0]["leaders"][0];
-  list["name"] = true;
-  JsonObject top = list["leaders"][0];
-  top["displayValue"] = true;
-  top["athlete"]["id"] = true;
+  JsonObject list = keep_each(c, "leaders");
+  keep(list, {"name"});
+  JsonObject top = keep_each(list, "leaders");
+  keep(top, {"displayValue"});
+  keep(keep_in(top, "athlete"), {"id"});
 }
 
 // Each side's players on two goals or more in this game, from ESPN's goal
@@ -324,10 +322,10 @@ std::string hockey_board_record(const std::string &wlo, bool college) {
     return wlo;
   // Three digits a count at most, as soccer_board_record: a longer one shows
   // the record as it came.
-  int w = 0, l = 0, otl = 0;
-  if (sscanf(wlo.c_str(), "%3d-%3d-%3d", &w, &l, &otl) != 3)
+  int wlo_n[3];
+  if (scan_counts(wlo.c_str(), "333", "--", wlo_n) != 3)
     return wlo;
-  return std::to_string(2 * w + otl) + " pts";
+  return std::to_string(2 * wlo_n[0] + wlo_n[2]) + " pts";
 }
 
 #if LEAGUE_PWHL()

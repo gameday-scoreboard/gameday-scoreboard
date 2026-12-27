@@ -70,7 +70,9 @@ It's made for indoors. Keep it out of rain and damp.
 
 **It says Lost Wi-Fi.** If your router restarted or the internet dropped, wait: it rejoins by itself. New router or new Wi-Fi password? Give it the new one from the app or its **Game Day** network. See [Troubleshooting](/help/troubleshooting/).
 
-**It says Can't reach ESPN or No internet.** The scoreboard is on your Wi-Fi but can't get online. Check that other devices on the same network can, and restart the router if they can't. It keeps trying by itself.
+**It says Can't get online.** The scoreboard is on your Wi-Fi, but there's no internet. Check whether other devices on the same network can get online, and restart the router if they can't. It keeps trying by itself.
+
+**It says Waiting on ESPN.** ESPN isn't answering. If it stays up, your internet is fine. Scores come back by themselves.
 
 **The app can't find it.** Make sure your phone is on the same Wi-Fi as the scoreboard, not a guest network or mobile data. You can also add it by address: hold the top button for about 1.5 seconds to see it.
 
@@ -79,13 +81,13 @@ Every message the scoreboard can show is on [What the panel is telling you](/hel
 ## Starting over
 
 - **New Wi-Fi only:** hold the top button. At 10 seconds it says **Let go to reset Wi-Fi**. Let go. Your teams and settings stay.
-- **Erase everything:** use **Factory reset** at the bottom of the settings page's Device tab, or hold the top button until it says **Let go to erase all** (20 seconds). It goes back to **Scan to set up**, like new.
+- **Erase everything:** use **Factory reset** under **Restart or reset** on the settings page's Device tab, or hold the top button until it says **Let go to erase all** (20 seconds). It goes back to **Scan to set up**, like new.
 
 See [Buttons and resets](/using/buttons-and-resets/).
 
 ## Updates
 
-It checks for new versions by itself. When one is ready, the app and the settings page show an **Install** button. It takes about a minute and keeps your teams and settings. To have it install updates overnight on its own, turn on **Install updates automatically** on the settings page's Device tab. See [Updates](/using/updates/).
+It checks for new versions by itself. When one is ready, the app and the settings page show an **Install** button. It takes about a minute and keeps your teams and settings. To have it install updates overnight on its own, turn on **Install updates automatically** under **Updates** on the settings page's Device tab. See [Updates](/using/updates/).
 
 ## Getting help
 

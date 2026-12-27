@@ -57,7 +57,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     const size_t wrote = note_write(n, key, again);
     TeamNote back;
     require(note_read(again, wrote, key, back) == NoteRead::OK && back.claim == n.claim && back.kind == n.kind &&
-                back.score.other == n.score.other && back.age_ms == n.age_ms && back.ours == n.ours &&
+                back.score.other == n.score.other && back.score.us_pens == n.score.us_pens &&
+                back.score.them_pens == n.score.them_pens && back.age_ms == n.age_ms && back.ours == n.ours &&
                 back.other == n.other && back.other_addr == n.other_addr,
             "a note that doesn't read back");
     const uint32_t from = 0x0A01A8C0;

@@ -122,6 +122,15 @@ def list_looks():
     return {"colors": colors, "icons": icons}
 
 
+def slim(js):
+    """The panel stores this gzipped in flash, where the comments take about 30 KB
+    and the indentation 5 KB. Both stay in the sources; the license lines stay in
+    both. No string or template in the sources has a line that starts with //, and
+    the templates that span lines are HTML, where indentation doesn't show."""
+    js = re.sub(r"(?m)^[ \t]*//(?!.*(?:SPDX-License|Copyright)).*\n", "", js)
+    return re.sub(r"(?m)^[ \t]+", "", js)
+
+
 def main():
     app_js = APP_JS.read_text(encoding="utf-8")
     check_leagues(league_rows(off=True), app_js)
@@ -151,11 +160,11 @@ def main():
     home = json.loads(HOME_JSON.read_text(encoding="utf-8"))
     home.pop("about")  # the page has its own copy of the lookup the about describes
     home = "const HOME=" + json.dumps(home, separators=(",", ":"), ensure_ascii=False) + ";\n"
-    page = header + teams + tz + looks + home + PANELS_JS.read_text(encoding="utf-8") + "\n" + app_js
+    page = header + teams + tz + looks + home + slim(PANELS_JS.read_text(encoding="utf-8") + "\n" + app_js)
     BUNDLE.write_text(page, encoding="utf-8", newline="\n")
     print(f"wrote {BUNDLE} ({BUNDLE.stat().st_size} bytes, {len(rows)} teams)")
     demo = page.replace("panels.js and app.js", "panels.js, app.js and demo.js", 1)
-    DEMO_BUNDLE.write_text(demo + "\n" + DEMO_JS.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+    DEMO_BUNDLE.write_text(demo + "\n" + slim(DEMO_JS.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
     print(f"wrote {DEMO_BUNDLE} ({DEMO_BUNDLE.stat().st_size} bytes)")
 
 

@@ -98,6 +98,13 @@ esp32:
       # answers name lookups and never reads or writes flash.
       CONFIG_MDNS_TASK_CREATE_FROM_SPIRAM: y
       CONFIG_BT_BLE_DYNAMIC_ENV_MEMORY: y
+      # The Bluetooth controller's code in flash instead of internal RAM, which
+      # it held all year for a radio that is on only for setup and in a Wi-Fi
+      # drop over 30 s: about 15.3 KB back on both boards, for 90 KB more image
+      # (ESPHome 2026.12.2). Its
+      # interrupt then waits while the flash cache is off. This build runs from
+      # PSRAM, so most flash writes leave the cache on.
+      CONFIG_BT_CTRL_RUN_IN_FLASH_ONLY: y
       # Bluedroid's BTU and HCI task stacks (4,352 and 2,048 B) in PSRAM, made
       # each time Bluetooth comes on: setup, and a Wi-Fi drop over 30 s. The
       # option help (ESP-IDF 5.5.6, bt/host/bluedroid/Kconfig.in) says neither
@@ -166,15 +173,15 @@ esphome:
     # driver exists (the display sets up at 400), and the driver starts at its
     # config default instead. Apply the light's level once the display is up,
     # or the panel lights at the wrong brightness. The light is on at every
-    # start (RESTORE_AND_ON); the ternary is for the sleep check just above.
+    # start (RESTORE_AND_ON); the ternary is for the off check just below.
     # The repaint is belt and braces: nothing has rendered this early and
     # HUB75Display::setup leaves the driver enabled, so on this path there
     # should be nothing dropped to redraw.
     - priority: 300.0
       then:
-        # After the game turned the panel off, or it was off in the night
-        # schedule's hours, and it restarted (the nightly update): it stays
-        # off until the wake, the schedule or the owner turns it on.
+        # The panel was off, whoever turned it off, and it restarted (the
+        # nightly update, a minute without Wi-Fi): it stays off until the
+        # wake, the schedule or the owner turns it on.
         - if:
             condition:
               lambda: 'return gameday::GamedayComponent::asleep_at_boot();'
@@ -263,10 +270,11 @@ esphome:
         - lambda: |-
             id(page_manager).add_on_state_callback([](size_t index) {
               const char *page = id(page_manager).option_at(index);
-              const bool clock = page != nullptr && strcmp(page, "Clock") == 0;
+              // The Clock as a row of the owner's rotation is no pick
+              const bool clock = page != nullptr && strcmp(page, "Clock") == 0 && !id(gameday_ctl).rotation_moving();
               if (clock != id(gd_clock_pinned)) {
                 id(gd_clock_pinned) = clock;
-                id(gd_clock_pin_sync).execute();
+                id(gameday_ctl).sync_pick();
               }
             });
             if (id(gd_clock_pinned)) {
@@ -515,10 +523,16 @@ wifi:
         id(gd_offline_seconds) = 0;
         // The next outage picks the name Lost Wi-Fi shows afresh.
         id(boot_lost_count) = -1;
+        // Setup after "Reset Wi-Fi" cut both waits to a second (on_boot).
+        // Left there, a drop of a few seconds brings the hotspot up, and
+        // ESPHome (2026.12.2) then waits 30 seconds between tries to join.
+        // Back to ESPHome's own wait and wifi_timeout below.
+        wifi::global_wifi_component->set_ap_timeout(90000);
         if (improv_ble::global_improv_component != nullptr) {
           // Setup is over once the panel is on a network: a failed handover
           // later this boot goes back to that one.
           improv_ble::global_improv_component->set_setup_mode(false);
+          improv_ble::global_improv_component->set_wifi_timeout(30000);
           improv_ble::global_improv_component->remember_sta(wifi::global_wifi_component->get_sta());
           improv_ble::global_improv_component->set_has_saved_network(true);
         }
@@ -540,6 +554,9 @@ wifi:
   # reboot resolves with no reboot of our own.
   on_disconnect:
     - script.stop: gd_ble_off
+    # gd_ble_off stopped the advertising; with Bluetooth still on, the app
+    # has to find the panel in this outage too.
+    - lambda: 'improv_ble::global_improv_component->resume_advertising();'
     - script.execute: gd_ble_grace
     # Leaving on purpose for another network: JOINING at once, not after
     # the 10 s that hides a short drop.
@@ -556,12 +573,6 @@ wifi:
                  (unsigned) heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
 
 script:
-  # Into flash at once, as gd_sb_pin_sync does for the Smart board.
-  - id: gd_clock_pin_sync
-    mode: restart
-    then:
-      - delay: 1100ms
-      - lambda: 'id(gameday_ctl).sync_soon();'
   # The HUB75 driver turns itself off at brightness 0 and drops every pixel
   # write while it is off, LVGL's flushes included. LVGL has no idea: it marks
   # those areas clean, so when the panel comes back only what is invalidated
@@ -579,7 +590,8 @@ script:
 
   # Point both logo slots at the cached logos. A logo that is still
   # downloading shows blank until the logo_ready action runs this again.
-  # A failed download is retried by the cache itself on a later board update.
+  # A failed download is retried by the cache itself, and until it loads that
+  # side shows its letters (gd_update has set them), like a team with no logo.
   - id: gd_show_logos
     then:
       - lambda: |-
@@ -589,6 +601,14 @@ script:
           image::Image *opp = logos.get(id(gd_opp_logo_url));
           lv_image_set_src(id(gd_team_logo_img), team != nullptr ? team : id(gd_logo_blank));
           lv_image_set_src(id(gd_opp_logo_img), opp != nullptr ? opp : id(gd_logo_blank));
+          auto letters = [&logos](const std::string &url, lv_obj_t *img, lv_obj_t *box, lv_obj_t *lbl) {
+            if (url.empty() || lv_label_get_text(lbl)[0] == '\0') return;  // as gd_update left it
+            const bool on = logos.missing(url);
+            lv_obj_set_hidden(img, on);
+            lv_obj_set_hidden(box, !on);
+          };
+          letters(id(gd_team_logo_url), id(gd_team_logo_img), id(gd_team_badge), id(gd_team_badge_lbl));
+          letters(id(gd_opp_logo_url), id(gd_opp_logo_img), id(gd_opp_badge), id(gd_opp_badge_lbl));
           // The game leaders card (pages/gameday-live.yaml) shows the same two at half size.
           lv_image_set_src(id(tt_ldr_team_img), team != nullptr ? team : id(gd_logo_blank));
           lv_image_set_src(id(tt_ldr_opp_img), opp != nullptr ? opp : id(gd_logo_blank));
@@ -618,11 +638,22 @@ script:
   # Bluetooth off once Bluedroid has no link left: then it is done in about
   # 0.2 s. A link that stays up through three hangups leaves Bluetooth on
   # rather than risk the stall; the next connect tries again.
+  # Advertising stops before any of that. ESPHome starts it again as soon as
+  # a phone drops, and Bluedroid keeps it on air for the 0.2 s it takes to
+  # shut down (BTA_DISABLE_DELAY, ESP-IDF 6.1.1). A phone that connected then
+  # crashed the panel: Bluedroid closes that link after freeing the table the
+  # close reads (gap_ble_c_connect_cback, espressif/esp-idf#19197).
   - id: gd_ble_off
     mode: restart
     then:
-      # Three tries: Improv keeps advertising for a few seconds after a setup,
-      # so the app can connect again right after the first hangup.
+      - if:
+          condition:
+            lambda: 'return improv_ble::global_improv_component->pause_advertising();'
+          then:
+            # For the stop to reach the radio, and a phone that got in just
+            # before it to count as a link below.
+            - delay: 100ms
+      # Three tries: a link can take more than one hangup to close.
       - repeat:
           count: 3
           then:
@@ -686,12 +717,15 @@ script:
                                 improv_ble::global_improv_component->press_open(millis());
                 wifi_sta_list_t hotspot{};
                 facts.hotspot = esp_wifi_ap_get_sta_list(&hotspot) == ESP_OK && hotspot.num > 0;
+                facts.playing = id(gameday_ctl).keep_playing();
                 const espn::OfflineTick tick = espn::offline_tick(facts, id(gd_offline_seconds));
                 if (tick.step == espn::OfflineStep::SETUP_HOLD && id(gd_offline_seconds) > 0)
                   ESP_LOGI("wifi", "%s, holding the offline restart",
                            facts.app       ? "App connected"
                            : facts.hotspot ? "A phone is on the hotspot"
                                            : "Top button pressed, setup open");
+                if (tick.step == espn::OfflineStep::PLAY_HOLD && id(gd_offline_seconds) > 0)
+                  ESP_LOGI("wifi", "Somebody is keeping score, holding the offline restart");
                 if (tick.step == espn::OfflineStep::COUNT || tick.step == espn::OfflineStep::RESTART)
                   ESP_LOGW("wifi", "Offline for %d s", tick.counted);
                 id(gd_offline_seconds) = tick.kept();
@@ -756,7 +790,7 @@ improv_ble:
   authorized_duration: 3min
   # Ready when Bluetooth comes on (gd_ble_grace) and well before the offline
   # restart, so the app can reach a panel early in an outage.
-  wifi_timeout: 30s
+  wifi_timeout: 30s  # and in wifi: on_connect
 
 web_server:
   version: 3
@@ -893,8 +927,8 @@ gameday:
     beta: ${beta_update_source}
     check_every: 6h
   on_action:
-    # A logo came: the board's logos, and the setup screen's row if it waits
-    # on one. The setup screen changed: draw it (walk_screen.cpp). One lambda
+    # A logo came, or could not: the board's logos, and the setup screen's
+    # row if it waits on one. The setup screen changed: draw it (walk_screen.cpp). One lambda
     # for both: each if, condition and action here is an object in static
     # internal RAM, which has no room to spare.
     - lambda: |-
@@ -905,6 +939,10 @@ gameday:
           id(gameday_ctl).walk_draw(logo, id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(),
                                     id(spleen_16)->get_lv_font(), id(spleen_32)->get_lv_font(),
                                     id(gd_logo_blank), id(qc_active));
+        // Keep score is up (keep_score_screen.cpp): not over the button's screens, the FCC information or setup
+        if (x == "keep")
+          id(gameday_ctl).keep_busy(espn::keep_steps_aside(id(qc_active), id(reg_active), id(boot_hold),
+                                                           id(boot_show_address).is_running(), id(gd_networks).in_setup()));
         // Sync with my TV's delay, for Home Assistant's number (tv_delay.cpp)
         if (x == "tv_delay")
           id(gd_tv_delay).publish_state(id(gameday_ctl).tv_delay());
@@ -1249,8 +1287,8 @@ light:
     output: display_out
     icon: "mdi:television"
     # On at every start with the brightness it had, like the Power switch
-    # before it. The boot step at priority 300 turns it off again after a
-    # night the game put the panel to sleep.
+    # before it. The boot step at priority 300 turns it off again on a
+    # panel that was off when it restarted itself.
     restore_mode: RESTORE_AND_ON
     # A new panel starts at full brightness; one with a saved level keeps it.
     # The heat guard and the power mark still cap it (guard_brightness).

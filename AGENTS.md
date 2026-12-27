@@ -83,7 +83,8 @@ people; this file is the short version.
 - Fuzzing: `make -j3 -C tests fuzz` runs mutated ESPN documents and set
   requests through the parsers under the address and undefined behavior
   sanitizers for 60 seconds a target, three targets at a time, as CI
-  does on every PR;
+  does on every PR into `dev` that changes more than docs, and on every
+  other run;
   `make -C tests fuzz-long` runs 30 minutes a target. clang with libFuzzer
   makes it coverage guided; other compilers get a random mutator. A crash
   leaves its input in `tests/build/crash-*`; pass that file to
@@ -284,7 +285,8 @@ over is its own PR, never a side effect of another change.
   promotion PRs, and CI enforces that.
 - Name the branch after the change (`espn-gzip`, `power-cut-boot`). The
   name stays in the merge commit, so CI's Branch rules job refuses a head
-  branch with a tracker's ticket in it, like `card-123-...`.
+  branch with a tracker's ticket in it, like `card-123-...`, or one a tool
+  named, like `claude/...`.
 - Before opening a PR, commit, write its description to a file outside the
   checkout, run `git fetch --tags origin dev` and then
   `python3 scripts/pr_check.py --body-file <file>`. It checks the merge with

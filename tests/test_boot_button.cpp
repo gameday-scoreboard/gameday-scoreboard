@@ -259,6 +259,27 @@ int main() {
     check(guard_level(0, false, Night::DAY, p, false) == 0, "0 stays dark");
   }
 
+  {
+    // A game of Keep score on a lit panel, and the button.
+    BootHold h;
+    check(!keep_steps_aside(false, false, h, false, false), "nothing pressed: the game stays, Wi-Fi or not");
+    h.press(1000);
+    h.tick(1000 + kHoldAddressMs, false, true);
+    check(!h.night_lit && keep_steps_aside(false, false, h, true, false), "the address screen, button still down");
+    h.release();
+    check(keep_steps_aside(false, false, h, true, false), "and let go, for as long as the address is up");
+    check(!keep_steps_aside(false, false, h, false, false), "then the game is back");
+    h.press(60000);
+    h.tick(60000 + kHoldAddressMs, false, true);
+    h.tick(60000 + kHoldWarnMs, false, true);
+    check(keep_steps_aside(false, false, h, false, false), "a hold past the address's 20 seconds: the countdown");
+    h.release();
+    check(!keep_steps_aside(false, false, h, false, false), "backed out");
+    check(keep_steps_aside(true, false, h, false, false) && keep_steps_aside(false, true, h, false, false) &&
+              keep_steps_aside(false, false, h, false, true),
+          "QC, the FCC screen and setup");
+  }
+
   std::printf("test_boot_button: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

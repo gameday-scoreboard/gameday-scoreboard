@@ -472,6 +472,9 @@ static void test_one_club() {
   CHECK(same_clubs((uint8_t) League::EPL, (uint8_t) League::UCL));
   CHECK(!same_clubs((uint8_t) League::UCL, (uint8_t) League::NFL));
   CHECK(!same_clubs((uint8_t) League::NBA, (uint8_t) League::NFL));
+  // A read of the Champions League watches the Premier League's favorites too.
+  CHECK(watched_ids({{(uint8_t) League::EPL, 359}, {(uint8_t) League::NFL, 6}}, (uint8_t) League::UCL) ==
+        std::vector<uint32_t>{359});
 
   // RMA @ ARS, found by the Champions League's scan: the Arsenal pick's game.
   LiveGame g;

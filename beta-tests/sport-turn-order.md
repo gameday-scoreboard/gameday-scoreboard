@@ -1,0 +1,2 @@
+- try: Follow a golfer and a UFC fighter. When the fight starts while your golfer is on the course, it takes the screen from the Golf page, and Golf is back a few minutes after the result.
+- try: Follow a golfer and an F1 driver. When the race starts while your golfer is on the course, it takes the screen from the Golf page, and Golf is back after the race if they're still playing.

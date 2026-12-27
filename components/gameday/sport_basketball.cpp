@@ -22,22 +22,17 @@ using detail::records_line;
 namespace detail {
 
 void fill_basketball_filter(JsonObject ev) {
-  ev["status"]["type"]["name"] = true;
+  keep(keep_in(keep_in(ev, "status"), "type"), {"name"});
 #if LEAGUE_GLEAGUE()
-  ev["uid"] = true;
+  keep(ev, {"uid"});
 #endif
-  JsonObject comp = ev["competitions"][0];
-  comp["format"]["regulation"]["periods"] = true;
-  JsonObject series = comp["series"].to<JsonObject>();
-  series["type"] = true;
-  series["summary"] = true;
-  JsonObject c = series["competitors"].add<JsonObject>();
-  c["id"] = true;
-  c["wins"] = true;
+  JsonObject comp = keep_each(ev, "competitions");
+  keep(keep_in(keep_in(comp, "format"), "regulation"), {"periods"});
+  JsonObject series = keep_in(comp, "series");
+  keep(series, {"type", "summary"});
+  keep(keep_each(series, "competitors"), {"id", "wins"});
   // The team stats, for the ticker in a break.
-  JsonObject stat = comp["competitors"][0]["statistics"].add<JsonObject>();
-  stat["name"] = true;
-  stat["displayValue"] = true;
+  keep(keep_each(keep_each(comp, "competitors"), "statistics"), {"name", "displayValue"});
 }
 
 static Basketball::Box box_of(JsonObjectConst side) {

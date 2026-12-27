@@ -1,0 +1,2 @@
+- try: When a game on the panel goes into a rain delay or is suspended and goes on later the same evening, the panel comes back to it within about 10 minutes.
+- bench: In Favorite teams and in Live games, a game ESPN calls final for a few minutes and then live again is back on the panel within 5 minutes.

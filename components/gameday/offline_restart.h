@@ -32,6 +32,8 @@
 // which comes up 90 s into an outage: an owner without the app is on its setup
 // page, and a restart takes the page away and gives the hotspot a new password
 // (components/saved_networks/hotspot_key.h).
+// So does a game people are keeping score of on the panel (keep_score.h),
+// which a restart would take off the screen in the middle of a point.
 //
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 
@@ -50,11 +52,13 @@ struct OfflineFacts {
   bool app;             // the app is connected over Bluetooth or handing over a network
   bool pressed;         // a press of the top button has setup open
   bool hotspot;         // a phone is on the panel's hotspot
+  bool playing{false};  // somebody is keeping score on the panel
 };
 
 enum class OfflineStep : uint8_t {
   CLEAR,       // nothing to count: the count goes back to 0
   SETUP_HOLD,  // the app, a press or a phone on the hotspot holds it: the count goes back to 0
+  PLAY_HOLD,   // a game holds it, the same way
   COUNT,       // another 10 s off Wi-Fi, short of OFFLINE_RESTART_S
   RESTART,     // OFFLINE_RESTART_S off Wi-Fi: restart
 };
@@ -73,6 +77,8 @@ inline OfflineTick offline_tick(const OfflineFacts &f, int seconds) {
     return {OfflineStep::CLEAR, 0};
   if (f.app || f.pressed || f.hotspot)
     return {OfflineStep::SETUP_HOLD, 0};
+  if (f.playing)
+    return {OfflineStep::PLAY_HOLD, 0};
   const int counted = seconds + OFFLINE_TICK_S;
   return {counted >= OFFLINE_RESTART_S ? OfflineStep::RESTART : OfflineStep::COUNT, counted};
 }
