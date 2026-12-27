@@ -261,11 +261,21 @@ struct GamesFeed {
     r->fails += r->fails < 255 ? 1 : 0;
   }
 
+  // Live games' list starts over, as when the leagues followed change: a game
+  // up now that isn't on the new list didn't end, so add_left must not hold it.
+  // The first answer can come before an empty list is seen. What was read is
+  // kept, so a game still on is back at once.
+  void start_over() {
+    this->place = {};
+    this->n = 0;
+    this->up = this->traded = false;
+  }
+
   // After the adds in Live games, whose list has only the games in progress: a
   // game on the screen that the list lost has most likely ended. It is listed
   // as over, so its own read goes next and its final gets its time. One that
   // is never read as over (ESPN stopped serving it) goes after the same time.
-  // An empty list means nothing is on, or the leagues followed just changed.
+  // An empty list means nothing is on.
   void add_left(uint32_t now) {
     const size_t listed = this->cands;
     for (GamesRead &r : this->pool) {

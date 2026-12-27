@@ -5340,6 +5340,8 @@ void GamedayComponent::restart_board_(bool keep_cards, bool owner_pick) {
     this->rebuild_favorites_(false);
   this->scan_live_sides_.clear();  // until the next scan
   this->sport_.games.live.clear();
+  if (this->live_mode_())
+    this->sport_.games.feed.start_over();
   this->sport_.games.live_ms = this->sport_.games.look_ms = 0;
   this->generation_++;  // a scan in flight read what the board followed before
   this->board_changed_(true);

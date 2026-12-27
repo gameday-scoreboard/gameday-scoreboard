@@ -626,6 +626,22 @@ static void test_live_gone() {
   other.list = {104, 105};
   other.run(10);
   CHECK(other.feed->up && other.feed->n == 2 && other.feed->shown(104) && other.feed->shown(105));
+  // ESPN answers for the new pick before the empty list is seen: the same
+  LiveSunday quick;
+  quick.look();
+  quick.run(10);
+  CHECK(quick.feed->shown(101) && quick.feed->shown(102));
+  quick.feed->start_over();
+  quick.list = {104, 105};
+  quick.tick();
+  CHECK(!quick.feed->shown(101) && !quick.feed->shown(102));
+  quick.run(10);
+  CHECK(quick.feed->up && quick.feed->n == 2 && quick.feed->shown(104) && quick.feed->shown(105));
+  // And a game that ends after that still gets its final
+  quick.at(104).state = TileState::FINAL;
+  quick.look();
+  quick.run(2);
+  CHECK(quick.final_up(104));
 }
 
 static void test_list() {
