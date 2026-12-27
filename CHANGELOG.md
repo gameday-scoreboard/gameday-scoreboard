@@ -37,7 +37,7 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-The device page is new, with a live picture of your panel you can tap to change it. Keep score of your own games, put two or four live games up at once and team up your panels. Some things work differently, so read Heads up.
+The device page is new, with a live picture of your panel. Put your screens and pictures in a list the panel goes round, keep score of your own games, and see two or four live games at once. Some things work differently, so read Heads up.
 
 ### ⚠️ Heads up
 
@@ -73,7 +73,7 @@ The device page is new, with a live picture of your panel you can tap to change 
 - 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Flights** on the Display tab
 - 📍 A panel with no town finds it by itself and asks **Is this your town?** when you pick **Weather** or **Flights** under **Showing**
 - 🏠 **Home** on the device page: while the panel shows Weather, Flights or any screen other than the Scoreboard, the choice of **Favorite teams** or **Live games** folds into one line with **Back to scores**
-- 🖼️ **Showing** on Home picks the screen by picture: a tile for each one with what the panel draws there, in place of the dropdown
+- 🔁 **Showing** on the Home tab is now one list of your screens and pictures: set the order and how long each stays up, and the panel goes round them. Tap one's picture to keep it up until you press play. Your team's game still takes over, and the list goes on after the final
 - 🛰️ **Flights**: with no plane nearby, the panel looks out to 50 miles and shows the nearest one, or the weather or the clock (**When the sky is empty**)
 - 🛰️ **Flights** shows the Space Station while it passes over your home, with where to look and whether you can see it (**Show the Space Station passing over**, on to start)
 - 🏁 **F1**: **Look** on the F1 card picks what a 256x64 or 128x128 screen shows during a race or sprint: the big track and the timing tower taking turns, or either one all race
