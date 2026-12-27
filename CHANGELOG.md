@@ -185,7 +185,6 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - 🌍 **Later today**, **Today's** and **Yesterday's** over games and final scores go by your own time zone, and games after your midnight come under **Tomorrow**, where they went by the time in New York
 - 🔌 On a new panel, a wrong password on the **Game Day** hotspot page and an unplug bring back **Scan to set up**, where the panel waited for your router and then said **Lost Wi-Fi**. After **Save** the page says **Joining**, and a network typed there is kept when the app's own try fails
 - 🏈 A blocked field goal run back for a touchdown says **blocked FG return** in the ticker's list of scores, not a field goal
-- 💾 Restoring a settings backup brings every favorite back, where a team that was a favorite in the backup but only on a remote button on the panel went missing, or stayed on the button only
 - ⛳ **Golf** page: when the first golfer you follow missed the cut, **Your golfer** and the **Course map** show the next one you follow who is still playing
 - ⛳ **Golf**: when five or more golfers share the lead and one drops back, the **New leader** film no longer plays for a golfer who was already tied for it
 - 🩺 The recent log in **Report a problem** has the reason when the panel couldn't join your Wi-Fi, so support can tell a wrong password from a router that's off
