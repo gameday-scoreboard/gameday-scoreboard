@@ -12,13 +12,15 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Header
 // doesn't answer. asked is every request that went to one. {late: true} is one
 // that hasn't rewritten its own line since a switch (SELF_MS in
 // panels_near.cpp): it answers with the line from before until late is false.
+// {mute: true} does what it's asked, and its answer never arrives. The routes
+// are on the context, so a second tab has them too.
 const test = base.test.extend({
   net: async ({}, use) => use({}),
   asked: async ({}, use) => use([]),
   page: async ({ page, baseURL, net, asked }, use) => {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.route((url) => url.origin !== new URL(baseURL).origin, (route) => {
+    await page.context().route((url) => url.origin !== new URL(baseURL).origin, (route) => {
       const url = new URL(route.request().url());
       const p = net[url.hostname];
       if (!p) return route.abort();
@@ -35,11 +37,12 @@ const test = base.test.extend({
         if (team) p.me.teamup = team;
         if (team || url.searchParams.get("teamask")) p.me.teamask = false;
         if (url.searchParams.has("on")) p.me.dark = !(p.me.on = url.searchParams.get("on") === "1");
+        if (p.mute) return route.abort();
         return route.fulfill({ json: { ok: true }, headers: CORS });
       }
       return route.fulfill({ json: { me: p.late && p.before ? p.before : p.me, panels: p.panels || [], looking: false }, headers: CORS });
     });
-    await page.route("https://site.api.espn.com/**", (route) => route.fulfill({ json: { events: [] } }));
+    await page.context().route("https://site.api.espn.com/**", (route) => route.fulfill({ json: { events: [] } }));
     await use(page);
     expect(errors, "uncaught errors on the page").toEqual([]);
   },
@@ -266,6 +269,65 @@ test("a switched panel's button keeps the tap until that panel's own line catche
     await page.clock.runFor(4000);
     return page.getByRole("button", { name: "Turn Office off" }).count();
   }).toBe(1);
+});
+
+// Two tabs of this panel's page, each with its own copy of the list, and the
+// browser's storage under both.
+const twoTabs = async (page) => {
+  const tab = await page.context().newPage();
+  const errors = [];
+  tab.on("pageerror", (e) => errors.push(e.message));
+  await tab.goto("/");
+  await expect(tab.locator("#pansPill")).toHaveText("3 panels");
+  await open(tab);
+  return { tab, errors };
+};
+const kept = (page, key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)) || [], key);
+
+test("a panel removed in one tab isn't brought back by another", async ({ page, request, net }) => {
+  net["192.168.1.21"] = panel("192.168.1.21", "gameday-61dd00", "Office");
+  net["192.168.1.22"] = panel("192.168.1.22", "gameday-aba970", "Garage");
+  await reset(request, { panels: [heard("192.168.1.21", "gameday-61dd00"), heard("192.168.1.22", "gameday-aba970")] });
+  await page.goto("/");
+  await expect(page.locator("#pansPill")).toHaveText("3 panels");
+  const { tab, errors } = await twoTabs(page);
+  await reset(request, {});  // unplugged, and nobody hears it any more
+  net["192.168.1.21"].down = true;
+  await open(page);
+  // The first tab takes it off. The other still has it, and writes the list
+  // after each look at the panels.
+  await page.getByRole("button", { name: "Remove Office from the list" }).click({ timeout: 20000 });
+  await expect(card(page, "Office")).toHaveCount(0);
+  await expect(card(tab, "Office")).toHaveCount(0, { timeout: 15000 });
+  expect((await kept(tab, "panels")).map((p) => p.name)).not.toContain("gameday-61dd00");
+  await page.reload();
+  await expect(page.locator("#pansPill")).toHaveText("2 panels");
+  // Plugged in again, it answers and is back in both.
+  net["192.168.1.21"].down = false;
+  await reset(request, { panels: [heard("192.168.1.21", "gameday-61dd00")] });
+  await open(page);
+  // One taken off is asked by itself, so its own answer is what brings it back
+  await expect(card(page, "Office")).toBeVisible({ timeout: 15000 });
+  await expect(card(tab, "Office")).toBeVisible({ timeout: 15000 });
+  expect(errors).toEqual([]);
+});
+
+test("Not yours said in one tab isn't forgotten when another one writes", async ({ page, request, net }) => {
+  net["192.168.1.21"] = panel("192.168.1.21", "gameday-61dd00", "Office");
+  net["192.168.1.22"] = panel("192.168.1.22", "gameday-aba970", "Garage");
+  await reset(request, { state: { teamask: false }, panels: [heard("192.168.1.21", "gameday-61dd00"), heard("192.168.1.22", "gameday-aba970")] });
+  const said = Date.now() - 60000;
+  await page.addInitScript((at) => { if (!localStorage.getItem("whosepanels")) localStorage.setItem("whosepanels", JSON.stringify([["gameday-61dd00", at]])); }, said);
+  await page.goto("/");
+  await expect(page.locator("#pansPill")).toHaveText("2 panels");
+  await open(page);
+  // Another tab says so of the garage's too, once this one has read what's kept.
+  await page.evaluate((at) => localStorage.setItem("whosepanels", JSON.stringify([["gameday-61dd00", at - 1], ["gameday-aba970", at]])), said);
+  await page.getByRole("button", { name: "Office is mine" }).click();
+  const whose = new Map(await kept(page, "whosepanels"));
+  expect(whose.get("gameday-aba970")).toBe(said);
+  expect(whose.get("gameday-61dd00")).toBeLessThan(-said);  // the tap, the later word
+  await expect(card(page, "Garage").locator(".pantag")).toHaveText("Not yours");
 });
 
 test("a panel at another panel's old address takes its place", async ({ page, request, net }) => {
@@ -610,6 +672,29 @@ test("a panel that missed Team them up is named on the card, and asked again", a
   await offer(page).getByRole("button", { name: "Undo" }).click();
   await expect(offer(page).getByRole("heading")).toHaveText("OK, each panel stays on its own");
   expect([net[KITCHEN].me.teamup, net[GARAGE].me.teamup]).toEqual(["off", "off"]);
+});
+
+test("Undo asks a panel that joined and whose answer never came", async ({ page, request, net }) => {
+  net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen");
+  net[GARAGE] = teamed(GARAGE, "gameday-aba970", "Garage");
+  await reset(request, { panels: [heard(KITCHEN, "gameday-61dd00"), heard(GARAGE, "gameday-aba970")] });
+  await page.goto("/");
+  await expect(offer(page).getByRole("heading")).toHaveText("Three panels here. Want them to team up?");
+  net[GARAGE].mute = true;
+  await offer(page).getByRole("button", { name: "Team them up" }).click();
+  await expect(offer(page).getByRole("heading")).toHaveText("Garage is not on the team yet");
+  expect(net[GARAGE].me.teamup).toBe("split");  // it did join
+  // Out of reach for the first Undo: nobody knows which it is.
+  net[GARAGE].down = true;
+  const undo = offer(page).getByRole("button", { name: "Undo" });
+  await undo.click();
+  await expect(offer(page).getByRole("heading")).toHaveText("Garage may still be on the team");
+  await expect(page.locator("#toText")).toHaveText("It didn't answer. Undo asks again.");
+  expect(net[KITCHEN].me.teamup).toBe("off");
+  Object.assign(net[GARAGE], { down: false, mute: false });
+  await undo.click();
+  await expect(offer(page).getByRole("heading")).toHaveText("OK, each panel stays on its own");
+  expect(net[GARAGE].me.teamup).toBe("off");
 });
 
 for (const [why, other, state] of [
