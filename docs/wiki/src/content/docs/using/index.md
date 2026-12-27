@@ -14,6 +14,7 @@ You control the panel from three places. The **Game Day app** sets it up and cha
 - [Favorite teams](/using/favorites/): up to 16 teams in priority order.
 - [Two or four games at once](/using/games-on-screen/): more than one live game on the panel together.
 - [Between games](/using/between-games/): the planes overhead, the weather, effects, a clock, pictures and messages when your teams aren't playing.
+- [Your own rotation](/using/rotation/): your screens and pictures in turn, in your order, each for as long as you say.
 - [Countdowns](/using/countdowns/): to the next game, and to a day you pick.
 - [College Top 25](/using/top-25/): the AP poll between games, while you follow a college football or men's college basketball team.
 - [News headlines](/using/news/): ESPN headlines for your teams between games.
@@ -22,7 +23,7 @@ You control the panel from three places. The **Game Day app** sets it up and cha
 - [F1](/using/f1/): a Formula 1 weekend live, with a track map, the gaps, the closest battle and your driver.
 - [Golf](/using/golf/): PGA Tour, LPGA and DP World Tour leaderboards between games, and a Golf page with the race to the flag and your golfer.
 - [UFC](/using/ufc/): fight night live, with the bout on, both fighters' faces, the round and the clock.
-- [Team up](/using/team-up/): several panels that split the live games and celebrate together.
+- [Link scoreboards](/using/team-up/): several panels that split the live games and celebrate together.
 - [Pictures](/using/pictures/): your own picture or animated GIF between games.
 - [Game Day card](/using/gameday-card/): a QR code for gameday-scoreboard.com between games, for a panel other people see.
 - [Football: NFL and college](/using/football/)

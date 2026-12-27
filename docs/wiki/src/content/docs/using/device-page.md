@@ -17,9 +17,9 @@ Everything on the page is a web request to the panel, so a script or a command o
 
 If a change doesn't get through, the page says **Device did not respond** and the switch, dropdown, number, slider, time or day goes back to what the panel has. A panel that takes a change and doesn't answer within 8 seconds, as one losing power does, counts the same, and the changes you made after it go on to the panel instead of waiting behind it. A picture has longer, from half a minute for a small one to just under three minutes for the biggest. When a picture or a new network gets no answer, the page says to check the list before you try again, since the panel may have it. **Show a message**, **Show on panel** for the FCC information and **Send a test event** say it happened only once the panel has answered. A team, golfer or fighter you tapped stays as it was too, and the page says **Added** or **Following** only once the panel has the change. A tap on a favorite, a playlist, an effect playlist or a league in Live games reads the panel's list before it saves. If that read fails, the page says **Couldn't read the panel's list, so nothing was saved. Try again.** instead, and goes back to the list it had. A message, list address or webhook address you typed stays in its box, so press **Save** again. So does a weather town or an ADS-B receiver address, and both also stay while you change other settings before pressing **Look up** or **Save**.
 
-Text you've typed in one of those boxes and not saved also stays when somebody saves something else there from another phone. The **Nickname** and the countdown's **Name** work the same way, and have no button: press Enter to save again. Once you save it, the box shows what the panel has again. A box you empty stays empty until you save it, except the town box under **Showing**, which fills in the panel's town again. To drop what you typed and see what the panel has, reload the page.
+Text you've typed in one of those boxes and not saved also stays when somebody saves something else there from another phone. The **Nickname** and the countdown's **Name** work the same way, and have no button: press Enter to save again. Once you save it, the box shows what the panel has again. A box you empty stays empty until you save it, except the town box under **Choose what to show**, which fills in the panel's town again. To drop what you typed and see what the panel has, reload the page.
 
-The page reads the panel's settings as it opens, usually in well under a second, and on slow Wi-Fi in a few seconds. Until then **Add a favorite** and **New playlist** are dimmed, and a change to most other settings isn't sent: the page says **Still reading the panel's settings. Try again in a moment.** **Brightness**, **Showing** and the bottom line's **Speed** go straight to the panel, so they aren't held back.
+The page reads the panel's settings as it opens, usually in well under a second, and on slow Wi-Fi in a few seconds. Until then **Add a favorite** and **New playlist** are dimmed, and a change to most other settings isn't sent: the page says **Still reading the panel's settings. Try again in a moment.** **Brightness**, **Choose what to show** and the bottom line's **Speed** go straight to the panel, so they aren't held back.
 
 ## Getting around
 
@@ -51,9 +51,9 @@ The list has a card for every Game Day panel on your network, this one first wit
 - **Its size and firmware version**, or **Update ready** when a newer one is out.
 - **A power button**, the same as **Panel on** on that panel's own page.
 
-The **Team up** switch under the list has them all [split the live games and celebrate together](/using/team-up/), or each work alone again.
+The **Link scoreboards** switch under the list has them all [split the live games and celebrate together](/using/team-up/), or each work alone again.
 
-A neighbor's panel on the same Wi-Fi shows up here too. Switch it off when Home asks to team up, and the list says **Not yours** on its card: the **Team up** switch, **Turn all off** and the count leave it alone. **It's mine** on the card brings it back in. Each browser remembers this for each panel's page, and a card you tap takes it along to that panel's page.
+A neighbor's panel on the same Wi-Fi shows up here too. Switch it off when Home asks to link them, and the list says **Not yours** on its card: the **Link scoreboards** switch, **Turn all off** and the count leave it alone. **It's mine** on the card brings it back in. Each browser remembers this for each panel's page, and a card you tap takes it along to that panel's page.
 
 Tap a card to open that panel's page, on the tab you were on. **Turn all off** at the top turns every panel off at once, and **Turn all on** turns them back on.
 
@@ -108,7 +108,11 @@ Until the first picture arrives, the page draws the score itself: both logos, th
 
 - **Panel on** turns the panel's lights on or off.
 - **Brightness** is shown as a percent.
-- **Refresh** reads your teams from ESPN again right away. Use it when the score looks wrong, for example after a game moved. Home Assistant and the Android app call it **Refresh scores**, and so does the iPhone app until its next update.
+- **Refresh** reads your teams from ESPN again right away. Use it when the score looks wrong, for example after a game moved. Home Assistant calls it **Refresh scores**, and so does the Game Day app until its next update.
+
+:::note[Coming in the next app update]
+On Android, the app calls it **Refresh** too. Home Assistant keeps **Refresh scores**.
+:::
 
 A line by the picture says **Running warm** or **Power dipped** while the panel shows that mark in its corner, with one sentence on what to do and no button. The panel stays at your brightness for both, so there is nothing to clear. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
 
@@ -116,17 +120,19 @@ During the [night schedule](/using/brightness-and-clock/#night-schedule)'s hours
 
 When something is wrong, a line above the picture says what, like **No internet** or **ESPN isn't answering**. **Check the connection** opens [Is everything working?](#is-everything-working).
 
-### Showing
+### Choose what to show
 
-**Showing** picks the screen the panel shows, by picture: **Scoreboard**, **Clock**, **Weather**, **Flights**, **Effects** and **Smart board**. Tap one to put it up. The one showing now has a check mark, and the mark moves when the screen is changed from the app, the remote or Home Assistant. The pictures are examples, so the clock, the scores and the rows on your panel are your own. See [Brightness and the clock](/using/brightness-and-clock/).
+**Choose what to show** says what is on the panel now and lists everything you want it to show, in order: screens (**Scoreboard**, **Clock**, **Weather**, **Flights**, **Effects** and **Smart board**) and your own pictures. **+ Add** puts another one in the list, and the panel goes round them, each up for the time under its name. Tap one's picture to keep just that one up, and the play button to go on. With one thing in the list, it stays up. See [Your own rotation](/using/rotation/).
 
-On every screen but the Scoreboard, a line under the tiles opens that screen's settings, like **Weather settings**. They're on the Display tab too, whatever the panel shows.
+The screens' pictures are examples, so the clock, the scores and the rows on your panel are your own. **Choose what to show** in the Game Day app and **Select Page** in Home Assistant put one screen up. See [Brightness and the clock](/using/brightness-and-clock/).
+
+While any screen but the Scoreboard stays up, a line under the list opens that screen's settings, like **Weather settings**. They're on the Display tab too, whatever the panel shows.
 
 **Weather** and **Flights** need your town. With no town, a box asks **Where's the panel?**: type a ZIP code or a town and tap **Show weather** (or **Show planes**). A town the panel found by itself asks **Is this your town?** with **Yes** and **Change**. Once it's set, the town shows with a **Change** button. See [Weather](/using/weather/#set-your-town). A line under the picture says what the screen is doing, like **Weather · Coppell, Texas · 71°F and cloudy · updated 1 min ago** or **Flights · 8 planes nearby, from adsb.lol, read 20 s ago**.
 
-**When your team plays** says whether a game takes over from Weather or Flights, and opens the page where you change it. While a game has taken over, **Back to Weather now** (or Flights) goes back early.
+**When your team plays** says whether a game takes over from Weather, Flights or your list, and opens the page where you change it. While a game has taken over from Weather or Flights, **Back to Weather now** (or Flights) goes back early. From your list, tap a picture in it instead.
 
-**F1**, **Golf** and **UFC** aren't under **Showing**: they're sports you follow, set up on the Teams tab, and the Scoreboard puts them up while they're on. See [F1](/using/f1/), [Golf](/using/golf/#the-golf-page) and [UFC](/using/ufc/).
+**F1**, **Golf** and **UFC** aren't under **Choose what to show**: they're sports you follow, set up on the Teams tab, and the Scoreboard puts them up while they're on. See [F1](/using/f1/), [Golf](/using/golf/#the-golf-page) and [UFC](/using/ufc/).
 
 ### Do something now
 
@@ -205,7 +211,7 @@ The chooser is for favorites only.
 | **Game comes up before the start** | How many minutes before kickoff a favorite's game takes the panel, 5 to 120. Starts at 15. The panel has to be on already; **Turn the panel on for games** under it opens the setting that turns it on. |
 | **Stays after the final** | How long a favorite's final stays up before the panel moves on, 30 seconds to 60 minutes. Starts at 30 seconds. A time set from the app or a backup that the list doesn't offer, like 4 minutes, shows as its own choice. |
 | **Only today's games** | Between games, skips favorites that aren't playing today. |
-| **Games take over** | Brings the game up over Weather or Flights, then goes back. See [Weather](/using/weather/). |
+| **Games take over** | Brings the game up over Weather, Flights or [your list](/using/rotation/#when-your-team-plays), then goes back. See [Weather](/using/weather/). |
 
 **Two teams at once** is for when two favorites play at the same time:
 
@@ -232,9 +238,9 @@ The sports with a page of their own:
 - **Golf**: a switch for each scene on the Golf page, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, then **Moments** for the short films. See [Golf](/using/golf/#the-golf-page).
 - **UFC**: **Fight cards** for how much of each card the UFC page shows (**Main event**, **Main card**, **Whole card** or **Off**), and **Fighters** to follow by name, with a line saying what the page is doing. See [UFC](/using/ufc/#what-you-follow).
 
-### Team up
+### Link scoreboards
 
-For two or more panels on the same Wi-Fi, off to start. **Together, they** picks how: **Split the games** keeps any two from showing the same live game, **Same games** lets each pick alone, and either choice has them celebrate together. While it's on, the page lists the other panels and the game each is showing, and **Team word** keeps a neighbor's panels out. See [Team up](/using/team-up/).
+For two or more panels on the same Wi-Fi, off to start. **Together, they** picks how: **Split the games** keeps any two from showing the same live game, **Same games** lets each pick alone, and either choice has them celebrate together. While it's on, the page lists the other panels and the game each is showing, and **Link word** keeps a neighbor's panels out. See [Link scoreboards](/using/team-up/).
 
 ## Display
 
@@ -349,7 +355,7 @@ Every card is on to start except News headlines, the Game Day card and Weather (
 
 ### The other screens
 
-The settings for the screens you pick under **Showing** on Home. Each change shows on the panel as you tap it, if that screen is up.
+The settings for the screens you add under **Choose what to show** on Home. Each change shows on the panel as you tap it, if that screen is up.
 
 - **Clock**: **Look** picks how the time is drawn, and **Show date** is under it while the look is **Digital**. See [The Clock page](/using/brightness-and-clock/#the-clock-page).
 - **Weather**: a **Town or ZIP code** box with **Look up**, the place the panel found, and when the forecast was last read and what it said. **Look** picks **Sky**, **Big picture**, **Day ahead** or **Take turns**, by picture. **Degrees** picks °F, °C or Auto, and **Bottom line** picks whether the [bottom line](/using/weather/#the-line-along-the-bottom) takes turns or stays on one thing. See [Weather](/using/weather/).

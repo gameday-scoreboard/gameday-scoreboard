@@ -86,8 +86,8 @@ struct WakePrefs {
   // from a Flights or Weather page picked under Showing (take_over_due). An
   // "off" byte, so a spare byte from before it reads as on.
   uint8_t notake;
-  // The Clock page's look (clock_look.h, ClkLook). A spare byte from before it
-  // reads as 0, digital, the one a new panel starts on.
+  // The Clock page's look as clk_look_saved has it (clock_look.h). A spare byte
+  // from before it reads as 0, none picked.
   uint8_t clock_look;
   // 1 = Digital's Show date off: the time alone fills the screen
   // (clock_digital.h). An "off" byte, so a spare byte from before it reads as
@@ -114,7 +114,7 @@ inline void wake_sanitize(WakePrefs &p) {
     p.after = (uint8_t) After::SCOREBOARD;
   p.noholiday = p.noholiday ? 1 : 0;
   p.notake = p.notake ? 1 : 0;
-  if (p.clock_look >= kClkLooks)
+  if (p.clock_look >= kClkLooks && p.clock_look != kClkDigitalSaved)
     p.clock_look = 0;
   p.clock_nodate = p.clock_nodate ? 1 : 0;
 }
@@ -310,6 +310,15 @@ inline Night night_now(const NightPrefs &n, const WakeFacts &f, bool skipped) {
   return f.keep && night_holding(night) ? Night::GAME : night;
 }
 
+// Whether a panel somebody had off goes back off when the game kept on it ends
+// (keep_score_screen.cpp). A live game of the owner's keeps it on, but not into
+// a screen-off night: that goes dark over a live game too, and would take a lit
+// panel's light for its own to turn on in the morning. skipped: the owner
+// skipped the rest of the night, not the kept game's own lighting.
+inline bool keep_back_off(const NightPrefs &n, const WakeInputs &in, int minute, bool skipped) {
+  return !in.owner_live || night_state(n, in.clock_valid, minute, true, skipped) == Night::DARK;
+}
+
 enum class WakeStep : uint8_t { NONE, WAKE, SLEEP };
 
 // The owner took the panel back from the wake (turned it off, picked a page,
@@ -494,6 +503,14 @@ inline bool wake_page_between(const WakePrefs &p, const WakeState &s, const Wake
 inline bool wake_page_waits(const WakePrefs &p, const WakeState &s, const WakeInputs &in) {
   return in.sport.on != 0 && !in.others && !s.held && p.after != (uint8_t) After::SCOREBOARD &&
          p.after != (uint8_t) After::OFF && wake_between(p, s, in);
+}
+
+// After the game has a page of its own to put over the Scoreboard now, or
+// once a race, round or bout is over. While the owner's rotation plays none of
+// its pages are up, so this says whether a pick has one to end.
+inline bool wake_page_due(const WakePrefs &p, const WakeState &s, const WakeInputs &in) {
+  return p.after != (uint8_t) After::SCOREBOARD && p.after != (uint8_t) After::OFF &&
+         (wake_page_between(p, s, in) || wake_page_waits(p, s, in));
 }
 
 // After the game is Clock and it is between games.

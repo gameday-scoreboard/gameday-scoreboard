@@ -26,7 +26,7 @@ On the device page's Home tab, under **Do something now**:
 
 For a game that isn't in the list, tap **Anything else** and answer **What's the game called?**, like Darts, up to 12 letters. The panel shows the name when the game has no end, and the game is in the list under its own name next time. Next time you can also skip all of this: **Cornhole again**, at the top of the list, starts the last game with the same two sides.
 
-If the panel is off, or the night schedule has it dark, starting a game lights it, and the night schedule waits until you're done. Then a panel that was off goes back off, unless a game of yours is on. Started with the remote, the panel stays on for the rest of the night, as after any press of it.
+If the panel is off, or the night schedule has it dark, starting a game lights it, and the night schedule waits until you're done. Then a panel that was off goes back off, unless a game of yours is on. On a night set to **Go dark**, a panel you had turned off goes back off even then, and stays off in the morning. Started with the remote, the panel stays on for the rest of the night, as after any press of it.
 
 | Game | Play to | How it scores |
 | --- | --- | --- |
@@ -88,6 +88,6 @@ After a win, **1** or **2** starts the next game, and **3** or **4** takes the l
 - The [button on top of the panel](/using/buttons-and-resets/) still shows the panel's address, for 20 seconds over the game. The game and its clock go on, and the score comes back after it.
 - If the Wi-Fi drops, the game and its clock stay on the screen, and phones can score again once the panel is back on it. If nobody has touched the game for 10 minutes and its clock isn't running, the panel may restart to get back on, and the score comes back with it.
 - The score survives a power cut, once it has stood for about 4 seconds. The clock comes back stopped, less than a minute from where it was, and Undo can only take back the last round, or the point that won.
-- Your teams' games don't take the panel over while you keep score, and the panel doesn't install an update. With [Team up](/using/team-up/) on **Split the games**, another panel may show the game this one had.
+- Your teams' games don't take the panel over while you keep score, and the panel doesn't install an update. With [Link scoreboards](/using/team-up/) on **Split the games**, another panel may show the game this one had.
 - It works on every [panel size](/using/panel-sizes/), and with no internet: the phone only has to be on the same Wi-Fi as the panel.
 - Scripts can keep score too. See [Local API](/using/local-api/#keep-score-gamedaykeep).

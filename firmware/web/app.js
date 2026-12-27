@@ -319,7 +319,7 @@ const homeColleges = (state) => {
           { id: "ufc", name: "UFC", icon: "ufc", say: "Fight cards and the fighters you follow.", words: "fight fighter bout mma", cards: ["ufcCard"] },
         ] },
         { name: "More than one panel", rows: [
-          { id: "teamup", name: "Team up", icon: "two", say: "Panels on the same Wi-Fi work together.", words: "panels split same games word sync together", cards: ["teamCard"] },
+          { id: "teamup", name: "Link scoreboards", icon: "two", say: "Use two or more scoreboards together.", words: "team up panels multiple split same games word sync together", cards: ["teamCard"] },
         ] },
       ],
       display: [
@@ -394,6 +394,7 @@ const homeColleges = (state) => {
       ["Show the weather", "forecast put on screen", "board #showCard"],
       ["Show the clock", "time put on screen", "board #showCard"],
       ["Show flights, effects or the Smart board", "planes screen put on", "board #showCard"],
+      ["Your list of screens and pictures", "showing choose what to show rotation rotate slideshow cycle order turns add how long each", "board #rotDeck"],
       ["Keep score", "cornhole darts pool ping pong scorekeeper own game", "board #keepOpen"],
       ["Favorite teams or Live games", "mode scoreboard follows", "board #followCard"],
       ["Reset Wi-Fi", "forget network", "device/reset #resetActions"],
@@ -616,14 +617,14 @@ const homeColleges = (state) => {
     <div class="card showcard" id="showCard">
       <div class="cbody">
         <div class="rotdeck" id="rotDeck" hidden>
-          <div><span class="pgsub">Showing</span><b id="rotWhat"></b><small id="rotNext"></small></div>
+          <div><span class="pgsub">Choose what to show</span><b id="rotWhat"></b><small id="rotNext"></small></div>
           <button class="rotplay" id="rotPlay" hidden></button>
         </div>
         <div id="rotBox" hidden>
           <div id="rotRows" role="list" aria-label="Your list"></div>
           <button class="rotadd" id="rotAdd">+ Add</button>
         </div>
-        <div id="showCtls"></div>
+        <div id="showCtls" hidden></div>
         <div class="pgask" id="takeBack" hidden><div><b>Your game has the panel</b><small></small></div>
           <div class="pgbtns"><button class="btn" id="takeBackNow"></button></div></div>
         <div id="pageTown" hidden>
@@ -727,14 +728,14 @@ const homeColleges = (state) => {
             <option value="off">Off</option><option value="split">Split the games</option><option value="same">Same games</option>
           </select></div>
           <div id="teamOn" hidden>
-            <p class="hint" id="teamNone">No other panel heard yet. Turn Team up on there too, with the same Team word or none. If they match, the Wi-Fi may be keeping them apart.</p>
+            <p class="hint" id="teamNone">No other panel heard yet. Turn Link scoreboards on there too, with the same Link word or none. If they match, the Wi-Fi may be keeping them apart.</p>
             <div id="teamList" aria-live="off"></div>
-            <label class="fl" for="teamWord">Team word<small>Optional, for Wi-Fi you share with neighbors or other bars. Only panels with the same word team up.</small></label>
+            <label class="fl" for="teamWord">Link word<small>Optional, for Wi-Fi you share with neighbors or other bars. Only panels with the same word link up.</small></label>
             <div id="teamWordNew">
               <input type="text" id="teamWord" class="field" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false">
               <div class="actions"><button class="btn primary" id="teamWordSave">Save</button></div>
             </div>
-            <div class="ctl" id="teamWordSet" hidden><label>Team word saved</label><button class="btn" id="teamWordClear">Clear</button></div>
+            <div class="ctl" id="teamWordSet" hidden><label>Link word saved</label><button class="btn" id="teamWordClear">Clear</button></div>
           </div>
         </div>
       </div>
@@ -1203,7 +1204,7 @@ const homeColleges = (state) => {
         <button class="btn primary" id="pansClose">Done</button>
       </div>
       <div class="pans" id="pansList" role="list"></div>
-      <div class="ctl" id="pansTeam" hidden><label>Team up<small>Each shows a different live game, and they celebrate together. More on the Teams tab.</small></label><button class="sw" id="pansTeamSw" aria-label="Team up"></button></div>
+      <div class="ctl" id="pansTeam" hidden><label>Link scoreboards<small>Each shows a different live game, and they celebrate together. More on the Teams tab.</small></label><button class="sw" id="pansTeamSw" aria-label="Link scoreboards"></button></div>
       <div class="pansfoot">
         <p class="hint" id="pansStatus" role="status"></p>
         <button class="btn" id="pansScan">Search the whole network</button>
@@ -2173,15 +2174,15 @@ const homeColleges = (state) => {
     const a = document.activeElement;
     return a && a.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") ? a : null;
   };
-  // Favorites, playlists, effect playlists and Live games' leagues post whole,
-  // and another phone, the app or Home Assistant may have changed them since
-  // this page's last read. So a tap on one is a function, change(doc): the
+  // Favorites, playlists, effect playlists, Live games' leagues and the list
+  // under Showing post whole, and another phone, the app or Home Assistant may
+  // have changed them since this page's last read. So a tap on one is a function, change(doc): the
   // params with that one change made to the state document it gets, null when
   // the document has it already, or a text that says why it can't be made.
   // changeNow reads the panel right before the save, and again before a
   // second try, and makes the change to that.
-  const WHOLE = ["favs", "lists", "fxlists", "live", "livesp"];
-  const WHOLE_READ = WHOLE.concat(["list", "fxlist", "live_auto"]);
+  const WHOLE = ["favs", "lists", "fxlists", "live", "livesp", "rots"];
+  const WHOLE_READ = WHOLE.concat(["list", "fxlist", "live_auto", "rot", "rotrow", "rothold", "rotgame"]);
   let lastWhole = null;  // the last such save: {k, was: the panel's list before it}
   const favRefs = (doc) => (doc.favs || []).map(refKey);
   const pause = (ms) => new Promise((res) => setTimeout(res, ms));
@@ -2208,8 +2209,8 @@ const homeColleges = (state) => {
     await pause(500);
     return panelNow(1);
   };
-  // tried: what the first try posted, on the second.
-  const changeNow = async (change, mine, tried) => {
+  // tried: what the first try posted, on the second. also: as in setGD.
+  const changeNow = async (change, mine, also, tried) => {
     const doc = await panelNow();
     if (!doc) {
       toast("Couldn't read the panel's list, so nothing was saved. Try again.");
@@ -2223,7 +2224,7 @@ const homeColleges = (state) => {
     const params = landed ? null : change(doc);
     const go = !!params && typeof params === "object";
     let twice = false;
-    const again = tried ? null : () => { twice = true; return changeNow(change, mine, params); };
+    const again = tried ? null : () => { twice = true; return changeNow(change, mine, also, params); };
     const sent = go && postSet(params, again);  // before the drawing, so nothing sits between the read and the save
     for (const k of WHOLE_READ) if (doc[k] !== undefined) D[k] = doc[k];
     // The tap was drawn on the page's older list, so draw it on this one. A
@@ -2236,6 +2237,8 @@ const homeColleges = (state) => {
       if (k === "lists") held[k].slots = favRefs(doc);
       if (k === "live") mine.live_auto = held.live_auto = { v: false, ack: 0 };  // picked by hand (setGD)
     }
+    const more = go && typeof also === "function" ? also(doc) : {};
+    for (const k of Object.keys(more)) if (!held[k]) mine[k] = held[k] = { v: stateForm[k](String(more[k])), ack: 0 };
     redraw();
     if (!go) {
       if (params) toast(params);
@@ -2248,7 +2251,8 @@ const homeColleges = (state) => {
   };
   const stillReading = () => toast("Still reading the panel's settings. Try again in a moment.");
   // also: settings the panel changes by itself for this post, held the same
-  // way but not posted. params can be a change(doc), above.
+  // way but not posted; a function(doc) with a change that made one. params can
+  // be a change(doc), above.
   const setGD = (params, also) => {
     // The page has no settings yet: nothing to draw the tap on.
     if (!settingsRead()) {
@@ -2268,7 +2272,7 @@ const homeColleges = (state) => {
       if (!params || typeof params === "string") params = {};
     }
     const mine = {};
-    const hold = Object.assign({}, also, params);
+    const hold = Object.assign({}, typeof also === "function" ? (Object.keys(params).length ? also(S) : {}) : also, params);
     for (const k of Object.keys(hold)) {
       if (!stateForm[k]) continue;
       mine[k] = held[k] = { v: stateForm[k](String(hold[k])), ack: 0 };
@@ -2284,7 +2288,7 @@ const homeColleges = (state) => {
     // The post is queued before the redraw, so a drawing bug can't stop a save.
     // Nor can one in changeNow stop the saves queued after it.
     const oops = (e) => { setTimeout(() => { throw e; }); return false; };
-    const run = setQueue.then(() => (change ? changeNow(change, mine).catch(oops) : postSet(params))).then((ok) => {
+    const run = setQueue.then(() => (change ? changeNow(change, mine, also).catch(oops) : postSet(params))).then((ok) => {
       for (const k of Object.keys(mine)) {
         if (held[k] !== mine[k]) continue;  // a later tap posted this key again
         if (ok) held[k].ack = Date.now();
@@ -2758,16 +2762,16 @@ const homeColleges = (state) => {
   const postTeamWord = () => {
     const v = teamWordBox.value.trim();
     if (!v) return;
-    if (!/^[ -~]*$/.test(v)) return toast("The team word can only have plain letters, numbers and signs.");
+    if (!/^[ -~]*$/.test(v)) return toast("The link word can only have plain letters, numbers and signs.");
     setGD({ teamword: v }).then((ok) => {
       if (!ok) return;  // the word stays in its box to try again
       if (teamWordBox.value.trim() === v) teamWordBox.value = "";
-      toast("Team word saved");
+      toast("Link word saved");
     });
   };
   $("#teamWordSave").onclick = postTeamWord;
   teamWordBox.onkeydown = (e) => { if (e.key === "Enter") postTeamWord(); };
-  $("#teamWordClear").onclick = () => setGD({ teamword: "" }).then((ok) => { if (ok) toast("Team word cleared"); });
+  $("#teamWordClear").onclick = () => setGD({ teamword: "" }).then((ok) => { if (ok) toast("Link word cleared"); });
   const renderTeamUp = () => {
     // Firmware without Team up sends no teamup key.
     $("#teamCard").hidden = S.teamup === undefined;
@@ -3594,6 +3598,9 @@ const homeColleges = (state) => {
     // Games take over (wake.h): its switch on Weather and Flights, and while
     // a game of the owner's has the panel, the page that comes back after
     $("#takeRow").hidden = S.takeover === undefined;
+    $("#takeRow small").textContent = rotOn()
+      ? "When one of your teams plays, the game takes the panel near its start, and your list goes on after the final."
+      : "Brings the game up over the weather or flights, then goes back.";
     renderRotation();
     renderLooks();
     const back = { flights: "Flights", weather: "Weather" }[S.takeback] || "";
@@ -3606,8 +3613,12 @@ const homeColleges = (state) => {
     $("#clkCtls").hidden = S.clklook === undefined;  // firmware from before the looks
     clkLook();
     $("#clkDateRow").hidden = S.clkdate === undefined || S.clklook !== 0;  // Digital's own
+    // While the list goes round, the box is there only to ask: for a list
+    // with the Weather or Flights in it and no town, or one the panel guessed.
+    const turns = $(".showcard").classList.contains("turns");
     const box = $("#pageTown");
-    box.hidden = S.town === undefined || !(wx || fl);  // firmware from before the town
+    const uses = turns ? rotSaved().some((r) => r.k === "weather" || (r.k === "flights" && !!S.fl)) : wx || fl;
+    box.hidden = S.town === undefined || !uses;  // firmware from before the town
     if (box.hidden) return;
     const w = S.wx || {};
     const guess = !!S.townguess && S.town !== townSaidYes;
@@ -3617,7 +3628,8 @@ const homeColleges = (state) => {
     $("#ptAsk").hidden = !ask;
     $("#ptGuess").hidden = ask || !guess;
     $("#ptPlace").hidden = ask || guess;
-    $("#ptGo").textContent = fl ? "Show planes" : "Show weather";
+    if (turns && !ask && !guess) return void (box.hidden = true);
+    $("#ptGo").textContent = turns ? "Save town" : fl ? "Show planes" : "Show weather";
     if (ask) {
       $("#ptAsk b").textContent = S.town && !notFound ? "Your town" : "Where's the panel?";
       $("#ptAsk small").textContent = notFound
@@ -3681,16 +3693,16 @@ const homeColleges = (state) => {
   const ROT_WORDS = { scoreboard: "Scoreboard", clock: "Clock", weather: "Weather", flights: "Flights", effects: "Effects", smartboard: "Smart board" };
   const ROT_SECS = [5, 10, 15, 20, 30, 45, 60, 120, 300, 600, 900, 1800, 3600];
   const rotOn = () => !!(S && S.rot);
-  const rotSaved = () => {
-    const t = (S && S.rots) || "";
+  const rotSaved = (doc = S) => {
+    const t = (doc && doc.rots) || "";
     return t.slice(t.indexOf("=") + 1).split(",").filter(Boolean).map((r) => {
       const [k, s] = r.split("|");
       return { k, s: Number(s) || 30 };
     });
   };
   // Nothing saved yet: the page the panel is on is the whole list.
-  const rotRows = () => {
-    const rows = rotSaved();
+  const rotRows = (doc = S) => {
+    const rows = rotSaved(doc);
     if (rows.length) return rows;
     const page = entValue("Select Page");
     return [{ k: Object.keys(ROT_WORDS).find((k) => ROT_WORDS[k] === page) || "scoreboard", s: 60 }];
@@ -3698,8 +3710,8 @@ const homeColleges = (state) => {
   // One thing in the list and the panel is on it. The Scoreboard alone never
   // plays (rotation.h rot_plays): it is the panel as it is without a list.
   const rotAlone = (rows) => rows.length === 1 && (rotOn() || ROT_WORDS[rows[0].k] === entValue("Select Page"));
-  const rotText = (rows) => {
-    const t = (S && S.rots) || "";
+  const rotText = (rows, doc = S) => {
+    const t = (doc && doc.rots) || "";
     return (t.slice(0, t.indexOf("=")) || "My rotation") + "=" + rows.map((r) => r.k + "|" + r.s).join(",");
   };
   // The panel's own pictures: the library's, or the four slots without one.
@@ -3709,24 +3721,34 @@ const homeColleges = (state) => {
   };
   const rotTime = (s) => (s < 60 ? s + " sec" : s < 3600 ? Math.floor(s / 60) + " min" + (s % 60 ? " " + (s % 60) + " sec" : "") : Math.floor(s / 3600) + " h" + (s % 3600 ? " " + rotTime(s % 3600) : ""));
   const rotPic = (k) => rotPics().find((p) => p.k === k);
-  const rotName = (k) => ROT_WORDS[k] || (rotPic(k) || { n: "A picture that was deleted" }).n;
+  // A library row before the library was read: nobody knows yet if it's there.
+  const rotUnread = (k) => k.startsWith("lib:") && !libKnown;
+  const rotGone = (k) => !ROT_WORDS[k] && !rotPic(k) && !rotUnread(k);
+  const rotName = (k) => ROT_WORDS[k] || (rotPic(k) || { n: rotUnread(k) ? "A picture" : "A picture that was deleted" }).n;
   // The name of the picture the rotation has up now, "" for none.
   const rotPicUp = () => {
     const up = rotOn() && S.rotrow ? rotRows()[S.rotrow - 1] : null;
     if (!up || ROT_WORDS[up.k]) return "";
     return (rotPic(up.k) || { n: "a picture" }).n;
   };
+  // No picture comes up between games: the list has its own, or never has the
+  // Scoreboard up.
+  const rotNoCard = () => rotOn() && (rotRows().some((r) => !ROT_WORDS[r.k]) || !rotRows().some((r) => r.k === "scoreboard"));
   const rotMax = () => (S && S.rotrows) || 16;
-  const rotPut = (rows, also) => setGD(Object.assign({ rots: rotText(rows) }, also));
   let rotSig = "";
+  let rotGoes = null;  // the place a pressed arrow moves its row to
   let rotTimer = null;
   let rotSeen = 0;   // the row up at the last read, 0 before the first
   let rotEnd = 0;    // when its time is over, 0 when this page didn't see it go up
   const rotAdd = (k) => {
-    const rows = rotRows();
-    if (rows.length >= rotMax()) return toast("Your list is full. Take one out first.");
-    // The first one added starts it (a list already playing stays as it is).
-    rotPut(rows.concat([{ k, s: ROT_WORDS[k] ? 60 : 20 }]), rotSaved().length > 1 ? {} : { rot: 1 });
+    const full = "Your list is full. Take one out first.";
+    if (rotRows().length >= rotMax()) return toast(full);
+    return setGD((doc) => {
+      const rows = rotRows(doc);
+      if (rows.length >= rotMax()) return full;
+      // The first one added starts it (a list already playing stays as it is).
+      return Object.assign({ rots: rotText(rows.concat([{ k, s: ROT_WORDS[k] ? 60 : 20 }]), doc) }, rotSaved(doc).length > 1 ? {} : { rot: 1 });
+    });
   };
   // A row up at once, until play.
   const rotKeep = async (i, k) => {
@@ -3734,7 +3756,18 @@ const homeColleges = (state) => {
     if (rotRows().length < 2 && !(rotOn() && S.rotgame && !S.rotrow)) return rotSaved().length && !rotOn() ? setGD({ rot: 1 }, { rotrow: 1 }) : undefined;
     rotSeen = 0;
     const ok = await setGD(Object.assign(rotOn() ? {} : { rot: 1 }, { rothold: i + 1 + ":" + k }), { rotrow: i + 1 });
-    if (ok) toast(rotName(k) + " stays up until you press play");
+    if (!ok) return;
+    // The panel answers before it does it, and leaves it undone when the row
+    // was taken out, or the list stopped, since this page's last read.
+    const kept = (doc) => doc.rothold && (rotSaved(doc)[doc.rotrow - 1] || {}).k === k;
+    let doc = await panelNow();
+    if (doc && !kept(doc)) {  // a busy panel gets a second look
+      await pause(1500);
+      doc = await panelNow();
+    }
+    if (!doc) return;
+    toast(kept(doc) ? rotName(k) + " stays up until you press play"
+      : "Your list just changed, so " + rotName(k) + " isn't kept up. Try again.");
   };
   $("#rotPlay").onclick = () => {
     if (!rotOn()) return setGD({ rot: 1 }, { rotrow: 1 });
@@ -3748,13 +3781,14 @@ const homeColleges = (state) => {
   $("#rotAdd").onclick = () => {
     const [, close, q] = libLayer("Add to your list", `<div class="lhead"><h3>Add to your list</h3><button class="btn primary" data-x>Done</button></div>
       <div data-pics><div class="sub">Your pictures</div><div class="libgrid" data-pgrid></div></div>
-      <div class="sub">Screens</div><div class="libgrid" data-sgrid></div>`);
+      <div class="sub">Screens</div><div class="libgrid" data-sgrid></div>`, () => $("#rotAdd").focus());
     q("pgrid").style.setProperty("--ar", $("#libGrid").style.getPropertyValue("--ar"));
     const marks = [];
-    const mark = () => marks.forEach(([k, t, m]) => {
+    const mark = () => marks.forEach(([k, t, m, name]) => {
       const n = rotRows().filter((r) => r.k === k).length;
       t.classList.toggle("on", n > 0);
       m.textContent = n > 1 ? n + "× ✓" : n ? "✓" : "+";
+      t.setAttribute("aria-label", "Add " + name + (n > 1 ? ", in your list " + n + " times" : n ? ", in your list" : ""));
     });
     const tile = (grid, k, name, src) => {
       const t = el("button", "libtile rotpick");
@@ -3768,36 +3802,52 @@ const homeColleges = (state) => {
       const m = el("i");
       line.append(el("span", "libname", name), m);
       t.append(pic, line);
-      t.setAttribute("aria-label", "Add " + name);
-      t.onclick = () => { rotAdd(k); mark(); };
+      t.onclick = async () => {
+        const sent = rotAdd(k);
+        mark();
+        await sent;
+        mark();  // one the panel didn't take is out again
+      };
       grid.appendChild(t);
-      marks.push([k, t, m]);
+      marks.push([k, t, m, name]);
     };
     const pics = rotPics();
     q("pics").hidden = !pics.length;
     pics.forEach((p) => tile(q("pgrid"), p.k, p.n, p.src));
     Object.keys(ROT_WORDS).forEach((k) => tile(q("sgrid"), k, ROT_WORDS[k], pagePic(ROT_WORDS[k])));
     mark();
-    q("x").onclick = () => { close(); $("#rotAdd").focus(); };
+    q("x").onclick = close;
     q("x").focus();
   };
+  // The panel is off or dark, and time stands still (rotation_screen.cpp).
+  const rotDark = () => $("#board").classList.contains("asleep") || mirror.dark || S.night_now === "off";
+  let rotWasDark = false;
   // Under the name of what is up: how long it has, and what is next.
   const rotNext = () => {
     const rows = rotRows();
+    if (S.keep && S.keep.on) return rotOn() && rows.length > 1 ? "Waits until the game you're keeping score of is over" : "The game you're keeping score of has the panel";
     if (rotAlone(rows) && !S.rothold && !(S.rotgame && !S.rotrow)) return "The only one in your list, so it stays up";
     if (!rotOn()) return "Your list isn't playing. Press play to start it.";
     if (S.rotgame && !S.rotrow) return "Your list goes on after the final";
     if (!S.rotrow) return "Your list starts in a moment";
     if (S.rothold) return "Stays up until you press play";
+    if (rotDark()) return "Goes on when the screen is back on";
     let n = S.rotrow % rows.length;
-    while (n !== S.rotrow - 1 && !ROT_WORDS[rows[n].k] && !rotPic(rows[n].k)) n = (n + 1) % rows.length;
+    while (n !== S.rotrow - 1 && rotGone(rows[n].k)) n = (n + 1) % rows.length;
     const left = rotEnd ? Math.ceil((rotEnd - Date.now()) / 1000) : 0;
     if (S.rotgame) return "Your game comes back after this";
     return (left > 0 ? rotTime(left) + " left, then " : "Then ") + rotName(rows[n].k);
   };
-  setInterval(() => { if (S && !document.hidden && !$("#rotDeck").hidden) $("#rotNext").textContent = rotNext(); }, 1000);
+  setInterval(() => {
+    if (!settingsRead() || document.hidden || $("#rotDeck").hidden) return;
+    if (rotDark() !== rotWasDark) return renderRotation();
+    $("#rotNext").textContent = rotNext();
+  }, 1000);
   const renderRotation = () => {
-    const has = !!S && S.rots !== undefined;  // firmware from before the rotation
+    // Before the settings are read, as after a restart, a panel with the list
+    // looks like one without: what was drawn stays.
+    if (!settingsRead()) return;
+    const has = S.rots !== undefined;  // firmware from before the rotation
     $("#rotDeck").hidden = $("#rotBox").hidden = !has;
     $("#showCtls").hidden = has;
     if (!has) return $(".showcard").classList.remove("turns");
@@ -3809,8 +3859,14 @@ const homeColleges = (state) => {
     const up = on ? S.rotrow : rotAlone(rows) ? 1 : 0;
     // Picture rows change nothing the page hears about: read again when the
     // row up should be over.
+    rotWasDark = rotDark();
     if (!turns || !up) {
       rotSeen = rotEnd = 0;
+      clearTimeout(rotTimer);
+    } else if (rotWasDark) {
+      // How long it was dark for isn't known here, so neither is what is left.
+      rotSeen = up;
+      rotEnd = 0;
       clearTimeout(rotTimer);
     } else {
       // Its time changed while it is up: what is left stays, cut to the new
@@ -3837,7 +3893,7 @@ const homeColleges = (state) => {
     }
     $("#rotAdd").disabled = rows.length >= rotMax();
     const pics = rotPics();
-    const sig = JSON.stringify([rows, pics.map((p) => [p.k, p.n]), S.panels, S.rows]);
+    const sig = JSON.stringify([rows, pics.map((p) => [p.k, p.n]), libKnown, S.panels, S.rows]);
     const host = $("#rotRows");
     const mark = () => host.querySelectorAll(".rotrow").forEach((r, i) => {
       const mine = i + 1 === up;
@@ -3854,8 +3910,11 @@ const homeColleges = (state) => {
       bar.style.animation = run ? `rotbar ${rows[i].s}s linear ${(rotEnd - Date.now()) / 1000 - rows[i].s}s both` : "";
     });
     if (sig === rotSig || (document.activeElement && document.activeElement.tagName === "SELECT" && host.contains(document.activeElement))) return mark();
-    // The arrow that was pressed keeps the focus on the row it moved.
-    const had = host.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : "";
+    // The arrow that was pressed keeps the focus on the row it moved, or the
+    // row's other one at either end of the list.
+    const had = host.contains(document.activeElement) && document.activeElement.closest(".rotrow");
+    const at = had ? [rotGoes !== null ? rotGoes : [...host.children].indexOf(had), [...had.querySelectorAll("button")].indexOf(document.activeElement)] : null;
+    rotGoes = null;
     rotSig = sig;
     host.textContent = "";
     // A row's controls know its place as drawn. The rows can change on another
@@ -3866,38 +3925,42 @@ const homeColleges = (state) => {
     const edit = (fn, to) => {
       const box = document.activeElement;
       if (box && host.contains(box) && box.tagName === "SELECT") box.blur();
-      if (rotText(rotRows()) === drawn) {
-        const at = rotOn() && S.rotrow && to ? to(S.rotrow - 1) : null;
-        const all = fn(rotRows());
-        const also = at === null ? {} : at >= 0 ? { rotrow: at + 1 } : { rotrow: S.rotrow > all.length ? 1 : S.rotrow, rothold: 0 };
-        if (rotSeen > 0 && also.rotrow && at >= 0) rotSeen = also.rotrow;  // the same one, moved
+      const upAt = (doc) => (doc.rot && doc.rotrow && to ? to(doc.rotrow - 1) : null);
+      const at = upAt(S);
+      if (rotSeen > 0 && at !== null && at >= 0) rotSeen = at + 1;  // the same one, moved
+      rotSig = "";  // a box here shows the choice, taken or not
+      return setGD((doc) => {
+        if (rotText(rotRows(doc), doc) !== drawn) return "Your list just changed, so nothing was saved. Try again.";
         // The one kept up taken out: play on, also when it is in the list twice.
-        return setGD(Object.assign({ rots: rotText(all) }, at === -1 && S.rothold ? { rothold: 0 } : {}), also);
-      }
-      rotSig = "";
-      renderRotation();
-      toast("Your list just changed, so nothing was saved. Try again.");
+        return Object.assign({ rots: rotText(fn(rotRows(doc)), doc) }, upAt(doc) === -1 && doc.rothold ? { rothold: 0 } : {});
+      }, (doc) => {
+        const now = upAt(doc);
+        const left = fn(rotRows(doc)).length;
+        return now === null ? {} : now >= 0 ? { rotrow: now + 1 } : { rotrow: doc.rotrow > left ? 1 : doc.rotrow, rothold: 0 };
+      });
     };
     rows.forEach((r, i) => {
       const pic = pics.find((p) => p.k === r.k);
       const name = rotName(r.k);
-      const gone = !pic && !ROT_WORDS[r.k];
+      const gone = rotGone(r.k);
+      // The same one twice: its place tells them apart.
+      const said = name + (rows.filter((x) => x.k === r.k).length > 1 ? ", " + (i + 1) + " of " + rows.length : "");
       const row = el("div", "rotrow");
       row.setAttribute("role", "listitem");
       const shot = el("button", "rotshot");
-      shot.setAttribute("aria-label", "Keep " + name + " up");
+      shot.setAttribute("aria-label", "Keep " + name + " up" + said.slice(name.length));
       shot.title = "Keep it up";
       shot.disabled = gone;
       const img = el("img");
       img.alt = "";
-      if (pic) { img.loading = "lazy"; img.src = pic.src; } else if (!gone) img.src = pagePic(ROT_WORDS[r.k]);
+      if (pic) { img.loading = "lazy"; img.src = pic.src; } else if (ROT_WORDS[r.k]) img.src = pagePic(ROT_WORDS[r.k]);
       shot.appendChild(img);
       shot.onclick = () => rotKeep(i, r.k);
       const what = el("div", "rotwhat");
       what.append(el("b", null, name));
       if (gone) what.append(el("small", null, "Passed over"));
       const time = el("select");
-      time.setAttribute("aria-label", "How long " + name + " stays up");
+      time.setAttribute("aria-label", "How long " + name + " stays up" + said.slice(name.length));
       ROT_SECS.concat(ROT_SECS.includes(r.s) ? [] : [r.s]).sort((a, b) => a - b).forEach((s) => {
         const o = el("option", null, rotTime(s));
         o.value = s;
@@ -3913,13 +3976,14 @@ const homeColleges = (state) => {
       const mk = (label, title, fn, off) => {
         const b = el("button", null, label);
         b.title = title;
-        b.setAttribute("aria-label", title + " " + name);
+        b.setAttribute("aria-label", title + " " + said);
         b.disabled = off;
         b.onclick = fn;
         mv.appendChild(b);
       };
       const swap = (j) => edit((all) => {
         [all[i], all[j]] = [all[j], all[i]];
+        rotGoes = j;
         return all;
       }, (at) => (at === i ? j : at === j ? i : at));
       mk("▲", "Move up", () => swap(i - 1), i === 0);
@@ -3929,9 +3993,10 @@ const homeColleges = (state) => {
       host.appendChild(row);
     });
     mark();
-    if (had) {
-      const again = [...host.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === had);
-      if (again && !again.disabled) again.focus({ preventScroll: true });
+    if (at) {
+      const bs = [...host.children[Math.min(at[0], rows.length - 1)].querySelectorAll("button")];
+      const again = [bs[at[1]], bs[at[1] === 1 ? 2 : 1], $("#rotAdd")].find((b) => b && !b.disabled);
+      if (again) again.focus({ preventScroll: true });
     }
   };
   const flAgo = (s) => (s < 60 ? s + " s ago" : mins(s) + " min ago");
@@ -5049,7 +5114,7 @@ const homeColleges = (state) => {
     if (S.keep) groups.push(["Your own games", [["keep", "Keep score"]]]);
     // Effect playlists, in full so they never read as a team playlist; one
     // with no effects can't play, so it isn't offered.
-    groups.push(["Showing", [["scoreboard", "Scoreboard"], ["clock", "Clock"], ["smartboard", "Smart board"], ["fx", "Effects"]]
+    groups.push(["Choose what to show", [["scoreboard", "Scoreboard"], ["clock", "Clock"], ["smartboard", "Smart board"], ["fx", "Effects"]]
       .concat(fxLists().filter((l) => l.fx.length).map((l) => ["fxlist:" + l.n, "Effect playlist: " + l.n]))]);
     return groups;
   };
@@ -6008,7 +6073,7 @@ const homeColleges = (state) => {
             : S.after === "flights" ? "Once the final has been up a while, the panel shows the planes near your town until your next game is close."
               : S.after === "weather" ? "Once the final has been up a while, the panel shows the weather for your town until your next game is close."
                 : "The final score, then your next game.";
-    if (rotOn() && S.after !== "off") $("#afterHint").textContent = "Your rotation is on, so it plays between games in place of this.";
+    if (rotOn() && S.after !== "off") $("#afterHint").textContent = "Your list is playing, so it goes on between games in place of this.";
   };
   $("#wakeLead").onchange = () => {
     wakeSeen.lead = null;
@@ -6040,7 +6105,7 @@ const homeColleges = (state) => {
     return read.status === undefined || read.status === 200;
   };
   const picAddedNote = () => {
-    picNote(msgHolds()
+    picNote(rotNoCard() ? "Added. Put it in your list on Home to show it." : msgHolds()
       ? "Added, but your message holds the board between games, so the picture won't come up. Under Message between games, change Show it from Whenever no game is on to a time, like Every 2 minutes, to give pictures a turn."
       : "Added. It's up next between games.");
     picAdded = true;
@@ -6201,6 +6266,7 @@ const homeColleges = (state) => {
   let libPick = null;    // Select mode: the ids picked, null outside it
   let libGridKey = "";   // what the grid's tiles show, so the same list isn't built again
   const libOn = () => !!(L && L.present);
+  let libKnown = false;   // the panel answered for it, with a library or that it has none
   // When a picture plays: its rules, switches in the list's r. The panel
   // says which it plays in the list's rules; firmware older than rules
   // plays every picture between games.
@@ -6240,6 +6306,7 @@ const homeColleges = (state) => {
       // Firmware older than the library has no such route.
       const j = r.ok ? await r.json() : null;
       L = j && j.present ? j : null;
+      libKnown = r.ok || r.status === 404;
     } catch (_) {
       if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
       // The tiles on the page may be ones just deleted: say so.
@@ -6479,7 +6546,9 @@ const homeColleges = (state) => {
     note("");
     // S is null until the panel's state first reads.
     const card = ((S && S.cards) || []).find((c) => c.id === "picture");
-    toast(S && msgHolds()
+    toast(S && rotNoCard()
+      ? "Added " + name + ". Put it in your list on Home to show it."
+      : S && msgHolds()
       ? "Added " + name + ", but the message card holds the board between games, so it won't come up yet."
       : card && !card.on
         ? "Added " + name + ". Turn on Show between games to give it a turn."
@@ -6759,6 +6828,30 @@ const homeColleges = (state) => {
 
   // ---- game events: the heads-up and the webhook ---------------------------------
   const evSeen = { pregame: null };
+  const EV_LOST = "The panel couldn't save this. It works until the panel restarts, then the old setting is back. Press Save to try again.";
+  // The panel answers a save or an action before it does it, so what came of
+  // it is in a later state: the first one done() says yes to, null for none.
+  const evAfter = async (done) => {
+    for (let i = 0; i < 5; i++) {
+      await pause(APPLY_MS);
+      const doc = await panelNow();
+      if (!doc) return null;
+      if (done(doc)) return doc;
+    }
+    return null;
+  };
+  const evSaved = async (params, words) => {
+    // The same address saved again matches before the panel has tried it, so
+    // a failed save counts only once it's still there at the last read.
+    let took = false, lost = false;
+    await evAfter((d) => {
+      took = Object.keys(params).every((k) => String(d[k]) === params[k]);
+      lost = took && d.hooksaved === false;
+      return took && !lost;
+    });
+    scheduleState(0);  // the line under the address
+    toast(lost ? "The panel couldn't save this" : took ? words : "The panel hasn't confirmed this. Check it and save again.");
+  };
   const renderEvents = () => {
     // Older firmware sends no events of its own.
     $("#evCard").hidden = S.pregame === undefined;
@@ -6774,29 +6867,41 @@ const homeColleges = (state) => {
     }
     const post = S.hookpost;
     const line = $("#evHookRead");
-    line.hidden = !S.hook;
-    if (!S.hook) return;
-    if (!post || post.status === undefined) line.textContent = "Nothing posted yet. The next event goes there.";
+    const lost = S.hooksaved === false;
+    line.hidden = !S.hook && !lost;
+    if (lost) line.textContent = EV_LOST;
+    else if (!S.hook) return;
+    else if (post && post.started === false) line.textContent = "The panel was too low on memory to post the last event, so it's lost. The next event tries again.";
+    else if (!post || post.status === undefined) line.textContent = "Nothing posted yet. The next event goes there.";
     else if (post.status === 0) line.textContent = "The last post got no answer. Check the address and that the listener is running.";
     else if (post.status < 200 || post.status >= 300) line.textContent = "The last post got an error (HTTP " + post.status + ").";
-    else line.textContent = "Posting fine: " + post.sent + (post.sent === 1 ? " event" : " events") + " delivered" + (post.dropped ? ", " + post.dropped + " dropped while the listener was slow." : ".");
+    else line.textContent = "Posting fine: " + post.sent + (post.sent === 1 ? " event" : " events") + " delivered" + (post.dropped ? ", " + post.dropped + " never went out." : ".");
   };
   $("#evPregame").onchange = () => {
     const v = $("#evPregame").value;
     evSeen.pregame = null;
     const words = v === "0" ? "No heads-up before the start" : "Heads-up " + $("#evPregame").selectedOptions[0].textContent + " before the start";
-    setGD({ pregame: v }).then((ok) => { if (ok) toast(words); });
+    setGD({ pregame: v }).then((ok) => { if (ok) evSaved({ pregame: v }, words); });
   };
   $("#evSave").onclick = () => {
     const url = $("#evHook").value.trim();
-    if (url && !/^http:\/\/[^\s/?#]+\S*$/.test(url)) return toast(/^https:/.test(url) ? "Use plain http://, the panel posts on your home network" : "The address starts with http://");
+    if (url && !/^http:\/\/[^\s/?#:]+\S*$/.test(url)) return toast(/^https:/.test(url) ? "Use plain http://, the panel posts on your home network" : /^http:\/\//.test(url) ? "Put a name or IP address after http://" : "The address starts with http://");
     if (!asciiUrl(url)) return toast(ASCII_URL);
     $("#evHook").value = url;
-    saveBoxes([$("#evHook")], { hook: url }).then((ok) => { if (ok) toast(url ? "Events go to that address too" : "Webhook off"); });
+    saveBoxes([$("#evHook")], { hook: url }).then((ok) => { if (ok) evSaved({ hook: url }, url ? "Events go to that address too" : "Webhook off"); });
   };
   $("#evTest").onclick = () => {
-    const hook = S.hook;
-    doAction("event_test").then((ok) => { if (ok) toast(hook ? "Test event sent to Home Assistant and your address" : "Test event sent to Home Assistant"); });
+    const n = (t) => (t ? t.n : 0);
+    const before = n(S.eventtest);
+    doAction("event_test").then(async (ok) => {
+      if (!ok) return;
+      const doc = await evAfter((d) => n(d.eventtest) !== before);
+      if (!doc) return toast("The panel hasn't said whether Home Assistant got it");
+      scheduleState(0);  // the line under the address
+      const ha = doc.eventtest.ha;
+      if (doc.hook) toast(ha ? "Test event sent to Home Assistant, and on its way to your address" : "Home Assistant isn't connected, so only your address gets the test event");
+      else toast(ha ? "Test event sent to Home Assistant" : "Not sent: Home Assistant isn't connected");
+    });
   };
 
   // ---- nickname: the header, the tab title and the box ---------------------------
@@ -7023,7 +7128,7 @@ const homeColleges = (state) => {
     // onValue: the effect controls show only while the panel is on its Effects
     // page, whoever put it there (this page, Home Assistant, or the panel
     // taking the screen back), so it follows the entity's value, not the tap.
-    { name: "Select Page", into: "#showCtls", label: "Showing", tiles: true, onValue: (v) => {
+    { name: "Select Page", into: "#showCtls", label: "Choose what to show", tiles: true, onValue: (v) => {
       renderPageSetup();
       // The rotation moved on: the state says which row is up.
       if (S && S.rot) scheduleState(400, false);
@@ -8134,13 +8239,15 @@ const homeColleges = (state) => {
     renderTrouble();
     const page = entValue("Select Page");
     const at = SCREEN_ROW[page];
-    screenRow.b.hidden = !at || !rowUp(ROWS[movedTo(at)]);
+    // Not while the list goes round: the row would come and go with each turn
+    const turns = $("#showCard").classList.contains("turns");
+    screenRow.b.hidden = !at || turns || !rowUp(ROWS[movedTo(at)]);
     if (at) {
       screenRow.b.querySelector(".rn").textContent = page + " settings";
       screenRow.b.onclick = () => go(at);
     }
     takeJump.b.hidden = S.takeover === undefined || !(page === "Weather" || page === "Flights" || rotOn());
-    takeJump.b.querySelector(".rv").textContent = S.takeover ? "The game takes over" : "This stays up";
+    takeJump.b.querySelector(".rv").textContent = S.takeover ? "The game takes over" : turns ? "Your list goes on" : "This stays up";
     const live = String(S.mode) !== "4";
     follow[0].b.hidden = live;
     follow[1].b.hidden = !live;
@@ -10473,14 +10580,17 @@ const homeColleges = (state) => {
     if (!/^[A-Za-z0-9-]{1,31}$/.test(name) || !at || Math.abs(at) <= Math.abs(whose.get(name) || 0)) return;
     if (whose.has(name) || whose.size < WHOSE_MAX) whose.set(name, at);
   };
+  // Another tab may have written since this one read, so each write reads first.
+  const readWhose = () => { try { for (const [n, at] of JSON.parse(localStorage.getItem(WHOSE)) || []) heardWhose(n, at); } catch (_) {} };
   const saveWhose = () => { try { localStorage.setItem(WHOSE, JSON.stringify([...whose])); } catch (_) {} };
   const setMine = (name, mine) => {
+    readWhose();
     whose.delete(name);
     while (whose.size >= WHOSE_MAX) whose.delete(whose.keys().next().value);
     whose.set(name, mine ? -Date.now() : Date.now());
     saveWhose();
   };
-  try { for (const [n, at] of JSON.parse(localStorage.getItem(WHOSE)) || []) heardWhose(n, at); } catch (_) {}
+  readWhose();
   for (const word of (askedPans || "").split(",")) {
     const [, not, name, at] = /^(not|own):([A-Za-z0-9-]+):([0-9a-z]{1,9})$/.exec(word) || [];
     if (name) heardWhose(name, (not === "not" ? 1 : -1) * parseInt(at, 36));
@@ -10702,8 +10812,9 @@ const homeColleges = (state) => {
   const offer = {
     said: "",         // "on" or "off" once answered here, until another tab opens
     turned: [],       // the ones it turned on, for Undo
-    missed: [],       // the ones that didn't answer Team them up, or Undo
-    undo: false,      // Undo was pressed, and missed are the ones still on the team
+    missed: [],       // the ones that didn't answer Link them, or Undo
+    undo: false,      // Undo was pressed, and missed are the ones it didn't reach
+    unsure: [],       // of those, the ones that never answered at all
     at: 0,            // when they were
     picking: false,   // a switch on the card was tapped, so it stays with every panel off
     busy: false,
@@ -10796,16 +10907,16 @@ const homeColleges = (state) => {
     picks.textContent = acts.textContent = "";
     if (offer.said === "off") {
       $("#toTitle").textContent = "OK, each panel stays on its own";
-      $("#toText").textContent = "Team up is in the panel list and on the Teams tab if you want it later.";
+      $("#toText").textContent = "Link scoreboards is in the panel list and on the Teams tab if you want it later.";
       return;
     }
     if (offer.said === "on") {
       const missed = offer.missed, who = missed.map((p) => p.label).join(", ");
       const are = missed.length > 1 ? " are" : " is", they = missed.length > 1 ? "They" : "It";
-      $("#toTitle").textContent = !missed.length ? "Your panels are a team now" : who + are + (offer.undo ? " still on the team" : " not on the team yet");
-      $("#toText").textContent = missed.length ? they + " didn't answer. " + (offer.undo ? "Undo asks again." : "The others are a team now.")
+      $("#toTitle").textContent = !missed.length ? "Your scoreboards are linked now" : who + (!offer.undo ? are + " not linked yet" : missed.some((p) => offer.unsure.includes(p.name)) ? " may still be linked" : are + " still linked");
+      $("#toText").textContent = missed.length ? they + " didn't answer. " + (offer.undo ? "Undo asks again." : "The others are linked now.")
         : heard ? "Change it any time on the Teams tab."
-        : late ? "They haven't heard each other yet. If the others have a Team word, set the same one on the Teams tab. If not, your Wi-Fi may keep devices apart."
+        : late ? "They haven't heard each other yet. If the others have a Link word, set the same one on the Teams tab. If not, your Wi-Fi may keep devices apart."
           : "They find each other in a few seconds.";
       if (missed.length && !offer.undo) {
         acts.append(offerBtn("Try again", "primary", async () => {
@@ -10820,6 +10931,11 @@ const homeColleges = (state) => {
         }));
       }
       acts.append(offerBtn("Undo", "", async () => {
+        // One that didn't answer Link them may have joined all the same, so it's asked too
+        if (!offer.undo) {
+          offer.unsure = offer.missed.map((p) => p.name);
+          offer.turned = offer.turned.concat(offer.missed);
+        }
         // The card stays until every panel has answered, this one too
         const took = await teamSet(offer.turned, "off");
         offer.turned = offer.turned.filter((p) => !took.includes(p));
@@ -10831,7 +10947,7 @@ const homeColleges = (state) => {
       return;
     }
     const n = 1 + can.length;
-    $("#toTitle").textContent = on.length ? "Add this panel to your team?" : (COUNTS[n] || n) + " panels here. Want them to team up?";
+    $("#toTitle").textContent = on.length ? "Link this scoreboard to your others?" : (COUNTS[n] || n) + " scoreboards here. Want to link them?";
     $("#toText").textContent = "Each shows a different live game, and your team's big scores run from one to the next.";
     const line = (label, small) => {
       const r = el("div", "ctl"), l = el("label", null, label);
@@ -10841,11 +10957,11 @@ const homeColleges = (state) => {
       return r;
     };
     line(self.label, "You're here");
-    for (const p of on) line(p.label, "On the team");
+    for (const p of on) line(p.label, "Linked");
     for (const p of off) {
       const sw = el("button", "sw");
       sw.dataset.name = p.name;
-      sw.setAttribute("aria-label", "Team up " + p.label);
+      sw.setAttribute("aria-label", "Link " + p.label);
       setOn(sw, !notMine(p.name), "aria-pressed");
       sw.onclick = () => {
         offer.picking = true;
@@ -10857,7 +10973,7 @@ const homeColleges = (state) => {
     }
     for (const p of old) line(p.label, "Needs an update first. It can join later.");
     const picked = () => off.filter((p) => !notMine(p.name));
-    const yes = offerBtn(on.length ? "Add it" : "Team them up", "primary", async () => {
+    const yes = offerBtn(on.length ? "Link it" : "Link them", "primary", async () => {
       const mode = on.length ? on[0].me.teamup : "split";
       const asked = picked();
       const took = await teamSet(asked, mode);

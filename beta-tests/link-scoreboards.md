@@ -1,0 +1,1 @@
+- try: With two panels on the same Wi-Fi, open one panel's page. Home asks Want to link them? and Link them turns it on at both. The switch in the panel list and the page on the Teams tab are both called Link scoreboards.
