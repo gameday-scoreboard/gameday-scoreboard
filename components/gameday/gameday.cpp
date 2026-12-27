@@ -4316,8 +4316,9 @@ bool GamedayComponent::owner_team_(uint8_t league, uint32_t id) const {
 }
 
 // What followed_live and update_waits (wake.h) read: the page, the mode, the
-// games at their last read, and F1, Golf or UFC on the Scoreboard.
+// games at their last read, F1, Golf or UFC on the Scoreboard, and Keep score.
 void GamedayComponent::follow_facts_(::espn::WakeFacts &f) const {
+  f.keep = this->keep_up() && this->display_on();
   f.sport = this->sport_.on;
   f.standby = this->standby_;
   f.showing = this->showing_;
@@ -4352,7 +4353,6 @@ void GamedayComponent::follow_facts_(::espn::WakeFacts &f) const {
   }
   f.has_team = this->fallback_team_() != nullptr && !this->demo_playing_();
   f.power_on = this->power_on_ || this->night_light_.off;
-  f.keep = this->keep_up() && this->display_on();
   this->follow_facts_(f);
   if (!f.live || this->live_fallback_)
     return f;
@@ -5059,11 +5059,9 @@ void GamedayComponent::update_state_changed_() {
 
 // A game the panel follows is in progress (wake.h followed_live).
 bool GamedayComponent::followed_game_live_() const {
-  if (this->keep_up() && this->display_on())
-    return true;  // somebody is keeping score on it
   ::espn::WakeFacts f;
   this->follow_facts_(f);
-  return ::espn::followed_live(f);
+  return f.keep || ::espn::followed_live(f);  // keep: somebody is keeping score on it
 }
 
 void GamedayComponent::auto_update_tick_() {
@@ -6070,7 +6068,7 @@ bool GamedayComponent::fetch_live_games_(League league, ::espn::LiveList &out, i
   const uint8_t tourney = ti != nullptr && ti->league == league ? this->job_.tourney : 0;
 #endif
   std::string url =
-      ::espn::scan_url(league, epoch != 0 ? epoch : (int64_t) this->time_->timestamp_now(), top25, fcs_group);
+      ::espn::scan_url(league, epoch != 0 ? epoch : this->job_.recap_now, top25, fcs_group);
   ESP_LOGD(TAG, "Scanning for live games: %s", url.c_str());
   EspnFetch fetch;
   auto container = this->open_(url, &fetch, this->kept_conn_());

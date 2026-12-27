@@ -275,8 +275,8 @@ void GamedayComponent::sport_tick_() {
     }
     // After the game waits for a round's last films too, and a followed
     // golfer's keep a dimmed night bright
-    ::espn::sport_note(p.on, ::espn::kLiveGolf, slots != 0, golf_known || golf, golf || p.golf_on, golf_due ? 1 : 0,
-                       golf_due || (p.golf_on && !live));
+    ::espn::sport_note(p.on, ::espn::kLiveGolf, slots != 0, golf_known || golf || p.golf_on, golf || p.golf_on,
+                       golf_due ? 1 : 0, golf_due || (p.golf_on && !live));
   }
   const ::espn::SportUp was = this->sport_page_();
   // Keep score covers the board, so a win would play behind it

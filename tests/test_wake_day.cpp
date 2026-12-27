@@ -1723,9 +1723,16 @@ static void test_update_waits_for_sport() {
   f.standby = true;
   a.live = update_waits(f);
   CHECK(auto_update_step(a) == AutoUpdateStep::INSTALL);
-  // A team's game, as before
+  // A game somebody keeps score of on the panel
   f.standby = false;
   f.sport.on = 0;
+  f.keep = true;
+  a.live = update_waits(f);
+  CHECK(auto_update_step(a) == AutoUpdateStep::WAIT_GAME);
+  f.keep = false;
+  a.live = update_waits(f);
+  CHECK(auto_update_step(a) == AutoUpdateStep::INSTALL);
+  // A team's game, as before
   f.fav_in = true;
   a.live = update_waits(f);
   CHECK(auto_update_step(a) == AutoUpdateStep::WAIT_GAME);

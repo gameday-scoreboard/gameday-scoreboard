@@ -260,9 +260,12 @@ inline bool followed_live(const WakeFacts &f) {
   return f.board_in || f.awaits_read || f.fav_in;
 }
 
-// What the automatic update waits for: a game the panel follows, or a race,
-// golf round or bout on a lit Scoreboard.
-inline bool update_waits(const WakeFacts &f) { return (f.sport.on != 0 && !f.standby) || followed_live(f); }
+// What the automatic update waits for: a game the panel follows, a game
+// somebody keeps score of on it, or a race, golf round or bout on a lit
+// Scoreboard.
+inline bool update_waits(const WakeFacts &f) {
+  return f.keep || (f.sport.on != 0 && !f.standby) || followed_live(f);
+}
 
 // Whether a game of a favorite is in progress, for owner_live_night and
 // owner_live_wake. Favorites only follows those, and Live games' fallback

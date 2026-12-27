@@ -218,7 +218,7 @@ The panel carries a list of the companies that vouch for websites' certificates,
 - **Scores, logos and the forecast** still show. The panel can't be sure they're real: someone on your network, or between you and the internet, could send it wrong ones. The panel sends no password or key with them. The forecast request does carry your town's place on the map, and looking up a town you type sends what you typed.
 - **Updates** are never installed from a server the panel can't verify. The page says **Couldn't verify the update server, so nothing was installed.**
 - **Flights and a [message list](/using/messages/)** at an `https://` address stop working when the panel can't verify the server, because they can carry a key or something private.
-- **The time** is never set from a server the panel can't verify, because someone on the network could send it a false date. This only matters on a network that blocks time servers, where the panel would take the time from ESPN instead. It then has no clock, so it can't show scores, logos or the forecast. The panel says **No internet**, and the device page says **Couldn't verify where the time comes from**.
+- **The time** is never set from a server the panel can't verify, because someone on the network could send it a false date. This only matters on a network that blocks time servers, where the panel would take the time from ESPN instead. It then has no clock, so it can't show scores, logos or the forecast. The panel says **Waiting on ESPN**, and the device page says **Couldn't verify where the time comes from**.
 
 What to do:
 
