@@ -646,7 +646,8 @@ jobs:
           fi
           # publish-beta only starts the site's deploy, which takes a few minutes.
           live=
-          for _ in $(seq 40); do
+          deadline=$((SECONDS + 1200))
+          while [ "$SECONDS" -lt "$deadline" ]; do
             live=$(curl -fsS -m 20 https://install.gameday-scoreboard.com/firmware/waveshare-beta/manifest.json | jq -r .version || true)
             if [ "$live" = "$BETA" ]; then break; fi
             sleep 30
@@ -656,7 +657,13 @@ jobs:
             exit 1
           fi
           python3 scripts/discord_post.py beta beta-notes.json > post.json
-          curl -sS --fail-with-body --retry 3 -H 'Content-Type: application/json' -d @post.json "$WEBHOOK?with_components=true"
+          curl -sS --fail-with-body --retry 3 -H 'Content-Type: application/json' -d @post.json \
+            "$WEBHOOK?with_components=true&wait=true" > sent.json || { cat sent.json; exit 1; }
+          # Without wait=true Discord answers before it has saved the message.
+          if ! jq -e .id sent.json > /dev/null; then
+            echo "::error::Discord didn't say it saved the post for $BETA, so it isn't marked as posted. Look in the channel before running this job again."
+            exit 1
+          fi
           if ! bash scripts/retry.sh gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=success \
                  -f context=discord/beta -f description="$BETA is posted in Discord" > /dev/null; then
             echo "::error::$BETA is posted, but its commit didn't get the discord/beta status. Running this job again would post it twice."
