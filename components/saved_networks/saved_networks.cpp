@@ -38,6 +38,12 @@ static constexpr size_t NAMES_SIZE = MAX_NETWORKS * (wifi_list::SSID_SIZE + 1);
 // The networks apply_() hands ESPHome: every saved one, and one set up since
 // the last boot that the list does not have yet.
 static constexpr size_t ORDER_SIZE = MAX_NETWORKS + 1;
+// The priorities apply_() gives them. ESPHome only compares them, and a
+// network it is handed any other way has 0: that is how narrowed() knows a
+// save or a setup has left the live list with its own network alone.
+static constexpr int8_t FIRST_PRIORITY = 2;
+static constexpr int8_t REST_PRIORITY = 1;
+static bool narrowed(const wifi::WiFiAP &selected) { return selected.get_priority() == 0; }
 static void names_to(const NetworkList &list, char *buf, size_t size) {
   size_t n = 0;
   buf[0] = '\0';
@@ -95,8 +101,10 @@ void SavedNetworks::setup() {
 #ifdef USE_IMPROV_BLE
   // A failed setup from the app hands the whole list back, not just the
   // network it was on.
-  if (improv_ble::global_improv_component != nullptr)
+  if (improv_ble::global_improv_component != nullptr) {
     improv_ble::global_improv_component->set_restore_networks([this]() { return this->app_gave_up_(); });
+    improv_ble::global_improv_component->set_on_saved([]() { global_saved_networks->app_joined_(); });
+  }
 #endif
   if (this->list_.count == 0 && !w->has_sta())
     this->slot_ = Slot::NEVER;
@@ -120,6 +128,20 @@ void SavedNetworks::setup() {
       ESP_LOGI(TAG, "ESPHome's network slot is blank; keeping %u saved network(s)", this->list_.count);
     }
   }
+  // A setup over USB from the installer page that fails (ESPHome 2026.12.2's
+  // improv_serial, on_wifi_connect_failed_()) clears the live list, and with
+  // no network ESPHome neither joins one nor reports a drop: the panel stayed
+  // off Wi-Fi until it was unplugged.
+  this->set_interval("none-left", NONE_LEFT_MS, [this]() {
+    auto *w = wifi::global_wifi_component;
+    if (w->has_sta() || this->count() == 0)
+      return;
+    ESP_LOGI(TAG, "A setup left no network to try");
+    if (this->in_setup_)
+      w->set_sta(setup_network());
+    else
+      this->reapply();
+  });
   // A blank network that still counts as has_sta() is what the on_boot
   // checks in gameday-common.yaml and the setup screen read as "reset": the
   // hotspot and Bluetooth setup come up at once and nothing is joined. The
@@ -206,6 +228,22 @@ bool SavedNetworks::app_gave_up_() {
   return true;
 }
 
+// ESPHome 2026.12.2 is connected a pass of the loop before on_connect runs, so
+// the save comes first as a rule and note_joined_() has the hand-back to do.
+// The list handed back before that has the old password of a network whose
+// password changed, which is then all the next drop tries.
+void SavedNetworks::app_joined_() {
+  bool noted;
+  {
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    const wifi::WiFiAP saved = wifi::global_wifi_component->get_sta();
+    noted = this->list_.count > 0 && saved.get_ssid().str() == this->list_.nets[0].ssid &&
+            saved.get_password().str() == this->list_.nets[0].password;
+  }
+  if (noted)
+    this->reapply();
+}
+
 // The network or password from the slot has had its minute and the panel
 // is not on it: back to the saved networks. Not in the middle of a setup from the app, which owns
 // the live list until it ends.
@@ -263,7 +301,7 @@ bool SavedNetworks::apply_() {
     // sort falls through to signal strength. ESPHome lowers a priority by
     // one per failed attempt, so a front network that is not answering
     // gives way after one try.
-    ap.set_priority(i == 0 ? 1 : 0);
+    ap.set_priority(i == 0 ? FIRST_PRIORITY : REST_PRIORITY);
     return ap;
   };
   // set_sta() first, for the selected index: it leaves the front network
@@ -362,7 +400,7 @@ void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
     std::lock_guard<std::mutex> lock(this->mutex_);
     this->list_.slot_hash = wifi_list::slot_hash(ssid.c_str(), password.c_str());
   }
-  this->note_joined_(ssid, password);
+  this->note_joined_(ssid, password, narrowed(ap));
   // ESPHome's slot too, which improv_ble saves only for a join in time:
   // WiFiComponent::start() reads the slot, and with a blank one it starts as
   // on a new panel until the join. Then the network goes into memory, for the
@@ -383,7 +421,7 @@ void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
   }
 }
 
-void SavedNetworks::note_joined_(const std::string &ssid, const std::string &password) {
+void SavedNetworks::note_joined_(const std::string &ssid, const std::string &password, bool narrowed) {
   // Joining a network finishes setup after "Reset Wi-Fi". This must be
   // cleared here because nothing restarts the panel afterward, and Switch,
   // Forget and Add network are held off while it is set. The live list may
@@ -460,7 +498,11 @@ void SavedNetworks::note_joined_(const std::string &ssid, const std::string &pas
       this->save_();
     }
   }
-  if (switched || was_setup || fell_back)
+  // A save from the hotspot page, the app or a setup over USB narrowed the
+  // live list to its network. Left that way, a panel that lost this network
+  // later never looked for the rest. And a network or password just saved that
+  // joined after its try was over is missing from the list handed back then.
+  if (switched || was_setup || fell_back || narrowed || (changed && kind == wifi_list::Front::CONTENT))
     this->apply_();
 }
 
@@ -532,8 +574,14 @@ void SavedNetworks::hotspot_timeout_() {
   if (w == nullptr || w->is_connected() || this->switching_) {
     // On a network, or a switch has the live list now.
     trying_unsaved(false);
-    std::lock_guard<std::mutex> lock(this->mutex_);
-    this->try_.fail(millis());
+    {
+      std::lock_guard<std::mutex> lock(this->mutex_);
+      this->try_.fail(millis());
+    }
+    // Saved as the panel got back on: the network typed is still the only
+    // one in use, a typo as it may be.
+    if (w != nullptr && narrowed(w->get_sta()) && !this->switching_ && !app_provisioning())
+      this->reapply();
     return;
   }
   if (app_provisioning()) {
@@ -1266,7 +1314,7 @@ Forgot SavedNetworks::forget(const std::string &ssid) {
 
 // The live list no longer has the forgotten network, so once the panel is
 // off it ESPHome's reconnect scans and joins one that is left: the front
-// one if it can see it (priority 1 in apply_()), else the strongest. Checked
+// one if it can see it (FIRST_PRIORITY in apply_()), else the strongest. Checked
 // again here: the panel may have moved on its own in the second since.
 void SavedNetworks::leave_(const std::string &ssid) {
   if (wifi::global_wifi_component == nullptr || this->in_setup_ || this->count() == 0)

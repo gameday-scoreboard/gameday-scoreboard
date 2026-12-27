@@ -34,6 +34,10 @@ Use your panel's own name or address. Leaving `text` empty takes the banner down
 
 On the device page's Display tab, open **Message between games**, type your message and press **Save**. The Game Day app calls this the message card. Each line is its own entry, so a list of specials can go one per line. The card holds 200 characters, counted the same way as a banner, and **Save** asks you to shorten a longer one so its end is never cut off. Emoji, and anything that isn't text, like a stray byte from a file saved in an old encoding, are left out.
 
+:::note[Coming in the next app update]
+On Android, the app calls it **Message between games** too.
+:::
+
 **Show it** sets how often the card takes the board between games:
 
 | Show it | What happens |
@@ -66,3 +70,7 @@ The panel never holds the whole list. It reads 100 entries at a time and fetches
 The address can be up to 160 characters, and it saves together with a message that fills its box. When there is an address, the card shows the list, not the text box. Under the address, the device page says how the last read went: how many entries the list has, or that the address couldn't be reached or opened a web page and the panel will try again in a few minutes. Until a read works, the card keeps showing the entries it has, so a guest Wi-Fi's sign-in page or a website's error page doesn't replace your list.
 
 The panel reads the file from your network like any other device, with no password. Don't point it at anything private.
+
+:::note[Coming in the next app update]
+When the list address opens a web page, like a share link in place of the file's own link, the iPhone and Android apps say so under the address, as the device page does: "That address opens a web page, not a text file." Until then they say the panel couldn't reach that address, and the fix is the same: use the link to the file itself.
+:::

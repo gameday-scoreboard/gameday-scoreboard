@@ -1,0 +1,13 @@
+- try: On the Home tab, under Showing, tap + Add and put the Weather, the Clock and one of your pictures in the list, 10 seconds each. The panel goes round them in that order, and the page says what is up and what comes next.
+- try: Tap a picture in the list. It goes up and stays up until you press play, then the list goes on from it.
+- try [power-cut]: Tap a picture in the list to keep it up, wait two seconds and unplug the panel. It comes back with that picture up.
+- try [live-game]: Leave the list playing when one of your teams plays. The game takes the panel near its start, and the list goes on once the final has been up a while.
+- try: Start Keep score while the list plays. Your game covers it, and the list goes on where it was when you stop.
+- try: Pick a page from the app, Home Assistant or a remote button while the list plays. The panel stays on that page, and play on the device page starts the list again.
+- try: Follow a golfer, an F1 driver or a fighter and leave the list playing during their event. It comes up on the Scoreboard's turn, and the other screens keep theirs.
+- bench [pictures]: Two big GIFs one after the other in the list: no black gap between them and no restart.
+- bench [memory]: Free memory holds steady through a night of a list with GIFs, Weather and Effects in it.
+- bench: Two or four games at once on the Scoreboard's turn, and a picture's turn over them, on a 256x64 and a 128x128 screen.
+- bench: Two panels on Split the games, one with a list playing: it gives its game up while another screen has its turn.
+- bench: With Effects kept up, hold the panel's button until the address shows. The effect gives way, and it comes back about 20 seconds after you let go.
+- bench: Weather, the Clock on Ballpark sky and Flights in the list, 5 seconds each: each comes up clean, with nothing left over from the one before.

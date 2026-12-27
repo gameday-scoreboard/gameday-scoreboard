@@ -210,7 +210,7 @@ button { font: inherit; color: inherit; }
 .rotplay { width: 54px; height: 54px; border: 0; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; }
 .rotplay[hidden] { display: none; }
 .rotplay svg { width: 24px; height: 24px; fill: currentColor; }
-.showcard.turns #fxCtls, .showcard.turns #sbCtls, .showcard.turns #pageTown, .showcard.turns #flCtls, .showcard.turns #wxpCtls { display: none; }
+.showcard.turns #fxCtls, .showcard.turns #sbCtls, .showcard.turns #flCtls, .showcard.turns #wxpCtls { display: none; }
 #rotBox { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 12px; }
 .rotrow { position: relative; display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; gap: 11px; align-items: center; padding: 9px 10px; border-bottom: 1px solid var(--line); }
 .rotrow.on { background: var(--panel-2); }
@@ -658,6 +658,7 @@ body.keeping .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); 
 .panname a[href]:focus-visible { outline: none; }
 .pan:has(a[href]:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pantag { flex: none; background: var(--accent-soft); color: var(--accent); border-radius: 999px; font-size: 11px; padding: 2px 8px; }
+.pantag.other { background: none; border: 1px solid var(--line); color: var(--muted); }
 .panline { color: var(--ink2); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .panpower, .panforget { position: relative; z-index: 1; margin: 12px 14px 0 0; }
 .pan .panpower { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
@@ -666,6 +667,7 @@ body.keeping .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); 
 .panmeta .due { color: var(--warn); font-weight: 700; }
 .panaddr { position: relative; z-index: 1; background: none; border: 0; padding: 4px 0; margin: 0; color: inherit; font-size: 12px; cursor: copy; font-variant-numeric: tabular-nums; }
 .panaddr:hover { color: var(--text); }
+.panmine { position: relative; z-index: 1; background: none; border: 0; padding: 4px 0; margin: 0; color: var(--accent); font-size: 12px; font-weight: 700; cursor: pointer; }
 .pan.gone .panname, .pan.gone .panmeta { opacity: .6; }
 .pansfoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
 .pansfoot .btn { flex: none; }

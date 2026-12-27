@@ -43,6 +43,8 @@ TEST_PROGRAMS += build/test_saved_networks_slots
 TEST_PROGRAMS += build/test_saved_networks_asan
 # The golf card between games (golf_card_look.h).
 TEST_PROGRAMS += build/test_golf_card
+# The owner's rotation (rotation.h).
+TEST_PROGRAMS += build/test_rotation
 # Keep score (keep_score.h).
 TEST_PROGRAMS += build/test_keep_score
 TEST_PROGRAMS += build/test_champ_card
@@ -101,6 +103,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_womens_hockey
 	./build/test_college_diamond
 	./build/test_smart_board
+	./build/test_rotation
 	./build/test_keep_score
 	./build/test_wake_day
 	./build/test_schedule_walk
@@ -309,6 +312,11 @@ build/test_sport_turn: test_sport_turn.cpp $(PARSER_OBJS) $(wildcard ../componen
 build/test_win_chart: test_win_chart.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_win_chart.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The owner's rotation: its text, its blob and the player (rotation.h).
+build/test_rotation: test_rotation.cpp $(wildcard ../components/gameday/*.h) ArduinoJson.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_rotation.cpp -o $@ $(LDFLAGS)
 
 # Keep score: each game's rules, the remote, the requests and the picture
 # (keep_score.h, keep_score_draw.h).
@@ -634,22 +642,22 @@ build/test_networks: test_networks.cpp $(wildcard ../components/saved_networks/*
 # saved_networks.cpp itself, with ESPHome's Wi-Fi component, timers and
 # preferences and the ESP-IDF Wi-Fi calls replaced by the stand-ins in
 # wifi_stubs/. C++20 for std::span, which ESPHome builds with too.
-build/test_saved_networks: test_saved_networks.cpp $(wildcard ../components/saved_networks/*) $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
+build/test_saved_networks: test_saved_networks.cpp $(wildcard ../components/saved_networks/*) ../components/improv_ble/app_handover.h $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) -std=c++20 -DUSE_ESP32 -DUSE_IMPROV_BLE -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) -std=c++20 -DUSE_ESP32 -DUSE_IMPROV_BLE -Iwifi_stubs -I../components/saved_networks -I../components/improv_ble test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@ $(LDFLAGS)
 
-build/test_saved_networks_asan: test_saved_networks.cpp $(wildcard ../components/saved_networks/*) $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
+build/test_saved_networks_asan: test_saved_networks.cpp $(wildcard ../components/saved_networks/*) ../components/improv_ble/app_handover.h $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) -std=c++20 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -DUSE_ESP32 -DUSE_IMPROV_BLE -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@
+	$(CXX) $(CXXFLAGS) -std=c++20 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -DUSE_ESP32 -DUSE_IMPROV_BLE -Iwifi_stubs -I../components/saved_networks -I../components/improv_ble test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@
 
 # The same tests with ESPHome 2026.12's station list: WIFI_NETWORK_COUNT is
 # STATION_SLOTS from __init__.py, as request_wifi_network_slots() makes it
 # with no networks in the YAML.
 STATION_SLOTS := $(shell sed -n 's/^STATION_SLOTS = \([0-9][0-9]*\)$$/\1/p' ../components/saved_networks/__init__.py)
-build/test_saved_networks_slots: test_saved_networks.cpp ../components/saved_networks/__init__.py $(wildcard ../components/saved_networks/*) $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
+build/test_saved_networks_slots: test_saved_networks.cpp ../components/saved_networks/__init__.py $(wildcard ../components/saved_networks/*) ../components/improv_ble/app_handover.h $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
 	@test -n "$(STATION_SLOTS)" || { echo "no STATION_SLOTS = <number> line in components/saved_networks/__init__.py"; exit 1; }
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) -std=c++20 -DUSE_ESP32 -DUSE_IMPROV_BLE -DWIFI_NETWORK_COUNT=$(STATION_SLOTS) -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) -std=c++20 -DUSE_ESP32 -DUSE_IMPROV_BLE -DWIFI_NETWORK_COUNT=$(STATION_SLOTS) -Iwifi_stubs -I../components/saved_networks -I../components/improv_ble test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@ $(LDFLAGS)
 
 # The device API (/gameday/state, set, action, wifi) against fixtures/api/,
 # which the companion app's tests read. It reads gameday.cpp's source when it

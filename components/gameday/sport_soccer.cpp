@@ -363,10 +363,10 @@ std::string soccer_board_record(const std::string &wdl) {
   // Three digits a count at most: a longer one (only a malformed record has
   // one) stops the match, so the record shows as it came and 3 * w can't
   // overflow.
-  int w = 0, d = 0, l = 0;
-  if (sscanf(wdl.c_str(), "%3d-%3d-%3d", &w, &d, &l) != 3)
+  int wdl_n[3];
+  if (scan_counts(wdl.c_str(), "333", "--", wdl_n) != 3)
     return wdl;
-  return std::to_string(3 * w + d) + " pts";
+  return std::to_string(3 * wdl_n[0] + wdl_n[1]) + " pts";
 }
 
 // ---- ticker --------------------------------------------------------------------

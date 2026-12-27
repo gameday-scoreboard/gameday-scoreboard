@@ -347,6 +347,12 @@
   "takeover": true,
   "takeback": "",
   "wake_now": "",
+  "rots": "My rotation=weather|60,pic:2849137201|20,scoreboard|60",
+  "rot": true,
+  "rotrow": 2,
+  "rotgame": false,
+  "rothold": false,
+  "rotrows": 16,
   "autoupd": false,
   "beta": false,
   "update_check": "failed",
@@ -367,10 +373,16 @@
   },
   "hook": "http://192.168.1.20:1880/gameday",
   "pregame": 15,
+  "hooksaved": true,
   "hookpost": {
     "status": 200,
     "sent": 4,
-    "dropped": 0
+    "dropped": 0,
+    "started": true
+  },
+  "eventtest": {
+    "n": 1,
+    "ha": true
   },
   "misses": 0,
   "captive": false,

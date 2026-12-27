@@ -209,7 +209,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `wxunit` | `0` auto, `1` °F, `2` °C | **Degrees**. |
 | `wxline` | `0` to `5` | **Bottom line** on the Weather page: `0` takes turns, then high and low, rain and wind, the next hours, humidity and sunset. |
 | `wxlook` | `0` to `3` | **Look** on Weather: `0` takes turns, `1` sky, `2` big picture, `3` day ahead. |
-| `clklook` | `0` to `6` | **Look** on the Clock: `0` digital, `1` nixie tubes, `2` wall clock, `3` night dial, `4` flip cards, `5` old scoreboard, `6` ballpark sky. Anything else is refused. |
+| `clklook` | `0` to `6` | **Look** on the Clock: `0` digital, `1` nixie tubes, `2` wall clock, `3` night dial, `4` flip cards, `5` old scoreboard, `6` ballpark sky, the one a panel starts on. Anything else is refused. |
 | `clkdate` | `1` or `0` | **Show date** on the Clock's Digital look: `1` the date and AM or PM under the time, `0` the time alone, as big as the screen allows. |
 
 ### Pages: Flights, F1, Golf, UFC
@@ -261,11 +261,15 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `bootaddr` | `1` or `0` | **Show how to connect when the panel starts**. |
 | `autoupd` | `1` or `0` | **Install updates automatically**. |
 | `beta` | `1` or `0` | **Follow beta**. Beta versions are test builds for test panels; leave it off. |
-| `hook` | An `http` address, or empty | The web address the game events are posted to. See [Game events](/using/game-events/). |
+| `hook` | An `http` address, or empty | The web address the game events are posted to. `hooksaved` in `/gameday/state` is `false` when the panel couldn't save it, or `pregame`, and a restart brings the old one back. See [Game events](/using/game-events/). |
 | `pregame` | Minutes, `0` to `120` | The heads-up event before the start. `0` sends none. |
 | `remote1`, `remote2`, `remote3`, `remote4` | `fav`, `all`, `none`, `live`, `scoreboard`, `clock`, `smartboard`, `keep`, `team:nfl:6`, `list:<name>`, `sport:<sport>` and more | What each WiZmote button does. Easiest to set on the device page; `remote` in `/gameday/state` shows each button's value. |
 | `fxlists` | Like `Party=Matrix\|Party\|128\|128\|15,@shuffle` | Your effect playlists: a name, then each effect as effect, palette, speed, intensity and seconds split by `\|`, and `@shuffle` to shuffle. Playlists are split by `;`. |
 | `fxlist` | `0` to `4` | Plays an effect playlist from the top, counting from 1. `0` stops it. |
+| `rots` | Like `My rotation=weather\|60,lib:12\|20,scoreboard\|60` | [Your rotation](/using/rotation/): a name, then up to 16 rows, each `scoreboard`, `clock`, `weather`, `flights`, `effects`, `smartboard`, `pic:` and the id of one of the four pictures (`pics` in the state) or `lib:` and the id of a picture in the library, with its seconds up, 5 to 3600. Empty clears it. |
+| `rot` | `1` or `0` | Turns the rotation on or off. With only `scoreboard` in it, it stays off and the Scoreboard goes up. |
+| `rotgo` | `1` to `16`, or with what the row shows, like `2:lib:12` | Puts that row of the rotation up now, over a game too. With what it shows, a row that has moved is found where it is now. While the screen is dark it answers `409` with the reason. |
+| `rothold` | Like `rotgo`, or `0` | Puts that row up and keeps it up, through a restart too, until `rothold=0` goes on from it. It needs the rotation on: `rot=1&rothold=2` does both. `rothold` in `/gameday/state` says whether the row up is one that's kept up. |
 
 ### Used by the apps' setup
 
@@ -289,7 +293,7 @@ These still work so older apps keep working, but each has a newer way:
 | `refresh` | Reads ESPN now, like **Refresh Now** in Home Assistant. |
 | `night_skip` | Turns the night schedule off for tonight, like **Turn on for tonight**. |
 | `night_resume` | Turns the night schedule back on tonight. |
-| `event_test` | Sends a test game event to Home Assistant and the webhook. See [Game events](/using/game-events/). |
+| `event_test` | Sends a test game event to Home Assistant and the webhook. `eventtest` in `/gameday/state` then counts one more in `n`, and its `ha` is `false` when no Home Assistant was connected to get it. See [Game events](/using/game-events/). |
 | `regulatory` | Shows the FCC information on the screen for about 80 seconds: five pages, 8 seconds each, twice over. |
 | `qc` | Runs the factory test screen. See [No factory check](/diy/whats-different/#no-factory-check). |
 

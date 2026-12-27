@@ -12,7 +12,7 @@
 // password pairs with the one that connected most recently first, and hands
 // the whole list to the Wi-Fi component right after it starts, before its
 // first scan finishes. ESPHome then tries them like a networks: list from the
-// YAML: the first one gets priority 1 and the rest 0, so the last network
+// YAML: the first one gets priority 2 and the rest 1, so the last network
 // that worked is tried first and signal strength decides among the others.
 //
 // ESPHome's own slot is still what setup writes. It is read once at boot,
@@ -39,13 +39,18 @@
 // takes the slot's network as its list, as before.
 //
 // A setup from the app narrows the live list to the new network the way
-// ESPHome always did; a failed one hands the whole list back (reapply(),
-// from improv_ble). Forgetting a network takes it out of flash and out of
-// the live list at once. Forgetting the one the panel is on, with another
-// saved network left, also takes it off that one a second later (time for
-// the HTTP reply to go out), and ESPHome scans and joins the rest the way it
-// does after any drop. ESP-IDF reports that as ASSOC_LEAVE, which the Wi-Fi
-// health doesn't count as a drop (wifi_history.h).
+// ESPHome always did, and so does the hotspot page's Save. A failed one hands
+// the whole list back (reapply()), and so does one that joins, with its
+// network now first. A setup over USB (improv_serial) does the same without a
+// word to this component: the join sees the list isn't apply_()'s, and a
+// failed one leaves no network, which setup()'s interval looks for.
+//
+// Forgetting a network takes it out of flash and out of the live list at
+// once. Forgetting the one the panel is on, with another saved network left,
+// also takes it off that one a second later (time for the HTTP reply to go
+// out), and ESPHome scans and joins the rest the way it does after any drop.
+// ESP-IDF reports that as ASSOC_LEAVE, which the Wi-Fi health doesn't count
+// as a drop (wifi_history.h).
 //
 // The device page and the app can also add a network by name and password
 // without joining it (add()). It goes second in the list and is tried the
@@ -295,15 +300,20 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // few seconds; the offline restart in gameday-common.yaml runs 90 seconds
   // after the switch gave up.
   static constexpr uint32_t FALLBACK_MS = 20000;
+  // How often the live list is looked at for a failed setup over USB, which
+  // leaves it empty.
+  static constexpr uint32_t NONE_LEFT_MS = 5000;
   // The longest a rejoin that only changed the order waits to be saved.
   static constexpr uint32_t ORDER_SAVE_MS = 60 * 60 * 1000;
 
  protected:
   bool apply_();  // hands the list to the Wi-Fi component (false: nothing saved); main loop only
   bool app_gave_up_();  // improv_ble's hand-back after a failed setup; main loop only
+  void app_joined_();  // a setup from the app joined, and its save narrowed the live list; main loop only
   void save_();   // main loop only
-  // note_connected() once it knows the network the driver joined.
-  void note_joined_(const std::string &ssid, const std::string &password);
+  // note_connected() once it knows the network the driver joined. narrowed:
+  // the live list held only the network a save or a setup put there.
+  void note_joined_(const std::string &ssid, const std::string &password, bool narrowed);
   void pending_timeout_();
   void leave_(const std::string &ssid);  // main loop only
   void end_scan_();  // a scan of scan()'s is over; main loop only

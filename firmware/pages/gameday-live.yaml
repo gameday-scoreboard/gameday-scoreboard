@@ -1812,6 +1812,8 @@ interval:
           if (!id(gd_line_ready) && !id(gd_leaders_ready) && !id(gd_wpc_ready))
             return;
           const int prev = id(gd_card_turn);
+          if (prev == 0 && id(gameday_ctl).final_up())
+            return;  // a loss or a tie: the plain board has its 10 s first
           int next = prev;
           for (int i = 0; i < 4; i++) {
             next = (next + 1) % 4;
