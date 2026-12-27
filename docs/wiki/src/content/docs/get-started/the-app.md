@@ -72,6 +72,10 @@ The panel's name is at the top. Tap it to switch to another panel, to add one, o
 On Android, that menu starts with **Rename**. Type the new name and tap **Save**; leave the box empty to go back to the panel's own name. The name is the panel's **Nickname**, so every phone and the device page show it.
 
 :::note[Coming in the next app update]
+On Android, the boxes for a message, a name and a town stop where the panel does, like 200 characters for a message, where an accented letter counts as two. The panel can't show emoji: a message of only emoji isn't sent, and the app says **The panel can't show emoji**. Emoji mixed in with words are left out.
+:::
+
+:::note[Coming in the next app update]
 On iPhone, the menu under the panel's name starts with **Rename** too.
 :::
 
@@ -95,6 +99,12 @@ On Android, once the panel runs firmware with them:
 
 :::note[Coming in the next app update]
 On iPhone, all of these come to the top of **Home** and under **Showing** too.
+:::
+
+:::note[Coming in the next app update]
+On iPhone, when **Showing** is on **Clock**, **Look** sits right under it, like on the device page: **Digital**, **Nixie tubes**, **Wall clock**, **Night dial**, **Flip cards**, **Old scoreboard** or **Ballpark sky** (see [The Clock page](/using/brightness-and-clock/#the-clock-page)). Tap one and the panel changes to it. With **Digital** picked, **Show date** is under the looks: turn it off and the date and AM or PM go away, and the numbers fill the screen. Both show once the panel runs firmware with them.
+
+On Android, with **Showing** on **Clock**, **Look** picks how the clock is drawn: **Digital**, **Nixie tubes**, **Wall clock**, **Night dial**, **Flip cards**, **Old scoreboard** or **Ballpark sky** (see [The Clock page](/using/brightness-and-clock/#the-clock-page)). The live screen at the top of **Home** shows the new one. **Show date** is under it while **Look** is **Digital**: off, the numbers fill the screen. Both show once the panel runs firmware with them, and the demo panel has them too.
 :::
 
 If the app loses its connection to the panel for a moment while the panel still answers, **Reconnecting…** shows at the top of **Home** until it's back. If the panel doesn't answer at all, **Home** says **Can't reach** and the panel's name, with what to check.
@@ -163,6 +173,8 @@ Once you have teams, the chooser has a tab for each of their leagues, with **On 
 **Live games** works the same way: the leagues that are on show at the top, and **More leagues** under them has every league by sport, to turn on or off. **F1** is under **Racing**, **Golf** has its own row, and **UFC** is under **Fighting**. With no team picked, the panel follows every league, and the first league you tap is the only one it follows.
 
 The list has only the leagues your panel's firmware has.
+
+On Android, the chooser and **Live games** work this way too. In **Live games**, a league you turn off stays at the top, so a second tap turns it back on.
 :::
 
 The chooser has an **NCAAW** tab for women's college basketball, an **NCAAVB** tab for women's college volleyball and an **NCAAH** tab for men's college hockey, with every Division I team in each, once the panel runs firmware with them. The three leagues are also among the **Live games** leagues, in a playlist's **Sports** and in the remote buttons' lists. During a volleyball match **Home** shows the points in the set being played, with the set and the sets won under them, like "Set 3 1-1". At the final it shows the sets, like 3-1. A college hockey game that ends tied after overtime shows **Final, tie**, and a college hockey team's record reads wins, losses and ties, like 7-4-2.
@@ -176,7 +188,7 @@ On iPhone, the chooser has **NWSL** too: a tab while you have an NWSL team, and 
 In the chooser's **On now** tab, a search that matches none of today's games lists the matching teams under a **Teams** heading instead, so a team that isn't playing today still turns up.
 
 :::note[Coming in the next app update]
-On iPhone, when the phone can't reach ESPN for today's games (no internet, or a network that blocks it), **On now** says **Couldn't load today's games. Check your connection.** in place of **No games today**. Tap **Try again** once you're back online.
+On iPhone and Android, when the phone can't reach ESPN for today's games (no internet, or a network that blocks it), **On now** says **Couldn't load today's games. Check your connection.** in place of **No games today**. Tap **Try again** once you're back online.
 :::
 
 Each league tab in the chooser starts with that league's games today, under the same headings as **On now**, with all of the league's teams after them under a **Teams** heading. Tap a side to add that team. **Final** and **Postponed or canceled** start folded, with a count, like **Final (3)**; tap the heading to open one. A league with no games today shows just its teams. A search still lists teams from every league, with no games.
@@ -200,6 +212,10 @@ On Android, minus on **Switch every** keeps going below 1 minute to 45, 30, 15, 
 
 :::note[Coming in the next app update]
 On iPhone, **Switch every** goes under a minute too. Until then the iPhone app goes down to 1 minute, and a panel set to seconds on the device page shows 1 minute in the app.
+:::
+
+:::note[Coming in the next app update]
+On iPhone, **Sync with my TV** is on the **Teams** tab once the panel runs firmware with it, for a TV that runs behind the scores. Right after any play on your TV, tap **My TV just showed it**. The app names the play it matched, and **Scores wait** shows how many seconds the panel holds the game back. If it matched another play, tap **Wrong play?** and pick yours, or **Not here yet** to wait for it. You can also move **Scores wait** by hand, up to 90 seconds, and **Turn off** ends it. See [Sync with my TV](/using/modes/#sync-with-my-tv).
 :::
 
 In both apps, **Only today's games**, **Jump to the action** and **Score banner** are at the top of **Favorites**, as on the device page. A favorite shows which remote button lands on it only while a WiZmote is paired.
@@ -246,6 +262,10 @@ On iPhone, setup uses the panel as its second screen too.
 On Android, **Panel size** is one row showing the size, like **128x64**. Tap it to see four: **128x64**, **64x64**, **256x64** and **128x128**. Change it only if you built your own panel. Go by the total size: it doesn't matter how many panels make it. On **256x64** or **128x128**, **Layout** picks **One game, full screen** or **Game + other scores**. On **128x128**, turn on **Serpentine** if one panel is mounted upside down because the HUB75 cable between them is short. Each change asks first, then restarts the panel. If the panel doesn't save a change, the app says **The panel didn't save that change, so it isn't restarting. Try again.** Only on a panel set to 64x64, the hint under **Live pictures** adds "On a single 64x64 panel, only the win chance chart at halftime and the final." and the one under **Team records** adds "Not on a single 64x64 panel." The demo panel can switch to every size. See [Panel sizes and layouts](/using/panel-sizes/).
 
 :::note[Coming in the next app update]
+On Android, a panel on firmware newer than v2026.12.1 also has **192x64**, for three 64x64 panels side by side, in **Panel size** and in setup. It has no **Layout**.
+:::
+
+:::note[Coming in the next app update]
 On iPhone, **Matrix** becomes **Panel size**, with the same four sizes, **Layout** and **Serpentine**.
 :::
 
@@ -271,13 +291,25 @@ On iPhone, **Check for updates** says when it can't reach the update server too,
 :::
 
 :::note[Coming in the next app update]
+On Android, when an update's download fails, the app says so within about 10 seconds: **The update didn't install.**, with the version the panel is still on. Tap **Install** to try again.
+:::
+
+:::note[Coming in the next app update]
 On iPhone, if an update starts but doesn't install, for example because the download broke, the app says **The update didn't install**, with the version the panel is still on, within about 10 seconds, and you can tap **Install** again. A panel that does restart for the update shows **Restarting** until it's back.
+:::
+
+:::note[Coming in the next app update]
+On iPhone, **Display** gets **Games on screen**, first under **During a game**. **How many games** is **One game**, **Two games** or **Four games**, and with two or four a **Look** shows under it: **Hot seat**, **Color wall** or **Every field**, as on the device page. It shows once the panel runs firmware with it. A single 64x64 panel has no room for a second game, so it isn't there on one. The demo panel has both settings, so you can look at them before your panel arrives. See [Two or four games at once](/using/games-on-screen/).
 :::
 
 On Android, **Ticker** has an **Other games' scores** switch after **Pre-game season leaders**. After the game's own line, the ticker runs the scores of other games today in the leagues the panel follows, three at a time, in each team's colors (see [The ticker](/using/ticker/)). It's off until you turn it on, and the switch shows once the panel runs firmware with it.
 
 :::note[Coming in the next app update]
 On iPhone, **Ticker** has the **Other games' scores** switch too.
+:::
+
+:::note[Coming in the next app update]
+On Android, **Games on screen** comes first under **During a game** on the **Display** tab, and its row says how many games the panel shows. **How many games** is **One game**, **Two games** or **Four games**. With two or four, **Look** shows under it: **Hot seat**, **Color wall** or **Every field** (see [Two or four games at once](/using/games-on-screen/)). A single 64x64 panel has no room for a second game, so it isn't there on one. It shows once the panel runs firmware with it, and the demo panel has it too.
 :::
 
 **Celebrations** picks how big the show is, **Full**, **Subtle** or **Off**, above **Opponent scores too**. **Big plays** is under that. With **Celebrations** on **Full**, a big play gets a pixel-art scene of its own, like a dunk, a hockey hat trick, a grand slam, a soccer penalty or an interception, and scores and the win keep theirs either way (see [Celebrations](/using/device-page/#celebrations)). It's on until you turn it off. Each shows once the panel runs firmware with it.
@@ -353,6 +385,10 @@ On iPhone, a picture's sheet on the **Pictures** tab has **When it plays**, with
 
 **Flights** has the device page's Flights settings: **Within**, **Facing**, **ADS-B receiver** and **adsb.lol key**, and a line that says what the page is doing, like **8 planes nearby, from adsb.lol, read 20 s ago** (see [Setting it up](/using/flights/#setting-it-up)). Once a key is saved, the app shows only **Key saved**, with **Clear**. With no town set, **Set your town in Weather first** opens **Weather**. When **Showing** is on **Flights**, the same line shows under it. It shows once the panel runs firmware with the Flights page.
 
+:::note[Coming in the next app update]
+On Android, a receiver address or key longer than 63 characters gets **Too long for the panel (63)** and isn't sent.
+:::
+
 On Android, **Flights** also has **Look**: **Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip** (see [What the panel shows](/using/flights/#what-the-panel-shows)). Once the panel runs firmware with rare planes, **Rare planes** and **Which planes** take the place of **Facing**: **Rare planes** is **On Flights** or **Off**, and **Which planes** is **Military** or **Notable**, hidden while Rare planes is **Off**.
 
 On Android, with **Showing** set to **Flights**, **When the sky is empty** and **Show the Space Station passing over** show under it, like the device page. **When the sky is empty** picks what the page shows when no plane is within your distance: **Look farther out**, **Show the weather** or **Show the clock**. **Show the Space Station passing over** puts the station on the page while it's more than 10° up from home. Each shows once the panel runs firmware with it. See [Flights](/using/flights/).
@@ -406,6 +442,10 @@ The pickers also offer your [effect playlists](/using/effects/#effect-playlists)
 **Device** also has **Smart home events** (**Game events** on iPhone): how long before your game starts the panel sends its heads-up, a web address on your network the events also go to, and **Send a test event**. See [Game events for your smart home](/using/game-events/).
 
 On Android, **App > Help** has **Report a problem**, after **Email support**, for the panel you're looking at. It has **Email**, **What happened**, **Include recent log** (ticked to start) and a folded **What gets sent**; tap **Send** to send it. **What gets sent** opens the panel's report in plain words, with **Show the raw report** for exactly what goes. Untick **Include recent log** to leave the panel's recent warnings out. Nothing goes until you tap **Send**, and leaving the page sends nothing. On the demo panel, **Send** sends nothing. It needs firmware v2026.12.0 or newer on the panel; on older firmware the page says to update. See [what a report holds](https://install.gameday-scoreboard.com/privacy/#problem-reports).
+
+:::note[Coming in the next app update]
+On Android, when the panel doesn't answer, the top of **Report a problem** says its report couldn't be read, with **Read it again**, and **Send** becomes **Email support**: it opens an email to support with what you typed and your phone's diagnostics. With no mail app on the phone, it copies them for you to paste.
+:::
 
 :::note[Coming in the next app update]
 On iPhone, help has **Report a problem** too, after **Email support**. When the panel doesn't answer, the top of the page says its report couldn't be read, with **Read it again**, and **Send** becomes **Email support**: it opens an email to support with what you typed and the app's details, which you see before it goes.

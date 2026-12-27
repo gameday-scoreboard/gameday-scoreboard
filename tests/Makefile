@@ -43,6 +43,8 @@ TEST_PROGRAMS += build/test_saved_networks_slots
 TEST_PROGRAMS += build/test_saved_networks_asan
 # The golf card between games (golf_card_look.h).
 TEST_PROGRAMS += build/test_golf_card
+# The owner's rotation (rotation.h).
+TEST_PROGRAMS += build/test_rotation
 # Keep score (keep_score.h).
 TEST_PROGRAMS += build/test_keep_score
 TEST_PROGRAMS += build/test_champ_card
@@ -101,6 +103,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_womens_hockey
 	./build/test_college_diamond
 	./build/test_smart_board
+	./build/test_rotation
 	./build/test_keep_score
 	./build/test_wake_day
 	./build/test_schedule_walk
@@ -309,6 +312,11 @@ build/test_sport_turn: test_sport_turn.cpp $(PARSER_OBJS) $(wildcard ../componen
 build/test_win_chart: test_win_chart.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_win_chart.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The owner's rotation: its text, its blob and the player (rotation.h).
+build/test_rotation: test_rotation.cpp $(wildcard ../components/gameday/*.h) ArduinoJson.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_rotation.cpp -o $@ $(LDFLAGS)
 
 # Keep score: each game's rules, the remote, the requests and the picture
 # (keep_score.h, keep_score_draw.h).
