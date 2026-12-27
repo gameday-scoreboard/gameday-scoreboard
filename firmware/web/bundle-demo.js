@@ -477,7 +477,7 @@ teams: [
 { id: "ufc", name: "UFC", icon: "ufc", say: "Fight cards and the fighters you follow.", words: "fight fighter bout mma", cards: ["ufcCard"] },
 ] },
 { name: "More than one panel", rows: [
-{ id: "teamup", name: "Team up", icon: "two", say: "Panels on the same Wi-Fi work together.", words: "panels split same games word sync together", cards: ["teamCard"] },
+{ id: "teamup", name: "Link scoreboards", icon: "two", say: "Use two or more scoreboards together.", words: "team up panels multiple split same games word sync together", cards: ["teamCard"] },
 ] },
 ],
 display: [
@@ -547,7 +547,7 @@ find: [
 ["Show the weather", "forecast put on screen", "board #showCard"],
 ["Show the clock", "time put on screen", "board #showCard"],
 ["Show flights, effects or the Smart board", "planes screen put on", "board #showCard"],
-["Your list of screens and pictures", "rotation rotate slideshow cycle order turns add how long each", "board #rotDeck"],
+["Your list of screens and pictures", "showing choose what to show rotation rotate slideshow cycle order turns add how long each", "board #rotDeck"],
 ["Keep score", "cornhole darts pool ping pong scorekeeper own game", "board #keepOpen"],
 ["Favorite teams or Live games", "mode scoreboard follows", "board #followCard"],
 ["Reset Wi-Fi", "forget network", "device/reset #resetActions"],
@@ -762,7 +762,7 @@ document.body.innerHTML = `
 <div class="card showcard" id="showCard">
 <div class="cbody">
 <div class="rotdeck" id="rotDeck" hidden>
-<div><span class="pgsub">Showing</span><b id="rotWhat"></b><small id="rotNext"></small></div>
+<div><span class="pgsub">Choose what to show</span><b id="rotWhat"></b><small id="rotNext"></small></div>
 <button class="rotplay" id="rotPlay" hidden></button>
 </div>
 <div id="rotBox" hidden>
@@ -873,14 +873,14 @@ document.body.innerHTML = `
 <option value="off">Off</option><option value="split">Split the games</option><option value="same">Same games</option>
 </select></div>
 <div id="teamOn" hidden>
-<p class="hint" id="teamNone">No other panel heard yet. Turn Team up on there too, with the same Team word or none. If they match, the Wi-Fi may be keeping them apart.</p>
+<p class="hint" id="teamNone">No other panel heard yet. Turn Link scoreboards on there too, with the same Link word or none. If they match, the Wi-Fi may be keeping them apart.</p>
 <div id="teamList" aria-live="off"></div>
-<label class="fl" for="teamWord">Team word<small>Optional, for Wi-Fi you share with neighbors or other bars. Only panels with the same word team up.</small></label>
+<label class="fl" for="teamWord">Link word<small>Optional, for Wi-Fi you share with neighbors or other bars. Only panels with the same word link up.</small></label>
 <div id="teamWordNew">
 <input type="text" id="teamWord" class="field" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false">
 <div class="actions"><button class="btn primary" id="teamWordSave">Save</button></div>
 </div>
-<div class="ctl" id="teamWordSet" hidden><label>Team word saved</label><button class="btn" id="teamWordClear">Clear</button></div>
+<div class="ctl" id="teamWordSet" hidden><label>Link word saved</label><button class="btn" id="teamWordClear">Clear</button></div>
 </div>
 </div>
 </div>
@@ -1349,7 +1349,7 @@ document.body.innerHTML = `
 <button class="btn primary" id="pansClose">Done</button>
 </div>
 <div class="pans" id="pansList" role="list"></div>
-<div class="ctl" id="pansTeam" hidden><label>Team up<small>Each shows a different live game, and they celebrate together. More on the Teams tab.</small></label><button class="sw" id="pansTeamSw" aria-label="Team up"></button></div>
+<div class="ctl" id="pansTeam" hidden><label>Link scoreboards<small>Each shows a different live game, and they celebrate together. More on the Teams tab.</small></label><button class="sw" id="pansTeamSw" aria-label="Link scoreboards"></button></div>
 <div class="pansfoot">
 <p class="hint" id="pansStatus" role="status"></p>
 <button class="btn" id="pansScan">Search the whole network</button>
@@ -2660,16 +2660,16 @@ teamUp.onchange = () => setGD({ teamup: teamUp.value });
 const postTeamWord = () => {
 const v = teamWordBox.value.trim();
 if (!v) return;
-if (!/^[ -~]*$/.test(v)) return toast("The team word can only have plain letters, numbers and signs.");
+if (!/^[ -~]*$/.test(v)) return toast("The link word can only have plain letters, numbers and signs.");
 setGD({ teamword: v }).then((ok) => {
 if (!ok) return;  // the word stays in its box to try again
 if (teamWordBox.value.trim() === v) teamWordBox.value = "";
-toast("Team word saved");
+toast("Link word saved");
 });
 };
 $("#teamWordSave").onclick = postTeamWord;
 teamWordBox.onkeydown = (e) => { if (e.key === "Enter") postTeamWord(); };
-$("#teamWordClear").onclick = () => setGD({ teamword: "" }).then((ok) => { if (ok) toast("Team word cleared"); });
+$("#teamWordClear").onclick = () => setGD({ teamword: "" }).then((ok) => { if (ok) toast("Link word cleared"); });
 const renderTeamUp = () => {
 $("#teamCard").hidden = S.teamup === undefined;
 if (S.teamup === undefined) return;
@@ -4693,7 +4693,7 @@ groups.push([title, opts]);
 }
 groups.push(["", [["all", "All favorites"], ["live", "Live games"], ["none", "Nothing"]]]);
 if (S.keep) groups.push(["Your own games", [["keep", "Keep score"]]]);
-groups.push(["Showing", [["scoreboard", "Scoreboard"], ["clock", "Clock"], ["smartboard", "Smart board"], ["fx", "Effects"]]
+groups.push(["Choose what to show", [["scoreboard", "Scoreboard"], ["clock", "Clock"], ["smartboard", "Smart board"], ["fx", "Effects"]]
 .concat(fxLists().filter((l) => l.fx.length).map((l) => ["fxlist:" + l.n, "Effect playlist: " + l.n]))]);
 return groups;
 };
@@ -6461,7 +6461,7 @@ scheduleState(APPLY_MS + 100);
 const controlDefs = [
 { domain: "light", into: "#quickCtls", label: "Panel on", icon: "power", slider: { label: "Brightness", icon: "sun" } },
 { name: "Scroll Speed", into: "#panelCtls", label: "Speed" },
-{ name: "Select Page", into: "#showCtls", label: "Showing", tiles: true, onValue: (v) => {
+{ name: "Select Page", into: "#showCtls", label: "Choose what to show", tiles: true, onValue: (v) => {
 renderPageSetup();
 if (S && S.rot) scheduleState(400, false);
 } },
@@ -9721,7 +9721,7 @@ scheduleState(300);
 const offer = {
 said: "",         // "on" or "off" once answered here, until another tab opens
 turned: [],       // the ones it turned on, for Undo
-missed: [],       // the ones that didn't answer Team them up, or Undo
+missed: [],       // the ones that didn't answer Link them, or Undo
 undo: false,      // Undo was pressed, and missed are the ones it didn't reach
 unsure: [],       // of those, the ones that never answered at all
 at: 0,            // when they were
@@ -9808,16 +9808,16 @@ const focused = picks.contains(document.activeElement) ? document.activeElement.
 picks.textContent = acts.textContent = "";
 if (offer.said === "off") {
 $("#toTitle").textContent = "OK, each panel stays on its own";
-$("#toText").textContent = "Team up is in the panel list and on the Teams tab if you want it later.";
+$("#toText").textContent = "Link scoreboards is in the panel list and on the Teams tab if you want it later.";
 return;
 }
 if (offer.said === "on") {
 const missed = offer.missed, who = missed.map((p) => p.label).join(", ");
 const are = missed.length > 1 ? " are" : " is", they = missed.length > 1 ? "They" : "It";
-$("#toTitle").textContent = !missed.length ? "Your panels are a team now" : who + (!offer.undo ? are + " not on the team yet" : missed.some((p) => offer.unsure.includes(p.name)) ? " may still be on the team" : are + " still on the team");
-$("#toText").textContent = missed.length ? they + " didn't answer. " + (offer.undo ? "Undo asks again." : "The others are a team now.")
+$("#toTitle").textContent = !missed.length ? "Your scoreboards are linked now" : who + (!offer.undo ? are + " not linked yet" : missed.some((p) => offer.unsure.includes(p.name)) ? " may still be linked" : are + " still linked");
+$("#toText").textContent = missed.length ? they + " didn't answer. " + (offer.undo ? "Undo asks again." : "The others are linked now.")
 : heard ? "Change it any time on the Teams tab."
-: late ? "They haven't heard each other yet. If the others have a Team word, set the same one on the Teams tab. If not, your Wi-Fi may keep devices apart."
+: late ? "They haven't heard each other yet. If the others have a Link word, set the same one on the Teams tab. If not, your Wi-Fi may keep devices apart."
 : "They find each other in a few seconds.";
 if (missed.length && !offer.undo) {
 acts.append(offerBtn("Try again", "primary", async () => {
@@ -9846,7 +9846,7 @@ if (!offer.missed.length) offer.said = "off";
 return;
 }
 const n = 1 + can.length;
-$("#toTitle").textContent = on.length ? "Add this panel to your team?" : (COUNTS[n] || n) + " panels here. Want them to team up?";
+$("#toTitle").textContent = on.length ? "Link this scoreboard to your others?" : (COUNTS[n] || n) + " scoreboards here. Want to link them?";
 $("#toText").textContent = "Each shows a different live game, and your team's big scores run from one to the next.";
 const line = (label, small) => {
 const r = el("div", "ctl"), l = el("label", null, label);
@@ -9856,11 +9856,11 @@ picks.append(r);
 return r;
 };
 line(self.label, "You're here");
-for (const p of on) line(p.label, "On the team");
+for (const p of on) line(p.label, "Linked");
 for (const p of off) {
 const sw = el("button", "sw");
 sw.dataset.name = p.name;
-sw.setAttribute("aria-label", "Team up " + p.label);
+sw.setAttribute("aria-label", "Link " + p.label);
 setOn(sw, !notMine(p.name), "aria-pressed");
 sw.onclick = () => {
 offer.picking = true;
@@ -9872,7 +9872,7 @@ if (p.name === focused) sw.focus();
 }
 for (const p of old) line(p.label, "Needs an update first. It can join later.");
 const picked = () => off.filter((p) => !notMine(p.name));
-const yes = offerBtn(on.length ? "Add it" : "Team them up", "primary", async () => {
+const yes = offerBtn(on.length ? "Link it" : "Link them", "primary", async () => {
 const mode = on.length ? on[0].me.teamup : "split";
 const asked = picked();
 const took = await teamSet(asked, mode);
