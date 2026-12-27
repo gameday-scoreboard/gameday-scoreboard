@@ -149,10 +149,10 @@ On iPhone and Android, if the panel lost its Wi-Fi, see [A panel that lost its W
 On iPhone, when the panel answers but its scores or forecast stop, **Home** says whose problem it is, in the same words as the panel and the device page:
 
 - **Can't get online**: there's no internet on the panel's Wi-Fi. Try restarting the router.
-- **Waiting on ESPN**: your internet is fine and ESPN isn't answering.
-- **Waiting on the forecast**: your internet is fine and the weather service isn't answering. This one shows with the panel on **Weather**.
+- **Waiting on ESPN**: ESPN isn't answering. If it stays up, your internet works.
+- **Waiting on the forecast**: the weather service isn't answering. If it stays up, your internet works. This one shows with the panel on **Weather**.
 
-With the panel on **Scoreboard** and no game up, or on **Weather**, the headline has a line under it that says what to do or when the panel tries again. During a game, and on the other pages, just the headline shows at the top of the card. It goes away by itself once the panel gets through. On the demo panel, **Stop the demo's scores or weather** in the menu under its name shows each one for a minute. A real panel needs firmware newer than v2026.12.2.
+With the panel on **Scoreboard** and no game up, or on **Weather**, the headline gets a line under it once the panel has checked your internet. It says what to do or when to expect the panel back. During a game, just the headline shows, at the top of the card. With another page up, like **Clock**, **Can't get online** shows there too. It goes away by itself once the panel gets through. On the demo panel, **Stop the demo's scores or weather** in the menu under its name shows each one for a minute. A real panel needs firmware newer than v2026.12.1.
 :::
 
 #### A panel that lost its Wi-Fi
