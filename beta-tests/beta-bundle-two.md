@@ -1,8 +1,8 @@
 - try: Have your team's late game end after the panel has gone dark for the night. In the morning, Yesterday's scores has that game in its turn.
 - try: Restore a backup during a playlist's Plays on hours. What you restored keeps playing, and the panel doesn't go back to the playlist a minute later.
 - try: In British Columbia, Alberta or Manitoba, open the device page. The panel's clock is right, and Time zone names your province.
-- bench [playlists]: With a dimmed night and a followed race on, keep the Clock up in the list of screens. The panel goes to the night brightness, and back to normal when the list goes on to the Scoreboard.
+- bench [playlists]: With a dimmed night and a followed race on, keep the Clock up in the list of screens. The panel goes to the night brightness, and back to normal as soon as the list goes on.
 - bench: On a computer, open a setting from Find a setting, then click its own tab. The page beside the list has no Home link that does nothing.
 - bench [update]: Tap Turn on for tonight, then update from the current beta. The screen comes back on and stays on until the night hours end.
-- bench [update]: During the night hours, switch the screen off by hand, then update from the current beta. The screen stays off, and comes back on when the night hours end.
+- bench [update]: During the night hours, switch the screen off by hand, then update from the current beta. The screen stays off, in the morning too, until somebody turns it on.
 - bench [update]: With no night hours on, switch the screen off by hand, then update from the current beta. The screen comes back on, as it does after any restart.
