@@ -3581,6 +3581,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     GameSnapshot game;
     uint32_t fetched_ms{0};  // last schedule attempt
     int64_t final_epoch{0};  // when the panel saw the game go final, 0 if it was fetched final
+    bool final_new{false};   // it went final off the board and hasn't been on it since (favorites.h)
     bool stale{false};       // released after a final: fetch the next game
     std::string stuck_event;  // a final the team endpoint kept naming: no minute-by-minute retries
     uint32_t stuck_ms{0};      // millis() when that back-off started
@@ -3658,6 +3659,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // -1 when none is due.
   int fav_side_due_(uint32_t now, int64_t now_epoch) const;
   int fav_look_due_(uint32_t now, int64_t now_epoch) const;  // a game not started, due a look at its start
+  ::espn::Splash fav_final_up_(int64_t now_epoch);  // a final that waited for its turn is up
   bool fav_released_(const FavEntry &e, uint32_t now, int64_t now_epoch) const;
   // Its team read is due. released: count it as missing its next game.
   bool fav_team_due_(const FavEntry &e, uint32_t now, bool released) const;
