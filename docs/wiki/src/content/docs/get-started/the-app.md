@@ -43,6 +43,30 @@ This page uses Android's names. On iPhone:
 - **App** is **Settings**.
 
 :::note[Coming in the next app update]
+On Android, the settings get the same names as on the [device page](/using/device-page/). Nothing about how they work changes.
+
+| Name now | New name |
+| --- | --- |
+| **Refresh scores** and **Message**, on **Home** | **Refresh** and **Show a message** |
+| **When favorites play** | **When they play** |
+| **Take over**, the minutes before kickoff | **Game comes up before the start** |
+| **After the final**, how long the score stays up | **Stays after the final** |
+| **Two favorites at once** and **Alternate every** | **Two teams at once**, with **The panel should** (**Stay with the higher team** or **Take turns**) and **Switch every** |
+| **Ticker** and **Ticker speed** | **Line at the bottom** and **Speed** |
+| **Live pictures** | **Field and win chance** |
+| **Cards** | **What takes turns** |
+| **Message card** | **Message between games** |
+| **Your own countdown** | **Countdown to a day** |
+| The **Night schedule** switch and **Screen at night** | **Night schedule**, with **Overnight, the panel should**: **Stay on**, **Dim** or **Go dark** |
+| **Game-day wake** | **Turn on for the game** |
+| **After the game**, what the panel does next | **After the final**, with **The panel should** |
+| **Smart home events** | **Home Assistant and webhooks** |
+| **Back up or copy settings** | **Copy of your settings** |
+
+**After the final** changes its meaning: it was how long the score stays up, and now it is what the panel does after that.
+:::
+
+:::note[Coming in the next app update]
 On iPhone and iPad, the tabs become **Home**, **Teams**, **Display** and **Device** too:
 
 - **Home** is the Board under a new name.
