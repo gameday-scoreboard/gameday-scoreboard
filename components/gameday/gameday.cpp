@@ -8684,6 +8684,10 @@ void GamedayComponent::set_wx_src_(const PrefsWxSrc &p) {
     return;
   const bool was = own.saved.has_key();
   own.saved = p;
+  // The page says Key saved or Key cleared even when the write to flash fails,
+  // as it does for flkey and nearly every other setting: write_prefs_ only
+  // logs that, and tries again with the next change. Until then a restart
+  // brings back the key from before.
   own.pref.save(&own.saved);
   this->sync_prefs_();
   // A new key gets its own tries, starting now; the forecast up stays until
