@@ -3,6 +3,9 @@
 # working: scripts/docs_links.py fails a pull request that takes one away.
 # If a page moves, add a redirect in astro.config.mjs and leave the line here.
 https://docs.gameday-scoreboard.com/
+https://docs.gameday-scoreboard.com/blueprints/gameday-goal-horn.yaml # Home Assistant keeps each blueprint's address
+https://docs.gameday-scoreboard.com/blueprints/gameday-score-lights.yaml
+https://docs.gameday-scoreboard.com/blueprints/smart-board.yaml
 https://docs.gameday-scoreboard.com/fcc/ # the FCC papers
 https://docs.gameday-scoreboard.com/get-started/setup/#new-router-or-wi-fi-password # app.gameday-scoreboard.com/fix/
 https://docs.gameday-scoreboard.com/help/first-week/ # the email after an order
