@@ -403,6 +403,12 @@ void GamedayComponent::rotation_tick_() {
             (!p.started && !this->board_ready_ && now < kRotBootMs);
   const RotRow row = row_of(l, p);
   const auto *page = ::espn::rot_page(row.kind);
+  // On the Scoreboard's turn, a win, a final's ten seconds or a celebration
+  // ends before the next row goes up.
+  in.hold = in.hold ||
+            (p.up && row.kind == (uint8_t) RotKind::BOARD &&
+             (this->sport_.wins.showing() ||
+              (this->sport_page_() == ::espn::SportUp::NONE && this->sport_busy_(now))));
 #ifdef USE_STORAGE_AREA
   // A picture somebody tapped Show now on has the screen for its time. One
   // that took a library row's place ends that row.

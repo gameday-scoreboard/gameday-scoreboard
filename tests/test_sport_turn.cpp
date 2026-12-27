@@ -22,6 +22,7 @@
 #include "message.h"
 #include "picture.h"
 #include "racing_board.h"
+#include "rotation.h"
 #include "sport_turn.h"
 #include "ufc_moment.h"
 #include "win_turn.h"
@@ -908,6 +909,43 @@ static void test_win_over_games() {
   CHECK(wrap.page() == SportUp::GAMES);
 }
 
+// The owner's list of screens goes on while a game is live (Games take over
+// off), and the game ends 3 s before the Scoreboard's row does, in a bout's
+// turn. The win, or a loss's plain final, has its ten seconds, then the list
+// goes on (rotation_screen.cpp).
+static void test_win_in_a_list() {
+  for (const bool won : {true, false}) {
+    RotStore st;
+    rot_parse("Mine=scoreboard|60,weather|15", st);
+    const RotList &l = st.list[0];
+    CHECK(l.count == 2);
+    RotPlay p;
+    WinRun r;
+    r.t.up = SportUp::UFC;
+    uint32_t seen = 0, next_ms = 0;
+    for (uint32_t now = kTick; now <= 90000 && next_ms == 0; now += kTick) {
+      RotIn in;
+      in.now = now;
+      in.can = 3;
+      in.hold = p.up && p.row == 0 && r.wins.showing();
+      rot_step(l, p, in);
+      const bool board = p.up && p.row == 0;
+      if (now == 57000 && won)
+        r.wins.add(a_win("DAL WINS!"), now);
+      if (now >= 57000 && !won)
+        r.wins.add_plain(11, SportUp::UFC, false, now);
+      r.tick(now, SportUp::UFC, false, false, board);
+      if (r.wins.on)
+        seen += kTick;
+      if (!board && now >= 57000)
+        next_ms = now;
+    }
+    CHECK(r.playing == (won ? "DAL WINS!" : "plain"));
+    CHECK(seen == 10000);
+    CHECK(next_ms > 67000 && next_ms <= 71500);  // the row's last seconds come after it
+  }
+}
+
 // A golf film that starts 4 seconds before Golf's turn ends plays to its end,
 // and one found by the read that says the round is over plays too.
 static GolfPagePick golf_shown(League l = League::PGA) {
@@ -1714,6 +1752,7 @@ int main() {
   test_loss_and_a_sport();
   test_final_and_what_is_due();
   test_final_and_a_scan();
+  test_win_in_a_list();
   test_golf_gate();
   test_card_turns();
   test_fx_has_screen();

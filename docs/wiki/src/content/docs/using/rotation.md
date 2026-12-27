@@ -33,7 +33,7 @@ While any screen but the Scoreboard stays up, a line under the list opens its se
 
 With **Games take over** on (it's on to start), a game of your own teams, the team the panel is set to or one of your favorites, takes the panel when its start is near: at the **Turns on** time before the start, 15 minutes unless you change it. The Scoreboard stays until the final has been up a while (30 minutes, 10 for baseball), then the list goes on.
 
-**When your team plays**, under the list, opens the page with **Games take over**. Turn it off to have the list carry on through your games too. The Scoreboard then shows the game on its own turns.
+**When your team plays**, under the list, opens the page with **Games take over**. Turn it off to have the list carry on through your games too. The Scoreboard then shows the game on its own turns. If your team wins or loses during one, the win or the final score has its 10 seconds before the list goes on.
 
 [Golf](/using/golf/), [F1](/using/f1/) and [UFC](/using/ufc/) don't take the panel from the list, the same as with Weather or Flights. They come up when it's the Scoreboard's turn, and so do [two or four games at once](/using/games-on-screen/). Keep the Scoreboard up to watch a round, a race or a fight from start to end.
 
