@@ -206,6 +206,7 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - 🏀 On a single 64x64 panel, a three by a team with a four letter name, like **SEMO THREE!**, fits on the screen. Its bottom used to be cut off
 - 🔢 The **College Top 25** card shows a whole record for a basketball team with ten losses or more. 23-11 used to read 23-1
 - 📣 **Score banner** sits along the bottom, under the scores, when one game fills a 128x128 or 256x64 screen. It used to cover the logos
+- 📡 After **Reset Wi-Fi** and a new setup, a Wi-Fi drop of a few seconds is over in seconds again. Until its next restart, the panel used to put its **Game Day** hotspot up at once and take half a minute longer to get back on
 
 ## v2026.12.1
 
