@@ -152,7 +152,7 @@ On Android, when the panel answers but its scores or forecast stop, **Home** say
 - **Waiting on ESPN**: your internet is fine and ESPN isn't answering.
 - **Waiting on the forecast**: your internet is fine and the weather service isn't answering. This one shows with the panel on **Weather**, and on the **Weather** card's settings.
 
-With no game up, the headline has a line under it that says what to do or when the panel tries again. During a game the headline sits by the score. It goes away by itself once the panel gets through. On the demo panel, every fourth tap on **Refresh** shows one of them for a minute. A real panel needs firmware newer than v2026.12.2.
+With no game up, the headline has a line under it that says what to do or when the panel tries again. During a game the headline sits by the score. It goes away by itself once the panel gets through. On the demo panel, every fourth tap on **Refresh** shows one of them for a minute. A real panel needs firmware newer than v2026.12.1.
 :::
 
 #### A panel that lost its Wi-Fi
