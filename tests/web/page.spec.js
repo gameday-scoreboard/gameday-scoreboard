@@ -3538,6 +3538,8 @@ for (const [what, wx, words, from] of [
   ["it had an error of its own", { ...WX_READ, own: 500 }, "Pirate Weather didn't answer." + WX_USUAL, "National Weather Service"],
   ["nothing answers and its last forecast is still up", { ...WX_READ, src: "pirate", own: 0, read: 0 }, "Pirate Weather didn't answer." + WX_LAST, "Pirate Weather"],
   ["nothing answers and there is no forecast yet", { ...WX_PLACE, read: 0, own: 401 }, "Pirate Weather didn't take the key." + WX_NONE, ""],
+  ["nothing answers and the last forecast is too old to show",
+    { ...WX_READ, read: 0, read_s: 12000, own: 0, trouble: { s: "weather", head: "Waiting on the forecast", text: "" } }, "Pirate Weather didn't answer." + WX_NONE, ""],
   ["it works", { ...WX_READ, src: "pirate", own: 200 }, "", "Pirate Weather"],
 ]) {
   test("weather: with Pirate Weather picked, the page says " + what, async ({ page, request }) => {

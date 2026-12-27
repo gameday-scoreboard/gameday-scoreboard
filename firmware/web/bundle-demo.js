@@ -3176,7 +3176,7 @@ if (!S.wxkey_set) return "Until you save a key, the weather is from the usual so
 const w = S.wx || {};
 const st = w.own;
 if (st === undefined || st === 200) return "";
-const src = w.src;  // whose forecast is up
+const src = w.trouble ? undefined : w.src;  // whose forecast is up; with trouble, none is
 return (st === 401 || st === 403 ? "Pirate Weather didn't take the key." : st === 429 ? "This key's free calls are used up for now."
 : "Pirate Weather didn't answer.")
 + (src === undefined ? " There's no forecast until a source answers." : src === "pirate" ? " The panel shows its last forecast until a source answers."
