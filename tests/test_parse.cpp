@@ -10404,6 +10404,17 @@ static void test_wake() {
     CHECK_EQ((int) bad.clock_look, 0);
     CHECK_EQ((int) bad.clock_nodate, 1);
   }
+  // Nobody has picked a look, on a new panel or with a blob from before there
+  // were any: Ballpark sky. Every pick, Digital too, comes back as it was.
+  CHECK_EQ((int) clk_look_from_saved(p.clock_look), (int) ClkLook::SKY);
+  CHECK_EQ((int) clk_look_from_saved(WakePrefs{}.clock_look), (int) ClkLook::SKY);
+  for (uint8_t look = 0; look < kClkLooks; look++) {
+    WakePrefs picked = wake_defaults();
+    picked.clock_look = clk_look_saved(look);
+    wake_sanitize(picked);
+    CHECK(picked.clock_look != 0);
+    CHECK_EQ((int) clk_look_from_saved(picked.clock_look), (int) look);
+  }
 
   const int64_t kick = 1792000000;
   CHECK(!wake_window(kick, kick - 16 * 60, 15));

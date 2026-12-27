@@ -86,8 +86,8 @@ struct WakePrefs {
   // from a Flights or Weather page picked under Showing (take_over_due). An
   // "off" byte, so a spare byte from before it reads as on.
   uint8_t notake;
-  // The Clock page's look (clock_look.h, ClkLook). A spare byte from before it
-  // reads as 0, digital, the one a new panel starts on.
+  // The Clock page's look as clk_look_saved has it (clock_look.h). A spare byte
+  // from before it reads as 0, none picked.
   uint8_t clock_look;
   // 1 = Digital's Show date off: the time alone fills the screen
   // (clock_digital.h). An "off" byte, so a spare byte from before it reads as
@@ -114,7 +114,7 @@ inline void wake_sanitize(WakePrefs &p) {
     p.after = (uint8_t) After::SCOREBOARD;
   p.noholiday = p.noholiday ? 1 : 0;
   p.notake = p.notake ? 1 : 0;
-  if (p.clock_look >= kClkLooks)
+  if (p.clock_look >= kClkLooks && p.clock_look != kClkDigitalSaved)
     p.clock_look = 0;
   p.clock_nodate = p.clock_nodate ? 1 : 0;
 }

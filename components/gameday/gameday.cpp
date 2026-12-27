@@ -4607,7 +4607,7 @@ void GamedayComponent::set_wake_(const ::espn::WakePrefs &p) {
   this->sync_prefs_();
   ESP_LOGI(TAG, "Game-day wake: %s, %u min before the start; after the game: %s; holiday effects %s; clock look %u, date %s",
            p.on ? "on" : "off", (unsigned) p.lead, ::espn::after_word(p.after), p.noholiday ? "off" : "on",
-           (unsigned) p.clock_look, p.clock_nodate ? "off" : "on");
+           (unsigned) ::espn::clk_look_from_saved(p.clock_look), p.clock_nodate ? "off" : "on");
   this->wake_tick_();
   this->rebuild_state_(&this->last_fields_);
 }
@@ -8485,7 +8485,7 @@ bool GamedayComponent::wx_wanted_() const {
 bool GamedayComponent::clock_wants_wx_() const {
   // A valid forecast's first day is today (wx_day_tick_). After a change of
   // time zone its sunrise and sunset are the old zone's until it is read again.
-  if (this->standby_ || this->wake_.clock_look != (uint8_t) ::espn::ClkLook::SKY ||
+  if (this->standby_ || this->clock_look() != (uint8_t) ::espn::ClkLook::SKY ||
       (this->wx_forecast_.valid && !this->wx_reread_))
     return false;
   const FxState *f = this->fx_state_;
@@ -11131,7 +11131,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["wxunit"] = this->wx_.unit;
   doc["wxline"] = this->wx_page_.line;
   doc["wxlook"] = ::espn::wx_look_from_stored(this->wx_page_.look);
-  doc["clklook"] = this->wake_.clock_look;
+  doc["clklook"] = this->clock_look();
   doc["clkdate"] = this->wake_.clock_nodate == 0;
   // Every leaderboard sport's leagues, "golf:pga,lpga", and the leagues the
   // page and the apps draw as chips. lbleagues has its own key so the backup
@@ -14696,7 +14696,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         wake.notake = op.on ? 0 : 1;
         break;
       case ::espn::SetKind::CLOCK_LOOK:
-        wake.clock_look = (uint8_t) op.value;
+        wake.clock_look = ::espn::clk_look_saved((uint8_t) op.value);
         break;
       case ::espn::SetKind::CLOCK_DATE:
         wake.clock_nodate = op.on ? 0 : 1;
