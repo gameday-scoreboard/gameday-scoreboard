@@ -438,7 +438,9 @@ bool parse_champ_road(ByteSource &in, Champ &c) {
     bool won = false;
     for (JsonObjectConst s : game["competitors"].as<JsonArrayConst>()) {
       const uint32_t id = (uint32_t) atol(s["team"]["id"] | "0");
-      const int16_t score = (int16_t) (s["score"]["value"] | 0.0f);
+      // ESPN's number can be anything a float holds, more than an int16_t does
+      const float value = s["score"]["value"] | 0.0f;
+      const int16_t score = value > 0.0f && value < 1000.0f ? (int16_t) value : 0;
       if (id == c.id) {
         won = s["winner"] | false;
         g.us = score;
