@@ -121,6 +121,7 @@
 #include "nws.h"
 #include "weather.h"
 #include "sport_turn.h"
+#include "win_turn.h"
 #include "team_up.h"
 #include "tv_delay.h"
 #include "weather_page.h"
@@ -642,6 +643,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // leaders at halftime and the final, on by default.
   bool game_leaders_on() const { return this->card_on(::espn::Card::LEADERS); }
   void set_game_leaders(bool on);
+  // The board's game just ended in a loss or a tie, and its plain final has
+  // its ten seconds (win_turn.h): no card and no other game takes its place.
+  bool final_up() const;
   // The card for the board's game, laid out for width_px; font 0 when none is
   // due (pages/gameday-live.yaml draws it in turns with the line score).
   ::espn::LeadersCardText leaders_card(int width_px) const;
@@ -2190,6 +2194,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ESPPreferenceObject live_pref;
     ::espn::SportsOn on;  // for After the game and Game-day wake (wake.h). Main loop only.
     ::espn::SportEvents seen;  // what the wake last saw due there. Main loop only.
+    ::espn::WinTurns wins;  // the owner's team won under a sport's page or the games. Main loop only.
     // Two or four games on the board's turn (games_page.cpp). Main loop only.
     struct Games {
       ::espn::GamesFeed feed;
