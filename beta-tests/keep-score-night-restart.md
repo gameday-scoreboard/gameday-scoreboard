@@ -1,0 +1,4 @@
+- try: With the panel dark for the night, start Keep score, add a point, wait 5 seconds and tap Reboot on the Device tab. The game comes back, and the panel goes dark when you tap Stop.
+- try: Do the same, but turn the panel off and on again before the Reboot. This time it stays on when you tap Stop.
+- try: Turn off Show between games under Pictures and add a picture. The note says to turn it on, and says It's up next once you do.
+- try: With favorites in two leagues and two games on at once, set Games at once to 2, then take one of the two off your favorites. Its game leaves the screen right away.

@@ -3,7 +3,8 @@
 # (components/gameday/wake.h, After::WEATHER). The between-games weather card
 # stays as it is; this page reads the same Open-Meteo forecast (weather.h),
 # whose read carries the next hours, the sunrise and sunset, feels like, the
-# wind and the humidity too.
+# wind and the humidity too, and the same weather now, from the nearest
+# weather station (weather_station.h).
 #
 # Three looks, picked with the Weather look setting or taking turns, a
 # different one each time the page comes up (gameday.cpp weather_page_up).
@@ -62,7 +63,7 @@ esphome:
               }
               if (wx != id(gd_wxp_pinned)) {
                 id(gd_wxp_pinned) = wx;
-                id(gd_wxp_pin_sync).execute();
+                id(gameday_ctl).sync_pick();
                 ESP_LOGI("weather", wx ? "Showing Weather until somebody picks something else"
                                        : "Weather no longer picked under Showing");
               }
@@ -74,12 +75,6 @@ esphome:
             }
 
 script:
-  # Into flash at once, as gd_sb_pin_sync does for the Smart board.
-  - id: gd_wxp_pin_sync
-    mode: restart
-    then:
-      - delay: 1100ms
-      - lambda: 'id(gameday_ctl).sync_soon();'
   - id: gd_wxp_draw
     mode: single
     then:

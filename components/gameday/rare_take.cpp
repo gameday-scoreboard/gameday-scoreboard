@@ -26,7 +26,6 @@ static const char *const TAG = "gameday.rare";
 // Main loop only, in PSRAM: made the first time the setting is on.
 struct GamedayComponent::RareView {
   ::espn::RareTake take;
-  bool game{true};       // rare_game_(), true until it has looked
   ::espn::Plane plane;   // the plane up, as it was read
   uint32_t read_ms{0};   // when that was
   uint32_t drawn_ms{0};
@@ -38,21 +37,24 @@ struct GamedayComponent::RareView {
 
 bool GamedayComponent::rare_up_() const { return this->fl_data_.rare != nullptr && this->fl_data_.rare->take.up; }
 
-bool GamedayComponent::rare_watch_() const {
-  const RareView *v = this->fl_data_.rare;
-  return v != nullptr && this->rare_takes_() && !v->game && !this->fl_on_ && !this->standby_ && !this->demo_playing_();
-}
-
-// A game of the owner's near, on, or its final still up, or the driver,
-// golfer or fighter they follow out there now. Until every favorite's game is
-// read it can't tell (games_known_()), so that counts as one.
-void GamedayComponent::rare_game_(const ::espn::WakeInputs &in) {
-  RareView *v = this->fl_data_.rare;
-  if (v == nullptr)
-    return;
-  v->game = !in.clock_valid || (in.has_team && !this->games_known_(in.now)) ||
-            ::espn::take_game_time(this->wake_, this->wake_state_, in) ||
-            (this->sport_.turn.up != ::espn::SportUp::NONE && !this->sport_live_());
+// Looked at on each of fl_tick_()'s turns, not the wake's every 10 s, so no
+// plane goes up as a game's time starts. With no team picked, Live games has
+// no game of the owner's to wait for.
+::espn::RareHold GamedayComponent::rare_hold_() {
+  if (!this->rare_takes_())
+    return ::espn::RareHold::NONE;
+  if (!this->wake_loaded_)
+    return ::espn::RareHold::UNREAD;
+  const ::espn::WakeInputs in = this->wake_inputs_();
+  ::espn::RareHoldInputs h;
+  h.live = this->live_mode_();
+  h.team = this->fallback_team_() != nullptr;
+  h.dark = this->standby_ || this->screen_dark();
+  // Or the driver, golfer or fighter they follow is on the Scoreboard now
+  h.game = in.owner_live || ::espn::take_game_time(this->wake_, this->wake_state_, in) ||
+           (this->sport_.turn.up != ::espn::SportUp::NONE && !this->sport_live_());
+  h.known = in.clock_valid && (!this->favorites_mode_() || this->favs_known_(in.now));
+  return ::espn::rare_hold(h);
 }
 
 void GamedayComponent::rare_tick_() {
@@ -77,15 +79,17 @@ void GamedayComponent::rare_tick_() {
   const auto *nets = saved_networks::global_saved_networks;
   ::espn::RareTakeInputs in;
   in.on = this->rare_takes_() && !this->demo_playing_();
-  in.dark = this->standby_ || this->screen_dark();
-  in.game = v.game;
+  in.hold = d.hold;
   in.message = this->msg_shown_;
   in.banner = this->say_up_(now) || this->night_bye_up();
   in.wifi = !network::is_connected() || (nets != nullptr && nets->in_setup()) ||
             ::espn::msg_trouble(this->misses_, this->captive_,
                                 ::espn::clock_late(this->clock_set_(), this->since_join_ms_()));
-  in.busy = this->fl_on_ || this->show_now_up() || this->preview_on() || ::espn::walk_shown(this->walk_.walk) ||
+  in.busy = this->fl_on_ || this->keep_up() || this->preview_on() || ::espn::walk_shown(this->walk_.walk) ||
             (this->splash_ms_ != 0 && now - this->splash_ms_ < this->splash_hold_ms_);
+#ifdef USE_STORAGE_AREA
+  in.busy = in.busy || this->library_tapped_();  // a picture row of the owner's list is a page like any other
+#endif
   const int near = in.on && fresh && !v.take.up
                        ? ::espn::fl_rare_near(d.sky, kind, this->fl_radius_km_(),
                                               (float) (now - this->fl_read_ms_) / 1000.0f, this->wx_.lat, this->wx_.lon,
@@ -101,20 +105,23 @@ void GamedayComponent::rare_tick_() {
       ESP_LOGI(TAG, "Rare plane: %s (%s) takes the panel for %u s", ::espn::plane_label(v.plane), v.plane.type,
                (unsigned) (::espn::kRareUpMs / 1000));
       this->rare_draw_();
+      lv_obj_move_background(v.canvas);
+      this->rot_picture_back_();
       this->fire_action_("show_now");  // an effect pauses under it
       break;
     case ::espn::RareStep::GIVE_BACK:
       ESP_LOGI(TAG, "Rare plane: done after %u ms%s", (unsigned) (now64 - v.take.up_at),
-               !in.on       ? ", turned off"
-               : in.dark    ? ", the screen is dark"
-               : in.game    ? ", a game of yours is near or on"
-               : in.message ? ", a message"
-               : in.banner  ? ", a banner"
-               : in.wifi    ? ", Wi-Fi"
-               : in.busy    ? ", another picture"
-                            : "");
+               !in.on                              ? ", turned off"
+               : in.hold == ::espn::RareHold::DARK ? ", the screen is dark"
+               : in.hold == ::espn::RareHold::LIVE ? ", Live games with a favorite team"
+               : in.hold != ::espn::RareHold::NONE ? ", a game of yours is near or on"
+               : in.message                        ? ", a message"
+               : in.banner                         ? ", a banner"
+               : in.wifi                           ? ", Wi-Fi"
+               : in.busy                           ? ", another picture"
+                                                   : "");
       lv_obj_add_flag(v.canvas, LV_OBJ_FLAG_HIDDEN);
-      if (!this->show_now_up())
+      if (!this->show_now_up() && !this->keep_up())
         this->fire_action_("show_now_done");
       break;
     case ::espn::RareStep::NONE:
@@ -150,7 +157,6 @@ void GamedayComponent::rare_draw_() {
     v.canvas = lv_canvas_create(lv_layer_top());
     lv_canvas_set_draw_buf(v.canvas, &v.buf);
     lv_obj_set_pos(v.canvas, 0, 0);
-    lv_obj_move_to_index(v.canvas, 0);
   }
   v.drawn_ms = millis();
   ::espn::Plane &p = v.sky.p[0];
