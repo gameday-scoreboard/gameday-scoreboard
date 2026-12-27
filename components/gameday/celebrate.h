@@ -41,16 +41,21 @@ inline bool celeb_three_play(const GameSnapshot &cur, bool ours) {
 }
 
 // Who won, the way each sport's splash decides it: more points, or in soccer
-// a shootout (shootout_decides).
-inline bool celeb_team_won(const GameSnapshot &cur) {
+// a shootout (shootout_decides). Above 0 the board's own side, below 0 the
+// other one, 0 level.
+inline int celeb_margin(const GameSnapshot &cur) {
 #if SOCCER_TWO_LEGS()
   if (tie_decides(cur))
-    return cur.soc.through > 0;
+    return cur.soc.through;
 #endif
   if (shootout_decides(cur))
-    return cur.soc.team_shootout > cur.soc.opp_shootout;
-  return cur.team_score > cur.opp_score;
+    return cur.soc.team_shootout - cur.soc.opp_shootout;
+  return cur.team_score - cur.opp_score;
 }
+inline bool celeb_team_won(const GameSnapshot &cur) { return celeb_margin(cur) > 0; }
+
+// Whether decide_splash's answer is a win.
+inline bool splash_wins(const Splash &splash) { return splash.text.find("WINS") != std::string::npos; }
 
 // The win's second line: the winner's points first, and a shootout in
 // brackets after the score, "1-1 (4-3)", or "1-2 (4-3)" after a second leg.
@@ -143,7 +148,7 @@ inline CelebPlan decide_celebration(const GameSnapshot &prev, const GameSnapshot
     return p;
   }
 
-  const bool win = splash.text.find("WINS") != std::string::npos;
+  const bool win = splash_wins(splash);
   // Whose splash: a win is the winner's (the shootout decides a level soccer
   // final, as soccer_splash does); a score is the side whose points moved
   // (both can move in one read; the splash picked ours).
@@ -235,6 +240,18 @@ inline CelebPlan decide_celebration(const GameSnapshot &prev, const GameSnapshot
       p.duration_ms = kCelebFlashMs;
       return p;
   }
+}
+
+// The win screen of a final that isn't the board's game, one of two or four
+// on the screen: the winner's name, whichever side it is. NONE for a tie, a
+// game that was called off, or Celebrations off.
+inline CelebPlan win_celebration(const GameSnapshot &g, CelebLevel level) {
+  const int margin = celeb_margin(g);
+  if (!g.valid || g.state != GameState::POST || !g.completed || margin == 0)
+    return CelebPlan{};
+  const Splash splash{(margin > 0 ? g.team_abbr : g.opp_abbr) + " WINS!",
+                      parse_color(margin > 0 ? g.team_color : g.opp_color)};
+  return decide_celebration(g, g, splash, level, true);
 }
 
 // A score that drops out of a read and comes back is one the board has

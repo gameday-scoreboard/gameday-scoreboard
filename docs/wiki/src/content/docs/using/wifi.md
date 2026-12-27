@@ -65,7 +65,7 @@ There are three ways to add a network:
 
 The hotspot has no password on a new panel, or after [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi) or a [Factory reset](/using/buttons-and-resets/#factory-reset), so setup needs nothing typed. On a panel that lost its Wi-Fi it asks for one: see [When Wi-Fi drops](#when-wi-fi-drops).
 
-A network the panel joins through the app or the hotspot goes to the top of the list. The six characters in the hotspot's name are the same as in the panel's address, so two panels in one house are easy to tell apart. See [Set up your panel](/get-started/setup/).
+A network the panel joins through the app, the hotspot or a setup over USB goes to the top of the list, and the panel goes on looking for all the others too. If a setup over USB fails, over a mistyped password for example, the panel goes back to your saved networks. The six characters in the hotspot's name are the same as in the panel's address, so two panels in one house are easy to tell apart. See [Set up your panel](/get-started/setup/).
 
 Taking the panel somewhere new? Add that network on the device page before you go, and the panel joins it when it gets there. If you didn't, it says **Lost Wi-Fi** when it can't find any saved network, and the app can reach it over Bluetooth, as below, so you can give it the new network there. To put it into setup straight away, use [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi).
 

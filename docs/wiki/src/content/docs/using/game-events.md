@@ -26,7 +26,7 @@ Two blueprints do the most-asked things. Import one in Home Assistant under **Se
 - **Flash the lights in team colors on a score**: `https://docs.gameday-scoreboard.com/blueprints/gameday-score-lights.yaml`. Pick your lights, your team's scores or both, which plays count and how many flashes. The lights flash in the scoring team's color and then go back the way they were.
 - **Goal horn on a speaker**: `https://docs.gameday-scoreboard.com/blueprints/gameday-goal-horn.yaml`. Pick a speaker and a sound, and a second sound for a win if you like.
 
-Then press **Send a test event** under **Home Assistant and webhooks** on the device page's Device tab. It sends a made-up score for your team, so you can watch the lights flash or set the speaker's volume without waiting for a game.
+Then press **Send a test event** under **Home Assistant and webhooks** on the device page's Device tab. It sends a made-up score for your team, so you can watch the lights flash or set the speaker's volume without waiting for a game. If it says **Home Assistant isn't connected**, the event didn't go there: check that the panel is added under **Settings**, then **Devices & services**, **ESPHome**, and that Home Assistant is running.
 
 :::tip
 A team whose color is very dark, like navy, looks dim on most bulbs. The blueprint turns the lights to full brightness, but a light strip shows dark colors better than a bulb does.
@@ -171,7 +171,8 @@ Each event is a `POST` with a small JSON body, the same fields as above with `ev
 - The address starts with `http://`. The panel doesn't post over `https://`: it is meant for something on your home network, and a second secure connection beside ESPN's would cost the panel memory it needs for the board.
 - The address is plain letters, numbers and symbols, with no spaces. The device page says so when it has an accented letter or a curly quote; copy it from the browser's address bar, which writes those out in a form the panel takes.
 - Each event gets one try, with about 8 seconds to connect and answer. A listener that is down misses the event; the panel never holds up the board waiting for it, and never retries. Events wait while the panel's Wi-Fi is down, up to the last six. Posting leaves no memory behind, so a webhook can stay on through weeks of game days without a restart.
-- The page says how the last post went: delivered, an error code from your listener, or no answer. Only the status code of the answer matters; the panel ignores the rest.
+- The page says how the last post went: delivered, an error code from your listener, or no answer. Only the status code of the answer matters; the panel ignores the rest. The count of delivered events starts over when you change the address. If the panel was too low on memory to post an event, the page says that one is lost.
+- If the panel can't write the address or the heads-up to its memory, the page says it **couldn't save this**. The new setting works until the panel restarts, then the old one is back. Press **Save** to try again.
 - Home Assistant has webhooks of its own: an automation with a **Webhook** trigger gives you an address like `http://homeassistant.local:8123/api/webhook/<id>` that works here too. A name ending in `.local` is looked up on your network the way your phone does it; if the page says the last post got no answer, use the IP address instead.
 
 ## Entities for the game

@@ -104,6 +104,11 @@ answers 404. "nosave" is a panel whose flash write fails for Panel size, Big
 screen shows and Serpentine: the request is answered and nothing changes;
 "nosave_restart" is the same save failing with the panel restarting anyway
 (4 seconds of no answers, then back as it was).
+"nosave_hook" is the same for the game events' webhook and heads-up, which
+work until a restart ("hooksaved" false in the state), "late_hook" a webhook
+saved 600 ms after the panel answers, "lost_hook" one it answers for and
+never takes, and "noha" a panel no
+Home Assistant is connected to, for the test event.
 "serial" in the reset body is the panel's web server, which answers one
 request at a time on 7 sockets: true, or the milliseconds each answer takes
 (100 for true). Every route but /events and the test hooks waits its turn
@@ -380,7 +385,7 @@ INITIAL = {
     # The picture card (picture.h): what each kept file is, and how big the next upload can be.
     "pics": [], "picroom": 65536,
     # The game events (ha_events.h, hook.h): the webhook and the reminder's lead.
-    "hook": "", "pregame": 15,
+    "hook": "", "pregame": 15, "hooksaved": True,
     # The weather card (weather.h): the town, the switch and the degrees (0
     # auto, 1 F, 2 C); wx once a town is set.
     "town": "", "wxon": False, "wxunit": 0, "wxline": 0, "wxlook": 1, "clklook": 0, "clkdate": True,
@@ -1241,7 +1246,7 @@ def hook_url_ok(v):
     """hook_url_ok() in components/gameday/hook.h: plain http only."""
     if not v:
         return True
-    if len(v) > LIMITS["kHookUrlMax"] or not v.startswith("http://") or len(v) == 7 or v[7] in "/?#":
+    if len(v) > LIMITS["kHookUrlMax"] or not v.startswith("http://") or len(v) == 7 or v[7] in ":/?#":
         return False
     return all(0x20 < ord(c) < 0x7F for c in v)
 
@@ -2268,11 +2273,19 @@ def apply_set(kv):
                 if t and (t["l"], t["id"]) == ref:
                     t.pop("btn", None)
         elif k == "hook":
-            if hook_url_ok(v):
+            if hook_url_ok(v) and "lost_hook" not in FAIL:
+                # fail "late_hook": the panel answers, then takes 600 ms to apply it
+                if "late_hook" in FAIL:
+                    threading.Timer(0.6, STATE.update, kwargs={"hook": v, "hooksaved": True}).start()
+                    continue
+                if v != STATE["hook"]:
+                    STATE.pop("hookpost", None)
                 STATE["hook"] = v
+                STATE["hooksaved"] = "nosave_hook" not in FAIL
         elif k == "pregame":
             if whole_int(v):
                 STATE["pregame"] = max(0, min(LIMITS["kPregameMax"], int(v)))
+                STATE["hooksaved"] = "nosave_hook" not in FAIL
         elif k in ("night", "nightscreen"):
             STATE[k] = v == "1"
         elif k in ("nightstart", "nightend"):
@@ -3632,6 +3645,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(404, {"error": "unknown action"})
             if q["do"] == "say":
                 STATE["say"] = message_clean(q.get("text", ""), LIMITS["kMsgTextMax"], True)
+            if q["do"] == "event_test":
+                STATE["eventtest"] = {"n": STATE.get("eventtest", {"n": 0})["n"] + 1, "ha": "noha" not in FAIL}
             if q["do"] == "night_skip" and STATE.get("night_now") in ("dim", "off"):
                 if STATE["night_now"] == "off":
                     night_light(True)

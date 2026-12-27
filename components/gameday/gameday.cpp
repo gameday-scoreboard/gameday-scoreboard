@@ -222,6 +222,7 @@ static const char *const MODE_FAVORITES = "Favorite teams";
 static const char *const MODE_LIVE = "Live games";
 static const char *mode_option(uint8_t m) { return m == (uint8_t) Mode::FAVORITES ? MODE_FAVORITES : MODE_LIVE; }
 static const uint32_t FAV_TICK = 1000;  // playlist / lock decisions re-run this often
+static const uint32_t FINAL_TICK = 500;  // reads held back by a plain final look again this often
 // A live favorite that is not on the board is polled this often, for Jump to
 // the action and the score banner. One game's read is 8 to 20 KB.
 static const uint32_t FAV_SIDE_INTERVAL = 30 * 1000;
@@ -1078,6 +1079,11 @@ void GamedayComponent::save_old_lists_() {
 }
 
 void GamedayComponent::write_prefs_() {
+  if (!this->hook_saved_) {
+    this->save_hook_();
+    if (this->hook_saved_)
+      this->rebuild_state_(&this->last_fields_);
+  }
   // sync() writes in the order each setting was first saved, and saving one
   // again keeps its place. Read in ESPHome 2026.12.2; look again when the
   // version changes.
@@ -2705,6 +2711,8 @@ uint32_t GamedayComponent::alt_flip_in_ms_() const {
 // Runs the pick and puts the chosen entry's card on the board when it differs
 // from what is up. Returns true on a switch.
 bool GamedayComponent::fav_choose_(int64_t now_epoch) {
+  if (this->fav_shown_ >= 0 && this->final_up())
+    return false;
   std::vector<::espn::FavGame> games = this->fav_games_();
   ::espn::FavChoice c = ::espn::pick_favorite(games, now_epoch, this->fav_rules_(), this->fav_base_,
                                               this->fav_base_since_, this->fav_pinned_);
@@ -2782,13 +2790,15 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
     if (this->fav_released_(e, now, tnow))
       e.stale = true;  // released: the team endpoint now points at the next game
   }
+  // A read of the team, or of its next cup, may name its next game.
+  const bool kept = this->fav_shown_ >= 0 && this->final_up();
   // The playlist's own teams first, so its cards come up before the rest.
   int refresh = -1;
   for (int pass = 0; pass < 2 && refresh < 0; pass++) {
     for (size_t i = 0; i < this->fav_.size(); i++) {
       const FavEntry &e = this->fav_[i];
       // A button-only team is read only while its button is in use.
-      if (this->fav_off_(e) || this->fav_in_list_(e.slot - 1) != (pass == 0))
+      if (this->fav_off_(e) || this->fav_in_list_(e.slot - 1) != (pass == 0) || (kept && (int) i == this->fav_shown_))
         continue;
       if (this->fav_team_due_(e, now, false)) {
         refresh = (int) i;
@@ -2797,7 +2807,7 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
     }
   }
   bool forced = false;
-  if (this->force_schedule_) {
+  if (this->force_schedule_ && !kept) {
     // Refresh Now in Favorites mode. Re-read the team that is on the board,
     // since that is the one the owner is looking at, and it is one fetch
     // rather than the whole list. The others keep their own six hour cycle.
@@ -2830,7 +2840,7 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
   int cup = -1;
   for (size_t i = 0; refresh == -1 && side < 0 && last < 0 && cup < 0 && i < this->fav_.size(); i++) {
     const FavEntry &c = this->fav_[i];
-    if (c.comp_next > 0 && c.comp_next < (int) c.comps.size())
+    if (c.comp_next > 0 && c.comp_next < (int) c.comps.size() && !(kept && (int) i == this->fav_shown_))
       cup = (int) i;
   }
   if ((refresh == -1 && side < 0 && last < 0 && cup < 0) || this->backing_off_()) {
@@ -3158,7 +3168,9 @@ void GamedayComponent::take_fav_read_(int index, GameSnapshot &g, bool team_read
   }
   std::string banner =
       shown || old_news || !this->score_banner() ? "" : ::espn::fav_score_banner(old, e.game, this->fav_rival_(e));
-  bool switched = this->fav_choose_(tnow);
+  // The read that ends the board's game is drawn before another game may take
+  // its place, or nobody would see how it ended. The next tick picks.
+  bool switched = !(shown && ::espn::ends_game(old, e.game)) && this->fav_choose_(tnow);
   if (switched && index == this->fav_shown_) {
     // This read's game just took the board (Jump to the action): it was the
     // board's poll, so the board is fresh and its next poll waits the interval.
@@ -4149,6 +4161,10 @@ League GamedayComponent::board_league_() const {
   if (this->favorites_mode_() && this->fav_shown_ >= 0 && this->fav_shown_ < (int) this->fav_.size())
     league = this->fav_[this->fav_shown_].team->league;
   return league;
+}
+
+bool GamedayComponent::final_up() const {
+  return this->sport_.wins.keeps(::espn::spot_event(this->game_.event_id));
 }
 
 bool GamedayComponent::leaders_card_due() const {
@@ -5220,7 +5236,8 @@ void GamedayComponent::update_nudge_tick_() {
   in.dark = this->screen_dark() || this->night_now_ == ::espn::Night::DARK;
   // A page picked under Showing or put up by After the game, two or four
   // games, or a race, a golf round or a fight card.
-  in.covered = this->showing_now_() != ::espn::Showing::BOARD || this->sport_page_() != ::espn::SportUp::NONE;
+  in.covered = this->showing_now_() != ::espn::Showing::BOARD || this->sport_page_() != ::espn::SportUp::NONE ||
+               this->sport_.wins.on;
   int64_t shown = this->nudge_day_.since;
   bool on = ::espn::update_nudge_on(in, this->nudge_day_) && !this->demo_playing_();
   bool important = out && ::espn::update_important(u->update_info.summary);
@@ -6305,6 +6322,12 @@ void GamedayComponent::start_job_() {
   }
   if (this->favorites_mode_()) {
     this->start_fav_job_(now);
+    return;
+  }
+  // Every read below may put another game on the board: a scan, Team up's
+  // pick, the team's season or its next cup.
+  if (this->final_up()) {
+    this->schedule_next_(FINAL_TICK);
     return;
   }
   // Favorites take over: a scan when a favorite's game is due to start.
@@ -7801,6 +7824,17 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   if (this->standby_ || (this->showing_ == ::espn::Showing::PICKED && !this->wxp_watch_()))
     celeb = ::espn::CelebPlan{};
   this->team_score_(celeb);  // Team up: the other panels celebrate it too
+  // One of two or four games up may have been read to its end before the
+  // board's own read, or be read after it: one win screen for both.
+  const bool wins = ::espn::splash_wins(splash);
+  ::espn::GamesRead *const spot = wins ? this->sport_.games.feed.find(::espn::spot_event(g.event_id)) : nullptr;
+  if (spot != nullptr) {
+    if (spot->won)
+      celeb = ::espn::CelebPlan{};
+    spot->won = true;
+  }
+  // Another page has the board's turn, or a win is on over it (win_turn.h)
+  const bool covered = this->sport_.wins.on || this->sport_page_() != ::espn::SportUp::NONE;
   // A walk-off in the same read as the final: the walk-off plays now and the
   // win screen when it ends (loop() calls back with walk_off_release_ set).
   if (this->walk_off_release_) {
@@ -7808,7 +7842,7 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
     if (celeb.kind == ::espn::CelebKind::NONE && g.event_id == this->walk_off_event_)
       celeb = this->walk_off_win_;
   } else if (celeb.kind == ::espn::CelebKind::WIN && this->celebrations() == ::espn::CelebLevel::FULL &&
-             this->big_plays()) {
+             this->big_plays() && !covered) {
     ::espn::CelebPlan walk = ::espn::walk_off_before_win(this->prev_, g, celeb);
     if (walk.kind != ::espn::CelebKind::NONE) {
       this->walk_off_win_ = celeb;
@@ -7817,6 +7851,23 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
       this->walk_off_win_ms_ = at == 0 ? 1 : at;
       celeb = walk;
     }
+  }
+  // The owner's team won under that page: the win takes the screen from
+  // sport_tick_. Nothing else cuts into a win that has it.
+  if (covered && celeb.kind != ::espn::CelebKind::NONE) {
+    const uint32_t winner = ::espn::celeb_team_won(g) ? g.team_id : g.opp_id;
+    const bool ours = (wins || celeb.kind == ::espn::CelebKind::WIN) &&
+                      (!neutral || this->games_fav_((uint8_t) this->board_league_(), winner, winner) !=
+                                       ::espn::kTileNotFav);
+    if (ours)
+      this->sport_.wins.add(celeb, millis());
+    if (ours || this->sport_.wins.on)
+      celeb = ::espn::CelebPlan{};
+  }
+  // A loss has no show, so the plain final gets its ten seconds from a sport
+  if (::espn::plain_final(this->prev_, g, !neutral, rival, this->celebrations() == ::espn::CelebLevel::OFF)) {
+    this->sport_.wins.add_plain(::espn::spot_event(g.event_id), this->sport_.turn.up, this->sport_.games.page,
+                                millis());
   }
   f.splash_text = celeb.kind == ::espn::CelebKind::NONE ? std::string() : celeb.text;
   f.splash_color = celeb.color;
@@ -8244,7 +8295,7 @@ void GamedayComponent::clock_next_line_(UpdateFields &f, const GameSnapshot &g) 
   if (this->demo_playing_() || !this->clock_set_() || !this->board_ready_)
     return CountdownCard::NONE;
   const GameSnapshot &g = this->game_;
-  if (g.valid && g.state == GameState::IN)
+  if ((g.valid && g.state == GameState::IN) || this->sport_.wins.plain_up())
     return CountdownCard::NONE;
   bool custom = this->card_on(::espn::Card::CUSTOM) && this->countdown_.ymd != 0 && now < this->custom_end_();
   // After the game's clock keeps the screen between games; the owner's own
@@ -11283,16 +11334,26 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     gp["scene"] = this->golf_page_.on && sc != ::espn::GolfScene::COUNT ? ::espn::golf_scene_key(sc) : "";
   }
   // The game events (ha_events.h): the webhook's address, "" for none, the
-  // reminder's lead in minutes, and with an address, how the posts went:
-  // the last one's HTTP status (0 for no answer), the posts that got a 2xx
-  // and the events dropped because the queue was full.
+  // reminder's lead in minutes, whether flash took the two, and with an
+  // address, how the posts went: the last one's HTTP status (0 for no
+  // answer), the posts that got a 2xx, the events never posted, and whether
+  // the last one had a task to post it (hook.h HookPosts).
   doc["hook"] = this->hook_url_;
   doc["pregame"] = this->pregame_min_;
-  if (!this->hook_url_.empty() && this->hook_status_ >= 0) {
+  doc["hooksaved"] = this->hook_saved_;
+  if (!this->hook_url_.empty() && this->hook_posts_.status >= 0) {
     JsonObject hr = doc["hookpost"].to<JsonObject>();
-    hr["status"] = this->hook_status_;
-    hr["sent"] = this->hook_sent_;
-    hr["dropped"] = this->hook_dropped_;
+    hr["status"] = this->hook_posts_.status;
+    hr["sent"] = this->hook_posts_.sent;
+    hr["dropped"] = this->hook_posts_.dropped;
+    hr["started"] = this->hook_posts_.started;
+  }
+  // The test events since boot, and whether Home Assistant was connected for
+  // the last one. Left out until there is one.
+  if (this->event_tests_ != 0) {
+    JsonObject et = doc["eventtest"].to<JsonObject>();
+    et["n"] = this->event_tests_;
+    et["ha"] = this->event_test_ha_;
   }
   doc["misses"] = this->misses_;
   // The Wi-Fi wants a sign-in (captive.h); the page and the app say how to
@@ -11716,8 +11777,8 @@ void GamedayComponent::msg_show_(const std::string &page) {
   this->fire_action_("msg");  // gd_msg_card in firmware/pages/gameday-live.yaml
 }
 
-// Not over a live game, the demo, a splash, the panel's trouble line or the
-// Game Day card.
+// Not over a live game, the demo, a splash, a final's ten seconds, the
+// panel's trouble line or the Game Day card.
 bool GamedayComponent::card_between_(uint32_t now, bool message) const {
   return !this->gdcard_shown_ && this->board_between_(now, message);
 }
@@ -11730,7 +11791,8 @@ bool GamedayComponent::board_between_(uint32_t now, bool message) const {
     return false;
   const bool trouble = ::espn::msg_trouble(this->misses_, this->captive_,
                                            ::espn::clock_late(this->clock_set_(), this->since_join_ms_()));
-  return !this->demo_playing_() && this->last_fields_.game_state != "IN" && !trouble &&
+  return !this->demo_playing_() && this->last_fields_.game_state != "IN" && !trouble && !this->sport_.wins.on &&
+         !this->sport_.wins.plain_up() &&
          (this->splash_ms_ == 0 || now - this->splash_ms_ >= this->splash_hold_ms_);
 }
 

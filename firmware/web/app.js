@@ -6828,6 +6828,30 @@ const homeColleges = (state) => {
 
   // ---- game events: the heads-up and the webhook ---------------------------------
   const evSeen = { pregame: null };
+  const EV_LOST = "The panel couldn't save this. It works until the panel restarts, then the old setting is back. Press Save to try again.";
+  // The panel answers a save or an action before it does it, so what came of
+  // it is in a later state: the first one done() says yes to, null for none.
+  const evAfter = async (done) => {
+    for (let i = 0; i < 5; i++) {
+      await pause(APPLY_MS);
+      const doc = await panelNow();
+      if (!doc) return null;
+      if (done(doc)) return doc;
+    }
+    return null;
+  };
+  const evSaved = async (params, words) => {
+    // The same address saved again matches before the panel has tried it, so
+    // a failed save counts only once it's still there at the last read.
+    let took = false, lost = false;
+    await evAfter((d) => {
+      took = Object.keys(params).every((k) => String(d[k]) === params[k]);
+      lost = took && d.hooksaved === false;
+      return took && !lost;
+    });
+    scheduleState(0);  // the line under the address
+    toast(lost ? "The panel couldn't save this" : took ? words : "The panel hasn't confirmed this. Check it and save again.");
+  };
   const renderEvents = () => {
     // Older firmware sends no events of its own.
     $("#evCard").hidden = S.pregame === undefined;
@@ -6843,29 +6867,41 @@ const homeColleges = (state) => {
     }
     const post = S.hookpost;
     const line = $("#evHookRead");
-    line.hidden = !S.hook;
-    if (!S.hook) return;
-    if (!post || post.status === undefined) line.textContent = "Nothing posted yet. The next event goes there.";
+    const lost = S.hooksaved === false;
+    line.hidden = !S.hook && !lost;
+    if (lost) line.textContent = EV_LOST;
+    else if (!S.hook) return;
+    else if (post && post.started === false) line.textContent = "The panel was too low on memory to post the last event, so it's lost. The next event tries again.";
+    else if (!post || post.status === undefined) line.textContent = "Nothing posted yet. The next event goes there.";
     else if (post.status === 0) line.textContent = "The last post got no answer. Check the address and that the listener is running.";
     else if (post.status < 200 || post.status >= 300) line.textContent = "The last post got an error (HTTP " + post.status + ").";
-    else line.textContent = "Posting fine: " + post.sent + (post.sent === 1 ? " event" : " events") + " delivered" + (post.dropped ? ", " + post.dropped + " dropped while the listener was slow." : ".");
+    else line.textContent = "Posting fine: " + post.sent + (post.sent === 1 ? " event" : " events") + " delivered" + (post.dropped ? ", " + post.dropped + " never went out." : ".");
   };
   $("#evPregame").onchange = () => {
     const v = $("#evPregame").value;
     evSeen.pregame = null;
     const words = v === "0" ? "No heads-up before the start" : "Heads-up " + $("#evPregame").selectedOptions[0].textContent + " before the start";
-    setGD({ pregame: v }).then((ok) => { if (ok) toast(words); });
+    setGD({ pregame: v }).then((ok) => { if (ok) evSaved({ pregame: v }, words); });
   };
   $("#evSave").onclick = () => {
     const url = $("#evHook").value.trim();
-    if (url && !/^http:\/\/[^\s/?#]+\S*$/.test(url)) return toast(/^https:/.test(url) ? "Use plain http://, the panel posts on your home network" : "The address starts with http://");
+    if (url && !/^http:\/\/[^\s/?#:]+\S*$/.test(url)) return toast(/^https:/.test(url) ? "Use plain http://, the panel posts on your home network" : /^http:\/\//.test(url) ? "Put a name or IP address after http://" : "The address starts with http://");
     if (!asciiUrl(url)) return toast(ASCII_URL);
     $("#evHook").value = url;
-    saveBoxes([$("#evHook")], { hook: url }).then((ok) => { if (ok) toast(url ? "Events go to that address too" : "Webhook off"); });
+    saveBoxes([$("#evHook")], { hook: url }).then((ok) => { if (ok) evSaved({ hook: url }, url ? "Events go to that address too" : "Webhook off"); });
   };
   $("#evTest").onclick = () => {
-    const hook = S.hook;
-    doAction("event_test").then((ok) => { if (ok) toast(hook ? "Test event sent to Home Assistant and your address" : "Test event sent to Home Assistant"); });
+    const n = (t) => (t ? t.n : 0);
+    const before = n(S.eventtest);
+    doAction("event_test").then(async (ok) => {
+      if (!ok) return;
+      const doc = await evAfter((d) => n(d.eventtest) !== before);
+      if (!doc) return toast("The panel hasn't said whether Home Assistant got it");
+      scheduleState(0);  // the line under the address
+      const ha = doc.eventtest.ha;
+      if (doc.hook) toast(ha ? "Test event sent to Home Assistant, and on its way to your address" : "Home Assistant isn't connected, so only your address gets the test event");
+      else toast(ha ? "Test event sent to Home Assistant" : "Not sent: Home Assistant isn't connected");
+    });
   };
 
   // ---- nickname: the header, the tab title and the box ---------------------------
@@ -10544,14 +10580,17 @@ const homeColleges = (state) => {
     if (!/^[A-Za-z0-9-]{1,31}$/.test(name) || !at || Math.abs(at) <= Math.abs(whose.get(name) || 0)) return;
     if (whose.has(name) || whose.size < WHOSE_MAX) whose.set(name, at);
   };
+  // Another tab may have written since this one read, so each write reads first.
+  const readWhose = () => { try { for (const [n, at] of JSON.parse(localStorage.getItem(WHOSE)) || []) heardWhose(n, at); } catch (_) {} };
   const saveWhose = () => { try { localStorage.setItem(WHOSE, JSON.stringify([...whose])); } catch (_) {} };
   const setMine = (name, mine) => {
+    readWhose();
     whose.delete(name);
     while (whose.size >= WHOSE_MAX) whose.delete(whose.keys().next().value);
     whose.set(name, mine ? -Date.now() : Date.now());
     saveWhose();
   };
-  try { for (const [n, at] of JSON.parse(localStorage.getItem(WHOSE)) || []) heardWhose(n, at); } catch (_) {}
+  readWhose();
   for (const word of (askedPans || "").split(",")) {
     const [, not, name, at] = /^(not|own):([A-Za-z0-9-]+):([0-9a-z]{1,9})$/.exec(word) || [];
     if (name) heardWhose(name, (not === "not" ? 1 : -1) * parseInt(at, 36));
@@ -10774,7 +10813,8 @@ const homeColleges = (state) => {
     said: "",         // "on" or "off" once answered here, until another tab opens
     turned: [],       // the ones it turned on, for Undo
     missed: [],       // the ones that didn't answer Link them, or Undo
-    undo: false,      // Undo was pressed, and missed are the ones still on the team
+    undo: false,      // Undo was pressed, and missed are the ones it didn't reach
+    unsure: [],       // of those, the ones that never answered at all
     at: 0,            // when they were
     picking: false,   // a switch on the card was tapped, so it stays with every panel off
     busy: false,
@@ -10873,7 +10913,7 @@ const homeColleges = (state) => {
     if (offer.said === "on") {
       const missed = offer.missed, who = missed.map((p) => p.label).join(", ");
       const are = missed.length > 1 ? " are" : " is", they = missed.length > 1 ? "They" : "It";
-      $("#toTitle").textContent = !missed.length ? "Your scoreboards are linked now" : who + are + (offer.undo ? " still linked" : " not linked yet");
+      $("#toTitle").textContent = !missed.length ? "Your scoreboards are linked now" : who + (!offer.undo ? are + " not linked yet" : missed.some((p) => offer.unsure.includes(p.name)) ? " may still be linked" : are + " still linked");
       $("#toText").textContent = missed.length ? they + " didn't answer. " + (offer.undo ? "Undo asks again." : "The others are linked now.")
         : heard ? "Change it any time on the Teams tab."
         : late ? "They haven't heard each other yet. If the others have a Link word, set the same one on the Teams tab. If not, your Wi-Fi may keep devices apart."
@@ -10891,6 +10931,11 @@ const homeColleges = (state) => {
         }));
       }
       acts.append(offerBtn("Undo", "", async () => {
+        // One that didn't answer Link them may have joined all the same, so it's asked too
+        if (!offer.undo) {
+          offer.unsure = offer.missed.map((p) => p.name);
+          offer.turned = offer.turned.concat(offer.missed);
+        }
         // The card stays until every panel has answered, this one too
         const took = await teamSet(offer.turned, "off");
         offer.turned = offer.turned.filter((p) => !took.includes(p));

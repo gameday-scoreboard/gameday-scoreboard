@@ -61,6 +61,7 @@ struct GamesRead {
   GamesCand c;
   Spot spot;
   bool ok{false};          // spot is a read of it, and not an old one (kGamesStaleMs)
+  bool won{false};         // its win was seen, here or on the board, so it isn't celebrated again
   uint8_t fails{0};        // reads failed in a row
   uint32_t read_ms{0};     // the last try
   uint32_t good_ms{0};     // the last read that worked, 0 for none
@@ -192,11 +193,12 @@ struct GamesFeed {
     return best;
   }
 
-  // age_ms: how long ago it was read, for the board's copy.
-  void read_ok(uint32_t event, const Spot &spot, uint32_t now, uint32_t age_ms = 0) {
+  // age_ms: how long ago it was read, for the board's copy. True when this read
+  // has the end of a game the last one, not long before, had live.
+  bool read_ok(uint32_t event, const Spot &spot, uint32_t now, uint32_t age_ms = 0) {
     GamesRead *r = this->find(event);
     if (r == nullptr || (r->ok && age_ms > now - r->good_ms))
-      return;  // not wanted any more, or it has a newer one
+      return false;  // not wanted any more, or it has a newer one
     now = now == 0 ? 1 : now;
     const Spot before = r->spot;
     const bool fresh = r->ok && now - r->read_ms < kGamesFreshMs;
@@ -233,6 +235,7 @@ struct GamesFeed {
     r->fails = 0;
     r->read_ms = now;
     r->good_ms = now - age_ms == 0 ? 1 : now - age_ms;
+    return fresh && before.state == TileState::LIVE && spot.state == TileState::FINAL;
   }
 
   void read_failed(uint32_t event, uint32_t now) {
