@@ -63,7 +63,7 @@ Turn on **Favorites take over**, on the Teams tab under **Switch every**, and a 
 - The panel moves to a favorite's game when it starts, even in the middle of another game, and stays there until it ends. A panel that loses power during the game comes back to it and stays there too.
 - When the game on the board ends, its final and your team's win show before the panel moves on to another game.
 - Your favorite is the panel's own team, on the left, and its scores always get a splash, the same as in Favorite teams. The other side's follow **Opponent scores too**.
-- **Two teams at once** on the Teams tab picks what happens when two of them play, the same setting Favorite teams uses. **Stay with the higher team** stays on the favorite higher in your list, and moves to a higher one when its game starts. **Take turns** switches between your favorites' games every **Switch every**.
+- **Two teams at once** on the Teams tab picks what happens when two of them play, the same setting Favorite teams uses. **Stay with the higher team** stays on the favorite higher in your list, and moves to a higher one when its game starts, after a power cut too. **Take turns** switches between your favorites' games every **Switch every**.
 - Only favorites in the leagues Live games follows count. On automatic leagues, that's all of them.
 
 Turning **Favorites take over** on, or adding a favorite while it's on, brings a favorite's game that's on now to the board within a few seconds.
