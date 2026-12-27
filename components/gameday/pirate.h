@@ -7,6 +7,8 @@
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
+#include <algorithm>
+
 #include "json_filter.h"
 #include "poll_timing.h"
 #include "weather.h"
@@ -190,11 +192,12 @@ struct WxOwnReads {
     this->status = 200;
   }
   // A key it doesn't take (401) waits like a used-up one (429), up to 5
-  // minutes at first and an hour at most: a new key can take 20 minutes to
-  // start working.
+  // minutes at first and an hour at most, however long its Retry-After: a new
+  // key can take 20 minutes to start working.
   void failed(int http_status, uint32_t retry_after_ms, uint32_t now, uint32_t rnd) {
     this->status = http_status;
-    this->backoff_ms = this->fail.fail(http_status == 401 || is_throttle_status(http_status), retry_after_ms, rnd);
+    this->backoff_ms = std::min(
+        this->fail.fail(http_status == 401 || is_throttle_status(http_status), retry_after_ms, rnd), kThrottleCapMs);
     this->fail_ms = now == 0 ? 1 : now;
   }
 };
