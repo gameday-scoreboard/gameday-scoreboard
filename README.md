@@ -60,7 +60,7 @@ The device serves its own page: a live picture of the panel at the top of Home (
 | Panel size | 128x64 (one 128x64 panel, or two 64x64 side by side), 64x64 (one 64x64 panel), 192x64 (three 64x64 side by side), or 256x64 or 128x128 (two 128x64 or four 64x64). Changing it restarts the device |
 | Updates: Check for updates | The device checks this project's releases every 6 hours; an Install button appears on the page when a newer version exists and updates over WiFi |
 | Install updates automatically | Off unless you turn it on. Installs a new release between 3 and 5 AM, never during a game the panel follows |
-| Brightness, Panel on, Showing | Panel brightness, panel on or off, and the screen that's up: the scoreboard, the clock, Effects, the Smart board, Flights or Weather |
+| Brightness, Panel on, Choose what to show | Panel brightness, panel on or off, and the screen that's up: the scoreboard, the clock, Effects, the Smart board, Flights or Weather |
 | Speed | How fast the line at the bottom scrolls |
 | Refresh, Reboot | Re-fetch right away, restart |
 

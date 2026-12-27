@@ -17,7 +17,7 @@ On the [device page](/using/device-page/#the-other-screens)'s Display tab, open 
 
 The panel looks the town up once and shows what it found under the box, like **Found: Coppell, Texas**, within a few seconds, even while it's showing a live game. If it says **No place found**, try the town and state, or a ZIP code. Until then the panel's Weather page says **Town not found**, and the line under the panel's picture on Home says **no place found**, or **couldn't reach Open-Meteo** when the lookup got no answer or the answer was cut off on the way, which the panel tries again a little later.
 
-A panel nobody has given a town finds one by itself once it's online with the clock set: it asks [freeipapi.com](https://freeipapi.com/) where its internet address is, and uses that town until you set one. The town it found works like one you typed, for the Weather card, the Weather page and Flights. The device page asks **Is this your town?** under **Showing** while Weather or Flights is up or in your list: **Yes** keeps it, **Change** opens a box for the right one. An internet address can be off by a town or two, or name your provider's city, so check it. A town you set yourself is never replaced, a town you cleared stays cleared, and the panel asks freeipapi.com only while it has no town.
+A panel nobody has given a town finds one by itself once it's online with the clock set: it asks [freeipapi.com](https://freeipapi.com/) where its internet address is, and uses that town until you set one. The town it found works like one you typed, for the Weather card, the Weather page and Flights. The device page asks **Is this your town?** under **Choose what to show** while Weather or Flights is up or in your list: **Yes** keeps it, **Change** opens a box for the right one. An internet address can be off by a town or two, or name your provider's city, so check it. A town you set yourself is never replaced, a town you cleared stays cleared, and the panel asks freeipapi.com only while it has no town.
 
 To hide the card between games and keep the town, tap the **✕** beside **Weather** under **What takes turns** on the Display tab. **Add a card** brings it back with the same town. To forget the town, clear the box and press **Look up**.
 
@@ -31,9 +31,9 @@ At night a clear sky shows a moon instead of a sun.
 
 ## The Weather page
 
-**Weather** is also one of the pages under **Showing**. It uses the town you set above, or the one the panel found by itself. Keep it up from the list there with no town and Home asks for one right there; the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
+**Weather** is also one of the pages under **Choose what to show**. It uses the town you set above, or the one the panel found by itself. Keep it up from the list there with no town and Home asks for one right there; the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
 
-- **All the time:** add **Weather** to the list under **Showing** on the [device page](/using/device-page/)'s Home tab and tap its picture to keep it up, or set **Select Page** to **Weather** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page, and gives way to your own games (see [When your team plays](#when-your-team-plays)).
+- **All the time:** add **Weather** to the list under **Choose what to show** on the [device page](/using/device-page/)'s Home tab and tap its picture to keep it up, or set **Select Page** to **Weather** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page, and gives way to your own games (see [When your team plays](#when-your-team-plays)).
 - **Between games:** set **After the final** to **Show the weather** (under **Between games** on the Display tab). Once your game's final has been up a while, the Weather page goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [After the final](/using/brightness-and-clock/#after-the-final).
 
 The page works whether the weather card's switch is on or off.
@@ -42,7 +42,7 @@ Its settings, **Look**, **Degrees** and **Bottom line**, are under **Weather** o
 
 ### When your team plays
 
-With **Games take over** on (it's on to start), a game of your own teams, the team the panel is set to or one of your favorites, takes the panel from Weather when its start is near: the scoreboard comes up at the **Turns on** time before the start (15 minutes to start), and Weather comes back once the final has been up a while. Another team's game never takes it. While your game has the panel, Home says **Your game has the panel** and which page comes back, with a button to go back to it now. With Weather in [your list](/using/rotation/), tap its picture there instead. A page you pick once the game is near or on stays up for that game. Turn **Games take over** off to keep Weather up through your games: it's under **Before and after a game** on the Teams tab, and **When your team plays** under **Showing** on Home opens it.
+With **Games take over** on (it's on to start), a game of your own teams, the team the panel is set to or one of your favorites, takes the panel from Weather when its start is near: the scoreboard comes up at the **Turns on** time before the start (15 minutes to start), and Weather comes back once the final has been up a while. Another team's game never takes it. While your game has the panel, Home says **Your game has the panel** and which page comes back, with a button to go back to it now. With Weather in [your list](/using/rotation/), tap its picture there instead. A page you pick once the game is near or on stays up for that game. Turn **Games take over** off to keep Weather up through your games: it's under **Before and after a game** on the Teams tab, and **When your team plays** under **Choose what to show** on Home opens it.
 
 ### What the page shows
 
@@ -105,7 +105,7 @@ The big picture is at the left of the screen (top middle on two rows of two): th
 
 **Bottom line** works the same on Sky and Big picture, and so do the next hours on bigger screens. Day ahead has its hours under the line instead, so it shows no bottom line: no live score and no rain on the way. Pick **Sky** or **Big picture** to keep those on the page.
 
-With **Take turns**, the page comes up in the next look each time it goes up: when somebody picks **Weather** under **Showing**, when **After the final** puts it up, when the panel restarts on it, and when the screen comes back on after the night schedule or **Panel on** turned it off. It doesn't change looks while it's up.
+With **Take turns**, the page comes up in the next look each time it goes up: when somebody picks **Weather** under **Choose what to show**, when **After the final** puts it up, when the panel restarts on it, and when the screen comes back on after the night schedule or **Panel on** turned it off. It doesn't change looks while it's up.
 
 The change shows on the panel right away and stays through restarts and updates.
 
@@ -119,7 +119,7 @@ When the page has no forecast to show, it says why under **Weather**: **Pick you
 
 The page dims or goes dark with the [night schedule](/using/brightness-and-clock/) like every other page.
 
-While you picked **Weather** under **Showing**, the panel still checks your games now and then for that line: as often as a panel that's off does for **Turn on for the game**, and every minute while one of your games is live. It doesn't send Home Assistant anything about games until the Scoreboard is back.
+While you picked **Weather** under **Choose what to show**, the panel still checks your games now and then for that line: as often as a panel that's off does for **Turn on for the game**, and every minute while one of your games is live. It doesn't send Home Assistant anything about games until the Scoreboard is back.
 
 ## Fahrenheit or Celsius
 

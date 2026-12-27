@@ -115,7 +115,7 @@ These show on the board or in the ticker.
 
 Your own [message](/using/messages/) also steps aside while three reads from ESPN in a row have failed (**no update** in the ticker), while the Wi-Fi wants a sign-in, and while the panel says **No internet**.
 
-A running [effect](/using/effects/) gives the screen back for **Lost Wi-Fi**, **Wi-Fi needs sign-in**, **No internet**, the heat and power marks, a banner, the button's address and a firmware install: the panel puts **Showing** back to the Scoreboard, the board shows the line, and the device page and Home Assistant show the page change.
+A running [effect](/using/effects/) gives the screen back for **Lost Wi-Fi**, **Wi-Fi needs sign-in**, **No internet**, the heat and power marks, a banner, the button's address and a firmware install: the panel goes back to the Scoreboard, the board shows the line, and the device page and Home Assistant show the page change.
 
 **Can't reach ESPN** also shows in Favorite teams until ESPN has answered for every favorite, not only the first, and after **No live NFL games, showing CHI** when your team's card can't be read. The panel says **No upcoming game** only once ESPN itself has answered that there is none, so a panel that can't reach ESPN for days keeps saying **Can't reach ESPN**.
 
@@ -134,7 +134,7 @@ These show in place of the page, under its name, like **GOLF**, **UFC**, **Weath
 | **No fight data right now, trying again** | The UFC page can't read the fight card, or its reads have stopped working. | Check the internet connection. The page catches up once a read works. |
 | **No fighter you follow on this card** | **Fight cards** is off, and none of your fighters is on this card. | Nothing, or pick more under **Fight cards**. See [What you follow](/using/ufc/#what-you-follow). |
 | **Fight cards is off in UFC settings** | **Fight cards** is off and you follow no fighters, so there is no bout to show. | Pick a **Fight cards** choice or a fighter in **UFC** on the Teams tab. |
-| **Pick your town at** and an address, like **Pick your town at gameday-74de74.local** | The Weather or Flights page has no town to work from, and the panel couldn't find one by itself. Flights uses the town you set for Weather. | Open that address in a browser on the same Wi-Fi and type your town or ZIP code under **Showing** on Home. See [Set your town](/using/weather/#set-your-town). |
+| **Pick your town at** and an address, like **Pick your town at gameday-74de74.local** | The Weather or Flights page has no town to work from, and the panel couldn't find one by itself. Flights uses the town you set for Weather. | Open that address in a browser on the same Wi-Fi and type your town or ZIP code under **Choose what to show** on Home. See [Set your town](/using/weather/#set-your-town). |
 | **Town not found** | The Weather page couldn't find the town you set. The device page says **No place found**. | Type the town and state, or a ZIP code. See [Set your town](/using/weather/#set-your-town). |
 | **Getting the forecast** | The Weather page is reading the forecast. | Wait. |
 | **Can't reach the weather** | The Weather page can't read the forecast. | Check the internet connection. See [Weather page messages](/using/weather/#messages). |

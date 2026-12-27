@@ -9,7 +9,7 @@ The panel can show more than one thing: the Scoreboard for a minute, the weather
 
 ## Setting it up
 
-1. Open the [device page](/using/device-page/)'s Home tab. The list is under **Showing**, and starts with the screen your panel is on.
+1. Open the [device page](/using/device-page/)'s Home tab. The list is under **Choose what to show**, and starts with the screen your panel is on.
 2. Tap **+ Add** and tap the [pictures](/using/pictures/) and screens you want. Each goes in at the end, and the list starts playing with the first one you add. Tap **Done**.
 3. Under each name, pick how long it stays up, from 5 seconds to an hour. **▲** and **▼** move it, and **✕** takes it out.
 
@@ -39,7 +39,7 @@ With **Games take over** on (it's on to start), a game of your own teams, the te
 
 ## Good to know
 
-- Picking a page somewhere else stops the list and leaves the panel on that page: **Select Page** in [Home Assistant](/using/home-assistant/), **Showing** in the app, or a [remote](/using/remote/) button that picks a page or a team. The list is kept: press play to start it again.
+- Picking a page somewhere else stops the list and leaves the panel on that page: **Select Page** in [Home Assistant](/using/home-assistant/), **Choose what to show** in the app, or a [remote](/using/remote/) button that picks a page or a team. The list is kept: press play to start it again.
 - With more than the Scoreboard in it, the list takes the place of [**After the final**](/using/between-games/#a-page-that-takes-over-after-the-final), except **Turn off**, which still turns the panel off after the final.
 - With a picture in your list, or no Scoreboard in it, pictures don't also take turns on the Scoreboard between games. The other cards still do.
 - A big GIF takes a second or two to load. What was up stays until it's ready, so there's no black gap.

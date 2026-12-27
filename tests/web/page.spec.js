@@ -110,7 +110,7 @@ const pickPage = async (page, name) => { await home(page); await page.request.po
 const expectPage = async (page, name) => { await home(page); await expect(page.locator("#rotWhat")).toHaveText(name); };
 // Firmware from before the list has a tile a page: the group, a tap on one, and the one marked.
 const NO_LIST = { rots: null, rot: null, rotrow: null, rotgame: null, rothold: null, rotrows: null };
-const pageTiles = (page) => page.getByRole("group", { name: "Showing" });
+const pageTiles = (page) => page.getByRole("group", { name: "Choose what to show" });
 const pickTile = (page, name) => pageTiles(page).getByRole("button", { name, exact: true }).click();
 const expectTile = (page, name) => expect(pageTiles(page).locator('[aria-pressed="true"]')).toHaveText([name]);
 // The playlists as the last post left them. A save reads the panel first, so with
@@ -1653,7 +1653,7 @@ test("the Remote card sets each button: a favorite, a sport, a playlist, all, Li
   const lacrosse = (await gameLeagues(request)).some((l) => l.sport === "lacrosse") ? ["Lacrosse"] : [];
   await expect(b1.locator("optgroup")).toHaveCount(9 + lacrosse.length);
   expect(await b1.locator("optgroup").evaluateAll((gs) => gs.map((g) => g.label))).toEqual(
-    ["Your playlists", "Football", "Basketball", "Baseball", "Hockey", "Soccer", "Volleyball", ...lacrosse, "Your own games", "Showing"]);
+    ["Your playlists", "Football", "Basketball", "Baseball", "Hockey", "Soccer", "Volleyball", ...lacrosse, "Your own games", "Choose what to show"]);
   // A sport's rows with the leagues this build has, those in had among them, and the favorites' rows between.
   const all = await gameLeagues(request);
   const sportRows = (sport, had, favs = []) => {
@@ -1669,7 +1669,7 @@ test("the Remote card sets each button: a favorite, a sport, a playlist, all, Li
     sportRows("basketball", ["NBA", "WNBA", "men's college basketball", "women's college basketball"], ["Dallas Mavericks"]));
   await expect(b1.locator("optgroup[label=Hockey] option")).toHaveText(sportRows("hockey", ["NHL", "men's college hockey"]));
   await expect(b1.locator("optgroup[label=Volleyball] option")).toHaveText(sportRows("volleyball", ["women's college volleyball"]));
-  await expect(b1.locator("optgroup[label=Showing] option")).toHaveText(["Scoreboard", "Clock", "Smart board", "Effects"]);
+  await expect(b1.locator("optgroup[label=\"Choose what to show\"] option")).toHaveText(["Scoreboard", "Clock", "Smart board", "Effects"]);
   await expect(b1.locator(":scope > option")).toHaveText(["Its own favorite", "All favorites", "Live games", "Nothing"]);
   await expect(b1).toHaveValue("fav");
   await expect(btns.nth(0).locator("label small")).toHaveText("Favorite 1: Dallas Cowboys.");
@@ -1931,7 +1931,7 @@ test("a remote button picks an effect playlist; an emptied or deleted one says s
   const btns = page.locator("#remoteBtns .rbtn");
   const b1 = btns.nth(0).locator("select");
   // Under Showing, in full, beside the team playlist of the same name; one with no effects isn't offered.
-  const showing = b1.locator('optgroup[label="Showing"] option');
+  const showing = b1.locator('optgroup[label="Choose what to show"] option');
   await expect(showing).toHaveText(["Scoreboard", "Clock", "Smart board", "Effects", "Effect playlist: Party", "Effect playlist: Calm"]);
   await expect(b1.locator('optgroup[label="Your playlists"] option')).toHaveText(["Party"]);
   await b1.selectOption("fxlist:Party");
@@ -4223,7 +4223,7 @@ test("team up: the choice, the other panels, the team word, and older firmware",
   await page.goto("/");
   await tab(page, "teams");
   await open(page, "teams/teamup");
-  await expect(page.locator("#page-teams-teamup").getByRole("heading", { name: "Team up" })).toBeVisible();
+  await expect(page.locator("#page-teams-teamup").getByRole("heading", { name: "Link scoreboards" })).toBeVisible();
   // A new panel works alone, so there is nothing to list yet.
   await expect(select).toHaveValue("off");
   await expect(page.locator("#teamOn")).toBeHidden();
@@ -4233,7 +4233,7 @@ test("team up: the choice, the other panels, the team word, and older firmware",
   await expect(page.locator("#teamList .ctl")).toHaveText(["GarageDAL vs PHI"]);
   await expect(page.locator("#teamNone")).toBeHidden();
   // The word goes to the panel, and the page only learns that one is set.
-  await card.getByLabel("Team word").fill("back bar");
+  await card.getByLabel("Link word").fill("back bar");
   await card.getByRole("button", { name: "Save" }).click();
   await expectSet(request, { teamword: "back bar" });
   await expect(page.locator("#teamWordSet")).toBeVisible();
@@ -4248,7 +4248,7 @@ test("team up: the choice, the other panels, the team word, and older firmware",
   await tab(page, "teams");
   await expect(select).toHaveValue("same");
   await open(page, "teams/teamup");
-  await expect(page.locator("#teamNone")).toHaveText("No other panel heard yet. Turn Team up on there too, with the same Team word or none. If they match, the Wi-Fi may be keeping them apart.");
+  await expect(page.locator("#teamNone")).toHaveText("No other panel heard yet. Turn Link scoreboards on there too, with the same Link word or none. If they match, the Wi-Fi may be keeping them apart.");
   // Firmware from before Team up sends no teamup key.
   await reset(request, { teamup: null });
   await page.reload();
@@ -4260,7 +4260,7 @@ test("a team word the panel didn't save stays in its box", async ({ page, reques
   await reset(request, { teamup: "split" });
   await page.goto("/");
   await open(page, "teams/teamup");
-  const word = page.getByLabel("Team word");
+  const word = page.getByLabel("Link word");
   const save = page.locator("#teamWordSave");
   await word.fill("back bar");
   const refuse = (route) => route.fulfill({ status: 500, body: "" });
