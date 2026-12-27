@@ -3685,10 +3685,11 @@ void GamedayComponent::loop() {
   }
   // The Flights page's reads, only while it is up on a lit screen, one at a
   // time like the rest. On a picked page there are no ESPN reads to keep out
-  // of the way of; up After the game, they wait for a gap between ESPN's
-  // reads as the weather's do.
+  // of the way of; up in the owner's list or After the game, they go between
+  // the board's polls (sport_read_may_start): Live games polls every 10 s, so
+  // the weather's longer gap never came and no plane was ever read.
   if (this->fl_on_ && network::is_connected() &&
-      (paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()))) &&
+      ::espn::sport_read_may_start(paused, side_wait, this->strip_quiet_ms_()) &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     const uint8_t fl = this->fl_due_();
     if (fl != 0) {
@@ -3741,7 +3742,10 @@ void GamedayComponent::loop() {
   const bool page_wx = this->fl_wants_wx_() || this->clock_wants_wx_();
   if ((!paused || wx_new || this->wxp_on_ || page_wx) && network::is_connected() &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
-    const bool gap = paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()));
+    // A page showing the weather reads it between two polls, as Flights does.
+    const bool gap = this->wxp_on_ || page_wx
+                         ? ::espn::sport_read_may_start(paused, side_wait, this->strip_quiet_ms_())
+                         : paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()));
     const uint8_t nws = gap ? this->nws_due_() : 0;
     if (nws != 0) {
       this->start_nws_job_(nws);
