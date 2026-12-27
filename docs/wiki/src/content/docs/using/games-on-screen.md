@@ -50,6 +50,10 @@ In football the big game has the down and distance too. In volleyball the big nu
 
 The big game, or the first one in the other looks, is read from ESPN every 10 seconds and the others every 20.
 
+## When scores stop coming in
+
+A live game the panel hasn't been able to read for about three minutes leaves the screen, so an old score never sits there looking live. With no internet they all leave, and the normal board comes back with [**no update for**](/using/ticker/) and the minutes in its ticker. The games come back by themselves once ESPN can be read again.
+
 ## What each size shows
 
 With **Hot seat**:
@@ -70,4 +74,4 @@ Where Every field has no room for both, the clock and the quarter take turns eve
 
 A quarter of a 128x64 panel is too small for a field, so with three or four games on, **Every field** gives each one a plain line across the whole panel: the teams' letters on their colors at the ends, big scores, and the quarter and the clock in the middle. An arrow beside the quarter points to the team with the ball or at bat, and both turn red in the red zone or with a runner on second or third. A touchdown or a goal takes its game's line for a moment.
 
-The ticker and the cards between games wait while more than one game is up. The full-screen [celebrations](/using/football/#scoring-splashes), your team's win included, don't show then or after.
+The ticker and the cards between games wait while more than one game is up. When a favorite of yours wins one of the games on the screen, the win takes the whole screen for its 10 seconds, then the games come back. Two wins close together play one after the other. The other full-screen [celebrations](/using/football/#scoring-splashes) don't show then or after. With **Celebrations** on **Subtle** the win is a short flash, and on **Off** the games stay up. A loss stays in its own spot.

@@ -182,8 +182,9 @@ void GamedayComponent::keep_tick_() {
   // Turning a panel on in the night hours skips the rest of the night
   // (set_power), so that is taken back when the game ends. One that somebody
   // had off, not the schedule, goes back off as well, unless a game of theirs
-  // is live by then. A turn off by hand during the game clears both
-  // (set_power): the panel is theirs from then on.
+  // is live by then and the night isn't a dark one (keep_back_off). A turn off
+  // by hand during the game clears both (set_power): the panel is theirs from
+  // then on.
   if (::espn::keep_light_due(k.light, g) && !this->display_on()) {
     const ::espn::NightBorrow b = this->night_borrow();
     k.asleep = this->wake_state_.asleep;
@@ -201,7 +202,8 @@ void GamedayComponent::keep_tick_() {
     // Off before the night is back, so the schedule finds the panel off and
     // doesn't turn it on in the morning. wake_off clears both flags.
     const bool night = k.night;
-    if (k.lit && !this->wake_inputs_().owner_live) {
+    if (k.lit && ::espn::keep_back_off(this->night_, this->wake_inputs_(), this->wake_facts_().minute,
+                                       this->night_skip_until_ != 0 && !night)) {
       // Nobody turned the panel off: a race, round or bout that came due
       // during the game still wakes it, at the wake's next look.
       const bool asleep = k.asleep;

@@ -104,6 +104,11 @@ answers 404. "nosave" is a panel whose flash write fails for Panel size, Big
 screen shows and Serpentine: the request is answered and nothing changes;
 "nosave_restart" is the same save failing with the panel restarting anyway
 (4 seconds of no answers, then back as it was).
+"nosave_hook" is the same for the game events' webhook and heads-up, which
+work until a restart ("hooksaved" false in the state), "late_hook" a webhook
+saved 600 ms after the panel answers, "lost_hook" one it answers for and
+never takes, and "noha" a panel no
+Home Assistant is connected to, for the test event.
 "serial" in the reset body is the panel's web server, which answers one
 request at a time on 7 sockets: true, or the milliseconds each answer takes
 (100 for true). Every route but /events and the test hooks waits its turn
@@ -213,6 +218,7 @@ LIMITS = {k: int(v) for k, v in re.findall(r"(?:constexpr|static const) (?:int|s
                                              SET_H + MESSAGE_H +
                                              (REPO / "components/gameday/startup.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/playlists.h").read_text(encoding="utf-8") +
+                                             (REPO / "components/gameday/rotation.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/fx_playlists.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/hook.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/weather.h").read_text(encoding="utf-8") +
@@ -379,7 +385,7 @@ INITIAL = {
     # The picture card (picture.h): what each kept file is, and how big the next upload can be.
     "pics": [], "picroom": 65536,
     # The game events (ha_events.h, hook.h): the webhook and the reminder's lead.
-    "hook": "", "pregame": 15,
+    "hook": "", "pregame": 15, "hooksaved": True,
     # The weather card (weather.h): the town, the switch and the degrees (0
     # auto, 1 F, 2 C); wx once a town is set.
     "town": "", "wxon": False, "wxunit": 0, "wxline": 0, "wxlook": 1, "clklook": 0, "clkdate": True,
@@ -416,6 +422,7 @@ INITIAL = {
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",
     # wake.h: Game-day wake, After the game, and what it is doing now ("", "asleep", "clock")
     "wake": False, "wakelead": 15, "after": "scoreboard", "holidayfx": True, "takeover": True, "takeback": "", "wake_now": "",
+    "rots": "", "rot": False, "rotrow": 0, "rotgame": False, "rothold": False, "rotrows": LIMITS["kRotRows"],
     "misses": 0, "captive": False, "stale_s": 4, "fallback": False, "recap": False, "espn_kb": 412, "espn_reads": 23,
     # GamedayComponent::health_json_(), added at the end of each read.
     "health": {"up": 7260, "start": "restart", "boots": 2, "fault": "crash", "fault_ago": 90000,
@@ -1239,7 +1246,7 @@ def hook_url_ok(v):
     """hook_url_ok() in components/gameday/hook.h: plain http only."""
     if not v:
         return True
-    if len(v) > LIMITS["kHookUrlMax"] or not v.startswith("http://") or len(v) == 7 or v[7] in "/?#":
+    if len(v) > LIMITS["kHookUrlMax"] or not v.startswith("http://") or len(v) == 7 or v[7] in ":/?#":
         return False
     return all(0x20 < ord(c) < 0x7F for c in v)
 
@@ -1749,11 +1756,9 @@ def fx_play(n):
         PUSHED.append(copy.deepcopy(page))
 
 
-# The rotation, for the page alone: this firmware has none, so the state has
-# its keys only after a /_reset with "rotation": "My rotation=weather|60,clock|30".
-ROT_ROWS = 16
-ROT_PAGES = {"scoreboard": "Scoreboard", "clock": "Clock", "smartboard": "Smart board",
-             "effects": "Effects", "flights": "Flights", "weather": "Weather"}
+# rotation.h kRotPages: a screen's word and its option in Select Page.
+ROT_PAGES = dict(re.findall(r'\{RotKind::\w+, "(\w+)", "([^"]+)"\}',
+                            (REPO / "components/gameday/rotation.h").read_text(encoding="utf-8")))
 
 
 def rot_rows(text):
@@ -1801,7 +1806,7 @@ def rot_left_out(v):
         rows = 0
         for tok in filter(None, body.split(",")):
             rows += rot_row(tok) is not None
-            if rot_row(tok) is None or rows > ROT_ROWS:
+            if rot_row(tok) is None or rows > LIMITS["kRotRows"]:
                 out.append(tok)
     return out
 
@@ -1815,7 +1820,7 @@ def rot_parse(v):
         if not name:
             continue
         rows = [r for r in map(rot_row, body.split(",")) if r]
-        return name + "=" + ",".join(rows[:ROT_ROWS])
+        return name + "=" + ",".join(rows[:LIMITS["kRotRows"]])
     return ""
 
 
@@ -2032,7 +2037,7 @@ def apply_set(kv):
                         same(before, STATE["fxlists"][n - 1]):
                     STATE["fxlist"] = n
         elif k in ("rots", "rot", "rotgo", "rothold") and "rots" not in STATE:
-            pass
+            pass  # a reset with "rots": null is firmware from before the list
         elif k == "rots":
             # set_rotations_(): the row up stays up, wherever it moved to.
             was = [r for r in STATE["rots"].partition("=")[2].split(",") if r]
@@ -2067,7 +2072,7 @@ def apply_set(kv):
             # rot_show_now_() and rot_find(): the place, or where the row it names is now.
             place, colon, what = v.partition(":")
             rows = rot_rows(STATE["rots"])
-            if STATE["rot"] and whole_int(place) and 1 <= int(place) <= ROT_ROWS:
+            if STATE["rot"] and whole_int(place) and 1 <= int(place) <= LIMITS["kRotRows"]:
                 at = int(place)
                 if colon and what and rows[at - 1:at] != [what]:
                     at = rows.index(what) + 1 if what in rows else 0
@@ -2268,11 +2273,19 @@ def apply_set(kv):
                 if t and (t["l"], t["id"]) == ref:
                     t.pop("btn", None)
         elif k == "hook":
-            if hook_url_ok(v):
+            if hook_url_ok(v) and "lost_hook" not in FAIL:
+                # fail "late_hook": the panel answers, then takes 600 ms to apply it
+                if "late_hook" in FAIL:
+                    threading.Timer(0.6, STATE.update, kwargs={"hook": v, "hooksaved": True}).start()
+                    continue
+                if v != STATE["hook"]:
+                    STATE.pop("hookpost", None)
                 STATE["hook"] = v
+                STATE["hooksaved"] = "nosave_hook" not in FAIL
         elif k == "pregame":
             if whole_int(v):
                 STATE["pregame"] = max(0, min(LIMITS["kPregameMax"], int(v)))
+                STATE["hooksaved"] = "nosave_hook" not in FAIL
         elif k in ("night", "nightscreen"):
             STATE[k] = v == "1"
         elif k in ("nightstart", "nightend"):
@@ -2760,7 +2773,7 @@ def import_settings(doc):
                 skipped.append(f"{name}={doc[name]}")
                 continue
             numbers[ent] = doc[name]
-    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "tv_sync", "tv_pick", "tv_reject", "flkey", "teamword"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
+    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "tv_sync", "tv_pick", "tv_reject", "flkey", "teamword", "rot", "rotgo", "rothold"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
     skipped += [k for k in doc if k not in known]
     restart = any(k == "panels" and parse_shape(v) != (STATE.get("panels"), STATE.get("rows", 1)) for k, v in kv) or any(
         k == "big" and v != STATE.get("big") and (STATE.get("rows", 1) >= 2 or STATE.get("panels", 1) >= 4) for k, v in kv) or any(
@@ -2831,6 +2844,8 @@ def selftest():
         if "cards" in start:
             start["cards"] = [{"id": cid, "on": on} for cid, on in start["cards"].items()]
         reset_state(start)
+        if STATE["rot"]:
+            rot_put(1)
         # Names already kept, followed or not, then the start's favorites with theirs.
         for ref, name in names.items():
             FAV_NAMES[parse_team_ref(ref)] = name
@@ -3444,8 +3459,8 @@ class Handler(BaseHTTPRequestHandler):
                 e.update(copy.deepcopy(next(x for x in ENTITIES_INITIAL if x["id"] == e["id"])))
             if STATE.get("night_now") == "off":
                 next(e for e in ENTITIES if e["domain"] == "light")["state"] = "OFF"
-            if body.get("rotation"):
-                STATE.update(rots=body["rotation"], rot=True, rotrow=0, rotgame=False, rothold=False, rotrows=ROT_ROWS)
+            # A rotation that is on starts with its first row up.
+            if STATE.get("rot") and not STATE["rotrow"] and not STATE["rotgame"]:
                 rot_put(1)
             # Rare planes over any screen, for the page alone: this firmware has no
             # such setting, so "takeover": true adds the state key that says so.
@@ -3630,6 +3645,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(404, {"error": "unknown action"})
             if q["do"] == "say":
                 STATE["say"] = message_clean(q.get("text", ""), LIMITS["kMsgTextMax"], True)
+            if q["do"] == "event_test":
+                STATE["eventtest"] = {"n": STATE.get("eventtest", {"n": 0})["n"] + 1, "ha": "noha" not in FAIL}
             if q["do"] == "night_skip" and STATE.get("night_now") in ("dim", "off"):
                 if STATE["night_now"] == "off":
                     night_light(True)
