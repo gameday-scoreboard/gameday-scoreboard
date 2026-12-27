@@ -125,21 +125,29 @@ inline void games_hero(GamesCanvas c, const Spot &g, uint32_t t) {
   games_ground(c, ground, c.h - 1, g, col, t, wide ? 14 : 8);
 
   const int logo = low ? 38 : wide ? 50 : 32, off = low ? 2 : wide ? 8 : 7, ly = low ? -3 : wide ? -4 : 2;
-  games_logo(c, -off, ly, g.side[0], logo, games_lost(g, 0) ? 130 : 256);
-  games_logo(c, c.w - logo + off, ly, g.side[1], logo, games_lost(g, 1) ? 130 : 256);
+  // The score, or when it starts in place of one, which letters without a logo
+  // keep clear of: in the small place they go under the clock.
+  const GamesNum num = low ? GamesNum{10, 18, 4, 3, 1} : wide ? GamesNum{11, 23, 4, 3, 1} : GamesNum{8, 18, 3, 3, 1};
+  const int at[2] = {m - (wide ? 14 : 11), m + (wide ? 15 : 12)};
+  const GamesFont start = wide ? GamesFont::F16 : GamesFont::F12;
+  const int start_w = games_text_w(g.clock, start) + 6;
+  for (int i = 0; i < 2; i++) {
+    const GamesSpan keep = g.state == TileState::PRE ? GamesSpan{m - start_w / 2, m - start_w / 2 + start_w - 1}
+                                                     : games_number_span(at[i], g.side[i].score, num);
+    games_logo(c, i == 0 ? -off : c.w - logo + off, ly, g.side[i], logo, games_lost(g, i) ? 130 : 256, keep,
+               wide ? -1 : 32);
+  }
   const GamesFont small = GamesFont::F8;
   if (g.state == TileState::PRE) {
     // When it starts, in place of a score
-    const GamesFont f = wide ? GamesFont::F16 : GamesFont::F12;
-    const int w = games_text_w(g.clock, f) + 6, y = low ? 11 : 13;
-    c.fill(m - w / 2, 2, w, y + (wide ? 15 : 11), 0);
+    const int y = low ? 11 : 13;
+    c.fill(m - start_w / 2, 2, start_w, y + (wide ? 15 : 11), 0);
     games_text(c, m, 3, g.when, kGamesSoft, small, GAMES_BOLD);
-    games_text(c, m, y, g.clock, kGamesWhite, f);
+    games_text(c, m, y, g.clock, kGamesWhite, start);
     return;
   }
-  const GamesNum num = low ? GamesNum{10, 18, 4, 3, 1} : wide ? GamesNum{11, 23, 4, 3, 1} : GamesNum{8, 18, 3, 3, 1};
-  games_number(c, m - (wide ? 14 : 11), 2, g.side[0].score, num, games_score_rgb(g, 0, t));
-  games_number(c, m + (wide ? 15 : 12), 2, g.side[1].score, num, games_score_rgb(g, 1, t));
+  for (int i = 0; i < 2; i++)
+    games_number(c, at[i], 2, g.side[i].score, num, games_score_rgb(g, i, t));
   char s[20];
   snprintf(s, sizeof(s), "%s%s%s", g.when, g.when[0] != '\0' && g.clock[0] != '\0' ? " " : "", g.clock);
   if (g.state == TileState::FINAL)
