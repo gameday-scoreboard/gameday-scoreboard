@@ -37,16 +37,16 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-The device page is new, with a live picture of your panel you can tap to change it. Keep score of your own games, put two or four live games up at once and link your scoreboards. Some things work differently, so read Heads up.
+The device page is new, with a live picture of your panel. Put your screens in a list the panel goes round, keep score of your own games, see up to four live games and link your scoreboards. Some things work differently, so read Heads up.
 
 ### ⚠️ Heads up
 
 - 🏡 In Home Assistant? Update it to 2026.9 or newer before this update. An older one removes the panel's entities and adds them again, and helpers built on them delete themselves
 - 🔒 A panel that lost its Wi-Fi now asks you to press its top button before the Game Day app can give it a new network, so nobody nearby can take it over during an outage. Setting up a new panel needs no press
 - 🔑 On a panel that lost its Wi-Fi, the **Game Day** hotspot now asks for a password, a new one each time, shown on the panel's screen after a press of the top button. The hotspot stays open on a new panel and after **Reset Wi-Fi**
-- 🏈 With **Flights** or **Weather** picked under **Showing**, your own team's game now takes the panel near its start and hands it back after the final. Turn off **Games take over**, under **Before and after a game** on the Teams tab, to keep the page up
-- 🏁 **F1**, **Golf** and **UFC** are no longer pages under **Showing**: they're sports you follow, set up on the Teams tab, and the Scoreboard puts them up while they're on. A panel left on one comes back on the Scoreboard, and a Home Assistant automation that sets **Select Page** to one of them needs changing
-- 📜 **Score ticker** is gone from **Showing**. A panel left on it comes back on the Scoreboard. **Other games' scores** in the **Line at the bottom** still runs the day's other games under the board
+- 🏈 With **Flights** or **Weather** picked under **Choose what to show**, your own team's game now takes the panel near its start and hands it back after the final. Turn off **Games take over**, under **Before and after a game** on the Teams tab, to keep the page up
+- 🏁 **F1**, **Golf** and **UFC** are no longer pages under **Choose what to show**: they're sports you follow, set up on the Teams tab, and the Scoreboard puts them up while they're on. A panel left on one comes back on the Scoreboard, and a Home Assistant automation that sets **Select Page** to one of them needs changing
+- 📜 **Score ticker** is gone from **Choose what to show**. A panel left on it comes back on the Scoreboard. **Other games' scores** in the **Line at the bottom** still runs the day's other games under the board
 - 💾 A Waveshare board installed over USB gets a new flash layout with an 11.5 MB storage area for pictures and other files. A board that updates over Wi-Fi keeps its layout and works as before
 - ✈️ **Flights** shows the plane highest in your sky, the easiest to spot, and one about to pass overhead goes first, so **Facing** is gone. **Out the window** says where to look, like **Look up 52° NE**
 - 🗂️ The device page's **Customize** tab is gone. Its settings are on **Teams**, **Display** and **Device** now, the banner is **Show a message** on **Home**, and **Find a setting** knows the old names too
@@ -71,9 +71,9 @@ The device page is new, with a live picture of your panel you can tap to change 
 - 📐 **Panel size** on the device page offers **256x64** and **128x128** for a panel you built, with **Layout** (**One game, full screen** or **Game + other scores**), and **Serpentine** on 128x128 for a bottom panel mounted upside down
 - 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves while they're on: in **Favorite teams** for the driver, golfer or fighter you follow, and in **Live games** with their new chips beside the leagues. They take turns with a live game, each turn showing the race or the bout as it is now, and **Turn on for the game** turns the panel on for the ones you follow, with no team needed
 - 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Flights** on the Display tab
-- 📍 A panel with no town finds it by itself and asks **Is this your town?** when you pick **Weather** or **Flights** under **Showing**
+- 📍 A panel with no town finds it by itself and asks **Is this your town?** when you pick **Weather** or **Flights** under **Choose what to show**
 - 🏠 **Home** on the device page: while the panel shows Weather, Flights or any screen other than the Scoreboard, the choice of **Favorite teams** or **Live games** folds into one line with **Back to scores**
-- 🖼️ **Showing** on Home picks the screen by picture: a tile for each one with what the panel draws there, in place of the dropdown
+- 🔁 **Showing** on the Home tab is now **Choose what to show**, one list of your screens and pictures: set the order and how long each stays up, and the panel goes round them. Tap one's picture to keep it up until you press play. Your team's game still takes over, and the list goes on after the final
 - 🛰️ **Flights**: with no plane nearby, the panel looks out to 50 miles and shows the nearest one, or the weather or the clock (**When the sky is empty**)
 - 🛰️ **Flights** shows the Space Station while it passes over your home, with where to look and whether you can see it (**Show the Space Station passing over**, on to start)
 - 🏁 **F1**: **Look** on the F1 card picks what a 256x64 or 128x128 screen shows during a race or sprint: the big track and the timing tower taking turns, or either one all race
@@ -86,7 +86,7 @@ The device page is new, with a live picture of your panel you can tap to change 
 - 🖼️ **Pictures** tab on a Waveshare board with a storage area: a library of up to 200 of your GIFs and pictures, up to 1 MB each, that take turns between games. Add a video clip and the device page makes it a GIF for the panel. Tap one to rename it or **Show now**, and **Select** deletes several at once, or all of them. A factory reset erases them, so keep your own copies
 - 🗓️ Each picture on the **Pictures** tab has **When it plays**: **Between games**, **Game day morning** before a favorite's game, or **On a date** to have every turn that day each year, like a birthday GIF. The tile says when it plays, and **When they play** under the tiles lists them all
 - 🌤️ **Weather** page, sky look: the temperature, what it feels like and the words start on one edge, a few pixels in from the side, and the next hours turn shows one hour in bigger letters, a later one each time round (2, 4, then 6 hours out)
-- 🕰️ The **Clock** is big digits on every screen size, with the date under them. **Clock settings**, under **Showing**, has a **Look** to pick: **Digital** (the one it starts on), **Nixie tubes**, **Wall clock**, **Night dial**, **Flip cards**, **Old scoreboard** or **Ballpark sky**. Turn off Digital's **Show date** and the numbers fill the screen
+- 🕰️ The **Clock** is big digits on every screen size, with the date under them. **Clock settings**, under **Choose what to show**, has a **Look** to pick: **Digital** (the one it starts on), **Nixie tubes**, **Wall clock**, **Night dial**, **Flip cards**, **Old scoreboard** or **Ballpark sky**. Turn off Digital's **Show date** and the numbers fill the screen
 - 🧪 With **Follow beta** on, the device page says what's new in each beta and what to try, once per update
 - 🏆 When your team wins the College Football Playoff title game or the Super Bowl, a **Champions** card shows between games for two days, with the final score and every playoff win on the way. A panel playing **Bowl season** or **NFL playoffs** shows it too
 
