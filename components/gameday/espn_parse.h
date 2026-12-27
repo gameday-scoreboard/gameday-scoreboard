@@ -626,6 +626,14 @@ struct LateDay {
     this->again = late_start_again(now_epoch, on, first);
   }
 };
+// What such a read is for (LateDay::key): a playlist's teams alone (teams_only)
+// and the whole league are different reads.
+inline uint32_t late_day_key(uint8_t tourney, bool top25, bool teams_only, const std::vector<uint32_t> &watch) {
+  uint32_t key = tourney * 4u + (top25 ? 2u : 0u) + (teams_only ? 1u : 0u);
+  for (uint32_t id : watch)
+    key = key * 31u + id;
+  return key;
+}
 // A wait after a look that found nothing on (no_live_rescan_ms), cut short so
 // the next look comes when those hours start, since that look didn't have
 // their games, or at the kickoff the last read of them found (late.next). A
@@ -1058,9 +1066,14 @@ inline bool team_names_game_on_now(League league) { return league == League::NFL
 // more than a second past the change of the day scan_url() reads: the new
 // day's games aren't in the scan it goes by, and a match in Europe can start
 // less than max_ms after it (12:30 PM in London in summer is two and a half
-// hours).
-inline uint32_t no_live_rescan_ms(int64_t now_epoch, int64_t next_kickoff, uint32_t min_ms, uint32_t max_ms) {
+// hours). scan_epoch is the time the scan's day was picked at: one that began
+// before the change and ended after it read the old day, so it waits min_ms.
+inline uint32_t no_live_rescan_ms(int64_t now_epoch, int64_t next_kickoff, uint32_t min_ms, uint32_t max_ms,
+                                  int64_t scan_epoch) {
   if (now_epoch < 1000000000)
+    return min_ms;
+  const int64_t shift = scan_day_shift(League::EPL);
+  if ((scan_epoch - shift) / 86400 != (now_epoch - shift) / 86400)
     return min_ms;
   int64_t ms = next_kickoff == 0 ? (int64_t) max_ms : (next_kickoff - now_epoch) * 1000;
   if (ms < (int64_t) min_ms)
@@ -1069,7 +1082,7 @@ inline uint32_t no_live_rescan_ms(int64_t now_epoch, int64_t next_kickoff, uint3
     ms = max_ms;
   // The shift is the same for every league. A second into the new day, since
   // now_epoch is whole seconds and the wait is counted on another clock.
-  const int64_t new_day_ms = (86400 - (now_epoch - scan_day_shift(League::EPL)) % 86400 + 1) * 1000;
+  const int64_t new_day_ms = (86400 - (now_epoch - shift) % 86400 + 1) * 1000;
   return (uint32_t) (ms < new_day_ms ? ms : new_day_ms);
 }
 

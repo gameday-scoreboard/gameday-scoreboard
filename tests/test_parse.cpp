@@ -3483,6 +3483,14 @@ static void test_late_starts() {
   late.read(second, false, 0, tip);
   CHECK_EQ(late.watched, tip);
   CHECK(late.due(tip, 7));
+  // From a playlist's teams to the whole league: the same teams, another read
+  const std::vector<uint32_t> zags{2250};
+  const uint32_t teams = late_day_key(0, false, true, zags), whole = late_day_key(0, false, false, zags);
+  CHECK(late.due(second, teams));
+  late.read(second, false, 0, 0);
+  CHECK(!late.due(second + 60, teams));
+  CHECK(late.due(second + 60, whole));
+  CHECK(late_day_key(1, false, false, {}) != late_day_key(0, true, true, {}));
   // Read for something else, or before the clock was set right: due
   late.read(second, false, 0, 0);
   CHECK(late.due(second, 8));
@@ -3490,26 +3498,35 @@ static void test_late_starts() {
   CHECK(late.due(second, 8));
 }
 
+// A look over at the time it began
+static uint32_t rescan_ms(int64_t now, int64_t next, uint32_t lo, uint32_t hi) {
+  return no_live_rescan_ms(now, next, lo, hi, now);
+}
+
 static void test_no_live_rescan() {
   const uint32_t lo = 2 * 60 * 1000, hi = 3 * 60 * 60 * 1000;
   int64_t now = parse_iso8601_z("2026-10-17T13:00Z");
-  CHECK_EQ(no_live_rescan_ms(now, now + 45 * 60, lo, hi), (uint32_t) 45 * 60 * 1000);  // waits for kickoff
-  CHECK_EQ(no_live_rescan_ms(now, now + 8 * 3600, lo, hi), hi);                        // capped
-  CHECK_EQ(no_live_rescan_ms(now, now + 30, lo, hi), lo);                              // never under the floor
-  CHECK_EQ(no_live_rescan_ms(now, now - 600, lo, hi), lo);  // due but not under way yet
-  CHECK_EQ(no_live_rescan_ms(now, 0, lo, hi), hi);          // nothing left today
-  CHECK_EQ(no_live_rescan_ms(0, now + 3600, lo, hi), lo);   // no clock yet
+  CHECK_EQ(rescan_ms(now, now + 45 * 60, lo, hi), (uint32_t) 45 * 60 * 1000);  // waits for kickoff
+  CHECK_EQ(rescan_ms(now, now + 8 * 3600, lo, hi), hi);                        // capped
+  CHECK_EQ(rescan_ms(now, now + 30, lo, hi), lo);                              // never under the floor
+  CHECK_EQ(rescan_ms(now, now - 600, lo, hi), lo);  // due but not under way yet
+  CHECK_EQ(rescan_ms(now, 0, lo, hi), hi);          // nothing left today
+  CHECK_EQ(rescan_ms(0, now + 3600, lo, hi), lo);   // no clock yet
 
   // Saturday, 10 AM in London in summer, is when the day the scan reads
   // changes (09:00Z). A look at 9:15 has Friday's games, none to come: the
   // next is at 10, not 12:15, and that one has the 12:30 kickoff.
   const int64_t kick = parse_iso8601_z("2026-10-17T11:30Z");
-  CHECK_EQ(no_live_rescan_ms(parse_iso8601_z("2026-10-17T08:15Z"), 0, lo, hi), (uint32_t) 45 * 60 * 1000 + 1000);
-  CHECK_EQ(no_live_rescan_ms(parse_iso8601_z("2026-10-17T08:59Z"), 0, lo, hi), (uint32_t) 61 * 1000);
-  CHECK_EQ(no_live_rescan_ms(parse_iso8601_z("2026-10-17T09:00Z"), kick, lo, hi), (uint32_t) 150 * 60 * 1000);
-  CHECK_EQ(no_live_rescan_ms(parse_iso8601_z("2026-10-17T09:00Z"), 0, lo, hi), hi);  // nothing that day either
+  CHECK_EQ(rescan_ms(parse_iso8601_z("2026-10-17T08:15Z"), 0, lo, hi), (uint32_t) 45 * 60 * 1000 + 1000);
+  CHECK_EQ(rescan_ms(parse_iso8601_z("2026-10-17T08:59Z"), 0, lo, hi), (uint32_t) 61 * 1000);
+  CHECK_EQ(rescan_ms(parse_iso8601_z("2026-10-17T09:00Z"), kick, lo, hi), (uint32_t) 150 * 60 * 1000);
+  CHECK_EQ(rescan_ms(parse_iso8601_z("2026-10-17T09:00Z"), 0, lo, hi), hi);  // nothing that day either
+  // A look that began a second before the change read Friday, whatever the time now
+  CHECK_EQ(no_live_rescan_ms(parse_iso8601_z("2026-10-17T09:00Z") + 1, 0, lo, hi,
+                             parse_iso8601_z("2026-10-17T09:00Z") - 1),
+           lo);
   // A kickoff before the change still comes first
-  CHECK_EQ(no_live_rescan_ms(parse_iso8601_z("2026-10-17T08:15Z"), parse_iso8601_z("2026-10-17T08:30Z"), lo, hi),
+  CHECK_EQ(rescan_ms(parse_iso8601_z("2026-10-17T08:15Z"), parse_iso8601_z("2026-10-17T08:30Z"), lo, hi),
            (uint32_t) 15 * 60 * 1000);
 }
 
@@ -7364,8 +7381,8 @@ static void test_later_today() {
     // The rescan is unchanged: it still waits for the first of them
     CHECK_EQ(next, nhl[0].kickoff_epoch);
     int64_t five_pm = parse_iso8601_z("2026-10-09T21:00Z");
-    CHECK_EQ(no_live_rescan_ms(five_pm, next, lo, hi), (uint32_t) ((nhl[0].kickoff_epoch - five_pm) * 1000));
-    CHECK_EQ(no_live_rescan_ms(five_pm, next, lo, hi), (uint32_t) 2 * 3600 * 1000);
+    CHECK_EQ(rescan_ms(five_pm, next, lo, hi), (uint32_t) ((nhl[0].kickoff_epoch - five_pm) * 1000));
+    CHECK_EQ(rescan_ms(five_pm, next, lo, hi), (uint32_t) 2 * 3600 * 1000);
     // The card: away side first, logos from the ids, the league's sport
     Pending p = nhl[0];
     p.league = NHL;
@@ -7402,7 +7419,7 @@ static void test_later_today() {
     CHECK_EQ(mlb[0].tv, std::string("TBS"));
     CHECK_EQ(next, mlb[0].kickoff_epoch);
     int64_t two_pm = parse_iso8601_z("2026-10-12T18:00Z");
-    CHECK_EQ(no_live_rescan_ms(two_pm, next, lo, hi), hi);  // six hours out: the cap
+    CHECK_EQ(rescan_ms(two_pm, next, lo, hi), hi);  // six hours out: the cap
   }
 
   // NBA, 10/15: two to come, one with no TV listed
@@ -7427,7 +7444,7 @@ static void test_later_today() {
     // floor while ESPN lags is unchanged.
     int64_t lagging = parse_iso8601_z("2026-10-15T23:35Z");
     CHECK_EQ(recap_scan_next(next, nba, lagging), nba[1].kickoff_epoch);
-    CHECK_EQ(no_live_rescan_ms(lagging, next, lo, hi), lo);
+    CHECK_EQ(rescan_ms(lagging, next, lo, hi), lo);
     // Both kickoffs past: nothing left today, so the walk may look ahead
     CHECK_EQ(recap_scan_next(next, nba, parse_iso8601_z("2026-10-16T00:35Z")), (int64_t) 0);
     CHECK_EQ(recap_scan_next(0, {}, lagging), (int64_t) 0);

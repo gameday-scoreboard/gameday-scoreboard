@@ -908,8 +908,12 @@ struct LivePanel {
   uint32_t now{1000000}, start{now}, started{now}, next{now}, busy{now};
   uint32_t listed{0}, list_ms{0}, look_ms{0}, own{1}, looks{0};
   uint32_t oldest{0};
+  uint32_t fail_ms{0};  // how long a look at the leagues takes to fail, 0 for one that works
+  uint32_t own_ms{0};   // when the board read its own game
 
   void read(uint32_t event) {
+    if (event == this->own)
+      this->own_ms = this->now;
     Spot s;
     s.event = event;
     s.state = TileState::LIVE;
@@ -917,6 +921,11 @@ struct LivePanel {
     this->feed->read_ok(event, s, this->now);
   }
   void look() {
+    if (this->fail_ms != 0) {
+      this->looks++;
+      this->busy = this->now + this->fail_ms;
+      return games_look_over(false, this->busy, this->list_ms, this->look_ms);
+    }
     this->listed = this->on;
     this->list_ms = this->now;
     this->looks++;
@@ -981,6 +990,17 @@ static void test_live_games_at_once() {
   CHECK(p.looks <= 3);
   // Leagues that can't be read are asked again after a minute, not each time
   CHECK(!games_look_due(1030000, 0, 1000000) && games_look_due(1060000, 0, 1000000));
+  // A look that takes over a minute to fail doesn't keep the board from its own game
+  LivePanel slow{true, 60, 4};
+  slow.break_at = slow.now + 120 * 60000;
+  slow.fail_ms = 70000;
+  uint32_t own_age = 0;
+  slow.own_ms = slow.now;
+  for (int i = 0; i < 1800 * 4; i++) {
+    slow.tick();
+    own_age = std::max(own_age, slow.now - slow.own_ms);
+  }
+  CHECK(slow.looks > 5 && own_age <= 85000);
   // A panel that looks at every switch, a minute apart, never needs one
   CHECK(!games_look_due(1060000, 1000000, 0) && games_look_due(1180000, 1000000, 0));
   CHECK(!games_look_due(60000, UINT32_MAX - 60000 + 1, 0));  // the clock turned over

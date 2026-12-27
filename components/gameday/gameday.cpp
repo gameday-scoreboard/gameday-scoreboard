@@ -6224,10 +6224,8 @@ bool GamedayComponent::fetch_late_starts_(League league, ::espn::LiveList &out, 
     late = ::espn::LateDay{};
     return true;
   }
-  uint32_t key = this->job_.tourney * 2u + (top25 ? 1u : 0u);
-  for (uint32_t id : watch)
-    key = key * 31u + id;
-  if (late.due(now, key)) {
+  const bool teams_only = ::espn::sport_list_teams_only(this->job_.sport_lg, (uint8_t) league);
+  if (late.due(now, ::espn::late_day_key(this->job_.tourney, top25, teams_only, watch))) {
     const size_t had = out.size();
     int64_t next = 0, watched = 0;
     if (!this->fetch_live_games_(league, out, next, nullptr, nullptr, day, top25, watch.empty() ? nullptr : &watch,
@@ -7315,11 +7313,12 @@ void GamedayComponent::apply_job_() {
   if (j.scan_look) {
     // The list for two or four games, and nothing else: the board's own read
     // is next. One that failed is tried again after kGamesLookRetryMs.
-    if (j.scan_ok) {
-      this->sport_.games.live = j.live;
-      this->sport_.games.live_ms = ::espn::ms_stamp(now);
-    }
-    this->schedule_next_(!j.scan_ok && j.live.empty() && j.throttled ? this->back_off_() : 0);
+    // ESPN asking for a wait gets it, whatever the leagues before that found.
+    SportPick::Games &games = this->sport_.games;
+    if (j.scan_ok)
+      games.live = j.live;
+    ::espn::games_look_over(j.scan_ok, now, games.live_ms, games.look_ms);
+    this->schedule_next_(!j.scan_ok && j.throttled ? this->back_off_() : 0);
     return;
   }
   if (j.need_scan) {
@@ -7441,7 +7440,7 @@ void GamedayComponent::apply_job_() {
       // A failed scan took the retry above, so this kickoff covers every
       // league the mode reads.
       this->live_rescan_ms_ = ::espn::no_live_rescan_ms((int64_t) this->time_->timestamp_now(), j.next_kickoff,
-                                                        NO_LIVE_RESCAN, NO_GAMES_RESCAN);
+                                                        NO_LIVE_RESCAN, NO_GAMES_RESCAN, j.recap_now);
       for (League l : this->scan_leagues_())
         this->live_rescan_ms_ =
             ::espn::wait_for_late_starts(l, (int64_t) this->time_->timestamp_now(), this->late_day_[(size_t) l],
