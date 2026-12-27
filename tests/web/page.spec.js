@@ -4217,7 +4217,7 @@ test("team up: the choice, the other panels, the team word, and older firmware",
   await page.goto("/");
   await tab(page, "teams");
   await open(page, "teams/teamup");
-  await expect(page.locator("#page-teams-teamup").getByRole("heading", { name: "Team up" })).toBeVisible();
+  await expect(page.locator("#page-teams-teamup").getByRole("heading", { name: "Link scoreboards" })).toBeVisible();
   // A new panel works alone, so there is nothing to list yet.
   await expect(select).toHaveValue("off");
   await expect(page.locator("#teamOn")).toBeHidden();
@@ -4227,7 +4227,7 @@ test("team up: the choice, the other panels, the team word, and older firmware",
   await expect(page.locator("#teamList .ctl")).toHaveText(["GarageDAL vs PHI"]);
   await expect(page.locator("#teamNone")).toBeHidden();
   // The word goes to the panel, and the page only learns that one is set.
-  await card.getByLabel("Team word").fill("back bar");
+  await card.getByLabel("Link word").fill("back bar");
   await card.getByRole("button", { name: "Save" }).click();
   await expectSet(request, { teamword: "back bar" });
   await expect(page.locator("#teamWordSet")).toBeVisible();
@@ -4242,7 +4242,7 @@ test("team up: the choice, the other panels, the team word, and older firmware",
   await tab(page, "teams");
   await expect(select).toHaveValue("same");
   await open(page, "teams/teamup");
-  await expect(page.locator("#teamNone")).toHaveText("No other panel heard yet. Turn Team up on there too, with the same Team word or none. If they match, the Wi-Fi may be keeping them apart.");
+  await expect(page.locator("#teamNone")).toHaveText("No other panel heard yet. Turn Link scoreboards on there too, with the same Link word or none. If they match, the Wi-Fi may be keeping them apart.");
   // Firmware from before Team up sends no teamup key.
   await reset(request, { teamup: null });
   await page.reload();
@@ -4254,7 +4254,7 @@ test("a team word the panel didn't save stays in its box", async ({ page, reques
   await reset(request, { teamup: "split" });
   await page.goto("/");
   await open(page, "teams/teamup");
-  const word = page.getByLabel("Team word");
+  const word = page.getByLabel("Link word");
   const save = page.locator("#teamWordSave");
   await word.fill("back bar");
   const refuse = (route) => route.fulfill({ status: 500, body: "" });

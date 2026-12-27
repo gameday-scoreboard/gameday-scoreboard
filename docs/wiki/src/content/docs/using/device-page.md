@@ -51,9 +51,9 @@ The list has a card for every Game Day panel on your network, this one first wit
 - **Its size and firmware version**, or **Update ready** when a newer one is out.
 - **A power button**, the same as **Panel on** on that panel's own page.
 
-The **Team up** switch under the list has them all [split the live games and celebrate together](/using/team-up/), or each work alone again.
+The **Link scoreboards** switch under the list has them all [split the live games and celebrate together](/using/team-up/), or each work alone again.
 
-A neighbor's panel on the same Wi-Fi shows up here too. Switch it off when Home asks to team up, and the list says **Not yours** on its card: the **Team up** switch, **Turn all off** and the count leave it alone. **It's mine** on the card brings it back in. Each browser remembers this for each panel's page, and a card you tap takes it along to that panel's page.
+A neighbor's panel on the same Wi-Fi shows up here too. Switch it off when Home asks to link them, and the list says **Not yours** on its card: the **Link scoreboards** switch, **Turn all off** and the count leave it alone. **It's mine** on the card brings it back in. Each browser remembers this for each panel's page, and a card you tap takes it along to that panel's page.
 
 Tap a card to open that panel's page, on the tab you were on. **Turn all off** at the top turns every panel off at once, and **Turn all on** turns them back on.
 
@@ -232,9 +232,9 @@ The sports with a page of their own:
 - **Golf**: a switch for each scene on the Golf page, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, then **Moments** for the short films. See [Golf](/using/golf/#the-golf-page).
 - **UFC**: **Fight cards** for how much of each card the UFC page shows (**Main event**, **Main card**, **Whole card** or **Off**), and **Fighters** to follow by name, with a line saying what the page is doing. See [UFC](/using/ufc/#what-you-follow).
 
-### Team up
+### Link scoreboards
 
-For two or more panels on the same Wi-Fi, off to start. **Together, they** picks how: **Split the games** keeps any two from showing the same live game, **Same games** lets each pick alone, and either choice has them celebrate together. While it's on, the page lists the other panels and the game each is showing, and **Team word** keeps a neighbor's panels out. See [Team up](/using/team-up/).
+For two or more panels on the same Wi-Fi, off to start. **Together, they** picks how: **Split the games** keeps any two from showing the same live game, **Same games** lets each pick alone, and either choice has them celebrate together. While it's on, the page lists the other panels and the game each is showing, and **Link word** keeps a neighbor's panels out. See [Link scoreboards](/using/team-up/).
 
 ## Display
 

@@ -494,10 +494,10 @@ On Android, setup asks for the name first, as **Where is this scoreboard?** (see
 On iPhone, setup asks for the name first too. To change it from the list, touch and hold a panel's row, or swipe it to the right, and tap **Rename**.
 :::
 
-### Team up from Home
+### Link scoreboards from Home
 
 :::note[Coming in the next app update]
-With two or more panels in the app, Home on iPhone and Android has a **Team up** card under the game. **Turn on** has all of them [split the live games and celebrate together](/using/team-up/), so you don't have to set each one. While it's on, the card shows the game each panel has up, and a tap on one goes to that panel. **Not now** makes it one small **Team up** row that stays on Home. It shows once your panels run firmware with Team up.
+With two or more panels in the app, Home on iPhone and Android has a **Link scoreboards** card under the game. **Turn on** has all of them [split the live games and celebrate together](/using/team-up/), so you don't have to set each one. While it's on, the card shows the game each panel has up, and a tap on one goes to that panel. **Not now** makes it one small **Link scoreboards** row that stays on Home. It shows once your panels run firmware with Link scoreboards.
 :::
 
 ## The Live score widget

@@ -37,7 +37,7 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-The device page is new, with a live picture of your panel you can tap to change it. Keep score of your own games, put two or four live games up at once and team up your panels. Some things work differently, so read Heads up.
+The device page is new, with a live picture of your panel you can tap to change it. Keep score of your own games, put two or four live games up at once and link your scoreboards. Some things work differently, so read Heads up.
 
 ### ⚠️ Heads up
 
@@ -60,7 +60,7 @@ The device page is new, with a live picture of your panel you can tap to change 
 - 🔏 A panel that hasn't been updated in years keeps showing scores, logos and the forecast when it can no longer verify where they come from, and the device page says so. It never installs an update or sets its clock from a server it can't verify
 - 🏠 More than one panel? The device page lists them all: tap the button beside the panel's name to see each one's live screen, open its page, copy its address or turn it on and off, or all of them at once
 - 🏈 **Games at once** on the Display tab puts **Two games** or **Four games** on the panel together while more than one is on: your favorites first, then the closest ones. Pick a **Look**: **Hot seat**, one big game that changes with the action, **Color wall** or **Every field**. On 128x64, 256x64 and 128x128
-- 🤝 Two or more panels on the same Wi-Fi can **Team up**: the device page offers it once it finds the second one, and turns it on at all of them. They split the live games so no two show the same one, and a touchdown, home run, goal or win of a favorite runs from one to the next while a rival's panel goes gray
+- 🤝 Two or more panels on the same Wi-Fi can work together with **Link scoreboards**: the device page offers it once it finds the second one, and turns it on at all of them. They split the live games so no two show the same one, and a touchdown, home run, goal or win of a favorite runs from one to the next while a rival's panel goes gray
 - ⛳ **Golf** page's leaderboard on a 64x64 or 128x64 panel puts the leader on a strip of course with a pin flag, with second and third racing to the pin under it, and a new leader rolls up into the strip
 - 📺 Scores showing up before your TV? **Sync with my TV** holds the game on the board back by up to 90 seconds to match. In Home Assistant, press **My TV just showed it** right after any play on your TV and the panel finds the delay by itself
 - 🔎 **Add a team** starts with a list of sports: tap one for its leagues, then a league for its teams. Once you have teams, you get their leagues as tabs, and **More leagues** has the rest by sport. **Live games**, setup and a playlist's **Sports** go by sport too, and **On now** starts with the leagues you follow
