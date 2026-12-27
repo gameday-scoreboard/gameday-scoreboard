@@ -30,6 +30,8 @@ A game that was postponed says **PPD**, a canceled one **CANC** and a suspended 
 
 A [playlist](/using/favorites/#playlists) with **Only this list's games** on, or a remote button's team, shows its own teams' games alone.
 
+In Live games the panel looks for games that started or ended at least every three minutes, also while [**Pick the best game**](/using/modes/#live-games) waits for a break in play.
+
 ## The three looks
 
 - **Hot seat**, the one to start with: the game to watch is big and has the full board, the others sit in rows beside or under it, and a game that scores takes the big place.
