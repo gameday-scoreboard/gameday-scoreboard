@@ -23,10 +23,12 @@ namespace esphome::gameday {
 static const char *const TAG = "gameday.catchup";
 
 // The board's page is what the panel shows: Scoreboard on a lit screen, past
-// its first read, with setup closed.
+// its first read, with setup closed and nothing over it: Keep score, a
+// picture on Show now or in the list, a preview.
 bool GamedayComponent::catchup_board_() {
   return this->showing_ == ::espn::Showing::BOARD && !this->standby_ && !this->screen_dark() && this->board_ready_ &&
-         !this->walk_open() && !this->demo_playing_();
+         !this->walk_open() && !this->demo_playing_() && !this->keep_up() && !this->show_now_up() &&
+         !this->preview_on();
 }
 
 ::espn::CatchLook GamedayComponent::catchup_look_() const {
@@ -73,10 +75,15 @@ void GamedayComponent::catchup_tick_() {
         this->catchup_frame_();
     }
   }
+  // With Sync with my TV on, a read waits before the board has it (tv_tick_
+  // says when it does). Until then the board's score is from an older one, and
+  // taking it for the news would leave nothing to replay when it does come.
+  if (this->tv_.hold.held() == 0)
+    p.board_ms = this->last_good_ms_;
   if (!clear) {
-    p.good_ms = this->last_good_ms_;  // only a read that lands with the board up counts
-  } else if (this->last_good_ms_ != p.good_ms) {
-    p.good_ms = this->last_good_ms_;
+    p.good_ms = p.board_ms;  // only a read that lands with the board up counts
+  } else if (p.board_ms != p.good_ms) {
+    p.good_ms = p.board_ms;
     int16_t from = 0;
     const ::espn::CatchLook l = this->catchup_look_();
     if (p.when.read(l, now, from) && this->catchup_on() && !this->catchup_brief_()) {

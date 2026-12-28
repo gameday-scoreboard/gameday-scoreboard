@@ -241,26 +241,17 @@ inline void parse_golf_tournament(JsonObjectConst event, GolfTournament &out) {
 // cut and the competition's status, so the golfers (about 275 KB for a
 // 147-golfer field) cost nothing.
 inline void fill_golf_tournament_filter(JsonDocument &filter) {
-  JsonObject fe = filter["events"][0].to<JsonObject>();
-  JsonObject fc = fe["courses"][0].to<JsonObject>();
-  fc["id"] = true;
-  fc["name"] = true;
-  fc["shotsToPar"] = true;
-  fc["totalYards"] = true;
-  fc["host"] = true;
-  JsonObject fh = fc["holes"][0].to<JsonObject>();
-  fh["number"] = true;
-  fh["shotsToPar"] = true;
-  fh["totalYards"] = true;
-  fe["tournament"]["cutRound"] = true;
-  fe["tournament"]["cutScore"] = true;
-  fe["tournament"]["cutCount"] = true;
-  JsonObject fcomp = fe["competitions"][0].to<JsonObject>();
-  JsonObject fst = fcomp["status"].to<JsonObject>();
-  fst["period"] = true;
-  fst["type"]["name"] = true;
-  fst["type"]["state"] = true;
-  fst["type"]["completed"] = true;
+  using espn::detail::keep;
+  using espn::detail::keep_each;
+  using espn::detail::keep_in;
+  JsonObject ev = keep_each(filter.to<JsonObject>(), "events");
+  JsonObject course = keep_each(ev, "courses");
+  keep(course, {"id", "name", "shotsToPar", "totalYards", "host"});
+  keep(keep_each(course, "holes"), {"number", "shotsToPar", "totalYards"});
+  keep(keep_in(ev, "tournament"), {"cutRound", "cutScore", "cutCount"});
+  JsonObject st = keep_in(keep_each(ev, "competitions"), "status");
+  keep(st, {"period"});
+  keep(keep_in(st, "type"), {"name", "state", "completed"});
 }
 
 // The whole leaderboard document from `in`: a buffer and its length, or a

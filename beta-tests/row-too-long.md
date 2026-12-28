@@ -1,0 +1,1 @@
+- try: On the Smart board, edit a row, fill the box with emoji until it takes no more, and tap Save. It says Too long. Shorten it a little, and keeps what you typed.

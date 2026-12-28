@@ -43,6 +43,7 @@ The back of the setup sheet is a paper template the true size of the scoreboard.
 
 **Print the wall template.** If you don't have the setup sheet, download the template and print it at home:
 
+- [Setup guide with the wall template, Letter paper (PDF)](/setup-guide.pdf): the whole setup sheet on two 8.5 x 11 in pages. Page 2 is the template, with both pin marks.
 - [Wall template, Letter paper (PDF)](/wall-template/game-day-wall-template-letter.pdf): one 8.5 x 11 in page with both pin marks. The scoreboard is wider than the paper, so it reaches about an inch past each side. It also prints on A4.
 - [Wall template, legal paper (PDF)](/wall-template/game-day-wall-template-legal.pdf): one 8.5 x 14 in page with the scoreboard's whole outline.
 
@@ -67,9 +68,11 @@ It's made for indoors. Keep it out of rain and damp.
 
 **Lines on the screen, or the wrong colors.** Unplug it for 10 seconds and plug it back in. Restarting from the app doesn't cut the power, so it won't clear this. If it comes back, take a photo and use the [return and warranty form](https://support.gameday-scoreboard.com/claim). Don't open the case.
 
-**It says Lost Wi-Fi.** If your router restarted or the internet dropped, wait: it rejoins by itself. New router or new Wi-Fi password? Give it the new one from the app or its **Game Day** network. See [Troubleshooting](/help/troubleshooting/).
+**It says Can't find or Can't join your Wi-Fi.** If your router restarted or the internet dropped, wait: it rejoins by itself. New router or new Wi-Fi password? Press the top button, then give it the new one from the app or its **Game Day** network. See [Troubleshooting](/help/troubleshooting/).
 
-**It says Can't reach ESPN or No internet.** The scoreboard is on your Wi-Fi but can't get online. Check that other devices on the same network can, and restart the router if they can't. It keeps trying by itself.
+**It says Can't get online.** The scoreboard is on your Wi-Fi, but there's no internet. Check whether other devices on the same network can get online, and restart the router if they can't. It keeps trying by itself.
+
+**It says Waiting on ESPN.** ESPN isn't answering. If it stays up, your internet is fine. Scores come back by themselves.
 
 **The app can't find it.** Make sure your phone is on the same Wi-Fi as the scoreboard, not a guest network or mobile data. You can also add it by address: hold the top button for about 1.5 seconds to see it.
 
@@ -78,18 +81,18 @@ Every message the scoreboard can show is on [What the panel is telling you](/hel
 ## Starting over
 
 - **New Wi-Fi only:** hold the top button. At 10 seconds it says **Let go to reset Wi-Fi**. Let go. Your teams and settings stay.
-- **Erase everything:** use **Factory reset** at the bottom of the settings page's Device tab, or hold the top button until it says **Let go to erase all** (20 seconds). It goes back to **Scan to set up**, like new.
+- **Erase everything:** use **Factory reset** under **Restart or reset** on the settings page's Device tab, or hold the top button until it says **Let go to erase all** (20 seconds). It goes back to **Scan to set up**, like new.
 
 See [Buttons and resets](/using/buttons-and-resets/).
 
 ## Updates
 
-It checks for new versions by itself. When one is ready, the app and the settings page show an **Install** button. It takes about a minute and keeps your teams and settings. To have it install updates overnight on its own, turn on **Install updates automatically** on the settings page's Device tab. See [Updates](/using/updates/).
+It checks for new versions by itself. When one is ready, the app and the settings page show an **Install** button. It takes about a minute and keeps your teams and settings. To have it install updates overnight on its own, turn on **Install updates automatically** under **Updates** on the settings page's Device tab. See [Updates](/using/updates/).
 
 ## Getting help
 
 - **From the scoreboard:** on the settings page, open the Device tab and tap **Report a problem**. It sends us the details we'd ask for, and you see everything before it goes.
 - **By email:** [support@gameday-scoreboard.com](mailto:support@gameday-scoreboard.com). We reply within one business day. A photo of the screen helps.
-- **Returns and warranty:** 30 days to return it (the return label's cost comes out of the refund) and a 1-year warranty with a free label. Start either one with the [return and warranty form](https://support.gameday-scoreboard.com/claim), which also takes an order that didn't arrive.
+- **Returns and warranty:** 30 days to return it, or until January 31 for an order from November or December if that's later (the return label's cost comes out of the refund), and a 1-year warranty with a free label. Start either one with the [return and warranty form](https://support.gameday-scoreboard.com/claim), which also takes an order that didn't arrive.
 
 There's no subscription and no account. Scores come from ESPN for free, as long as it's on Wi-Fi.

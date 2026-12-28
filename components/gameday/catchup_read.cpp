@@ -7,6 +7,7 @@
 // (tests/test_catchup.cpp).
 #include "catchup.h"
 #include "espn_parse_impl.h"
+#include "story.h"
 
 namespace espn {
 
@@ -51,10 +52,9 @@ bool parse_catchup_from(ByteSource &in, const char *event, bool home, CatchUp &o
     MissedScore s;
     const int period = p["period"]["number"] | 0;
     s.period = (uint8_t) (period < 1 ? 1 : period > 13 ? 13 : period);
-    int min = 0, sec = 0;
-    if (sscanf(p["clock"]["displayValue"] | "", "%2d:%2d", &min, &sec) == 2 && min >= 0 && min <= 15 && sec >= 0 &&
-        sec < 60)
-      s.left = (int16_t) (min * 60 + sec);
+    const int left = clock_left(p["clock"]["displayValue"] | "");
+    if (left >= 0 && left <= 900)
+      s.left = (int16_t) left;
     s.ours = up_us > 0;
     s.us = (int16_t) (us = now_us);
     s.them = (int16_t) (them = now_them);

@@ -10,6 +10,8 @@
 //
 // Expected values come from the recordings read with Python's json module
 // (fixtures/ufc/README.md), not from the code under test.
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -62,10 +64,9 @@ static std::string slurp(const char *path) {
   return ss.str();
 }
 
-struct StrSource : WxSource {
+struct StrSource : ByteSource {
   explicit StrSource(const std::string &s) : s(s) {}
-  int read() override { return i < s.size() ? (unsigned char) s[i++] : -1; }
-  size_t readBytes(char *dst, size_t n) override {
+  size_t next_block(char *dst, size_t n) override {
     size_t k = std::min(n, s.size() - i);
     memcpy(dst, s.data() + i, k);
     i += k;
@@ -1673,6 +1674,46 @@ static void test_splash_due() {
   CHECK(ufc_splash_due(UfcSplash{}, r.bout[1], result("no_contest", r.bout[1].id)));
 }
 
+// A splash plays from the first frame its page draws, and its bout is held
+// for it
+static void test_splash_waits() {
+  UfcCard c = card("card_main_r3.json");
+  const uint32_t id = c.bout[11].id;  // not the night's last, so held 3 minutes
+  c.bout[11].state = UfcState::FINAL;
+  UfcSplash s;
+  CHECK(!ufc_splash_on(s, 0, 0));  // none yet
+  CHECK(!ufc_still_held(c, 0, 0, s, 5000));
+  CHECK(ufc_still_held(c, id, 1000, s, 1000 + kUfcHoldMs - 1));
+  CHECK(!ufc_still_held(c, id, 1000, s, 1000 + kUfcHoldMs));
+  s.bout = id;
+  s.method = UfcMethod::KO;
+  s.waiting = true;
+  // Not drawn yet: it hasn't begun, and holds the bout past its 3 minutes,
+  // but not past 35
+  CHECK_EQ(ufc_splash_at(s, 900000), 0u);
+  CHECK(ufc_splash_on(s, id, 900000));
+  CHECK(!ufc_splash_on(s, id + 1, 900000));
+  CHECK(ufc_still_held(c, id, 1000, s, 900000));
+  CHECK(!ufc_still_held(c, id, 1000, s, 1000 + kUfcSplashWaitMs));
+  // Drawn at 15 minutes: 10 seconds, then the bout is let go
+  ufc_splash_seen(s, 900000);
+  ufc_splash_seen(s, 900250);  // the next frame doesn't start it over
+  CHECK_EQ(s.start_ms, 900000u);
+  CHECK_EQ(ufc_splash_at(s, 903000), 3000u);
+  CHECK(ufc_still_held(c, id, 1000, s, 909999));
+  CHECK(!ufc_still_held(c, id, 1000, s, 910000));
+  CHECK(!ufc_splash_on(s, id, 910000));
+  // Judges' cards read while it waits come after the winner, as ever
+  UfcSplash d;
+  UfcBout dec = c.bout[11];
+  d.bout = id;
+  d.waiting = true;
+  for (int i = 0; i < 3; i++)
+    dec.red.judge[i] = 29, dec.blue.judge[i] = 28;
+  ufc_splash_cards(d, dec, ufc_splash_at(d, 500000));
+  CHECK_EQ(d.cards_ms, 8000u);
+}
+
 static void test_splash_frames() {
   UfcCard done = card("card_done.json"), past = card("card_results.json");
   struct Show {
@@ -2033,6 +2074,58 @@ static void test_moments() {
   CHECK(bm.knockdown);
   CHECK_EQ(bm.play, kPlay);
 
+  // Read while a team's game has the screen: the flash starts at the first
+  // frame drawn, with the round and clock of the read, 2:22 in round 1
+  {
+    UfcMoment w;
+    ufc_moment_read(w, before, nullptr, 1000);
+    CHECK(ufc_moment_read(w, down, &before, 21000));
+    CHECK(ufc_moment_on(w, down.bout[4], 80000));
+    // A submission attempt read after it doesn't take its place
+    UfcCard next = down;
+    next.bout[4].play[0] = kPlay + 1;
+    next.bout[4].play[1] = kPlay;
+    next.bout[4].knockdowns = 2;
+    CHECK(!ufc_moment_read(w, next, &down, 41000));
+    CHECK_EQ(w.play, kPlay);
+    UfcBout r2 = down.bout[4];  // a minute on, in round 2
+    r2.round = 2;
+    UfcMoment prompt = w;
+    ufc_moment_seen(w, r2, 80000);
+    ufc_moment_seen(w, r2, 80250);
+    CHECK_EQ(w.start_ms, 80000u);
+    CHECK(ufc_moment_on(w, r2, 80000 + kUfcDownMs - 1));
+    CHECK(!ufc_moment_on(w, r2, 80000 + kUfcDownMs));
+    Frame late(128, 64), at_read(128, 64), now(128, 64);
+    CHECK(ufc_moment_draw(late.c, r2, w, 280, 80000));
+    ufc_moment_seen(prompt, down.bout[4], 21250);
+    CHECK(ufc_moment_draw(at_read.c, down.bout[4], prompt, 142, 21250));
+    CHECK(late.px == at_read.px);
+    CHECK(ufc_moment_draw(now.c, r2, prompt, 280, 21250));  // the bout's own clock when it didn't wait
+    CHECK(now.px != at_read.px);
+    // The bigger screens' burst shows the round and clock it was read at too
+    for (int sq = 1; sq >= 0; sq--) {
+      const int bw = sq ? 128 : 256, bh = sq ? 128 : 64;
+      Frame big_late(bw, bh), big_read(bw, bh), big_now(bw, bh);
+      CHECK(ufc_moment_draw(big_late.c, r2, w, 280, 80000));
+      CHECK(ufc_moment_draw(big_read.c, down.bout[4], prompt, 142, 21250));
+      CHECK(ufc_moment_draw(big_now.c, r2, prompt, 280, 21250));
+      CHECK(big_late.px == big_read.px);
+      CHECK(big_now.px != big_read.px);
+    }
+    CHECK_EQ(ufc_frame_every(w, true, 80000), kUfcFastFrameMs);  // and shakes from when it is drawn
+    // Two minutes on it is let go, and nothing is left to hold the page up
+    UfcMoment old;
+    ufc_moment_read(old, before, nullptr, 1000);
+    CHECK(ufc_moment_read(old, down, &before, 21000));
+    CHECK(!ufc_moment_on(old, down.bout[4], 21000 + kUfcDownWaitMs));
+    ufc_moment_seen(old, down.bout[4], 21000 + kUfcDownWaitMs);
+    CHECK(!ufc_moment_draw(now.c, down.bout[4], old, 142, 21000 + kUfcDownWaitMs));
+    CHECK(!ufc_moment_on(old, down.bout[4], 21000 + kUfcDownWaitMs));
+    // The bout ends first: the result's, not a flash
+    CHECK(!ufc_moment_on(prompt, over.bout[4], 22000));
+  }
+
   // The parser: a play with no id, one with no type, other types, and more
   // than it keeps
   std::string doc = "{\"events\":[{\"id\":\"1\",\"competitions\":[{\"id\":\"7\",\"details\":["
@@ -2078,45 +2171,128 @@ static void test_moments() {
     CHECK_EQ(dark.lit(0, 18, 1, 63), 0);                  // the word clears the edges
     CHECK_EQ(dark.lit(w - 2, 18, w - 1, 63), 0);
   }
-  // A 256x64 or 128x128 screen: the whole board still flashes, with the
-  // letters twice the size. On the square KNOCK takes x 24 to 103 and DOWN
-  // 32 to 95; on the strip KNOCKDOWN takes 56 to 199.
+  // A 256x64 or 128x128 screen: the knockdown hits. A gold and orange burst
+  // behind the word with a white hot centre, the frame shaking for its first
+  // 900 ms, then from 2000 ms the burst dims and the word turns gold. Settled,
+  // KNOCK takes x 24 to 103 and DOWN 32 to 95 on the square, and KNOCKDOWN 56
+  // to 199 on the strip.
   {
-    Frame lit(128, 128), dark(128, 128), slit(256, 64), sdark(256, 64);
-    CHECK(ufc_moment_draw(lit.c, b, f, 142, f.start_ms));
-    CHECK(ufc_moment_draw(dark.c, b, f, 142, f.start_ms + kUfcDownStepMs));
-    CHECK(ufc_moment_draw(slit.c, b, f, 142, f.start_ms));
-    CHECK(ufc_moment_draw(sdark.c, b, f, 142, f.start_ms + kUfcDownStepMs));
-    lit.save("knockdown-lit-square");
-    dark.save("knockdown-dark-square");
-    slit.save("knockdown-lit-strip");
-    sdark.save("knockdown-dark-strip");
-    // Lit: all gold under the names, with the words cut out of it
-    CHECK(lit.count(kUfcGold) > 128 * 128 / 2);
-    CHECK_EQ(lit.lit(0, 9, 127, 127), lit.count(kUfcGold, 0, 9, 127, 127));
-    CHECK(slit.count(kUfcGold) > 256 * 64 / 2);
-    CHECK_EQ(slit.lit(0, 9, 255, 63), slit.count(kUfcGold, 0, 9, 255, 63));
-    // Dark: the words in gold, then the round and the clock in white
-    const int knock = dark.count(kUfcGold, 24, 22, 103, 53), down2 = dark.count(kUfcGold, 32, 58, 95, 89);
-    CHECK(knock > 300);
-    CHECK(down2 > 200);
-    CHECK_EQ(dark.count(kUfcGold), knock + down2);
-    CHECK(dark.count(kUfcWhite, 0, 94, 127, 125) > 150);
-    CHECK_EQ(dark.count(kUfcWhite), dark.count(kUfcWhite, 0, 94, 127, 125));
-    const int word = sdark.count(kUfcGold, 56, 13, 199, 44);
-    CHECK(word > 500);
-    CHECK_EQ(sdark.count(kUfcGold), word);
-    CHECK(sdark.count(kUfcWhite, 0, 49, 255, 60) > 30);
-    CHECK_EQ(sdark.count(kUfcWhite), sdark.count(kUfcWhite, 0, 49, 255, 60));
-    // The names in their corners' halves
-    for (const Frame *fr : {&lit, &dark}) {
-      CHECK(fr->count(kUfcRed, 0, 0, 63, 8) > 20);
-      CHECK(fr->count(kUfcBlue, 64, 0, 127, 8) > 20);
+    auto light = [](const Frame &fr) {
+      long sum = 0;
+      for (uint16_t p : fr.px)
+        sum += ((p >> 11) << 3) + (((p >> 5) & 0x3F) << 2) + ((p & 0x1F) << 3);
+      return sum;
+    };
+    for (int sq = 1; sq >= 0; sq--) {
+      const int w = sq ? 128 : 256, h = sq ? 128 : 64;
+      const std::string tail = sq ? "-square" : "-strip";
+      // No frame lights more than the smaller boards' flash: gold under the names
+      Frame gold(w, h);
+      ufc_fill(gold.c, 0, 9, w - 1, h - 1, kUfcGold);
+      long brightest = 0;
+      for (uint32_t ms = 0; ms < kUfcDownMs; ms += kUfcFastFrameMs) {
+        Frame fr(w, h);
+        CHECK(ufc_moment_draw(fr.c, b, f, 142, f.start_ms + ms));
+        brightest = std::max(brightest, light(fr));
+      }
+      CHECK(brightest <= light(gold));
+      CHECK(brightest * 10 > light(gold) * 6);  // and still a flash
+      Frame hit(w, h), next(w, h), still(w, h), settled(w, h), held(w, h), none(w, h);
+      CHECK(ufc_moment_draw(hit.c, b, f, 142, f.start_ms));
+      CHECK(ufc_moment_draw(next.c, b, f, 142, f.start_ms + kUfcFastFrameMs));
+      CHECK(ufc_moment_draw(still.c, b, f, 142, f.start_ms + kUfcShakeMs + 100));
+      CHECK(ufc_moment_draw(settled.c, b, f, 142, f.start_ms + kUfcFadeMs + kUfcFadeLenMs));
+      CHECK(ufc_moment_draw(held.c, b, f, 142, f.start_ms + kUfcDownMs - 1));
+      CHECK(!ufc_moment_draw(none.c, b, f, 142, f.start_ms + kUfcDownMs));
+      hit.save(("knockdown-hit" + tail).c_str());
+      next.save(("knockdown-next" + tail).c_str());
+      settled.save(("knockdown-settled" + tail).c_str());
+      // The hit: white in the middle, both colours of ray round it, nothing
+      // dark under the names but the word
+      const int cx = w / 2, cy = sq ? 66 : 34;
+      CHECK(hit.count(0xFFFFFF, cx - 12, cy - 12, cx + 12, cy + 12) > 400);
+      CHECK(hit.count(kUfcGold) > w * h / 5);
+      CHECK(hit.count(0x9A3C00) > w * h / 5);
+      CHECK_EQ(hit.lit(0, 9, 3, h - 1), 4 * (h - 9));
+      CHECK(hit.px != next.px);  // it moves
+      // Settled: the word in gold and nothing else gold, the dim rays, the
+      // round and the clock in white under it
+      if (sq) {
+        const int knock = settled.count(kUfcGold, 24, 24, 103, 55), down2 = settled.count(kUfcGold, 32, 60, 95, 91);
+        CHECK(knock > 300);
+        CHECK(down2 > 200);
+        CHECK_EQ(settled.count(kUfcGold), knock + down2);
+        CHECK(settled.count(kUfcWhite, 0, 100, 127, 115) > 100);
+        CHECK_EQ(settled.count(kUfcWhite), settled.count(kUfcWhite, 0, 100, 127, 115));
+      } else {
+        const int word = settled.count(kUfcGold, 56, 13, 199, 44);
+        CHECK(word > 500);
+        CHECK_EQ(settled.count(kUfcGold), word);
+        CHECK(settled.count(kUfcWhite, 0, 49, 255, 60) > 30);
+        CHECK_EQ(settled.count(kUfcWhite), settled.count(kUfcWhite, 0, 49, 255, 60));
+      }
+      CHECK(settled.count(0x2A1600) > w * h / 5);
+      CHECK_EQ(settled.count(0xFFFFFF), 0);
+      // Once the page is back to four frames a second nothing turns or shakes:
+      // every frame up to the fade is the same picture, and so is every one
+      // after it. A ray still turning would jump from one to the next.
+      Frame bright(w, h);
+      CHECK(ufc_moment_draw(bright.c, b, f, 142, f.start_ms + kUfcFastMs));
+      for (uint32_t ms = kUfcFastMs; ms < kUfcDownMs; ms += kUfcFrameMs) {
+        if (ms > kUfcFadeMs && ms < kUfcFadeMs + kUfcFadeLenMs)
+          continue;
+        Frame fr(w, h);
+        CHECK(ufc_moment_draw(fr.c, b, f, 142, f.start_ms + ms));
+        CHECK(fr.px == (ms <= kUfcFadeMs ? bright.px : settled.px));
+      }
+      // The names in their corners' halves
+      for (const Frame *fr : {&hit, &next, &settled, &held}) {
+        CHECK(fr->count(kUfcRed, 0, 0, w / 2 - 1, 8) > 20);
+        CHECK(fr->count(kUfcBlue, w / 2, 0, w - 1, 8) > 20);
+        CHECK_EQ(fr->count(kUfcRed, w / 2, 0, w - 1, 8), 0);
+      }
     }
-    for (const Frame *fr : {&slit, &sdark}) {
-      CHECK(fr->count(kUfcRed, 0, 0, 127, 8) > 20);
-      CHECK(fr->count(kUfcBlue, 128, 0, 255, 8) > 20);
+    // The burst turns less each fast frame, under 2 degrees at the most, and
+    // stops with the shake
+    float last_turn = 0.035f;
+    for (uint32_t ms = kUfcFastFrameMs; ms <= kUfcShakeMs; ms += kUfcFastFrameMs) {
+      const float turn = espn::detail::ufc_burst_turn(ms) - espn::detail::ufc_burst_turn(ms - kUfcFastFrameMs);
+      CHECK(turn > 0 && turn < last_turn);
+      last_turn = turn;
     }
+    CHECK(espn::detail::ufc_burst_turn(kUfcDownMs) == espn::detail::ufc_burst_turn(kUfcShakeMs));
+    // The shake dies away, a new offset each fast frame
+    CHECK(espn::detail::ufc_shake(0, 4, 0) == 4);
+    CHECK(espn::detail::ufc_shake(kUfcFastFrameMs, 4, 0) < 0);
+    CHECK_EQ(espn::detail::ufc_shake(kUfcShakeMs, 4, 0), 0);
+    CHECK_EQ(espn::detail::ufc_shake(kUfcShakeMs + 400, 4, 1), 0);
+    // Twenty frames a second for the knockdown's first second on the bigger
+    // screens only, else four
+    CHECK_EQ(ufc_frame_every(f, true, f.start_ms), kUfcFastFrameMs);
+    CHECK_EQ(ufc_frame_every(f, true, f.start_ms + kUfcFastMs - 1), kUfcFastFrameMs);
+    CHECK_EQ(ufc_frame_every(f, true, f.start_ms + kUfcFastMs), kUfcFrameMs);
+    CHECK_EQ(ufc_frame_every(f, false, f.start_ms), kUfcFrameMs);
+    UfcMoment sub_m = f, quiet;
+    sub_m.knockdown = false;
+    CHECK_EQ(ufc_frame_every(sub_m, true, f.start_ms), kUfcFrameMs);
+    CHECK_EQ(ufc_frame_every(quiet, true, 0), kUfcFrameMs);
+    // The quick atan2, and the rays drawn without one match rays drawn with it
+    // but for a pixel on a line between two
+    for (int i = 0; i < 3600; i++) {
+      const float t = i * 0.00174533f - 3.14159f, x = cosf(t) * (1 + i % 7), y = sinf(t) * (1 + i % 7);
+      CHECK(fabsf(espn::detail::ufc_atan2(y, x) - atan2f(y, x)) < 0.0003f);
+    }
+    Frame rays(128, 128);
+    const float rcx = 66.5f, rcy = 61.f, rot = 0.7f;
+    espn::detail::ufc_rays(rays.c, 0, rcx, rcy, rot, kUfcGold, 0x9A3C00);
+    int off = 0;
+    for (int y = 0; y < 128; y++)
+      for (int x = 0; x < 128; x++) {
+        const float a = atan2f(y + 0.5f - rcy, x + 0.5f - rcx) + rot;
+        const int i = (int) floorf((a + 4 * 3.14159265f) / (2 * 3.14159265f / 16));
+        off += rays.px[(size_t) y * 128 + x] != Frame::c565((i % 2) ? kUfcGold : 0x9A3C00);
+      }
+    CHECK(off < 20);
   }
   // The submission attempt's line takes the weight class's place
   UfcPageIn in;
@@ -2955,6 +3131,7 @@ int main(int argc, char **argv) {
   test_results();
   test_finish_time();
   test_splash_due();
+  test_splash_waits();
   test_splash_frames();
   test_moments();
   test_pictures();

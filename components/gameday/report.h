@@ -17,8 +17,9 @@
 //   - IPv4 addresses: "x.x.x.x"
 //   - MAC and BSSID addresses (aa:bb:cc:dd:ee:ff): "<mac>"
 //   - http and https links to any host but ESPN's (espn.com, espncdn.com
-//     and their subdomains): "<url>". That covers the weather lookup with
-//     the owner's town in it, the message list and the webhook.
+//     and their subdomains, nothing touching the name): "<url>". That covers the weather lookup with
+//     the owner's town in it, the message list and the webhook. What touches
+//     such a link, a closing quote say, goes with it.
 
 #include <cstdarg>
 #include <cstddef>
@@ -56,18 +57,21 @@ inline bool host_is(const char *host, size_t n, const char *domain) {
   return n == d || host[n - d - 1] == '.';
 }
 
-inline bool url_stop(char c) {
-  return c == ' ' || c == '\n' || c == '\r' || c == '\t' || c == '"' || c == '\'' || c == '<' || c == '>';
+// A link ends only at a byte no saved address can hold (msg_url_ok, hook_url_ok): a space or a control
+// character. Quotes and < > are allowed in one, and scrub_name() writes "<wifi>" into one whose host is the
+// network's name, so stopping there left the rest of the address, a sharing key too, in the report.
+inline bool url_stop(char c) { return (unsigned char) c <= 0x20 || c == 0x7F; }
+inline bool quote_mark(char c) { return c == '"' || c == '\'' || c == '<' || c == '>'; }
+
+// Length of "http://" or "https://" at s, 0 for neither.
+inline size_t scheme_at(const char *s, size_t len) {
+  return starts_with_ci(s, len, "http://") ? 7 : starts_with_ci(s, len, "https://") ? 8 : 0;
 }
 
 // Length of the http or https link at s, 0 for none. *keep: an ESPN host.
 inline size_t url_at(const char *s, size_t len, bool *keep) {
-  size_t scheme;
-  if (starts_with_ci(s, len, "http://"))
-    scheme = 7;
-  else if (starts_with_ci(s, len, "https://"))
-    scheme = 8;
-  else
+  const size_t scheme = scheme_at(s, len);
+  if (scheme == 0)
     return 0;
   size_t end = scheme;
   while (end < len && !url_stop(s[end]))
@@ -78,6 +82,17 @@ inline size_t url_at(const char *s, size_t len, bool *keep) {
   const char *host = s + scheme;
   const size_t hn = host_end - scheme;
   *keep = hn > 0 && (host_is(host, hn, "espn.com") || host_is(host, hn, "espncdn.com"));
+  // Only a plain host counts, and not a login before the real one (http://espn.com:pw@example.net/)
+  for (size_t i = 0; i < hn && *keep; i++)
+    *keep = is_alnum(host[i]) || host[i] == '.' || host[i] == '-';
+  for (size_t i = scheme; i < end && s[i] != '/' && *keep; i++)
+    *keep = s[i] != '@';
+  if (*keep) {
+    // An ESPN link stays, so it ends at a quote: what follows is still looked at.
+    for (size_t i = host_end; i < end; i++)
+      if (quote_mark(s[i]))
+        return i;
+  }
   return end;
 }
 
@@ -163,7 +178,11 @@ inline size_t ssid_at(const char *s, size_t len, size_t *name_at) {
 
 }  // namespace report_detail
 
-// Replaces each copy of name in s[0, len). Returns the new length.
+// Replaces each copy of name in s[0, len), except one that runs into a link's
+// "http://": scrub_patterns() finds the link by it, and takes it out whole.
+// Right after ssid=' the name is a name whatever it looks like: one such as
+// http://x' bssid=Home would otherwise be cut at its own "' bssid=".
+// Returns the new length.
 inline size_t scrub_name(char *s, size_t len, const char *name) {
   if (s == nullptr || name == nullptr)
     return len;
@@ -172,7 +191,20 @@ inline size_t scrub_name(char *s, size_t len, const char *name) {
     return len;
   size_t w = 0, r = 0;
   while (r < len) {
-    if (r + n <= len && memcmp(s + r, name, n) == 0) {
+    // What was copied last: s[r - 6] itself may be written over by now
+    const bool named = w >= 6 && memcmp(s + w - 6, "ssid='", 6) == 0 && r + n <= len && memcmp(s + r, name, n) == 0 &&
+                       (r + n == len || s[r + n] == '\'');
+    const size_t scheme = named ? 0 : report_detail::scheme_at(s + r, len - r);
+    if (scheme > 0) {
+      memmove(s + w, s + r, scheme);
+      w += scheme;
+      r += scheme;
+      continue;
+    }
+    bool found = named || (r + n <= len && memcmp(s + r, name, n) == 0);
+    for (size_t i = 1; i < n && found && !named; i++)
+      found = report_detail::scheme_at(s + r + i, len - r - i) == 0;
+    if (found) {
       if (n >= 6) {
         memcpy(s + w, "<wifi>", 6);
         w += 6;

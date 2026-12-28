@@ -1,0 +1,2 @@
+- try: On a busy college football or basketball day, follow live games with the college leagues on. The panel moves through the games being played and none is missing.
+- bench: Free memory holds steady through a full college Saturday of live games.

@@ -33,7 +33,7 @@ void require(bool ok, const char *what, const std::string &k, const std::string 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   std::string body((const char *) data, size);
   std::vector<uint8_t> fav_leagues;
-  uint16_t mask = 0;
+  LeagueMask mask = 0;
   size_t start = 0;
   while (start <= body.size()) {
     size_t amp = body.find('&', start);
@@ -62,6 +62,12 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         break;
       case SetKind::RELEASE:
         require(op.value >= kReleaseMinSeconds && op.value <= kReleaseMaxSeconds, "release is out of range", k, v);
+        break;
+      case SetKind::TV_DELAY:
+        require(op.value >= kTvDelayMinSeconds && op.value <= kTvDelayMaxSeconds, "the TV delay is out of range", k, v);
+        break;
+      case SetKind::TV_PICK:
+        require(op.value >= -1 && op.value < kTvPickMax, "the score picked is out of range", k, v);
         break;
       case SetKind::FAV_SLOT:
         require(op.slot >= 1 && op.slot <= 4, "the slot is not 1 to 4", k, v);

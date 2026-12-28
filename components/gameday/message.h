@@ -213,6 +213,27 @@ template<class S> uint32_t msg_count(const S &list) {
   return n;
 }
 
+// Whether a list address answered with a web page: a share link that opens a
+// page round the file, or a guest Wi-Fi's sign-in page in the file's place.
+// type is the answer's Content-Type, head the file's first characters
+// (MsgReader::head). A page says so at its top. An answer sent as text/html is
+// one only when it starts with a tag: a script on a home server that prints
+// plain names is sent as text/html too, and "<3 Grandma" is one of those.
+inline bool msg_web_page(const std::string &type, const char *head) {
+  auto starts = [](const char *s, const char *word) {
+    for (; *word != '\0'; s++, word++)
+      if ((*s >= 'A' && *s <= 'Z' ? *s + 32 : *s) != *word)
+        return false;
+    return true;
+  };
+  if (starts(head, "<!doctype html") || starts(head, "<html"))
+    return true;
+  if (head[0] != '<' || !starts(type.c_str(), "text/html"))
+    return false;
+  const char c = head[1];
+  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '!' || c == '?' || c == '/';
+}
+
 // Reads a plain text list as it streams in and keeps entries [from, from +
 // max): one per line, trimmed and cleaned, blank lines skipped, each cut to
 // LineMax (kMsgLineMax unless the list says otherwise). S is the string type
@@ -226,6 +247,8 @@ template<class S, size_t LineMax = kMsgLineMax> class MsgReader {
     for (size_t i = 0; i < n && !this->full(); i++) {
       this->bytes_++;
       char c = p[i];
+      if (this->head_n_ < kHead && (this->head_n_ > 0 || !skip_(c)))
+        this->head_[this->head_n_++] = c;
       if (c == '\n') {
         this->end_line_();
         continue;
@@ -251,10 +274,19 @@ template<class S, size_t LineMax = kMsgLineMax> class MsgReader {
   uint32_t kept() const { return this->kept_; }
   uint32_t seen() const { return this->seen_; }  // entries before and in the window
   uint32_t bytes() const { return this->bytes_; }
+  // The file's first characters so far, past any blanks and byte order mark
+  // (msg_web_page).
+  const char *head() const { return this->head_; }
   const S &list() const { return this->list_; }
   S &list() { return this->list_; }
 
  protected:
+  static constexpr size_t kHead = 14;  // "<!doctype html"
+
+  static bool skip_(char c) {
+    return (unsigned char) c <= ' ' || c == '\xEF' || c == '\xBB' || c == '\xBF';
+  }
+
   void end_line_() {
     // A UTF-8 byte order mark at the very top
     if (this->seen_ == 0 && this->line_.compare(0, 3, "\xEF\xBB\xBF") == 0)
@@ -274,6 +306,8 @@ template<class S, size_t LineMax = kMsgLineMax> class MsgReader {
   uint32_t from_, max_;
   uint32_t kept_{0}, seen_{0}, bytes_{0};
   bool eof_{false};
+  char head_[kHead + 1]{};
+  size_t head_n_{0};
   std::string line_;
   S list_;
 };

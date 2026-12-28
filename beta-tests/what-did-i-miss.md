@@ -1,0 +1,6 @@
+- try [live-game]: Turn on Play the scores you missed under What did I miss? on the Display tab. Restart the panel in the middle of a football game with scores in it. The live score comes up, then every score runs past, then the live game is back.
+- try [live-game]: Put the Clock up for 5 minutes or more during a football game, then go back to the Scoreboard. Only the scores from while it was away run past, and nothing runs when there were none.
+- try [live-game]: With Sync with my TV on, the scores that run past stop at the one your TV is at.
+- bench: A score that comes in while the replay runs ends it at once, and the celebration plays.
+- bench: Keep score or a picture on Show now during a football game stays up, with no replay behind it when it goes away inside 5 minutes.
+- bench: Free internal memory is the same after ten replays as before the first one.

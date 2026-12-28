@@ -27,6 +27,7 @@ jobs:
   tag:
     name: Tag the release
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - name: Tag main's version if it has no tag
