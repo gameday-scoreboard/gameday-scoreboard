@@ -260,10 +260,12 @@ struct Panel {
   CatchWhen when;
   uint32_t now{1000};
   CatchSaw from;
+  bool home{false};  // ours is the home side
   bool see(uint32_t event, int us, int them, bool live = true) {
     CatchLook l;
     l.event = event;
     l.football_live = live;
+    l.home = this->home;
     l.us = (int16_t) us;
     l.them = (int16_t) them;
     this->from = {-1, -1};
@@ -359,20 +361,59 @@ static void test_when() {
     CHECK(!p.see(1, 7, 0));
   }
   {
+    // Another team picked on a panel that has been up a while: its game is
+    // joined where it stands, and nothing plays (the owner's call)
+    Panel p;
+    p.on();
+    CHECK(p.see(1, 7, 0));
+    p.wait(kCatchArmMs + 1000);
+    CHECK(!p.see(2, 21, 17));
+    CHECK(!p.see(2, 28, 17));
+  }
+  {
     // Watched with another game beside it, then the Clock: nothing new, then one
     Panel p;
     p.on();
-    CatchLook l;
-    l.event = 1;
-    l.us = 14;
-    l.them = 7;
-    p.when.see(l);
+    p.when.see(catch_tile(1, 14, 7));
     p.off(15 * kMin);
     p.on();
     CHECK(!p.see(1, 14, 7));
     p.off(15 * kMin);
     p.on();
     CHECK(p.see(1, 21, 7) && p.from.us == 14 && p.from.them == 7);
+  }
+  for (const bool home : {false, true}) {
+    // The same as the panel makes them, for a favorite away and at home: two
+    // games at once list away first, the one-game board lists the favorite
+    GameSnapshot g;
+    g.valid = true;
+    g.event_id = "401";
+    g.state = GameState::IN;
+    g.short_detail = "2:07 - 2nd";
+    g.team_home = home;
+    g.team_score = 10;
+    g.opp_score = 0;
+    const struct tm day {};
+    const Spot t = spot_from(g, day, day);
+    CHECK(t.side[home ? 1 : 0].score == 10 && t.side[home ? 0 : 1].score == 0);
+    Panel p;
+    p.home = home;
+    p.on();
+    p.when.see(catch_tile(t.event, t.side[0].score, t.side[1].score));
+    p.off(6 * kMin);
+    p.on();
+    CHECK(!p.see(401, 10, 0));  // nothing missed
+    p.off(6 * kMin);
+    p.on();
+    CHECK(p.see(401, 10, 7) && p.from.us == 10 && p.from.them == 0);
+    // Two favorites in one game: the board turns to the other one's side
+    p.home = !home;
+    p.off(6 * kMin);
+    p.on();
+    CHECK(!p.see(401, 7, 10));
+    p.off(6 * kMin);
+    p.on();
+    CHECK(p.see(401, 14, 10) && p.from.us == 7 && p.from.them == 10);
   }
   {
     // A read that lands with another page up isn't seen

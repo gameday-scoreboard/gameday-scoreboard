@@ -38,6 +38,7 @@ bool GamedayComponent::catchup_board_() {
     return l;
   l.event = ::espn::spot_event(g.event_id);
   l.football_live = g.sport == ::espn::Sport::FOOTBALL && g.state == GameState::IN;
+  l.home = g.team_home;
   l.us = (int16_t) g.team_score;
   l.them = (int16_t) g.opp_score;
   return l;
@@ -76,8 +77,8 @@ void GamedayComponent::catchup_tick_() {
     this->catchup_games_();
   if (p.start_ms != 0) {
     const ::espn::CatchLook l = this->catchup_look_();
-    if (!clear || !this->catchup_on() || !l.football_live || l.event != p.up.event || l.us != p.up.us ||
-        l.them != p.up.them) {
+    if (!clear || !this->catchup_on() || !l.football_live || l.event != p.up.event || l.home != p.home ||
+        l.us != p.up.us || l.them != p.up.them) {
       this->catchup_stop_();
     } else if (now - p.frame_ms >= ::espn::kCatchFrameMs) {
       if (::espn::catch_at(p.up.n, now - p.start_ms).over)
@@ -102,6 +103,7 @@ void GamedayComponent::catchup_tick_() {
       ::espn::reset_in_place(p.up);
       p.up.event = l.event;
       p.up.saw = from;
+      p.home = l.home;
       p.step = CatchPage::Step::READ;
       p.due_ms = now;
     }
@@ -126,11 +128,7 @@ void GamedayComponent::catchup_games_() {
     const ::espn::GamesRead *r = f.find(event);
     if (r == nullptr || !r->ok)
       continue;
-    ::espn::CatchLook l;
-    l.event = event;
-    l.us = (int16_t) r->spot.side[0].score;
-    l.them = (int16_t) r->spot.side[1].score;
-    this->catch_.when.see(l);
+    this->catch_.when.see(::espn::catch_tile(event, r->spot.side[0].score, r->spot.side[1].score));
   }
 }
 
@@ -166,7 +164,7 @@ void GamedayComponent::start_catchup_job_() {
   j.need_catchup = true;
   j.catch_league = (uint8_t) this->board_league_();
   j.catch_event = this->game_.event_id;
-  j.catch_home = this->game_.team_home;
+  j.catch_home = p.home;
   j.catchup = p.up;
   this->start_worker_();
 }
@@ -193,8 +191,10 @@ void GamedayComponent::catchup_play_() {
   CatchPage &p = this->catch_;
   const GameSnapshot &g = this->game_;
   ::espn::CatchUp &u = p.up;
-  if (!this->catchup_look_().football_live || g.team_home != p.home)
+  if (!this->catchup_look_().football_live || g.team_home != p.home) {
+    ESP_LOGI(TAG, "What did I miss: no replay, the game ended or turned to its other side");
     return;
+  }
   // Asked again: a second favorite's game can be found after the first is up
   if (this->catchup_brief_()) {
     ESP_LOGI(TAG, "What did I miss: no replay, games take turns too fast");
@@ -230,8 +230,10 @@ void GamedayComponent::catchup_play_() {
 bool GamedayComponent::catchup_canvas_() {
   if (this->sport_.board_shown == nullptr)
     return true;  // no pages (the host build): the replay runs with nothing to draw on
-  if (!this->sport_.board_shown())
+  if (!this->sport_.board_shown()) {
+    ESP_LOGI(TAG, "What did I miss: no replay, another page is on the screen");
     return false;
+  }
   CatchPage &p = this->catch_;
   lv_display_t *disp = lv_display_get_default();
   const int32_t w = lv_display_get_horizontal_resolution(disp), h = lv_display_get_vertical_resolution(disp);

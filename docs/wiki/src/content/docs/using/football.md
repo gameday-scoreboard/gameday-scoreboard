@@ -61,7 +61,7 @@ Turn the panel on in the fourth quarter and it can catch you up. On the Display 
 
 The live score comes up first. A few seconds later a marker runs along the whole game, from kickoff to now, and stops at each score with the clock, the points and who scored, like "Nowakowski 1 yd run". Your team's scores stand above the line and the other team's hang below it, so at the end you also see how the game went. Then the board is back.
 
-- It plays when the panel is turned on, or when the Scoreboard comes back after 5 minutes or more on another page. A game that takes the board more than 2 minutes after that doesn't get one.
+- It plays when the panel is turned on, or when the Scoreboard comes back after 5 minutes or more on another page. A game that takes the board more than 2 minutes after that doesn't get one, so switching to another team's game while you watch plays nothing.
 - If you had already seen part of the game, it plays only the scores since then. After a restart the panel doesn't remember, so it plays the whole game.
 - A game with seven scores takes about 15 seconds. With more than eight, the early ones go by quickly and the last eight stop. It has room for the last 24.
 - A new score ends it at once, so it never covers a touchdown.

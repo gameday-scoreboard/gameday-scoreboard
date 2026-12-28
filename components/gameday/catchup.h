@@ -46,6 +46,8 @@ struct CatchSide {
 // touchdown taken back and one by the other side leave the sum as it was.
 struct CatchSaw {
   int16_t us{0}, them{0};
+  // The same score as away and home, and back: home says ours is the home side
+  CatchSaw turned(bool home) const { return home ? CatchSaw{this->them, this->us} : *this; }
 };
 
 struct CatchUp {
@@ -195,14 +197,25 @@ inline bool catch_trim(CatchUp &c) {
 constexpr uint32_t kCatchAwayMs = 5u * 60u * 1000u;
 // Its window from when the board comes up: long enough for a panel with several
 // favorites to get to the one that is playing, too short for a move hours later.
+// Picking another team on a panel that is up plays nothing: the owner's call.
 constexpr uint32_t kCatchArmMs = 2u * 60u * 1000u;
 
 // The board's game as a read left it
 struct CatchLook {
   uint32_t event{0};
   bool football_live{false};  // under way, not at a final
+  bool home{false};           // ours is the home side
   int16_t us{0}, them{0};
 };
+
+// One of two or four games at once, which has no side of ours: away as ours
+inline CatchLook catch_tile(uint32_t event, int away, int home) {
+  CatchLook l;
+  l.event = event;
+  l.us = (int16_t) away;
+  l.them = (int16_t) home;
+  return l;
+}
 
 // Says when the owner has missed scores: once each time the board comes up
 // after a restart or kCatchAwayMs away, for the first live football game it
@@ -239,7 +252,7 @@ class CatchWhen {
     // The first look at this game since the board came up: a score after that
     // is one the owner saw
     const Seen *s = this->find_(g.event);
-    const CatchSaw saw = s == nullptr ? CatchSaw{} : s->score;
+    const CatchSaw saw = s == nullptr ? CatchSaw{} : s->score.turned(g.home);
     const bool first = s == nullptr || s->arm != this->arm_;
     const bool due = this->armed_ && first && g.football_live && g.event != 0 &&
                      (g.us > saw.us || g.them > saw.them);
@@ -256,11 +269,11 @@ class CatchWhen {
       return;
     for (Seen &s : this->saw_)
       if (s.event == g.event) {
-        s.score = {g.us, g.them};
+        s.score = CatchSaw{g.us, g.them}.turned(g.home);
         s.arm = this->arm_;
         return;
       }
-    this->saw_[this->next_] = {g.event, {g.us, g.them}, this->arm_};
+    this->saw_[this->next_] = {g.event, CatchSaw{g.us, g.them}.turned(g.home), this->arm_};
     this->next_ = (uint8_t) ((this->next_ + 1) % kGames);
   }
   bool armed() const { return this->armed_; }
@@ -269,7 +282,7 @@ class CatchWhen {
   static constexpr int kGames = 8;
   struct Seen {
     uint32_t event{0};
-    CatchSaw score;
+    CatchSaw score;  // away, home: the same however the board shows the game
     uint8_t arm{0};  // arm_ when it was last on the board
   };
   const Seen *find_(uint32_t event) const {
@@ -293,8 +306,9 @@ constexpr uint32_t kCatchBoardMs = 4u * 1000u;
 constexpr int kCatchTurnS = 30;
 // Due and still not up this long after: the moment has passed.
 constexpr uint32_t kCatchLateMs = 45u * 1000u;
-// The board's own game waits while the summary is read, so a slow one is cut.
-constexpr uint32_t kCatchReadMs = 20u * 1000u;
+// The board's own game waits while the summary is read, so one that takes longer
+// than a live game goes between reads is cut.
+constexpr uint32_t kCatchReadMs = 10u * 1000u;
 
 // ---- Its pace ------------------------------------------------------------------
 
