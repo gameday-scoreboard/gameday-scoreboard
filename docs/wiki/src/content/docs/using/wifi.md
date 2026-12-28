@@ -39,7 +39,7 @@ Without mDNS between the networks:
 - Give the panel a fixed IP address in your router, so that address doesn't change.
 - Add it anywhere else by that IP address: **+** on the app's panel list, the device page in a browser, or the ESPHome integration in Home Assistant.
 
-To move a panel that's already set up onto your IoT network, use [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi) and give it the IoT network from the app. Your settings stay, and the panel keeps your main network saved too. As soon as it's on the IoT network you can forget the main one, or add another, under **Wi-Fi** on the device page's Device tab.
+To move a panel that's already set up onto your IoT network, use [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi) and give it the IoT network from the app. You have 15 minutes; after that, or if you unplug it, the panel goes back to its saved networks. Your settings stay, and the panel keeps your main network saved too. As soon as it's on the IoT network you can forget the main one, or add another, under **Wi-Fi** on the device page's Device tab.
 
 If the app says your phone is on a different network from the panel and the panel is on your IoT network on purpose, the router is blocking the way between them. Check the table above.
 
@@ -47,11 +47,22 @@ If the app says your phone is on a different network from the panel and the pane
 
 The panel remembers up to five Wi-Fi networks, like your home, a phone hotspot and a friend's house. At start-up it joins whichever saved network it can see, trying the last one that worked first. Set it up on a phone hotspot for a tailgate and it still knows your home network when you get back, also when you gave it that hotspot while your own Wi-Fi was out.
 
-**Wi-Fi** on the device page's Device tab lists the saved networks, in the order the panel tries them, with **Connected** beside the one it's on, or **Tried first** beside the top one. **Forget** takes a network off the list. Forget the network the panel is on and it moves to your other saved networks straight away, no restart needed. The device page asks first and names the one it moves to, like "Forget Home? The panel moves to iPhone now.", and the panel joins it within a few seconds. The list shows **Connected** beside it once it has. It tries the next network on the list first, then any other saved network it can see. If that network is somewhere else, like a phone hotspot, the device page loses the panel while it moves; open it again from a phone or laptop on the new network. If none of the other saved networks is in range, the panel says **Can't find** with the name of the network it tries next until it finds one, and the app can reach it over Bluetooth to give it a network (see below).
+**Wi-Fi** on the device page's Device tab lists the saved networks, in the order the panel tries them, with **Connected** beside the one it's on, or **Tried first** beside the top one.
 
-If it's the only saved network, the panel stays on it, and the device page says so before you confirm. It joins that network again after a restart and puts it back on the list, and adding another network puts it back on the list too, at the top. To take the panel off it, use [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi).
+### Forget a network
 
-A network saved on the hotspot's setup page goes on the list only once the panel joins it, in case its name or password was mistyped, and a new password for a saved network doesn't replace the one that worked until then. The panel tries it for up to a minute, less if the network turns the password down twice, then goes back to your saved networks, so a typo made while your router is down doesn't keep it off Wi-Fi once the router is back. If the panel restarts before it joins, it tries the new network or password first for a minute again, then goes back to your saved networks. A typo never shows on the device page or pushes a saved network off a full list.
+**Forget** takes a network off the list. If the panel is on that network, the page asks first and names the one it moves to, like "Forget Home? The panel moves to iPhone now." It joins that one within a few seconds, with no restart.
+
+- If the new network is somewhere else, like a phone hotspot, the device page loses the panel. Open it again from a phone or computer on that network.
+- If none of the other saved networks is in range, the panel says **Can't find** and a network's name, and the app can give it a network over Bluetooth (see [When Wi-Fi drops](#when-wi-fi-drops)).
+
+If you forget the only saved network, the panel stays on it, and the device page says so before you confirm. It joins that network again after a restart and puts it back on the list, and adding another network puts it back on the list too, at the top. To take the panel off it, use [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi).
+
+### If you mistype a password
+
+A typo can't lock the panel out. A network you save on the hotspot's page goes on the list only once the panel joins it, and a saved network keeps its old password until the new one works. The panel tries for up to a minute, less if the network turns the password down twice, then goes back to your saved networks. If it restarts before it joins, it tries the new one for a minute again first.
+
+### When the list is full
 
 When the list is full, adding a sixth network drops the one at the bottom. The panel always keeps one network to join, so forgetting the last one doesn't take it off Wi-Fi. If the app then gives it a wrong name or password, the panel goes back to that network. [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi) keeps the saved networks. Only [Factory reset](/using/buttons-and-resets/#factory-reset) clears them.
 
@@ -96,16 +107,26 @@ The Game Day app has **Add network** too, under **Wi-Fi networks** in **Device**
 
 ## When Wi-Fi drops
 
-A short drop, like a mesh system moving the panel to another access point, doesn't show. After 10 seconds without Wi-Fi the panel covers the board, so a stale score isn't left up. When the router is only away for a few seconds, the panel is back on seconds after it. It says **Can't find** and the network's name when the network isn't in range, or **Can't join** and **Password changed?** when the network is there and joining it fails. Each step of the fix after that has its own words, the same in the app: see [When the Wi-Fi is the problem](/help/panel-messages/#when-the-wi-fi-is-the-problem).
+A short drop, like a mesh system moving the panel to another access point, doesn't show. After 10 seconds without Wi-Fi the panel covers the board, so a stale score isn't left up. If the router is only gone for a few seconds, the panel rejoins a few seconds after it returns. It says **Can't find** and the network's name when the network isn't in range, or **Can't join** and **Password changed?** when the network is there and joining it fails. Each step of the fix after that has its own words, the same in the app: see [When the Wi-Fi is the problem](/help/panel-messages/#when-the-wi-fi-is-the-problem).
 
 - After 30 seconds, the panel turns Bluetooth back on so the Game Day app can reach it. A changed router password is the common case: press the top button once, then open the app and give the panel the new password.
 - The panel asks for that press so nobody nearby can move it onto their own network while your Wi-Fi is down. Its screen says **Press the top button** until you do, then **Got it! Now open the Game Day app** with a bar that shrinks. After the press, the app has 3 minutes to connect, and once it's connected there's no time limit. A short press here doesn't turn the screen off. On a DIY panel, press the board's **BOOT** button instead.
 - Setting up a new panel, or one after [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi), needs no press.
-- After 90 seconds without its network, a panel that was on it earlier restarts itself once, to recover. A router that's back within about a minute doesn't get that far: the panel rejoins without restarting, with the app connected or not, and turns Bluetooth off again. It never restarts while the app is connected to it, while a phone is on its hotspot, in the 3 minutes after you press the top button, or while you're [keeping score](/using/keep-score/) on it: a clock is running, or somebody changed the game in the last 10 minutes. The score comes back after a restart.
-- Without the app, press the top button and join the panel's **Game Day** hotspot. About 20 seconds after the press, with no phone connected, the screen shows **No app? Scan to connect your phone** beside a QR code that joins your phone to the hotspot in one scan, taking turns with **Wi-Fi name:**, the hotspot's name, **Password:** and eight letters and numbers, like **K7MQ3XRD**. A 64x64 panel shows the name and the password as words only. Once a phone is connected, over Bluetooth or on the hotspot, the screen says **Phone connected** and leaves the password out.
-- The press lasts 3 minutes, then the password leaves the screen. Press the top button again to see it.
-- The hotspot's page asks for the password of the network the panel lost, and says whether the panel can't see that network or can't join it. With more than one network saved, like home and a cabin, it asks about the one that turned the panel down. **Use a different network** lists the others in range. After **Save** the page stays open until the panel is **Back on** your network, or asks again if it **Couldn't join**. From the button press, the panel stops trying your saved networks by itself so the hotspot stays put while you join it and type. It starts again when your phone leaves the hotspot, or about three minutes after you last used the page. After the press it always waits at least two minutes, counted from when the hotspot comes up if you pressed before that. While the page says **Your router looks off**, it goes on looking for your network after those two minutes. Each message is explained in [What the panel is telling you](/help/panel-messages/#on-the-hotspot-page).
-- The hotspot's password is new each time the panel loses its Wi-Fi or restarts, so one somebody saw last time doesn't work again. If your phone remembers the hotspot and can't join, forget that network on the phone, then join again with the password on the screen.
+- After 90 seconds without its network, a panel that was on it earlier restarts once, to recover. It waits if you're using it: the app is connected, a phone is on its hotspot, you pressed the top button in the last 3 minutes, or you're [keeping score](/using/keep-score/) on it. The score comes back after a restart.
+
+### Without the app: use the panel's hotspot
+
+1. Press the top button once. The press lasts 3 minutes; press again if the password leaves the screen.
+2. After about 20 seconds the screen shows **No app? Scan to connect your phone** with a QR code. Scan it, and your phone joins the panel's **Game Day** hotspot. You can also join by hand: the screen takes turns showing **Wi-Fi name:** and **Password:**, eight letters and numbers like **K7MQ3XRD**. A 64x64 panel shows only the name and password. Once your phone is connected, the screen says **Phone connected**.
+3. On the page that opens, type the password of the network the panel lost, or tap **Use a different network** to see the others in range. The page says whether the panel can't see that network or can't join it. With more than one network saved, it asks about the one that turned the panel down.
+4. Tap **Save** and leave the page open until it says the panel is **Back on** your network. It asks again if it **Couldn't join**.
+
+The hotspot's password is new each time the panel loses its Wi-Fi or restarts. If your phone remembers the hotspot and can't join, forget that network on the phone, then join again with the password on the screen.
+
+While you use the hotspot, the panel stops trying your saved networks by itself, so the hotspot stays put. It starts again when your phone leaves, or about three minutes after you last used the page, and never sooner than two minutes after the press. While the page says **Your router looks off**, it goes on looking for your network after those two minutes. Each message is explained in [What the panel is telling you](/help/panel-messages/#on-the-hotspot-page).
+
+### When the network comes back
+
 
 When the network comes back, the panel rejoins and the board comes back by itself.
 

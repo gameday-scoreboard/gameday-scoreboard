@@ -34,7 +34,7 @@ The components in `components/` are:
 
 ## Install ESPHome
 
-Use the ESPHome version CI builds with. It's `ESPHOME_VERSION` at the top of `.github/workflows/build.yml`, 2026.12.2 on the `dev` branch. It needs Python 3.12 or newer. The Python that comes with macOS is older, so on a Mac install one from [python.org](https://www.python.org/downloads/) or with Homebrew first, then open a new Terminal window. Debian and Ubuntu also need the `python3-venv` package.
+Use the ESPHome version CI builds with. It's `ESPHOME_VERSION` at the top of `.github/workflows/build.yml`, currently 2026.12.2. It needs Python 3.12 or newer. The Python that comes with macOS is older, so on a Mac install one from [python.org](https://www.python.org/downloads/) or with Homebrew first, then open a new Terminal window. Debian and Ubuntu also need the `python3-venv` package.
 
 Install ESPHome in a Python virtual environment. On macOS or Linux, check the version, then make the environment and turn it on:
 
@@ -77,10 +77,6 @@ Install the pinned version:
 ```sh
 pip install esphome==2026.12.2
 ```
-
-The `dev` and `beta` branches may build on an ESPHome beta. `main`, which every release and the update feed come from, builds only on a final ESPHome release.
-
-CI checks the rule: a pull request into `main` or a release tag fails when the pin isn't a final release like 2026.10.0.
 
 ## Get the code
 
@@ -164,10 +160,10 @@ npm test
 
 ## Edit the device page
 
-The device page is plain HTML and JavaScript in `firmware/web`. The firmware embeds a generated bundle, so after you edit `app.js`, `panels.js` or `app.css`, rebuild it from the top of the repository, not from `tests/web`:
+The device page is plain HTML and JavaScript in `firmware/web`. The firmware embeds a generated bundle, so after you edit `app.js`, `panels.js` or `app.css`, rebuild it from the top of the repository, not from `tests/web` (on Windows, type `python` for `python3`):
 
 ```sh
-python scripts/build_web.py
+python3 scripts/build_web.py
 ```
 
 ## Contributing
