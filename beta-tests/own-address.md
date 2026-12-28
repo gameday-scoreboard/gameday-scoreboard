@@ -1,4 +1,4 @@
-- try: On the Device tab, open Name and address, type a name under Your own address and tap Save. A few seconds later the page opens at that name plus .local on a phone and a computer, and the gameday address still opens it too.
+- try: On the Device tab, open Name and address, save a name under Your own address. A few seconds later the page opens at that name plus .local on a phone and a computer, and the gameday address still opens it.
 - try: Restart the panel. Your own address opens the page again within a minute, and the Game Day app still finds the panel.
 - try: Give a second panel the same name. The page says something else uses it, and nothing is saved.
 - try: Open the page at your own address and tap Remove. The page moves to the gameday address by itself.
