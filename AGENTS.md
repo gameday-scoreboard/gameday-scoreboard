@@ -37,7 +37,8 @@ people; this file is the short version.
   keep it in step with `firmware/controllers/` and the README's Hardware
   section.
 - `docs/wiki`: the documentation site (Astro + Starlight). The
-  gameday-scoreboard/docs repo publishes this repo's `main` to
+  gameday-scoreboard/docs repo publishes this repo's `main`, or
+  `docs-current` (`main` plus early docs fixes), to
   docs.gameday-scoreboard.com on GitHub Pages. Pages are markdown under
   `docs/wiki/src/content/docs/`; `docs/wiki/README.md` has the
   conventions.
@@ -82,7 +83,8 @@ people; this file is the short version.
 - Fuzzing: `make -j3 -C tests fuzz` runs mutated ESPN documents and set
   requests through the parsers under the address and undefined behavior
   sanitizers for 60 seconds a target, three targets at a time, as CI
-  does on every PR;
+  does on every PR into `dev` that changes more than docs, and on every
+  other run;
   `make -C tests fuzz-long` runs 30 minutes a target. clang with libFuzzer
   makes it coverage guided; other compilers get a random mutator. A crash
   leaves its input in `tests/build/crash-*`; pass that file to
@@ -260,6 +262,13 @@ over is its own PR, never a side effect of another change.
   description: a board, a layout, a league, hardware. CI's "Says what
   wasn't tested" job fails a PR into `dev` opened from Dec 5, 2026 that
   changes `firmware/`, `components/` or `tests/` without one.
+- A PR that changes `firmware/` or `components/` also says what to test on
+  the beta, in a new file `beta-tests/<branch>.md`: `- try: ...` for what
+  anyone on the beta can do, in an owner's words, and `- bench: ...` for
+  what only the maintainers' test panels can (`beta-tests/README.md`). Start
+  from the `Not tested:` line. If the beta can't show the change, the
+  description has a line `No beta test: <why>`. CI's "Says what to test on
+  beta" job checks it on PRs opened from Dec 28, 2026.
 
 ## Shared data and workarounds
 
@@ -276,15 +285,16 @@ over is its own PR, never a side effect of another change.
   promotion PRs, and CI enforces that.
 - Name the branch after the change (`espn-gzip`, `power-cut-boot`). The
   name stays in the merge commit, so CI's Branch rules job refuses a head
-  branch with a tracker's ticket in it, like `card-123-...`.
+  branch with a tracker's ticket in it, like `card-123-...`, or one a tool
+  named, like `claude/...`.
 - Before opening a PR, commit, write its description to a file outside the
   checkout, run `git fetch --tags origin dev` and then
   `python3 scripts/pr_check.py --body-file <file>`. It checks the merge with
   your copy of `origin/dev`, so an old copy can pass here and fail in CI;
   from a fork, run `git fetch --tags upstream dev` and add `--base upstream/dev`. CI's
-  branch, memory, docs, changelog and Not tested jobs run the same rules, so a pass
-  there is a pass in CI. A new rule about a PR goes in that script, not in
-  a workflow.
+  branch, memory, docs, changelog, Not tested and beta test jobs run the
+  same rules, so a pass there is a pass in CI. A new rule about a PR goes
+  in that script, not in a workflow.
 - One PR, one change, small enough to read in a sitting: aim for under
   400 changed lines, not counting generated files and recorded fixtures.
   A bigger feature goes in as a series of PRs that each build and pass

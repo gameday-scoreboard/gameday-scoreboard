@@ -232,10 +232,11 @@ inline float plane_elev_deg(const Plane &p) {
 enum class FlRareKind : uint8_t { NOTABLE = 0, MILITARY = 1 };
 constexpr uint8_t kFlRareKinds = 2;
 // What the rare planes do (the flrare setting): jump to the card on Flights
-// with a banner, or nothing. Stored so that 0, an old blob's spare byte, is
-// On Flights.
-enum class FlRareMode : uint8_t { ON_FLIGHTS = 0, OFF = 1 };
-constexpr uint8_t kFlRareModes = 2;
+// with a banner, nothing, or that and take the panel from any other page
+// (wake.h rare_take_step). Stored so that 0, an old blob's spare byte, is
+// On Flights: only somebody picking it turns TAKE on.
+enum class FlRareMode : uint8_t { ON_FLIGHTS = 0, OFF = 1, TAKE = 2 };
+constexpr uint8_t kFlRareModes = 3;
 
 // Why a plane is rare, for its banner.
 enum class FlRare : uint8_t { NONE, MILITARY, NOTABLE, TYPE };
@@ -811,21 +812,15 @@ inline std::string route_url(const char *call) {
 namespace detail {
 
 inline void fill_plane_filter(JsonObject a) {
-  for (const char *k : {"hex", "flight", "r", "t", "alt_baro", "alt_geom", "gs", "track", "baro_rate", "geom_rate",
-                        "squawk", "emergency", "lat", "lon", "seen_pos", "dbFlags"})
-    a[k] = true;
+  keep(a, {"hex", "flight", "r", "t", "alt_baro", "alt_geom", "gs", "track", "baro_rate", "geom_rate", "squawk",
+           "emergency", "lat", "lon", "seen_pos", "dbFlags"});
 }
 
 inline void fill_route_filter(JsonDocument &f) {
-  JsonObject r = f["response"]["flightroute"].to<JsonObject>();
-  r["callsign"] = true;
-  for (const char *end : {"origin", "destination"}) {
-    JsonObject e = r[end].to<JsonObject>();
-    e["iata_code"] = true;
-    e["icao_code"] = true;
-    e["latitude"] = true;
-    e["longitude"] = true;
-  }
+  JsonObject r = keep_in(keep_in(f.to<JsonObject>(), "response"), "flightroute");
+  keep(r, {"callsign"});
+  for (const char *end : {"origin", "destination"})
+    keep(keep_in(r, end), {"iata_code", "icao_code", "latitude", "longitude"});
 }
 
 // Copy printable ASCII, cut to fit, without leading or trailing spaces.

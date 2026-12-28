@@ -36,6 +36,12 @@ class PageChanger {
   // Called as a hold ends in its change, before the new page shows.
   void set_on_release(void (*fn)()) { this->on_release_ = fn; }
   bool holding() const { return this->holding_; }
+  // screen is the one the panel shows: the active one, or during a hold the
+  // page it is leaving. A page drawn frame by frame asks this, not
+  // lv_screen_active(), which is already the new page during a hold.
+  bool shows(const lv_obj_t *screen) const {
+    return screen == (this->holding_ ? this->held_from_ : lv_screen_active());
+  }
   uint32_t held_since() const { return this->held_ms_; }
 
  private:

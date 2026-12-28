@@ -105,7 +105,12 @@ class ImprovBLEComponent final : public Component,
   bool handover_failed() const { return this->handover_failed_; }
   // The network the last failed handover tried, and millis() when it failed
   // (0 for none). The setup screen says so for a while (pages/boot.yaml).
+  // GAMEDAY: also the network of the latest try of one not saved yet
+  // (set_trying_unsaved()), named from its start, so its "didn't join"
+  // doesn't read a station list ESPHome blanks while it rescans.
   const std::string &failed_ssid() const { return this->failed_ssid_; }
+  // GAMEDAY: that network while its try goes on, else nullptr.
+  const char *unsaved_ssid() const { return this->lost_unsaved_.load() ? this->failed_ssid_.c_str() : nullptr; }
   uint32_t failed_ms() const { return this->failed_ms_; }
   // Bluetooth links open right now, as Bluedroid counts them; 0 while
   // Bluedroid is down. A phone's link can outlast its BLE server client by a
@@ -114,11 +119,23 @@ class ImprovBLEComponent final : public Component,
   static uint16_t open_links();
   // Hang up on every phone connected to the BLE server.
   static void hang_up();
+  // Stop advertising before Bluetooth goes off, so no phone connects while
+  // Bluedroid shuts down: a link made then crashes it (gd_ble_off in
+  // gameday-common.yaml). Stays off until resume_advertising(), whatever
+  // Improv does meanwhile. True when the panel was advertising. Main loop only.
+  bool pause_advertising();
+  // Advertise again if Improv still wants to: Wi-Fi dropped again before
+  // Bluetooth was off, or this is the next outage. Main loop only.
+  void resume_advertising();
   // Called after a failed handover to hand the Wi-Fi component every saved
   // network again (components/saved_networks), not just the one put back.
   // It returns false when it left the live list alone (nothing saved), and
   // the network put back becomes the list.
   void set_restore_networks(std::function<bool()> &&restore) { this->restore_networks_ = std::move(restore); }
+  // Called once a handover has joined and been saved, which leaves the Wi-Fi
+  // component with that network alone (components/saved_networks). A plain
+  // pointer: 4 bytes of internal RAM, where a std::function takes 16.
+  void set_on_saved(void (*on_saved)()) { this->on_saved_ = on_saved; }
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
   // A Wi-Fi scan finished while off Wi-Fi; seen: one of the saved networks
   // was in it; hidden: a network that hides its name was. From
@@ -133,8 +150,21 @@ class ImprovBLEComponent final : public Component,
   // restart. Its failed joins are kept out of the advert's reason, which is
   // about the saved networks only. From components/saved_networks, on the
   // main loop, which ends it once that network is out of the live list or
-  // saved.
-  void set_trying_unsaved(bool trying);
+  // saved. ssid names the network a try starts on (nullptr to end one).
+  void set_trying_unsaved(bool trying, const char *ssid = nullptr);
+  // A network typed by hand (the hotspot page, or sent over USB) is being
+  // joined, or millis() when its join failed (0 for none), as the start-up
+  // screen works it out (components/gameday/typed_join.h). Main loop only.
+  void note_typed_join(bool joining, uint32_t failed_ms);
+  // Which step of fixing a lost Wi-Fi network the panel is on
+  // (components/saved_networks/fix_step.h): what the Bluetooth advert and the
+  // step characteristic carry, and what the start-up screen shows, so the
+  // panel and the app never disagree. Main loop only.
+  uint8_t fix_step();
+  // millis() when the latest press of the authorizer was accepted, 0 for
+  // none: a press while setup is open starts its window again. Main loop
+  // only.
+  uint32_t press_start_ms() const { return this->authorized_start_; }
   // Why the panel can't get back on. Safe from any task.
   wifi_list::LostReason lost_reason() const { return wifi_list::lost_reason(this->lost_state_.load()); }
 #endif
@@ -183,6 +213,8 @@ class ImprovBLEComponent final : public Component,
   bool status_indicator_state_{false};
   bool advertising_device_name_{false};
   bool advertising_requested_{false};
+  // GAMEDAY: note_typed_join()'s facts, one byte in the gap before restore_sta_.
+  wifi_list::HandTyped typed_;
   // GAMEDAY: begin
   // The network the panel was using before a handover, put back if the new
   // one fails, so a wrong password does not leave the panel with none.
@@ -192,9 +224,11 @@ class ImprovBLEComponent final : public Component,
   bool setup_mode_{false};           // see set_setup_mode()
   bool authorizing_press_{false};    // see take_authorizing_press()
   bool handover_failed_{false};      // see handover_failed()
+  bool advertising_paused_{false};   // see pause_advertising()
   uint32_t failed_ms_{0};            // see failed_ms()
   std::string failed_ssid_;          // see failed_ssid()
   std::function<bool()> restore_networks_;  // see set_restore_networks()
+  void (*on_saved_)(){nullptr};      // see set_on_saved()
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
   // Why the panel can't get back on (components/saved_networks/lost_reason.h),
   // as a wifi_list::lost_step() state. Stepped by note_lost_scan() and the

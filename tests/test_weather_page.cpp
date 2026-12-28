@@ -735,11 +735,14 @@ static void test_rain_and_live() {
   m.fresh = false;
   wx_page_compose(m, s, v);
   CHECK_STR(v.sub, "Getting the forecast");
-  m.failing = true;
+  m.trouble = Trouble::OFFLINE;
+  wx_page_compose(m, s, v);
+  CHECK_STR(v.sub, "Can't get online");
+  m.trouble = Trouble::WEATHER;
   m.n_live = 1;
   m.live[0] = &a;
   wx_page_compose(m, s, v);
-  CHECK_STR(v.sub, "Can't reach the weather");
+  CHECK_STR(v.sub, "Waiting on the forecast");
   CHECK_STR(v.line, "DAL 21 PHI 17  4:12 - 3rd");
   // Nothing is drawn for a message: the page's labels have it
   static uint16_t px[128 * 64];
@@ -1537,19 +1540,22 @@ static void test_showing_and_after() {
   // When that read is due, on millis(). No start known: every 6 hours.
   const uint32_t sec = 1000, hour = 3600 * sec, every = weather_watch_every_ms(false, now, 0, 15);
   // Just restarted, nothing read: at once.
-  CHECK(weather_watch_due(8 * sec, 0, 0, false, every));
+  CHECK(weather_watch_due(8 * sec, 0, 0, false, every, false));
   // The first read failed at 10 s: the next try is a minute after the last one.
-  CHECK(!weather_watch_due(67 * sec, 8 * sec, 10 * sec, true, every));
-  CHECK(weather_watch_due(68 * sec, 8 * sec, 10 * sec, true, every));
+  CHECK(!weather_watch_due(67 * sec, 8 * sec, 10 * sec, true, every, false));
+  CHECK(weather_watch_due(68 * sec, 8 * sec, 10 * sec, true, every, false));
   // A start later today: the same minute, not an hour.
-  CHECK(weather_watch_due(68 * sec, 8 * sec, 10 * sec, true, weather_watch_every_ms(false, now, now + 3 * 3600, 15)));
+  CHECK(weather_watch_due(68 * sec, 8 * sec, 10 * sec, true, weather_watch_every_ms(false, now, now + 3 * 3600, 15), false));
   // A good read waits the 6 hours, from when it came in.
-  CHECK(!weather_watch_due(68 * sec, 8 * sec, 10 * sec, false, every));
-  CHECK(!weather_watch_due(6 * hour + 9 * sec, 8 * sec, 10 * sec, false, every));
-  CHECK(weather_watch_due(6 * hour + 10 * sec, 8 * sec, 10 * sec, false, every));
+  CHECK(!weather_watch_due(68 * sec, 8 * sec, 10 * sec, false, every, false));
+  CHECK(!weather_watch_due(6 * hour + 9 * sec, 8 * sec, 10 * sec, false, every, false));
+  CHECK(weather_watch_due(6 * hour + 10 * sec, 8 * sec, 10 * sec, false, every, false));
+  // With another favorite's game still to be read: a minute after the last read.
+  CHECK(!weather_watch_due(67 * sec, 8 * sec, 10 * sec, false, every, true));
+  CHECK(weather_watch_due(68 * sec, 8 * sec, 10 * sec, false, every, true));
   // Across millis()'s wrap.
-  CHECK(!weather_watch_due(30 * sec, 0u - 10 * sec, 0u - 8 * sec, true, every));
-  CHECK(weather_watch_due(50 * sec, 0u - 10 * sec, 0u - 8 * sec, true, every));
+  CHECK(!weather_watch_due(30 * sec, 0u - 10 * sec, 0u - 8 * sec, true, every, false));
+  CHECK(weather_watch_due(50 * sec, 0u - 10 * sec, 0u - 8 * sec, true, every, false));
 }
 
 // Reads to Open-Meteo over `hours` of Favorite teams turning `games` cards, 20

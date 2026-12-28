@@ -61,18 +61,33 @@ inline std::string hook_mdns_name(const std::string &url) {
   return host.substr(0, host.size() - 6);
 }
 
-// A post to posted_to ended with `result`, its HTTP status or 0 for no
-// answer: what the page says of the last post (`status`, -1 for none yet)
-// and the events delivered. The address can change while a post is on its
-// way; how the old one answered says nothing about the new one, `url`.
-inline void hook_take_result(const std::string &posted_to, const std::string &url, int result, int &status,
-                             uint32_t &sent) {
-  if (posted_to != url)
-    return;
-  status = result;
-  if (result >= 200 && result < 300)
-    sent++;
-}
+// How the posts to the address in use went, for the page. A new address
+// starts over with a fresh one.
+struct HookPosts {
+  int status{-1};         // the last post's HTTP status, 0 for no answer, -1 for none yet
+  uint32_t sent{0};       // answered with a 2xx
+  uint32_t dropped{0};    // never posted: the queue was full, or no task to post from
+  bool started{true};     // false: the last event was lost, the task to post it from didn't start
+
+  // A post to posted_to ended with `result`. The address can change while a
+  // post is on its way; how the old one answered says nothing about the new
+  // one, `url`.
+  void result(const std::string &posted_to, const std::string &url, int result) {
+    if (posted_to != url)
+      return;
+    this->status = result;
+    this->started = true;
+    if (result >= 200 && result < 300)
+      this->sent++;
+  }
+  // The task couldn't start (out of memory). Status 0 as well, which an app
+  // that doesn't know `started` shows as no answer.
+  void not_started() {
+    this->status = 0;
+    this->started = false;
+    this->dropped++;
+  }
+};
 
 constexpr int kPregameMax = 120;
 constexpr int kPregameDefault = 15;

@@ -21,6 +21,7 @@
 #include "playlists.h"
 #include "remote_mac.h"
 #include "../components/panel_layout/panel_shape.h"
+#include "rotation.h"
 #include "set_request.h"
 #include "walk.h"
 
@@ -117,26 +118,29 @@ struct Settings {
   uint8_t live_sports{0};
   int games{1};
   int gameslook{0};
-  std::string msg, msgurl, nick, hook;
+  std::string msg, msgurl, nick, addr, hook;
   std::string town;
   bool wxon{false};
   int wxunit{0};
   int wxline{0};
   int wxlook{kWxLookDefault};
+  int wxsrc{0};
+  int clklook{0};
   uint32_t leaderboards{0};  // the leaderboards blob, a bit per League (leaderboards.h)
   // The Flights page (flights.h): its distance step, facing, receiver and
   // adsb.lol key, which the state gives back only as flkey_set.
   int flrad{kFlRadiusDefault}, flface{0}, fllook{0}, flrare{0}, flkind{0}, flempty{0};
   bool fliss{true};
   std::string flrx, flkey;
+  std::string wxkeys[kWxSrcs];  // by source; as flkey, only wxkey_set comes back
   // The F1 page (racing_settings.h): its scenes as bits, moments, the
   // followed driver.
   int f1scenes{kF1AllScenes};
   bool f1moments{true};
   std::string f1driver;
   int f1look{0};
-#if LEAGUE_NASCAR()
-  BoardDriver nascar;
+#if RACING_BOARDS()
+  BoardDriver racer[kBoards];  // in kBoardSeries' order
 #endif
   // The golf page (golf_settings.h): its scenes as bits.
   int golfscenes{kGolfAllScenes};
@@ -149,6 +153,9 @@ struct Settings {
   // Effect playlists (fx_playlists.h) and the one playing.
   FxStore fx{};
   FxPlayer player;
+  // The owner's rotation (rotation.h) and the row it has up.
+  RotStore rots{};
+  RotPlay rot{};
 };
 constexpr int kFavMax = 16;
 
@@ -188,6 +195,19 @@ void set_card(Settings &s, Card c, bool on) {
     *own = on;
   else
     s.cards_off = card_saved(c, s.cards_off, on);
+}
+
+// set_rotation_: with no rows it stays off; on, the first row goes up.
+void rot_turn(Settings &s, bool on) {
+  if (on == (s.rots.playing != 0) || (on && !rot_plays(s.rots.list[0])))
+    return;
+  s.rots.playing = on ? 1 : 0;
+  s.rots.held = 0;
+  s.rot = RotPlay{};
+  RotIn in;
+  in.can = 0xFFFF;
+  if (on)
+    rot_step(s.rots.list[0], s.rot, in);
 }
 
 void load(Settings &s, JsonObjectConst o) {
@@ -291,6 +311,8 @@ void load(Settings &s, JsonObjectConst o) {
   num("wxunit", s.wxunit);
   num("wxline", s.wxline);
   num("wxlook", s.wxlook);
+  num("wxsrc", s.wxsrc);
+  num("clklook", s.clklook);
   num("flrad", s.flrad);
   num("flface", s.flface);
   num("fllook", s.fllook);
@@ -318,13 +340,15 @@ void load(Settings &s, JsonObjectConst o) {
     s.f1moments = o["f1moments"].as<bool>();
   if (o["f1driver"].is<const char *>())
     s.f1driver = o["f1driver"].as<const char *>();
-#if LEAGUE_NASCAR()
-  if (o["nascardriver"].is<const char *>())
-    board_driver_from(o["nascardriver"].as<const char *>(), s.nascar);
+#if RACING_BOARDS()
+  for (uint8_t i = 0; i < kBoards; i++)
+    board_driver_from(o[kBoardSeries[i]->driver] | "", s.racer[i]);
 #endif
   // A case starts with a key set by its own value; the state has only flkey_set.
   if (o["flkey"].is<const char *>())
     s.flkey = o["flkey"].as<const char *>();
+  if (o["wxkey"].is<const char *>())
+    s.wxkeys[s.wxsrc] = o["wxkey"].as<const char *>();
   if (o["teamup"].is<const char *>())
     s.teamup = team_up_parse(o["teamup"].as<const char *>());
   if (o["teamword"].is<const char *>())
@@ -339,6 +363,8 @@ void load(Settings &s, JsonObjectConst o) {
     s.msgurl = o["msgurl"].as<const char *>();
   if (o["nick"].is<const char *>())
     s.nick = o["nick"].as<const char *>();
+  if (o["addr"].is<const char *>())
+    s.addr = o["addr"].as<const char *>();
   int collide = s.collide ? 1 : 0;
   num("collide", collide);
   s.collide = collide != 0;
@@ -413,6 +439,9 @@ void load(Settings &s, JsonObjectConst o) {
   bool holidayfx = s.wake.noholiday == 0;
   flag("holidayfx", holidayfx);
   s.wake.noholiday = holidayfx ? 0 : 1;
+  bool clkdate = s.wake.clock_nodate == 0;
+  flag("clkdate", clkdate);
+  s.wake.clock_nodate = clkdate ? 0 : 1;
   bool takeover = s.wake.notake == 0;
   flag("takeover", takeover);
   s.wake.notake = takeover ? 0 : 1;
@@ -431,6 +460,11 @@ void load(Settings &s, JsonObjectConst o) {
     }
     parse_fx_lists(text, fx_names(), s.fx);
   }
+  if (o["rots"].is<const char *>())
+    rot_parse(o["rots"].as<const char *>(), s.rots);
+  rot_turn(s, o["rot"] | false);
+  if (o["rothold"] | false)
+    s.rots.held = s.rot.row + 1;  // the first row, up at the start
   if (o["fxlist"].is<int>() && !fx_start(s.fx, s.player, (uint8_t) o["fxlist"].as<int>(), 0))
     s.player = FxPlayer{};
 }
@@ -649,6 +683,36 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       if (op.value <= s.fx.count && !fx_start(s.fx, s.player, (uint8_t) op.value, 0))
         s.player = FxPlayer{};
       break;
+    case SetKind::ROTS: {
+      // set_rotations_: the row up stays up, wherever it moved to.
+      const RotList was = s.rots.list[0];
+      rot_parse(op.text, s.rots);
+      s.rots.held = rot_held_after(was, s.rots.held, s.rots.list[0]);
+      rot_after_edit(was, s.rots.list[0], s.rot);
+      if (s.rots.playing == 0)
+        s.rot = RotPlay{};
+      break;
+    }
+    case SetKind::ROT:
+      rot_turn(s, op.on);
+      break;
+    case SetKind::ROT_GO:
+    case SetKind::ROT_HOLD: {
+      // rot_show_now_ and rot_play_on_
+      if (s.rots.playing == 0)
+        break;
+      if (op.kind == SetKind::ROT_HOLD && op.value == 0) {
+        rot_release(s.rots.list[0], s.rot, s.rot.game);
+        s.rots.held = 0;
+        break;
+      }
+      const int row = rot_find(s.rots.list[0], op.value, op.text);
+      if (row < 0)
+        break;
+      s.rots.held = op.kind == SetKind::ROT_HOLD ? (uint8_t) (row + 1) : 0;
+      rot_show_now(s.rots.list[0], s.rot, (uint8_t) row, 0, s.rot.game);
+      break;
+    }
     case SetKind::BOOTADDR: s.bootaddr = op.on; break;
     case SetKind::AUTOUPD: s.autoupd = op.on; break;
     case SetKind::BETA: s.beta = op.on; break;
@@ -667,6 +731,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::MSGURL: s.msgurl = op.text; break;
     case SetKind::MSGEVERY: s.msgevery = op.value; break;
     case SetKind::NICK: s.nick = op.text; break;
+    case SetKind::ADDR: s.addr = op.text; break;  // as if nothing else has the name
     case SetKind::HOOK: s.hook = op.text; break;
     case SetKind::PREGAME: s.pregame = op.value; break;
     // set_town(): a new town turns the card on, "" turns it off, the same
@@ -681,6 +746,12 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::WXUNIT: s.wxunit = op.value; break;
     case SetKind::WXLINE: s.wxline = op.value; break;
     case SetKind::WXLOOK: s.wxlook = op.value; break;
+    case SetKind::WXSRC: s.wxsrc = op.value; break;
+    case SetKind::WXKEY:
+      if (s.wxsrc != 0)
+        s.wxkeys[s.wxsrc] = op.text;
+      break;
+    case SetKind::CLOCK_LOOK: s.clklook = op.value; break;
     case SetKind::LEADERBOARDS: {
       LeaderboardsText t;
       t.on = (uint32_t) op.value;
@@ -702,7 +773,10 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::F1_DRIVER: s.f1driver = op.text; break;
     case SetKind::F1_LOOK: s.f1look = op.value; break;
 #if LEAGUE_NASCAR()
-    case SetKind::NASCAR_DRIVER: board_driver_from(op.text, s.nascar); break;
+    case SetKind::NASCAR_DRIVER: board_driver_from(op.text, s.racer[board_at(SportUp::NASCAR)]); break;
+#endif
+#if LEAGUE_INDYCAR()
+    case SetKind::INDYCAR_DRIVER: board_driver_from(op.text, s.racer[board_at(SportUp::INDYCAR)]); break;
 #endif
     case SetKind::GOLF_SCENES: s.golfscenes = op.mask; break;
     case SetKind::GOLF_MOMENTS: s.golfmoments = op.on; break;
@@ -725,6 +799,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::TEAM_WORD: s.teamword = op.text; break;
     case SetKind::BIG: s.big = op.value; break;
     case SetKind::HOLIDAYFX: s.wake.noholiday = op.on ? 0 : 1; break;
+    case SetKind::CLOCK_DATE: s.wake.clock_nodate = op.on ? 0 : 1; break;
     case SetKind::TAKEOVER: s.wake.notake = op.on ? 0 : 1; break;
     case SetKind::CELEB_NOW: break;  // a show on the panel, no setting
     case SetKind::WALK: s.walk = op.on; break;
@@ -810,6 +885,12 @@ void state_doc(const Settings &s, JsonDocument &doc) {
     }
   }
   doc["fxlist"] = s.player.list;
+  char rots[kRotTextMax];
+  rot_text(s.rots, rots, sizeof(rots));
+  doc["rots"] = (char *) rots;
+  doc["rot"] = s.rots.playing != 0;
+  doc["rothold"] = s.rots.held != 0;
+  doc["rotrow"] = s.rots.playing != 0 && s.rot.up ? s.rot.row + 1 : 0;
   std::vector<std::string> names, fx_lists;
   for (const auto &l : s.lists)
     names.push_back(l.first);
@@ -895,6 +976,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["msgurl"] = s.msgurl;
   doc["msgevery"] = s.msgevery;
   doc["nick"] = s.nick;
+  doc["addr"] = s.addr;
   doc["hook"] = s.hook;
   doc["pregame"] = s.pregame;
   doc["town"] = s.town;
@@ -902,6 +984,10 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["wxunit"] = s.wxunit;
   doc["wxline"] = s.wxline;
   doc["wxlook"] = s.wxlook;
+  doc["wxsrc"] = s.wxsrc;
+  doc["wxkey_set"] = !s.wxkeys[s.wxsrc].empty();
+  doc["clklook"] = s.clklook;
+  doc["clkdate"] = s.wake.clock_nodate == 0;
   doc["leaderboards"] = boards_text(s.leaderboards);
   doc["flrad"] = s.flrad;
   doc["flface"] = s.flface;
@@ -920,11 +1006,11 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["f1moments"] = s.f1moments;
   doc["f1driver"] = s.f1driver;
   doc["f1look"] = s.f1look;
-#if LEAGUE_NASCAR()
-  {
+#if RACING_BOARDS()
+  for (uint8_t i = 0; i < kBoards; i++) {
     char driver[40];
-    board_driver_text(s.nascar, driver, sizeof(driver));
-    doc["nascardriver"] = driver;
+    board_driver_text(s.racer[i], driver, sizeof(driver));
+    doc[kBoardSeries[i]->driver] = driver;
   }
 #endif
   {
@@ -952,8 +1038,12 @@ void state_doc(const Settings &s, JsonDocument &doc) {
 // A case with "if" is for a build with that league on.
 bool case_on(JsonObjectConst c) {
   const std::string league = c["if"] | "";
-  SCHECK(league.empty() || league == "NASCAR", "%s: no such league as %s", c["name"] | "?", league.c_str());
-  return league != "NASCAR" || LEAGUE_NASCAR();
+  if (league == "NASCAR")
+    return LEAGUE_NASCAR();
+  if (league == "INDYCAR")
+    return LEAGUE_INDYCAR();
+  SCHECK(league.empty(), "%s: no such league as %s", c["name"] | "?", league.c_str());
+  return true;
 }
 
 // Read from the switches' own text, so a league that is on and has lost its
@@ -1227,6 +1317,10 @@ void test_parse_set() {
   SCHECK(parse_set("msg", std::string(300, 'x'), op, kFavMax) && op.text.size() == kMsgTextMax, "msg is capped");
   SCHECK(parse_set("msg", "Caf\xE9 \xC3\xA9t\xC3", op, kFavMax) && op.text == "Caf \xC3\xA9t",
          "bytes that aren't UTF-8 are left out of a message");
+  SCHECK(parse_set("addr", " Den.local", op, kFavMax) && op.kind == SetKind::ADDR && op.text == "den", "addr");
+  SCHECK(parse_set("addr", "", op, kFavMax) && op.text.empty(), "an empty addr clears it");
+  SCHECK(!parse_set("addr", "den tv", op, kFavMax) && !parse_set("addr", "gameday-2f6a70", op, kFavMax),
+         "an address the panel can't have is refused");
   SCHECK(parse_set("nick", "Garage", op, kFavMax) && op.kind == SetKind::NICK && op.text == "Garage", "nick");
   SCHECK(parse_set("nick", std::string(100, 'x'), op, kFavMax) && op.text.size() == kNickMax, "nick is capped");
   SCHECK(parse_set("nick", "a\nb", op, kFavMax) && op.text == "a b", "nick is one line");
@@ -1673,7 +1767,7 @@ void test_playlists() {
   SCHECK(sport_rows(football | hoops) == (football | hoops), "two sports: a row each");
   SCHECK(sport_row_has(football | hoops, 1) && sport_row_has(football | hoops, 3) &&
              !sport_row_has(football | hoops, 2) && !sport_row_has(0xff, 0) && sport_row_has(0xff, 7) &&
-             !sport_row_has(0xff, 8),
+             !sport_row_has(0xff, kSportCount + 1),
          "rows by number");
   for (int s = 0; s < kSportCount; s++)
     SCHECK(std::string(kSportRowNames[s]).size() <= kListNameMax, "%s is longer than a playlist name", kSportRowNames[s]);
@@ -1773,12 +1867,22 @@ void test_list_sports() {
   SCHECK(sport_list_scan(NFL | NBA, teams).size() == 2, "a team's league that is a sport already: read once");
   SCHECK(sport_list_scan(NHL, {}).size() == 1, "sports alone");
   const uint8_t nfl = (uint8_t) League::NFL, nba = (uint8_t) League::NBA;
-  SCHECK(sport_list_keeps(NFL, teams, nfl, 21, 22), "any NFL game");
-  SCHECK(sport_list_keeps(NFL, teams, nba, 6, 13) && sport_list_keeps(NFL, teams, nba, 13, 6),
-         "the Mavericks game, home or away");
-  SCHECK(!sport_list_keeps(NFL, teams, nba, 13, 2), "another NBA game isn't in the rotation");
-  SCHECK(!sport_list_keeps(NFL, teams, (uint8_t) League::WNBA, 6, 2), "the same id in another league isn't the team");
-  SCHECK(sport_list_keeps(0, teams, nba, 13, 2), "no sport playlist: every game");
+  SCHECK(!sport_list_teams_only(NFL, nfl), "every NFL game");
+  SCHECK(sport_list_teams_only(NFL, nba), "the NBA for the Mavericks alone");
+  SCHECK(!sport_list_teams_only(0, nba), "no sport playlist: every game");
+  // The finals rotation's days are read again when the games they leave out
+  // change, and only then.
+  const std::vector<TeamRef> mavs = {{nba, 6}}, spurs = {{nba, 24}}, wnba = {{(uint8_t) League::WNBA, 6}};
+  const uint32_t key = sport_list_finals_key(0, NFL, teams);
+  SCHECK(sport_list_finals_key(0, 0, {}) == 0, "Live games: every game");
+  SCHECK(sport_list_finals_key(0, NFL | NBA, teams) == 0, "both teams' leagues read whole: every game");
+  SCHECK(sport_list_finals_key(0, NFL, {{nba, 0}}) == 0, "an empty slot is no team");
+  SCHECK(key != 0 && key == sport_list_finals_key(0, NFL, mavs), "the Cowboys' league is read whole anyway");
+  SCHECK(key == sport_list_finals_key(0, NFL, {teams[1], teams[0]}), "the order changes nothing");
+  SCHECK(key != sport_list_finals_key(0, NFL, spurs), "another team");
+  SCHECK(key != sport_list_finals_key(0, NFL, wnba), "the same id in another league");
+  SCHECK(sport_list_finals_key(1, NFL, mavs) != key, "a tournament row");
+  SCHECK(sport_list_finals_key(1, NFL, {}) != sport_list_finals_key(2, NFL, {}), "another tournament row");
 
   // '@lg' alone (the settings import, for a playlist sent without sports)
   // keeps the sports the playlist of that name has.
@@ -2137,7 +2241,15 @@ void test_remote() {
          "a saved favorite from a league this firmware doesn't know: the default");
   a = remote_resolve(1, future, kept, names, 1u << 1);
   SCHECK(a.kind == RemoteKind::FAVORITE && !a.solo && a.gone, "a button-only one too");
-  SCHECK(kRemoteKindLast == (uint8_t) RemoteKind::FXLIST, "FXLIST is the last kind a saved button can hold");
+
+  // keep, a game people keep score of themselves.
+  SCHECK(remote_parse("keep", t) && t.kind == 13 && remote_text(t) == "keep", "keep both ways");
+  SCHECK(!remote_parse("Keep", t) && !remote_parse("keep:", t) && !remote_parse("keepscore", t), "only the word itself");
+  remote_parse("keep", t);
+  a = remote_resolve(4, t, {}, {});
+  SCHECK(a.kind == RemoteKind::KEEP && !a.gone && !remote_is_page((uint8_t) a.kind),
+         "Keep score needs no favorites, and Showing stays as it is");
+  SCHECK(kRemoteKindLast == (uint8_t) RemoteKind::KEEP, "KEEP is the last kind a saved button can hold");
 
   // Button-only teams: the solo mask marks them among the favorites.
   const uint16_t solo = 1u << 3;  // favs[3], NHL 25
@@ -2175,6 +2287,18 @@ void test_remote() {
   SCHECK(solo_unused(1u << 0, favs, btn, 4) == 1, "the mark alone decides, not where it is");
   remote_parse("team:nhl:25", btn[3]);
   SCHECK(solo_unused(solo, favs, btn, 4) == 0, "any of the four buttons keeps it");
+  // Button 4's team is up on its own. Its mark goes once the team is no
+  // button-only team any more, and stays while it only moves.
+  SCHECK(!held_team_gone(4, btn, 4, favs, solo), "a button-only team up lost its mark");
+  SCHECK(!held_team_gone(0, btn, 4, favs, solo) && !held_team_gone(5, btn, 4, favs, solo), "no such button is held");
+  SCHECK(!held_team_gone(3, btn, 4, favs, solo), "a league button's mark is not a team's");
+  SCHECK(held_team_gone(4, btn, 4, favs, 0), "a full favorite now, still marked as held");
+  std::vector<TeamRef> left = favs, moved_to(favs.rbegin(), favs.rend());
+  for (auto &f : left)
+    if (f == TeamRef{NHL, 25})
+      f = TeamRef{};
+  SCHECK(held_team_gone(4, btn, 4, left, remap_mask(solo, favs, left)), "out of the favorites, still marked as held");
+  SCHECK(!held_team_gone(4, btn, 4, moved_to, remap_mask(solo, favs, moved_to)), "a move lost the held mark");
 
   SCHECK(parse_set("keepfav", "nfl:21", op, kFavMax) && op.kind == SetKind::KEEPFAV && op.team.league == NFL &&
              op.team.id == 21,

@@ -128,7 +128,8 @@ struct BootLog {
   uint32_t fault_boot;  // the boots count of the last fault's start
   uint8_t planned;      // 1 from on_shutdown until the next start
   uint8_t fault;        // Restart of the last crash, watchdog or brownout
-  uint8_t pad[2];
+  uint8_t dark;         // with planned: 1 when the panel was off as it went down
+  uint8_t pad[1];
   uint32_t check;
 };
 static_assert(sizeof(BootLog) == 32, "BootLog has padding");
@@ -169,6 +170,7 @@ inline Restart boot_log_start(BootLog &log, int reason, uint32_t build, int64_t 
   log.boots++;
   log.build = build;
   log.planned = 0;
+  log.dark = 0;
   if (restart_is_fault(r)) {
     log.fault = (uint8_t) r;
     log.fault_boot = log.boots;
@@ -178,12 +180,23 @@ inline Restart boot_log_start(BootLog &log, int reason, uint32_t build, int64_t 
   return r;
 }
 
-// On the way down from a restart the firmware asked for.
-inline void boot_log_planned(BootLog &log) {
+// On the way down from a restart the firmware asked for. dark: the panel is
+// off, and the next start leaves it off (boot_log_dark).
+inline void boot_log_planned(BootLog &log, bool dark) {
   if (!boot_log_valid(log))
     return;
   log.planned = 1;
+  log.dark = dark;
   boot_log_seal(log);
+}
+
+// Whether this start leaves the panel off: it was off, for any reason, when
+// the firmware restarted itself (an update, Reboot, the restart after a minute
+// without Wi-Fi). A power cut, a crash and a flash over USB light it. Ask it
+// before boot_log_start(), which starts the record over.
+inline bool boot_log_dark(const BootLog &log, int reason) {
+  return boot_log_valid(log) && log.dark != 0 &&
+         classify_restart(reason, log.planned != 0, false) == Restart::RESTART;
 }
 
 // Once the clock is set: the time a fault at this start happened.
@@ -221,6 +234,7 @@ struct Health {
   int rssi;
   int espn_status;      // HTTP status of the last ESPN read, 0 for no answer
   int64_t espn_ago;     // seconds since it, -1 before the first read
+  int64_t espn_out;     // seconds since ESPN's first missing answer, 0 while it answers
   const char *version;  // the release, "2026.10.0"
   int64_t built;        // the build's compile time, Unix seconds
   const char *channel;  // stable, beta, bar or none
@@ -241,9 +255,10 @@ inline int health_json(char *buf, size_t size, const Health &h) {
   char rssi[24] = "";
   if (h.wifi)
     snprintf(rssi, sizeof(rssi), ",\"rssi\":%d", h.rssi);
-  char espn[48] = "";
+  char espn[80] = "";
   if (h.espn_ago >= 0)
-    snprintf(espn, sizeof(espn), ",\"espn\":%d,\"espn_ago\":%lld", h.espn_status, (long long) h.espn_ago);
+    snprintf(espn, sizeof(espn), ",\"espn\":%d,\"espn_ago\":%lld,\"espn_out\":%lld", h.espn_status,
+             (long long) h.espn_ago, (long long) h.espn_out);
   return snprintf(buf, size,
                   "{\"up\":%lld,\"start\":\"%s\",\"boots\":%u%s,\"heap_kb\":%.1f,\"block_kb\":%.1f,"
                   "\"psram_kb\":%.1f%s%s,\"version\":\"%s\",\"built\":%lld,\"channel\":\"%s\"}",

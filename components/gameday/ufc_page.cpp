@@ -91,11 +91,20 @@ bool GamedayComponent::ufc_busy_(uint32_t now) const {
 }
 
 // Whether the page is up on a lit screen (only then does it read), and its
-// frames: four a second, enough for the round clock's seconds.
+// frames: four a second, enough for the round clock's seconds, and twenty a
+// second while a knockdown shakes a 256x64 or 128x128 screen.
 void GamedayComponent::ufc_tick_() {
   UfcData &d = this->ufc_;
   const uint32_t now = millis();
-  if (d.on && now - d.frame_ms >= 250) {
+  bool big = false;
+  if (d.on && d.moment.knockdown) {
+    lv_display_t *disp = lv_display_get_default();
+    ::espn::UfcCanvas screen;
+    screen.w = (int) lv_display_get_horizontal_resolution(disp);
+    screen.h = (int) lv_display_get_vertical_resolution(disp);
+    big = ::espn::ufc_fills(screen);
+  }
+  if (d.on && now - d.frame_ms >= ::espn::ufc_frame_every(d.moment, big, now)) {
     d.frame_ms = now;
     this->ufc_frame_();
   }
@@ -144,8 +153,12 @@ bool GamedayComponent::ufc_due_() {
   if (d.fail.waiting(now))
     return false;
   const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
-  const uint32_t every =
+  uint32_t every =
       ::espn::ufc_read_every(d.card, tnow, this->ufc_held_() != 0, d.info_missed, d.info_wait.waiting(now));
+  // Dark, only a walkout or the bout before it ending matters: once a minute,
+  // as a dark panel reads a team's game near its start (standby_every_ms)
+  if (this->standby_)
+    every = std::max(every, ::espn::kUfcNearMs);
   return d.read_ms == 0 || now - d.read_ms >= every || ::espn::ufc_clock_came(d.no_clock, tnow);
 }
 

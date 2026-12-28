@@ -15,9 +15,10 @@ next release" notes out of the docs), so naming the release is mechanical:
 2. Work out the version the way a beta does (scripts/beta_version.py): the
    newest tag plus one, or YYYY.M.0 in a new month.
 3. Open "Release prep: vX.Y.Z" into dev, which renames `## Unreleased` to
-   `## vX.Y.Z` and sets `version` in firmware/gameday-common.yaml, wait for
-   its checks and merge it.
-4. Open "Promote dev to beta for vX.Y.Z". The promotion is never merged
+   `## vX.Y.Z`, sets `version` in firmware/gameday-common.yaml and deletes
+   the beta-tests files that already shipped, wait for its checks and merge it.
+4. Open "Promote dev to beta for vX.Y.Z", with what to test on the beta
+   (scripts/beta_tests.py) in its description. The promotion is never merged
    here: it merges on the repo owner's go, once its checks are green.
 
 Run it again after a failure: a step already done (the prep merged, the
@@ -36,6 +37,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import beta_tests  # noqa: E402
 import beta_version  # noqa: E402
 import changelog_check  # noqa: E402
 
@@ -131,13 +133,14 @@ def find_pr(base, head):
 
 def prep_body(version):
     """The release prep PR's description. It passes the PR checks in
-    docs-check.yml: the no-docs line, and the Not tested line
-    (scripts/not_tested_check.py)."""
+    docs-check.yml: the no-docs line, the Not tested line and the no beta
+    test line (scripts/pr_check.py)."""
     return (f"Names the release on dev: `## Unreleased` becomes `## v{version}` in CHANGELOG.md "
             f"and `version` in {YAML} is `{version}`. Made by scripts/promote.py.\n\n"
             "No owner-visible change, no docs: the release's notes and docs went in with each change.\n\n"
             "Not tested: nothing new, it only renames a heading and sets the version; "
-            "each change was tested in its own PR.\n")
+            "each change was tested in its own PR.\n\n"
+            "No beta test: each change brought its own.\n")
 
 
 def prep(version, dry_run):
@@ -154,6 +157,9 @@ def prep(version, dry_run):
             y = wt / YAML
             y.write_text(set_version(y.read_text(encoding="utf-8"), version), encoding="utf-8", newline="\n")
             run("git", "add", "CHANGELOG.md", YAML, cwd=wt)
+            shipped = beta_tests.shipped(DEV)
+            if shipped:
+                run("git", "rm", "-q", "--", *shipped, cwd=wt)
             run("git", "commit", "-m", f"Release prep: v{version}", cwd=wt)
             run("git", "push", "-u", "origin", branch, cwd=wt)
         finally:
@@ -175,17 +181,32 @@ def prep(version, dry_run):
     return number
 
 
+def with_new_tests(body, tests):
+    """The open promotion's description with the lines dev gained since, or None when it has them all."""
+    have = {line[6:].strip() for line in body.splitlines() if line.startswith("- [")}
+    new = beta_tests.markdown([t for t in tests if t["text"] not in have])
+    return f"{body.rstrip()}\n\n## Added to this beta since\n\n{new}\n" if new else None
+
+
 def promote(version, prep_number, dry_run):
     existing = find_pr("beta", "dev")
     if existing:
         print(f"The promotion is already open: #{existing}.")
+        body = with_new_tests(run("gh", "pr", "view", existing, "-R", REPO, "--json", "body", "--jq", ".body"),
+                              beta_tests.unreleased(DEV))
+        if body and not dry_run:
+            run("gh", "pr", "edit", existing, "-R", REPO, "--body", body)
+        if body:
+            print("Its description " + ("would gain" if dry_run else "gained") + " the new lines to test.")
         return
     changelog = show(DEV, "CHANGELOG.md")
     notes = section_text(changelog, f"v{version}")
     if dry_run and not notes:  # the prep that renames the heading hasn't run
         notes = section_text(changelog, "Unreleased")
     prep_line = f", with the release prep (#{prep_number})" if prep_number else ""
-    body = (f"Promotes dev to beta for v{version}{prep_line}.\n\n{notes}\n\n"
+    tests = beta_tests.markdown(beta_tests.unreleased(DEV))
+    tests = f"## What to test on this beta\n\n{tests}\n\n" if tests else ""
+    body = (f"Promotes dev to beta for v{version}{prep_line}.\n\n{notes}\n\n{tests}"
             "Tested: dev's checks are green at the release prep. The beta's hardware sign-off follows this promotion.\n")
     if dry_run:
         print(f"Would open 'Promote dev to beta for v{version}' with this description:\n\n{body}")
@@ -225,6 +246,12 @@ def selftest():
     assert past_untagged("2026.11.2", cl.replace("## v2026.11.1", "## v2026.11.2")) == "2026.11.3"
     assert past_untagged("2026.11.2", cl) == "2026.11.2"
     assert past_untagged("2026.11.2", "# Changelog\n\n## Unreleased\n\n## v2026.11.2\n\nS.\n") == "2026.11.2"
+    a, b = ({"who": "try", "run": None, "text": f"Pick team {n}. Its next game shows."} for n in "ab")
+    assert with_new_tests(f"x\n- [x] {a['text']}\n", [a]) is None
+    more = with_new_tests(f"x\n- [x] {a['text']}\n", [a, b])
+    longer = with_new_tests(f"- [ ] {a['text']} So does its score.\n", [a])
+    assert longer and longer.endswith(f"- [ ] {a['text']}\n"), longer
+    assert "- [x] Pick team a" in more and more.count("Pick team a") == 1 and "- [ ] Pick team b" in more, more
     print("selftest ok")
 
 

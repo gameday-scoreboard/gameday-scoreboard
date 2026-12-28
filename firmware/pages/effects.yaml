@@ -31,7 +31,8 @@
 # What shows while an effect runs: the effect, nothing else. The panel's own
 # pages are LVGL, which is paused, so a score, the countdown, the line score,
 # a favorite's score banner and the message card wait until the page changes.
-# Show now (the picture library's "show it at once") is the one thing drawn
+# Show now (the picture library's "show it at once") and a rare plane that
+# takes the panel (components/gameday/rare_take.cpp) are the only things drawn
 # over an effect without leaving it: the effect and its playlist pause for
 # the picture's time and carry on after (gd_fx_hold, gd_fx_unhold).
 # Anything that tells the owner something is wrong, or is the owner asking
@@ -257,13 +258,25 @@ esphome:
                 id(gd_fx_restoring) = false;
               if (pin != id(gd_fx_pinned) && !id(gd_fx_installing)) {
                 id(gd_fx_pinned) = pin;
-                id(gd_fx_pin_sync).execute();
+                id(gameday_ctl).sync_pick();
               }
             });
+            // Up over any page, so an effect in the owner's rotation waits
+            // for them.
+            id(gameday_ctl).set_fx_covers([]() {
+              return id(qc_active) || id(reg_active) || !lv_obj_is_hidden(id(boot_overlay));
+            });
             id(gd_fx_list_select).add_on_state_callback([](size_t index) {
+              // Picked while the owner's rotation had Effects up: the page
+              // didn't change, so the callback above never pinned it.
+              if (index > 0 && !id(gd_fx_pinned) && !id(gameday_ctl).fx_between_up() && !id(gd_fx_installing) &&
+                  id(page_manager).current_option() == "Effects") {
+                id(gd_fx_pinned) = true;
+                id(gameday_ctl).sync_pick();
+              }
               if ((int) index != id(gd_fx_list_at) && !id(gd_fx_installing)) {
                 id(gd_fx_list_at) = (int) index;
-                id(gd_fx_pin_sync).execute();
+                id(gameday_ctl).sync_pick();
               }
             });
             if (id(gd_fx_pinned)) {
@@ -274,25 +287,18 @@ esphome:
               if (why == ESP_RST_PANIC || why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT || why == ESP_RST_WDT) {
                 ESP_LOGW("effects", "Not back on Effects: the panel restarted from a crash or a freeze");
                 id(gd_fx_pinned) = false;
-                id(gd_fx_pin_sync).execute();
+                id(gameday_ctl).sync_pick();
               } else if (!id(gameday_ctl).display_on()) {
                 // Asleep after a game (the boot step at 300): Power off ends
                 // an effect, so the panel wakes on the Scoreboard.
                 id(gd_fx_pinned) = false;
-                id(gd_fx_pin_sync).execute();
+                id(gameday_ctl).sync_pick();
               } else {
                 id(gd_fx_restoring) = true;
               }
             }
 
 script:
-  # Into flash at once, as gd_sb_pin_sync does for the Smart board.
-  - id: gd_fx_pin_sync
-    mode: restart
-    then:
-      - delay: 1100ms
-      - lambda: 'id(gameday_ctl).sync_soon();'
-
   # Effects back after a restart, once the boot screen is done with the
   # panel on Wi-Fi (boot_hide in pages/boot.yaml). Until then the boot screen
   # has the setup QR code and the Wi-Fi messages, which an effect would
@@ -302,12 +308,17 @@ script:
       - lambda: |-
           if (!id(gd_fx_restoring))
             return;
+          // The owner's rotation came back instead, and has its own order
+          if (id(gameday_ctl).rotating()) {
+            id(gd_fx_restoring) = false;
+            return;
+          }
           // Turned off or dark for the night since the start: both end an
           // effect, so the panel wakes on the Scoreboard.
           if (id(gameday_ctl).screen_dark()) {
             id(gd_fx_restoring) = false;
             id(gd_fx_pinned) = false;
-            id(gd_fx_pin_sync).execute();
+            id(gameday_ctl).sync_pick();
             return;
           }
           const int at = id(gd_fx_list_at);
@@ -392,18 +403,18 @@ script:
                 // After the game only puts one up on a lit panel.
                 if (!id(gameday_ctl).display_on() && !id(gameday_ctl).fx_between_up())
                   id(gd_display).turn_on().perform();
-            # A Show now picture is up (somebody picked Effects, a playlist
-            # or After the game put it up during one): the picture keeps the
-            # screen for its time, and the effect starts after it
-            # (gd_fx_unhold).
+            # A Show now picture or a rare plane is up (somebody picked
+            # Effects, a playlist or After the game put it up during one), or
+            # somebody is keeping score: that keeps the screen for its time,
+            # and the effect starts after it (gd_fx_unhold).
             - if:
                 condition:
-                  lambda: 'return id(gameday_ctl).show_now_up();'
+                  lambda: 'return id(gameday_ctl).over_page_up() || id(gameday_ctl).keep_up();'
                 then:
                   - lambda: |-
                       id(gd_fx_saved_loop_ms) = App.get_loop_interval();
                       id(gameday_ctl).set_fx_held(true);
-                      ESP_LOGI("effects", "Effects on, paused until the Show now picture is done: %s",
+                      ESP_LOGI("effects", "Effects on, paused until the picture over it is done: %s",
                                id(gd_fx).current_effect_name().c_str());
                   # Picked on a panel dark for the night, which this pick
                   # lights (night_skip above): the dark check leaves LVGL
@@ -433,7 +444,9 @@ script:
           id(gd_fx).enable_loop();
           ESP_LOGI("effects", "Effects on: %s", id(gd_fx).current_effect_name().c_str());
 
-  # Show now over the Effects page (components/gameday/media_card.cpp): the
+  # Show now over the Effects page (components/gameday/media_card.cpp), and
+  # Keep score (keep_score_screen.cpp) and a rare plane (rare_take.cpp), which
+  # fire the same two actions: the
   # effect draws with LVGL paused, so the picture on LVGL's top layer would
   # play where nobody sees it. The effect pauses instead, and LVGL draws the
   # picture over the black Effects page. Showing stays Effects, so the
@@ -451,7 +464,7 @@ script:
                 id(gameday_ctl).set_fx_held(true);
                 id(gd_fx).disable_loop();
                 App.set_loop_interval(id(gd_fx_saved_loop_ms));
-                ESP_LOGI("effects", "Effect paused for Show now: it and its playlist carry on after the picture");
+                ESP_LOGI("effects", "Effect paused for a picture over it: it and its playlist carry on after");
             - lvgl.resume:
             # LVGL marked nothing dirty while paused
             - script.execute: gd_repaint
@@ -470,7 +483,7 @@ script:
           then:
             - lambda: |-
                 id(gameday_ctl).set_fx_held(false);
-                ESP_LOGI("effects", "Show now is done: back to the effect");
+                ESP_LOGI("effects", "The picture is done: back to the effect");
             - lvgl.pause:
             - script.execute: gd_fx_run
 

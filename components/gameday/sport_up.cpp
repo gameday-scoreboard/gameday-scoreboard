@@ -80,16 +80,29 @@ bool GamedayComponent::sport_live_() const {
   return ::espn::sport_by_chips(this->live_mode_(), this->no_team_default(), this->sport_list_() != 0);
 }
 
-// The Scoreboard is on a lit screen in Favorite teams or Live games, with the
-// clock set and no demo playing: the only time it puts a sport up, or reads
-// to find one. Not in the seconds an effect between games steps aside for a
-// card's turn: the sport would cover the card, then go with it.
+bool GamedayComponent::sport_lit_() {
+  return !this->standby_ && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
+}
+
+// Favorite teams or Live games on the Scoreboard, or on a page After the game
+// put up over it, with the clock set and no demo playing: the only time it
+// reads to find a sport. One that is on takes After the game's page down
+// (wake.h wake_page_between). On a dark screen only with Game-day wake on,
+// which turns the panel on for it, and not while the night schedule has the
+// screen off: that night stays dark, and a race still on at its end wakes the
+// panel then.
+bool GamedayComponent::sport_look_() {
+  return (this->favorites_mode_() || this->live_mode_()) && this->showing_now_() != ::espn::Showing::PICKED &&
+         (this->sport_lit_() || (this->wake_.on && this->night_now_ != ::espn::Night::DARK)) && this->clock_set_() && !this->demo_playing_();
+}
+
+// On a lit screen with the Scoreboard itself up: the only time it puts a sport
+// up. Not in the seconds an effect between games steps aside for a card's
+// turn: the sport would cover the card, then go with it.
 bool GamedayComponent::sport_board_() {
   if (this->showing_now_() == ::espn::Showing::BOARD && this->fx_has_screen_() && !this->msg_holds_())
     return false;
-  return (this->favorites_mode_() || this->live_mode_()) && this->showing_now_() == ::espn::Showing::BOARD && !this->standby_ &&
-         this->power_on_ && this->display_on() && this->guard_brightness(255) != 0 && this->clock_set_() &&
-         !this->demo_playing_();
+  return this->showing_now_() == ::espn::Showing::BOARD && this->sport_lit_() && this->sport_look_();
 }
 
 bool GamedayComponent::sport_up_(::espn::SportUp s) const {
@@ -104,16 +117,24 @@ bool GamedayComponent::ufc_follows_() const {
   return this->sport_live_() ? (this->live_sports() & ::espn::kLiveUfc) != 0 : this->ufc_.follow.fighter[0].id != 0;
 }
 
-bool GamedayComponent::f1_watch_() { return this->f1_follows_() && this->sport_board_(); }
+// Dark, only a driver, golfer or fighter somebody picked wakes the panel, so a
+// Live games chip alone reads nothing there.
+bool GamedayComponent::f1_watch_() {
+  return this->f1_follows_() && (this->f1_data_.prefs.driver[0] != '\0' || this->sport_lit_()) && this->sport_look_();
+}
 
-bool GamedayComponent::ufc_watch_() { return this->ufc_follows_() && this->sport_board_(); }
+bool GamedayComponent::ufc_watch_() {
+  return this->ufc_follows_() && (this->ufc_.follow.fighter[0].id != 0 || this->sport_lit_()) && this->sport_look_();
+}
 
 // The tours read to find a round on: the followed golfers' in Favorite
 // teams, the Golf page's own tours with the Golf chip in Live games.
-uint8_t GamedayComponent::golf_watch_slots_() const {
-  if (this->sport_live_())
-    return (this->live_sports() & ::espn::kLiveGolf) != 0 ? this->golf_page_slots_() : 0;
-  return this->golf_fav_slots_();
+uint8_t GamedayComponent::golf_watch_slots_() {
+  if (!this->sport_live_())
+    return this->golf_fav_slots_();
+  if ((this->live_sports() & ::espn::kLiveGolf) == 0)
+    return 0;
+  return this->golf_page_slots_() & (this->sport_lit_() ? 0xFF : this->golf_fav_slots_());
 }
 
 uint8_t GamedayComponent::golf_fav_slots_() const {
@@ -128,10 +149,10 @@ uint8_t GamedayComponent::golf_fav_slots_() const {
   return slots;
 }
 
-// The page up now: a sport's, else two or four games, else the board's.
+// The page up now (win_turn.h).
 ::espn::SportUp GamedayComponent::sport_page_() const {
   const SportPick &p = this->sport_;
-  return p.turn.up == ::espn::SportUp::NONE && p.games.page ? ::espn::SportUp::GAMES : p.turn.up;
+  return ::espn::page_up(p.turn.up, p.games.page, p.wins.on);
 }
 
 bool GamedayComponent::board_page_up_() const {
@@ -149,21 +170,30 @@ void GamedayComponent::sport_put_(::espn::SportUp was) {
     this->sport_.games.frame_ms = millis() - 250;
   if (up == ::espn::SportUp::UFC)
     this->ufc_.frame_ms = this->ufc_.tick_ms = millis() - 250;
+#if RACING_BOARDS()
+  // One series handing the racing page to another: it is up already
+  if (::espn::sport_page_of(up) == ::espn::sport_page_of(was))
+    return;
+#endif
   if (this->sport_.show != nullptr && this->showing_now_() == ::espn::Showing::BOARD)
     this->sport_.show(::espn::sport_page_of(up));
 }
 
 // Whether the page on the screen is in the middle of a celebration, a film or
-// a result, which a switch waits for (sport_step). With two or four games up a
-// celebration plays under them, unseen, so nothing waits for it.
+// a result, which a switch waits for (sport_step), and a win (win_turn.h). With
+// two or four games up a celebration plays under them, unseen, so nothing
+// waits for it.
 bool GamedayComponent::sport_busy_(uint32_t now) const {
+  if (this->sport_.wins.on)
+    return true;
   switch (this->sport_page_()) {
     case ::espn::SportUp::NONE:
-      return this->walk_off_win_ms_ != 0 || (this->splash_ms_ != 0 && now - this->splash_ms_ < this->splash_play_ms_);
+      return this->sport_.wins.holds(now) || this->walk_off_win_ms_ != 0 ||
+             (this->splash_ms_ != 0 && now - this->splash_ms_ < this->splash_play_ms_);
     case ::espn::SportUp::F1:
       return ::espn::f1_moment_on(this->f1_data_.dir, this->f1_data_.race, this->f1_data_.prefs.moments != 0, now);
     case ::espn::SportUp::GOLF:
-      return ::espn::golf_film_on(this->golf_page_.ps, now);
+      return ::espn::golf_film_on(this->golf_page_.ps, now, this->golf_page_pick_());
     case ::espn::SportUp::UFC:
       return this->ufc_busy_(now);
     default:
@@ -171,47 +201,133 @@ bool GamedayComponent::sport_busy_(uint32_t now) const {
   }
 }
 
+// Favorite teams: when the turn of the favorite on the board began, less the
+// time a sport hid it. The idle playlist goes on as it was: a sport never
+// takes turns with it.
+int64_t GamedayComponent::fav_turn_since_(int64_t now_epoch) const {
+  if (!this->fav_locked_)
+    return this->fav_base_since_;
+  return ::espn::turn_since<int64_t>(this->fav_base_since_, ::espn::sport_hid_ms(this->sport_.turn, millis()) / 1000,
+                                     now_epoch);
+}
+
+// The same for the game Live games follows. Only while its next switch comes
+// on the plain timer: Pick the best game waits for a break in the game, and
+// Stick with a favorite up looks slowly, whatever the screen shows.
+uint32_t GamedayComponent::live_turn_since_(uint32_t now) const {
+  const bool on_fav = this->take_over_() && this->live_fav_ >= 0;
+  if (this->live_fallback_ || this->live_none_ || this->live_started_ms_ == 0 ||
+      !::espn::rotate_on_timer(on_fav && this->prefs4_.collide == 0, on_fav, this->best_game()))
+    return this->live_started_ms_;
+  const uint32_t since = ::espn::turn_since(this->live_started_ms_, ::espn::sport_hid_ms(this->sport_.turn, now), now);
+  return since == 0 ? 1 : since;  // 0 is no game picked
+}
+
 // Twice a second: which of the three is on for the owner, and whose turn it
 // is against a live game of theirs (Switch every). A change puts the page up
-// or the board's page back, unless Showing has another page on the screen.
+// or the board's page back, unless Showing has another page on the screen. A
+// win of the owner's team takes the screen in between (win_turn.h).
 void GamedayComponent::sport_tick_() {
   SportPick &p = this->sport_;
   const uint32_t now = millis();
-  if (now - p.tick_ms < 500)
+  if (now - p.tick_ms < 500 && !p.wins.over(now))
     return;
   p.tick_ms = now;
+  p.on = {};
   ::espn::SportUp want = ::espn::SportUp::NONE;
   const bool board = this->sport_board_();
-  if (board) {
+  const bool golf_was_on = p.golf_on;
+  p.golf_on = false;
+  if (this->sport_look_()) {
     const int64_t t = (int64_t) this->time_->timestamp_now();
     const bool live = this->sport_live_();
-    const bool f1 = ::espn::f1_on_for(this->f1_data_.week, t, this->f1_follows_());
-    bool golf = false;
-    if (this->golf_ != nullptr) {
-      const uint8_t slots = this->golf_watch_slots_();
-      for (uint8_t s = 0; s < ::espn::kGolfSlots && !golf; s++)
-        golf = (slots & (1u << s)) != 0 && (live ? ::espn::golf_round_on(this->golf_->board[s])
-                                                 : ::espn::golf_on_for(this->golf_->board[s]));
+    const bool dark = !this->sport_lit_();
+    const uint8_t lead = this->wake_.lead;
+    p.on.look = true;
+    // After the game waits for what the Scoreboard puts up; the panel wakes
+    // only for the driver, golfers and fighters somebody picked, in Live games
+    // too (due), and only theirs brighten a dimmed night (mine).
+    auto racing = [&](uint8_t bit, const ::espn::F1Weekend &w, uint32_t ok_ms, bool shown, bool picked) {
+      ::espn::sport_note(p.on, bit, shown, ::espn::sport_read_known(dark, w.valid, ok_ms, now),
+                         ::espn::f1_holds(w, t, shown), ::espn::f1_due(w, t, lead, picked), picked);
+    };
+    racing(::espn::kLiveF1, this->f1_data_.week, this->f1_data_.week_ok_ms, this->f1_follows_(),
+           this->f1_data_.prefs.driver[0] != '\0');
+    const uint8_t slots = this->golf_watch_slots_();
+    bool golf = false, golf_due = false, golf_known = this->golf_ != nullptr;
+    for (uint8_t s = 0; s < ::espn::kGolfSlots && this->golf_ != nullptr; s++) {
+      if ((slots & (1u << s)) == 0)
+        continue;
+      const ::espn::GolfBoard &b = this->golf_->board[s];
+      // One tour's old board doesn't hide another's
+      if (!::espn::sport_read_known(dark, b.valid, this->golf_->read_ms[s], now)) {
+        golf_known = false;
+        continue;
+      }
+      golf_due = golf_due || ::espn::golf_on_for(b);
+      golf = golf || (live ? ::espn::golf_round_on(b) : ::espn::golf_on_for(b));
     }
     const uint32_t held = this->ufc_held_();
     const bool ufc = this->ufc_follows_() && (live ? ::espn::ufc_any_on(this->ufc_.card, held)
                                                    : ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held));
-#if LEAGUE_NASCAR()
-    const bool nascar = ::espn::f1_on_for(this->nascar_.week, t, this->nascar_follows_());
-#else
-    constexpr bool nascar = false;
+    ::espn::sport_note(p.on, ::espn::kLiveUfc, this->ufc_follows_(),
+                       ::espn::sport_read_known(dark, this->ufc_.card.valid, this->ufc_.ok_ms, now), ufc,
+                       ::espn::ufc_due(this->ufc_.card, this->ufc_.follow, held, t, lead),
+                       ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held));
+#if RACING_BOARDS()
+    for (const BoardData &d : this->boards_.of)
+      racing(d.series().chip, d.week, d.week_ok_ms, this->board_follows_(d), d.driver.id != 0);
 #endif
-    want = ::espn::sport_want(p.turn.up, f1, golf, ufc, nascar);
+    if (board) {
+      bool race = ::espn::f1_holds(this->f1_data_.week, t, this->f1_follows_());
+#if RACING_BOARDS()
+      for (const BoardData &d : this->boards_.of)
+        race = race || ::espn::f1_holds(d.week, t, this->board_follows_(d));
+#endif
+      const bool film = !golf && golf_was_on && slots != 0 &&
+                        ::espn::golf_film_on(this->golf_page_.ps, now, this->golf_page_pick_());
+      p.golf_on = ::espn::golf_stays(golf, golf_was_on, film, race || ufc);
+#if RACING_BOARDS()
+      const ::espn::SportUp next_race = this->board_up_next_(p.turn.up, t, p.golf_on);
+#else
+      constexpr ::espn::SportUp next_race = ::espn::SportUp::NONE;
+#endif
+      want = ::espn::sport_want(p.turn.up, ::espn::f1_wants(this->f1_data_.week, t, this->f1_follows_(), p.golf_on),
+                                p.golf_on, ufc, next_race);
+    }
+    // After the game waits for a round's last films too, and a followed
+    // golfer's keep a dimmed night bright
+    ::espn::sport_note(p.on, ::espn::kLiveGolf, slots != 0, golf_known || golf || p.golf_on, golf || p.golf_on,
+                       golf_due ? 1 : 0, golf_due || (p.golf_on && !live));
   }
   const ::espn::SportUp was = this->sport_page_();
+  // Keep score covers the board, so a win would play behind it
+  const bool seen = board && !this->keep_up();
+  p.wins.board_game(::espn::spot_event(this->game_.event_id));
+  ::espn::CelebPlan win;
+  const bool won = p.wins.step(seen, seen && this->sport_busy_(now), now, win);
   const bool games = this->games_step_(now);
   // Turns are with a live game of the owner's teams or sport playlist. With
   // no team picked and no playlist the board follows anyone's game, so the
   // followed driver, golfer or fighter keeps the screen.
   const bool game = this->board_live_() && (!this->no_team_default() || this->sport_list_() != 0);
-  if (!::espn::sport_step(p.turn, want, game, now, ::espn::sport_turn_ms(this->rotate_s()),
-                          board && this->sport_busy_(now)) &&
-      !games) {
+  const bool hid = p.turn.up != ::espn::SportUp::NONE;
+  const int64_t fav_since = hid ? this->fav_turn_since_((int64_t) this->time_->timestamp_now()) : 0;
+  const uint32_t live_since = this->live_turn_since_(now);
+  const bool turned = ::espn::sport_step(p.turn, want, game, now, ::espn::sport_turn_ms(this->rotate_s()),
+                                         board && this->sport_busy_(now));
+  if (hid && p.turn.up == ::espn::SportUp::NONE) {
+    // The board is back: its game's turn goes on from where it stood
+    this->fav_base_since_ = fav_since;
+    this->live_started_ms_ = live_since;
+    if (this->live_mode_() && this->schedule_.valid && !this->live_none_ && !this->live_fallback_ &&
+        !this->backing_off_()) {
+      const uint32_t wait = this->interval_for_phase_();
+      if ((int32_t) (this->next_fetch_ms_ - (now + wait)) > 0)
+        this->schedule_next_(wait);  // the read waited as if no switch were coming
+    }
+  }
+  if (!turned && !games && this->sport_page_() == was && !won) {
     const bool on_board = this->showing_now_() == ::espn::Showing::BOARD;
     if (p.show != nullptr && p.board_shown != nullptr &&
         ::espn::sport_reshow(was, on_board, on_board && p.board_shown())) {
@@ -221,6 +337,13 @@ void GamedayComponent::sport_tick_() {
     return;
   }
   this->sport_put_(was);
+  if (won) {
+    const bool plain = win.kind == ::espn::CelebKind::NONE;
+    ESP_LOGI(TAG, "Scoreboard: %s takes the screen for %u ms", plain ? "the final" : win.text.c_str(),
+             (unsigned) win.duration_ms);
+    if (!plain)
+      this->play_plan_(win);
+  }
 }
 
 }  // namespace gameday

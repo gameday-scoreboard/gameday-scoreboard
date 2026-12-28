@@ -159,14 +159,8 @@ inline uint8_t wx_report_code(const char *weather, int cover, bool cold) {
 namespace detail {
 
 inline void fill_stations_filter(JsonObject r) {
-  r["icaoId"] = true;
-  r["obsTime"] = true;
-  r["lat"] = true;
-  r["lon"] = true;
-  r["temp"] = true;
-  r["wxString"] = true;
-  r["cover"] = true;
-  r["clouds"][0]["cover"] = true;
+  keep(r, {"icaoId", "obsTime", "lat", "lon", "temp", "wxString", "cover"});
+  keep(keep_each(r, "clouds"), {"cover"});
 }
 
 // The stations nearest the town, nearest first, each with its newest report.
@@ -298,11 +292,11 @@ struct WxStationReads {
 };
 
 // The forecast with the station's report as the weather now, while the report
-// is fresh. Feels like moves with the temperature, and today's high and low
+// is fresh; one from the owner's own source stays as it is. Feels like moves with the temperature, and today's high and low
 // make room for it, so the numbers side by side agree.
 inline WxForecast wx_with_station(const WxForecast &f, const WxStation &s, int64_t now) {
   WxForecast w = f;
-  if (!f.valid || !s.valid || now <= 0 || now - s.at >= kWxStationFreshS)
+  if (!f.valid || f.own != 0 || !s.valid || now <= 0 || now - s.at >= kWxStationFreshS)
     return w;
   if (f.feel10 != kWxNoFact)
     w.feel10 = (int16_t) (f.feel10 + s.t10 - f.t10);

@@ -13,7 +13,7 @@ These pages are for makers who build their own. If you bought a Game Day Scorebo
 
 - A board: the Waveshare ESP32-S3-RGB-Matrix, the board in a Game Day Scoreboard, or an ESP32-S3 board with 16 MB of flash and 8 MB of octal PSRAM, like a dev board with an N16R8 module, on the MoonHub75 pinout. A MoonHub75 board is already wired that way.
 - A button from GPIO0 to ground. The Waveshare board's BOOT button and the BOOT button on most dev boards are already wired that way.
-- One 64x64 HUB75 panel, two 64x64 panels side by side, or one 128x64 panel. For a bigger screen, 256x64 or 128x128, two 128x64 panels or four 64x64; see [Bigger screens](/diy/panels/#bigger-screens-256x64-and-128x128).
+- One 64x64 HUB75 panel, two 64x64 panels side by side, or one 128x64 panel. For a wider screen, three 64x64 panels side by side make 192x64. For a bigger screen, 256x64 or 128x128, two 128x64 panels or four 64x64; see [Bigger screens](/diy/panels/#bigger-screens-256x64-and-128x128).
 - A 5 V power supply rated for the panel.
 - A 2.4 GHz Wi-Fi network. The panel doesn't join 5 GHz networks.
 - A USB cable and a computer with Chrome or Edge for the first install.

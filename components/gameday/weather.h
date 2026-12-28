@@ -90,6 +90,7 @@ constexpr int16_t kWxNoFact = INT16_MIN;
 struct WxForecast {
   bool valid{false};
   bool nws{false};  // the days are the National Weather Service's (nws.h), not Open-Meteo's
+  uint8_t own{0};   // all of it is from the owner's own source, a WxSrc; 0 the usual ones
   int t10{0};  // now
   // The Weather page's facts now: feels like (tenths of a degree F), the
   // humidity in percent and the wind in tenths of a km/h; each kWxNoFact
@@ -185,47 +186,22 @@ inline std::string forecast_url(float lat, float lon, const char *tz_iana) {
 namespace detail {
 
 inline void fill_geocode_filter(JsonDocument &f) {
-  JsonObject r = f["results"].add<JsonObject>();
-  r["name"] = true;
-  r["admin1"] = true;
-  r["country"] = true;
-  r["country_code"] = true;
-  r["latitude"] = true;
-  r["longitude"] = true;
+  keep(keep_each(f.to<JsonObject>(), "results"),
+       {"name", "admin1", "country", "country_code", "latitude", "longitude"});
 }
 
 inline void fill_where_filter(JsonDocument &f) {
-  f["cityName"] = true;
-  f["regionName"] = true;
-  f["countryName"] = true;
-  f["countryCode"] = true;
-  f["latitude"] = true;
-  f["longitude"] = true;
+  keep(f.to<JsonObject>(), {"cityName", "regionName", "countryName", "countryCode", "latitude", "longitude"});
 }
 
 inline void fill_forecast_filter(JsonDocument &f) {
-  f["utc_offset_seconds"] = true;
-  f["elevation"] = true;
-  JsonObject c = f["current"].to<JsonObject>();
-  c["temperature_2m"] = true;
-  c["weather_code"] = true;
-  c["is_day"] = true;
-  c["apparent_temperature"] = true;
-  c["relative_humidity_2m"] = true;
-  c["wind_speed_10m"] = true;
-  JsonObject d = f["daily"].to<JsonObject>();
-  d["time"] = true;
-  d["weather_code"] = true;
-  d["temperature_2m_max"] = true;
-  d["temperature_2m_min"] = true;
-  d["sunrise"] = true;
-  d["sunset"] = true;
-  JsonObject h = f["hourly"].to<JsonObject>();
-  h["time"] = true;
-  h["temperature_2m"] = true;
-  h["weather_code"] = true;
-  h["precipitation_probability"] = true;
-  h["is_day"] = true;
+  JsonObject root = f.to<JsonObject>();
+  keep(root, {"utc_offset_seconds", "elevation"});
+  keep(keep_in(root, "current"), {"temperature_2m", "weather_code", "is_day", "apparent_temperature",
+                                  "relative_humidity_2m", "wind_speed_10m"});
+  keep(keep_in(root, "daily"),
+       {"time", "weather_code", "temperature_2m_max", "temperature_2m_min", "sunrise", "sunset"});
+  keep(keep_in(root, "hourly"), {"time", "temperature_2m", "weather_code", "precipitation_probability", "is_day"});
 }
 
 // A temperature that could be real, in tenths of a degree. False for a
@@ -265,9 +241,11 @@ constexpr int kWxYearMax = 2999;
 
 // "2026-11-05" as days since 1970-01-01; 0 when it isn't a date.
 inline int32_t wx_days_from_date(const char *date) {
-  int y = 0, m = 0, d = 0;
-  if (date == nullptr || sscanf(date, "%4d-%2d-%2d", &y, &m, &d) != 3 || y < kWxYearMin || y > kWxYearMax || m < 1 ||
-      m > 12 || d < 1 || d > 31)
+  int t[3];
+  if (date == nullptr || scan_counts(date, "422", "--", t) != 3)
+    return 0;
+  const int y = t[0], m = t[1], d = t[2];
+  if (y < kWxYearMin || y > kWxYearMax || m < 1 || m > 12 || d < 1 || d > 31)
     return 0;
   return wx_days_from_civil(y, (unsigned) m, (unsigned) d);
 }
@@ -275,9 +253,11 @@ inline int32_t wx_days_from_date(const char *date) {
 // "2026-11-23T17:22" as local minutes since 1970-01-01 (the reply's times
 // are the panel's own, its time zone asked for); 0 when it isn't one.
 inline int32_t wx_local_minutes(const char *t) {
-  int y = 0, m = 0, d = 0, hh = 0, mm = 0;
-  if (t == nullptr || sscanf(t, "%4d-%2d-%2dT%2d:%2d", &y, &m, &d, &hh, &mm) != 5 || y < kWxYearMin ||
-      y > kWxYearMax || m < 1 || m > 12 || d < 1 || d > 31 || hh < 0 || hh > 23 || mm < 0 || mm > 59)
+  int v[5];
+  if (t == nullptr || scan_counts(t, "42222", "--T:", v) != 5)
+    return 0;
+  const int y = v[0], m = v[1], d = v[2], hh = v[3], mm = v[4];
+  if (y < kWxYearMin || y > kWxYearMax || m < 1 || m > 12 || d < 1 || d > 31 || hh > 23 || mm > 59)
     return 0;
   return wx_days_from_civil(y, (unsigned) m, (unsigned) d) * 1440 + hh * 60 + mm;
 }
@@ -304,10 +284,12 @@ inline int32_t wx_panel_minutes(int32_t label, int32_t reply_s, WxUtcOffset offs
 
 // The day of the week of "2026-10-29", 0 Sunday. 0 for a date that doesn't read.
 inline uint8_t weekday_of(const char *date) {
-  if (date == nullptr)
+  int v[3];
+  if (date == nullptr || scan_counts(date, "422", "--", v) != 3)
     return 0;
-  int y = 0, m = 0, d = 0;
-  if (sscanf(date, "%4d-%2d-%2d", &y, &m, &d) != 3 || m < 1 || m > 12 || d < 1 || d > 31)
+  int y = v[0];
+  const int m = v[1], d = v[2];
+  if (m < 1 || m > 12 || d < 1 || d > 31)
     return 0;
   // Sakamoto's method
   static const int t[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
@@ -721,14 +703,19 @@ inline std::string hour_url(float lat, float lon, int64_t epoch) {
          "&end_hour=" + h;
 }
 
+namespace detail {
+
+inline void fill_hour_filter(JsonDocument &f) {
+  keep(keep_in(f.to<JsonObject>(), "hourly"), {"temperature_2m", "weather_code", "is_day"});
+}
+
+}  // namespace detail
+
 // Parses the hour's forecast. False with no reading for it (an hour past what
 // Open-Meteo forecasts answers {"error":true}).
 template<typename TInput> bool parse_hour(TInput &input, WxHour &out) {
   JsonDocument filter(detail::json_allocator());
-  JsonObject h = filter["hourly"].to<JsonObject>();
-  h["temperature_2m"] = true;
-  h["weather_code"] = true;
-  h["is_day"] = true;
+  detail::fill_hour_filter(filter);
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                              DeserializationOption::NestingLimit(10));
@@ -827,6 +814,7 @@ inline const char *wx_words(uint8_t code, bool wide) {
       return "Snow showers";
     case 95:
     case 96:
+    case 97:
     case 99:
       return "Storms";
     default:
@@ -1137,6 +1125,11 @@ inline int wx_venue_dark(int64_t kickoff, const std::string &place) {
     return -1;
   return wx_sun_down(kickoff, lat, lon) ? 1 : 0;
 }
+
+// ---- Whose weather -------------------------------------------------------------
+
+// The owner's pick (wxsrc). The usual sources need no key.
+enum WxSrc : uint8_t { kWxSrcUsual = 0, kWxSrcPirate = 1, kWxSrcs = 2 };
 
 // ---- When a weather read may start --------------------------------------------
 

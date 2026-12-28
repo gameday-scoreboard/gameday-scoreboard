@@ -410,6 +410,12 @@ void test_left_out() {
   SCHECK(skipped(in, "fav1=nba:999999") && find(in, SetKind::FAV_SLOT) == nullptr, "an unknown slot was applied");
   SCHECK(skipped(in, "sparkle") && skipped(in, "created"), "unknown keys aren't listed");
   SCHECK(skipped(in, "tz=Mars/Olympus") && find(in, SetKind::TZ) == nullptr, "an unknown time zone was applied");
+  {
+    const SettingsImport rots = import(R"({"schema":1,"rots":"A=clock|30,standings|30"})");
+    SCHECK(rots.error.empty() && skipped(rots, "rots=standings|30") && rots.skipped.size() == 1 &&
+               find(rots, SetKind::ROTS) != nullptr,
+           "a row of the rotation this firmware can't show isn't listed");
+  }
   const SetOp *live = find(in, SetKind::LIVE);
   SCHECK(skipped(in, "live=xfl") && live != nullptr && live->mask == (1u << (uint8_t) League::NFL),
          "live wasn't kept to the leagues this firmware has");
@@ -558,12 +564,15 @@ void test_other_panel() {
          in.skipped.size());
   SCHECK(find(in, SetKind::NICK) == nullptr && find(in, SetKind::PANELS) == nullptr && !in.restart,
          "another panel's nickname or layout was applied");
-  // The same count of panels has nothing to keep, so only the nickname is listed.
-  SCHECK(in.kept.size() == 1 && in.kept[0] == "nick", "kept %zu, the first %s", in.kept.size(),
+  SCHECK(find(in, SetKind::ADDR) == nullptr, "another panel's address was applied");
+  // The same count of panels has nothing to keep, so only the nickname and
+  // the address are listed.
+  SCHECK(in.kept.size() == 2 && in.kept[0] == "nick" && in.kept[1] == "addr", "kept %zu, the first %s", in.kept.size(),
          in.kept.empty() ? "" : in.kept[0].c_str());
   SCHECK(find(in, SetKind::MODE) != nullptr && find(in, SetKind::FAVS) != nullptr, "the owner's settings didn't come");
-  // A nickname the same as this panel's isn't listed.
+  // A nickname and address the same as this panel's aren't listed.
   t.nick = "Living room";
+  t.addr = "scoreboard";
   in = import(other, t);
   SCHECK(in.error.empty() && in.kept.empty(), "the same nickname was listed as kept");
   // A 64x64 panel's file onto a 128x64 one keeps its two panels.
@@ -580,6 +589,12 @@ void test_other_panel() {
   SCHECK(in.error.empty() && in.kept.empty() && in.restart && find(in, SetKind::NICK) != nullptr &&
              find(in, SetKind::NICK)->text == "Kitchen" && find(in, SetKind::PANELS) != nullptr,
          "this panel's own file didn't restore its nickname and layout");
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","addr":"Den.local"})");
+  SCHECK(in.error.empty() && find(in, SetKind::ADDR) != nullptr && find(in, SetKind::ADDR)->text == "den",
+         "this panel's own file didn't restore its address");
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","addr":"den tv","down":false})");
+  SCHECK(in.error.empty() && skipped(in, "addr=den tv") && find(in, SetKind::ADDR) == nullptr && in.ops.size() == 1,
+         "an address the panel can't have wasn't left out");
   // Kept or not, a value of the wrong type still refuses the file, and a
   // layout out of range is still left out.
   refused(R"({"schema":1,"name":"gameday-ffffff","panels":"2"})", "another panel's layout as text");
@@ -724,6 +739,10 @@ void test_fx_playlists() {
   SCHECK(in.error.empty() && find(in, SetKind::FL_KEY) == nullptr && in.skipped.size() == 1 &&
              in.skipped[0] == "flkey" && find(in, SetKind::FL_RADIUS) != nullptr,
          "flkey in a backup should be left out");
+  in = import(R"({"schema":1,"wxkey":"abc123","wxsrc":1})");
+  SCHECK(in.error.empty() && find(in, SetKind::WXKEY) == nullptr && in.skipped.size() == 1 &&
+             in.skipped[0] == "wxkey" && find(in, SetKind::WXSRC) != nullptr,
+         "wxkey in a backup should be left out");
 }
 
 // Playlists come back by name and team, as lists= text in the order given.
@@ -1017,6 +1036,7 @@ void test_fullest_fits() {
   state["msg"] = std::string(kMsgTextMax, '"');
   state["msgurl"] = "http://" + std::string(kMsgUrlMax - 7, 'a');
   state["nick"] = std::string(kNickMax, '"');
+  state["addr"] = std::string(kAddrMax, 'a');
   settings_from_state(state.as<JsonObjectConst>(), 0, 255, 10, out);
   size_t bytes = measureJson(out);
   SCHECK(bytes <= kSettingsMaxBytes, "the fullest backup is %zu bytes, past kSettingsMaxBytes (%zu)", bytes,
@@ -1161,6 +1181,52 @@ void test_restore_over_button_only() {
   SCHECK(solo_after_favs(0b10, before, after, false) == 0b01, "a move lost the button-only mark");
 }
 
+// Another panel's backup restored during a playlist's hours: its playlist in
+// the same place is another playlist, not a rename, so the schedule lets go
+// and the next tick leaves the restored pick on. "Kids" with hours was on
+// this panel, "Football" with none is the backup's.
+void test_restore_during_hours() {
+  SettingsImport in = import(R"({"schema":1,"name":"gameday-ffffff","mode":4,)"
+                             R"("lists":[{"n":"Football","t":["nfl:6"]}],"list":1,"sport":"none"})");
+  SCHECK(in.error.empty() && in.backup, "another panel's backup didn't count as one");
+  SchedSaved s{};
+  s.applied = 1;
+  s.mode = (uint8_t) Mode::LIVE;  // Live games before the hours
+  s = sched_after_lists({"Kids"}, {"Football"}, s, in.backup);
+  SCHECK(s.applied == 0, "the schedule took Football for Kids renamed");
+  SchedPanel p{};
+  p.active = 1;  // the restored pick, Football
+  p.mode = (uint8_t) Mode::FAVORITES;
+  SCHECK(schedule_tick(0, s, p).what == SchedDo::NOTHING, "the next tick took the restored pick off");
+  // The same playlist name in both keeps its place; what the hours go back to
+  // is found by name too.
+  s.applied = 1;
+  s.before = 2;
+  s = sched_after_lists({"Kids", "Weekend"}, {"Weekend", "Kids"}, s, true);
+  SCHECK(s.applied == 2 && s.before == 1, "a restore lost playlists it has: %d %d", s.applied, s.before);
+  // Football on both, with hours here and none in the backup: it plays on as
+  // the owner's pick, and not Live games from before the hours.
+  s = SchedSaved{};
+  s.applied = 1;
+  s.mode = (uint8_t) Mode::LIVE;
+  s = sched_after_lists({"Football"}, {"Football"}, s, true);
+  SCHECK(s.applied == 1 && schedule_tick(0, s, p).what == SchedDo::GO_BACK, "the mark alone didn't end the hours");
+  SCHECK(sched_lets_go(settings_picks(in), s.applied, 1, false, 0, 0, false), "hours that aren't there stayed on");
+  SchedBack stays = sched_let_go_playing(s.applied, 1, 0, 0, {2, 0, 0}, false);
+  SCHECK(stays.list == 1, "Football gave way to the playlist before the hours: %d", stays.list);
+  // The page's own rename keeps the schedule, as before.
+  in = import(R"({"schema":1,"lists":[{"n":"Football","t":["nfl:6"]}],"list":1})");
+  s = SchedSaved{};
+  s.applied = 1;
+  SCHECK(sched_after_lists({"Kids"}, {"Football"}, s, in.backup).applied == 1, "a rename let go of the schedule");
+  // A backup from firmware without sports in playlists: Football doesn't get Kids' sports.
+  const LeagueMask kids_sports[kListMax] = {league_bit(League::NBA)};
+  std::vector<ListDef> lists = parse_lists("Football=nfl:6,@lg", 16);
+  SCHECK(lists[0].keep_leagues, "@lg isn't the token for the sports it had");
+  SCHECK(list_leagues_after(lists, 0, {"Kids"}, kids_sports, true) == 0, "Football got Kids' sports");
+  SCHECK(list_leagues_after(lists, 0, {"Kids"}, kids_sports) == kids_sports[0], "a rename lost its sports");
+}
+
 int main() {
   fx_stub::install();
   test_types();
@@ -1176,6 +1242,7 @@ int main() {
   test_fx_playlists();
   test_remote();
   test_restore_over_button_only();
+  test_restore_during_hours();
   test_fullest_fits();
   test_reply();
   printf("%d checks, %d failures\n", checks, failures);

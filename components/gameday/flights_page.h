@@ -49,6 +49,16 @@ constexpr uint32_t kFlLolKeyMs = 30 * 1000;
 // first time it answers.
 constexpr uint8_t kFlReceiverFails = 2;
 constexpr uint32_t kFlReceiverRetryMs = 60 * 1000;
+// Whether a failed read of the receiver is what the page should say: not once
+// adsb.lol has taken over (fails, before this one) and its last read worked.
+inline bool fl_receiver_error_counts(uint8_t fails, bool lol_read, bool lol_failing) {
+  return fails < kFlReceiverFails || !lol_read || lol_failing;
+}
+// With Flights down and rare planes taking the panel (wake.h rare_take_step),
+// the receiver keeps its 10 s and adsb.lol is read this often, key or not:
+// at most 288 reads a day, so the free 500 leave about 3.5 hours of Flights
+// on screen.
+constexpr uint32_t kFlWatchLolMs = 5 * 60 * 1000;
 // A read older than this isn't drawn: the page says it is looking, or that
 // it can't reach the data.
 constexpr uint32_t kFlStaleMs = 150 * 1000;
@@ -117,6 +127,7 @@ struct FlView {
 
 struct FlPageIn {
   bool home{false};   // the weather town is found
+  bool finding{false};  // a town is set and its place still being looked up; home is false
   const char *addr{nullptr};  // the device page's address, for the ask with no town (wx_town_ask)
   bool fresh{false};  // the last good read is recent enough to draw
   FlErr err{FlErr::NONE};
@@ -163,7 +174,7 @@ inline void fl_message(FlView &v, const char *title, const char *sub) {
 // for none; route its route when one fits, else nullptr.
 inline void fl_compose(const FlPageIn &in, const Sky &sky, int card, const Route *route, FlView &v) {
   v = FlView{};
-  if (!in.home) {
+  if (!in.home && !in.finding) {
     char ask[sizeof(v.sub)];
     wx_town_ask(ask, sizeof(ask), in.addr);
     fl_message(v, "Flights", ask);
@@ -178,7 +189,7 @@ inline void fl_compose(const FlPageIn &in, const Sky &sky, int card, const Route
     fl_message(v, "Flight data paused", sub);
     return;
   }
-  if (!in.fresh) {
+  if (!in.home || !in.fresh) {
     if (in.err == FlErr::NET || in.err == FlErr::HTTP)
       fl_message(v, "Flights", "Can't reach flight data");
     else
