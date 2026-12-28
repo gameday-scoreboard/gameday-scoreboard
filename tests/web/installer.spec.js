@@ -1,5 +1,5 @@
 // The installer page (docs/site/index.html): what it says when it can't
-// install, and that its video can be stopped. The page is served from the
+// install, and what it shows of the one we sell. The page is served from the
 // repo, and the installer's own script (esp-web-tools, on unpkg.com) is a
 // stand-in, so nothing here needs the internet.
 const { test, expect } = require("@playwright/test");
@@ -14,14 +14,11 @@ const STAND_IN = `customElements.define("esp-web-install-button", class extends 
 
 // usb: whether the browser can reach a USB port. script: whether the installer's script loads.
 // It can be a promise, for a script that's still on its way.
-async function open(page, { usb = true, script = true, saveData = false } = {}) {
-  await page.addInitScript(({ usb: has, saveData: less }) => {
-    if (less) Object.defineProperty(Navigator.prototype, "connection", { value: { saveData: true }, configurable: true });
+async function open(page, { usb = true, script = true } = {}) {
+  await page.addInitScript(({ usb: has }) => {
     delete Navigator.prototype.serial;
     if (has) Object.defineProperty(Navigator.prototype, "serial", { value: {}, configurable: true });
-    window.plays = 0;
-    HTMLMediaElement.prototype.play = function () { window.plays++; return Promise.resolve(); };
-  }, { usb, saveData });
+  }, { usb });
   await page.route("https://unpkg.com/**", async (r) => await script
     ? r.fulfill({ contentType: "text/javascript", headers: { "access-control-allow-origin": "*" }, body: STAND_IN })
     : r.abort());
@@ -90,18 +87,16 @@ test.describe("on an Android phone, whose Chrome can have serial", () => {
   });
 });
 
-test("the video waits for a tap when the visitor saves data", async ({ page }) => {
-  await open(page, { saveData: true });
-  await expect(page.locator("#demo")).toBeVisible();
-  expect(await page.evaluate(() => window.plays)).toBe(0);
+test("the picture of the scoreboard loads", async ({ page }) => {
+  await open(page);
+  const picture = page.getByRole("img", { name: /Game Day Scoreboard in its black case/ });
+  await expect.poll(() => picture.evaluate((i) => i.naturalWidth)).toBeGreaterThan(0);
 });
 
-test("the video plays by itself unless the visitor wants less motion, and has controls", async ({ page }) => {
+test("the buy button has the price search engines are given", async ({ page }) => {
   await open(page);
-  await expect(page.locator("#demo")).toHaveAttribute("controls", "");
-  expect(await page.evaluate(() => window.plays)).toBe(1);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.reload();
-  await expect(page.locator("#demo")).toBeVisible();
-  expect(await page.evaluate(() => window.plays)).toBe(0);
+  const { offers } = JSON.parse(await page.locator('script[type="application/ld+json"]').first().textContent());
+  const buy = page.getByRole("link", { name: "Buy one" });
+  await expect(buy).toHaveText(`Buy one, $${offers.price}`);
+  await expect(buy).toHaveAttribute("href", offers.url);
 });
