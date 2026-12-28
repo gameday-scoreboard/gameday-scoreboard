@@ -489,6 +489,7 @@ display: [
 { id: "games", name: "Games at once", icon: "four", say: "Shows more than one game while more than one is on.", words: "two four multi split screen many look hot seat color wall", cards: ["gamesCard"] },
 { id: "line", name: "Line at the bottom", icon: "tick", say: "What scrolls along the bottom of the panel.", words: "ticker scroll words speed odds play down count", cards: ["tickCard"] },
 { id: "field", name: "Field and win chance", icon: "field", say: "A picture of the game, under the clock.", words: "live pictures strip chart graph", cards: ["vizCard"] },
+{ id: "missed", name: "What did I miss?", icon: "clock", say: "Catches you up when you turn the panel on mid-game.", words: "replay catch up missed scores late fast forward football", cards: ["missCard"] },
 { id: "records", name: "Team records", icon: "rec", say: "Wins and losses under the logos.", words: "wins losses standings", cards: ["recCard"] },
 { id: "celebrations", name: "Celebrations", icon: "star", say: "Fireworks and confetti when your team scores or wins.", words: "confetti fireworks touchdown goal animation flash big plays", cards: ["celebCard"] },
 ] },
@@ -619,6 +620,7 @@ const NOW = {
 "display/games": () => picked("#games"),
 "display/line": () => howMany("#tickerCtls"),
 "display/field": () => howMany("#vizCtls"),
+"display/missed": () => onOff(S.catchup),
 "display/records": () => picked("#records"),
 "display/celebrations": () => picked("#celebrate"),
 "display/after": () => picked("#afterGame"),
@@ -981,6 +983,11 @@ document.body.innerHTML = `
 <div class="ctl" data-sport="football"><label>Field strip<small>Football: where the ball is and the line to gain.</small></label><button class="sw" data-set="field" aria-label="Field strip"></button></div>
 <div class="ctl" data-sport="football basketball"><label>Win chance<small>Football and basketball: ESPN's favorite after a score or a big swing, with a chart at halftime and the final.</small></label><button class="sw" data-set="winbar" aria-label="Win chance"></button></div>
 </div>
+</div>
+</div>
+<div class="card" id="missCard">
+<div class="cbody">
+<div class="ctl"><label>Play the scores you missed<small>Football, with one game on the screen: the live score, then the scores since you last looked, then the live game again. Also after 5 minutes on another screen. A new score ends it at once.</small></label><button class="sw" data-set="catchup" aria-label="Play the scores you missed"></button></div>
 </div>
 </div>
 <div class="card" id="recCard">
@@ -2017,7 +2024,7 @@ const held = {};       // key -> {v: the value as the state document has it, ack
 const ref = (key) => ({ l: key.split(":")[0], id: Number(key.split(":")[1]) });
 const stateForm = {
 mode: Number, rotate: Number, rotsec: Number, lockon: Number, release: Number, collide: Number,
-down: (v) => v === "1", count: (v) => v === "1", match: (v) => v === "1", play: (v) => v === "1", odds: (v) => v === "1", leaders: (v) => v === "1", scores: (v) => v === "1", opp: (v) => v === "1",
+down: (v) => v === "1", count: (v) => v === "1", match: (v) => v === "1", play: (v) => v === "1", odds: (v) => v === "1", leaders: (v) => v === "1", scores: (v) => v === "1", catchup: (v) => v === "1", opp: (v) => v === "1",
 celebrate: Number, tv_delay: Number, bigplays: (v) => v === "1",
 best: (v) => v === "1",
 bootaddr: (v) => v === "1", today: (v) => v === "1", jump: (v) => v === "1", banner: (v) => v === "1", favtake: (v) => v === "1",
@@ -3024,6 +3031,7 @@ releaseSelect.value = v;
 }
 if (document.activeElement !== celebrateSelect) celebrateSelect.value = String(S.celebrate === undefined ? 2 : S.celebrate);
 $("#recCard").hidden = S.records === undefined;
+$("#missCard").hidden = S.catchup === undefined;  // firmware from before the setting
 if (document.activeElement !== recordsSelect) recordsSelect.value = S.records || "always";
 renderTvSync();
 renderTeamUp();

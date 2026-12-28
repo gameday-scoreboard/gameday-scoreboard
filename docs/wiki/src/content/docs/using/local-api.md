@@ -187,6 +187,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `odds` | `1` or `0` | **Odds, TV and win chance** on the ticker. |
 | `leaders` | `1` or `0` | **Pre-game season leaders** on the ticker. |
 | `scores` | `1` or `0` | **Other games' scores** on the ticker. |
+| `catchup` | `1` or `0` | **Play the scores you missed**, off to start. |
 | `field` | `1` or `0` | **Field strip**. |
 | `winbar` | `1` or `0` | **Win chance**. |
 | `records` | `breaks`, `always` or `never` | **During games** under **Team records**. |
