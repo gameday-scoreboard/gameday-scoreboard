@@ -488,6 +488,17 @@ static void test_frames() {
       CHECK(s.at(x, p.line_y + (m.ours ? -2 : 2)) != 0);
       CHECK(s.at(x, p.line_y + (m.ours ? 2 : -2)) == 0);
     }
+    // Every clock to the end of the first overtime stands clear of the logos:
+    // above them, or two dark columns or more from each
+    const int inner = (z.w >= 128 ? 2 : 0) + p.logo;
+    const int tall = p.clock == GamesFont::F16 ? 16 : p.clock == GamesFont::F12 ? 12 : 8;
+    for (int q = 1; q <= 5 && p.clock_y + tall > p.logo_y; q++)
+      for (int left = 0; left <= 900; left++) {
+        char clock[12];
+        catch_clock(clock, q, left);
+        const int tw = games_text_w(clock, p.clock), x = z.w / 2 - tw / 2;
+        CHECK(x - inner >= 2 && z.w - inner - (x + tw) >= 2);
+      }
     // The words fit: nothing touches the edges of their row
     for (int i = 0; i < c.n; i++) {
       Screen f(z.w, z.h);

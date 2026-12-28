@@ -40,7 +40,8 @@ inline CatchPlace catch_place(int w, int h) {
     return {40, 16, 24, 62, {17, 28, 4, 4, 2}, 0, GamesFont::F16, 70, 102, 4, 7, 115, GamesFont::F12, false};
   if (w >= 128)
     return {26, 12, 45, 13, {13, 21, 3, 3, 2}, 0, GamesFont::F12, 20, 45, 4, 5, 56, GamesFont::F8, false};
-  return {13, 0, 15, 16, {11, 15, 3, 3, 1}, 3, GamesFont::F8, 20, 38, 2, 4, 47, GamesFont::F8, true};
+  // Logos of 11: at 13, "Q2 10:51" between them touched both
+  return {11, 1, 15, 16, {11, 15, 3, 3, 1}, 3, GamesFont::F8, 20, 38, 2, 4, 47, GamesFont::F8, true};
 }
 
 inline void catch_words(GamesCanvas &c, const CatchPlace &p, const char *s, uint32_t rgb) {
