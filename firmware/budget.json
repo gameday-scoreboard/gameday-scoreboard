@@ -170,6 +170,9 @@
     },
     "weather_stations": {
       "heap": 1024
+    },
+    "weather_tomorrow": {
+      "heap": 1024
     }
   }
 }

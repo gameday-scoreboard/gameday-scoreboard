@@ -505,7 +505,7 @@ display: [
 ] },
 { name: "The other screens", rows: [
 { id: "clock", name: "Clock", icon: "clock", say: "How the time is drawn.", words: "look face nixie tubes wall dial flip cards ballpark sky digital date", cards: ["clkCtls"] },
-{ id: "weather", name: "Weather", icon: "cloud", say: "For your town.", words: "forecast temperature degrees town zip celsius rain location pirate key source", cards: ["wxCard", "wxpSet", "wxSrcCard"] },
+{ id: "weather", name: "Weather", icon: "cloud", say: "For your town.", words: "forecast temperature degrees town zip celsius rain location pirate tomorrow.io key source", cards: ["wxCard", "wxpSet", "wxSrcCard"] },
 { id: "flights", name: "Flights", icon: "plane", say: "The planes near your home.", words: "airplane ads-b receiver radar rare take the panel space station", cards: ["flCtls", "flCard"] },
 { id: "effects", name: "Effects", icon: "fx", say: "Moving patterns in place of the scoreboard.", words: "wled fire patterns palette playlist lights", cards: ["fxNow", "fxCard"] },
 { id: "board", name: "Smart board", icon: "board", say: "Four rows of text, often from Home Assistant.", words: "rows text home assistant", cards: ["sbCard"] },
@@ -1118,10 +1118,10 @@ document.body.innerHTML = `
 <h3>Weather from</h3>
 <div class="cbody">
 <div class="chips pgchips" id="wxSrcChips" role="group" aria-label="Weather from"></div>
-<p class="hint">Pirate Weather needs a key from a free account of your own.</p>
+<p class="hint">Pirate Weather and Tomorrow.io each need a key from a free account of your own.</p>
 <div id="wxKeyBox" hidden>
 <div id="wxKeyNew">
-<label class="fl" for="wxKey">Pirate Weather key<small><a href="https://pirateweather.net/" target="_blank" rel="noopener">Get a free key</a>. A new key can take 20 minutes to start working.</small></label>
+<label class="fl" for="wxKey"><span id="wxKeyName"></span> key<small><a id="wxKeyGet" target="_blank" rel="noopener">Get a free key</a>.<span id="wxKeySlow"> A new key can take 20 minutes to start working.</span></small></label>
 <input type="password" id="wxKey" class="field" maxlength="63" autocomplete="off" autocapitalize="off" spellcheck="false">
 <div class="actions"><button class="btn primary" id="wxKeySave">Save</button></div>
 </div>
@@ -3352,6 +3352,8 @@ const town = $("#town");
 const postTown = () => saveBoxes([town], { town: town.value.trim() });
 $("#townGo").onclick = postTown;
 town.onkeydown = (e) => { if (e.key === "Enter") postTown(); };
+const WX_OWN = { 1: ["Pirate Weather", "https://pirateweather.net/"], 2: ["Tomorrow.io", "https://www.tomorrow.io/weather-api/"] };
+const wxOwnName = () => (WX_OWN[S.wxsrc] || ["Your source"])[0];
 const wxKey = $("#wxKey");
 const postWxKey = () => {
 const v = wxKey.value.trim();
@@ -3370,9 +3372,9 @@ const w = S.wx || {};
 const st = w.own;
 if (st === undefined || st === 200) return "";
 const src = w.trouble ? undefined : w.src;  // whose forecast is up; with trouble, none is
-return (st === 401 || st === 403 ? "Pirate Weather didn't take the key." : st === 429 ? "This key's free calls are used up for now."
-: "Pirate Weather didn't answer.")
-+ (src === undefined ? " There's no forecast until a source answers." : src === "pirate" ? " The panel shows its last forecast until a source answers."
+return (st === 401 || st === 403 ? wxOwnName() + " didn't take the key." : st === 429 ? "This key's free calls are used up for now."
+: wxOwnName() + " didn't answer.")
++ (src === undefined ? " There's no forecast until a source answers." : src === "pirate" || src === "tomorrow" ? " The panel shows its last forecast until a source answers."
 : " The weather is from the usual sources until it works.") + " The panel keeps trying.";
 };
 const mins = (s) => Math.max(1, Math.round(s / 60));
@@ -3386,11 +3388,14 @@ wxSrcPick();
 $("#wxKeyBox").hidden = !S.wxsrc;
 $("#wxKeyNew").hidden = !!S.wxkey_set;
 $("#wxKeySet").hidden = !S.wxkey_set;
+$("#wxKeyName").textContent = wxOwnName();
+$("#wxKeyGet").href = (WX_OWN[S.wxsrc] || ["", ""])[1];
+$("#wxKeySlow").hidden = S.wxsrc !== 1;
 const own = S.wxsrc ? wxOwnText() : "";
 $("#wxOwn").hidden = !own;
 $("#wxOwn").textContent = own;
 $("#wxGoes").textContent = S.wxsrc && S.wxkey_set
-? "Your town's place on the map and your key go to Pirate Weather for the forecast. Open-Meteo finds the town, and the usual sources fill in when Pirate Weather can't be used."
+? `Your town's place on the map and your key go to ${wxOwnName()} for the forecast. Open-Meteo finds the town, and the usual sources fill in when ${wxOwnName()} can't be used.`
 : wxGoesUsual;
 const w = S.wx;
 const place = $("#wxPlace");
@@ -3410,6 +3415,8 @@ read.textContent = `Read ${ago(w.read_s)}: ${w.temp}°${w.unit || "F"}, ${w.cond
 if (w.held) read.textContent += " The next read waits for the game to end.";
 else if (w.trouble) read.textContent += " " + troubleLine(w.trouble);
 else if (w.read !== 200 && w.read !== -1) read.textContent += ` The last read failed${retry}.`;
+const credit = wxCredit(w);
+if (credit) read.append(" ", credit, ".");
 } else if (w.held) {
 read.textContent = "Not read yet: waiting for the game to end.";
 } else if (w.read !== -1 || w.trouble) {
@@ -3551,8 +3558,11 @@ const wxpUnit = chipRow($("#wxpUnitChips"), [[0, "Auto"], [1, "°F"], [2, "°C"]
 () => S.wxunit || 0, (v) => setGD({ wxunit: v }));
 const wxpLine = chipRow($("#wxpLineChips"), [[0, "Takes turns"], [1, "High and low"], [2, "Rain and wind"], [3, "Next hours"], [4, "Humidity"], [5, "Sunset"]],
 () => S.wxline || 0, (v) => setGD({ wxline: v }));
-const wxSrcPick = chipRow($("#wxSrcChips"), [[0, "The usual sources"], [1, "Pirate Weather"]],
-() => S.wxsrc || 0, (v) => setGD({ wxsrc: v }));
+const wxSrcPick = chipRow($("#wxSrcChips"), [[0, "The usual sources"], [1, "Pirate Weather"], [2, "Tomorrow.io"]],
+() => S.wxsrc || 0, (v) => {
+wxKey.value = "";  // one box for both: a key typed for one never goes to the other
+setGD({ wxsrc: v });
+});
 const flLookHome = lookTiles($("#flLookChips"),
 [[1, "Radar", [FL_LOOKS[0]]], [2, "Out the window", [FL_LOOKS[1]]], [3, "Flight board", [FL_LOOKS[2]]], [4, "The trip", [FL_LOOKS[3]]], [0, "Take turns", FL_LOOKS]],
 () => S.fllook || 0, (v) => setGD({ fllook: v }));
@@ -3596,6 +3606,14 @@ const wxFrom = (w) => w.src === "pirate" ? " Forecast from Pirate Weather."
 : w.src !== "open-meteo" ? ""
 : w.nws === undefined || w.nws === 200 || w.nws === 404 ? " Forecast from Open-Meteo."
 : " Forecast from Open-Meteo, since the National Weather Service didn't answer.";
+const wxCredit = (w) => {
+if (!w || w.src !== "tomorrow") return "";
+const a = el("a", null, "Powered by Tomorrow.io");
+a.href = "https://www.tomorrow.io/";
+a.target = "_blank";
+a.rel = "noopener";
+return a;
+};
 const wxAgo = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "1 min ago" : mins(s) + " min ago");
 const townLookText = () => {
 if (!S.town) return "waiting for your town";
@@ -3632,6 +3650,8 @@ if (words) {
 const span = status.querySelector("span");
 span.textContent = " · " + words;
 span.prepend(el("b", null, page));
+const credit = page === "Weather" ? wxCredit(S.wx) : "";
+if (credit) span.append(" · ", credit);
 }
 $("#takeRow").hidden = S.takeover === undefined;
 $("#takeRow small").textContent = rotOn()

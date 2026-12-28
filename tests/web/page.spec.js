@@ -3572,6 +3572,42 @@ for (const [what, wx, words, from] of [
   });
 }
 
+test("weather: Tomorrow.io keeps its own key and is credited with a link wherever its weather shows", async ({ page, request }) => {
+  const wx = { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 200, read_s: 60, unit: "F",
+    temp: 71, hi: 81, lo: 61, code: 3, cond: "Cloudy", night: false, src: "tomorrow", own: 200, days: [] };
+  await reset(request, { town: "75019", wxon: true, wxsrc: 1, wxkey: "k", wx });
+  await page.goto("/");
+  await open(page, "display/weather");
+  // A key typed for one source and not saved doesn't stay for the other
+  await page.locator("#wxKeyClear").click();
+  await page.locator("#wxKey").fill("pirate-half-typed");
+  await page.locator("#wxSrcChips").getByRole("button", { name: "Tomorrow.io", exact: true }).click();
+  await expectSet(request, { wxsrc: "2" });
+  await expect(page.locator("#wxKey")).toHaveValue("");
+  // The other source's key isn't this one's
+  await expect(page.locator("#wxKeyNew")).toBeVisible();
+  await expect(page.locator('label[for="wxKey"]')).toContainText("Tomorrow.io key");
+  await expect(page.locator("#wxKeyGet")).toHaveAttribute("href", /^https:\/\/www\.tomorrow\.io\//);
+  await expect(page.locator("#wxKeySlow")).toBeHidden();
+  await page.locator("#wxKey").fill("tio-secret");
+  await page.locator("#wxKeySave").click();
+  await expectSet(request, { wxsrc: "2", wxkey: "tio-secret" });
+  await expect(page.locator("#wxGoes")).toContainText("your key go to Tomorrow.io");
+  const credit = page.locator("#wxRead a");
+  await expect(credit).toHaveText("Powered by Tomorrow.io");
+  await expect(credit).toHaveAttribute("href", "https://www.tomorrow.io/");
+  // The strip under the board, with the Weather page up
+  await request.post("/select/Select%20Page/set?option=Weather");
+  await tab(page, "board");
+  await expect(page.locator("#pageStatus a")).toHaveText("Powered by Tomorrow.io");
+  // Not on another source's weather
+  await reset(request, { town: "75019", wxon: true, wxsrc: 2, wxkey: "k", wx: { ...wx, src: "nws", own: 429 } });
+  await page.goto("/");
+  await open(page, "display/weather");
+  await expect(page.locator("#wxOwn")).toContainText("This key's free calls are used up for now.");
+  await expect(page.locator("#wxRead a")).toHaveCount(0);
+});
+
 test("between games: firmware from before the degrees, bottom line and look settings leaves their rows out", async ({ page, request }) => {
   await reset(request, { town: "75019", wxon: true, wxunit: null, wxline: null, wxlook: null, wxsrc: null });
   await page.goto("/");
