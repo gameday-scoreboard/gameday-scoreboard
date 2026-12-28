@@ -427,6 +427,10 @@ On Android, it has the device page's **Bottom line** too, under **Degrees**: **T
 On iPhone, **Weather** has **Bottom line** and **Weather look** too.
 :::
 
+:::note[Coming in the next app update]
+**Weather** ends with the device page's **Weather from**: **The usual sources**, **Pirate Weather** or **Tomorrow.io**. Pick one of the last two and paste the API key from your own free account into its box, then tap **Save**. After that the app shows only **Key saved**, with **Clear**, never the key. If the panel can't use your source, the line under the key says why, and the weather comes from the usual sources until it can (see [Use Pirate Weather or Tomorrow.io with your own key](/using/weather/#use-pirate-weather-or-tomorrowio-with-your-own-key)). It needs firmware newer than v2026.12.1.
+:::
+
 **Game-day wake** and **After the game** are what the device page calls **Turn on for the game** and **After the final**: the **Game-day wake** switch, **Turns on** (5 minutes to 2 hours before the start) and **After the game**: **Stay on the scoreboard**, **Turn off** or **Show the clock**. On iPhone they're under the night schedule in **Settings > Display**. **Turns on** shows while **Game-day wake** is on, or with **After the game** on anything but **Stay on the scoreboard**, and the line under **After the game** says what the panel will do. See [Before and after your games](/using/brightness-and-clock/#before-and-after-your-games). They show once the panel runs firmware with them.
 
 **After the game** also has:
