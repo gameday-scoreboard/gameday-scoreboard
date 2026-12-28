@@ -5654,7 +5654,9 @@ bool GamedayComponent::standby_read_due_() const {
 }
 
 // The same for rare planes, under a picked page in Favorite teams. One whose
-// final ESPN still names is asked again as seldom as in the dark.
+// final ESPN still names is asked again as seldom as in the dark. A look at a
+// start that may have moved counts too: each read is one favorite, so without
+// it four of them would each wait four hours for theirs.
 bool GamedayComponent::watch_owed_(int64_t now_epoch) const {
   if (!this->favorites_mode_())
     return false;
@@ -5665,7 +5667,7 @@ bool GamedayComponent::watch_owed_(int64_t now_epoch) const {
                               ::espn::kFavDarkRetryMs, SCHEDULE_INTERVAL) ||
          this->fav_part_due_(e, now) || (e.comp_next > 0 && e.comp_next < (int) e.comps.size())))
       return true;
-  return false;
+  return this->fav_look_due_(now, now_epoch) >= 0;
 }
 
 // Favorite teams: whether the last reads say if any of them plays now or soon.

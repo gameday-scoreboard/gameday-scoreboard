@@ -770,7 +770,8 @@ void test_kept_state_is_saved() {
 // that the rule test_parse.cpp covers is asked.
 void test_start_is_looked_at() {
   const std::string src = strip_comments(slurp(kSource));
-  for (const char *sig : {"void GamedayComponent::start_fav_job_(", "bool GamedayComponent::standby_owed_("}) {
+  for (const char *sig : {"void GamedayComponent::start_fav_job_(", "bool GamedayComponent::standby_owed_(",
+                          "bool GamedayComponent::watch_owed_("}) {
     const std::string body = function_body(src, sig);
     SCHECK(!body.empty(), "the source scan found no %s; update test_api.cpp", sig);
     SCHECK(body.find("fav_look_due_(") != std::string::npos, "%s: %s waits six hours to see a start that moved", kSource,

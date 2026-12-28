@@ -327,6 +327,52 @@ static void test_watch_reads_every_favorite() {
   CHECK(!fav_tried_before(3, 0u - 5, 10));
 }
 
+// The same page with every favorite's next game 20 hours off, up to an hour
+// before the starts: the longest a favorite goes without a read, in minutes,
+// so how late a start that moved up can be seen.
+static int longest_unread(int favorites, int &reads) {
+  const uint32_t min = 60u * 1000u, six = 360u * min, boot = 20u * 1000u;
+  const int64_t epoch = 1'800'000'000, kick = epoch + 20 * 3600;
+  std::vector<uint32_t> fetched(favorites, 0), looked(favorites, 0);
+  uint32_t last = 0;
+  int worst = 0;
+  reads = 0;
+  for (int m = 0; m <= 19 * 60; m++) {
+    const uint32_t now = boot + (uint32_t) m * min;
+    const int64_t at = epoch + m * 60;
+    int team = -1, look = -1;
+    uint32_t oldest = 0;
+    for (int i = 0; i < favorites; i++) {
+      const uint32_t age = now - std::max(fetched[i], looked[i]);
+      if (fetched[i] != 0)
+        worst = std::max(worst, (int) (age / min));
+      if (fav_read_due(fetched[i] == 0, fetched[i], now, min, six) &&
+          (team < 0 || fav_tried_before(fetched[i], fetched[team], now)))
+        team = i;
+      if (fetched[i] != 0 && age >= fav_look_every_ms(GameState::PRE, kick, false, at) && (look < 0 || age > oldest)) {
+        look = i;
+        oldest = age;
+      }
+    }
+    if (!weather_watch_due(now, last, last, false, weather_watch_every_ms(false, at, kick, 15), team >= 0 || look >= 0))
+      continue;
+    last = now;
+    if (team < 0 && look < 0)
+      continue;
+    reads++;
+    (team >= 0 ? fetched[team] : looked[look]) = now;
+  }
+  return worst;
+}
+
+static void test_watch_sees_a_moved_start() {
+  int reads = 0;
+  for (int favorites = 1; favorites <= 8; favorites++) {
+    CHECK(longest_unread(favorites, reads) <= 65);
+    CHECK(reads <= favorites * 22);  // about one an hour each
+  }
+}
+
 // Whether the last reads say if a favorite plays now or soon, which a rare
 // plane over the panel waits for.
 static void test_favorite_known() {
@@ -428,6 +474,7 @@ int main() {
   test_night_dark_read();
   test_standby_reads_every_favorite();
   test_watch_reads_every_favorite();
+  test_watch_sees_a_moved_start();
   test_favorite_known();
   test_dark_scan();
   test_board_resumes();

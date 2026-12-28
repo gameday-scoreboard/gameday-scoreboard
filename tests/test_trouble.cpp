@@ -165,6 +165,14 @@ static void test_misses_now() {
   CHECK(misses_now(4, true, Net::ONLINE) == 0);
   CHECK(misses_now(4, true, Net::UNKNOWN) == 0);
   CHECK(misses_now(4, true, Net::OFFLINE) == 4);
+  // On the Scoreboard a miss always counts
+  CHECK(!misses_old(false, false, 0) && !misses_old(false, true, 0));
+  // A picked page that reads nothing can't clear one
+  CHECK(misses_old(true, false, 0) && misses_old(true, false, 4));
+  // One that watches the owner's games: it counts while the reads fail, and
+  // not once another favorite's read has worked
+  CHECK(!misses_old(true, true, 1));
+  CHECK(misses_old(true, true, 0));
 }
 
 static void test_wx_trouble() {

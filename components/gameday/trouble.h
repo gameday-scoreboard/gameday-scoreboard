@@ -78,6 +78,13 @@ inline uint32_t misses_now(uint32_t misses, bool paused, Net net) {
   return paused && net != Net::OFFLINE ? 0 : misses;
 }
 
+// Whether an old miss says nothing under a picked page or a dark screen
+// (paused), for misses_now. One that watches the owner's games (watching)
+// reads on, so its misses count while its reads fail (streak, the failed
+// reads in a row). After that any read that worked has answered for ESPN: the
+// count itself waits for the board's own favorite to be read, hours later.
+inline bool misses_old(bool paused, bool watching, uint32_t streak) { return paused && (!watching || streak == 0); }
+
 // What stands in the way of the forecast, while there is none to show.
 // reading: the panel reads the weather now, so a retry is coming; with the
 // screen dark none is, and an old failure says nothing. failed: the last read
