@@ -3551,7 +3551,10 @@ const wxpUnit = chipRow($("#wxpUnitChips"), [[0, "Auto"], [1, "°F"], [2, "°C"]
 const wxpLine = chipRow($("#wxpLineChips"), [[0, "Takes turns"], [1, "High and low"], [2, "Rain and wind"], [3, "Next hours"], [4, "Humidity"], [5, "Sunset"]],
 () => S.wxline || 0, (v) => setGD({ wxline: v }));
 const wxSrcPick = chipRow($("#wxSrcChips"), [[0, "The usual sources"], [1, "Pirate Weather"], [2, "Tomorrow.io"]],
-() => S.wxsrc || 0, (v) => setGD({ wxsrc: v }));
+() => S.wxsrc || 0, (v) => {
+wxKey.value = "";  // one box for both: a key typed for one never goes to the other
+setGD({ wxsrc: v });
+});
 const flLookHome = lookTiles($("#flLookChips"),
 [[1, "Radar", [FL_LOOKS[0]]], [2, "Out the window", [FL_LOOKS[1]]], [3, "Flight board", [FL_LOOKS[2]]], [4, "The trip", [FL_LOOKS[3]]], [0, "Take turns", FL_LOOKS]],
 () => S.fllook || 0, (v) => setGD({ fllook: v }));

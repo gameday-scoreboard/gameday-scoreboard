@@ -2967,6 +2967,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // hour at the venue, 11 reads the owner's own source (pirate.h), on this
     // task so it never runs alongside an ESPN read.
     uint8_t need_wx{0};
+    bool wx_height{false};  // a forecast read (2) for the town's height alone (weather_own.h)
     std::string wx_url;
     char wx_key[::espn::kFlTextMax + 1]{};  // the owner's key for a read of their source
     uint8_t wx_own{0};    // that source, a ::espn::WxSrc

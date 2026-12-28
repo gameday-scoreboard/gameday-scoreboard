@@ -3559,8 +3559,12 @@ test("weather: Tomorrow.io keeps its own key and is credited with a link whereve
   await reset(request, { town: "75019", wxon: true, wxsrc: 1, wxkey: "k", wx });
   await page.goto("/");
   await open(page, "display/weather");
+  // A key typed for one source and not saved doesn't stay for the other
+  await page.locator("#wxKeyClear").click();
+  await page.locator("#wxKey").fill("pirate-half-typed");
   await page.locator("#wxSrcChips").getByRole("button", { name: "Tomorrow.io", exact: true }).click();
   await expectSet(request, { wxsrc: "2" });
+  await expect(page.locator("#wxKey")).toHaveValue("");
   // The other source's key isn't this one's
   await expect(page.locator("#wxKeyNew")).toBeVisible();
   await expect(page.locator('label[for="wxKey"]')).toContainText("Tomorrow.io key");

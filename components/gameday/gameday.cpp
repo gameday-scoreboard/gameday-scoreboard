@@ -9070,6 +9070,8 @@ void GamedayComponent::start_wx_job_() {
                             : ::espn::pirate_url(this->wx_.lat, this->wx_.lon);
   } else {
     this->job_.need_wx = 2;
+    // With the owner's source ready, this read is only ever for the height
+    this->job_.wx_height = this->wx_own_ready_();
     this->job_.wx_lat = this->wx_.lat;
     this->job_.wx_lon = this->wx_.lon;
     this->job_.wx_url =
@@ -9186,7 +9188,7 @@ void GamedayComponent::apply_wx_job_() {
     if (j.need_wx == 1) {
       this->wx_lookup_status_ = ::espn::wx_failed_status(j.wx_status);
       this->wx_lookup_due_ = true;  // tried again after the wait
-    } else {
+    } else if (!j.wx_height) {  // the forecast up is the owner's source's, and fine
       this->wx_status_ = ::espn::wx_failed_status(j.wx_status);
     }
     this->rebuild_state_(&this->last_fields_);
@@ -9216,14 +9218,15 @@ void GamedayComponent::apply_wx_job_() {
       this->fire_action_("walk");  // Where's home: the place, or that it wasn't found
     return;
   }
-  this->wx_status_ = 200;
-  if (j.need_wx == 2 && this->wx_height_due_() && this->wx_own_ready_()) {
-    // Read for the height: the owner's source keeps the forecast
+  if (j.wx_height) {
+    // The owner's source keeps the forecast, also when Flights closed or the
+    // key changed during the read
     this->wx_height_asked_ = true;
     this->keep_home_(j.wx_forecast.elev_m);
     this->rebuild_state_(&this->last_fields_);
     return;
   }
+  this->wx_status_ = 200;
   this->wx_forecast_ = j.wx_forecast;
   this->wx_read_ms_ = now == 0 ? 1 : now;
   this->wx_reread_ = false;
