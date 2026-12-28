@@ -5,7 +5,7 @@ sidebar:
   order: 9.5
 ---
 
-Golf is a leaderboard, not a game between two teams, so the panel shows it as one: the current tournament's top three in big type, with the golfers you follow taking turns in the third row, wherever they stand. It covers the **PGA Tour**, the **LPGA** and the **DP World Tour**.
+Golf is a leaderboard, not a game between two teams, so the panel shows it as one: the current tournament's top three in big type, with the golfers you follow who are further down taking turns in the third row. It covers the **PGA Tour**, the **LPGA** and the **DP World Tour**.
 
 There are two ways to watch: the leaderboard card takes turns between games, and the Scoreboard puts the [Golf page](#the-golf-page) up while a golfer you follow is on the course.
 

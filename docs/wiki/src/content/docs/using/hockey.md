@@ -39,7 +39,7 @@ On a single 64x64 panel the clock takes the abbreviations' place during play, an
 
 ## Goal splashes
 
-A goal fills the screen with a splash in the scoring team's color. Yours says "GOAL". The other side's says their abbreviation and "GOAL", like "PIT GOAL", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab. When two of your favorites play each other, both teams' show either way. The winning goal in a shootout splashes like any other.
+A goal fills the screen with a splash in the scoring team's color. Yours says "GOAL". The other side's says their abbreviation and "GOAL", like "PIT GOAL", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab. When two of your favorites play each other in Favorite teams, both teams' show either way. The winning goal in a shootout splashes like any other.
 
 When your team wins, a victory splash says your abbreviation and "WINS".
 
@@ -49,7 +49,7 @@ With **Celebrations** on **Full**, your goal lights the goal lamp: a red beam sp
 
 With **Celebrations** on **Full** and **Big plays** on (the default), a **hat trick**, one player's third goal of the game, gets a pixel-art show in your team's colors in place of the plain goal lamp: the lamp spins, "HAT TRICK!" drops in letter by letter and hats rain down onto the ice. 4.5 seconds.
 
-Your team's hat tricks show. Both teams' show when two of your favorites play each other, and in Live games with **Opponent scores too** on. Turn **Big plays** off under **Celebrations** on the device page to keep the plain goal lamp. On **Subtle** the goal flashes like any other.
+Your team's hat tricks show. Both teams' show when two of your favorites play each other in Favorite teams, and in Live games with **Opponent scores too** on, unless **Favorites take over** has put your team's game up. Turn **Big plays** off under **Celebrations** on the device page to keep the plain goal lamp. On **Subtle** the goal flashes like any other.
 
 The panel counts goals from ESPN's goal count for each player during the game, so it can miss a hat trick when it started showing the game after the player's second goal, but it never shows one that isn't. When ESPN's count catches up a read after the goal, the goal lamp plays first and the hat trick on the next read, about 10 seconds later.
 

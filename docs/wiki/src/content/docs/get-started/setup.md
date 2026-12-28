@@ -34,7 +34,7 @@ Setting it up on your phone's hotspot? The panel only sees 2.4 GHz Wi-Fi, and a 
 
 While the panel joins, it shows **Joining** and the name of the network the app sent it. If that's the wrong network, you can see it right there. Once the panel is on your Wi-Fi, the app opens it so you can add your teams. On iPhone a short walkthrough takes you through your teams, what the panel shows, the ticker and the timezone. To go through it later, open **Settings > Device > Setup** and tap **Walk through the settings again**.
 
-On Android, setup opens over the app after a first setup, once the panel answers. It offers two ways through, the same as the device page:
+On Android, setup opens over the app after a first setup, once the panel answers. It offers two ways through, the same as the device page (a panel on older firmware gets a shorter walkthrough instead):
 
 - **Quick start**: **Where is this scoreboard?**, **Where's home?**, **What's this panel for?** and **You're all set**.
 - **Make it yours**: **Where is this scoreboard?**, **What you watch**, **Where's home?**, **Brightness**, **Between games**, **Big moments** and **You're all set**.
@@ -248,7 +248,7 @@ Moving the panel to a new network while the old one still works, or the app can'
 
 If the app hands the panel a wrong password while it's in an outage, the panel says **Didn't join** your network and **Check the password on your phone**, and goes back to the network it had. If you've put it on a network from its hotspot page by then, it stays on that one.
 
-Without the app, press the top button, then wait about 20 seconds, or up to a minute and a half if the Wi-Fi only just dropped. The panel says **No app? / Scan to / connect / your phone** beside a QR code: scan it with your phone's camera to join the panel's own Wi-Fi, and the panel's setup page opens. The code takes turns with **Wi-Fi name:** and **Password:**, for a phone that won't scan. On a 64x64 panel there is no code to scan: join `Game Day` and the panel's six characters in your phone's Wi-Fi settings and type the password on the screen. The password is new each time the panel loses its Wi-Fi, so if your phone remembers the hotspot from last time and can't join, forget that network on the phone and join again with the password on the screen. It leaves the screen when the press's 3 minutes run out; press the top button again to see it.
+Without the app, press the top button, then wait about 20 seconds. The panel says **No app? / Scan to / connect / your phone** beside a QR code: scan it with your phone's camera to join the panel's own Wi-Fi, and the panel's setup page opens. The code takes turns with **Wi-Fi name:** and **Password:**, for a phone that won't scan. On a 64x64 panel there is no code to scan: join `Game Day` and the panel's six characters in your phone's Wi-Fi settings and type the password on the screen. The password is new each time the panel loses its Wi-Fi, so if your phone remembers the hotspot from last time and can't join, forget that network on the phone and join again with the password on the screen. It leaves the screen when the press's 3 minutes run out; press the top button again to see it.
 
 The page asks for your network's password. Type it and tap **Save**, and keep the page open: it says **Back on** and your network when the panel has joined, or **Couldn't join** so you can type it again. New router with a new name? Tap **Use a different network** and pick it.
 

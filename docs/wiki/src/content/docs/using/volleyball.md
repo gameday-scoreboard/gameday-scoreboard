@@ -31,7 +31,7 @@ ESPN doesn't send who is serving or the last play in volleyball, so the board an
 
 ## Set and match splashes
 
-A set your team wins splashes with "SET!" in your team's color. The other side's says their abbreviation, like "WIS SET", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab. Points don't splash.
+A set your team wins splashes with "SET!" in your team's color. The other side's says their abbreviation, like "WIS SET", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab. When two of your favorites play each other in Favorite teams, both teams' show either way. Points don't splash.
 
 When your team wins the match, a victory splash says your abbreviation and "WINS", with the sets under it.
 

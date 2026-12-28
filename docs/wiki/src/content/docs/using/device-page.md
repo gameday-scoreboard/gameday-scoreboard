@@ -126,7 +126,7 @@ When something is wrong, a line above the picture says what, like **Can't get on
 
 ### Link your scoreboards
 
-With two or more panels that aren't linked yet, a card asks whether to link them. **Link them** turns on [Link scoreboards](/using/team-up/) for the ones you leave switched on, so each shows a different live game and your team's big scores run from one to the next. **No thanks** puts the card away.
+With two or more panels that aren't linked yet, a card asks whether to link them. **Link them** turns on [Link scoreboards](/using/team-up/) for the ones you leave switched on, so each shows a different live game and your team's big scores run from one to the next. **No thanks** puts the card away for good, on every phone. You can still link them later with **Link scoreboards** in [your panels](#your-panels).
 
 ### Choose what to show
 
@@ -469,9 +469,9 @@ The bottom of the page shows the firmware version, a link to the source code, wh
 
 ## If a change doesn't save
 
-- **Device did not respond** means the panel didn't answer. The switch, dropdown, number, slider, time or day goes back to what the panel has, so make the change again. The page waits 8 seconds for an answer, and longer for a picture: from half a minute for a small one to just under three minutes for the biggest.
+- **Device did not respond** means the panel didn't answer. The switch, dropdown, number, slider, time or day goes back, and the page reads the panel again a moment later. The panel may have taken the change, so look at the setting first, and make it again only if it isn't there. The page waits 8 seconds for an answer, and longer for a picture: from half a minute for a small one to just under three minutes for the biggest.
 - **Couldn't read the panel's list, so nothing was saved. Try again.** can come up when you tap a favorite, a playlist, an effect playlist or a league in Live games. The page goes back to the list it had.
-- **Still reading the panel's settings. Try again in a moment.** means the page just opened. It reads the panel's settings first, usually in well under a second, and in a few seconds on slow Wi-Fi. **Add a favorite** and **New playlist** are dimmed until then. **Brightness**, **Choose what to show** and the bottom line's **Speed** work right away.
+- **Still reading the panel's settings. Try again in a moment.** means the page just opened. It reads the panel's settings first, usually in well under a second, and in a few seconds on slow Wi-Fi. **Add a favorite** and **New playlist** are dimmed until then. The list under **Choose what to show** appears once they're read. **Brightness** and the bottom line's **Speed** work right away.
 - When a picture or a new network gets no answer, the page says to check the list before you try again, since the panel may have it.
 
 A message, list address, webhook address, weather town or ADS-B receiver address you typed stays in its box, so press **Save** (or **Look up**) again. It also stays when somebody saves something else from another phone. The **Nickname** and the countdown's **Name** have no button: press Enter to save them again. To drop what you typed and see what the panel has, reload the page.

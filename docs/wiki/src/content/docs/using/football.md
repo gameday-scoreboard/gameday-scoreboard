@@ -82,7 +82,7 @@ When the score changes, the panel fills the screen with a splash in the scoring 
 | Two points (a conversion or a safety) | 2-POINT |
 | Any other score | SCORE |
 
-The other side's scores show in their color with their abbreviation in front, like "PHI TOUCHDOWN", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab. When two of your favorites play each other, both teams' show either way.
+The other side's scores show in their color with their abbreviation in front, like "PHI TOUCHDOWN", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab. When two of your favorites play each other in Favorite teams, both teams' show either way.
 
 With **Celebrations** on **Full**, your touchdown gets 5 seconds of fireworks in your team's colors over a gold goalpost, with the ball sailing through the uprights. A field goal, an extra point or a two-point score sweeps a bar of light across the board twice, for 3 seconds. The win holds for 10 seconds: your abbreviation and "WINS", the final score under it, and confetti falling in your colors. The other side's scores are a dim 2-second flash. When your team wins the College Football Playoff title game or the Super Bowl, it says "CHAMPIONS!" instead of "WINS", and a [Champions card](/using/favorites/#the-champions-card) shows between games for two days. **Subtle** keeps every score and the win to a quick flash in the team's color, 2.5 seconds for your team's; **Off** shows no splash at all.
 
@@ -99,7 +99,7 @@ With **Celebrations** on **Full** and **Big plays** on, your defense's big plays
 
 A fumble counts only when your defense comes up with the ball, and a sack only on the other team's quarterback. Each play celebrates once, even when ESPN rewrites it a few times afterward (adding "Touchback" or an injury update). A two-panel board gets the wide scene; a single panel gets a tighter one drawn for 64 pixels.
 
-The other side's big plays show nothing, with two exceptions that show both teams' plays, each in its own colors: two of your favorites playing each other, and Live games with **Opponent scores too** on. **Subtle** and **Off** show no big plays (a pick six still gets its touchdown flash on **Subtle**), and turning **Big plays** off keeps every score and win and drops only these.
+The other side's big plays show nothing, with two exceptions that show both teams' plays, each in its own colors: two of your favorites playing each other in Favorite teams, and Live games with **Opponent scores too** on, unless **Favorites take over** has put your team's game up. **Subtle** and **Off** show no big plays (a pick six still gets its touchdown flash on **Subtle**), and turning **Big plays** off keeps every score and win and drops only these.
 
 ## Halftime and the final
 
