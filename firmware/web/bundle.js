@@ -6601,7 +6601,8 @@ const OWN_MAX = 31;  // kAddrMax
 const OWN_WAIT_MS = 12000;
 const ownBox = $("#ownAddr");
 let ownBusy = "";  // the button's word while the panel is at it
-let ownSaid = null;  // {ok|warn, text, small}: what the last tap came to
+let ownSaid = null;
+let ownRead = "";  // the state's news of a change (ownKey) that typing put away
 const ownClean = (v) => v.trim().toLowerCase().replace(/\.local$/, "");
 const ownNear = (v) => ownClean(v).normalize("NFD").replace(/[\u0300-\u036f'\u2019]/g, "")
 .replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, OWN_MAX).replace(/-+$/, "");
@@ -6614,7 +6615,18 @@ const near = text && ownNear(name);
 return text ? { warn: true, text, small: "Nothing was saved." + (near ? " Try " + near + "." : "") } : null;
 };
 const ownTaken = (name) => ({ warn: true, text: "Something else on your Wi-Fi already uses that name.",
-small: "Nothing was saved. Try " + name.slice(0, OWN_MAX - 2).replace(/-+$/, "") + "-2." });
+small: "Nothing was saved. Try " + name.slice(0, OWN_MAX - 2).replace(/-+$/, "") + "-2.",
+holds: (st) => st.addr_try === name && st.addr_note === "taken" });
+const ownUnsaved = () => ({ warn: true, text: "The panel couldn't save that change.", small: "Nothing was changed. Try again.",
+holds: (st) => st.addr_note === "unsaved" });
+const ownDone = (st, name) => st.addr === name && !st.addr_try && !st.addr_note;
+const ownKey = () => S.addr_try || S.addr_note === "unsaved" ? S.addr_note + " " + S.addr_try : "";
+const ownNews = () => ownRead && ownRead === ownKey() ? null : S.addr_note === "unsaved" ? ownUnsaved()
+: S.addr_try ? (S.addr_note === "taken" ? ownTaken(S.addr_try) : { text: "Checking that nothing else uses " + S.addr_try + ".local." })
+: S.addr && S.addr_note === "taken"
+? { warn: true, text: "Something else on your Wi-Fi is using " + S.addr + ".local.", small: "Use one of the addresses below. The panel tries yours again every few minutes." } : null;
+const ownHere = () => !!S && !!S.addr && location.hostname.toLowerCase().replace(/\.$/, "") === S.addr + ".local";
+const ownUrl = (name) => "http://" + name + ".local" + (location.port ? ":" + location.port : "");
 const renderOwn = () => {
 $("#ownRow").hidden = !S || S.addr === undefined;
 if (!S || S.addr === undefined) return;
@@ -6627,9 +6639,12 @@ btn.disabled = !!ownBusy || (!typed && !S.addr);
 ownBox.readOnly = !!ownBusy;
 $("#ownIs").hidden = !S.addr;
 $("#ownName").textContent = S.addr ? S.addr + ".local" : "";
-const say = ownBusy === "Checking" ? { text: "Checking that nothing else uses that name." } : ownSaid
-|| (S.addr && !S.addr_try && S.addr_note === "taken"
-? { warn: true, text: "Something else on your Wi-Fi is using " + S.addr + ".local.", small: "Use one of the addresses below. The panel tries yours again every few minutes." } : null);
+if (ownRead !== ownKey()) ownRead = "";
+if (ownSaid && ownSaid.holds) {
+if (ownSaid.holds(S)) ownSaid.met = true;
+else if (ownSaid.met) ownSaid = null;
+}
+const say = ownBusy === "Checking" ? { text: "Checking that nothing else uses that name." } : ownSaid || ownNews();
 const note = $("#ownNote");
 note.hidden = !say;
 note.className = "ownnote" + (say && say.ok ? " ok" : say && say.warn ? " warn" : "");
@@ -6646,38 +6661,43 @@ await pause(700);
 try {
 const got = await fetchIn("/gameday/state?_=" + Date.now(), { cache: "no-store" }, async (r) => ({ status: r.status, doc: r.ok ? await r.json() : null }));
 if (here && got.status === 403) return "ok";
-if (got.doc && got.doc.addr === name && !got.doc.addr_try) return "ok";
+if (got.doc && ownDone(got.doc, name)) return "ok";
+if (got.doc && got.doc.addr_note === "unsaved") return "unsaved";
 if (got.doc && got.doc.addr_try === name && got.doc.addr_note === "taken") return "taken";
 } catch (_) { /* a busy panel: asked again */ }
 }
 return "";
 };
 const ownSend = async (name) => {
-const was = S.addr, here = !!was && location.hostname.toLowerCase() === was + ".local";
+const was = S.addr, here = ownHere();
 ownBusy = name ? "Checking" : "Removing";
 ownSaid = null;
+ownRead = "";
 renderOwn();
 const sent = await setGD({ addr: name });
 const end = sent ? await ownOutcome(name, here) : "";
 ownBusy = "";
-if (here && sent && end !== "taken") {
-location.replace("http://" + ((end && name) || S.name) + ".local" + (location.port ? ":" + location.port : "") + "/" + location.hash);
+if (here && sent && (end === "ok" || !end)) {
+location.replace(ownUrl((end && name) || S.name) + "/" + location.hash);
 return;
 }
 if (end === "ok") {
 setBox(ownBox, name);
 toast(name ? "Address saved" : "Address removed");
-ownSaid = name ? { ok: true, text: "Saved and ready to use.", small: "The original address still works, and the app keeps using it." }
-: { text: was + ".local no longer opens this page.", small: "Use one of the addresses below." };
+ownSaid = name ? { ok: true, text: "Saved and ready to use.", small: "The original address still works, and the app keeps using it.", holds: (st) => ownDone(st, name) }
+: { text: was + ".local no longer opens this page.", small: "Use one of the addresses below.", holds: (st) => ownDone(st, "") };
 } else if (end === "taken") {
 ownSaid = ownTaken(name);
+} else if (end === "unsaved") {
+ownSaid = ownUnsaved();
 } else if (sent) {
-ownSaid = { warn: true, text: "The panel hasn't answered yet.", small: "Look here again in a minute." };
+ownSaid = { warn: true, text: "The panel hasn't answered yet.", small: "Look here again in a minute.", met: true,
+holds: (st) => !ownDone(st, name) && st.addr_note !== "taken" && st.addr_note !== "unsaved" };
 }
 renderOwn();
 fetchState(true);
 };
-ownBox.oninput = () => { ownSaid = null; if (S) renderOwn(); };
+ownBox.oninput = () => { ownSaid = null; if (S) { ownRead = ownKey(); renderOwn(); } };
 ownBox.onkeydown = (e) => { if (e.key === "Enter" && !$("#ownSave").disabled && ownClean(ownBox.value) !== S.addr) $("#ownSave").click(); };
 $("#ownSave").onclick = () => {
 if (ownBusy) return;
@@ -6692,7 +6712,7 @@ ownSend(name);
 const PANEL_NAMES = { 2: "128x64", 1: "64x64", 3: "192x64", 4: "256x64", "2x2": "128x128" };
 const BIG_NAMES = { game: "One game, full screen", scores: "Game + other scores" };
 const shapeOf = (st) => ((st.rows || 1) > 1 ? st.panels + "x" + st.rows : String(st.panels));
-const landedAs = (want) => (st) => Object.keys(want).every((k) => (k === "panels" ? shapeOf(st) : st[k]) === want[k]);
+const landedAs = (want) => (st) => Object.keys(want).every((k) => k === "addr" || (k === "panels" ? shapeOf(st) : st[k]) === want[k]);
 const WANT_KEY = "restartWant";
 const keepWant = (want) => {
 try { sessionStorage.setItem(WANT_KEY, JSON.stringify({ want, at: Date.now() })); } catch (_) {}
@@ -6708,6 +6728,12 @@ sessionStorage.removeItem(WANT_KEY);
 } catch (_) {}
 if (w && w.want && Date.now() - w.at < 10 * 60 * 1000 && !landedAs(w.want)(S))
 toast("The panel restarted without that change. Try again.");
+else if (w && w.want && w.want.addr && !ownDone(S, w.want.addr) && Date.now() - w.at < 10 * 60 * 1000)
+ownOutcome(w.want.addr, false).then((end) => {
+if (end === "taken") toast("Something else on your Wi-Fi uses " + w.want.addr + ".local, so that address wasn't restored.");
+else if (end !== "ok") toast("The restored address isn't working yet. Look under Name and address.");
+fetchState(true);
+});
 };
 let panelSending = false;  // a Panel size change is on its way to the panel
 const renderPanels = () => {
@@ -6818,19 +6844,35 @@ return;
 const j = r.j;
 if (!r.ok) { backupNote("Not restored: " + (j.error || "the panel answered " + r.status + ".") + " Nothing was changed."); return; }
 const left = (j.skipped || []).join(", ");
+const took = (k) => !(j.kept || []).includes(k) && !(j.skipped || []).some((x) => x === k || x.startsWith(k + "="));
+const addr = S && S.addr !== undefined && typeof doc.addr === "string" && took("addr") ? ownClean(doc.addr) : null;
+const moves = addr !== null && addr !== S.addr, here = moves && ownHere();
 const kept = (j.kept || []).map((k) => ({ nick: "nickname", addr: "address", panels: "panel size", serpentine: "Serpentine setting" })[k] || k).join(" and ");
-backupNote("Restored." + (kept ? " This panel kept its own " + kept + "." : "") +
-(left ? " This panel's firmware doesn't have: " + left + "." : ""));
+const note = "Restored." + (kept ? " This panel kept its own " + kept + "." : "") +
+(left ? " This panel's firmware doesn't have: " + left + "." : "");
+backupNote(note + (moves && addr && !j.restart ? " Checking its address." : ""));
 if (j.restart) {
 const want = {};
-const took = (k) => !(j.kept || []).includes(k) && !(j.skipped || []).some((x) => x === k || x.startsWith(k + "="));
 if (typeof doc.panels === "number" && took("panels")) want.panels = (doc.rows || 1) > 1 ? doc.panels + "x" + doc.rows : String(doc.panels);
 if (typeof doc.big === "string" && took("big")) want.big = doc.big;
 if (typeof doc.serpentine === "boolean" && took("serpentine")) want.serpentine = doc.serpentine;
 const size = want.panels !== undefined && (!S || want.panels !== shapeOf(S));
+if (here) {
+waitAtHome(ownUrl(S.name), "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page opens again at " + S.name + ".local when the panel is back.");
+toBoard();
+return;
+}
+if (moves && addr) want.addr = addr;
 waitForReboot("", "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page reconnects when the panel is back.", want);
 toBoard();
 return;
+}
+if (moves) {
+const end = await ownOutcome(addr, here);
+if (here && (end === "ok" || !end)) { location.replace(ownUrl((end && addr) || S.name) + "/" + location.hash); return; }
+backupNote(note + (end === "taken" ? " Something else on your Wi-Fi uses " + addr + ".local, so its address wasn't restored."
+: end === "unsaved" ? " The panel couldn't save its address."
+: !end ? " The panel hasn't confirmed its address yet. Look under Name and address in a minute." : ""));
 }
 toast("Settings restored");
 scheduleState(APPLY_MS + 100);
@@ -8105,6 +8147,24 @@ connect();
 if (gaveUp) gaveUp();
 };
 setTimeout(tick, 3000);
+};
+const waitAtHome = (home, line) => {
+stopped = true;
+if (es) { es.close(); es = null; }
+clearTimeout(pollTimer);
+clearTimeout(stateTimer);
+setConn(false);
+showRestart(line);
+const started = Date.now();
+let sawDown = false;
+const probe = async () => {
+try {
+await fetchIn(home + "/gameday/state?_=" + Date.now(), { mode: "no-cors", cache: "no-store" }, undefined, 1500);
+if (sawDown || Date.now() - started > 20000) { location.replace(home + "/" + location.hash); return; }
+} catch (_) { sawDown = true; }
+setTimeout(probe, 2000);
+};
+setTimeout(probe, 3000);
 };
 const intoSetup = (why) => {
 stopped = true;

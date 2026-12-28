@@ -3321,6 +3321,7 @@ void GamedayComponent::on_shutdown() {
   }
 #endif
   this->save_keep_();  // a score from the last few seconds
+  sync = this->keep_addr_try_() || sync;
   if (sync && !global_preferences->sync())
     fx_ok = false;
   if (fx_ok) {

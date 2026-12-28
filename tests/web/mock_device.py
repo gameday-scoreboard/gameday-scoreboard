@@ -104,6 +104,8 @@ answers 404. "nosave" is a panel whose flash write fails for Panel size, Big
 screen shows and Serpentine: the request is answered and nothing changes;
 "nosave_restart" is the same save failing with the panel restarting anyway
 (4 seconds of no answers, then back as it was).
+"addrnosave" is one that can't save its own address, and "addrwait" one that
+saves it and never gets as far as answering to it.
 "nosave_hook" is the same for the game events' webhook and heads-up, which
 work until a restart ("hooksaved" false in the state), "late_hook" a webhook
 saved 600 ms after the panel answers, "lost_hook" one it answers for and
@@ -1260,6 +1262,12 @@ def addr_ok(v):
 
 def addr_want(name):
     """The panel's own address, as if the network answered at once."""
+    if "addrnosave" in FAIL and name != STATE["addr"]:  # the flash refuses the write
+        STATE["addr_try"], STATE["addr_note"] = name, "unsaved"
+        return
+    if "addrwait" in FAIL and name:  # and one that never gets as far as answering to it
+        STATE["addr"], STATE["addr_try"], STATE["addr_note"] = name, "", "checking"
+        return
     taken = name in ADDR_TAKEN
     STATE["addr_try"], STATE["addr_note"] = (name, "taken") if taken else ("", "")
     if not taken:
@@ -2772,7 +2780,7 @@ def import_settings(doc):
                 skipped += [f"{k}={e}" for e in lb_skipped]
                 if named:
                     kv.append((k, v))
-            elif k == "addr" and addr_clean(v) and not addr_ok(addr_clean(v)):
+            elif k == "addr" and v and not addr_ok(addr_clean(v)):
                 skipped.append(f"{k}={v}")
             elif k in ("nick", "addr") and not same_panel:
                 if (addr_clean(v) if k == "addr" else v) != STATE.get(k, ""):

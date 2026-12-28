@@ -60,7 +60,7 @@ struct OwnAddress {
   bool wanted_taken{false};     // something else on the network has wanted
   bool saved_taken{false};      // and saved, so the panel doesn't answer to it
   bool answering{false};        // the panel answers to saved
-  uint32_t ip{0};               // the address it answers with
+  bool unsaved{false};          // the flash didn't take the last change, so saved stands
   uint32_t taken_ms{0};         // when saved_taken was last found
 };
 
@@ -71,8 +71,10 @@ inline void addr_copy(char (&to)[kAddrMax + 1], const char *from) {
 
 // What the device page and the apps are told, about wanted while there is
 // one and saved otherwise: "checking" the network for it, "taken" by
-// something else on it, or "".
+// something else on it, "unsaved" when the flash didn't take the change, or "".
 inline const char *addr_note(const OwnAddress &a) {
+  if (a.unsaved)
+    return "unsaved";
   if (a.wanted[0] != '\0')
     return a.wanted_taken ? "taken" : "checking";
   if (a.saved[0] == '\0' || a.answering)
@@ -86,6 +88,7 @@ inline const char *addr_note(const OwnAddress &a) {
 inline bool addr_want(OwnAddress &a, const char *name, const char *hostname) {
   a.wanted[0] = '\0';
   a.wanted_taken = false;
+  a.unsaved = false;
   if (*name == '\0' || strcmp(name, hostname) == 0)
     return a.saved[0] != '\0';
   if (strcmp(name, a.saved) != 0)
@@ -98,13 +101,29 @@ inline bool addr_want(OwnAddress &a, const char *name, const char *hostname) {
 // The name to ask the network about now, or "" for none. The caller asks when
 // no search is under way and the panel has an IP address.
 inline const char *addr_to_ask(const OwnAddress &a, uint32_t now) {
-  if (a.wanted[0] != '\0' && !a.wanted_taken)
+  if (a.wanted[0] != '\0' && !a.wanted_taken && !a.unsaved)
     return a.wanted;
   // The saved name, before the panel answers to it: after a start, and again
   // now and then while something else has it.
   if (a.answering || (a.saved_taken && now - a.taken_ms < kAddrRetryMs))
     return "";
   return a.saved;
+}
+
+// The panel left the network, or has another IP address: who has the saved name
+// is to be asked again, as after a start.
+inline void addr_left(OwnAddress &a) {
+  a.answering = false;
+  a.saved_taken = false;
+}
+
+// The name still being checked, "" for none. A restart keeps it (a restored
+// backup can change the panel size too, which restarts the panel before the
+// network has answered) and addr_resume puts it back.
+inline const char *addr_pending(const OwnAddress &a) { return a.wanted_taken || a.unsaved ? "" : a.wanted; }
+inline void addr_resume(OwnAddress &a, const char *name) {
+  if (addr_ok(name) && strcmp(name, a.saved) != 0)
+    addr_copy(a.wanted, name);
 }
 
 enum class AddrStep : uint8_t {

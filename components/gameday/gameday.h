@@ -453,7 +453,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void select_mode(const std::string &option);
   std::string hostname() const;  // the device name, with its MAC suffix
   // The owner's own name for it, "" for none (own_address.cpp). Any task.
-  const char *own_address() const { return this->own_addr_.guard.load(); }
+  void own_address(char (&to)[::espn::kAddrMax + 1]);
   // Favorites: the first four slots are the remote's numbered buttons.
   // False for an empty slot, which does nothing.
   bool press_favorite(uint8_t slot);
@@ -1109,18 +1109,21 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // Main loop only.
     ::espn::OwnAddress a;
     ESPPreferenceObject pref;
-    void *search{nullptr};  // the search under way (mdns_search_once_t)
-    uint32_t asked_ms{0};   // when it began, 0 for never
-    uint32_t asked_ip{0};   // and the panel's address then
-    uint8_t shown_at{0};    // which copy guard points at
-    // Written by the main loop, read by the web server task through guard.
-    char shown[2][::espn::kAddrMax + 1]{};
-    std::atomic<const char *> guard{""};
+    ESPPreferenceObject try_pref;  // a name still being checked at a restart, else ""
+    void *search{nullptr};         // the search under way (mdns_search_once_t)
+    uint32_t asked_ms{0};          // when it began, 0 for never
+    uint32_t ip{0};                // the panel's IP address, 0 while it is on no network
+    bool void_search{false};       // the panel left the network the search was on
+    // a.saved for SiteGuard, which reads it on the web server task.
+    std::mutex shown_lock;
+    char shown[::espn::kAddrMax + 1]{};
   };
   OwnAddr &own_addr_{psram_object<OwnAddr>()};
   void load_addr_();
   void set_addr_(const std::string &name);  // from /gameday/set; "" removes it
-  void save_addr_(const char *name);
+  bool save_addr_(const char *name);
+  void use_addr_(const char *name);
+  bool keep_addr_try_();  // for on_shutdown: true when there is one to write
   void addr_show_();
   void addr_tick_();  // every loop: asks whether the name is free, answers to it
 #ifdef USE_GAMEDAY_CRASH_REPORT

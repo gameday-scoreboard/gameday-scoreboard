@@ -131,7 +131,7 @@ You can give the panel a second address that's easier to remember, like `scorebo
 
 The panel first checks that nothing else on your Wi-Fi uses that name, which takes a few seconds. If something does, nothing is saved, and the page suggests another. The address it came with, `gameday-xxxxxx.local`, keeps working, and the Game Day app and Home Assistant keep using it.
 
-Your address stays through restarts and firmware updates. **Remove** takes it away, and so does [Factory reset](/using/buttons-and-resets/#factory-reset). The panel checks the name again each time it starts. If something else has taken it by then, the panel leaves it alone, says so on that page and tries again every few minutes.
+Your address stays through restarts and firmware updates. **Remove** takes it away, and so does [Factory reset](/using/buttons-and-resets/#factory-reset). The panel checks the name again each time it starts or joins your Wi-Fi. If something else has taken it by then, the panel leaves it alone, says so on that page and tries again every few minutes.
 
 With more than one panel, give each its own name.
 

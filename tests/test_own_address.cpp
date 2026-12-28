@@ -122,11 +122,71 @@ static void starting() {
   check(!addr_want(b, "den", NAME) && is(addr_to_ask(b, 2001), "den"), "Save on a taken name asks at once");
 }
 
+// The panel leaves the network, or the change doesn't reach flash, or a
+// restart comes before the answer.
+static void trouble() {
+  OwnAddress a;
+  addr_copy(a.saved, "den");
+  a.answering = true;
+  addr_left(a);
+  check(!a.answering && is(a.saved, "den") && is(addr_note(a), "checking") && is(addr_to_ask(a, 1000), "den"),
+        "on another network the saved name is asked about before the panel answers to it");
+  ask(a, 1000);
+  check(addr_heard(a, true, 3000) == AddrStep::NOTHING && is(addr_note(a), "taken"), "and left alone when it is taken there");
+  addr_left(a);
+  check(is(addr_to_ask(a, 3001), "den"), "taken on one network: asked at once on the next");
+  // A new name refused on the first network isn't saved by surprise on the next.
+  addr_want(a, "scoreboard", NAME);
+  ask(a, 1000);
+  addr_heard(a, true, 1000);
+  addr_left(a);
+  check(is(addr_to_ask(a, 1001), "den"), "a refused new name isn't asked again on another network");
+
+  OwnAddress b;
+  addr_copy(b.saved, "den");
+  b.answering = true;
+  addr_want(b, "scoreboard", NAME);
+  ask(b, 0);
+  check(addr_heard(b, false, 2000) == AddrStep::SAVE && is(b.saved, "den") && b.answering && is(addr_note(b), "checking"),
+        "a free name leaves the old one answering until the new one is registered");
+  check(is(addr_to_ask(b, 4000), "scoreboard"), "and is asked again if it couldn't be");
+  b.unsaved = true;
+  check(is(addr_note(b), "unsaved") && is(addr_to_ask(b, 9000), "") && is(b.saved, "den"), "not saved: said, and not tried again");
+  check(is(addr_pending(b), ""), "nor kept for the next start");
+  addr_want(b, "scoreboard", NAME);
+  check(is(addr_note(b), "checking") && is(addr_to_ask(b, 9000), "scoreboard"), "until the owner asks again");
+
+  // A restored backup that restarts the panel for its size, 1 s in.
+  OwnAddress c;
+  check(is(addr_pending(c), ""), "nothing to keep with no name asked for");
+  addr_want(c, "scoreboard", NAME);
+  ask(c, 0);
+  char kept[kAddrMax + 1];
+  addr_copy(kept, addr_pending(c));
+  OwnAddress d;
+  addr_resume(d, kept);
+  check(is(addr_note(d), "checking") && is(addr_to_ask(d, 0), "scoreboard") && d.saved[0] == '\0',
+        "a name being checked at a restart is checked after it, not saved unchecked");
+  ask(d, 0);
+  check(addr_heard(d, false, 2000) == AddrStep::SAVE, "and saved once it is free");
+  addr_want(c, "scoreboard", NAME);
+  ask(c, 0);
+  addr_heard(c, true, 2000);
+  check(is(addr_pending(c), ""), "a refused name isn't kept");
+  OwnAddress e;
+  addr_copy(e.saved, "den");
+  addr_resume(e, "den");
+  addr_resume(e, "gameday-2f6a70");
+  addr_resume(e, "Bad name");
+  check(e.wanted[0] == '\0', "a kept name that is saved already, or no good, is dropped");
+}
+
 int main() {
   names();
   saving();
   removing();
   starting();
+  trouble();
   printf("own_address: %d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }

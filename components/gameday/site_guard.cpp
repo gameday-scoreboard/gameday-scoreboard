@@ -31,7 +31,9 @@ class SiteGuard : public AsyncWebHandler {
  public:
   explicit SiteGuard(GamedayComponent *parent) : parent_(parent) {}
   bool canHandle(AsyncWebServerRequest *request) const override {
-    if (host_ok(request, this->parent_->own_address()))
+    char own[::espn::kAddrMax + 1];
+    this->parent_->own_address(own);
+    if (host_ok(request, own))
       return false;
 #ifdef USE_CAPTIVE_PORTAL
     // A phone on the hotspot asks for its maker's own address to see whether
