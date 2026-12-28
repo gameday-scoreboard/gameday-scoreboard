@@ -5,21 +5,23 @@ sidebar:
   order: 2
 ---
 
-Every panel serves its own web page. The quickest way in is the QR code: hold the button on top of the scoreboard for about 1.5 seconds and point your phone's camera at the code the panel shows. Right after setup on the hotspot page, the panel shows that code by itself. You can also type the panel's address in a browser on any phone or computer on the same Wi-Fi: its `gameday-xxxxxx.local` name (your panel's six characters, like `gameday-2f6a70.local`), or its IP address if your phone won't open `.local` names. The same button hold shows both under the code. See [Wi-Fi](/using/wifi/) for more on the address.
+Every panel serves its own web page. There are three ways in:
 
-The page is plain HTML built into the firmware, so there is nothing to install and no account. It needs iOS 14.5 or iPadOS 14.5 on an iPhone or iPad, Safari 14.1 on a Mac, or a version of Chrome, Edge or Firefox from the end of 2020 or later. On an older one, parts of the page are off the screen, and on one like an iPad that stops at iOS 12 it stays blank or on **connecting**: open it on a newer phone, tablet or computer. It works with no internet connection except for what your browser reaches itself: the team logos, the **On now** list and the golfer search from ESPN, a new release's full notes from GitHub, and [Report a problem](#report-a-problem) and [Suggest an idea](#suggest-an-idea), which go to Game Day. The Game Day app shows the same settings, so a change in one shows up in the other.
+- **Scan the code.** Hold the button on top of the scoreboard for about 1.5 seconds and point your phone's camera at the QR code the panel shows. Right after setup on the hotspot page, the panel shows that code by itself.
+- **Type the name.** On any phone or computer on the same Wi-Fi, open the panel's `gameday-xxxxxx.local` name, with your panel's six characters, like `gameday-2f6a70.local`.
+- **Type the IP address**, if your phone won't open `.local` names. The same button hold shows both under the code. See [Wi-Fi](/using/wifi/) for more on the address.
+
+There is nothing to install and no account. The Game Day app shows the same settings, so a change in one shows up in the other.
+
+The page needs a browser from the last few years: iOS or iPadOS 14.5, Safari 14.1 on a Mac, or a version of Chrome, Edge or Firefox from the end of 2020 or later. On an older one, parts of it are off the screen, or it stays blank or on **connecting**: open it on a newer phone, tablet or computer.
+
+It works with no internet connection except for what your browser reaches itself: the team logos, the **On now** list and the golfer search from ESPN, a new release's full notes from GitHub, and [Report a problem](#report-a-problem) and [Suggest an idea](#suggest-an-idea), which go to Game Day.
 
 A change is saved on the panel the moment you make it, from the page, the app, Home Assistant or the remote, so you can unplug the panel right after and it comes back with the change.
 
 A website open in the same browser can't use the page or change your panel: the panel refuses requests from websites.
 
 Everything on the page is a web request to the panel, so a script or a command on your computer can make the same changes. See [Local API](/using/local-api/).
-
-If a change doesn't get through, the page says **Device did not respond** and the switch, dropdown, number, slider, time or day goes back to what the panel has. A panel that takes a change and doesn't answer within 8 seconds, as one losing power does, counts the same, and the changes you made after it go on to the panel instead of waiting behind it. A picture has longer, from half a minute for a small one to just under three minutes for the biggest. When a picture or a new network gets no answer, the page says to check the list before you try again, since the panel may have it. **Show a message**, **Show on panel** for the FCC information and **Send a test event** say it happened only once the panel has answered. A team, golfer or fighter you tapped stays as it was too, and the page says **Added** or **Following** only once the panel has the change. A tap on a favorite, a playlist, an effect playlist or a league in Live games reads the panel's list before it saves. If that read fails, the page says **Couldn't read the panel's list, so nothing was saved. Try again.** instead, and goes back to the list it had. A message, list address or webhook address you typed stays in its box, so press **Save** again. So does a weather town or an ADS-B receiver address, and both also stay while you change other settings before pressing **Look up** or **Save**.
-
-Text you've typed in one of those boxes and not saved also stays when somebody saves something else there from another phone. The **Nickname** and the countdown's **Name** work the same way, and have no button: press Enter to save again. Once you save it, the box shows what the panel has again. A box you empty stays empty until you save it, except the town box under **Choose what to show**, which fills in the panel's town again. To drop what you typed and see what the panel has, reload the page.
-
-The page reads the panel's settings as it opens, usually in well under a second, and on slow Wi-Fi in a few seconds. Until then **Add a favorite** and **New playlist** are dimmed, and a change to most other settings isn't sent: the page says **Still reading the panel's settings. Try again in a moment.** **Brightness**, **Choose what to show** and the bottom line's **Speed** go straight to the panel, so they aren't held back.
 
 ## Getting around
 
@@ -33,7 +35,7 @@ The open tab and page are kept in the address, so a reload stays where you were,
 
 ### Find a setting
 
-The magnifying glass at the top opens **Find a setting**. Type what you want to change in your own words, like "dark", "confetti" or "ticker". The list under the box shows each setting that fits, where it is and what it's set to. Tap one to go right to it. The older names of settings work too. Type a team that isn't one of your favorites and the first line offers to add it.
+The magnifying glass at the top opens **Find a setting**. Type what you want to change in your own words, like "dark", "confetti" or "ticker". The list under the box shows each setting that fits, where it is and what it's set to. Tap one to go right to it. Type a team that isn't one of your favorites and the first line offers to add it.
 
 ### The header
 
@@ -108,23 +110,29 @@ Until the first picture arrives, the page draws the score itself: both logos, th
 
 - **Panel on** turns the panel's lights on or off.
 - **Brightness** is shown as a percent.
-- **Refresh** reads your teams from ESPN again right away. Use it when the score looks wrong, for example after a game moved. Home Assistant calls it **Refresh scores**, and so does the Game Day app until its next update.
+- **Refresh** reads your teams from ESPN again right away. Use it when the score looks wrong, for example after a game moved. Home Assistant calls it **Refresh Now**, and the Game Day app calls it **Refresh scores**.
 
 :::note[Coming in the next app update]
-On Android, the app calls it **Refresh** too. Home Assistant keeps **Refresh scores**.
+The app calls it **Refresh** too.
 :::
 
 A line by the picture says **Running warm** or **Power dipped** while the panel shows that mark in its corner, with one sentence on what to do and no button. The panel stays at your brightness for both, so there is nothing to clear. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
 
-During the [night schedule](/using/brightness-and-clock/#night-schedule)'s hours, a line says **Night mode until** and the time it ends, with what the panel is doing now: dimmed, off, or at normal brightness for a live game, race, round or bout. With the screen off, the line under **Panel on** says **Screen off for the night, until** that time. **Turn on for tonight** turns night mode off until the next start time, and the line then says **Night mode off until** that time, with **Back to night mode** to go back to the schedule.
+During the [night schedule](/using/brightness-and-clock/#night-schedule)'s hours, the page says what the panel is doing. With the panel dimmed, a line says **Night mode until** and the time it ends. While a live game, race, round or bout of yours has it at normal brightness, the line says **Night mode paused**. With the screen off, the line under **Panel on** says **Screen off for the night, until** that time.
+
+**Turn on for tonight** turns night mode off until the next start time, and the line then says **Night mode off until** that time, with **Back to night mode** to go back to the schedule.
 
 When something is wrong, a line above the picture says what, like **Can't get online** or **Waiting on ESPN**, the same words the panel shows, and what to do. **Your internet is fine** shows only once the panel has checked that it is. **Check the connection** opens [Is everything working?](#is-everything-working).
+
+### Link your scoreboards
+
+With two or more panels that aren't linked yet, a card asks whether to link them. **Link them** turns on [Link scoreboards](/using/team-up/) for the ones you leave switched on, so each shows a different live game and your team's big scores run from one to the next. **No thanks** puts the card away for good, on every phone. You can still link them later with **Link scoreboards** in [your panels](#your-panels).
 
 ### Choose what to show
 
 **Choose what to show** says what is on the panel now and lists everything you want it to show, in order: screens (**Scoreboard**, **Clock**, **Weather**, **Flights**, **Effects** and **Smart board**) and your own pictures. **+ Add** puts another one in the list, and the panel goes round them, each up for the time under its name. Tap one's picture to keep just that one up, and the play button to go on. With one thing in the list, it stays up. See [Your own rotation](/using/rotation/).
 
-The screens' pictures are examples, so the clock, the scores and the rows on your panel are your own. **Choose what to show** in the Game Day app and **Select Page** in Home Assistant put one screen up. See [Brightness and the clock](/using/brightness-and-clock/).
+The screens' pictures are examples, so the clock, the scores and the rows on your panel are your own. The Game Day app, and **Select Page** in Home Assistant, put one screen up. See [Brightness and the clock](/using/brightness-and-clock/).
 
 While any screen but the Scoreboard stays up, a line under the list opens that screen's settings, like **Weather settings**. They're on the Display tab too, whatever the panel shows.
 
@@ -200,8 +208,6 @@ Each league tab starts with that league's games today, under the same headings, 
 
 On **On now**, a search lists the games there that match, then the other teams that match under a **Teams** heading, with their league, so a team that isn't playing today still turns up.
 
-The chooser is for favorites only.
-
 ### When they play
 
 **Before and after a game** is when a favorite's game takes the panel, and for how long:
@@ -210,14 +216,14 @@ The chooser is for favorites only.
 | --- | --- |
 | **Game comes up before the start** | How many minutes before kickoff a favorite's game takes the panel, 5 to 120. Starts at 15. The panel has to be on already; **Turn the panel on for games** under it opens the setting that turns it on. |
 | **Stays after the final** | How long a favorite's final stays up before the panel moves on, 30 seconds to 60 minutes. Starts at 30 seconds. A time set from the app or a backup that the list doesn't offer, like 4 minutes, shows as its own choice. |
-| **Only today's games** | Between games, skips favorites that aren't playing today. |
+| **Only today's games** | Between games, skips favorites that aren't playing today. On for a new panel. |
 | **Games take over** | Brings the game up over Weather, Flights or [your list](/using/rotation/#when-your-team-plays), then goes back. See [Weather](/using/weather/). |
 
 **Two teams at once** is for when two favorites play at the same time:
 
 | Setting | What it does |
 | --- | --- |
-| **The panel should** | **Stay with the higher team** in your list, or **Take turns** between them every **Switch every**, from 5 seconds to 30 minutes. |
+| **The panel should** | **Stay with the higher team** in your list, or **Take turns** between them every **Switch every**, from 5 seconds to 30 minutes. A new panel takes turns. |
 | **Jump to the action** | Off to start. Moves the panel to another favorite's game at its big moment, then back. See [When a game is on](/using/favorites/#when-a-game-is-on). |
 | **Score banner** | On to start. Shows another favorite's score along the bottom for five seconds. |
 
@@ -314,7 +320,7 @@ The other side's scores stay quiet in every setting: a dim flash with white word
 
 Each score and each win celebrates once. When ESPN drops a score for a moment and brings it back, the board's number follows but the show doesn't play again. A score that stays off for a minute and a half, like a touchdown overturned on review, is gone for good, and the next one celebrates as usual.
 
-**Try it** plays a score celebration on the panel right away, so you can see your pick before a game: your first favorite's, in its sport and colors (a touchdown for a football team, a goal for hockey or soccer, a home run, a three, a set), as **Full** or **Subtle** shows it. With no favorite, the panel plays **GAME DAY!** over confetti in gold. A favorite added a moment ago can show in gold too until the panel has read its colors. The board comes back when it ends. The panel says no, with the reason on the page, while **Celebrations** is **Off**, while its screen is off or dark for the night, while a game is live on the board, and while something other than the board is up: another page such as the Clock or Effects, a golf round, race or fight, or **Two games** or **Four games** at once.
+**Try it** plays a score celebration on the panel right away, so you can see your pick before a game: your first favorite's, in its sport and colors (a touchdown for a football team, a goal for hockey or soccer, a home run, a three, a set), as **Full** or **Subtle** shows it. With no favorite, the panel plays **GAME DAY!** over confetti in gold. A favorite added a moment ago can show in gold too until the panel has read its colors. The board comes back when it ends. With **Celebrations** on **Off**, **Try it** isn't on the page, and neither is **Celebrate** on Home. The panel says no, with the reason on the page, while its screen is off or dark for the night, while a game is live on the board, and while something other than the board is up: another page such as the Clock or Effects, a golf round, race or fight, or **Two games** or **Four games** at once.
 
 ### Between games
 
@@ -411,8 +417,6 @@ What the panel can reach right now, one line each: **Wi-Fi**, **Internet**, **Sc
 
 When the panel couldn't verify the server its scores, logos or forecast come from, a notice on the page says which. They still show. The page also says when the panel has no time because it couldn't verify the server it would take it from, and then no scores show until its clock is set. See [The device page says it couldn't verify a server](/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server).
 
-While a new release waits, **Diagnostics** also shows **Update ready on the ticker**: when the ticker last started saying so. See [Update ready on the ticker](/using/updates/#update-ready-on-the-ticker).
-
 #### Report a problem
 
 **Report a problem** sends a problem report to Game Day support, with the panel's details, so you don't have to look anything up. Nothing goes until you press **Send**, and closing the box sends nothing.
@@ -462,3 +466,12 @@ While a new release waits, **Diagnostics** also shows **Update ready on the tick
 ## Under every tab
 
 The bottom of the page shows the firmware version, a link to the source code, where the scores come from, and the copyright line and license. **GPLv3** links to the license notice.
+
+## If a change doesn't save
+
+- **Device did not respond** means the panel didn't answer. The switch, dropdown, number, slider, time or day goes back, and the page reads the panel again a moment later. The panel may have taken the change, so look at the setting first, and make it again only if it isn't there. The page waits 8 seconds for an answer, and longer for a picture: from half a minute for a small one to just under three minutes for the biggest.
+- **Couldn't read the panel's list, so nothing was saved. Try again.** can come up when you tap a favorite, a playlist, an effect playlist or a league in Live games. The page goes back to the list it had.
+- **Still reading the panel's settings. Try again in a moment.** means the page just opened. It reads the panel's settings first, usually in well under a second, and in a few seconds on slow Wi-Fi. **Add a favorite** and **New playlist** are dimmed until then. The list under **Choose what to show** appears once they're read. **Brightness** and the bottom line's **Speed** work right away.
+- When a picture or a new network gets no answer, the page says to check the list before you try again, since the panel may have it.
+
+A message, list address, webhook address, weather town or ADS-B receiver address you typed stays in its box, so press **Save** (or **Look up**) again. It also stays when somebody saves something else from another phone. The **Nickname** and the countdown's **Name** have no button: press Enter to save them again. To drop what you typed and see what the panel has, reload the page.

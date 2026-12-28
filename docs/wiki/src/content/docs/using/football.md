@@ -82,7 +82,7 @@ When the score changes, the panel fills the screen with a splash in the scoring 
 | Two points (a conversion or a safety) | 2-POINT |
 | Any other score | SCORE |
 
-The other side's scores show in their color with their abbreviation in front, like "PHI TOUCHDOWN", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab.
+The other side's scores show in their color with their abbreviation in front, like "PHI TOUCHDOWN", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab. When two of your favorites play each other in Favorite teams, both teams' show either way.
 
 With **Celebrations** on **Full**, your touchdown gets 5 seconds of fireworks in your team's colors over a gold goalpost, with the ball sailing through the uprights. A field goal, an extra point or a two-point score sweeps a bar of light across the board twice, for 3 seconds. The win holds for 10 seconds: your abbreviation and "WINS", the final score under it, and confetti falling in your colors. The other side's scores are a dim 2-second flash. When your team wins the College Football Playoff title game or the Super Bowl, it says "CHAMPIONS!" instead of "WINS", and a [Champions card](/using/favorites/#the-champions-card) shows between games for two days. **Subtle** keeps every score and the win to a quick flash in the team's color, 2.5 seconds for your team's; **Off** shows no splash at all.
 
@@ -99,13 +99,13 @@ With **Celebrations** on **Full** and **Big plays** on, your defense's big plays
 
 A fumble counts only when your defense comes up with the ball, and a sack only on the other team's quarterback. Each play celebrates once, even when ESPN rewrites it a few times afterward (adding "Touchback" or an injury update). A two-panel board gets the wide scene; a single panel gets a tighter one drawn for 64 pixels.
 
-The other side's big plays show nothing, unless the panel is following a game in Live games with **Opponent scores too** on: then both teams' big plays play, each in its own colors. **Subtle** and **Off** show no big plays (a pick six still gets its touchdown flash on **Subtle**), and turning **Big plays** off keeps every score and win and drops only these.
+The other side's big plays show nothing, with two exceptions that show both teams' plays, each in its own colors: two of your favorites playing each other in Favorite teams, and Live games with **Opponent scores too** on, unless **Favorites take over** has put your team's game up. **Subtle** and **Off** show no big plays (a pick six still gets its touchdown flash on **Subtle**), and turning **Big plays** off keeps every score and win and drops only these.
 
 ## Halftime and the final
 
 At halftime the clock row says "Halftime" and the ticker shows both teams' records.
 
-At the final the ticker says "Final" with the records. In Favorite teams the final stays up for the **Stays after the final** time (see [Favorite teams](/using/favorites/#when-a-game-is-on)). When Live games shows your first favorite with nothing live, the final stays up for half an hour, then the panel looks up the team's next game.
+At the final the ticker says "Final" with the records. In Favorite teams the final stays up for the **Stays after the final** time (see [Favorite teams](/using/favorites/#when-a-game-is-on)). In Live games, when nothing is live and the panel shows your first favorite, the final stays up for half an hour, then the panel looks up the team's next game.
 
 A postponed, canceled or suspended game shows ESPN's word for it instead of "Final", and gets no victory splash.
 
@@ -113,6 +113,10 @@ At halftime and the final the board takes turns, 10 seconds each, with the line 
 
 A **Game leaders** card joins the turns: each team's logo and abbreviation with its passing, rushing and receiving leaders, like "Prescott 212 yds 3 TD". It shows once at halftime and takes its turn at the final. On a 64x64 panel it's the passing leader only, under each abbreviation, shortened to fit, like "Pres 212 yds". Turn it off under **What takes turns** on the [device page](/using/device-page/#what-takes-turns)'s Display tab.
 
-A **Win chance** card takes a turn too: the whole game as one line, ESPN's chance of your team winning from the kickoff to now. The line runs above the middle while your team is favored and below it while the other side is, shaded in that team's color, with a dotted line at each quarter and both abbreviations and scores across the top in their colors, like "GB 27" and "CHI 31". A comeback reads at a glance: the line climbs from the bottom edge to the top. It shows on a 64x64 panel too. The line starts where the panel came to the game, so a panel that joined the game late has a shorter line, and one that saw only a few plays of it skips the card. If the panel missed part of the game (Wi-Fi down, or another game on the board), the chart is empty there: a stretch of more than two minutes on the game clock leaves a gap in the line. At the final the line runs to the right edge only if the panel saw the end of the game. If it missed the last part or a whole overtime, the line stops where it last saw the game. An NFL overtime can end on any score, so once the panel has seen one start, the line runs to the edge. **Win chance** under **Field and win chance** on the device page's Display tab turns it off.
+A **Win chance** card takes a turn too: the whole game as one line, ESPN's chance of your team winning from the kickoff to now. The line runs above the middle while your team is favored and below it while the other side is, shaded in that team's color, with a dotted line at each quarter and both abbreviations and scores across the top in their colors, like "GB 27" and "CHI 31". A comeback is easy to spot: the line climbs from the bottom edge to the top. The card shows on a 64x64 panel too.
+
+The line starts where the panel came to the game, so a panel that joined the game late has a shorter line, and one that saw only a few plays of it skips the card. If the panel missed part of the game (Wi-Fi down, or another game on the board), the chart is empty there: a stretch of more than two minutes on the game clock leaves a gap in the line. At the final the line runs to the right edge only if the panel saw the end of the game. If it missed the last part or a whole overtime, the line stops where it last saw the game. An NFL overtime can end on any score, so once the panel has seen one start, the line runs to the edge.
+
+**Win chance** under **Field and win chance** on the device page's Display tab turns it off.
 
 With **Last play** on, the ticker at halftime and the final also runs the scoring plays the panel saw, like "Q1 7:12 Lamb 12 yd pass, DAL 7-0", and at the final ESPN's headline for the game when it has one. A score the panel didn't see as it happened, because it started or switched to the game later, isn't in the list; the line score still counts it. From the third overtime on, where college teams take turns with one two-point play each, each good one reads like "3OT ND 2-pt play, ND 36-34".
