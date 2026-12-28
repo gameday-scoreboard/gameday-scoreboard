@@ -1,14 +1,44 @@
-# Game Day Scoreboard
+<a href="https://gameday-scoreboard.com"><img src="docs/readme/hero.webp" width="100%" alt="Game Day Scoreboard: your team's live score, on your wall. The scoreboard comes apart to show its button, case, ESP32-S3 controller and 128x64 LED panel. gameday-scoreboard.com"></a>
 
-![A final score on the panel: HBR 24, IRN 10, HBR WINS!](docs/wiki/src/assets/final-hbr-irn.jpg)
+<h1 align="center">Buy it ready to hang, or build it yourself.</h1>
+
+<p align="center">
+  <a href="https://gameday-scoreboard.com/products/game-day-scoreboard"><img src="docs/readme/card-get.webp" width="408" alt="Get one: designed and assembled in Texas. Plug it in, scan the code and pick your team. Shop gameday-scoreboard.com"></a>
+  <a href="#build-your-own"><img src="docs/readme/card-build.webp" width="408" alt="Build one: the same firmware, open source. Bring an ESP32-S3 board and HUB75 LED panels. Start building"></a>
+</p>
+
+## On the screen
+
+<p align="center">
+  <img src="docs/readme/live.webp" width="49%" alt="A live football game: score, clock, down and distance and the last play">
+  <img src="docs/readme/score.webp" width="49%" alt="TOUCHDOWN! with fireworks over a goalpost">
+  <img src="docs/readme/planes.webp" width="49%" alt="A radar of the planes nearby, with the route, altitude and a countdown to the next one overhead">
+  <img src="docs/readme/sky.webp" width="49%" alt="The weather: 54 degrees and rain">
+  <img src="docs/readme/effects.webp" width="49%" alt="A light effect in slow swirling color">
+  <img src="docs/readme/win.webp" width="49%" alt="HBR WINS! 24-10 with confetti">
+</p>
+
+## Build your own
+
+Every Game Day Scoreboard runs the firmware in this repo. Put it on your own board and you get every league and setting.
+
+| You need | What works |
+| --- | --- |
+| **A board** | The Waveshare ESP32-S3-RGB-Matrix, or an ESP32-S3 on the MoonHub75 pinout with 16 MB flash and octal PSRAM |
+| **LED panels** | One 64x64 HUB75 panel, a 128x64, or a bigger screen from up to four 64x64 |
+| **Power** | 5 V: 3 A for one 64x64 panel, 6 A for a 128x64 screen |
+
+1. **Wire it.** [Runs on your own panel](https://install.gameday-scoreboard.com/diy/) has the boards, the panels and the pins.
+2. **Install it from your browser.** Plug the board in over USB and open the [installer](https://install.gameday-scoreboard.com/). The steps are under [Install](#install).
+3. **Make it yours.** [Build it from YAML](#build-it-yourself), and post your build in the [Discord](https://discord.gg/zvCpKDwKab).
+
+## What it does
 
 A standalone scoreboard for HUB75 LED matrix panels. Install it from your browser, join it to WiFi, pick your team on the panel's own web page, and it follows the game from ESPN by itself. Nothing else to run. It covers the NFL, college football, MLB, the NBA, the WNBA, men's and women's college basketball, women's college volleyball, the NHL, men's college hockey, MLS, the Premier League and the NWSL, the PGA Tour, LPGA and DP World Tour leaderboards in golf, Formula 1 weekends and UFC fight cards. Between games it can show the planes flying near you, the weather, a clock, light effects, your pictures or a message.
 
 Watch the [full demo](https://install.gameday-scoreboard.com/) on the installer page. The [docs](https://docs.gameday-scoreboard.com/) cover setup, every setting, each sport's board, troubleshooting and running the firmware on your own board.
 
 If you already use Home Assistant and want room lighting to celebrate too, [gameday-matrix](https://github.com/bharvey88/gameday-matrix) does the same thing through a blueprint.
-
-## What it does
 
 - Next-game card while you wait: both logos, season records, kickoff day and time in your timezone, and a ticker with the betting line, over/under, TV network and venue
 - Live scoreboard at kickoff: scores, the game clock and quarter in large type under them, down and distance beneath that (red in the red zone), abbreviations in team colors with a gold underline under the team holding the ball, records under the logos at breaks, timeout pips, and a scrolling ticker with the last play (down and distance can go in the ticker too; the clock always has its own row)

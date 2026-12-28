@@ -813,6 +813,7 @@ inline const char *wx_words(uint8_t code, bool wide) {
       return "Snow showers";
     case 95:
     case 96:
+    case 97:
     case 99:
       return "Storms";
     default:
