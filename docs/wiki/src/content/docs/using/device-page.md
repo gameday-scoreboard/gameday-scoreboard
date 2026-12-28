@@ -221,6 +221,8 @@ The chooser is for favorites only.
 | **Jump to the action** | Off to start. Moves the panel to another favorite's game at its big moment, then back. See [When a game is on](/using/favorites/#when-a-game-is-on). |
 | **Score banner** | On to start. Shows another favorite's score along the bottom for five seconds. |
 
+**Sync with my TV** is for a stream that runs behind the scores. Tap **My TV just showed it** right after a play on your TV, or set **Scores wait** yourself, up to 90 seconds. See [Sync with my TV](/using/modes/#sync-with-my-tv).
+
 ### Other games
 
 **Live games** is what the panel shows while Home is set to **Live games**:
