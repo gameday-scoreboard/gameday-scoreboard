@@ -37,7 +37,7 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-Give your panel an address of your own, like scoreboard.local, and a heavy thunderstorm says Storms on the panel again.
+Posters is a new Weather look, with one big reading at a time over a moving picture. You can give your panel an address of your own, like scoreboard.local, and a heavy thunderstorm says Storms on the panel again.
 
 ### ✨ New
 
