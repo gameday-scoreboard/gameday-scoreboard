@@ -76,7 +76,7 @@ The panel checks the whole file before it changes anything. If a setting in it h
 
 A backup from a panel on a later release usually restores fine. If it has something this panel's firmware doesn't have yet, like a team, a league, a timezone, a scene on the F1 or Golf page, a **Fight cards** choice for UFC, a row of your rotation or a setting, or a number past what this panel takes, the page lists what it left out, like **This panel's firmware doesn't have: favs=epl:9999** or **mode=6**, and restores everything else. A favorite it leaves out leaves its slot empty, so the teams after it keep their remote buttons. A team listed in two favorite slots comes back once, in the first, with the second slot empty.
 
-An old backup can leave out the ticker's **Speed**, listed as **scroll**, **Pick the best game**, or the team from the old My team mode. Set them again on the device page.
+An old backup can leave out the ticker's **Speed**, listed as **scroll**, **Pick the best game**, or the team from the old My team mode. Set the first two again on the device page, and add the team as a favorite on the Teams tab. For that team only, make it your only favorite.
 
 A message list address this panel's firmware can't read, like one from a later release that takes another kind of address, is left out and listed the same way instead of stopping the whole restore.
 

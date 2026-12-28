@@ -39,7 +39,7 @@ Without mDNS between the networks:
 - Give the panel a fixed IP address in your router, so that address doesn't change.
 - Add it anywhere else by that IP address: **+** on the app's panel list, the device page in a browser, or the ESPHome integration in Home Assistant.
 
-To move a panel that's already set up onto your IoT network, use [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi) and give it the IoT network from the app. You have 15 minutes; after that, or if you unplug it, the panel goes back to its saved networks. Your settings stay, and the panel keeps your main network saved too. As soon as it's on the IoT network you can forget the main one, or add another, under **Wi-Fi** on the device page's Device tab.
+To move a panel that's already set up onto your IoT network, use [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi) and give it the IoT network from the app. You have 15 minutes, or up to 25 while your phone is still connected to it. After that, or if you unplug it, the panel goes back to its saved networks. If the app's try fails, it goes back once no phone has been connected for a minute. Your settings stay, and the panel keeps your main network saved too. As soon as it's on the IoT network you can forget the main one, or add another, under **Wi-Fi** on the device page's Device tab.
 
 If the app says your phone is on a different network from the panel and the panel is on your IoT network on purpose, the router is blocking the way between them. Check the table above.
 
@@ -51,7 +51,7 @@ The panel remembers up to five Wi-Fi networks, like your home, a phone hotspot a
 
 ### Forget a network
 
-**Forget** takes a network off the list. If the panel is on that network, the page asks first and names the one it moves to, like "Forget Home? The panel moves to iPhone now." It joins that one within a few seconds, with no restart.
+**Forget** takes a network off the list. If the panel is on that network, the page asks first and names the one it moves to, like "Forget Home? The panel moves to iPhone now." It joins that one within a few seconds, with no restart. With more than one other network saved, it tries that one first, and joins another if it can't see it.
 
 - If the new network is somewhere else, like a phone hotspot, the device page loses the panel. Open it again from a phone or computer on that network.
 - If none of the other saved networks is in range, the panel says **Can't find** and a network's name, and the app can give it a network over Bluetooth (see [When Wi-Fi drops](#when-wi-fi-drops)).
@@ -112,14 +112,14 @@ A short drop, like a mesh system moving the panel to another access point, doesn
 - After 30 seconds, the panel turns Bluetooth back on so the Game Day app can reach it. A changed router password is the common case: press the top button once, then open the app and give the panel the new password.
 - The panel asks for that press so nobody nearby can move it onto their own network while your Wi-Fi is down. Its screen says **Press the top button** until you do, then **Got it! Now open the Game Day app** with a bar that shrinks. After the press, the app has 3 minutes to connect, and once it's connected there's no time limit. A short press here doesn't turn the screen off. On a DIY panel, press the board's **BOOT** button instead.
 - Setting up a new panel, or one after [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi), needs no press.
-- After 90 seconds without its network, a panel that was on it earlier restarts once, to recover. It waits if you're using it: the app is connected, a phone is on its hotspot, you pressed the top button in the last 3 minutes, or you're [keeping score](/using/keep-score/) on it. The score comes back after a restart.
+- After 90 seconds without its network, a panel that was on it earlier restarts once, to recover. It waits if you're using it: the app is connected, a phone is on its hotspot, you pressed the top button in the last 3 minutes, or you're [keeping score](/using/keep-score/) on it, with the clock running or a change in the last 10 minutes. The score comes back after a restart.
 
 ### Without the app: use the panel's hotspot
 
 1. Press the top button once. The press lasts 3 minutes; press again if the password leaves the screen.
 2. After about 20 seconds the screen shows **No app? Scan to connect your phone** with a QR code. Scan it, and your phone joins the panel's **Game Day** hotspot. You can also join by hand: the screen takes turns showing **Wi-Fi name:** and **Password:**, eight letters and numbers like **K7MQ3XRD**. A 64x64 panel shows only the name and password. Once your phone is connected, the screen says **Phone connected**.
-3. On the page that opens, type the password of the network the panel lost, or tap **Use a different network** to see the others in range. The page says whether the panel can't see that network or can't join it. With more than one network saved, it asks about the one that turned the panel down.
-4. Tap **Save** and leave the page open until it says the panel is **Back on** your network. It asks again if it **Couldn't join**.
+3. On the page that opens (if none does, go to `http://192.168.4.1` in a browser), type the password of the network the panel lost, or tap **Use a different network** to see the others in range. The page says whether the panel can't see that network or can't join it. With more than one network saved, it asks about the one that turned the panel down.
+4. Tap **Save** and leave the page open until it says the panel is **Back on** your network. It asks again if it **Couldn't join**. If the page says **Look at your scoreboard**, your phone left the hotspot: the panel's screen says how it went.
 
 The hotspot's password is new each time the panel loses its Wi-Fi or restarts. If your phone remembers the hotspot and can't join, forget that network on the phone, then join again with the password on the screen.
 

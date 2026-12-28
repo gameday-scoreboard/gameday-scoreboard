@@ -65,7 +65,7 @@ curl -X POST -d "" "http://PANEL-IP/gameday/set?panels=2x2"
 | `404`, `{"error":"unknown route"}` | The request went as a GET, which is what a browser's address bar sends, or the address has a typo. `/gameday/set` and `/gameday/action` only take a POST. | Use one of the commands above. Check the spelling after `/gameday/`. |
 | `400`, `{"error":"nothing to set"}` | The request named no key `/gameday/set` knows, like a misspelled key or one from the settings backup that isn't a set key. | Check the key against [the list below](#settings-gamedayset). |
 | `200`, `{"ok":true}`, but nothing changed | The key was right and its value wasn't: a word the panel doesn't have, a team it doesn't know or a number that isn't a whole number. The panel skips that one key and applies the rest. | Read the setting back from `/gameday/state` to see whether it took. |
-| `409`, with the reason in `why` | The panel can't do that right now. Only `celebnow`, `rotgo` and `rothold` answer this way, like when the screen is dark. Nothing in the request was applied. | Try again once the panel is lit and showing the board, and send your other settings in their own request. |
+| `409`, with the reason in `why` | The panel can't do that right now, and nothing in the request was applied. Only `celebnow`, `rotgo` and `rothold` answer this way. `dark`: the screen is off. `celebnow` has three more: `off` (**Celebrations** is **Off**), `live` (a game is live on the board) and `page` (another page is up). | Fix what `why` names, then try again. Send your other settings in their own request. |
 | `403`, `This panel doesn't answer to that name` | The address is a name with a dot in it that isn't the panel's own, like `scoreboard.lan`. | Use the panel's IP address or its `gameday-xxxxxx.local` name. |
 | `403` with no message, or `not from this network` | The request came from a web page that isn't the panel's own. | Send it from a script, a command or the device page. |
 | `Could not resolve host`, or another error saying the name wasn't found | The computer can't find `gameday-xxxxxx.local`. | Use the panel's IP address. |
@@ -128,7 +128,7 @@ How it reads a request:
 
 A team is its league and ESPN's team number: `nfl:6` is the Dallas Cowboys. The league words are `nfl`, `ncaa` (college football), `mlb`, `mls`, `epl`, `nwsl`, `nba`, `wnba`, `mcbb` (men's college basketball), `wcbb` (women's college basketball), `nhl`, `wcvb` (women's college volleyball), `mchk` (men's college hockey), and `pga`, `lpga` and `eur` for golfers. The easiest way to find a team's number is to add it on the device page and read `favs` in `/gameday/state`.
 
-A playlist in `lists` is a name of up to 16 characters without `;` or `=`, then `=`, then its teams, each already a favorite. Playlists are split by `;`, up to 16 of them. Options go after the teams:
+A playlist in `lists` is a name of up to 16 bytes without `;` or `=` (16 plain letters, fewer with accents; the rest is cut off), then `=`, then its teams, each already a favorite. Playlists are split by `;`, up to 16 of them. Options go after the teams, with a comma before each, like `lists=Sunday=nfl:6,@lg:nfl,@c:blue,@i:star`:
 
 - `@d:06`: the days it plays, 0 Sunday to 6 Saturday.
 - `@t:11:00-23:00`: its hours.
@@ -138,7 +138,7 @@ A playlist in `lists` is a name of up to 16 characters without `;` or `=`, then 
 - `@c:blue`: its color, `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple` or `pink`.
 - `@i:star`: its icon, `star`, `heart`, `bolt`, `crown`, `flag` or `trophy`.
 
-A playlist sent without an option loses it, so send each one whole, the way `lists` in `/gameday/state` shows it.
+A playlist sent without an option loses it, so send each one whole. `lists` in `/gameday/state` has the same playlists as JSON, with each team as its place in `favs`, counting from 0. Turn that back into the form above before you send it.
 
 ### When games are on
 
@@ -212,7 +212,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | Key | Values | Sets |
 | --- | --- | --- |
 | `cards` | Cards and `1` or `0`, like `news:1,clock:0` | Turns cards on or off under **What takes turns**. The cards are `next`, `clock`, `countdown`, `custom`, `message`, `picture`, `gameleaders`, `top25`, `schedule`, `seasonrecap`, `news`, `weather`, `gamedaycard` and `golf`. Cards left out keep their setting. |
-| `cdname` | Text, up to 20 characters | **Name** under **Countdown to a day**. |
+| `cdname` | Text, up to 20 bytes (20 plain letters, fewer with accents) | **Name** under **Countdown to a day**. |
 | `cddate` | A date, like `2026-12-25`, or empty | **Day** under **Countdown to a day**. Empty clears it. |
 | `msg` | Text | The text of **Message between games**. Each line is an entry; send a line break as `%0A`. Empty clears it. |
 | `msgurl` | An `http` or `https` address of up to 160 characters, or empty | The address **Message between games** reads its list from. |
@@ -383,7 +383,7 @@ A Waveshare panel installed over USB with a storage area keeps a [picture librar
 | `GET /gameday/library?file=<id>` | Downloads the picture as it was uploaded. |
 | `POST /gameday/library?name=<name>` with a GIF or PNG as the body | Adds a picture. Answers its `id`. |
 | `POST /gameday/library?play=<id>` | Shows the picture now, over whatever is up. While the screen is dark it answers `400` and says why. |
-| `POST /gameday/library?set=<id>&name=<name>` | Renames a picture. `r` sets when it shows: `1` between games, `4` game-day mornings, `16` on a date, added together, or `0` for none. `m` and `d` set that date's month and day. Send only what you want changed. |
+| `POST /gameday/library?set=<id>&name=<name>` | Renames a picture. `r` sets when it shows: `1` between games, `4` game-day mornings, `16` on a date, added together, or `0` for none. `m` and `d` set that date's month and day, and go together, like `?set=12&r=16&m=12&d=25`. `16` needs a date, sent with it or already saved. Send only what you want changed. |
 | `POST /gameday/library?delete=<id>,<id>` | Deletes pictures. |
 
 ```sh

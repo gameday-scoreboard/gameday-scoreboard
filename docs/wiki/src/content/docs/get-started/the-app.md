@@ -439,17 +439,6 @@ On Android, it has the device page's **Bottom line** too, under **Degrees**: **T
 On iPhone, **Weather** has **Bottom line** and **Weather look** too.
 :::
 
-**Game-day wake** and **After the game** are what the device page calls **Turn on for the game** and **After the final**: the **Game-day wake** switch, **Turns on** (5 minutes to 2 hours before the start) and **After the game**: **Stay on the scoreboard**, **Turn off** or **Show the clock**. On iPhone they're under the night schedule in **Settings > Display**. **Turns on** shows while **Game-day wake** is on, or with **After the game** on anything but **Stay on the scoreboard**, and the line under **After the game** says what the panel will do. See [Before and after your games](/using/brightness-and-clock/#before-and-after-your-games). They show once the panel runs firmware with them.
-
-**After the game** also has:
-
-- **Show the Smart board**: your [Smart board](/using/smart-board/) rows between games, until the **Turns on** time before your next game, then the scoreboard. It shows once the panel runs firmware with the Smart board.
-- **Show the weather**: the [Weather](/using/weather/) page between games, until the **Turns on** time before your next game. It shows once the panel runs firmware with the Weather page.
-- **Show flights**: the [Flights](/using/flights/) page between games, until the **Turns on** time before your next game. It shows once the panel runs firmware with the Flights page.
-- **Show effects**: the effect the Effects page is set to, whenever no game of yours is on, until the **Turns on** time before your next game. See [Between games](/using/effects/#between-games).
-
-With **After the game** on **Show effects**, a **Holiday effects** switch shows under it, as on the device page. On July 4, Halloween and December 24 to 26, the effect between games is the holiday's: fireworks, ghosts or falling snow. Your own effect comes back the next day. It's on until you turn it off, and the switch shows once the panel runs firmware with holiday effects. See [Holiday effects](/using/effects/#holiday-effects).
-
 **Pictures** has the pictures on your panel, each with **Delete**, and **Add a picture**, which picks from your phone's photos. A photo is shrunk to fit the panel and a GIF up to 128 by 64 pixels goes as it is (see [Pictures](/using/pictures/)). It shows once the panel runs firmware with pictures.
 
 :::note[Coming in the next app update]
@@ -467,6 +456,19 @@ On Android, a panel with a [picture library](/using/pictures/#the-picture-librar
 :::note[Coming in the next app update]
 On iPhone and Android, a picture's sheet on the **Pictures** tab has **When it plays**, with a switch for **Between games**, **Game day morning** and **On a date**. **When they play** (**What plays when** on Android) on the **Display** tab lists each rule with its pictures; tap a row to open the picture and change it. Both show once the panel runs firmware with play rules. See [When each picture plays](/using/pictures/#when-each-picture-plays).
 :::
+
+#### Before and after your games
+
+**Game-day wake** and **After the game** are what the device page calls **Turn on for the game** and **After the final**: the **Game-day wake** switch, **Turns on** (5 minutes to 2 hours before the start) and **After the game**: **Stay on the scoreboard**, **Turn off** or **Show the clock**. On iPhone they're under the night schedule in **Settings > Display**. **Turns on** shows while **Game-day wake** is on, or with **After the game** on anything but **Stay on the scoreboard**, and the line under **After the game** says what the panel will do. See [Before and after your games](/using/brightness-and-clock/#before-and-after-your-games). They show once the panel runs firmware with them.
+
+**After the game** also has:
+
+- **Show the Smart board**: your [Smart board](/using/smart-board/) rows between games, until the **Turns on** time before your next game, then the scoreboard. It shows once the panel runs firmware with the Smart board.
+- **Show the weather**: the [Weather](/using/weather/) page between games, until the **Turns on** time before your next game. It shows once the panel runs firmware with the Weather page.
+- **Show flights**: the [Flights](/using/flights/) page between games, until the **Turns on** time before your next game. It shows once the panel runs firmware with the Flights page.
+- **Show effects**: the effect the Effects page is set to, whenever no game of yours is on, until the **Turns on** time before your next game. See [Between games](/using/effects/#between-games).
+
+With **After the game** on **Show effects**, a **Holiday effects** switch shows under it, as on the device page. On July 4, Halloween and December 24 to 26, the effect between games is the holiday's: fireworks, ghosts or falling snow. Your own effect comes back the next day. It's on until you turn it off, and the switch shows once the panel runs firmware with holiday effects. See [Holiday effects](/using/effects/#holiday-effects).
 
 #### Flights
 

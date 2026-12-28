@@ -46,7 +46,7 @@ When the score changes, the panel fills the screen with a splash in the scoring 
 | Two or more runs in one update | the number and RUNS, like "2 RUNS" | the abbreviation and the runs, like "NYY 2 RUNS" |
 | Home run | HOME RUN | the abbreviation and HOME RUN, like "NYY HOME RUN" |
 
-The other side's splashes need **Opponent scores too** on, unless two of your favorites are playing each other: then both teams' show. When your team wins, a victory splash says your abbreviation and "WINS".
+The other side's splashes need **Opponent scores too** on, unless two of your favorites are playing each other in Favorite teams: then both teams' show. When your team wins, a victory splash says your abbreviation and "WINS".
 
 With **Celebrations** on **Full**, a home run shows the ball arcing up and out over the outfield wall under the stadium lights and bursting in your team's colors as it leaves the park, for 4.5 seconds. Other runs sweep a bar of light across the board, for 3 seconds. The win holds for 10 seconds with the final score under your abbreviation and confetti in your colors. The other side's runs are a dim 2-second flash. **Subtle** keeps every score and the win to a quick flash in the team's color, 2.5 seconds for your team's; **Off** shows no splash at all.
 
@@ -57,7 +57,7 @@ Two plays get their own pixel-art show in your team's colors, drawn for a 128x64
 - **Grand slam**: a home run with the bases loaded. The batter swings, the ball sails out over the right-center wall, all four runners come around to score while fireworks go off, and "GRAND SLAM!" drops in. 5 seconds, in place of the home run's show.
 - **Walk-off**: your team wins at home on a run in the bottom of the 9th inning or later. The winning run slides home, your team's color floods up from the bottom of the board as the dugout empties onto the field, and "WALK-OFF!" drops in. The victory screen follows. A walk-off grand slam shows the walk-off.
 
-They play only with **Celebrations** on **Full** and **Big plays** on, and only for your team's plays. Both teams' show when two of your favorites play each other, and in Live games with **Opponent scores too** on. With **Celebrations** on **Subtle** a grand slam still gets the home run's quick flash.
+They play only with **Celebrations** on **Full** and **Big plays** on, and only for your team's plays. Both teams' show when two of your favorites play each other in Favorite teams, and in Live games with **Opponent scores too** on, unless **Favorites take over** has put your team's game up. With **Celebrations** on **Subtle** a grand slam still gets the home run's quick flash.
 
 The panel sees a grand slam from ESPN's score for the play or its description; once in a while ESPN's update lands on the next batter instead, and the grand slam shows as four runs. Four runs on a play that isn't a home run, like a bases-loaded triple and an error, get the runs' sweep, not the grand slam.
 
