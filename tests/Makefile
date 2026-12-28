@@ -56,6 +56,8 @@ TEST_PROGRAMS += build/test_trouble
 TEST_PROGRAMS += build/test_panels_near
 # The addresses the panel answers to (site_guard.h).
 TEST_PROGRAMS += build/test_site_guard
+# What did I miss: when it plays, what it plays and its frames (catchup.h).
+TEST_PROGRAMS += build/test_catchup
 # The names the panel takes for its own address (own_address.h).
 TEST_PROGRAMS += build/test_own_address
 # The end of a reply on a kept ESPN connection (reply_end.h).
@@ -135,6 +137,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_games_view
 	./build/test_games_board
 	./build/test_games_feed
+	./build/test_catchup
 	./build/test_panel_shape
 	./build/test_frame_rows
 	./build/test_board_text
@@ -381,6 +384,12 @@ build/test_racing_big: test_racing_big.cpp $(PARSER_OBJS) $(wildcard ../componen
 build/test_team_up: test_team_up.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_team_up.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# What did I miss (catchup.h, catchup_draw.h, catchup_read.cpp) on the scores
+# of a recorded title game.
+build/test_catchup: test_catchup.cpp $(call objs,catchup_read.cpp) $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_catchup.cpp $(call objs,catchup_read.cpp) $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # One webhook post, on the stand-in HTTP client in hook_stubs/.
 build/test_hook_send: test_hook_send.cpp ../components/gameday/hook_send.h $(wildcard hook_stubs/*.h hook_stubs/*/*.h)
@@ -788,9 +797,9 @@ heap: build/heap_budget
 	./build/heap_budget > build/heap.json
 	cat build/heap.json
 
-build/heap_budget: heap_budget.cpp $(PARSER_SRCS_OBJS) $(wildcard ../components/gameday/*.h)
+build/heap_budget: heap_budget.cpp $(PARSER_SRCS_OBJS) $(call objs,catchup_read.cpp) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) heap_budget.cpp $(PARSER_SRCS_OBJS) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) heap_budget.cpp $(PARSER_SRCS_OBJS) $(call objs,catchup_read.cpp) -o $@ $(LDFLAGS)
 
 # Not part of `all`: fuzzing. fuzz_espn runs mutated ESPN documents through
 # every parser, the text code and the finals rotation; fuzz_set runs mutated
@@ -854,9 +863,9 @@ FUZZ_MAX_FEEDS = 8192
 # A few dozen notes, each up to 96 bytes on the wire.
 FUZZ_MAX_TEAM = 4096
 
-build/fuzz_espn: fuzz_espn.cpp $(FUZZ_DEPS) $(PARSER_SRCS) $(wildcard ../components/gameday/*.h)
+build/fuzz_espn: fuzz_espn.cpp ../components/gameday/catchup_read.cpp $(FUZZ_DEPS) $(PARSER_SRCS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) $(FUZZ_ENGINE) fuzz_espn.cpp $(PARSER_SRCS) -o $@
+	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) $(FUZZ_ENGINE) fuzz_espn.cpp ../components/gameday/catchup_read.cpp $(PARSER_SRCS) -o $@
 
 build/fuzz_set: fuzz_set.cpp $(FUZZ_DEPS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
