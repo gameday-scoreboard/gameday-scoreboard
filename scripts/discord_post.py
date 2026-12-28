@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Write the Discord message for a merged pull request or a release.
+"""Write the Discord message for a merged pull request, a release or a beta.
 
   python3 scripts/discord_post.py merge event.json   # {"pull_request": GitHub's API answer for it}
   python3 scripts/discord_post.py release rel.json   # GitHub's API answer for one release
+  python3 scripts/discord_post.py beta notes.json    # beta_notes.py's answer for one beta
   python3 scripts/discord_post.py --selftest
 
-Prints the JSON body for a Discord webhook. discord.yml sends it. The body is
+Prints the JSON body for a Discord webhook. discord.yml sends it, and
+build.yml's announce-beta job for a beta. The body is
 Discord's component layout, which needs ?with_components=true on the address.
 
 A pull request's title and text can come from anyone, so they are only ever
@@ -25,8 +27,12 @@ COMPONENTS_V2 = 1 << 15  # the message flag for the layout
 SECTION, TEXT_DISPLAY, THUMBNAIL, SEPARATOR, CONTAINER = 9, 10, 11, 14, 17
 # What one card shows of a pull request: a few lines, the rest is a click away.
 SHORT = 350
+BETA = 2000  # a beta can have a hundred changes; the first few and a link do
 GOLD = 0xF2A900
 PURPLE = 0x8957E5
+BLUE = 0x3B82F6
+REPO = "https://github.com/gameday-scoreboard/gameday-scoreboard"
+UPDATE_DOCS = "https://docs.gameday-scoreboard.com/using/updates/#beta-versions"
 
 
 def cut(text, limit):
@@ -138,6 +144,23 @@ def release(rel):
     return message(GOLD, *parts)
 
 
+def beta(doc):
+    """One beta: who gets it, what the beta before didn't have, how to update and where the files are."""
+    number = doc["version"].split("-")[0]
+    parts = [words(f"## Game Day Scoreboard v{plain(number)} beta\n-# {plain(doc['version'])}"),
+             words("For panels with **Follow beta** turned on. Everyone else stays on the latest release.")]
+    links = words(f"[How to update]({UPDATE_DOCS}) · [Download the beta]({REPO}/releases/tag/beta-firmware)\n"
+                  "-# A beta is a test build and can have bugs. Tell us what you find.")
+    room = TEXT - sum(len(p["content"]) for p in parts + [links])
+    text = " ".join(plain(n) for n in doc["new"])
+    if doc["changes"]:
+        text += "\n\n### New in this beta\n" + "\n".join(f"- {plain(c)}" for c in doc["changes"])
+    text = notes(text, f"{REPO}/blob/beta/CHANGELOG.md", min(room, BETA))
+    if text:
+        parts += [{"type": SEPARATOR}, words(text)]
+    return message(BLUE, *parts, {"type": SEPARATOR}, links)
+
+
 def selftest():
     bad = 0
 
@@ -194,17 +217,34 @@ def selftest():
     check("a release is its title, a line and the notes", [p["type"] for p in box] == [10, 14, 10])
     check("all its text together fits", 3500 < sum(len(p.get("content", "")) for p in box) <= 4000)
     check("a release with no notes is only its title", len(release({**rel, "body": None})["components"][0]["components"]) == 1)
+
+    doc = {"v": 1, "version": "2026.12.2-beta.4261", "new": ["See *two* games."], "changes": ["🏈 One", "⛳ Two"], "try": []}
+    box = beta(doc)["components"][0]["components"]
+    said = [p["content"] for p in box if p["type"] == TEXT_DISPLAY]
+    check("a beta says it is one, with its version", said[0] == "## Game Day Scoreboard v2026.12.2 beta\n-# 2026.12.2-beta.4261")
+    check("and who gets it", "**Follow beta**" in said[1])
+    check("its changes are listed", said[2] == "See \\*two\\* games.\n\n### New in this beta\n- 🏈 One\n- ⛳ Two")
+    check("it links how to update and the download", UPDATE_DOCS in said[3] and "/releases/tag/beta-firmware" in said[3])
+    many = beta({**doc, "changes": [f"line {i} " + "x" * 200 for i in range(90)]})["components"][0]["components"]
+    said = [p["content"] for p in many if p["type"] == TEXT_DISPLAY]
+    check("a long beta is cut, with a link to the rest", len(said[2]) <= BETA and " more\n" in said[2] and "CHANGELOG.md" in said[2])
+    check("and keeps both links", UPDATE_DOCS in said[3] and sum(map(len, said)) <= 4000)
+    check("a beta with no summary starts with its changes",
+          beta({**doc, "new": []})["components"][0]["components"][3]["content"].startswith("### New in this beta"))
     return 1 if bad else 0
+
+
+WRITERS = {"merge": merge, "release": release, "beta": beta}
 
 
 def main():
     if sys.argv[1:] == ["--selftest"]:
         return selftest()
-    if len(sys.argv) != 3 or sys.argv[1] not in ("merge", "release"):
+    if len(sys.argv) != 3 or sys.argv[1] not in WRITERS:
         raise SystemExit(__doc__)
     with open(sys.argv[2], encoding="utf-8") as f:
         data = json.load(f)
-    print(json.dumps((merge if sys.argv[1] == "merge" else release)(data)))
+    print(json.dumps(WRITERS[sys.argv[1]](data)))
     return 0
 
 

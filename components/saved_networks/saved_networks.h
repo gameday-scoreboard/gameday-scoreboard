@@ -12,7 +12,7 @@
 // password pairs with the one that connected most recently first, and hands
 // the whole list to the Wi-Fi component right after it starts, before its
 // first scan finishes. ESPHome then tries them like a networks: list from the
-// YAML: the first one gets priority 1 and the rest 0, so the last network
+// YAML: the first one gets priority 2 and the rest 1, so the last network
 // that worked is tried first and signal strength decides among the others.
 //
 // ESPHome's own slot is still what setup writes. It is read once at boot,
@@ -22,7 +22,8 @@
 // slot, which "Reset Wi-Fi" wrote in older firmware, empties the list too.
 // Forgetting a network rewrites the slot to the new front one, so nothing
 // forgotten comes back from it and firmware rolled back to one network still
-// has one. Forgetting the last one leaves the slot alone (wifi_list::forget()).
+// has one. Forgetting the last one leaves it in the slot, so the panel stays on
+// it and saves it again at the next start (wifi_list::forget()).
 //
 // "Reset Wi-Fi" keeps the list and the slot. It saves a flag instead, and the
 // next boot reads and clears it and starts in setup mode with a blank network
@@ -38,13 +39,18 @@
 // takes the slot's network as its list, as before.
 //
 // A setup from the app narrows the live list to the new network the way
-// ESPHome always did; a failed one hands the whole list back (reapply(),
-// from improv_ble). Forgetting a network takes it out of flash and out of
-// the live list at once. Forgetting the one the panel is on, with another
-// saved network left, also takes it off that one a second later (time for
-// the HTTP reply to go out), and ESPHome scans and joins the rest the way it
-// does after any drop. ESP-IDF reports that as ASSOC_LEAVE, which the Wi-Fi
-// health doesn't count as a drop (wifi_history.h).
+// ESPHome always did, and so does the hotspot page's Save. A failed one hands
+// the whole list back (reapply()), and so does one that joins, with its
+// network now first. A setup over USB (improv_serial) does the same without a
+// word to this component: the join sees the list isn't apply_()'s, and a
+// failed one leaves no network, which setup()'s interval looks for.
+//
+// Forgetting a network takes it out of flash and out of the live list at
+// once. Forgetting the one the panel is on, with another saved network left,
+// also takes it off that one a second later (time for the HTTP reply to go
+// out), and ESPHome scans and joins the rest the way it does after any drop.
+// ESP-IDF reports that as ASSOC_LEAVE, which the Wi-Fi health doesn't count
+// as a drop (wifi_history.h).
 //
 // The device page and the app can also add a network by name and password
 // without joining it (add()). It goes second in the list and is tried the
@@ -232,6 +238,12 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // from_page: the page that waits for the join is asking. Safe from the HTTP
   // task.
   HotspotFix hotspot_fix(bool from_page);
+  // The saved network the panel is off, for its screen and the app: the one
+  // whose joins fail, else the first saved one. With the reason unknown (a
+  // try starts it over) the one named before stays until the next join, as in
+  // fix_wants_password(). ssid is blank with nothing saved. Returns the
+  // name's fnv1_hash(), so a caller can tell a change. Main loop only.
+  uint32_t lost_network(char (&ssid)[wifi_list::SSID_SIZE]);
   // A join was refused over its password. For the network typed on the hotspot
   // page, the first one has it tried again at once and the second ends its
   // minute early. Called on the event task.
@@ -294,15 +306,20 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // few seconds; the offline restart in gameday-common.yaml runs 90 seconds
   // after the switch gave up.
   static constexpr uint32_t FALLBACK_MS = 20000;
+  // How often the live list is looked at for a failed setup over USB, which
+  // leaves it empty.
+  static constexpr uint32_t NONE_LEFT_MS = 5000;
   // The longest a rejoin that only changed the order waits to be saved.
   static constexpr uint32_t ORDER_SAVE_MS = 60 * 60 * 1000;
 
  protected:
   bool apply_();  // hands the list to the Wi-Fi component (false: nothing saved); main loop only
   bool app_gave_up_();  // improv_ble's hand-back after a failed setup; main loop only
+  void app_joined_();  // a setup from the app joined, and its save narrowed the live list; main loop only
   void save_();   // main loop only
-  // note_connected() once it knows the network the driver joined.
-  void note_joined_(const std::string &ssid, const std::string &password);
+  // note_connected() once it knows the network the driver joined. narrowed:
+  // the live list held only the network a save or a setup put there.
+  void note_joined_(const std::string &ssid, const std::string &password, bool narrowed);
   void pending_timeout_();
   void leave_(const std::string &ssid);  // main loop only
   void end_scan_();  // a scan of scan()'s is over; main loop only
@@ -320,6 +337,8 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   void switch_timeout_();
   void fallback_timeout_();
   wifi::WiFiAP fallback_ap_();  // spare_.fallback_to for set_sta(); main loop only
+  // The saved name with this fnv1_hash(), nullptr for none. Under mutex_.
+  const char *saved_ssid_(uint32_t hash) const;
   void hotspot_timeout_();
   void hotspot_try_again_();
   void end_hotspot_hold_();  // main loop only
@@ -343,7 +362,7 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   enum class Slot : uint8_t {
     WRITTEN,   // it holds a network, or did: every panel that has been on one
     NEVER,     // never written, and nothing saved
-    ON_JOIN,   // the same, and the hotspot page's network goes in once it joins
+    ON_JOIN,   // the same, and the hotspot page's network goes in at the first join
   };
   Slot slot_{Slot::WRITTEN};
   // Under mutex_: the HTTP task starts a try and reads it, the event task
@@ -352,6 +371,9 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // fnv1_hash() of the name note_join_failed() was last given, 0 for none.
   // Written on the event task, read on the HTTP task.
   std::atomic<uint32_t> join_failed_{0};
+  // fnv1_hash() of the name lost_network() last gave, 0 since the last join.
+  // Main loop only.
+  uint32_t lost_named_{0};
   // The hotspot is up past its join. Written on the main loop, read on the
   // HTTP task.
   std::atomic<bool> hotspot_held_{false};

@@ -303,6 +303,11 @@ static void test_waits() {
     CHECK(!r.ready(t + 29 * minute));
     CHECK(r.ready(t + 60 * minute));
   }
+  // Told to wait two hours: an hour still, with nothing on top
+  r = WxOwnReads{};
+  r.failed(429, 120 * minute, t, 900000);
+  CHECK(!r.ready(t + 59 * minute));
+  CHECK(r.ready(t + 60 * minute));
   r.answered();
   CHECK_EQ(r.status, 200);
   CHECK(r.ready(t));

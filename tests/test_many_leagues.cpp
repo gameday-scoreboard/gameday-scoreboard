@@ -718,8 +718,11 @@ static void test_playlist() {
   CHECK(playing == (NFL | L40));
   const std::vector<TeamRef> teams = {{(uint8_t) League::NBA, 6}};
   CHECK(sport_list_scan(playing, teams) == (std::vector<League>{League::NFL, League::MADEUP, League::NBA}));
-  CHECK(sport_list_keeps(playing, teams, V40, 1, 2));
-  CHECK(!sport_list_keeps(NFL, teams, V40, 6, 2));  // the Mavericks' id in another league
+  CHECK(!sport_list_teams_only(playing, V40));  // read whole
+  CHECK(sport_list_teams_only(NFL, V40));       // read for its teams alone
+  // A team in it moves the finals rotation's key only when it is read for that team.
+  const std::vector<TeamRef> madeup = {{V40, 6}};
+  CHECK(sport_list_finals_key(0, playing, madeup) == 0 && sport_list_finals_key(0, NFL, madeup) != 0);
 }
 
 static void test_backup() {
@@ -772,7 +775,7 @@ static void test_finals() {
   Final n = f;
   n.league = (uint8_t) League::NFL;
   RecapDays days;
-  recap_absorb(days, {f, n}, {}, noon);
+  recap_absorb(days, {f, n}, {}, 0, noon);
   CHECK(recap_count(days, V40) == 1);
   const RecapCards cards = recap_cards(days, L40, false, noon, utc_tm);
   CHECK(cards.size() == 2 && cards[0].kind == RecapKind::HEADER && cards[1].kind == RecapKind::FINAL);
@@ -829,7 +832,7 @@ static void test_switched_off() {
   fin.league = V40;
   fin.kickoff_epoch = noon - 3600;
   RecapDays days;
-  recap_absorb(days, {fin}, {}, noon);
+  recap_absorb(days, {fin}, {}, 0, noon);
   CHECK(recap_cards(days, L36 | L40, false, noon, utc_tm).size() == 2);
   CHECK(recap_cards(days, L36, false, noon, utc_tm).empty());
 }

@@ -148,31 +148,20 @@ jobs:
     # .md files) skips the firmware compiles. build and budget still run and
     # pass with their steps skipped, so their required checks report; a
     # skipped job (job-level if) would leave a matrix check unnamed and
-    # waiting.
+    # waiting. Parser tests and Device page tests skip what docs can't change
+    # too, but ask .github/actions/docs-only themselves: waiting for this job
+    # would put them in line for a runner twice.
     name: What changed
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      firmware: ${{ steps.files.outputs.firmware }}
+      firmware: ${{ steps.docs.outputs.only != 'true' }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
-      - id: files
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          set -euo pipefail
-          docs_only=false
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            docs_only=$(python3 scripts/pr_check.py --docs-only --base HEAD^1 --base-name="$BASE_REF")
-          fi
-          echo "Docs only: $docs_only"
-          if [ "$docs_only" = true ]; then
-            echo "firmware=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "firmware=true" >> "$GITHUB_OUTPUT"
-          fi
+      - uses: ./.github/actions/docs-only
+        id: docs
 
   build:
     # One firmware for every panel count since v0.6.0, built once per
@@ -209,6 +198,15 @@ jobs:
           path: firmware/.esphome/external_components
           key: esphome-components-${{ env.ESPHOME_VERSION }}-${{ hashFiles('firmware/**/*.yaml') }}
           restore-keys: esphome-components-${{ env.ESPHOME_VERSION }}-
+      # Compiles only what changed since a recent build of dev. What panels
+      # install is compiled from nothing: the action does nothing on main,
+      # beta and release tags.
+      - name: Compiled files from dev
+        if: needs.changes.outputs.firmware == 'true'
+        uses: ./.github/actions/compile-cache
+        with:
+          variant: ${{ matrix.variant }}
+          save: "true"
       # On the beta branch this is also the beta channel for panels with
       # "Follow beta" on: the "-beta.<run>" version the Release notes job
       # worked out, and publish-beta puts it on the site. beta_version.py
@@ -605,26 +603,104 @@ jobs:
             echo "::warning::main's Site workflow doesn't take beta publishes yet, so this beta goes live with the next release."
           fi
 
+  announce-beta:
+    # Posts a new beta in the Discord server's releases channel. discord.yml
+    # does releases; its release job runs as it is on the default branch and
+    # knows only version tags. A job of its own, so a Discord that is down
+    # leaves the beta published, and running just this one again posts it.
+    # The discord/beta status on the commit keeps a rerun from posting twice.
+    name: Post the beta
+    needs: [notes, publish-beta]
+    if: github.ref == 'refs/heads/beta' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2  # beta_notes.py compares with the beta before
+          persist-credentials: false
+      - name: Send it to Discord once panels can get it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+          BETA: ${{ needs.notes.outputs.beta_version }}
+        run: |
+          set -euo pipefail
+          if [ -z "$WEBHOOK" ]; then
+            echo "::notice::DISCORD_RELEASES_WEBHOOK isn't set, so nothing is posted."
+            exit 0
+          fi
+          posted=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/statuses?per_page=100" \
+                     --jq '[.[] | select(.context == "discord/beta" and .state == "success")] | length')
+          if [ "$posted" != 0 ]; then
+            echo "This beta is already posted, so it isn't posted again."
+            exit 0
+          fi
+          python3 scripts/beta_notes.py "$BETA" --out beta-notes.json
+          if [ ! -f beta-notes.json ]; then
+            echo "Nothing new since the beta before, so nothing is posted."
+            exit 0
+          fi
+          # publish-beta only starts the site's deploy, which takes a few minutes.
+          live=
+          deadline=$((SECONDS + 1200))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            live=$(curl -fsS -m 20 https://install.gameday-scoreboard.com/firmware/waveshare-beta/manifest.json | jq -r .version || true)
+            if [ "$live" = "$BETA" ]; then break; fi
+            sleep 30
+          done
+          if [ "$live" != "$BETA" ]; then
+            echo "::error::The site still offers ${live:-no beta}, not $BETA, so nothing is posted. Run this job again once it does."
+            exit 1
+          fi
+          python3 scripts/discord_post.py beta beta-notes.json > post.json
+          curl -sS --fail-with-body --retry 3 -H 'Content-Type: application/json' -d @post.json \
+            "$WEBHOOK?with_components=true&wait=true" > sent.json || { cat sent.json; exit 1; }
+          # Without wait=true Discord answers before it has saved the message.
+          if ! jq -e .id sent.json > /dev/null; then
+            echo "::error::Discord didn't say it saved the post for $BETA, so it isn't marked as posted. Look in the channel before running this job again."
+            exit 1
+          fi
+          if ! bash scripts/retry.sh gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=success \
+                 -f context=discord/beta -f description="$BETA is posted in Discord" > /dev/null; then
+            echo "::error::$BETA is posted, but its commit didn't get the discord/beta status. Running this job again would post it twice."
+            exit 1
+          fi
+
   host-tests:
     name: Parser tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # A docs only pull request runs just the script checks below, which cover
+      # the site's pages and the changelog.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/docs-only
+        id: docs
       # The test and fuzz programs build side by side, one per core. The tests
       # then run one at a time on an idle runner (test_celebrate times its
       # frames), and the fuzz step below only runs the fuzzers.
       # --output-sync keeps each command's output in one piece.
-      - run: |
+      - name: Host tests
+        if: steps.docs.outputs.only != 'true'
+        run: |
           make -j"$(nproc)" --output-sync=line -C tests programs fuzz-build
           make -C tests
       - name: Replay tool builds
+        if: steps.docs.outputs.only != 'true'
         run: make -C tests replay
       - name: Memory each ESPN read takes
+        if: steps.docs.outputs.only != 'true'
         run: |
           make -C tests heap
           python3 scripts/size_budget.py host tests/build/heap.json sizes/host.json
       - uses: actions/upload-artifact@v7
+        if: steps.docs.outputs.only != 'true'
         with:
           name: sizes-host
           path: sizes
@@ -689,6 +765,7 @@ jobs:
       # Three at a time, for a minute each. They share the runner's cores, so
       # a target tries about half as many inputs a second as it does alone.
       - name: Fuzz the parsers (60 s a target)
+        if: steps.docs.outputs.only != 'true'
         run: make -j3 --output-sync=line -C tests fuzz
       # libFuzzer names the input after what went wrong: a crash, a hang
       # (timeout), a leak or running out of memory (oom).
@@ -727,8 +804,18 @@ jobs:
       run:
         working-directory: tests/web
     steps:
+      # A docs only pull request passes here with the rest skipped. The job with
+      # every league on shares some of these steps and has no docs step, so they
+      # always run there.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/docs-only
+        id: docs
+        with:
+          reads: docs/site/ # installer.spec.js opens the installer page
       - name: bundle.js and bundle-demo.js are built from the current sources
+        if: steps.docs.outputs.only != 'true'
         run: |
           python3 ../../scripts/build_web.py
           # status, not diff: a bundle deleted from the commit comes back as
@@ -741,12 +828,14 @@ jobs:
           fi
       - &node
         uses: actions/setup-node@v7
+        if: steps.docs.outputs.only != 'true'
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: tests/web/package-lock.json
       - &node-packages
         run: npm ci
+        if: steps.docs.outputs.only != 'true'
       # The browser comes from Playwright's download host and its system
       # libraries from Ubuntu's apt mirrors, and a DNS blip on the runner
       # failed whole runs at that step. So the browser is cached per
@@ -754,10 +843,12 @@ jobs:
       # library is missing (the runner image normally has them all).
       - &playwright-version
         name: Playwright version
+        if: steps.docs.outputs.only != 'true'
         id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
       - &chromium-cache
         name: Chromium from the cache
+        if: steps.docs.outputs.only != 'true'
         id: chromium-cache
         uses: actions/cache@v6
         with:
@@ -765,11 +856,12 @@ jobs:
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
       - &chromium
         name: Download Chromium
-        if: steps.chromium-cache.outputs.cache-hit != 'true'
+        if: steps.docs.outputs.only != 'true' && steps.chromium-cache.outputs.cache-hit != 'true'
         # Headless runs use only the headless shell, so skip full Chromium.
         run: ../../scripts/retry.sh npx playwright install --only-shell chromium
       - &chromium-libraries
         name: Chromium's system libraries
+        if: steps.docs.outputs.only != 'true'
         run: |
           # Playwright checks the same way at launch: ldd on the browser and
           # its .so files.
@@ -786,6 +878,7 @@ jobs:
           echo "$missing"
           ../../scripts/retry.sh npx playwright install-deps chromium
       - run: npm test
+        if: steps.docs.outputs.only != 'true'
 
   # The same firmware and tests with every league on, the ones an owner build
   # leaves out included (components/gameday/league_switches.h), so a league
@@ -809,6 +902,10 @@ jobs:
           path: firmware/.esphome/external_components
           key: esphome-components-${{ env.ESPHOME_VERSION }}-${{ hashFiles('firmware/**/*.yaml') }}
           restore-keys: esphome-components-${{ env.ESPHOME_VERSION }}-
+      - name: Compiled files from dev
+        uses: ./.github/actions/compile-cache
+        with:
+          variant: waveshare
       - name: buildkit from a mirror, pinned
         uses: ./.github/actions/docker-hub-mirror
       - name: Build firmware

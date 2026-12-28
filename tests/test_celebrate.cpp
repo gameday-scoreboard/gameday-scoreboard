@@ -143,6 +143,30 @@ static void test_football() {
   CHECK(plan(a, other, CelebLevel::FULL).kind == CelebKind::NONE);
 }
 
+// The win screen of another game than the board's is the one the board would
+// play for either side, in every sport.
+static void test_other_games_win() {
+  for (const Sport sport : {Sport::FOOTBALL, Sport::BASEBALL, Sport::BASKETBALL, Sport::HOCKEY, Sport::SOCCER,
+                            Sport::VOLLEYBALL}) {
+    for (const CelebLevel level : {CelebLevel::OFF, CelebLevel::SUBTLE, CelebLevel::FULL}) {
+      for (const int them : {1, 2, 3}) {
+        const GameSnapshot over = final_(sport, 2, them);
+        const CelebPlan p = win_celebration(over, level);
+        CHECK(p == plan(live(sport, 2, them), over, level, true));
+        CHECK((p.kind == CelebKind::NONE) == (level == CelebLevel::OFF || them == 2));
+      }
+    }
+  }
+  GameSnapshot so = final_(Sport::SOCCER, 1, 1);
+  so.soc.team_shootout = 3;
+  so.soc.opp_shootout = 4;
+  CHECK_EQ(win_celebration(so, CelebLevel::FULL).text, "BUF WINS!");
+  GameSnapshot off = final_(Sport::FOOTBALL, 14, 7);
+  off.completed = false;  // suspended
+  CHECK(win_celebration(off, CelebLevel::FULL).kind == CelebKind::NONE);
+  CHECK(win_celebration(live(Sport::FOOTBALL, 14, 7), CelebLevel::FULL).kind == CelebKind::NONE);
+}
+
 static void test_win() {
   GameSnapshot a = live(Sport::FOOTBALL, 24, 10);
   CelebPlan p = plan(a, final_(Sport::FOOTBALL, 24, 10), CelebLevel::FULL);
@@ -455,7 +479,7 @@ static void test_square_words() {
     l = celeb_label(k, "ABCDE FGHIJ", "", 128, 128);
     CHECK(l.place.y >= 0 && l.place.y + 50 <= 128);
   }
-  // Every other size is as it was: the label wraps the words itself.
+  // Every other size: the label wraps the words itself.
   l = celeb_label(CelebKind::WIN, "KC WINS!", "24-17", 128, 64);
   CHECK_EQ(l.words, std::string("KC WINS!\n24-17"));
   CHECK_EQ(l.place.font, 16);
@@ -464,6 +488,41 @@ static void test_square_words() {
   CHECK_EQ(l.words, std::string("BUF TOUCHDOWN"));
   CHECK_EQ(l.place.font, 12);
   CHECK_EQ(l.place.y, 8);
+}
+
+// A single 64x64 panel, 10 letters across in 6x12: words that wrap are placed
+// as the two lines they take, 12 + 2 + 12 = 26 rows.
+static void test_wrapped_words() {
+  // A three with the team's name: under the net, which ends at row 28, and
+  // clear of the bottom.
+  CelebLabel l = celeb_label(CelebKind::THREE, "SEMO THREE!", "", 64, 64);
+  CHECK_EQ(l.words, std::string("SEMO THREE!"));
+  CHECK_EQ(l.place.y, 34);
+  for (const char *words : {"FIELD GOAL!", "EXTRA POINT!", "UPSET ALERT", "CHW 12 RUNS", "BUF TOUCHDOWN"})
+    CHECK_EQ(celeb_label(CelebKind::FLASH, words, "", 64, 64).place.y, 19);  // (64 - 26) / 2
+  // One line stays where it was.
+  CHECK_EQ(celeb_label(CelebKind::THREE, "THREE!", "", 64, 64).place.y, 42);
+  CHECK_EQ(celeb_label(CelebKind::THREE, "KC THREE!", "", 64, 64).place.y, 42);
+  CHECK_EQ(celeb_label(CelebKind::FLASH, "GOAL!", "", 64, 64).place.y, 26);
+  CHECK_EQ(celeb_label(CelebKind::THREE, "SEMO THREE!", "", 128, 64).place.y, 34);
+  CHECK_EQ(celeb_label(CelebKind::FLASH, "INTERCEPTION!", "", 128, 64).place.y, 24);
+  // With a four letter name in front, every kind's last row is on the screen.
+  // Both 64x64 and 128x128 have 10 letters to a line, 128x64 has 16.
+  const struct {
+    int w, h, font;
+  } sizes[] = {{64, 64, 12}, {128, 64, 16}, {128, 128, 24}};
+  const struct {
+    const char *words;
+    int lines;  // at 10 letters; all of them fit one of 16
+  } texts[] = {{"SEMO THREE!", 2}, {"SEMO GOAL!", 1}, {"SEMO TOUCHDOWN!", 2}, {"SEMO HOME RUN!", 2}, {"SEMO SAFETY!", 2}};
+  for (const auto &z : sizes)
+    for (CelebKind k : {CelebKind::TOUCHDOWN, CelebKind::WAVE, CelebKind::HOME_RUN, CelebKind::GOAL_NET,
+                        CelebKind::GOAL_LAMP, CelebKind::THREE, CelebKind::FLASH, CelebKind::MUTED})
+      for (const auto &t : texts) {
+        l = celeb_label(k, t.words, "", z.w, z.h);
+        const int lines = z.font == 16 ? 1 : t.lines;
+        CHECK(l.place.y >= 0 && l.place.y + lines * (z.font + 2) - 2 <= z.h - 2);
+      }
 }
 
 static CelebPlan sample(CelebKind k) {
@@ -1161,6 +1220,7 @@ int main() {
   test_colors();
   test_football();
   test_win();
+  test_other_games_win();
   test_baseball();
   test_hockey_soccer();
   test_basketball();
@@ -1170,6 +1230,7 @@ int main() {
   test_art();
   test_text_place();
   test_square_words();
+  test_wrapped_words();
   test_big_glyphs_match_font();
   test_frame();
   test_sweep();

@@ -123,41 +123,31 @@ static const size_t kMaxGoals = 16;
 namespace detail {
 
 void fill_soccer_filter(JsonObject ev) {
-  ev["status"]["type"]["name"] = true;
-  JsonObject comp = ev["competitions"][0];
-  comp["altGameNote"] = true;
-  JsonObject c = comp["competitors"][0];
-  c["form"] = true;
-  c["shootoutScore"] = true;
+  keep(keep_in(keep_in(ev, "status"), "type"), {"name"});
+  JsonObject comp = keep_each(ev, "competitions");
+  keep(comp, {"altGameNote"});
+  JsonObject c = keep_each(comp, "competitors");
+  keep(c, {"form", "shootoutScore"});
 #if SOCCER_TWO_LEGS()
-  comp["leg"]["value"] = true;
-  c["aggregateScore"] = true;
+  keep(keep_in(comp, "leg"), {"value"});
+  keep(c, {"aggregateScore"});
 #endif
 #if LEAGUE_LIGAMX()
-  ev["uid"] = true;
+  keep(ev, {"uid"});
 #endif
-  JsonObject stat = c["statistics"].add<JsonObject>();
-  stat["name"] = true;
-  stat["displayValue"] = true;
-  JsonObject d = comp["details"].add<JsonObject>();
-  d["type"]["text"] = true;
-  d["clock"]["displayValue"] = true;
-  d["team"]["id"] = true;
-  d["scoringPlay"] = true;
-  d["redCard"] = true;
-  d["yellowCard"] = true;
-  d["penaltyKick"] = true;
-  d["ownGoal"] = true;
-  d["shootout"] = true;
-  JsonObject who = d["athletesInvolved"].add<JsonObject>();
-  who["id"] = true;
-  who["shortName"] = true;
-  JsonObject odds = comp["odds"][0];
-  odds["drawOdds"]["moneyLine"] = true;
-  for (const char *side : {"home", "away", "draw"}) {
-    odds["moneyline"][side]["close"]["odds"] = true;
-    odds["moneyline"][side]["open"]["odds"] = true;
-  }
+  keep(keep_each(c, "statistics"), {"name", "displayValue"});
+  JsonObject d = keep_each(comp, "details");
+  keep(d, {"scoringPlay", "redCard", "yellowCard", "penaltyKick", "ownGoal", "shootout"});
+  keep(keep_in(d, "type"), {"text"});
+  keep(keep_in(d, "clock"), {"displayValue"});
+  keep(keep_in(d, "team"), {"id"});
+  keep(keep_each(d, "athletesInvolved"), {"id", "shortName"});
+  JsonObject odds = keep_each(comp, "odds");
+  keep(keep_in(odds, "drawOdds"), {"moneyLine"});
+  JsonObject lines = keep_in(odds, "moneyline");
+  for (const char *side : {"home", "away", "draw"})
+    for (const char *when : {"close", "open"})
+      keep(keep_in(keep_in(lines, side), when), {"odds"});
 }
 
 // Before kickoff the three-way line is in open and close. "OFF" means the
@@ -373,10 +363,10 @@ std::string soccer_board_record(const std::string &wdl) {
   // Three digits a count at most: a longer one (only a malformed record has
   // one) stops the match, so the record shows as it came and 3 * w can't
   // overflow.
-  int w = 0, d = 0, l = 0;
-  if (sscanf(wdl.c_str(), "%3d-%3d-%3d", &w, &d, &l) != 3)
+  int wdl_n[3];
+  if (scan_counts(wdl.c_str(), "333", "--", wdl_n) != 3)
     return wdl;
-  return std::to_string(3 * w + d) + " pts";
+  return std::to_string(3 * wdl_n[0] + wdl_n[1]) + " pts";
 }
 
 // ---- ticker --------------------------------------------------------------------
@@ -452,7 +442,7 @@ static std::string stats_line(const GameSnapshot &s) {
 static std::string records_part(const GameSnapshot &s) { return pair_line("W-D-L", s, s.team_record, s.opp_record); }
 
 // "Full time", "After extra time", "PSG win 4-3 on penalties".
-static std::string final_line(const GameSnapshot &s) {
+std::string soccer_final_text(const GameSnapshot &s) {
   const Soccer &f = s.soc;
   std::string w = final_word(s);
   if (w == "PENS") {
@@ -513,7 +503,7 @@ std::string soccer_status_text(const GameSnapshot &s, const TickerOptions &o, co
       add_part(out, detail::venue_line(s, o));
       return ascii_fold(out);
     case GameState::POST:
-      out = final_line(s);
+      out = soccer_final_text(s);
 #if SOCCER_TWO_LEGS()
       add_part(out, leg_line(s));
 #endif

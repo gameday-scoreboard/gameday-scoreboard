@@ -41,17 +41,13 @@ inline uint8_t pirate_code(const char *icon, float cloud) {
 namespace detail {
 
 inline void fill_pirate_filter(JsonDocument &f) {
-  f["offset"] = true;
-  f["elevation"] = true;
-  JsonObject c = f["currently"].to<JsonObject>();
-  for (const char *k : {"time", "icon", "cloudCover", "temperature", "apparentTemperature", "humidity", "windSpeed"})
-    c[k] = true;
-  JsonObject h = f["hourly"]["data"].add<JsonObject>();
-  for (const char *k : {"time", "icon", "cloudCover", "temperature", "precipProbability"})
-    h[k] = true;
-  JsonObject d = f["daily"]["data"].add<JsonObject>();
-  for (const char *k : {"time", "icon", "cloudCover", "temperatureHigh", "temperatureLow", "sunriseTime", "sunsetTime"})
-    d[k] = true;
+  JsonObject root = f.to<JsonObject>();
+  keep(root, {"offset", "elevation"});
+  keep(keep_in(root, "currently"),
+       {"time", "icon", "cloudCover", "temperature", "apparentTemperature", "humidity", "windSpeed"});
+  keep(keep_each(keep_in(root, "hourly"), "data"), {"time", "icon", "cloudCover", "temperature", "precipProbability"});
+  keep(keep_each(keep_in(root, "daily"), "data"),
+       {"time", "icon", "cloudCover", "temperatureHigh", "temperatureLow", "sunriseTime", "sunsetTime"});
 }
 
 inline uint8_t pirate_sky(JsonObjectConst o) { return pirate_code(o["icon"], o["cloudCover"] | -1.0f); }

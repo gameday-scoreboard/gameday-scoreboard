@@ -43,9 +43,15 @@ TEST_PROGRAMS += build/test_saved_networks_slots
 TEST_PROGRAMS += build/test_saved_networks_asan
 # The golf card between games (golf_card_look.h).
 TEST_PROGRAMS += build/test_golf_card
+# The owner's rotation (rotation.h).
+TEST_PROGRAMS += build/test_rotation
+# Keep score (keep_score.h).
+TEST_PROGRAMS += build/test_keep_score
 TEST_PROGRAMS += build/test_champ_card
 # A league switched off below one that is on (league_gap.h).
 TEST_PROGRAMS += build/test_league_gap
+# Whose problem it is when reads fail (trouble.h).
+TEST_PROGRAMS += build/test_trouble
 # The other panels on the network (panels_near.h).
 TEST_PROGRAMS += build/test_panels_near
 # The addresses the panel answers to (site_guard.h).
@@ -62,6 +68,8 @@ TEST_PROGRAMS += build/test_many_leagues
 TEST_PROGRAMS += build/test_lacrosse
 # The fields each read keeps (the fill_*_filter functions).
 TEST_PROGRAMS += build/test_filters
+# The PNG decoder (components/gameday/pngle), under the address sanitizer.
+TEST_PROGRAMS += build/test_png
 # The PWHL and women's college hockey.
 TEST_PROGRAMS += build/test_womens_hockey
 # The soccer leagues past MLS, the Premier League and the NWSL.
@@ -83,6 +91,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_logo_cache
 	./build/test_logo_cache_asan
 	./build/test_picture
+	./build/test_png
 	./build/test_media_store
 	./build/test_media_store_asan
 	./build/test_celebrate
@@ -96,10 +105,13 @@ all: $(TEST_PROGRAMS)
 	./build/test_womens_hockey
 	./build/test_college_diamond
 	./build/test_smart_board
+	./build/test_rotation
+	./build/test_keep_score
 	./build/test_wake_day
 	./build/test_schedule_walk
 	./build/test_score_strip
 	./build/test_league_gap
+	./build/test_trouble
 	./build/test_sport_turn
 	./build/test_win_chart
 	./build/test_flights
@@ -292,6 +304,10 @@ build/test_score_strip: test_score_strip.cpp $(PARSER_ONLY) $(wildcard ../compon
 
 # The league lookups, picks and masks with a gap in the League numbers. It
 # compiles the parser itself, so every source agrees on which leagues exist.
+build/test_trouble: test_trouble.cpp ../components/gameday/trouble.h ../components/gameday/captive.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_trouble.cpp -o $@ $(LDFLAGS)
+
 build/test_league_gap: test_league_gap.cpp league_gap.h $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -include league_gap.h test_league_gap.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
@@ -306,6 +322,17 @@ build/test_win_chart: test_win_chart.cpp $(PARSER_OBJS) $(wildcard ../components
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_win_chart.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
+# The owner's rotation: its text, its blob and the player (rotation.h).
+build/test_rotation: test_rotation.cpp $(wildcard ../components/gameday/*.h) ArduinoJson.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_rotation.cpp -o $@ $(LDFLAGS)
+
+# Keep score: each game's rules, the remote, the requests and the picture
+# (keep_score.h, keep_score_draw.h).
+build/test_keep_score: test_keep_score.cpp ../components/gameday/keep_score.h ../components/gameday/keep_score_draw.h ../components/gameday/celebrate_fx.h ../components/gameday/celebrate.h ../components/gameday/pixel_font.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_keep_score.cpp -o $@ $(LDFLAGS)
+
 # The Smart board's rows: color tags, layout and font (smart_board.h).
 build/test_smart_board: test_smart_board.cpp ../components/gameday/smart_board.h ../components/gameday/panel_text.h ../components/gameday/showing.h ../components/gameday/favorites.h
 	@mkdir -p build
@@ -313,7 +340,7 @@ build/test_smart_board: test_smart_board.cpp ../components/gameday/smart_board.h
 
 # A day of Game-day wake, After the game and the night schedule, walked one
 # minute at a time (wake.h, night.h).
-build/test_wake_day: test_wake_day.cpp ../components/gameday/wake.h ../components/gameday/night.h ../components/gameday/showing.h ../components/gameday/leagues.h ../components/gameday/league_switches.h
+build/test_wake_day: test_wake_day.cpp ../components/gameday/auto_update.h ../components/gameday/kept_rtc.h ../components/gameday/health.h ../components/gameday/wake.h ../components/gameday/night.h ../components/gameday/showing.h ../components/gameday/leagues.h ../components/gameday/league_switches.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_wake_day.cpp -o $@ $(LDFLAGS)
 
@@ -571,7 +598,7 @@ build/test_site_guard: test_site_guard.cpp ../components/gameday/site_guard.h
 
 # The font and line width a full-screen message gets (board_text.h), against a
 # stand-in for LVGL.
-build/test_board_text: test_board_text.cpp ../components/gameday/board_text.h ../components/gameday/card_size.h $(wildcard lvgl_stubs/*.h lvgl_stubs/*/*/*.h)
+build/test_board_text: test_board_text.cpp ../components/gameday/board_text.h ../components/gameday/card_size.h ../components/gameday/psram.h $(wildcard lvgl_stubs/*.h lvgl_stubs/*/*/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -Ilvgl_stubs test_board_text.cpp -o $@ $(LDFLAGS)
 
@@ -612,7 +639,7 @@ build/test_games_feed: test_games_feed.cpp $(wildcard ../components/gameday/*.h)
 	$(CXX) $(CXXFLAGS) test_games_feed.cpp -o $@ $(LDFLAGS)
 
 # The problem report's log ring, scrubbers and JSON writer (GET /gameday/report).
-build/test_report: test_report.cpp ../components/crash_report/log_ring.h ../components/gameday/report.h
+build/test_report: test_report.cpp ../components/crash_report/log_ring.h ../components/gameday/report.h ../components/gameday/message.h ../components/gameday/hook.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -I../components/crash_report test_report.cpp -o $@ $(LDFLAGS)
 
@@ -634,22 +661,22 @@ build/test_networks: test_networks.cpp $(wildcard ../components/saved_networks/*
 # saved_networks.cpp itself, with ESPHome's Wi-Fi component, timers and
 # preferences and the ESP-IDF Wi-Fi calls replaced by the stand-ins in
 # wifi_stubs/. C++20 for std::span, which ESPHome builds with too.
-build/test_saved_networks: test_saved_networks.cpp $(wildcard ../components/saved_networks/*) $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
+build/test_saved_networks: test_saved_networks.cpp $(wildcard ../components/saved_networks/*) ../components/improv_ble/app_handover.h $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) -std=c++20 -DUSE_ESP32 -DUSE_IMPROV_BLE -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) -std=c++20 -DUSE_ESP32 -DUSE_IMPROV_BLE -Iwifi_stubs -I../components/saved_networks -I../components/improv_ble test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@ $(LDFLAGS)
 
-build/test_saved_networks_asan: test_saved_networks.cpp $(wildcard ../components/saved_networks/*) $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
+build/test_saved_networks_asan: test_saved_networks.cpp $(wildcard ../components/saved_networks/*) ../components/improv_ble/app_handover.h $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) -std=c++20 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -DUSE_ESP32 -DUSE_IMPROV_BLE -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@
+	$(CXX) $(CXXFLAGS) -std=c++20 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -DUSE_ESP32 -DUSE_IMPROV_BLE -Iwifi_stubs -I../components/saved_networks -I../components/improv_ble test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@
 
 # The same tests with ESPHome 2026.12's station list: WIFI_NETWORK_COUNT is
 # STATION_SLOTS from __init__.py, as request_wifi_network_slots() makes it
 # with no networks in the YAML.
 STATION_SLOTS := $(shell sed -n 's/^STATION_SLOTS = \([0-9][0-9]*\)$$/\1/p' ../components/saved_networks/__init__.py)
-build/test_saved_networks_slots: test_saved_networks.cpp ../components/saved_networks/__init__.py $(wildcard ../components/saved_networks/*) $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
+build/test_saved_networks_slots: test_saved_networks.cpp ../components/saved_networks/__init__.py $(wildcard ../components/saved_networks/*) ../components/improv_ble/app_handover.h $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
 	@test -n "$(STATION_SLOTS)" || { echo "no STATION_SLOTS = <number> line in components/saved_networks/__init__.py"; exit 1; }
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) -std=c++20 -DUSE_ESP32 -DUSE_IMPROV_BLE -DWIFI_NETWORK_COUNT=$(STATION_SLOTS) -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) -std=c++20 -DUSE_ESP32 -DUSE_IMPROV_BLE -DWIFI_NETWORK_COUNT=$(STATION_SLOTS) -Iwifi_stubs -I../components/saved_networks -I../components/improv_ble test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@ $(LDFLAGS)
 
 # The device API (/gameday/state, set, action, wifi) against fixtures/api/,
 # which the companion app's tests read. It reads gameday.cpp's source when it
@@ -702,6 +729,15 @@ build/test_picture: test_picture.cpp $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_picture.cpp -o $@ $(LDFLAGS)
 
+# The PNG decoder the firmware builds with. The library is C, so it is compiled
+# on its own and linked in.
+PNGLE = ../components/gameday/pngle/src
+build/test_png: test_png.cpp $(wildcard $(PNGLE)/*)
+	@mkdir -p build
+	$(CC) -O1 -g -fno-omit-frame-pointer -fsanitize=address -c $(PNGLE)/pngle.c -o build/pngle.o
+	$(CC) -O1 -g -fno-omit-frame-pointer -fsanitize=address -c $(PNGLE)/miniz.c -o build/pngle_miniz.o
+	$(CXX) $(CXXFLAGS) -g -fno-omit-frame-pointer -fsanitize=address -I$(PNGLE) test_png.cpp build/pngle.o build/pngle_miniz.o -o $@
+
 # The preview mode's GDPV reader (preview.h): files built byte by byte.
 build/test_preview: test_preview.cpp ../components/gameday/preview.h ../components/gameday/psram.h
 	@mkdir -p build
@@ -718,9 +754,9 @@ build/test_typed_join: test_typed_join.cpp ../components/gameday/typed_join.h
 	$(CXX) $(CXXFLAGS) test_typed_join.cpp -o $@ $(LDFLAGS)
 
 # What the boot screen shows off Wi-Fi, and its text and QR turns.
-build/test_boot_screen: test_boot_screen.cpp ../components/gameday/startup.h ../components/gameday/typed_join.h
+build/test_boot_screen: test_boot_screen.cpp ../components/gameday/startup.h ../components/gameday/typed_join.h ../components/saved_networks/fix_step.h ../components/saved_networks/hotspot_use.h
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_boot_screen.cpp -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) -I../components/saved_networks test_boot_screen.cpp -o $@ $(LDFLAGS)
 
 # Holding the button: what letting go does at each hold time, and the hold
 # lighting a panel the night schedule has dark.

@@ -9,6 +9,7 @@
 #include "card_size.h"
 #include "gameday.h"
 #include "games_field.h"
+#include "games_list.h"
 #include "in_place.h"
 
 #include <algorithm>
@@ -62,9 +63,10 @@ int GamedayComponent::games_fav_(uint8_t league, uint32_t away_id, uint32_t home
 
 // Every game that could take a place. Favorite teams: the board's own, the
 // favorites' and the day's others in their leagues. Live games: what its last
-// look found. A playlist on Only this list's games, or a remote button's
-// team, plays its own teams alone here too.
-void GamedayComponent::games_list_() {
+// look found, and the ones on the screen that ended since. A playlist on Only
+// this list's games, or a remote button's team, plays its own teams alone here
+// too.
+void GamedayComponent::games_list_(uint32_t now) {
   SportPick::Games &p = this->sport_.games;
   p.feed.clear();
   const int64_t tnow = (int64_t) this->time_->timestamp_now();
@@ -100,6 +102,7 @@ void GamedayComponent::games_list_() {
       c.home_id = g.home_id;
       add(c, ::espn::live_interest(g));
     }
+    p.feed.add_left(now);
     return;
   }
   const bool only = this->fav_rules_().only_list;
@@ -120,43 +123,55 @@ void GamedayComponent::games_list_() {
       add(c, 0);
     }
   }
-  if (only)
-    return;
-  for (const ::espn::StripGame &g : this->strip_.games) {
-    ::espn::GamesCand c;
-    c.t.event = g.event;
-    c.t.state = g.state == ::espn::StripState::LIVE    ? ::espn::TileState::LIVE
-                : g.state == ::espn::StripState::LATER ? ::espn::TileState::PRE
-                                                       : ::espn::TileState::FINAL;
-    c.t.start = g.kickoff;
-    c.league = g.league;
-    c.away_id = g.away_id;
-    c.home_id = g.home_id;
-    add(c, g.interest);
+  ::espn::LeagueMask followed = 0;
+  if (!only) {
+    followed = ::espn::league_bit((uint8_t) this->board_league_());
+    for (uint8_t i = 0; i < FAV_MAX; i++)
+      if (this->fav_counts_(i))
+        followed |= ::espn::league_bit((uint8_t) this->fav_league_(i));
+    ::espn::games_from_days(this->strip_.games, followed, add);
   }
+  p.feed.drop_unfollowed(now, [&](const ::espn::GamesCand &c) {
+    return (followed & ::espn::league_bit(c.league)) != 0 ||
+           this->games_fav_(c.league, c.away_id, c.home_id) < (only ? (int) kGamesOutside : (int) ::espn::kTileNotFav);
+  });
 }
 
 // The board reads its own game more often than this would: that read counts
 // as the feed's.
 void GamedayComponent::games_take_board_(uint32_t now) {
   SportPick::Games &p = this->sport_.games;
-  if (!this->game_.valid || this->game_read_failed_)
+  // When the game on the board was read. Each favorite keeps its own time: the
+  // board can have switched to one whose reads fail while another's work.
+  const uint32_t read_ms = this->favorites_mode_() && this->fav_shown_ >= 0
+                               ? this->fav_[this->fav_shown_].read_ms
+                               : this->last_good_ms_;
+  const uint32_t age_ms = now - read_ms;
+  if (!this->game_.valid || !::espn::games_board_read_counts(this->game_.state == GameState::IN, age_ms))
     return;
   ::espn::GamesRead *r = p.feed.find(::espn::spot_event(this->game_.event_id));
-  if (r == nullptr || (r->ok && this->game_read_ms_ == p.board_ms))
+  if (r == nullptr || (r->ok && read_ms == p.board_ms))
     return;
-  p.board_ms = this->game_read_ms_;
-  this->games_took_(*r, this->game_, now);
+  p.board_ms = read_ms;
+  this->games_took_(*r, this->game_, now, age_ms);
 }
 
 // A read of a game on the screen, or about to be.
-void GamedayComponent::games_took_(::espn::GamesRead &r, const GameSnapshot &g, uint32_t now) {
+void GamedayComponent::games_took_(::espn::GamesRead &r, const GameSnapshot &g, uint32_t now, uint32_t age_ms) {
   const int us = g.team_home ? 1 : 0;
   snprintf(r.logo[us], sizeof(r.logo[us]), "%s", g.team_logo.c_str());
   snprintf(r.logo[1 - us], sizeof(r.logo[1 - us]), "%s", g.opp_logo.c_str());
   const int64_t tnow = (int64_t) this->time_->timestamp_now();
-  this->sport_.games.feed.read_ok(r.c.t.event, ::espn::spot_from(g, games_local(g.kickoff_epoch), games_local(tnow)),
-                                  now);
+  SportPick::Games &p = this->sport_.games;
+  const bool ended = p.feed.read_ok(
+      r.c.t.event, ::espn::spot_from(g, games_local(g.kickoff_epoch), games_local(tnow)), now, age_ms);
+  if (!ended || r.won || !p.page || !p.feed.shown(r.c.t.event))
+    return;
+  // A favorite's win in one of the games up takes the whole screen (win_turn.h)
+  r.won = true;
+  const uint32_t winner = ::espn::celeb_team_won(g) ? g.team_id : g.opp_id;
+  if (this->games_fav_(r.c.league, winner, winner) != ::espn::kTileNotFav)
+    this->sport_.wins.add(::espn::win_celebration(g, this->celebrations()), now);
 }
 
 // Twice a second, from sport_tick_: which games are up. True when the page
@@ -172,7 +187,7 @@ bool GamedayComponent::games_step_(uint32_t now) {
     p.page = false;
     return was;
   }
-  this->games_list_();
+  this->games_list_(now);
   this->games_take_board_(now);
   lv_display_t *disp = lv_display_get_default();
   const bool equal = this->games_look() != ::espn::GamesLook::HOT_SEAT ||

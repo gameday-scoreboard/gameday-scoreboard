@@ -41,6 +41,10 @@ import showing_check  # noqa: E402
 # tracker.
 TICKET = re.compile(r"(^|[/_.-])card-[0-9]", re.I)
 
+# A coding tool's own branch names (claude/project-thread-1a2b3c) say which
+# tool made the change, not what it does.
+TOOL_NAME = re.compile(r"^claude/", re.I)
+
 # Work lands in dev, beta only takes dev, and main only takes beta.
 PROMOTED_FROM = {"beta": "dev", "main": "beta"}
 
@@ -55,6 +59,13 @@ FINAL = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 
 # A PR into dev that changes nothing else skips the firmware builds.
 DOCS_ONLY = re.compile(r"^(docs|beta-tests)/|^[^/]+\.md$")
+
+
+def docs_only(changed, reads=""):
+    """Whether only docs changed, and none of them in `reads`, a folder the
+    job's own tests read ("docs/site/")."""
+    return all(DOCS_ONLY.search(p) and not (reads and p.startswith(reads)) for p in changed)
+
 
 # What counts as a firmware change. The generated web bundles don't.
 FIRMWARE = re.compile(r"^(firmware|components)/")
@@ -151,6 +162,9 @@ def branch_name(pr):
     if TICKET.search(pr.head_name):
         raise Bad(f"The branch {pr.head_name} names a ticket. Push the change to a branch named after it, "
                   "like espn-gzip, and open the PR from there.")
+    if TOOL_NAME.search(pr.head_name):
+        raise Bad(f"The branch {pr.head_name} is named by the tool that made it. Push the change to a branch "
+                  "named after it, like espn-gzip, and open the PR from there.")
     return pr.head_name
 
 
@@ -396,6 +410,10 @@ def selftest():
         assert TICKET.search(b), b
     for b in ("dev", "espn-gzip", "scorecard-2x", "power-cut-boot", "Scorecard-2x"):
         assert not TICKET.search(b), b
+    for b in ("claude/project-thread-1a2b3c", "claude/espn-gzip", "Claude/x"):
+        assert TOOL_NAME.search(b), b
+    for b in ("dev", "beta", "espn-gzip", "claude-md-rules", "docs/claude/setup"):
+        assert not TOOL_NAME.search(b), b
     for f in ("firmware-HANDOFF.md", "HANDOFF.md", "SESSION-2026-10-14.md", "CLAUDE.local.md",
               "firmware/CLAUDE.local.md", "plans/x.md", "reviews/x.md", "specs/x.md", "notes/x.md",
               "docs/plans/x.md", "docs/superpowers/x.md", "handoff.md", "session-notes.md", "docs/Reviews/x.md"):
@@ -410,6 +428,9 @@ def selftest():
         assert DOCS_ONLY.search(f), f
     for f in ("firmware/gameday.yaml", "components/gameday/x.h", WORKFLOW, "scripts/x.py", "firmware/README.md"):
         assert not DOCS_ONLY.search(f), f
+    site, page = "docs/site/index.html", "docs/wiki/x.md"
+    assert docs_only([site, page]) and docs_only([page], "docs/site/")
+    assert not docs_only([page, site], "docs/site/") and not docs_only([page, "scripts/x.py"])
     assert NO_DOCS.search("x\n- No owner-visible change, no docs: test fixtures only\n")
     assert NO_DOCS.search("* no OWNER-visible change, no docs:refactor")
     for body in ("No owner-visible change, no docs: <why>", "No owner-visible change, no docs:\nfixtures only",
@@ -480,6 +501,7 @@ def selftest():
         ("allowlist deleted", {dc.ALLOW: None}, ok, {}, []),
         ("private note", {"plans/x.md": "x\n"}, "", {}, ["private-notes"]),
         ("ticket branch", doc, "", {"head_name": "card-12-x"}, ["branch-name"]),
+        ("tool-named branch", doc, "", {"head_name": "claude/project-thread-1a2b3c"}, ["branch-name"]),
         ("Showing option", {**fw, "firmware/pages/f1.yaml": page.replace("Clock", "F1")}, none, {}, ["showing"]),
         ("Showing option, OK'd", {**fw, "firmware/pages/f1.yaml": page.replace("Clock", "F1")}, none,
          {"labels": ["showing-ok"]}, []),
@@ -584,6 +606,7 @@ def main():
     ap.add_argument("--body-file", help="the PR description (default: BODY from the environment)")
     ap.add_argument("--label", action="append", default=[], help="a label the PR has")
     ap.add_argument("--docs-only", action="store_true", help="print true when the PR needs no firmware build")
+    ap.add_argument("--reads", default="", metavar="FOLDER", help="with --docs-only: docs the job's tests read, like docs/site/")
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
     # Windows' console encoding can't print an emoji from the changelog.
@@ -610,7 +633,7 @@ def main():
         os.chdir(text("rev-parse", "--show-toplevel").strip())
         if args.docs_only:
             pr = make_pr()
-            print("true" if pr.base_name == "dev" and all(DOCS_ONLY.search(p) for p in pr.changed) else "false")
+            print("true" if pr.base_name == "dev" and docs_only(pr.changed, args.reads) else "false")
             return 0
         return run(args.rules, make_pr)
     except (Bad, CantRun, OSError) as e:
