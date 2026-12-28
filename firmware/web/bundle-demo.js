@@ -469,6 +469,7 @@ teams: [
 { name: "When they play", rows: [
 { id: "play", name: "Before and after a game", icon: "clock", say: "How early their game comes up, and how long it stays.", words: "take over kickoff minutes final lock today release stays weather flights early", cards: ["playCard"] },
 { id: "two", name: "Two teams at once", icon: "two", say: "When two of your teams play at the same time.", words: "collide both turns switch jump action score banner higher alternate favorites", cards: ["twoCard"] },
+{ id: "tv", name: "Sync with my TV", icon: "tv", say: "Scores showing up before your TV? Hold them back to match.", words: "delay stream streaming behind late early spoiler seconds wait play youtube cable", cards: ["tvCard"] },
 ] },
 { name: "Other games", rows: [
 { id: "live", name: "Live games", icon: "live", say: "What the panel shows when Home is set to Live games.", words: "leagues sport random best game any switch rotate " + leagueWords, cards: ["liveCard"] },
@@ -577,6 +578,7 @@ plus: '<path d="M12 5v14M5 12h14"/>',
 list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/>',
 clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 two: '<rect x="2" y="6" width="9" height="12" rx="1.5"/><rect x="13" y="6" width="9" height="12" rx="1.5"/>',
+tv: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6"/>',
 live: '<circle cx="12" cy="12" r="2"/><path d="M8 8a6 6 0 0 0 0 8M16 8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>',
 golf: '<path d="M8 21V3l9 4-9 4M4 21h12"/>',
 ufc: '<path d="M7 3h10l4 5v8l-4 5H7l-4-5V8z"/><path d="M9 9l6 6M15 9l-6 6"/>',
@@ -607,6 +609,7 @@ const NOW = {
 "teams/playlists": () => { const p = playingList(); return p ? p.n + " playing" : lists().length ? lists().length + " saved" : "None yet"; },
 "teams/play": () => (S.lockon || 15) + " min before",
 "teams/two": () => (S.collide ? "Take turns" : "The higher team"),
+"teams/tv": () => (S.tv_delay ? S.tv_delay + " s" : "Off"),
 "teams/live": () => (everyAuto() ? leagueCount(liveKeys()) : liveAuto() ? "Follows your teams" : some(liveKeys().map(liveName))),
 "teams/f1": () => ($("#f1LookRow").hidden ? howMany("#f1Card") : picked("#f1Look")),
 "teams/golf": () => howMany("#golfpCard"),
@@ -866,6 +869,29 @@ document.body.innerHTML = `
 <div class="ctl"><label>Pick the best game<small>Shows the closest game with the least time left. Moves only at a break in play.</small></label><button class="sw" data-set="best" aria-label="Pick the best game"></button></div>
 <div class="ctl"><label for="rotate">Switch every<small>A new game this often, while Pick the best game is off.</small></label><select id="rotate"></select></div>
 <div class="ctl"><label>Favorites take over<small>Keeps the panel on your team's game until it ends.</small></label><button class="sw" data-set="favtake" aria-label="Favorites take over"></button></div>
+</div>
+</div>
+<div class="card" id="tvCard" hidden>
+<div class="cbody">
+<div id="tvMain">
+<button class="tvgo" id="tvGo"><i class="tvicon"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="tvfirst"><rect x="3.5" y="5" width="17" height="11.5" rx="2"/><path d="M9 20h6"/></g><path class="tvagain" d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4v5h-5"/></svg></i><span><b>My TV just showed it</b><small id="tvGoHint"></small></span></button>
+<div class="tvnote" id="tvNote" role="status" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="tvbad" d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17v.1"/><path class="tvgood" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 12.2l2.8 2.8L16 9.5"/></svg><div><span id="tvNoteText"></span><small id="tvNoteMore" hidden><span id="tvNoteWait"></span> <button class="linkbtn" id="tvWrong">Wrong play?</button></small></div></div>
+<div class="tvwait"><label for="tvDelay">Scores wait</label><output id="tvDelayVal" for="tvDelay"></output></div>
+<div class="tvslide">
+<button class="btn" id="tvLess" aria-label="Wait 1 second less">\u2212</button>
+<input type="range" id="tvDelay" min="0" max="90" step="1">
+<button class="btn" id="tvMore" aria-label="Wait 1 second more">+</button>
+</div>
+<div class="tvticks" aria-hidden="true"><span>Off</span><span>30 s</span><span>60 s</span><span>90 s</span></div>
+<div class="tvoff" id="tvOffRow"><span>Clock keeps running the whole time</span><button class="btn danger" id="tvOff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5V12M7 6.5a8 8 0 1 0 10 0"/></svg>Turn off</button></div>
+</div>
+<div id="tvAsk" hidden>
+<div id="tvWhich"><b>Which play did your TV just show?</b><p class="hint">The wait counts from your tap, so there's no rush.</p></div>
+<div class="tvcatch" id="tvCatch"><i class="tvicon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17M12 7.5V12l3 2"/></svg></i><div><b>Waiting for the panel to catch up...</b><small>New plays show up below.<span id="tvLeft"></span></small></div><i id="tvBar"></i></div>
+<div id="tvPlays"></div>
+<button class="tvplay later" id="tvLater"><b>Not here yet</b><span>My TV is ahead</span></button>
+<div class="actions"><button class="btn" id="tvCancel">Cancel</button></div>
+</div>
 </div>
 </div>
 <div class="card" id="teamCard" hidden>
@@ -1963,7 +1989,7 @@ const ref = (key) => ({ l: key.split(":")[0], id: Number(key.split(":")[1]) });
 const stateForm = {
 mode: Number, rotate: Number, rotsec: Number, lockon: Number, release: Number, collide: Number,
 down: (v) => v === "1", count: (v) => v === "1", match: (v) => v === "1", play: (v) => v === "1", odds: (v) => v === "1", leaders: (v) => v === "1", scores: (v) => v === "1", opp: (v) => v === "1",
-celebrate: Number, bigplays: (v) => v === "1",
+celebrate: Number, tv_delay: Number, bigplays: (v) => v === "1",
 best: (v) => v === "1",
 bootaddr: (v) => v === "1", today: (v) => v === "1", jump: (v) => v === "1", banner: (v) => v === "1", favtake: (v) => v === "1",
 countdown: (v) => v === "1", top25: (v) => v === "1", news: (v) => v === "1", gameleaders: (v) => v === "1",
@@ -2697,6 +2723,147 @@ $("#teamWordNew").hidden = !!S.teamword_set;
 $("#teamWordSet").hidden = !S.teamword_set;
 renderOffer();
 };
+const TV_SYNC_S = 90;  // kTvSyncMs
+const tvDelay = $("#tvDelay");
+let tvDragging = false;
+let tvTapped = 0;  // when this page sent the tap; 0 for one from somewhere else
+let tvSent = false;  // sent, and the panel hasn't told of it yet
+let tvOwed = false;  // tapped here, or this page asked about it: it says how that ended
+let tvTap = 0;  // the panel's time for the last tap it told of
+let tvTimer = 0;
+let tvSig = "";
+const tvSeconds = (n) => n + (n === 1 ? " second" : " seconds");
+const showTvDelay = (n) => {
+const text = n ? n + " s" : "Off";
+$("#tvDelayVal").textContent = text;
+tvDelay.setAttribute("aria-valuetext", n ? tvSeconds(n) : "Off");
+tvDelay.style.setProperty("--at", n / 90);
+tvDelay.classList.toggle("on", n > 0);
+};
+const setTvDelay = (n) => {
+tvOwed = false;  // set by hand, so what came of the last tap is old news
+setGD({ tv_delay: Math.min(90, Math.max(0, n)) });
+};
+tvDelay.onpointerdown = () => {
+tvDragging = true;
+const end = () => {
+window.removeEventListener("pointerup", end);
+window.removeEventListener("pointercancel", end);
+setTimeout(() => { tvDragging = false; renderTvSync(); }, 0);
+};
+window.addEventListener("pointerup", end);
+window.addEventListener("pointercancel", end);
+};
+tvDelay.oninput = () => showTvDelay(Number(tvDelay.value));
+tvDelay.onchange = () => { tvDragging = false; setTvDelay(Number(tvDelay.value)); };
+$("#tvLess").onclick = () => setTvDelay(S.tv_delay - 1);
+$("#tvMore").onclick = () => setTvDelay(S.tv_delay + 1);
+$("#tvOff").onclick = () => setTvDelay(0);
+$("#tvGo").onclick = async () => {
+const before = [tvTapped, tvOwed];
+const now = tvTapped = Date.now();
+tvSent = tvOwed = true;
+if ((await setGD({ tv_sync: 1 })) || tvTapped !== now) return;
+tvSent = false;
+[tvTapped, tvOwed] = before;
+renderTvSync();
+};
+const tvAnswer = (params) => { tvOwed = true; setGD(params); };
+$("#tvWrong").onclick = () => tvAnswer({ tv_reject: 1 });
+$("#tvLater").onclick = () => tvAnswer({ tv_pick: -1 });
+$("#tvCancel").onclick = () => setGD({ tv_sync: 0 });
+const tvSince = () => {
+const from = tvTapped || (S.tv_sync.tap || 0) * 1000;
+return from ? Math.max(0, (Date.now() - from) / 1000) : null;
+};
+const tvRow = (e, i, waiting) => {
+const row = el("button", "tvplay");
+const what = el("b", null, e.text);
+if (e.kind === "score") what.prepend(el("i", "tvscore", "Score"), " ");
+const sync = S.tv_sync;
+const under = [e.kind === "score" ? sync.away + " " + e.away + " \u2013 " + sync.home + " " + e.home : e.down, e.clock];
+const words = el("span");
+words.append(what, el("small", null, under.filter(Boolean).join(" \u00b7 ")));
+row.append(words, el("span", null, waiting ? -e.ago + " s after" : e.ago + " s ago"));
+row.onclick = () => tvAnswer({ tv_pick: i });
+return row;
+};
+const renderTvPlays = () => {
+const sync = S.tv_sync;
+const waiting = sync.result === "waiting";
+const since = waiting ? tvSince() : null;
+let plays = (sync.scores || []).map((e, i) => [e, i]);
+if (waiting) plays = plays.reverse();
+const sig = JSON.stringify([sync.result, sync.scores]);
+if (sig !== tvSig) {
+tvSig = sig;
+$("#tvPlays").replaceChildren(...plays.map(([e, i]) => tvRow(e, i, waiting)));
+}
+if (!waiting || !plays.length) return;
+const top = $("#tvPlays").firstElementChild, ago = plays[0][0].ago;
+const fresh = since !== null && since + ago < 10;
+top.classList.toggle("fresh", fresh);
+top.lastElementChild.textContent = fresh ? "just now" : -ago + " s after";
+};
+const tvTick = () => {
+if ($("#tvAsk").offsetParent) tvOwed = true;
+const since = tvSince();
+const left = since === null ? null : Math.max(0, Math.ceil(TV_SYNC_S - since));
+$("#tvLeft").textContent = left === null ? "" : " " + left + " s left";
+$("#tvBar").style.width = left === null ? "0" : (left / TV_SYNC_S) * 100 + "%";
+renderTvPlays();
+};
+const renderTvSync = () => {
+const sync = S.tv_sync;
+$("#tvCard").hidden = S.tv_delay === undefined || !sync;
+const waiting = !!sync && sync.result === "waiting";
+if (waiting && !tvTimer) {
+let n = 0;
+tvTimer = setInterval(() => {
+tvTick();
+const since = tvSince();
+if (++n % 3 === 0 && !document.hidden && (since === null ? n : since) < TV_SYNC_S + 6) scheduleState(0, false);
+}, 1000);
+} else if (!waiting && tvTimer) {
+clearInterval(tvTimer);
+tvTimer = 0;
+}
+if ($("#tvCard").hidden) return;
+if (sync.tap && sync.tap !== tvTap) {
+if (Date.now() - tvTapped > (tvSent ? 15000 : 5000)) { tvTapped = 0; tvOwed = false; }
+tvSent = false;
+tvTap = sync.tap;
+}
+const asking = waiting || sync.result === "pick";
+$("#tvMain").hidden = asking;
+$("#tvAsk").hidden = !asking;
+if (asking) {
+$("#tvWhich").hidden = waiting;
+$("#tvLater").hidden = waiting;
+$("#tvCatch").hidden = !waiting;
+tvTick();
+return;
+}
+const n = S.tv_delay;
+const synced = sync.result === "set" && n > 0 && sync.matched;
+$("#tvGo").classList.toggle("again", !!synced);
+$("#tvGoHint").textContent = synced ? "Tap again to re-sync" : "Tap right after any play on your TV";
+const note = synced ? 'Synced to "' + sync.matched.text + '".'
+: tvOwed && sync.result === "ahead" ? "Your TV is already ahead, so there's nothing to sync."
+: tvOwed && sync.result === "none" ? "Nothing new came in. Try again after the next play." : "";
+$("#tvNote").hidden = !note;
+$("#tvNote").classList.toggle("ok", !!synced);
+$("#tvNoteText").textContent = note;
+$("#tvNoteMore").hidden = !synced;
+$("#tvNoteWait").textContent = "Scores wait " + tvSeconds(n) + ".";
+if (!tvDragging) {
+tvDelay.value = n;
+showTvDelay(n);
+}
+$("#tvLess").disabled = n <= 0;
+$("#tvMore").disabled = n >= 90;
+$("#tvOffRow").hidden = n <= 0;
+};
 $("#celebTry").onclick = () => {
 const first = ((S && S.favs) || []).find((f) => f && f.id && !f.btn);
 setGD({ celebnow: first ? refKey(first) : "panel" });
@@ -2825,6 +2992,7 @@ releaseSelect.value = v;
 if (document.activeElement !== celebrateSelect) celebrateSelect.value = String(S.celebrate === undefined ? 2 : S.celebrate);
 $("#recCard").hidden = S.records === undefined;
 if (document.activeElement !== recordsSelect) recordsSelect.value = S.records || "always";
+renderTvSync();
 renderTeamUp();
 if (document.activeElement !== collideSelect) {
 collideSelect.value = String(S.collide || 0);
