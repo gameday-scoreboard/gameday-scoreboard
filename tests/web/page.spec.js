@@ -3484,13 +3484,83 @@ test("between games: firmware from before the weather card leaves the block out"
   await expect(page.locator("#wxBox")).toBeHidden();
 });
 
+test("weather: Pirate Weather with a key, which is never shown", async ({ page, request }) => {
+  await reset(request, { town: "75019", wxon: true });
+  await page.goto("/");
+  await open(page, "display/weather");
+  const picked = page.locator("#wxSrcChips .chip.on");
+  const pick = (name) => page.locator("#wxSrcChips").getByRole("button", { name, exact: true }).click();
+  await expect(picked).toHaveText("The usual sources");
+  await expect(page.locator("#wxKeyBox")).toBeHidden();
+  await pick("Pirate Weather");
+  await expectSet(request, { wxsrc: "1" });
+  await expect(picked).toHaveText("Pirate Weather");
+  await expect(page.locator("#wxOwn")).toHaveText("Until you save a key, the weather is from the usual sources.");
+  await expect(page.locator("#wxGoes")).toContainText("Your town goes to Open-Meteo for the forecast");
+  const key = page.locator("#wxKey");
+  await expect(key).toHaveAttribute("type", "password");
+  await key.fill("two words");
+  await page.locator("#wxKeySave").click();
+  await expect(page.locator("#toast")).toHaveText("The key can't have spaces.");
+  await key.fill("ab12-secret-key");
+  await page.locator("#wxKeySave").click();
+  await expectSet(request, { wxsrc: "1", wxkey: "ab12-secret-key" });
+  await expect(key).toHaveValue("");
+  await expect(page.locator("#wxKeySet")).toBeVisible();
+  await expect(page.locator("#wxKeyNew")).toBeHidden();
+  await expect(page.locator("#wxOwn")).toBeHidden();
+  await expect(page.locator("#wxGoes")).toContainText("your key go to Pirate Weather");
+  expect(JSON.stringify(await deviceState(request))).not.toContain("ab12-secret-key");
+  await page.reload();
+  await open(page, "display/weather");
+  await expect(page.locator("#wxKeySet")).toBeVisible();
+  expect(await page.content()).not.toContain("ab12-secret-key");
+
+  await page.locator("#wxKeyClear").click();
+  await expectSet(request, { wxsrc: "1", wxkey: "" });
+  await expect(page.locator("#wxKeyNew")).toBeVisible();
+  await expect(page.locator("#wxGoes")).toContainText("Your town goes to Open-Meteo for the forecast");
+  await pick("The usual sources");
+  await expectSet(request, { wxsrc: "0" });
+  await expect(page.locator("#wxKeyBox")).toBeHidden();
+});
+
+// Each says whose forecast is up only when that is so.
+const WX_PLACE = { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, unit: "F" };
+const WX_READ = { ...WX_PLACE, read: 200, read_s: 60, temp: 71, hi: 81, lo: 61, code: 3, cond: "Cloudy", night: false, src: "nws", nws: 200, days: [] };
+const WX_USUAL = " The weather is from the usual sources until it works. The panel keeps trying.";
+const WX_LAST = " The panel shows its last forecast until a source answers. The panel keeps trying.";
+const WX_NONE = " There's no forecast until a source answers. The panel keeps trying.";
+for (const [what, wx, words, from] of [
+  ["it refused the key", { ...WX_READ, own: 401 }, "Pirate Weather didn't take the key." + WX_USUAL, "National Weather Service"],
+  ["the key is used up", { ...WX_READ, own: 429 }, "This key's free calls are used up for now." + WX_USUAL, "National Weather Service"],
+  ["it didn't answer", { ...WX_READ, own: 0 }, "Pirate Weather didn't answer." + WX_USUAL, "National Weather Service"],
+  ["it had an error of its own", { ...WX_READ, own: 500 }, "Pirate Weather didn't answer." + WX_USUAL, "National Weather Service"],
+  ["nothing answers and its last forecast is still up", { ...WX_READ, src: "pirate", own: 0, read: 0 }, "Pirate Weather didn't answer." + WX_LAST, "Pirate Weather"],
+  ["nothing answers and there is no forecast yet", { ...WX_PLACE, read: 0, own: 401 }, "Pirate Weather didn't take the key." + WX_NONE, ""],
+  ["nothing answers and the last forecast is too old to show",
+    { ...WX_READ, read: 0, read_s: 12000, own: 0, trouble: { s: "weather", head: "Waiting on the forecast", text: "" } }, "Pirate Weather didn't answer." + WX_NONE, ""],
+  ["it works", { ...WX_READ, src: "pirate", own: 200 }, "", "Pirate Weather"],
+]) {
+  test("weather: with Pirate Weather picked, the page says " + what, async ({ page, request }) => {
+    await reset(request, { town: "75019", wxon: true, wxsrc: 1, wxkey: "k", wx });
+    await page.goto("/");
+    await open(page, "display/weather");
+    if (from) await expect(page.locator("#wxRead")).toContainText("Forecast from " + (from === "Pirate Weather" ? "" : "the ") + from + ".");
+    await expect(page.locator("#wxKeySet")).toBeVisible();
+    await expect(page.locator("#wxOwn")).toHaveText(words);
+    if (!words) await expect(page.locator("#wxOwn")).toBeHidden();
+  });
+}
+
 test("between games: firmware from before the degrees, bottom line and look settings leaves their rows out", async ({ page, request }) => {
-  await reset(request, { town: "75019", wxon: true, wxunit: null, wxline: null, wxlook: null });
+  await reset(request, { town: "75019", wxon: true, wxunit: null, wxline: null, wxlook: null, wxsrc: null });
   await page.goto("/");
   await tab(page, "display");
   await open(page, "display/weather");
   await expect(page.locator("#town")).toBeVisible();
   await expect(page.locator("#wxpSet")).toBeHidden();
+  await expect(page.locator("#wxSrcCard")).toBeHidden();
 });
 
 test("pictures: adds a PNG and a GIF as they are, fits a big still, refuses a wide GIF, deletes", async ({ page, request }) => {

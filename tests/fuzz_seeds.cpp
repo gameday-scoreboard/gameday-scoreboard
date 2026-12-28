@@ -105,7 +105,8 @@ static size_t feed_seeds(const fs::path &fixtures, const fs::path &out) {
   for (const fs::path &dir : {fixtures, fixtures / "f1", fixtures / "nascar", fixtures / "indycar"})
     for (const auto &e : fs::directory_iterator(dir)) {
       const std::string name = e.path().filename().string();
-      const bool feed = dir != fixtures || name.rfind("wx_", 0) == 0 || name.rfind("nws_", 0) == 0 || name.rfind("flights_", 0) == 0;
+      const bool feed = dir != fixtures || name.rfind("wx_", 0) == 0 || name.rfind("nws_", 0) == 0 || name.rfind("flights_", 0) == 0 ||
+                        name.rfind("pirate_", 0) == 0;
       if (feed && e.path().extension() == ".json")
         keep((dir == fixtures ? "" : dir.filename().string() + "_") + e.path().stem().string(), slurp(e.path()));
     }
