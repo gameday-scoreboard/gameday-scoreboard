@@ -720,6 +720,7 @@ jobs:
           python3 scripts/discord_post.py --selftest
           bash scripts/add_beta_channel.sh --selftest
           bash scripts/check_live_site.sh --selftest
+          bash scripts/site_pages.sh --selftest
           python3 scripts/changelog_check.py --selftest
           python3 scripts/showing_check.py --selftest
           python3 scripts/promote.py --selftest
