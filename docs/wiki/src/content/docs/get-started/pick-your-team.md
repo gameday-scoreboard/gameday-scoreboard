@@ -28,7 +28,7 @@ On Android, the search finds a team however you type its name: **st louis**, **h
 
 The page says **Added the** and the team's name, and the panel switches to it within a few seconds.
 
-On a panel nobody has set up yet, the device page opens with setup over it. Its **Where's home?** screen offers the pro teams near your town in one tap and your state's college teams a tap each, and has **Search for another team**, the same team chooser. **Run setup again** on the Device tab opens it later. See [Set up on the device page](/get-started/setup/#set-up-on-the-device-page).
+On a panel nobody has set up yet, the device page opens with setup over it. Its **Where's home?** screen offers the pro teams near your town in one tap and your state's college teams a tap each, and has **Search for another team**, the same team chooser. **Run setup again** on the Device tab opens it later. See [Set up on the device page](/get-started/setup-device-page/).
 
 Lost the page? Hold the top button for about 1.5 seconds and the panel shows the QR code, the address and the IP address again, for 20 seconds.
 

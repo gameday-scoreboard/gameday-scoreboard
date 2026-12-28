@@ -25,7 +25,7 @@ In Favorite teams, your team has a row in the [Up next list](/using/device-page/
 - **Intermissions** show ESPN's words, like "End of 1st", except after the second overtime and later ones, which read "End 2OT", "End 3OT" and so on to fit the clock row, and "End 2nd" on a 128-wide board when a long record like 12-10-2 is beside it. The ticker shows the series, or the records outside the playoffs. That lasts until the puck drops, even once ESPN shows the next period at its full clock, like "20:00 - 3rd".
 - **The ticker** with the last play. Turn it off with **Last play** under **Line at the bottom** on the device page's Display tab. See [The ticker](/using/ticker/).
 
-On a 128-wide board the records under the logos step aside while the clock runs, so "12:30 3rd" reads on its own, and come back for each intermission and at the final. **Team records** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
+On a 128-wide board the records under the logos step aside while the clock runs, so "12:30 3rd" reads on its own, and come back for each intermission and at the final. **Team records** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page-display/#team-records).
 
 On a 128-wide board the row under the clock spells out **shots on goal**, like "Shots on goal 12-16", your team's shots first, the way the scores sit. Shots come from ESPN's saves and goals, so shootout attempts don't count.
 
@@ -65,7 +65,7 @@ The ticker says "Final", or "Final/OT", "Final/SO" or "Final/2OT", with the seri
 
 At the final the board takes turns, 10 seconds each, with the line score: each team's goals by period and the total, with one OT column after overtime (SO after a shootout). On a 64x64 panel the teams sit side by side under their abbreviations, with the periods down the left.
 
-A **Game leaders** card joins the turns: each team's logo and abbreviation with its goal and assist leaders, like "Johnson 2 goals" and "Werenski 2 assists". It shows once at the second intermission and takes its turn at the final. On a 64x64 panel it's the goal leader only, under each abbreviation. Turn it off under **What takes turns** on the [device page](/using/device-page/#what-takes-turns)'s Display tab.
+A **Game leaders** card joins the turns: each team's logo and abbreviation with its goal and assist leaders, like "Johnson 2 goals" and "Werenski 2 assists". It shows once at the second intermission and takes its turn at the final. On a 64x64 panel it's the goal leader only, under each abbreviation. Turn it off under **What takes turns** on the [device page](/using/device-page-display/#what-takes-turns)'s Display tab.
 
 With **Last play** on, the final's ticker also runs the goals the panel saw, like "P2 12:04 Crosby goal, PIT 2-1", each with the score it made, and ESPN's headline for the game when it has one. When goals from both sides reach the panel in the same read and ESPN doesn't say which came first, the earlier ones run without a score, like "P2 PIT goal".
 

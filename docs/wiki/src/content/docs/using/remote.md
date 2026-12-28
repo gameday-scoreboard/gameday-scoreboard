@@ -85,7 +85,7 @@ The picker starts with **Its own favorite**, then your playlists, then a group f
 The rest of the choices:
 
 - **Its own favorite**: favorite 1 to 4, whichever team is in that slot. The default.
-- A **playlist**, or **My football teams** and the other sport rows: the panel switches to Favorite teams, plays it and shows its name on the board for a moment, in the playlist's [color and icon](/using/favorites/#playlists) if you gave it one.
+- A **playlist**, or **My football teams** and the other sport rows: the panel switches to Favorite teams, plays it and shows its name on the board for a moment, in the playlist's [color and icon](/using/playlists/) if you gave it one.
 - **All favorites**: back to every favorite.
 - **Live games**: back to Live games, with your own leagues, and **Live games** shows on the board for a moment. In Live games it leaves the panel as it is. With one button on Live games, a favorite's button pressed during Live games is no longer a one-way trip into Favorite teams.
 - **Nothing**. The press changes nothing on the panel, and a dark panel stays dark.

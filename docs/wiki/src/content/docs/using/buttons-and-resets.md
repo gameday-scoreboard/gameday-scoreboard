@@ -16,7 +16,7 @@ On a panel you built, the board's boot button does the same. See [What's differe
 | Quick press | Turns the panel on or off. On a panel the [night schedule](/using/brightness-and-clock/#night-schedule) has dark, or while it says **Good night**, turns it on for the rest of the night. |
 | Hold about 1.5 seconds | Shows a QR code for the panel's device page with **Scan to open settings or type the address**, then its `.local` address and IP address, for 20 seconds, then goes back to the board. Nothing is reset. |
 
-If the panel says it can't find or join your Wi-Fi, a quick press does something else: it lets the Game Day app connect for 3 minutes, so you can give the panel the new network, and the screen stays on. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password).
+If the panel says it can't find or join your Wi-Fi, a quick press does something else: it lets the Game Day app connect for 3 minutes, so you can give the panel the new network, and the screen stays on. See [New router or Wi-Fi password](/help/new-wifi/).
 
 The 1.5 second hold is the quickest way to find the panel again: point your phone's camera at the QR code and the device page opens. See [Wi-Fi](/using/wifi/).
 
@@ -32,7 +32,7 @@ Holding longer resets the panel, but nothing resets until you let go. Hold it an
 
 Holding the top button on a panel that is off turns it on, so you can see the countdown. On a panel the [night schedule](/using/brightness-and-clock/#night-schedule) has dark, the hold lights these screens, and the panel goes dark again about 20 seconds after you let go.
 
-If a press and a hold both do nothing, the button is broken. See [If the top button doesn't work](/get-started/setup/#if-the-top-button-doesnt-work).
+If a press and a hold both do nothing, the button is broken. See [If the top button doesn't work](/help/new-wifi/#if-the-top-button-doesnt-work).
 
 ## Restart the panel
 
@@ -52,7 +52,7 @@ If the network name or password you type in the app is wrong, the panel stays in
 
 ## Factory reset
 
-Factory reset erases every setting: the saved Wi-Fi networks, your team, your favorites and every setting, including a paired WiZmote and the panel size. The panel restarts into setup the way it came out of the box. A Game Day Scoreboard comes back at the size it was made as, 128x64. A panel you built comes back at the size its firmware starts on, and setup asks its size again (see [Pick the panel size](/get-started/setup/#pick-the-panel-size)). Do this before you sell or give the panel away.
+Factory reset erases every setting: the saved Wi-Fi networks, your team, your favorites and every setting, including a paired WiZmote and the panel size. The panel restarts into setup the way it came out of the box. A Game Day Scoreboard comes back at the size it was made as, 128x64. A panel you built comes back at the size its firmware starts on, and setup asks its size again (see [Pick the panel size](/get-started/setup-device-page/#pick-the-panel-size)). Do this before you sell or give the panel away.
 
 It erases your pictures too, the whole [picture library](/using/pictures/#the-picture-library) included, and a settings backup doesn't carry them. Keep your own copies of any you want to add again.
 
