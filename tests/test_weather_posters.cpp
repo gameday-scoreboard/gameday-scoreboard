@@ -495,6 +495,43 @@ static void test_draws() {
         }
 }
 
+// The least a reading can say has a picture that agrees with its number: no
+// cloud at 0%, and no poster at all for no rain or a light wind.
+static void test_least() {
+  WxpData d;
+  for (WxpKind k : kAll)
+    d.set(k);
+  for (float rain : {0.0f, 0.009f}) {
+    d.rain = rain;
+    CHECK(!wxp_worth(d, WxpKind::RAIN));
+  }
+  d.rain = 0.01f;
+  CHECK(wxp_worth(d, WxpKind::RAIN));
+  for (float gust : {0.0f, 14.9f}) {
+    d.gust = gust;
+    CHECK(!wxp_worth(d, WxpKind::GUST));
+  }
+  d.gust = 15;
+  CHECK(wxp_worth(d, WxpKind::GUST));
+  // A day sky with no cloud in it has nothing that moves
+  for (const Size &size : kSizes)
+    for (int clouds : {0, 1, 50}) {
+      WxpData c;
+      c.set(WxpKind::CLOUDS);
+      c.clouds = clouds;
+      Screen s(size);
+      WxpArt a(s.f, s.keep, c);
+      wxp_clouds(a, 2000);
+      const std::vector<uint16_t> first = s.shot();
+      int moved = 0;
+      for (uint32_t ms = 4000; ms <= 60000; ms += 4000) {
+        wxp_clouds(a, ms);
+        moved += s.shot() != first;
+      }
+      CHECK_EQ(moved > 0, clouds > 0);
+    }
+}
+
 static void test_turns() {
   for (const Size &size : kSizes) {
     WxpData d = all_of(false);
@@ -619,6 +656,7 @@ int main(int argc, char **argv) {
   test_round();
   test_words();
   test_draws();
+  test_least();
   test_turns();
   test_page();
   test_pace();
