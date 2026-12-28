@@ -8442,7 +8442,7 @@ test("weather page: picked with no town, Home asks for one right there", async (
   await expect(looks.locator("img").first()).toHaveJSProperty("complete", true);
   expect(await looks.locator("img").first().evaluate((i) => i.naturalWidth)).toBe(128);
   await expect(page.locator("#wxpLookChips .looktile.on")).toHaveText("Sky");
-  const turns = looks.nth(3).locator("img");
+  const turns = looks.nth(4).locator("img");
   const first = await turns.getAttribute("src");
   await expect.poll(() => turns.getAttribute("src"), { timeout: 5000 }).not.toBe(first);
   await looks.nth(1).click();

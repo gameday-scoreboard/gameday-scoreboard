@@ -11934,8 +11934,9 @@ static void test_weather() {
   CHECK_EQ(forecast_url(32.95457f, -97.01501f, "America/Chicago"),
            std::string("https://api.open-meteo.com/v1/forecast?latitude=32.9546&longitude=-97.0150"
                        "&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,"
-                       "wind_speed_10m&daily=weather_code,temperature_2m_max,"
-                       "temperature_2m_min,sunrise,sunset&hourly=temperature_2m,weather_code,"
+                       "wind_speed_10m,uv_index,wind_gusts_10m,dew_point_2m,visibility,cloud_cover,pressure_msl,snowfall,"
+                       "snow_depth&daily=weather_code,temperature_2m_max,"
+                       "temperature_2m_min,sunrise,sunset,precipitation_sum&hourly=temperature_2m,weather_code,"
                        "precipitation_probability,is_day&temperature_unit=fahrenheit&timezone=America%2FChicago"
                        "&forecast_days=4&forecast_hours=15"));
   // The town as kept: one line, no emoji, at most kTownMax bytes.
