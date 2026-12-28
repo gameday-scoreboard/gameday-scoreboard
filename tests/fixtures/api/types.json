@@ -218,6 +218,8 @@
     "fl.place": "string",
     "fl.radius": "string",
     "fl.far": "bool",
+    "fl.watch": "bool",
+    "fl.hold": "string",
     "fl.iss_up": "int",
     "wx": "object",
     "wx.place": "string",

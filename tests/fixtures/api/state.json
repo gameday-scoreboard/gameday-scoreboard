@@ -332,6 +332,8 @@
     "place": "Coppell, Texas",
     "radius": "10 mi",
     "far": false,
+    "watch": false,
+    "hold": "none",
     "iss_up": -38
   },
   "kick": {

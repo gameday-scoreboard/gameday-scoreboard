@@ -401,7 +401,7 @@ INITIAL = {
     # doing: rebuilt by state_doc() from these.
     "flrad": FL_RADIUS_DEFAULT, "flface": 0, "fllook": 0, "flrare": 0, "flkind": 0, "flempty": 0, "fliss": True, "flrx": "", "flkey_set": False,
     "fl": {"on": False, "src": "adsblol", "n": 0, "heard": 0, "read_s": -1, "wait_s": 0, "err": "none",
-           "place": "", "radius": "", "far": False, "iss_up": -90},
+           "place": "", "radius": "", "far": False, "watch": False, "hold": "none", "iss_up": -90},
     # The F1 page (racing.h): the scenes picked in the panel's order, moments,
     # the followed driver, and f1, what the page is doing: rebuilt by
     # state_doc() while it is up.
@@ -3479,10 +3479,6 @@ class Handler(BaseHTTPRequestHandler):
             # A rotation that is on starts with its first row up.
             if STATE.get("rot") and not STATE["rotrow"] and not STATE["rotgame"]:
                 rot_put(1)
-            # Rare planes over any screen, for the page alone: this firmware has no
-            # such setting, so "takeover": true adds the state key that says so.
-            if body.get("takeover"):
-                STATE["fl"]["watch"] = False
             WIZMOTE["mac"] = "7C:DF:A1:00:00:01"
             if "wizmote" in body:
                 wiz = entity("WizMote Status")

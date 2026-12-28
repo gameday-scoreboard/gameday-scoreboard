@@ -24,7 +24,7 @@ Tap **Flights**' picture in the list on Home to keep it up, and Home sets the to
 - **When the sky is empty** and **Show the Space Station passing over**: what the panel shows with no plane near.
 - **ADS-B receiver** and **adsb.lol key**, under **Where the planes come from**: both optional, see [Faster updates](#faster-updates).
 
-The status line says what the panel is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**. The age at the end counts up from the last good read and starts over at the next one.
+The status line says what the panel is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**, or **Watching for rare planes** while another page is up and rare planes take the panel. The age at the end counts up from the last good read and starts over at the next one.
 
 
 ### When your team plays
@@ -63,10 +63,29 @@ A military plane, or a notable one, takes the page first when it's within your *
 
 The two settings are in Flights settings, on the Display tab under **Flights**:
 
-- **Rare planes**: **On Flights** (to start) or **Off**. Off, a rare plane is picked like any other.
+- **Rare planes**: **On Flights** (to start), **Off** or **Take the panel**. Off, a rare plane is picked like any other. **Take the panel** does what On Flights does, and a rare plane also shows over any other page (see [Rare planes on any page](#rare-planes-on-any-page)).
 - **Which planes**: **Military**, only planes adsb.lol marks as military, or **Notable** (to start), which adds the planes adsb.lol marks as interesting, like NASA and government planes, and standout types: the A380, the 747, the Beluga, the Dreamlifter, the An-124, the C-5 Galaxy, the B-52, the B-1 and B-2 bombers, the U-2, the AWACS, the E-6, the V-22 Osprey, the Chinook, the Black Hawk, the DC-3, the MD-11 and DC-10, and warbirds like the B-17, the B-29, the P-51 Mustang and the Spitfire.
 
 A rare plane on the ground doesn't count: it has to be up there to look at.
+
+### Rare planes on any page
+
+With **Rare planes** on **Take the panel**, a rare plane within your **Within** distance takes over the panel for 20 seconds with its banner, whatever is on the screen: the scoreboard, the clock, an effect, the weather, a picture in [your list](/using/rotation/). Then the page that was up is back where it was. It's off until you pick it.
+
+It never takes over:
+
+- in **Live games**, a [playlist with a sport in it](/using/favorites/#sports-in-a-playlist) or a tournament row while you have a favorite team. Those follow whole leagues, so the panel can't tell when one of your teams plays. A golfer, driver or fighter alone isn't a favorite team. With no favorite team, planes take over there too.
+- in **Favorite teams**, during a game of your own teams, from the **Turns on** time before the start (15 minutes to start) until the final has been up a while. Another team's live game doesn't hold it off.
+- in **Favorite teams**, until the panel has read every favorite's game, about a minute for each one after a restart, and on the day of a game whose start isn't set yet
+- while the driver, golfer or fighter you follow is on the Scoreboard. **Live games** goes by the sports you tapped, not by who you follow, so there they don't hold it off.
+- while the panel is off, or dark for the night
+- over a message, a banner, a game you're [keeping score](/using/keep-score/) of, a picture you tapped **Show now** on, or a screen about Wi-Fi or the internet
+
+If one of those starts while the plane is up, the plane makes way at once. While Live games, one of your games or a dark screen holds rare planes off, the status line in Flights settings says so.
+
+Each plane takes over once in 12 hours, so a helicopter that circles all afternoon shows once, and a plane that already had its banner on Flights doesn't come back on another page. At most 3 planes take over in an hour.
+
+To spot one, the panel keeps reading the planes near home while another page is up: every 10 seconds from your own [ADS-B receiver](#faster-updates), or every 5 minutes from adsb.lol without one. A plane can cross your sky in less than 5 minutes, so without a receiver the panel misses some. In **Favorite teams**, with Clock, Effects or the Smart board kept up, it also reads when your teams play, so it knows to stay out of the way.
 
 ## When the sky is empty
 
@@ -103,7 +122,7 @@ Plane positions come from [adsb.lol](https://www.adsb.lol), a free, community-ru
 
 If Flights is useful to you, please support them: [sponsor adsb.lol](https://www.adsb.lol/sponsor), or [share your own ADS-B receiver](https://www.adsb.lol/docs/get-started/introduction) with its network.
 
-The panel reads only while Flights is on screen and the panel is lit. Without a key, adsb.lol allows 500 reads a day for each home internet connection, which at one read a minute is a little over 8 hours of Flights on screen. Other devices in your home that use adsb.lol count toward the same 500. When they run out, the panel shows **Flight data paused** until adsb.lol's day starts over at midnight UTC.
+The panel reads only while Flights is on screen and the panel is lit, or, with **Rare planes** on **Take the panel**, every 5 minutes with another page up. Without a key, adsb.lol allows 500 reads a day for each home internet connection, which at one read a minute is a little over 8 hours of Flights on screen. Watching for rare planes all day takes up to 288 of them, which leaves about 3 and a half hours. Other devices in your home that use adsb.lol count toward the same 500. When they run out, the panel shows **Flight data paused** until adsb.lol's day starts over at midnight UTC.
 
 A route is looked up once for the plane the page is about (the nearest plane while it looks farther out) and kept for 3 hours.
 

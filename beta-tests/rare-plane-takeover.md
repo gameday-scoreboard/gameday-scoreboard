@@ -1,0 +1,9 @@
+- try: In Favorite teams, set Rare planes in Flights settings to Take the panel and keep another screen up. A military plane or jumbo jet near home shows for 20 seconds, then that screen is back.
+- try: With Take the panel on, start one of your teams' games. No rare plane comes up from 15 minutes before the start until the final has been up a while, and Flights settings says a game of yours is why.
+- try: With a favorite team and Take the panel on, switch to Live games. Flights settings says no rare plane takes over there while you have a favorite team, and none does.
+- try [effects]: With Take the panel on and an effect up, a rare plane pauses the effect for 20 seconds, then the effect goes on.
+- try: Put a picture in your list on Home, with Take the panel on. A rare plane shows over the picture for 20 seconds, then the picture is back.
+- bench: With a receiver serving a rare plane and a favorite's game about to start, the plane comes down within a second of the Turns on time.
+- bench: A team read that hangs or a failed cup read holds rare planes off and is tried again about 15 minutes later.
+- bench: Free internal memory with Take the panel on holds steady through a day of take-overs on 128x64 and 256x64.
+- bench: With a soccer favorite whose club is in no European or continental cup this season, Flights settings gets past "still finding out" within a few minutes and a rare plane comes up.

@@ -989,7 +989,7 @@ const homeColleges = (state) => {
           <div class="chips pgchips" id="flRadChips" role="group" aria-label="Within"></div>
           <div class="pgsub" id="flRareSub">Rare planes</div>
           <div class="chips pgchips" id="flRareChips" role="group" aria-label="Rare planes"></div>
-          <p class="hint" id="flTakeHint" hidden>Shows a rare plane over any screen for 20 seconds, up to 3 times an hour. Never during your teams' games.</p>
+          <p class="hint" id="flTakeHint" hidden>Shows a rare plane over any screen for 20 seconds, up to 3 times an hour. Never during your teams' games, and never in Live games or a sport playlist while you have a favorite team. To spot one, the panel reads your own receiver every 10 seconds, or adsb.lol every 5 minutes without one.</p>
           <div class="pgsub" id="flKindSub">Which planes</div>
           <div class="chips pgchips" id="flKindChips" role="group" aria-label="Which planes"></div>
           <p class="hint" id="flRareHint">Notable adds NASA and government planes and standouts like the A380 and 747.</p>
@@ -4264,17 +4264,24 @@ const homeColleges = (state) => {
   };
   const flAgo = (s) => (s < 60 ? s + " s ago" : mins(s) + " min ago");
   const flWait = (s) => (s < 3600 ? mins(s) + " min" : Math.round(s / 3600) + " h");
+  // Why no rare plane takes over any screen now (components/gameday/wake.h rare_hold).
+  const FL_HOLD = {
+    live: "no rare plane takes over in Live games or a sport playlist while you have a favorite team",
+    dark: "the screen is dark",
+    game: "a game, race, round or bout of yours is near, on or just over",
+    unread: "still finding out when your teams play",
+  };
   // What the page is doing, for the card and under Showing.
   const flStatus = (f) => {
-    if (!f.on && f.watch) return "Watching for rare planes, from " + (f.src === "receiver" ? "your receiver" : "adsb.lol") + ", read " + flAgo(f.read_s);
-    if (!f.on) return "Not reading: " + (S.flrare === 2 && f.place ? "a game of yours is near or on, or the screen is dark" : "Flights isn't on screen");
-    if (!f.place) return "Not reading: set your town in Weather first";
+    if (!f.place && (f.on || S.flrare === 2)) return "Not reading: set your town in Weather first";
+    if (!f.on && !f.watch) return "Not reading: " + (FL_HOLD[f.hold] || "Flights isn't on screen");
     if (f.err === "limit") return "Paused: adsb.lol's daily limit" + (f.wait_s > 0 ? ", back in " + flWait(f.wait_s) : "");
     if (f.err === "net" || f.err === "http") {
       return (f.src === "receiver" ? "Can't reach your receiver" : "Can't reach flight data")
         + (f.wait_s > 0 ? ", tries again in " + flWait(f.wait_s) : "");
     }
     if (f.read_s < 0) return "Looking for planes";
+    if (!f.on) return "Watching for rare planes, from " + (f.src === "receiver" ? "your receiver" : "adsb.lol") + ", read " + flAgo(f.read_s);
     const n = f.n ? f.n + (f.n === 1 ? " plane nearby" : " planes nearby") : "No planes nearby";
     return n + ", from " + (f.src === "receiver" ? "your receiver" : "adsb.lol") + ", read " + flAgo(f.read_s);
   };

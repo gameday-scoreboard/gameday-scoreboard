@@ -8568,7 +8568,7 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   // The panel picks the plane: there's no window to set
   await expect(page.getByRole("combobox", { name: /^Your window faces/ })).toHaveCount(0);
   const rare = page.locator("#flRareChips .chip");
-  await expect(rare).toHaveText(["Off", "On Flights"]);
+  await expect(rare).toHaveText(["Off", "On Flights", "Take the panel"]);
   await expect(page.locator("#flRareChips .chip.on")).toHaveText("On Flights");
   const kind = page.locator("#flKindChips .chip");
   await expect(kind).toHaveText(["Military", "Notable"]);
@@ -8585,6 +8585,14 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await rare.nth(1).click();
   await expectSet(request, { flrare: "0" });
   await expect(page.locator("#flKindChips")).toBeVisible();
+  // Taking the panel says what it reads for it
+  await expect(page.locator("#flTakeHint")).toBeHidden();
+  await rare.nth(2).click();
+  await expectSet(request, { flrare: "2" });
+  await expect(page.locator("#flTakeHint")).toContainText("your own receiver every 10 seconds, or adsb.lol every 5 minutes");
+  await expect(page.locator("#flTakeHint")).toContainText("never in Live games or a sport playlist while you have a favorite team");
+  await rare.nth(1).click();
+  await expect(page.locator("#flTakeHint")).toBeHidden();
   // When the sky is empty: looking farther out until another is picked
   const empty = page.locator("#flEmptyChips .chip");
   await expect(empty).toHaveText(["Look farther out", "Show the weather", "Show the clock"]);
@@ -8796,6 +8804,32 @@ for (const [o, want] of [
     await expect(page.locator("#flStatus")).toHaveText(want);
   });
 }
+
+// Rare planes on Take the panel, with the Scoreboard up: watching for one, or
+// why not, as the panel says it.
+for (const [fl, want] of [
+  [{ watch: true, hold: "none", read_s: 200 }, /^Watching for rare planes, from adsb\.lol, read \d+ min ago$/],
+  [{ watch: true, hold: "none" }, "Looking for planes"],
+  [{ watch: true, hold: "none", err: "limit", wait_s: 3 * 3600 }, "Paused: adsb.lol's daily limit, back in 3 h"],
+  [{ watch: false, hold: "live" }, "Not reading: no rare plane takes over in Live games or a sport playlist while you have a favorite team"],
+  [{ watch: false, hold: "dark" }, "Not reading: the screen is dark"],
+  [{ watch: false, hold: "game" }, "Not reading: a game, race, round or bout of yours is near, on or just over"],
+  [{ watch: false, hold: "unread" }, "Not reading: still finding out when your teams play"],
+]) {
+  test(`flights: with rare planes taking the panel, the status line says "${want}"`, async ({ page, request }) => {
+    await reset(request, Object.assign({}, flTown, { flrare: 2, fl: flDoc(fl) }));
+    await page.goto("/");
+    await tab(page, "display");
+    await expect(page.locator("#flStatus")).toHaveText(want);
+  });
+}
+
+test("flights: rare planes take the panel only once there's a town", async ({ page, request }) => {
+  await reset(request, { flrare: 2, fl: flDoc({ watch: false, hold: "none" }) });
+  await page.goto("/");
+  await tab(page, "display");
+  await expect(page.locator("#flStatus")).toHaveText("Not reading: set your town in Weather first");
+});
 
 test("flights: the credit line and its links are always on the card", async ({ page, request }) => {
   await reset(request);
