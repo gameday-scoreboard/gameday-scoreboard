@@ -296,7 +296,7 @@
     {"name": "accents stay in a nickname, emoji go", "set": [["nick", "Café 🏈 Bar"]], "expect": {"nick": "Café Bar"}},
     {"name": "a nickname is cut at 32 bytes", "set": [["nick", "0123456789012345678901234567890123456789"]], "expect": {"nick": "01234567890123456789012345678901"}},
     {"name": "a nickname is never cut inside a character", "set": [["nick", "ééééééééééééééééé"]], "expect": {"nick": "éééééééééééééééé"}},
-    {"name": "an address of its own", "set": [["addr", "brandon-scoreboard"]], "expect": {"addr": "brandon-scoreboard"}},
+    {"name": "an address of its own", "set": [["addr", "den-scoreboard"]], "expect": {"addr": "den-scoreboard"}},
     {"name": "an address in capitals with .local is the same one", "set": [["addr", " Scoreboard.Local "]], "expect": {"addr": "scoreboard"}},
     {"name": "an address with a space is refused", "start": {"addr": "den"}, "set": [["addr", "den tv"]], "expect": {"addr": "den"}},
     {"name": "an address past 31 letters is refused", "start": {"addr": "den"}, "set": [["addr", "abcdefghijklmnopqrstuvwxyz012345"]], "expect": {"addr": "den"}},

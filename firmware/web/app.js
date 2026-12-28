@@ -2069,6 +2069,11 @@ const homeColleges = (state) => {
       // The event stream retries every 30 seconds, and never after an HTTP
       // error. The panel is back, so reopen it now.
       if (!connected && !restart && Date.now() - streamAt > 10000) connect();
+      // The address this page is open at was taken away from another page.
+      if (r.status === 403 && ownHere() && !ownBusy && !ownLeaving) {
+        stopped = true;
+        location.replace(ownUrl(S.name) + "/" + location.hash);
+      }
       if (r.ok) {
         D = await r.json();
         // The panel caches the rest of the document, so the live ages win
@@ -7284,7 +7289,7 @@ const homeColleges = (state) => {
   let ownSaid = null;
   let ownRead = "";  // the state's news of a change (ownKey) that typing put away
   const ownClean = (v) => v.trim().toLowerCase().replace(/\.local$/, "");
-  // The nearest name the panel takes: "Brandon's Den" -> "brandons-den".
+  // The nearest name the panel takes: "Grandma's Den" -> "grandmas-den".
   const ownNear = (v) => ownClean(v).normalize("NFD").replace(/[\u0300-\u036f'\u2019]/g, "")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, OWN_MAX).replace(/-+$/, "");
   const ownWrong = (name) => {
@@ -7308,9 +7313,12 @@ const homeColleges = (state) => {
   const ownNews = () => ownRead && ownRead === ownKey() ? null : S.addr_note === "unsaved" ? ownUnsaved()
     : S.addr_try ? (S.addr_note === "taken" ? ownTaken(S.addr_try) : { text: "Checking that nothing else uses " + S.addr_try + ".local." })
     : S.addr && S.addr_note === "taken"
-      ? { warn: true, text: "Something else on your Wi-Fi is using " + S.addr + ".local.", small: "Use one of the addresses below. The panel tries yours again every few minutes." } : null;
+      ? { warn: true, text: "Something else on your Wi-Fi is using " + S.addr + ".local.", small: "Use the original address or the IP address. The panel tries yours again every few minutes." }
+    : S.addr && S.addr_note === "checking"
+      ? { warn: true, text: "The panel isn't answering to " + S.addr + ".local yet.", small: "Use the original address or the IP address." } : null;
   // This page is open at the owner's address, a full stop at its end or not.
   const ownHere = () => !!S && !!S.addr && location.hostname.toLowerCase().replace(/\.$/, "") === S.addr + ".local";
+  let ownLeaving = false;  // ownOutcome has the word on where this page goes next
   const ownUrl = (name) => "http://" + name + ".local" + (location.port ? ":" + location.port : "");
   const renderOwn = () => {
     $("#ownRow").hidden = !S || S.addr === undefined;
@@ -7345,14 +7353,15 @@ const homeColleges = (state) => {
   // refuses every read once it has.
   const ownOutcome = async (name, here) => {
     const end = Date.now() + OWN_WAIT_MS;
+    ownLeaving = here;
     while (Date.now() < end) {
       await pause(700);
       try {
         const got = await fetchIn("/gameday/state?_=" + Date.now(), { cache: "no-store" }, async (r) => ({ status: r.status, doc: r.ok ? await r.json() : null }));
         if (here && got.status === 403) return "ok";
         if (got.doc && ownDone(got.doc, name)) return "ok";
-        if (got.doc && got.doc.addr_note === "unsaved") return "unsaved";
-        if (got.doc && got.doc.addr_try === name && got.doc.addr_note === "taken") return "taken";
+        if (got.doc && got.doc.addr_note === "unsaved") { ownLeaving = false; return "unsaved"; }
+        if (got.doc && got.doc.addr_try === name && got.doc.addr_note === "taken") { ownLeaving = false; return "taken"; }
       } catch (_) { /* a busy panel: asked again */ }
     }
     return "";
@@ -7416,6 +7425,12 @@ const homeColleges = (state) => {
   const keepWant = (want) => {
     try { sessionStorage.setItem(WANT_KEY, JSON.stringify({ want, at: Date.now() })); } catch (_) {}
   };
+  // And from waitAtHome, whose page was at another address, in this one's.
+  const wantCarried = new URLSearchParams(location.search).get("want");
+  if (wantCarried) {
+    try { sessionStorage.setItem(WANT_KEY, wantCarried); } catch (_) {}
+    history.replaceState(history.state, "", location.pathname + location.hash);
+  }
   let wantChecked = false;
   const checkWant = () => {
     if (wantChecked) return;
@@ -7580,12 +7595,12 @@ const homeColleges = (state) => {
       if (typeof doc.big === "string" && took("big")) want.big = doc.big;
       if (typeof doc.serpentine === "boolean" && took("serpentine")) want.serpentine = doc.serpentine;
       const size = want.panels !== undefined && (!S || want.panels !== shapeOf(S));
+      if (moves && addr) want.addr = addr;
       if (here) {
-        waitAtHome(ownUrl(S.name), "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page opens again at " + S.name + ".local when the panel is back.");
+        waitAtHome(ownUrl(S.name), "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page opens again at " + S.name + ".local when the panel is back.", want);
         toBoard();
         return;
       }
-      if (moves && addr) want.addr = addr;
       waitForReboot("", "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page reconnects when the panel is back.", want);
       toBoard();
       return;
@@ -9046,8 +9061,8 @@ const homeColleges = (state) => {
   };
   // A restart that takes away the address this page is open at: wait for the
   // panel at home, its original one, and open the page there. Another address's
-  // answer can't be read, but that one came is enough.
-  const waitAtHome = (home, line) => {
+  // answer can't be read, but that one came is enough. want goes along (checkWant).
+  const waitAtHome = (home, line, want) => {
     stopped = true;
     if (es) { es.close(); es = null; }
     clearTimeout(pollTimer);
@@ -9060,7 +9075,10 @@ const homeColleges = (state) => {
       try {
         await fetchIn(home + "/gameday/state?_=" + Date.now(), { mode: "no-cors", cache: "no-store" }, undefined, 1500);
         // Never down in 20 s: it didn't restart, and the address may be gone.
-        if (sawDown || Date.now() - started > 20000) { location.replace(home + "/" + location.hash); return; }
+        if (sawDown || Date.now() - started > 20000) {
+          location.replace(home + "/?want=" + encodeURIComponent(JSON.stringify({ want, at: Date.now() })) + location.hash);
+          return;
+        }
       } catch (_) { sawDown = true; }
       setTimeout(probe, 2000);
     };

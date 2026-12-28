@@ -83,7 +83,9 @@ bool GamedayComponent::save_addr_(const char *name) {
   OwnAddr &own = this->own_addr_;
   PrefsAddr p{};
   ::espn::addr_copy(p.text, name);
-  if (own.pref.save(&p) && own.pref.sync())
+  // load_addr_'s erase of the name kept over a restart goes to flash first: still
+  // queued when the power goes, it would bring that name back over this change.
+  if (own.try_pref.sync() && own.pref.save(&p) && own.pref.sync())
     return true;
   p = PrefsAddr{};
   ::espn::addr_copy(p.text, own.a.saved);
@@ -175,22 +177,23 @@ void GamedayComponent::addr_tick_() {
   if (own.void_search || (!taken && now - own.asked_ms > 2 * ASK_MS))
     return;
   const ::espn::AddrStep step = ::espn::addr_heard(own.a, taken, now);
+  bool answers = false;  // to the name this step was about
   if (step == ::espn::AddrStep::ANSWER) {
-    own.a.answering = answer_to(own.a.saved, ip);
+    answers = own.a.answering = answer_to(own.a.saved, ip);
   } else if (step == ::espn::AddrStep::SAVE && answer_to(own.a.wanted, ip)) {
     // The name before it goes only now that the panel answers to this one and
     // the flash has it.
     if (this->save_addr_(own.a.wanted)) {
       this->use_addr_(own.a.wanted);
       own.a.wanted[0] = '\0';
-      own.a.answering = true;
+      answers = own.a.answering = true;
     } else {
       mdns_delegate_hostname_remove(own.a.wanted);
       own.a.unsaved = true;
     }
   }
   // The name itself stays out of the log, which goes into the problem report.
-  ESP_LOGI(TAG, "Own address: %s", taken ? "taken by another device" : own.a.answering ? "answering" : "not started");
+  ESP_LOGI(TAG, "Own address: %s", taken ? "taken by another device" : answers ? "answering" : "not started");
   this->rebuild_state_(&this->last_fields_);
 #endif
 }

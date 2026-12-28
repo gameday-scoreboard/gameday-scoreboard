@@ -3239,7 +3239,11 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def _refused(self, path):
-        """Answers a page from another address the way the panel does: True when it was refused."""
+        """Answers a page from another address, or at a .local name the panel doesn't have, the way the panel does: True when it was refused."""
+        host = self.headers.get("Host", "").split(":")[0].lower().rstrip(".")
+        if host.endswith(".local") and host[:-len(".local")] not in (STATE["name"], STATE["addr"]) and not path.startswith("/_"):
+            self._send(403, "text/plain", "")
+            return True
         origin = self.headers.get("Origin")
         if not origin or origin == "http://" + self.headers.get("Host", "") or path.startswith("/_"):
             return False

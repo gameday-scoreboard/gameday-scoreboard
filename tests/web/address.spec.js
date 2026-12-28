@@ -126,6 +126,37 @@ test("a backup that takes away the address the page is open at moves the page", 
   await host(page).toBe(NAME + ".local");
 });
 
+// The panel size: the flash refuses it, and the panel doesn't restart. The
+// address: something else has it.
+for (const [what, fail, addr, says] of [
+  ["panel size", ["nosave"], "garage", "The panel restarted without that change. Try again."],
+  ["address", [], "printer", "Something else on your Wi-Fi uses printer.local, so that address wasn't restored."],
+])
+  test("a restore from the owner's address says at the original one that the " + what + " didn't come back", async ({ page, request, baseURL }) => {
+    await reset(request, { addr: "den" }, fail);
+    await openRow(page, at(baseURL, "den.local"), "backup");
+    await restore(page, { addr, panels: 1 });
+    await expect(page.locator("#toast")).toHaveText(says, { timeout: 40000 });
+    await host(page).toBe(NAME + ".local");
+    expect(new URL(page.url()).search).toBe("");
+  });
+
+test("a page at an address another page took away moves to the original one", async ({ page, request, baseURL }) => {
+  await reset(request, { addr: "den" });
+  await openRow(page, at(baseURL, "den.local"), "name");
+  await request.post("/gameday/set?addr=");
+  expect((await state(request)).addr).toBe("");
+  await request.post("/_push?name=" + encodeURIComponent("Game Status"));
+  await host(page).toBe(NAME + ".local");
+  await expect(page.locator("#ownIs")).toBeHidden();
+});
+
+test("a saved address the panel doesn't answer to yet is said", async ({ page, request, baseURL }) => {
+  await reset(request, { addr: "den", addr_note: "checking" });
+  await openRow(page, baseURL, "name");
+  await expect(page.locator("#ownNote")).toHaveText("The panel isn't answering to den.local yet.Use the original address or the IP address.");
+});
+
 test("after the restart of a restored panel size, a taken address is said", async ({ page, request, baseURL }) => {
   await reset(request, { panels: 1, addr: "", addr_try: "printer", addr_note: "taken" });
   await openRow(page, baseURL, "name");

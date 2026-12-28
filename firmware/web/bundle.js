@@ -2111,6 +2111,10 @@ const r = await fetch("/gameday/state?_=" + left, { cache: "no-store", signal: c
 reached = true;
 answered();
 if (!connected && !restart && Date.now() - streamAt > 10000) connect();
+if (r.status === 403 && ownHere() && !ownBusy && !ownLeaving) {
+stopped = true;
+location.replace(ownUrl(S.name) + "/" + location.hash);
+}
 if (r.ok) {
 D = await r.json();
 const ages = D.ages;
@@ -6624,8 +6628,11 @@ const ownKey = () => S.addr_try || S.addr_note === "unsaved" ? S.addr_note + " "
 const ownNews = () => ownRead && ownRead === ownKey() ? null : S.addr_note === "unsaved" ? ownUnsaved()
 : S.addr_try ? (S.addr_note === "taken" ? ownTaken(S.addr_try) : { text: "Checking that nothing else uses " + S.addr_try + ".local." })
 : S.addr && S.addr_note === "taken"
-? { warn: true, text: "Something else on your Wi-Fi is using " + S.addr + ".local.", small: "Use one of the addresses below. The panel tries yours again every few minutes." } : null;
+? { warn: true, text: "Something else on your Wi-Fi is using " + S.addr + ".local.", small: "Use the original address or the IP address. The panel tries yours again every few minutes." }
+: S.addr && S.addr_note === "checking"
+? { warn: true, text: "The panel isn't answering to " + S.addr + ".local yet.", small: "Use the original address or the IP address." } : null;
 const ownHere = () => !!S && !!S.addr && location.hostname.toLowerCase().replace(/\.$/, "") === S.addr + ".local";
+let ownLeaving = false;  // ownOutcome has the word on where this page goes next
 const ownUrl = (name) => "http://" + name + ".local" + (location.port ? ":" + location.port : "");
 const renderOwn = () => {
 $("#ownRow").hidden = !S || S.addr === undefined;
@@ -6656,14 +6663,15 @@ if (say && say.small) note.appendChild(el("small", "", say.small));
 };
 const ownOutcome = async (name, here) => {
 const end = Date.now() + OWN_WAIT_MS;
+ownLeaving = here;
 while (Date.now() < end) {
 await pause(700);
 try {
 const got = await fetchIn("/gameday/state?_=" + Date.now(), { cache: "no-store" }, async (r) => ({ status: r.status, doc: r.ok ? await r.json() : null }));
 if (here && got.status === 403) return "ok";
 if (got.doc && ownDone(got.doc, name)) return "ok";
-if (got.doc && got.doc.addr_note === "unsaved") return "unsaved";
-if (got.doc && got.doc.addr_try === name && got.doc.addr_note === "taken") return "taken";
+if (got.doc && got.doc.addr_note === "unsaved") { ownLeaving = false; return "unsaved"; }
+if (got.doc && got.doc.addr_try === name && got.doc.addr_note === "taken") { ownLeaving = false; return "taken"; }
 } catch (_) { /* a busy panel: asked again */ }
 }
 return "";
@@ -6717,6 +6725,11 @@ const WANT_KEY = "restartWant";
 const keepWant = (want) => {
 try { sessionStorage.setItem(WANT_KEY, JSON.stringify({ want, at: Date.now() })); } catch (_) {}
 };
+const wantCarried = new URLSearchParams(location.search).get("want");
+if (wantCarried) {
+try { sessionStorage.setItem(WANT_KEY, wantCarried); } catch (_) {}
+history.replaceState(history.state, "", location.pathname + location.hash);
+}
 let wantChecked = false;
 const checkWant = () => {
 if (wantChecked) return;
@@ -6857,12 +6870,12 @@ if (typeof doc.panels === "number" && took("panels")) want.panels = (doc.rows ||
 if (typeof doc.big === "string" && took("big")) want.big = doc.big;
 if (typeof doc.serpentine === "boolean" && took("serpentine")) want.serpentine = doc.serpentine;
 const size = want.panels !== undefined && (!S || want.panels !== shapeOf(S));
+if (moves && addr) want.addr = addr;
 if (here) {
-waitAtHome(ownUrl(S.name), "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page opens again at " + S.name + ".local when the panel is back.");
+waitAtHome(ownUrl(S.name), "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page opens again at " + S.name + ".local when the panel is back.", want);
 toBoard();
 return;
 }
-if (moves && addr) want.addr = addr;
 waitForReboot("", "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page reconnects when the panel is back.", want);
 toBoard();
 return;
@@ -8148,7 +8161,7 @@ if (gaveUp) gaveUp();
 };
 setTimeout(tick, 3000);
 };
-const waitAtHome = (home, line) => {
+const waitAtHome = (home, line, want) => {
 stopped = true;
 if (es) { es.close(); es = null; }
 clearTimeout(pollTimer);
@@ -8160,7 +8173,10 @@ let sawDown = false;
 const probe = async () => {
 try {
 await fetchIn(home + "/gameday/state?_=" + Date.now(), { mode: "no-cors", cache: "no-store" }, undefined, 1500);
-if (sawDown || Date.now() - started > 20000) { location.replace(home + "/" + location.hash); return; }
+if (sawDown || Date.now() - started > 20000) {
+location.replace(home + "/?want=" + encodeURIComponent(JSON.stringify({ want, at: Date.now() })) + location.hash);
+return;
+}
 } catch (_) { sawDown = true; }
 setTimeout(probe, 2000);
 };

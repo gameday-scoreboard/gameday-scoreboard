@@ -29,7 +29,7 @@ static bool is(const char *got, const char *want) { return std::string(got) == w
 static void names() {
   const struct {
     const char *typed, *name;
-  } kClean[] = {{"scoreboard", "scoreboard"},   {"  Scoreboard ", "scoreboard"}, {"Brandon-Scoreboard.local", "brandon-scoreboard"},
+  } kClean[] = {{"scoreboard", "scoreboard"},   {"  Scoreboard ", "scoreboard"}, {"Den-Scoreboard.local", "den-scoreboard"},
                 {"DEN.LOCAL", "den"},           {".local", ""},                  {"\t", ""},
                 {"local", "local"},             {"den.local.local", "den.local"}, {"", ""},
                 {"den tv", "den tv"}};
