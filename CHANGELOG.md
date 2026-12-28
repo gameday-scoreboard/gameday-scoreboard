@@ -37,7 +37,7 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-A heavy thunderstorm says **Storms** on the panel, where the Weather page and card showed the storm picture with no words.
+A heavy thunderstorm says Storms on the panel, where the Weather page and card showed the storm picture with no words.
 
 ### 🐛 Fixes
 
