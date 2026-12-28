@@ -21,7 +21,7 @@ In Favorite teams, your team has a row in the [Up next list](/using/device-page/
 - **The set and the sets won** are under them, like "Set 3  1-1": the third set, one set each, your team's sets first.
 - **Between sets** the numbers stay on the set that just ended, and the line under them says which, like "End 2  1-1", until the next set starts.
 
-On a 128-wide board the records under the logos step aside while a set is on, so the set row reads on its own, and come back between sets and at the final. **Team records** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
+On a 128-wide board the records under the logos step aside while a set is on, so the set row reads on its own, and come back between sets and at the final. **Team records** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page-display/#team-records).
 
 On a 128-wide board the row under that lists the **finished sets**, your team's points first, like "25-19 17-25". The ticker shows the tournament's name, and the TV channel when ESPN has one and **Odds, TV and win chance** is on. With neither, it shows both records.
 
@@ -51,4 +51,4 @@ A postponed or canceled match shows ESPN's word for it and gets no victory splas
 
 ## The NCAA tournament
 
-While the NCAA volleyball tournament is on, **Playing** on the device page's Home tab has a row for it. See [Tournament rows](/using/favorites/#tournament-rows-bowl-games-nfl-playoffs-and-ncaa-volleyball).
+While the NCAA volleyball tournament is on, **Playing** on the device page's Home tab has a row for it. See [Tournament rows](/using/playlists/#tournament-rows-bowl-games-nfl-playoffs-and-ncaa-volleyball).

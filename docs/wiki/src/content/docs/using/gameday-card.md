@@ -9,7 +9,7 @@ The Game Day card puts a QR code for [gameday-scoreboard.com](https://gameday-sc
 
 ## Turn it on
 
-The card is off to start. Under **What takes turns** on the [device page](/using/device-page/#what-takes-turns)'s Display tab, tap **Add a card**, then **Add** next to **Game Day card**, or turn it on in the app. The **✕** beside it in the list turns it off again.
+The card is off to start. Under **What takes turns** on the [device page](/using/device-page-display/#what-takes-turns)'s Display tab, tap **Add a card**, then **Add** next to **Game Day card**, or turn it on in the app. The **✕** beside it in the list turns it off again.
 
 ## What it shows
 

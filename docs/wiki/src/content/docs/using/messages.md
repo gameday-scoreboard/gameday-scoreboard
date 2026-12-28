@@ -55,7 +55,7 @@ The card makes way for the panel's own trouble line. When three reads from ESPN 
 
 **Clear** empties the text and the address, and the card stops.
 
-**Show between games** at the top of **Message between games** turns the card's turns off and on without clearing it, so your text or list is there when you turn it back on. While it's on, the **What takes turns** list on the [device page](/using/device-page/#what-takes-turns) names it under **Also taking turns**.
+**Show between games** at the top of **Message between games** turns the card's turns off and on without clearing it, so your text or list is there when you turn it back on. While it's on, the **What takes turns** list on the [device page](/using/device-page-display/#what-takes-turns) names it under **Also taking turns**.
 
 ### A list from a web address
 
