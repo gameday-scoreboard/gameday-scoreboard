@@ -37,7 +37,7 @@ The panel pairs with one remote at a time. **Pair a different remote** under **R
 In the Game Day app on Android, **Remote** (under **Device**) pairs the same way as the device page. With no remote paired it's one **Add a remote** row, with a **Get one** link to this page. Tap it and press any button on your WiZmote within 30 seconds. **Cancel** stops listening sooner, and if no remote is heard the app says **No remote heard** with **Try again**. When a remote pairs, the app says **Remote paired** and shows the full **Remote** section: the status, **Pair a different remote**, **Unpair remote** and buttons 1 to 4.
 
 :::note[Coming in the next app update]
-The iPhone app pairs the same way. Until then, its **Remote** (**Settings > Device**, then **Advanced**) shows **Discovery**: turn it on and press any button on the remote within 30 seconds.
+The iPhone app pairs the same way. Until then, **Remote** under **Settings > Device** has a **Discovery** switch: turn it on and press any button on the remote within 30 seconds.
 :::
 
 ### Pair from Home Assistant
@@ -71,7 +71,9 @@ Buttons 1 to 4 are the first four teams in your favorites list, in order. While 
 
 To change what a button does, reorder your favorites on the device page or in the app. See [Favorite teams](/using/favorites/).
 
-**Set each button yourself.** **Remote** on the device page's Device tab, and Remote in the Game Day app, has a picker for each of buttons 1 to 4. A button starts on its own favorite (button 1 is favorite 1, and so on) and stays there until you change it; making a playlist doesn't move the buttons.
+### Choose what each button does
+
+**Remote**, on the device page's Device tab and in the Game Day app, has a picker for each of buttons 1 to 4. A button starts on its own favorite (button 1 is favorite 1, and so on) and stays there until you change it; making a playlist doesn't move the buttons.
 
 The picker starts with **Its own favorite**, then your playlists, then a group for each sport, with every league the panel follows: football (NFL and college), basketball (NBA, WNBA and men's and women's college), baseball, hockey (NHL and men's college), soccer (MLS, Premier League and NWSL) and volleyball (women's college). Under each sport, in this order:
 
@@ -87,9 +89,9 @@ The rest of the choices:
 - **All favorites**: back to every favorite.
 - **Live games**: back to Live games, with your own leagues, and **Live games** shows on the board for a moment. In Live games it leaves the panel as it is. With one button on Live games, a favorite's button pressed during Live games is no longer a one-way trip into Favorite teams.
 - **Nothing**. The press changes nothing on the panel, and a dark panel stays dark.
-- A page under **Choose what to show**: **Scoreboard**, **Clock**, **Smart board** or **Effects**. The button puts the panel on that page, the same as picking it under **Choose what to show** in the app, so it stops [your list](/using/rotation/). Pressing it while that page is already up leaves it there.
+- A page: **Scoreboard**, **Clock**, **Smart board** or **Effects**, under **Choose what to show** on the device page and **Showing** in the app. The button puts the panel on that page, the same as picking it in the app, so it stops [your list](/using/rotation/). Pressing it while that page is already up leaves it there.
 - **Keep score**: starts a game of your own on the panel, and turns the remote into its scorekeeper until the game ends. See [Keep score](/using/keep-score/#from-the-wizmote).
-- One of your [effect playlists](/using/effects/#effect-playlists), listed under **Choose what to show** by name, like **Effect playlist: Party**. See [A button that plays an effect playlist](#a-button-that-plays-an-effect-playlist).
+- One of your [effect playlists](/using/effects/#effect-playlists), listed after the pages by name, like **Effect playlist: Party**. See [A button that plays an effect playlist](#a-button-that-plays-an-effect-playlist).
 
 The Game Day app has all of these choices except **Keep score**, the sports with **All NFL live games** and **Another NFL team...** included.
 
