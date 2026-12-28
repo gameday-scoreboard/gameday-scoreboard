@@ -24,7 +24,7 @@ The page says **Restored** when the panel has the settings. A file from another 
 
 If the backup has a different panel size (one 64x64 panel against a 128x64 one, or a 256x64 screen against a 128x128 one), the panel restarts with the new size and the page reconnects when it's back.
 
-A backup from another panel leaves this panel's nickname and panel size as they are, so a second panel doesn't take the first one's name and a 64x64 panel's backup doesn't turn a 128x64 panel into half a board. The page says which it kept, like **This panel kept its own nickname**, and asks first. A backup this panel saved itself, restored after a factory reset, still brings both back, and a different size still restarts it.
+A backup from another panel leaves this panel's nickname, its own address and its panel size as they are, so a second panel doesn't take the first one's name and a 64x64 panel's backup doesn't turn a 128x64 panel into half a board. The page says which it kept, like **This panel kept its own nickname**, and asks first. A backup this panel saved itself, restored after a factory reset, still brings them back, and a different size still restarts it. The panel checks its own address on your Wi-Fi before it takes it back, and the page says so if something else uses it by then.
 
 ## What's in the file
 
@@ -91,4 +91,4 @@ curl -X POST -H "Content-Type: application/json" --data-binary @backup.json http
 
 The restore answers `{"ok":true,"restart":false,"skipped":[]}`, or an `error` with the reason and nothing changed. Send it as `application/json`, as above.
 
-The answer also has `kept`, like `"kept":["nick"]`: the settings this panel kept as its own because the file came from another panel: `nick`, `panels` and `serpentine`.
+The answer also has `kept`, like `"kept":["nick"]`: the settings this panel kept as its own because the file came from another panel: `nick`, `addr`, `panels` and `serpentine`.

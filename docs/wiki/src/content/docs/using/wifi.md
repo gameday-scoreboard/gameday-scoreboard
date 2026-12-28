@@ -121,12 +121,28 @@ The device page's Diagnostics count every Wi-Fi drop and its cause, and draw the
 
 ## The panel's address
 
-Every panel has a name on your network, `gameday-` and six characters, like `gameday-2f6a70`. Its device page is at that name plus `.local`, like `gameday-2f6a70.local`. Hold the top button for about 1.5 seconds and the panel shows a QR code that opens its device page, with the address beside it. It shows the address at start-up too, only with **Show how to connect when the panel starts** on, under **Name and address** on the Device tab; that's off unless you turn it on. **Name and address** shows both too, as **Address** and **Name**.
+Every panel has a name on your network, `gameday-` and six characters, like `gameday-2f6a70`. Its device page is at that name plus `.local`, like `gameday-2f6a70.local`. Hold the top button for about 1.5 seconds and the panel shows a QR code that opens its device page, with the address beside it. It shows the address at start-up too, only with **Show how to connect when the panel starts** on, under **Name and address** on the Device tab; that's off unless you turn it on. **Name and address** shows both too, as **Original address** and **IP address**.
 
 Some phones can't open `.local` addresses. Use the panel's IP address instead, a number like `192.168.1.50`. The panel shows it with the address when you hold the top button. Until you pick a team, the ticker says **Pick a team in the Game Day app, or hold the button for a code to scan**.
 
+### An address of your own
+
+You can give the panel a second address that's easier to remember, like `scoreboard.local`. On the device page's Device tab, open **Name and address**, type a name under **Your own address** and tap **Save**. Use letters, numbers and hyphens, up to 31.
+
+The panel first checks that nothing else on your Wi-Fi uses that name, which takes a few seconds. If something does, nothing is saved, and the page suggests another. The address it came with, `gameday-xxxxxx.local`, keeps working, and the Game Day app and Home Assistant keep using it.
+
+Your address stays through restarts and firmware updates. **Remove** takes it away, and so does [Factory reset](/using/buttons-and-resets/#factory-reset). The panel checks the name again each time it starts or joins your Wi-Fi. If something else has taken it by then, the panel leaves it alone, says so on that page and tries again every few minutes.
+
+With more than one panel, give each its own name.
+
 ### A name from your router
 
-If your router lets you name the panel yourself, use one word, like `scoreboard`. The panel answers to its IP address, to its own name with or without `.local`, and to any name of one word. It refuses every other name, like `scoreboard.lan` or an address on a domain you own, with **This panel doesn't answer to that name**. Use the IP address or the `.local` name there instead, in the Game Day app too.
+This is a backup for a phone or computer where no `.local` address opens. Not every router can do it.
+
+1. In your router's list of devices, find the one named `gameday-` and six characters.
+2. Rename it to one word, like `scoreboard`.
+3. In a browser, open `http://scoreboard`. Type the `http://` too, or the browser may search for the word instead.
+
+If the page says **This panel doesn't answer to that name**, the name has a dot in it, like `scoreboard.lan`. Use one word, a `.local` address of the panel's or its IP address, in the Game Day app too.
 
 The panel treats your home network as trusted. Anyone on your Wi-Fi can open its device page and change its settings, and it isn't designed to be reached from the internet, so don't forward a port to it.

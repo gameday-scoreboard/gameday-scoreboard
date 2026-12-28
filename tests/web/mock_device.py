@@ -104,6 +104,8 @@ answers 404. "nosave" is a panel whose flash write fails for Panel size, Big
 screen shows and Serpentine: the request is answered and nothing changes;
 "nosave_restart" is the same save failing with the panel restarting anyway
 (4 seconds of no answers, then back as it was).
+"addrnosave" is one that can't save its own address, and "addrwait" one that
+saves it and never gets as far as answering to it.
 "nosave_hook" is the same for the game events' webhook and heads-up, which
 work until a restart ("hooksaved" false in the state), "late_hook" a webhook
 saved 600 ms after the panel answers, "lost_hook" one it answers for and
@@ -221,6 +223,7 @@ LIMITS = {k: int(v) for k, v in re.findall(r"(?:constexpr|static const) (?:int|s
                                              (REPO / "components/gameday/rotation.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/fx_playlists.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/hook.h").read_text(encoding="utf-8") +
+                                             (REPO / "components/gameday/own_address.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/weather.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/wake.h").read_text(encoding="utf-8"))}
 # A playlist's colors and icons by key (playlists.h kListColors, kListIcons).
@@ -382,6 +385,8 @@ INITIAL = {
     # cards.h: the Between games list, rebuilt by state_doc() from these choices.
     "cards": [{"id": cid, "on": on} for cid, _name, on, _hint in CARDS],
     "msg": "", "msgurl": "", "msgevery": 2, "nick": "",
+    # The panel's own address (own_address.h): saved, asked for, and how that goes.
+    "addr": "", "addr_try": "", "addr_note": "",
     # The picture card (picture.h): what each kept file is, and how big the next upload can be.
     "pics": [], "picroom": 65536,
     # The game events (ha_events.h, hook.h): the webhook and the reminder's lead.
@@ -401,7 +406,7 @@ INITIAL = {
     # doing: rebuilt by state_doc() from these.
     "flrad": FL_RADIUS_DEFAULT, "flface": 0, "fllook": 0, "flrare": 0, "flkind": 0, "flempty": 0, "fliss": True, "flrx": "", "flkey_set": False,
     "fl": {"on": False, "src": "adsblol", "n": 0, "heard": 0, "read_s": -1, "wait_s": 0, "err": "none",
-           "place": "", "radius": "", "far": False, "iss_up": -90},
+           "place": "", "radius": "", "far": False, "watch": False, "hold": "none", "iss_up": -90},
     # The F1 page (racing.h): the scenes picked in the panel's order, moments,
     # the followed driver, and f1, what the page is doing: rebuilt by
     # state_doc() while it is up.
@@ -1236,6 +1241,37 @@ def message_clean(v, cap, lines):
     if len(raw) > cap:
         out = raw[:cap].decode("utf-8", "ignore").rstrip(" \n")
     return out
+
+
+# What something else on the mock's network has: refused as an address.
+ADDR_TAKEN = ("printer",)
+
+
+def addr_clean(v):
+    """addr_clean() in components/gameday/own_address.h."""
+    v = v.strip(" \t")
+    v = "".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in v)
+    return v[:-len(".local")] if v.endswith(".local") else v
+
+
+def addr_ok(v):
+    """addr_ok() in components/gameday/own_address.h."""
+    return (re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?", v) is not None and len(v) <= LIMITS["kAddrMax"]
+            and re.fullmatch(r"gameday-[0-9a-f]{6}", v) is None)
+
+
+def addr_want(name):
+    """The panel's own address, as if the network answered at once."""
+    if "addrnosave" in FAIL and name != STATE["addr"]:  # the flash refuses the write
+        STATE["addr_try"], STATE["addr_note"] = name, "unsaved"
+        return
+    if "addrwait" in FAIL and name:  # and one that never gets as far as answering to it
+        STATE["addr"], STATE["addr_try"], STATE["addr_note"] = name, "", "checking"
+        return
+    taken = name in ADDR_TAKEN
+    STATE["addr_try"], STATE["addr_note"] = (name, "taken") if taken else ("", "")
+    if not taken:
+        STATE["addr"] = "" if name == STATE["name"] else name
 
 
 def msg_url_ok(v):
@@ -2244,6 +2280,10 @@ def apply_set(kv):
         elif k == "nick":
             # utf8_only(): parse_qs turns bytes that aren't UTF-8 into U+FFFD; the firmware drops them.
             STATE["nick"] = message_clean(v.replace("\ufffd", ""), LIMITS["kNickMax"], False)
+        elif k == "addr":
+            name = addr_clean(v)
+            if not name or addr_ok(name):
+                addr_want(name)
         elif k == "msgurl":
             if msg_url_ok(v):
                 STATE["msgurl"] = v
@@ -2740,8 +2780,10 @@ def import_settings(doc):
                 skipped += [f"{k}={e}" for e in lb_skipped]
                 if named:
                     kv.append((k, v))
-            elif k == "nick" and not same_panel:
-                if v != STATE.get("nick", ""):
+            elif k == "addr" and v and not addr_ok(addr_clean(v)):
+                skipped.append(f"{k}={v}")
+            elif k in ("nick", "addr") and not same_panel:
+                if (addr_clean(v) if k == "addr" else v) != STATE.get(k, ""):
                     kept.append(k)
             elif (k in ("nightstart", "nightend") and not night_time(v)) or (k == "flrx" and not fl_text_ok(v)):
                 return fail(k + " isn't a value the panel takes.")
@@ -3197,7 +3239,11 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def _refused(self, path):
-        """Answers a page from another address the way the panel does: True when it was refused."""
+        """Answers a page from another address, or at a .local name the panel doesn't have, the way the panel does: True when it was refused."""
+        host = self.headers.get("Host", "").split(":")[0].lower().rstrip(".")
+        if host.endswith(".local") and host[:-len(".local")] not in (STATE["name"], STATE["addr"]) and not path.startswith("/_"):
+            self._send(403, "text/plain", "")
+            return True
         origin = self.headers.get("Origin")
         if not origin or origin == "http://" + self.headers.get("Host", "") or path.startswith("/_"):
             return False
@@ -3479,10 +3525,6 @@ class Handler(BaseHTTPRequestHandler):
             # A rotation that is on starts with its first row up.
             if STATE.get("rot") and not STATE["rotrow"] and not STATE["rotgame"]:
                 rot_put(1)
-            # Rare planes over any screen, for the page alone: this firmware has no
-            # such setting, so "takeover": true adds the state key that says so.
-            if body.get("takeover"):
-                STATE["fl"]["watch"] = False
             WIZMOTE["mac"] = "7C:DF:A1:00:00:01"
             if "wizmote" in body:
                 wiz = entity("WizMote Status")

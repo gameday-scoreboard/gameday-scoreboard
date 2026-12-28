@@ -288,6 +288,16 @@ void GamedayComponent::rot_slot_down_() {
   this->pic_since_ms_ = millis();
 }
 
+// A rare plane is going up at the bottom of the top layer (rare_take.cpp): a
+// picture row goes under it.
+void GamedayComponent::rot_picture_back_() {
+  if (this->rotation_ != nullptr && this->rotation_->slot_up)
+    this->rotation_->over.front(false);
+#ifdef USE_STORAGE_AREA
+  this->library_rot_back_();
+#endif
+}
+
 void GamedayComponent::rot_picture_down_() {
   this->rot_slot_down_();
 #ifdef USE_STORAGE_AREA
@@ -405,8 +415,8 @@ void GamedayComponent::rotation_tick_() {
   in.now = now;
   in.game = r->game;
   in.keep = r->store.held;
-  // Keep score covers every page, so the row under it keeps its time.
-  in.hold = this->screen_dark() || this->keep_up() || this->demo_playing_() || this->preview_on() ||
+  // Keep score and a rare plane cover every page, so the row under keeps its time.
+  in.hold = this->screen_dark() || this->keep_up() || this->rare_up_() || this->demo_playing_() || this->preview_on() ||
             this->walk_open() ||
             (!p.started && !this->board_ready_ && now < kRotBootMs);
   const RotRow row = row_of(l, p);

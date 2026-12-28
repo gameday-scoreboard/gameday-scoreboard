@@ -328,7 +328,7 @@ void GamedayComponent::library_now_end_(bool tell) {
   this->pic_since_ms_ = millis();  // the card's next turn counts from here
   if (!rot)
     ESP_LOGI(TAG, "Show now: done");
-  if (tell && !this->keep_up())  // Keep score is still over it
+  if (tell && !this->keep_up() && !this->rare_up_())  // Keep score or a rare plane is still over it
     this->fire_action_("show_now_done");
 }
 
@@ -480,6 +480,12 @@ void GamedayComponent::library_rot_only_(uint32_t id) {
   LibView *v = this->lib_view_;
   if (v != nullptr && v->load.active() && v->load_now && v->load_rot && v->load.it.id != id)
     v->load.clear();
+}
+
+// The rotation's picture, under everything else on the top layer again.
+void GamedayComponent::library_rot_back_() {
+  if (this->lib_view_ != nullptr && this->lib_view_->now_rot)
+    this->lib_view_->over.front(false);
 }
 
 void GamedayComponent::library_rot_end_() {
