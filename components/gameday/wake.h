@@ -13,6 +13,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstring>
 #include <string>
 
 #include "clock_look.h"
@@ -594,6 +595,140 @@ inline TakeStep take_over_step(uint8_t &take_from, bool &was_game, const TakeInp
 // Game time for Games take over: the clock and a team, and not between games.
 inline bool take_game_time(const WakePrefs &p, const WakeState &s, const WakeInputs &in) {
   return in.clock_valid && in.has_team && !wake_between(p, s, in);
+}
+
+// A rare plane takes over (flights.h FlRareMode::TAKE): one near home goes
+// over whatever page is up for kRareUpMs, and that page is there again after,
+// since nothing under it changed. Each plane once in kRareAgainMs, so one that
+// circles or flies home the same day doesn't come back, and a daily flight
+// does. At most kRarePerHour in any hour: near an airport with jumbo jets
+// there can be several more.
+constexpr uint32_t kRareUpMs = 20 * 1000;
+constexpr uint8_t kRarePerHour = 3;
+constexpr uint64_t kRareHourMs = 3600ull * 1000;
+constexpr uint64_t kRareAgainMs = 12 * kRareHourMs;
+// So the last 12 hours have at most this many take-overs.
+constexpr uint8_t kRareTookKept = 12 * kRarePerHour;
+// And of the planes the Flights page showed, this many are remembered. Past
+// it the oldest is forgotten.
+constexpr uint8_t kRareShownKept = 48;
+
+// The last N planes and when each had its turn. Times are 64-bit
+// milliseconds since the start, 0 for none. Not kept through a restart.
+template<uint8_t N> struct RarePlanes {
+  struct Seen {
+    char hex[8]{};
+    uint64_t at{0};
+  };
+  Seen seen[N];
+  uint8_t next{0};
+  bool has(const char *hex, uint64_t now) const {
+    for (const auto &s : this->seen)
+      if (s.at != 0 && now - s.at < kRareAgainMs && strcmp(s.hex, hex) == 0)
+        return true;
+    return false;
+  }
+  void add(const char *hex, uint64_t now) {
+    Seen &s = this->seen[this->next];
+    this->next = (uint8_t) ((this->next + 1) % N);
+    strncpy(s.hex, hex, sizeof(s.hex) - 1);
+    s.at = now;
+  }
+};
+
+// Two lists, so a day of rare planes on the Flights page can't push out one
+// that took the panel.
+struct RareTake {
+  RarePlanes<kRareTookKept> took;
+  RarePlanes<kRareShownKept> shown;
+  bool up{false};
+  uint64_t up_at{0};
+};
+
+inline bool rare_seen(const RareTake &t, const char *hex, uint64_t now) {
+  return t.took.has(hex, now) || t.shown.has(hex, now);
+}
+
+// The Flights page showed the plane with its banner: that was its turn.
+inline void rare_saw(RareTake &t, const char *hex, uint64_t now) {
+  if (!rare_seen(t, hex, now))
+    t.shown.add(hex, now);
+}
+
+// The third take-over back is still inside the hour.
+inline bool rare_hour_full(const RareTake &t, uint64_t now) {
+  const uint64_t third = t.took.seen[(t.took.next + kRareTookKept - kRarePerHour) % kRareTookKept].at;
+  return third != 0 && now - third < kRareHourMs;
+}
+
+// Why no rare plane takes over now, which the Flights settings say. DARK: the
+// panel is off, or dark for the night. LIVE: Live games (or a sport playlist,
+// which runs as it) with a favorite team. It reads whole leagues, not the
+// owner's teams, so it can't tell when one of them plays. GAME: a game of
+// the owner's is near, on, or its final still up. UNREAD: the panel can't say
+// yet when their teams play.
+enum class RareHold : uint8_t { NONE, DARK, LIVE, GAME, UNREAD };
+struct RareHoldInputs {
+  bool live{false};  // runs as Live games
+  bool team{false};  // a favorite team is picked; a golfer, driver or fighter isn't one
+  bool dark{false};
+  bool game{false};
+  bool known{false};
+};
+inline RareHold rare_hold(const RareHoldInputs &in) {
+  if (in.dark)
+    return RareHold::DARK;
+  if (in.live && in.team)
+    return RareHold::LIVE;
+  if (in.game)
+    return RareHold::GAME;
+  return in.known ? RareHold::NONE : RareHold::UNREAD;
+}
+inline const char *rare_hold_word(RareHold h) {
+  switch (h) {
+    case RareHold::LIVE:
+      return "live";
+    case RareHold::DARK:
+      return "dark";
+    case RareHold::GAME:
+      return "game";
+    case RareHold::UNREAD:
+      return "unread";
+    default:
+      return "none";
+  }
+}
+
+struct RareTakeInputs {
+  bool on{false};      // Rare planes is on Take the panel, and home is known
+  RareHold hold{RareHold::UNREAD};
+  bool message{false};  // the message card
+  bool banner{false};   // words from the owner over the page, or the night's goodnight
+  bool wifi{false};     // Wi-Fi lost, wanting a sign-in or being set up, or no internet
+  bool busy{false};     // Flights itself, or another picture somebody asked for
+  const char *plane{nullptr};  // a rare plane near home now that hasn't had its turn
+};
+
+inline bool rare_blocked(const RareTakeInputs &in) {
+  return !in.on || in.hold != RareHold::NONE || in.message || in.banner || in.wifi || in.busy;
+}
+
+// TAKE: draw in.plane over the page; GIVE_BACK: take it down, after its time
+// or as soon as something above needs the screen.
+enum class RareStep : uint8_t { NONE, TAKE, GIVE_BACK };
+inline RareStep rare_take_step(RareTake &t, const RareTakeInputs &in, uint64_t now) {
+  if (t.up) {
+    if (!rare_blocked(in) && now - t.up_at < kRareUpMs)
+      return RareStep::NONE;
+    t.up = false;
+    return RareStep::GIVE_BACK;
+  }
+  if (rare_blocked(in) || in.plane == nullptr || rare_seen(t, in.plane, now) || rare_hour_full(t, now))
+    return RareStep::NONE;
+  t.took.add(in.plane, now);
+  t.up = true;
+  t.up_at = now;
+  return RareStep::TAKE;
 }
 
 // What After the game's Smart board, Flights or Weather does to the page up

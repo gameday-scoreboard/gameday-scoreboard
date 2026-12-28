@@ -4154,6 +4154,8 @@ static void test_soccer_urls() {
     const Team &t = kTeams[i];
     epl += t.league == League::EPL;
     mls += t.league == League::MLS;
+    // A golfer, driver or fighter somebody follows is no team: fav_ leaves them out
+    CHECK(!leaderboard_league(t.league));
     if (t.league == League::EPL && t.espn_id == kArsenal)
       CHECK_EQ(team_option(t), std::string("EPL: Arsenal"));
     if (t.league == League::MLS && t.espn_id == kMiami)

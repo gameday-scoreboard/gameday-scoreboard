@@ -1,6 +1,9 @@
 {
   "name": "gameday-a1b2c3",
   "nick": "Living room",
+  "addr": "scoreboard",
+  "addr_try": "den",
+  "addr_note": "taken",
   "version": "v2026.10.1",
   "board": "waveshare",
   "setup": true,
@@ -333,6 +336,8 @@
     "place": "Coppell, Texas",
     "radius": "10 mi",
     "far": false,
+    "watch": false,
+    "hold": "none",
     "iss_up": -38
   },
   "kick": {

@@ -12,9 +12,10 @@ Everything the device page and the Game Day app do, they do with plain web reque
 You need the panel's address. Any of these works:
 
 - Its name on your network, `gameday-xxxxxx.local`, with your panel's six characters, like `gameday-2f6a70.local`. **Name and address** on the device page's Device tab shows it.
-- Its IP address, like `192.168.1.63`, from the **Address** row in the same place, or your router's list of devices.
+- The address you gave it on the device page, like `scoreboard.local`.
+- Its IP address, like `192.168.1.63`, from the **IP address** row in the same place, or your router's list of devices.
 - Hold the button on top of the panel for about 1.5 seconds and the screen shows both.
-- A name of one word that you gave it in your router, like `scoreboard`. The panel refuses a name with a dot in it, other than its own `.local` one (see [A name from your router](/using/wifi/#a-name-from-your-router)).
+- A name of one word that you gave it in your router, like `scoreboard`. The panel refuses a name with a dot in it, other than its own `.local` ones (see [A name from your router](/using/wifi/#a-name-from-your-router)).
 
 Some phones and Windows computers don't open `.local` names. If a command answers that it can't find the host, use the IP address. The examples below use `PANEL-IP`: put your panel's name or IP address in its place.
 
@@ -221,7 +222,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | --- | --- | --- |
 | `flrad` | `0` to `4` | **Within**: 5, 10, 15, 25 or 50 miles (10, 15, 25, 40 or 80 km). |
 | `fllook` | `0` to `4` | **Look** on Flights: `0` takes turns, `1` radar, `2` out the window, `3` flight board, `4` the trip. |
-| `flrare` | `0` on Flights, `1` off | **Rare planes**. |
+| `flrare` | `0` on Flights, `1` off, `2` take the panel | **Rare planes**. |
 | `flkind` | `0` notable, `1` military | **Which planes**. |
 | `flempty` | `0` look farther out, `1` weather, `2` clock | **When the sky is empty**. |
 | `fliss` | `1` or `0` | **Show the Space Station passing over**. |
@@ -256,6 +257,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | Key | Values | Sets |
 | --- | --- | --- |
 | `nick` | Text, up to 32 characters | **Nickname**. Empty goes back to the panel's own name. |
+| `addr` | Letters, digits and hyphens, up to 31, without `.local`. No hyphen at either end, and not a `gameday-xxxxxx` name | **Your own address**: `scoreboard` makes the panel answer at `scoreboard.local` too. Empty takes it away. The panel first asks your network whether something else has the name, which takes about 2 seconds, and saves it only if nothing does. In `/gameday/state`, `addr` is the saved name, `addr_try` one it is checking or was refused, and `addr_note` says which: `checking`, `taken`, or `unsaved` when the panel couldn't save the change. With no `addr_try`, `addr_note` is about `addr`, and empty means the panel answers to it. |
 | `tz` | A zone, like `US Central` or `America/Chicago` | **Time zone**. The zones are the ones the device page lists. |
 | `tzauto` | `1` or `0` | Whether the time zone follows the browser that opens the device page. |
 | `panels` | `1` to `4` panels in a row, or `2x2` | **Panel size**. The panel restarts with it. |

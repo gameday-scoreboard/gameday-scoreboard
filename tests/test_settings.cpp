@@ -564,12 +564,15 @@ void test_other_panel() {
          in.skipped.size());
   SCHECK(find(in, SetKind::NICK) == nullptr && find(in, SetKind::PANELS) == nullptr && !in.restart,
          "another panel's nickname or layout was applied");
-  // The same count of panels has nothing to keep, so only the nickname is listed.
-  SCHECK(in.kept.size() == 1 && in.kept[0] == "nick", "kept %zu, the first %s", in.kept.size(),
+  SCHECK(find(in, SetKind::ADDR) == nullptr, "another panel's address was applied");
+  // The same count of panels has nothing to keep, so only the nickname and
+  // the address are listed.
+  SCHECK(in.kept.size() == 2 && in.kept[0] == "nick" && in.kept[1] == "addr", "kept %zu, the first %s", in.kept.size(),
          in.kept.empty() ? "" : in.kept[0].c_str());
   SCHECK(find(in, SetKind::MODE) != nullptr && find(in, SetKind::FAVS) != nullptr, "the owner's settings didn't come");
-  // A nickname the same as this panel's isn't listed.
+  // A nickname and address the same as this panel's aren't listed.
   t.nick = "Living room";
+  t.addr = "scoreboard";
   in = import(other, t);
   SCHECK(in.error.empty() && in.kept.empty(), "the same nickname was listed as kept");
   // A 64x64 panel's file onto a 128x64 one keeps its two panels.
@@ -586,6 +589,12 @@ void test_other_panel() {
   SCHECK(in.error.empty() && in.kept.empty() && in.restart && find(in, SetKind::NICK) != nullptr &&
              find(in, SetKind::NICK)->text == "Kitchen" && find(in, SetKind::PANELS) != nullptr,
          "this panel's own file didn't restore its nickname and layout");
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","addr":"Den.local"})");
+  SCHECK(in.error.empty() && find(in, SetKind::ADDR) != nullptr && find(in, SetKind::ADDR)->text == "den",
+         "this panel's own file didn't restore its address");
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","addr":"den tv","down":false})");
+  SCHECK(in.error.empty() && skipped(in, "addr=den tv") && find(in, SetKind::ADDR) == nullptr && in.ops.size() == 1,
+         "an address the panel can't have wasn't left out");
   // Kept or not, a value of the wrong type still refuses the file, and a
   // layout out of range is still left out.
   refused(R"({"schema":1,"name":"gameday-ffffff","panels":"2"})", "another panel's layout as text");
@@ -1027,6 +1036,7 @@ void test_fullest_fits() {
   state["msg"] = std::string(kMsgTextMax, '"');
   state["msgurl"] = "http://" + std::string(kMsgUrlMax - 7, 'a');
   state["nick"] = std::string(kNickMax, '"');
+  state["addr"] = std::string(kAddrMax, 'a');
   settings_from_state(state.as<JsonObjectConst>(), 0, 255, 10, out);
   size_t bytes = measureJson(out);
   SCHECK(bytes <= kSettingsMaxBytes, "the fullest backup is %zu bytes, past kSettingsMaxBytes (%zu)", bytes,

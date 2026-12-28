@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstring>
+#include <initializer_list>
 #include <strings.h>
 
 namespace espn {
@@ -15,10 +16,11 @@ static constexpr size_t kHostMax = 80;
 // Whether a request's Host header is one of the panel's own addresses. Those
 // are: any IP address, any name with no dot in it (one an owner gave it in
 // their router, or the panel's own without .local), and name.local. Each may
-// have a port. name is the panel's, "gameday-2f6a70".
+// have a port. name is the panel's, "gameday-2f6a70", and own the one its
+// owner gave it (own_address.h), "" for none: "scoreboard.local".
 //
 // No Host at all is let through: every browser sends one.
-inline bool host_is_panel(const char *host, const char *name) {
+inline bool host_is_panel(const char *host, const char *name, const char *own = "") {
   if (host == nullptr || *host == '\0')
     return true;
   size_t n;
@@ -53,9 +55,13 @@ inline bool host_is_panel(const char *host, const char *name) {
   if (strspn(host, "0123456789.") >= n || memchr(host, '.', n) == nullptr)
     return true;
   static const char kLocal[] = ".local";
-  const size_t own = strlen(name);
-  return n == own + sizeof(kLocal) - 1 && strncasecmp(host, name, own) == 0 &&
-         strncasecmp(host + own, kLocal, sizeof(kLocal) - 1) == 0;
+  for (const char *mine : {name, own}) {
+    const size_t len = strlen(mine);
+    if (len > 0 && n == len + sizeof(kLocal) - 1 && strncasecmp(host, mine, len) == 0 &&
+        strncasecmp(host + len, kLocal, sizeof(kLocal) - 1) == 0)
+      return true;
+  }
+  return false;
 }
 
 }  // namespace espn

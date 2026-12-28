@@ -18,19 +18,22 @@ namespace gameday {
 
 // Not inlined, so the header's copy leaves the web server task's small stack
 // before the request goes on to its own handler.
-static bool __attribute__((noinline)) host_ok(AsyncWebServerRequest *request) {
+static bool __attribute__((noinline)) host_ok(AsyncWebServerRequest *request, const char *own) {
   char host[::espn::kHostMax];
   const size_t n = request->get_header_to("Host", host);
   if (n == 0)
     return true;
-  return n != SIZE_MAX && ::espn::host_is_panel(host, App.get_name().c_str());
+  return n != SIZE_MAX && ::espn::host_is_panel(host, App.get_name().c_str(), own);
 }
 
 // Takes the requests to refuse and leaves the rest to the handlers after it.
 class SiteGuard : public AsyncWebHandler {
  public:
+  explicit SiteGuard(GamedayComponent *parent) : parent_(parent) {}
   bool canHandle(AsyncWebServerRequest *request) const override {
-    if (host_ok(request))
+    char own[::espn::kAddrMax + 1];
+    this->parent_->own_address(own);
+    if (host_ok(request, own))
       return false;
 #ifdef USE_CAPTIVE_PORTAL
     // A phone on the hotspot asks for its maker's own address to see whether
@@ -47,12 +50,15 @@ class SiteGuard : public AsyncWebHandler {
                   "This panel doesn't answer to that name. Use its IP address, or gameday-xxxxxx.local with "
                   "your panel's six characters.\n");
   }
+
+ protected:
+  GamedayComponent *parent_;
 };
 
 // Called as the components are configured, before any other handler is added,
 // so it is asked first.
 void GamedayComponent::add_site_guard_() {
-  this->base_->add_handler_without_auth(new SiteGuard());  // NOLINT(cppcoreguidelines-owning-memory)
+  this->base_->add_handler_without_auth(new SiteGuard(this));  // NOLINT(cppcoreguidelines-owning-memory)
 }
 
 }  // namespace gameday

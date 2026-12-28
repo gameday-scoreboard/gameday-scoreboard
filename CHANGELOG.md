@@ -37,7 +37,11 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-A heavy thunderstorm says Storms on the panel, where the Weather page and card showed the storm picture with no words.
+Give your panel an address of your own, like scoreboard.local, and a heavy thunderstorm says Storms on the panel again.
+
+### ✨ New
+
+- 🔖 Open the device page at an address you pick, like `scoreboard.local`: type a name under **Your own address**, under **Name and address** on the Device tab. The address the panel came with still works, and the Game Day app keeps using it
 
 ### 🐛 Fixes
 
@@ -81,7 +85,7 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - 📈 At halftime and the final, football and basketball games take turns with a chart of the whole game's win chance, so a comeback is one picture. **Win chance** turns it off
 - 📐 **Panel size** on the device page offers **256x64** and **128x128** for a panel you built, with **Layout** (**One game, full screen** or **Game + other scores**), and **Serpentine** on 128x128 for a bottom panel mounted upside down
 - 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves while they're on: in **Favorite teams** for the driver, golfer or fighter you follow, and in **Live games** with their new chips beside the leagues. When more than one is on, a bout goes first, then a race, then a golf round. They take turns with a live game, each turn showing the race or the bout as it is now, and **Turn on for the game** turns the panel on for the ones you follow, with no team needed. If your team's game ends during their turn, the win, or the final score after a loss, takes the screen for 10 seconds. On a dimmed night, the ones you follow keep the panel at its normal brightness until they're over (for golf, on the PGA Tour only)
-- 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Flights** on the Display tab
+- 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Flights** on the Display tab. Set **Rare planes** to **Take the panel** and one near home shows for those 20 seconds over any screen, never during your teams' games, and not in **Live games** while you have a favorite team
 - 📍 A panel with no town finds it by itself and asks **Is this your town?** when you pick **Weather** or **Flights** under **Choose what to show**
 - 🏠 **Home** on the device page: while the panel shows Weather, Flights or any screen other than the Scoreboard, the choice of **Favorite teams** or **Live games** folds into one line with **Back to scores**
 - 🔁 **Showing** on the Home tab is now **Choose what to show**, one list of your screens and pictures: set the order and how long each stays up, and the panel goes round them. Tap one's picture to keep it up until you press play. Your team's game still takes over, and the list goes on after the final

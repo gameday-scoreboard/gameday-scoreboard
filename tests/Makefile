@@ -58,6 +58,8 @@ TEST_PROGRAMS += build/test_panels_near
 TEST_PROGRAMS += build/test_site_guard
 # What did I miss: when it plays, what it plays and its frames (catchup.h).
 TEST_PROGRAMS += build/test_catchup
+# The names the panel takes for its own address (own_address.h).
+TEST_PROGRAMS += build/test_own_address
 # The end of a reply on a kept ESPN connection (reply_end.h).
 TEST_PROGRAMS += build/test_reply_end
 # A server the panel can't verify (cert_trust.h).
@@ -149,6 +151,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_screen_answer
 	./build/test_panels_near
 	./build/test_site_guard
+	./build/test_own_address
 	./build/test_storage
 	./build/test_clock
 	./build/test_clock_looks
@@ -598,6 +601,11 @@ build/test_panels_near: test_panels_near.cpp ../components/gameday/panels_near.h
 build/test_site_guard: test_site_guard.cpp ../components/gameday/site_guard.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_site_guard.cpp -o $@ $(LDFLAGS)
+
+# The names the panel takes for its own address, and asking whether one is free (own_address.h).
+build/test_own_address: test_own_address.cpp ../components/gameday/own_address.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_own_address.cpp -o $@ $(LDFLAGS)
 
 # The font and line width a full-screen message gets (board_text.h), against a
 # stand-in for LVGL.

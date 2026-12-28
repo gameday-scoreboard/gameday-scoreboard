@@ -26,6 +26,7 @@
 #include "live_sports.h"
 #include "message.h"
 #include "night.h"
+#include "own_address.h"
 #include "../panel_layout/panel_shape.h"
 #include "golf_settings.h"
 #include "racing_board.h"
@@ -51,7 +52,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "msgurl",
                                     "msgevery", "best",   "jump",   "banner",  "leaders", "night",
                                     "nightstart", "nightend", "nightscreen", "nightlevel", "favtake",
-                                    "nick",   "lists",    "list",   "sport",   "tourney", "hook",    "pregame",
+                                    "nick",   "addr",   "lists",    "list",   "sport",   "tourney", "hook",    "pregame",
                                     "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "wxsrc",   "wxkey",   "clklook", "clkdate", "flrad",   "flface",  "fllook",  "flrare", "flkind", "flempty", "fliss", "flrx",
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "takeover", "remote1", "remote2", "remote3", "remote4", "celebrate",
@@ -633,6 +634,7 @@ enum class SetKind : uint8_t {
   NIGHT_SCREEN, // on: lit at the night brightness, off: dark
   NIGHT_LEVEL,  // value, 1 to 255
   NICK,         // text, the panel's nickname (kNickMax); "" clears it
+  ADDR,         // text, the panel's own address without .local (own_address.h); "" clears it
   REMOTE,       // slot 1-4, text: what a WizMote button does (RemoteTarget, remote_text)
   LISTS,        // text, every playlist (playlists.h parse_lists); "" clears them
   LIST,         // value, the playlist Favorite teams plays, 0 = every favorite
@@ -900,6 +902,11 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.kind = SetKind::NICK;
     op.text = message_clean(utf8_only(v), kNickMax, false);
     return true;
+  }
+  if (k == "addr") {
+    op.kind = SetKind::ADDR;
+    op.text = addr_clean(v);
+    return op.text.empty() || addr_ok(op.text);
   }
   if (k == "msgurl") {
     op.kind = SetKind::MSGURL;

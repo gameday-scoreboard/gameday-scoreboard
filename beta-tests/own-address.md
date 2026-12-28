@@ -1,0 +1,11 @@
+- try: On the Device tab, open Name and address, save a name under Your own address. A few seconds later the page opens at that name plus .local on a phone and a computer, and the gameday address still opens it.
+- try: Restart the panel. Your own address opens the page again within a minute, and the Game Day app still finds the panel.
+- try: Give a second panel the same name. The page says something else uses it, and nothing is saved.
+- try: Open the page at your own address and tap Remove. The page moves to the gameday address by itself.
+- bench: With the panel's IP address changed in the router, or Wi-Fi off and on, your own address opens the page again within two minutes.
+- try: Save a copy of your settings, tap Remove, then import the copy. Your own address is back and opens the page.
+- bench: Move the panel to a second Wi-Fi network where another panel has its saved name. It leaves the name alone and its page says so.
+- bench: After a factory reset, import the panel's own backup with a different panel size and an address in it. The panel restarts in that size and the address opens within a minute.
+- bench: Two panels hold one saved name (one was off when the other took it). After a restart the second leaves it alone and its page says so.
+- bench: How long the page takes to open at the .local name on a Mac, an iPhone, Windows and Android, next to the gameday name.
+- bench: Internal RAM before and after a name is saved, on both boards.
