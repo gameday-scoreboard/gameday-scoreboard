@@ -37,7 +37,11 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-A heavy thunderstorm says Storms on the panel, where the Weather page and card showed the storm picture with no words.
+Give your panel an address of your own, like scoreboard.local, and a heavy thunderstorm says Storms on the panel again.
+
+### ✨ New
+
+- 🔖 Open the device page at an address you pick, like `scoreboard.local`: type a name under **Your own address**, under **Name and address** on the Device tab. The address the panel came with still works, and the Game Day app keeps using it
 
 ### 🐛 Fixes
 

@@ -45,6 +45,7 @@
 #include "celebrate_lvgl.h"
 #include "champ_card.h"
 #include "page_change.h"
+#include "own_address.h"
 #include "panels_near.h"
 #include "screen_answer.h"
 #include "screen_mirror.h"
@@ -451,6 +452,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void select_timezone(const std::string &option);
   void select_mode(const std::string &option);
   std::string hostname() const;  // the device name, with its MAC suffix
+  // The owner's own name for it, "" for none (own_address.cpp). Any task.
+  void own_address(char (&to)[::espn::kAddrMax + 1]);
   // Favorites: the first four slots are the remote's numbered buttons.
   // False for an empty slot, which does nothing.
   bool press_favorite(uint8_t slot);
@@ -1104,6 +1107,33 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t self_ms{0};
   };
   PanelsNear &near_{psram_object<PanelsNear>()};
+  // The owner's own address, scoreboard.local (own_address.h, own_address.cpp).
+  struct PrefsAddr {
+    char text[::espn::kAddrMax + 1];
+  } __attribute__((packed));
+  static_assert(sizeof(PrefsAddr) == 32,
+                "PrefsAddr is saved: a new size needs a new preference key or a migration, not a new number");
+  struct OwnAddr {
+    // Main loop only.
+    ::espn::OwnAddress a;
+    ESPPreferenceObject pref;
+    ESPPreferenceObject try_pref;  // a name still being checked at a restart, else ""
+    void *search{nullptr};         // the search under way (mdns_search_once_t)
+    uint32_t asked_ms{0};          // when it began, 0 for never
+    uint32_t ip{0};                // the panel's IP address, 0 while it is on no network
+    bool void_search{false};       // the panel left the network the search was on
+    // a.saved for SiteGuard, which reads it on the web server task.
+    std::mutex shown_lock;
+    char shown[::espn::kAddrMax + 1]{};
+  };
+  OwnAddr &own_addr_{psram_object<OwnAddr>()};
+  void load_addr_();
+  void set_addr_(const std::string &name);  // from /gameday/set; "" removes it
+  bool save_addr_(const char *name);
+  void use_addr_(const char *name);
+  bool keep_addr_try_();  // for on_shutdown: true when there is one to write
+  void addr_show_();
+  void addr_tick_();  // every loop: asks whether the name is free, answers to it
 #ifdef USE_GAMEDAY_CRASH_REPORT
   void handle_report_(AsyncWebServerRequest *request);
   // The report's reply and its copy of the log, in PSRAM, allocated on the

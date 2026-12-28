@@ -374,8 +374,9 @@ The Game Day app gets the Clock's **Look** and **Show date** too. Until then, se
 ### This panel
 
 - **Name and address**
-  - **Nickname**: give each panel a name, like "Living room" or "Garage", so you can tell them apart. Setup asks for it first, as [Where is this scoreboard?](/get-started/setup/#name-the-panel). The page's header and the browser tab show it, and so does the panel list in the iPhone app. Up to 32 characters (fewer with accents), and a full box takes no more; emoji are left out, and a name of emoji alone isn't saved. Clear the box to go back to the panel's own name. The nickname doesn't change the panel's network name, its address, its Wi-Fi hotspot or its name in Home Assistant.
-  - **Address** and **Name**: the panel's IP address and its name on your network.
+  - **Nickname**: give each panel a name, like "Living room" or "Garage", so you can tell them apart. Setup asks for it first, as [Where is this scoreboard?](/get-started/setup/#name-the-panel). The page's header and the browser tab show it, and so does the panel list in the iPhone app. Up to 32 characters (fewer with accents), and a full box takes no more; emoji are left out, and a name of emoji alone isn't saved. Clear the box to go back to the panel's own name. The nickname doesn't change the panel's network name, its addresses, its Wi-Fi hotspot or its name in Home Assistant.
+  - **Your own address**: a second address that's easier to remember, like `scoreboard.local`. Type a name and tap **Save**; the panel checks that nothing else on your Wi-Fi uses it first. **Remove** takes it away. See [An address of your own](/using/wifi/#an-address-of-your-own).
+  - **Your address**, **Original address** and **IP address**: the ways to open this page. **Your address** shows once you have one.
   - **Show how to connect when the panel starts**: off unless you turn it on. When it's on, the panel shows its address for about 8 seconds after it joins Wi-Fi, then the scoreboard. Holding the top button shows the address any time, with a QR code for this page.
 - **Updates**
   - **Check for updates** asks the update server now. The line at the top says what it found, with **Install** when a new release is out. See [Firmware updates](/using/updates/).
