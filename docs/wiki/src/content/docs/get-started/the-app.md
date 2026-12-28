@@ -475,6 +475,10 @@ On iPhone, once the panel runs firmware with rare planes, **Flights** under **Pa
 :::
 
 :::note[Coming in the next app update]
+On iPhone, once the panel runs firmware with it, **Rare planes** has a third choice, **Take the panel**: a rare plane also shows over any other page for 20 seconds, then that page comes back. The line saying what it does shows right under the choice while it's picked. With another page up, the line about what Flights is reading on the **Display** tab says **Watching for rare planes**, and where it reads from. The demo panel has it too. See [Rare planes on any page](/using/flights/#rare-planes-on-any-page).
+:::
+
+:::note[Coming in the next app update]
 On iPhone, with the panel on **Flights**, **When the sky is empty** and **Show the Space Station passing over** show under **Choose what to show**, like the device page. **When the sky is empty** picks what the page shows when no plane is within your distance: **Look farther out**, **Show the weather** or **Show the clock** (see [When the sky is empty](/using/flights/#when-the-sky-is-empty)). **Show the Space Station passing over** is a switch (see [The Space Station](/using/flights/#the-space-station)). The line under **Choose what to show** says when the panel is looking farther out, like **No planes within 10 mi, showing the nearest out to 50 mi, from adsb.lol, read 20 s ago**, and starts with how high the Station is while the panel shows it, like **Showing the Space Station, 34° up. 2 planes nearby, from adsb.lol, read 20 s ago**. Each shows once the panel runs firmware with it. The demo panel has both.
 :::
 
