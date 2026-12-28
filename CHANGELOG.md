@@ -46,6 +46,7 @@ Give your panel an address of your own, like scoreboard.local, and a heavy thund
 ### 🐛 Fixes
 
 - ⛈️ A heavy thunderstorm says **Storms** with its picture on the **Weather** page and card, where the words were missing
+- 🏈 With **Last play** on, the device page's Home says the last play once when the live picture isn't up, where it said it twice
 
 ## v2026.12.2
 
