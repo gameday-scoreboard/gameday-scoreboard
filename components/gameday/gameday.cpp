@@ -8839,6 +8839,7 @@ void GamedayComponent::set_town(const std::string &town) {
   this->wx_.lat = this->wx_.lon = 0;
   this->wx_.on = t.empty() ? 0 : 1;
   this->wx_forecast_ = ::espn::WxForecast{};
+  this->wx_pressure_.clear();
   this->wx_station_ = ::espn::WxStationReads{};
   this->wx_lookup_status_ = -1;
   this->wx_status_ = -1;
@@ -8960,6 +8961,7 @@ void GamedayComponent::weather_view(::espn::WxPageView &v, int w, int h) const {
   in.h = (int16_t) h;
   if (this->clock_set_() && this->time_ != nullptr) {
     const ESPTime t = this->time_->now();
+    in.press10_3h = this->wx_pressure_.trend((int64_t) t.timestamp, this->wx_forecast_);
     in.now_min = ::espn::wx_days_from_civil(t.year, t.month, t.day_of_month) * 1440 + t.hour * 60 + t.minute;
     in.epoch = (int64_t) t.timestamp;
   }
@@ -9228,6 +9230,8 @@ void GamedayComponent::apply_wx_job_() {
   }
   this->wx_status_ = 200;
   this->wx_forecast_ = j.wx_forecast;
+  if (this->clock_set_() && this->time_ != nullptr)
+    this->wx_pressure_.add((int64_t) this->time_->timestamp_now(), this->wx_forecast_);
   this->wx_read_ms_ = now == 0 ? 1 : now;
   this->wx_reread_ = false;
   // The owner's source's height only for a town that has none: its map and
@@ -9471,7 +9475,7 @@ void GamedayComponent::weather_page_up() {
   this->wxp_turned_ = true;
   this->wx_page_.turn = (uint8_t) ((this->wx_page_.turn + 1) % ::espn::kWxLooks);
   this->wx_page_pref_.save(&this->wx_page_);
-  static const char *const kNames[::espn::kWxLooks] = {"sky", "big picture", "day ahead"};
+  static const char *const kNames[::espn::kWxLooks] = {"sky", "big picture", "day ahead", "posters"};
   ESP_LOGI(TAG, "Weather page: its turn for the %s look",
            kNames[(uint8_t) ::espn::wx_look_now(::espn::kWxLookTurns, this->wx_page_.turn) % ::espn::kWxLooks]);
 }
@@ -9480,7 +9484,7 @@ void GamedayComponent::set_wx_look(uint8_t pick) {
   if (pick >= ::espn::kWxLookPicks || pick + 1 == this->wx_page_.look)
     return;
   this->wx_page_.look = (uint8_t) (pick + 1);
-  static const char *const kLooks[::espn::kWxLookPicks] = {"take turns", "sky", "big picture", "day ahead"};
+  static const char *const kLooks[::espn::kWxLookPicks] = {"take turns", "sky", "big picture", "day ahead", "posters"};
   ESP_LOGI(TAG, "Weather page: look %s", kLooks[pick]);
   this->wx_page_pref_.save(&this->wx_page_);
   this->sync_prefs_();

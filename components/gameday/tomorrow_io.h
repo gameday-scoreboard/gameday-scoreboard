@@ -17,11 +17,12 @@ namespace espn {
 // The key goes in a header (apikey), never here: ESPHome logs the address of a
 // read that fails. timezone=auto gives each time the town's own offset.
 inline std::string tomorrow_url(float lat, float lon) {
-  char buf[400];
+  char buf[640];
   snprintf(buf, sizeof(buf),
            "https://api.tomorrow.io/v4/timelines?location=%.4f,%.4f&fields=temperature,temperatureApparent,humidity,"
            "windSpeed,weatherCode,precipitationProbability,temperatureMax,temperatureMin,weatherCodeMax,sunriseTime,"
-           "sunsetTime&timesteps=current,1h,1d&units=imperial&timezone=auto&startTime=now&endTime=nowPlus4d",
+           "sunsetTime,uvIndex,windGust,dewPoint,visibility,cloudCover,pressureSeaLevel,rainAccumulation,snowIntensity,"
+           "snowDepth&timesteps=current,1h,1d&units=imperial&timezone=auto&startTime=now&endTime=nowPlus4d",
            (double) lat, (double) lon);
   return buf;
 }
@@ -56,7 +57,8 @@ bool parse_tomorrow(TInput &input, float lat, float lon, int64_t now_at, WxForec
   JsonObject v = i["values"].to<JsonObject>();
   for (const char *k : {"temperature", "temperatureApparent", "humidity", "windSpeed", "weatherCode",
                         "precipitationProbability", "temperatureMax", "temperatureMin", "weatherCodeMax", "sunriseTime",
-                        "sunsetTime"})
+                        "sunsetTime", "uvIndex", "windGust", "dewPoint", "visibility", "cloudCover",
+                        "pressureSeaLevel", "rainAccumulation", "snowIntensity", "snowDepth"})
     v[k] = true;
   JsonDocument doc(detail::json_allocator());
   if (deserializeJson(doc, input, DeserializationOption::Filter(filter), DeserializationOption::NestingLimit(10)))
@@ -90,6 +92,19 @@ bool parse_tomorrow(TInput &input, float lat, float lon, int64_t now_at, WxForec
     f.humidity = (int16_t) (hum + 0.5f);
   if (wind >= 0.0f && wind < 300.0f)
     f.wind10 = (int16_t) (wind * 16.09344f + 0.5f);  // mph
+  using detail::wx_more;
+  f.more.uv10 = wx_more(cur["uvIndex"], 0, 30, 10);
+  f.more.gust10 = wx_more(cur["windGust"], 0, 300, 16.09344f);
+  f.more.dew10 = wx_more(cur["dewPoint"], -150, 120, 10);
+  f.more.sight = wx_more(cur["visibility"], 0, 180, 160.9344f);  // miles
+  f.more.clouds = wx_more(cur["cloudCover"], 0, 100, 1);
+  f.more.press10 = wx_more(cur["pressureSeaLevel"], 25, 32.5f, 338.639f);  // inches of mercury
+
+  f.more.snow10 = wx_more(cur["snowIntensity"], 0, 20, 254);  // inches an hour
+  // Depth is null where it isn't measured, and may be left out of the now
+  f.more.depth = wx_more(cur["snowDepth"], 0, 1200, 25.4f);  // inches
+  if (f.more.depth == kWxNoFact)
+    f.more.depth = wx_more(hours[0]["values"]["snowDepth"], 0, 1200, 25.4f);
 
   f.day0 = std::max(wx_local_minutes(start) / 1440, (int32_t) ((now_at + offset(now_at)) / 86400));
   size_t n = 0;
@@ -115,6 +130,25 @@ bool parse_tomorrow(TInput &input, float lat, float lon, int64_t now_at, WxForec
   // The numbers side by side agree, as with a station's report.
   f.today.hi10 = std::max(f.today.hi10, f.t10);
   f.today.lo10 = std::min(f.today.lo10, f.t10);
+
+  // Today's rain. The day's own number isn't documented as a total, and could
+  // be its wettest hour, so the hours still to come are added up too and the
+  // larger is used: rain from earlier today may be missing. An hour's is what
+  // fell in the hour before it.
+  float rain = -1;
+  for (JsonObjectConst r : days)
+    if (wx_local_minutes(r["startTime"].as<const char *>()) / 1440 == f.day0)
+      rain = r["values"]["rainAccumulation"] | -1.0f;
+  float ahead = -1;
+  for (JsonObjectConst r : hours) {
+    const int64_t t = own_epoch(r["startTime"].as<const char *>());
+    const float fell = r["values"]["rainAccumulation"] | -1.0f;
+    if (t > 0 && fell >= 0 && fell < 12.6f && (t + offset(t) - 1) / 86400 == f.day0)
+      ahead = std::max(ahead, 0.0f) + fell;
+  }
+  rain = std::max(rain, ahead);
+  if (rain >= 0 && rain <= 12.6f)
+    f.more.rain100 = (int16_t) lroundf(rain * 2540);
 
   OwnHours to(f, offset, lat, lon);
   for (JsonObjectConst r : hours) {

@@ -42,6 +42,7 @@ Give your panel an address of your own, like scoreboard.local, and a heavy thund
 ### ✨ New
 
 - 🔖 Open the device page at an address you pick, like `scoreboard.local`: type a name under **Your own address**, under **Name and address** on the Device tab. The address the panel came with still works, and the Game Day app keeps using it
+- 🪧 **Posters**, a new **Look** for the Weather page: the UV index, wind gusts, storms, snow, the moon and more take turns, each as big as fits over a moving picture. Pick it under **Weather** on the Display tab
 
 ### 🐛 Fixes
 

@@ -1,11 +1,11 @@
 ---
 title: "Weather"
-description: "Your town's forecast between games or as a full Weather page with a moving sky, a big picture of the weather or the day ahead as a colored line, feels like, wind, humidity, the next hours, rain chance and sunset, and the forecast for kickoff on the next game's board, in °F or °C, from the nearest weather station, ESPN, the National Weather Service in the US, and Open-Meteo, or from Pirate Weather or Tomorrow.io with your own free API key."
+description: "Your town's forecast between games or as a full Weather page with a moving sky, a big picture of the weather, the day ahead as a colored line or posters of the UV index, wind gusts, storms and more, feels like, wind, humidity, the next hours, rain chance and sunset, and the forecast for kickoff on the next game's board, in °F or °C, from the nearest weather station, ESPN, the National Weather Service in the US, and Open-Meteo, or from Pirate Weather or Tomorrow.io with your own free API key."
 sidebar:
   order: 12.6
 ---
 
-Between games the panel can show the weather where you live: the temperature now with an icon for the sky, today's high and low, and the next two days small underneath. For more, the [Weather page](#the-weather-page) fills the whole screen with the sky outside, moving, one big picture of the weather, or the next 12 hours as a line colored by how warm it gets, and the temperature, what it feels like, the chance of rain, the wind, the next hours and more. Before an outdoor game the next game's board also shows the forecast for kickoff at the stadium.
+Between games the panel can show the weather where you live: the temperature now with an icon for the sky, today's high and low, and the next two days small underneath. For more, the [Weather page](#the-weather-page) fills the whole screen with the sky outside, moving, one big picture of the weather, the next 12 hours as a line colored by how warm it gets, or one reading at a time as a poster, and the temperature, what it feels like, the chance of rain, the wind, the next hours and more. Before an outdoor game the next game's board also shows the forecast for kickoff at the stadium.
 
 ## Set your town
 
@@ -97,13 +97,31 @@ The change shows on the panel right away and stays through restarts and updates.
 | **Sky** | The sky outside filling the screen, as above. A new panel starts here. |
 | **Big picture** | One big drawing of the weather on black, with the same words beside it and the same line along the bottom |
 | **Day ahead** | The next 12 hours as a line across the screen, colored by how warm each hour is, with a small picture of the weather in the corner |
-| **Take turns** | A different look each time the page comes up: Sky, Big picture, Day ahead, then Sky again |
+| **Posters** | One reading at a time, as big as fits, over a moving picture of it: the UV index, wind gusts, storms, snow and more |
+| **Take turns** | A different look each time the page comes up: Sky, Big picture, Day ahead, Posters, then Sky again |
 
 The big picture is at the left of the screen (top middle on two rows of two): the sun with its rays slowly turning, the moon with stars twinkling round it on a clear night, the sun or the moon behind a cloud, grey clouds, a cloud over drifting fog, rain or snow falling from a cloud, or a purple storm cloud whose bolt flashes white. Beside it are the temperature, what it feels like, like **Feels 57°**, and the sky in words; on two rows of two they're under it, with **Feels like** over two lines. On a single 64x64 panel a temperature of 100 or more, or -10 or below, is in smaller numbers so it fits beside the picture.
 
 **Day ahead** draws the next 12 hours as a hill: the line is high where it's warm and low where it's cool, and its color goes from violet in the deep cold through blue at freezing, green in the 50s and gold in the 60s to orange and red in the heat, so a warm afternoon and a cold evening show at a glance. A white mark at the left is now, and a white dot runs along the line to the last hour. Under the line are the hours, every 4 hours (every 2 on four panels in a row), and over it the temperature at each of them, like **73°** (a single 64x64 panel has room for the hours only). Above it are the temperature now, what it feels like and the sky in words, with a small picture of the weather in the top right corner (a single 64x64 panel leaves out the words). A day that hardly changes draws nearly flat. If the forecast is missing some hours, the line carries on across the gap from the hour before it to the hour after, and if it's missing the last ones, the line stops where the forecast does. With no hours ahead at all, the page shows the Sky look until the next read brings them.
 
 **Bottom line** works the same on Sky and Big picture, and so do the next hours on bigger screens. Day ahead has its hours under the line instead, so it shows no bottom line: no live score and no rain on the way. Pick **Sky** or **Big picture** to keep those on the page.
+
+**Posters** has no bottom line either. Each poster is up for 5 seconds, then the next one slides in. The weather now is one of them, and the others keep the temperature small in the corner. On three or four panels in a row, the weather now stays up on the left and the posters take turns beside it. A poster shows only when there is something to say:
+
+| Poster | When it shows |
+|---|---|
+| **Storms**: the chance and the likeliest hour | A storm is forecast in the next few hours |
+| **UV**: the index, from **Low** to **Extreme** | The sun is up and it isn't raining |
+| **Gusts** | 15 mph (24 km/h) or more |
+| **Rain**: today's total, with what is still to come | Any rain today, and no snow falling |
+| **Snow**: how deep it is, and how fast it's falling | Snow is falling or on the ground |
+| **Heat**: what it feels like, from **High** to **Extreme** | Heat and damp together are hard on the body, as the panel works out from the temperature and the dew point |
+| **Moon**: how much of it is lit tonight | At night |
+| **Pressure**: with **Rising**, **Falling** or **Steady** | Always. The word needs 3 hours of readings, so it comes back 3 hours after a restart |
+| **Dew point**: from **Dry** to **Oppressive** (**Soupy** where that doesn't fit) | Always |
+| **Visibility** and **Clouds** | Always |
+
+What matters now, like a storm on the way, strong sun or deep snow, goes first and comes back after every two others. A reading your weather source doesn't have gets no poster: Pirate Weather has no snow depth, and Tomorrow.io has it only in places. With Tomorrow.io, **Rain** can leave out what fell earlier today.
 
 With **Take turns**, the page comes up in the next look each time it goes up: when somebody picks **Weather** under **Choose what to show**, when **After the final** puts it up, when the panel restarts on it, and when the screen comes back on after the night schedule or **Panel on** turned it off. It doesn't change looks while it's up.
 
@@ -151,7 +169,7 @@ If a read fails, the panel tries again a little later, waiting longer each time 
 
 The temperature and the sky on the panel now are what the weather station nearest your town reports, not a forecast. The stations are at airports, all over the world, and their reports come from the [Aviation Weather Center](https://aviationweather.gov/) of the US National Weather Service, which needs no account or key.
 
-The panel picks the nearest station with a report less than 90 minutes old and a temperature in it. When that one is down or its last report is older, it takes the next nearest, looking up to about 70 miles (110 km) away. With no station that near, or when the Aviation Weather Center doesn't answer for that long, the weather now is Open-Meteo's estimate for your town. Everything ahead is always the forecast: the next hours, the chance of rain, the high and low, sunrise and sunset. If it's warmer or colder at the station than the forecast's high or low for today, the high or low moves to match. Humidity and wind are the forecast's too, and **Feels like** is the forecast's difference from the temperature, added to the station's.
+The panel picks the nearest station with a report less than 90 minutes old and a temperature in it. When that one is down or its last report is older, it takes the next nearest, looking up to about 70 miles (110 km) away. With no station that near, or when the Aviation Weather Center doesn't answer for that long, the weather now is Open-Meteo's estimate for your town. Everything ahead is always the forecast: the next hours, the chance of rain, the high and low, sunrise and sunset. If it's warmer or colder at the station than the forecast's high or low for today, the high or low moves to match. The dew point, how far you can see and gusts on the [Posters](#pick-a-look) are the station's when its report has them. Humidity and wind are the forecast's too, and **Feels like** is the forecast's difference from the temperature, added to the station's.
 
 A station a few miles away can have rain when your street is dry, or the other way round.
 

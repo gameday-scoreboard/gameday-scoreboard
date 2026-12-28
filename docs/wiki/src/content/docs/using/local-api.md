@@ -209,7 +209,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `wxon` | `1` or `0` | The Weather card. |
 | `wxunit` | `0` auto, `1` °F, `2` °C | **Degrees**. |
 | `wxline` | `0` to `5` | **Bottom line** on the Weather page: `0` takes turns, then high and low, rain and wind, the next hours, humidity and sunset. |
-| `wxlook` | `0` to `3` | **Look** on Weather: `0` takes turns, `1` sky, `2` big picture, `3` day ahead. |
+| `wxlook` | `0` to `4` | **Look** on Weather: `0` takes turns, `1` sky, `2` big picture, `3` day ahead, `4` posters. |
 | `wxsrc` | `0` the usual sources, `1` Pirate Weather, `2` Tomorrow.io | **Weather from**. `1` and `2` need a key. |
 | `wxkey` | A key, or empty | Your key for the source `wxsrc` picks. Each source keeps its own. The panel never shows it back. |
 | `clklook` | `0` to `6` | **Look** on the Clock: `0` digital, `1` nixie tubes, `2` wall clock, `3` night dial, `4` flip cards, `5` old scoreboard, `6` ballpark sky, the one a panel starts on. Anything else is refused. |

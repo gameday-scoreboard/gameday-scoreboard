@@ -3407,10 +3407,10 @@ test("between games: weather's degrees, bottom line and look post their numbers"
   await pick("#wxpLineChips", "Humidity");
   await expectSet(request, { wxline: "4" });
   await expect.poll(async () => (await deviceState(request)).wxline).toBe(4);
-  // Weather look: the sky, the big picture, the day ahead, or the three in turns.
+  // Weather look: the sky, the big picture, the day ahead, the posters, or the four in turns.
   const looks = page.locator("#wxpLookChips .looktile");
-  await expect(looks).toHaveText(["Sky", "Big picture", "Day ahead", "Take turns"]);
-  for (const [at, wxlook] of [[1, 2], [2, 3], [3, 0], [0, 1]]) {
+  await expect(looks).toHaveText(["Sky", "Big picture", "Day ahead", "Posters", "Take turns"]);
+  for (const [at, wxlook] of [[1, 2], [2, 3], [3, 4], [4, 0], [0, 1]]) {
     await looks.nth(at).click();
     await expectSet(request, { wxlook: String(wxlook) });
     await expect.poll(async () => (await deviceState(request)).wxlook).toBe(wxlook);
@@ -8418,7 +8418,7 @@ test("weather page: picked with no town, Home asks for one right there", async (
   await expect(page.locator("#wxpSet")).toBeVisible();
   // The looks as pictures of the panel, Take turns showing them in turn
   const looks = page.locator("#wxpLookChips .looktile");
-  await expect(looks).toHaveText(["Sky", "Big picture", "Day ahead", "Take turns"]);
+  await expect(looks).toHaveText(["Sky", "Big picture", "Day ahead", "Posters", "Take turns"]);
   await expect(looks.locator("img").first()).toHaveJSProperty("complete", true);
   expect(await looks.locator("img").first().evaluate((i) => i.naturalWidth)).toBe(128);
   await expect(page.locator("#wxpLookChips .looktile.on")).toHaveText("Sky");

@@ -652,7 +652,7 @@ enum class SetKind : uint8_t {
   WXON,         // on, the weather card between games
   WXUNIT,       // value, the weather's degrees: kWxUnitAuto, kWxUnitF or kWxUnitC (weather.h)
   WXLINE,       // value, the Weather page's bottom line: a WxHold (weather.h), 0 the facts take turns
-  WXLOOK,       // value, the Weather page's look: 0 they take turns, 1 sky, 2 big picture, 3 day ahead (weather.h, kWxLookPicks)
+  WXLOOK,       // value, the Weather page's look: 0 they take turns, 1 sky, 2 big picture, 3 day ahead, 4 posters (weather.h, kWxLookPicks)
   WXSRC,        // value, whose weather: a WxSrc (weather.h), 0 the usual sources
   WXKEY,        // text, the owner's key for the source picked; "" for none, and nothing with the usual ones
   CLOCK_LOOK,   // value, the Clock page's look: a ClkLook (clock_look.h), 0 digital

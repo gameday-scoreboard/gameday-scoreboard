@@ -44,10 +44,12 @@ inline void fill_pirate_filter(JsonDocument &f) {
   JsonObject root = f.to<JsonObject>();
   keep(root, {"offset", "elevation"});
   keep(keep_in(root, "currently"),
-       {"time", "icon", "cloudCover", "temperature", "apparentTemperature", "humidity", "windSpeed"});
+       {"time", "icon", "cloudCover", "temperature", "apparentTemperature", "humidity", "windSpeed",
+        "uvIndex", "windGust", "dewPoint", "visibility", "pressure"});
   keep(keep_each(keep_in(root, "hourly"), "data"), {"time", "icon", "cloudCover", "temperature", "precipProbability"});
   keep(keep_each(keep_in(root, "daily"), "data"),
-       {"time", "icon", "cloudCover", "temperatureHigh", "temperatureLow", "sunriseTime", "sunsetTime"});
+       {"time", "icon", "cloudCover", "temperatureHigh", "temperatureLow", "sunriseTime", "sunsetTime",
+        "precipType", "precipAccumulation"});
 }
 
 inline uint8_t pirate_sky(JsonObjectConst o) { return pirate_code(o["icon"], o["cloudCover"] | -1.0f); }
@@ -83,6 +85,13 @@ bool parse_pirate(TInput &input, float lat, float lon, int64_t at, WxForecast &o
     f.humidity = (int16_t) (hum * 100.0f + 0.5f);
   if (wind >= 0.0f && wind < 300.0f)
     f.wind10 = (int16_t) (wind * 16.09344f + 0.5f);  // mph
+  using detail::wx_more;
+  f.more.uv10 = wx_more(cur["uvIndex"], 0, 30, 10);
+  f.more.gust10 = wx_more(cur["windGust"], 0, 300, 16.09344f);
+  f.more.dew10 = wx_more(cur["dewPoint"], -150, 120, 10);
+  f.more.sight = wx_more(cur["visibility"], 0, 100, 160.9344f);  // miles
+  f.more.clouds = wx_more(cur["cloudCover"], 0, 1, 100);
+  f.more.press10 = wx_more(cur["pressure"], 850, 1100, 10);
 
   JsonVariantConst elev = doc["elevation"];  // in feet with units=us
   if (elev.is<float>() && wx_elev_ok(elev.as<float>() * 0.3048f))
@@ -114,8 +123,12 @@ bool parse_pirate(TInput &input, float lat, float lon, int64_t at, WxForecast &o
       d = WxDay{};
       break;
     }
-    if (i == 0)
+    if (i == 0) {
       f.day0 = date;
+      // Of a snowy day it is the snow's depth, not the water in it
+      if (strcmp(r["precipType"] | "", "rain") == 0)
+        f.more.rain100 = wx_more(r["precipAccumulation"], 0, 12.6f, 2540);  // inches
+    }
     d.code = detail::pirate_sky(r);
     d.wday = (uint8_t) ((date + 4) % 7);  // 1970-01-01 was a Thursday
     f.has_later = i == 3;

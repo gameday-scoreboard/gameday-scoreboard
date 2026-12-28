@@ -87,6 +87,20 @@ constexpr size_t kWxSunDays = 4;
 constexpr int16_t kWxNoSun = -1;
 constexpr int16_t kWxNoFact = INT16_MIN;
 
+// What else a source says of the weather now, for the Weather page's posters
+// (weather_posters.h). Each is kWxNoFact when the source hasn't it.
+struct WxMore {
+  int16_t uv10{kWxNoFact};      // UV index, tenths
+  int16_t gust10{kWxNoFact};    // tenths of a km/h
+  int16_t dew10{kWxNoFact};     // tenths of a degree F
+  int16_t sight{kWxNoFact};     // how far one can see, in hundredths of a km
+  int16_t clouds{kWxNoFact};    // percent of the sky
+  int16_t press10{kWxNoFact};   // tenths of a hPa, at sea level
+  int16_t rain100{kWxNoFact};   // today's rain and melted snow, hundredths of a mm
+  int16_t snow10{kWxNoFact};    // tenths of a mm of snow an hour
+  int16_t depth{kWxNoFact};     // mm of snow lying
+};
+
 struct WxForecast {
   bool valid{false};
   bool nws{false};  // the days are the National Weather Service's (nws.h), not Open-Meteo's
@@ -98,6 +112,7 @@ struct WxForecast {
   int16_t feel10{kWxNoFact};
   int16_t humidity{kWxNoFact};
   int16_t wind10{kWxNoFact};
+  WxMore more;
   bool night{false};
   uint8_t code{0};  // WMO weather code now
   WxDay today;      // the high and low, today's code
@@ -176,9 +191,10 @@ inline std::string forecast_url(float lat, float lon, const char *tz_iana) {
   char buf[64];
   snprintf(buf, sizeof(buf), "latitude=%.4f&longitude=%.4f", (double) lat, (double) lon);
   return std::string("https://api.open-meteo.com/v1/forecast?") + buf +
-         "&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m"
+         "&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m,"
+         "uv_index,wind_gusts_10m,dew_point_2m,visibility,cloud_cover,pressure_msl,snowfall,snow_depth"
          "&daily=weather_code,temperature_2m_max,temperature_2m_min,"
-         "sunrise,sunset&hourly=temperature_2m,weather_code,precipitation_probability,is_day"
+         "sunrise,sunset,precipitation_sum&hourly=temperature_2m,weather_code,precipitation_probability,is_day"
          "&temperature_unit=fahrenheit&timezone=" +
          url_encode(tz_iana) + "&forecast_days=4&forecast_hours=15";
 }
@@ -198,9 +214,12 @@ inline void fill_forecast_filter(JsonDocument &f) {
   JsonObject root = f.to<JsonObject>();
   keep(root, {"utc_offset_seconds", "elevation"});
   keep(keep_in(root, "current"), {"temperature_2m", "weather_code", "is_day", "apparent_temperature",
-                                  "relative_humidity_2m", "wind_speed_10m"});
+                                  "relative_humidity_2m", "wind_speed_10m", "interval", "uv_index", "wind_gusts_10m",
+                                  "dew_point_2m", "visibility", "cloud_cover", "pressure_msl", "snowfall",
+                                  "snow_depth"});
   keep(keep_in(root, "daily"),
-       {"time", "weather_code", "temperature_2m_max", "temperature_2m_min", "sunrise", "sunset"});
+       {"time", "weather_code", "temperature_2m_max", "temperature_2m_min", "sunrise", "sunset",
+        "precipitation_sum"});
   keep(keep_in(root, "hourly"), {"time", "temperature_2m", "weather_code", "precipitation_probability", "is_day"});
 }
 
@@ -215,6 +234,15 @@ inline bool wx_degrees(JsonVariantConst v, int &out) {
   out = (int) (f < 0 ? f - 0.5f : f + 0.5f);
   return true;
 }
+
+// A reading of WxMore's: v times `per`, when v is from lo to hi in its own
+// units, else kWxNoFact.
+inline int16_t wx_more(JsonVariantConst v, float lo, float hi, float per) {
+  const float x = v.is<float>() ? v.as<float>() : NAN;
+  return x >= lo && x <= hi ? (int16_t) lroundf(x * per) : kWxNoFact;  // NaN fails too
+}
+// The furthest a source is believed to see, km. A clear sky's model says more.
+constexpr float kWxSightMax = 300.0f;
 
 inline uint8_t wx_code(JsonVariantConst v) {
   int c = v | -1;
@@ -414,6 +442,19 @@ template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out, Wx
     f.humidity = (int16_t) (hum.as<float>() + 0.5f);
   if (wind.is<float>() && wind.as<float>() >= 0.0f && wind.as<float>() < 500.0f)
     f.wind10 = (int16_t) (wind.as<float>() * 10.0f + 0.5f);
+  using detail::wx_more;
+  f.more.uv10 = wx_more(cur["uv_index"], 0, 30, 10);
+  f.more.gust10 = wx_more(cur["wind_gusts_10m"], 0, 500, 10);
+  f.more.dew10 = wx_more(cur["dew_point_2m"], -150, 120, 10);
+  f.more.sight = wx_more(cur["visibility"], 0, detail::kWxSightMax * 1000, 0.1f);  // m
+  f.more.clouds = wx_more(cur["cloud_cover"], 0, 100, 1);
+  f.more.press10 = wx_more(cur["pressure_msl"], 850, 1100, 10);
+  // Snowfall is what fell in the reply's last `interval` seconds, in cm
+  const float span = cur["interval"] | 0.0f;
+  if (span >= 60)
+    f.more.snow10 = wx_more(cur["snowfall"], 0, 50 * span / 3600, 100 * 3600 / span);
+  f.more.depth = wx_more(cur["snow_depth"], 0, 30, 1000);  // m
+  f.more.rain100 = wx_more(doc["daily"]["precipitation_sum"][0], 0, 320, 100);
   JsonVariantConst elev = doc["elevation"];
   if (elev.is<float>() && wx_elev_ok(elev.as<float>()))
     f.elev_m = (int16_t) lroundf(elev.as<float>());
@@ -513,8 +554,57 @@ inline bool wx_roll_day(WxForecast &f, int32_t today) {
     f.sunset[i] = i + 1 < kWxSunDays ? f.sunset[i + 1] : kWxNoSun;
   }
   f.day0 = today;
+  f.more.rain100 = kWxNoFact;  // yesterday's
   return true;
 }
+
+// The pressure over the last 3 hours, from the forecasts the panel has read:
+// no source is asked for it. Another town or source starts it over.
+struct WxPressure {
+  static constexpr size_t kKept = 8;
+  static constexpr int64_t kEveryS = 25 * 60;
+  int64_t at[kKept]{};
+  int16_t p10[kKept]{};
+  uint8_t n{0};
+  uint8_t own{0};
+
+  void clear() { this->n = 0; }
+  void add(int64_t now, const WxForecast &f) {
+    if (now <= 0 || f.more.press10 == kWxNoFact)
+      return;
+    if (this->n > 0 && (f.own != this->own || now < this->at[this->n - 1]))
+      this->n = 0;
+    this->own = f.own;
+    if (this->n > 0 && now - this->at[this->n - 1] < kEveryS)
+      return;
+    if (this->n == kKept) {
+      this->n--;
+      for (size_t i = 0; i < this->n; i++) {
+        this->at[i] = this->at[i + 1];
+        this->p10[i] = this->p10[i + 1];
+      }
+    }
+    this->at[this->n] = now;
+    this->p10[this->n++] = f.more.press10;
+  }
+  // Tenths of a hPa it has gone up since about 3 hours before `now`;
+  // kWxNoFact with no reading from then.
+  int16_t trend(int64_t now, const WxForecast &f) const {
+    constexpr int64_t kBack = 3 * 3600, kOff = 40 * 60;
+    if (f.more.press10 == kWxNoFact || f.own != this->own)
+      return kWxNoFact;
+    int64_t best = kOff + 1;
+    int16_t was = 0;
+    for (size_t i = 0; i < this->n; i++) {
+      const int64_t off = now - this->at[i] - kBack, far = off < 0 ? -off : off;
+      if (far < best) {
+        best = far;
+        was = this->p10[i];
+      }
+    }
+    return best <= kOff ? (int16_t) (f.more.press10 - was) : kWxNoFact;
+  }
+};
 
 // The firmware's entry points, reading the HTTP reply straight from the
 // socket (byte_source.h). They are compiled once, in espn_parse.cpp:
@@ -881,9 +971,9 @@ inline WxHold wx_hold_from_stored(uint8_t v) { return v < kWxHolds ? (WxHold) v 
 // The wxlook setting, the Weather page's look (weather_page.h), numbered as
 // the Flights page's fllook is: 0 the looks take turns, a different one each
 // time the page comes up, then one number per look: 1 the sky, 2 the big
-// picture, 3 the day ahead.
-enum class WxLook : uint8_t { SKY, BIG, DAY };
-constexpr uint8_t kWxLooks = 3;                   // the looks, all in the turns
+// picture, 3 the day ahead, 4 the posters.
+enum class WxLook : uint8_t { SKY, BIG, DAY, POSTERS };
+constexpr uint8_t kWxLooks = 4;                   // the looks, all in the turns
 constexpr uint8_t kWxLookPicks = kWxLooks + 1;    // and taking turns
 constexpr uint8_t kWxLookTurns = 0, kWxLookSky = 1;
 constexpr uint8_t kWxLookDefault = kWxLookSky;
