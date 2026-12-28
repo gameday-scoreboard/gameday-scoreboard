@@ -29,10 +29,10 @@ A backup from another panel leaves this panel's nickname, its own address and it
 ## What's in the file
 
 - The panel's **Nickname**.
-- What the panel shows: **Favorite teams** or **Live games**. A backup saved in **My team** comes back in Favorite teams, and its team is left out. A backup saved in Live games comes back in Live games.
+- What the panel shows: **Favorite teams** or **Live games**.
 - Your favorites in their order, and what the WiZmote's buttons 1 to 4 are set to: a team, a playlist, a league's live games or a page
 - **Only today's games**, **Jump to the action**, **Score banner** and **Favorites take over**
-- The Live games leagues, **Switch every** and **Pick the best game**. A backup saved on v2026.11.2 or older brings **Pick the best game** back only when it was off. The switch started on in those releases, so a saved on may not be your choice, and the panel keeps its own setting instead.
+- The Live games leagues, **Switch every** and **Pick the best game**.
 - **Game comes up before the start**, **Stays after the final** and what the panel does with **Two teams at once**
 - The [Sync with my TV](/using/modes/#sync-with-my-tv) delay
 - **How many games** and **Look** under **Games at once**
@@ -76,7 +76,7 @@ The panel checks the whole file before it changes anything. If a setting in it h
 
 A backup from a panel on a later release usually restores fine. If it has something this panel's firmware doesn't have yet, like a team, a league, a timezone, a scene on the F1 or Golf page, a **Fight cards** choice for UFC, a row of your rotation or a setting, or a number past what this panel takes, the page lists what it left out, like **This panel's firmware doesn't have: favs=epl:9999** or **mode=6**, and restores everything else. A favorite it leaves out leaves its slot empty, so the teams after it keep their remote buttons. A team listed in two favorite slots comes back once, in the first, with the second slot empty.
 
-The ticker's **Speed** from a backup saved when it ran 1 to 10 is left out and listed as **scroll**, since a number on that scale isn't the same speed now. The panel keeps its own; set it again under **Line at the bottom** if you like. See [Speed](/using/ticker/#speed).
+An old backup can leave out the ticker's **Speed**, listed as **scroll**, **Pick the best game**, or the team from the old My team mode. Set them again on the device page.
 
 A message list address this panel's firmware can't read, like one from a later release that takes another kind of address, is left out and listed the same way instead of stopping the whole restore.
 
