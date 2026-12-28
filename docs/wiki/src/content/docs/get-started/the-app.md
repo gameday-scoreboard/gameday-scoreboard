@@ -1,6 +1,6 @@
 ---
 title: "The Game Day app"
-description: "What the Game Day app for iPhone and Android does, where its settings are, how the panel's QR code opens it, and how to manage without a phone app."
+description: "What the Game Day app for iPhone and Android does, where its settings are, what its Home tab shows, and how to manage without a phone app."
 sidebar:
   order: 4
 ---
@@ -167,6 +167,26 @@ When the panel answers but its scores or forecast stop, **Home** says whose prob
 With no game up, the headline gets a line under it that says what to do or when the panel tries again. On iPhone that line comes with the panel on **Scoreboard** or **Weather**, once the panel has checked your internet. During a game, just the headline shows: at the top of the card on iPhone, by the score on Android. On iPhone, **Can't get online** shows with another page up too, like **Clock**. The headline goes away by itself once the panel gets through.
 
 To see them on the demo panel, tap **Stop the demo's scores or weather** in the menu under its name on iPhone. On Android, every fourth tap on **Refresh** shows one. Each stays for a minute. A real panel needs firmware newer than v2026.12.1.
+:::
+
+When the panel shows its thermometer or plug in the corner, **Home** shows the same words under the game, **Running warm** or **Power dipped**, with what to do. There's nothing to press: it goes when the panel's icon does. See [Icons in the corner](/help/panel-messages/#icons-in-the-corner).
+
+:::note[Coming in the next app update]
+On iPhone and Android, when the panel couldn't verify the server its scores, logos or forecast come from, a notice on **Home** says which, as on the device page. They still show. The same notice is in **Device > Updates**, and both also say when the panel couldn't verify the update server, so nothing was installed. **What to do** opens the steps, and the notice goes when the panel's own does. See [The device page says it couldn't verify a server](/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server).
+:::
+
+:::note[Coming in the next app update]
+On iPhone and Android, that notice also says when the panel has no time because it couldn't verify the server it would take it from. The panel needs the time before it can show scores, so until its clock is set, **Home** says **Waiting on ESPN** in place of a game.
+:::
+
+While the night schedule has the panel dimmed or dark, **Home** says so under the game, like **Night mode until 7:00 AM**, with what brings the panel back. See [Night schedule](/using/brightness-and-clock/#night-schedule).
+
+Under **Night mode until**, **Turn on for tonight** puts the panel back at its normal brightness for the rest of the night. Turning **Panel on** back on during the night does the same. **Home** then says **Night mode off until** the next start time, like **Night mode off until 11:00 PM**, and **Back to night mode** goes back to the schedule. During a live game of yours on a dimmed night, or a race, a golf round or a bout you follow, there's no button, since the panel is already at its normal brightness. The next night the schedule runs as usual.
+
+On Android, once the panel runs firmware where the night schedule switches **Panel on** off, a line under **Panel on** says why while the screen is off for the night, like **Screen off for the night, until 7:00 AM**. **Turn on for tonight** is there, in place of the one under **Night mode until**. A panel you turned off yourself in the night hours shows no line. The demo panel does this too.
+
+:::note[Coming in the next app update]
+On iPhone, the line under **Panel on** says why the screen is off for the night too, with **Turn on for tonight**.
 :::
 
 ### Display and Device

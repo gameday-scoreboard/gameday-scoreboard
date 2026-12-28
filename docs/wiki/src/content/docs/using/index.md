@@ -9,9 +9,13 @@ You control the panel from three places. The **Game Day app** sets it up and cha
 
 ## In this section
 
-- [The device page](/using/device-page/): the live picture, the team chooser and every setting.
+- [The device page](/using/device-page/): the ways to open it, the live picture and the Home tab.
+- [Device page: Teams tab](/using/device-page-teams/): favorites, the team chooser and what happens when your teams play.
+- [Device page: Display tab](/using/device-page-display/): what shows before, during and between games, and at night.
+- [Device page: Device tab](/using/device-page-device/): the panel's name, Wi-Fi, updates, the remote, help and resets.
 - [Show: Favorite teams, Live games](/using/modes/): what the panel follows and what it shows when nothing is on.
 - [Favorite teams](/using/favorites/): up to 16 teams in priority order.
+- [Playlists](/using/playlists/): groups of your favorites, or a whole sport, to play instead of all of them.
 - [Two or four games at once](/using/games-on-screen/): more than one live game on the panel together.
 - [Between games](/using/between-games/): the planes overhead, the weather, effects, a clock, pictures and messages when your teams aren't playing.
 - [Your own rotation](/using/rotation/): your screens and pictures in turn, in your order, each for as long as you say.

@@ -11,7 +11,7 @@ To follow one team, make it your only favorite.
 
 ## Favorite teams
 
-The panel cycles through up to 16 favorite teams, and a favorite's game takes the panel shortly before kickoff. With one favorite, the panel follows that one team. See [Favorite teams](/using/favorites/) for how it works, its settings and playlists. **Playing** on the Home tab also has a row for each sport you follow, and rows for bowl season, the NFL playoffs and the NCAA volleyball tournament while each is on; see [Tournament rows](/using/playlists/#tournament-rows-bowl-games-nfl-playoffs-and-ncaa-volleyball).
+The panel cycles through up to 16 favorite teams, and a favorite's game takes the panel shortly before kickoff. With one favorite, the panel follows that one team. See [Favorite teams](/using/favorites/) for how it works and its settings, and [Playlists](/using/playlists/) to play a group of them. **Playing** on the Home tab also has a row for each sport you follow, and rows for bowl season, the NFL playoffs and the NCAA volleyball tournament while each is on; see [Tournament rows](/using/playlists/#tournament-rows-bowl-games-nfl-playoffs-and-ncaa-volleyball).
 
 ### How a team's game is shown
 

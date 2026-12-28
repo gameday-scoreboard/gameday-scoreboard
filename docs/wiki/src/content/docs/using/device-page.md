@@ -1,6 +1,6 @@
 ---
 title: "The device page"
-description: "The web page your panel serves: its live picture, which you can tap to change what it shows, your teams, every setting, a search for settings, and firmware updates."
+description: "The web page your panel serves: its live picture, which you can tap to change what it shows, the Home tab, a search for settings, and what is on the Teams, Display and Device tabs."
 sidebar:
   order: 2
 ---
