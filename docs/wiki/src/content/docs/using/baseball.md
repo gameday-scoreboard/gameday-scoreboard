@@ -32,7 +32,7 @@ In Favorite teams, your team has a row in the [Up next list](/using/device-page/
 
 Between half innings the ticker shows each team's hits and errors instead, with the series when there is one.
 
-On a 128-wide board the records under the logos step aside during a half inning, so the inning row reads on its own, and come back between half innings and at the final. **Team records** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
+On a 128-wide board the records under the logos step aside during a half inning, so the inning row reads on its own, and come back between half innings and at the final. **Team records** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page-display/#team-records).
 
 On a single 64x64 panel the diamond sits between the two scores, with the outs as three dots under it. The count is in the ticker.
 
@@ -67,7 +67,7 @@ The ticker says "Final", or "Final/10" after extra innings, with each team's hit
 
 At the final the board takes turns, 10 seconds each, with the line score: runs by inning in groups of three, then runs, hits and errors, like a box score. An inning the home team didn't need to bat in shows an x. A long extra-inning game drops the groups, and a very long one shows runs, hits and errors alone. On a 64x64 panel it's runs, hits and errors, the teams side by side under their abbreviations.
 
-A **Game leaders** card joins the turns: each team's logo and abbreviation with its starting pitcher's line and its top hitter, like "Jax 4.0 IP 2 ER 6 K" and "Diaz 2-4 1 HR". It shows once after the 5th inning and takes its turn at the final. On a 64x64 panel it's the pitcher only, under each abbreviation, shortened to fit, like "Jax 4.0 IP". Turn it off under **What takes turns** on the [device page](/using/device-page/#what-takes-turns)'s Display tab.
+A **Game leaders** card joins the turns: each team's logo and abbreviation with its starting pitcher's line and its top hitter, like "Jax 4.0 IP 2 ER 6 K" and "Diaz 2-4 1 HR". It shows once after the 5th inning and takes its turn at the final. On a 64x64 panel it's the pitcher only, under each abbreviation, shortened to fit, like "Jax 4.0 IP". Turn it off under **What takes turns** on the [device page](/using/device-page-display/#what-takes-turns)'s Display tab.
 
 With **Last play** on, the final's ticker also runs the scoring plays the panel saw, like "T6 Riley homered to left, Acuna scored, ATL 2-0", and ESPN's headline for the game when it has one.
 

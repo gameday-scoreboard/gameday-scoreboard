@@ -138,7 +138,7 @@ When the network comes back, or the panel joins the one you gave it, it says **B
 
 On a bar, hotel or dorm Wi-Fi that lets the panel join but then wants you to sign in on a web page, the panel says **Wi-Fi needs sign-in, use home or a hotspot**, with the QR code for the app. The panel can't sign in to those pages, so set it up on a home network or a phone hotspot. The message goes away by itself once scores come through.
 
-The device page's Diagnostics count every Wi-Fi drop and its cause, and draw the last day of signal. See [The device page](/using/device-page/#diagnostics).
+The device page's Diagnostics count every Wi-Fi drop and its cause, and draw the last day of signal. See [The device page](/using/device-page-device/#diagnostics).
 
 ## The panel's address
 

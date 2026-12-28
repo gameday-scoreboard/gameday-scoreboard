@@ -11,7 +11,7 @@ While you follow a college football or men's college basketball team, the panel 
 
 The Top 25 shows when the panel follows a college football or men's college basketball team:
 
-- **Favorite teams**: one of your favorites is a college football or men's college basketball team, or the playlist that's playing has either [sport](/using/favorites/#sports-in-a-playlist) in it.
+- **Favorite teams**: one of your favorites is a college football or men's college basketball team, or the playlist that's playing has either [sport](/using/playlists/#sports-in-a-playlist) in it.
 - **Live games**: college football or men's college basketball is one of the leagues you picked, or one of your favorites is a team in either.
 
 A panel with no team picked yet doesn't show it.
@@ -36,7 +36,7 @@ A single 64x64 panel shows five teams a page, so a turn is five pages. A 128x64 
 
 ## Turning it off
 
-The Top 25 is on for every panel. To turn it off, open **What takes turns** on the [device page](/using/device-page/#what-takes-turns)'s Display tab and tap the **✕** beside **College Top 25**. A ranked team's rank in the ticker under the [game board](/using/football/#before-the-game) is always shown, with the card on or off.
+The Top 25 is on for every panel. To turn it off, open **What takes turns** on the [device page](/using/device-page-display/#what-takes-turns)'s Display tab and tap the **✕** beside **College Top 25**. A ranked team's rank in the ticker under the [game board](/using/football/#before-the-game) is always shown, with the card on or off.
 
 ## Where it comes from
 

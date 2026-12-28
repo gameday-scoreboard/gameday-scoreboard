@@ -28,7 +28,7 @@ A single 64x64 panel has no room for a second game, so the setting isn't on its 
 
 A game that was postponed says **PPD**, a canceled one **CANC** and a suspended one **SUSP**. The narrow rows in Hot seat on 128x64 have room for three letters.
 
-A [playlist](/using/favorites/#playlists) with **Only this list's games** on, or a remote button's team, shows its own teams' games alone.
+A [playlist](/using/playlists/) with **Only this list's games** on, or a remote button's team, shows its own teams' games alone.
 
 In Live games the panel looks for games that started or ended at least every three minutes, also while [**Pick the best game**](/using/modes/#live-games) waits for a break in play.
 

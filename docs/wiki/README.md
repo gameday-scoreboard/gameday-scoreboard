@@ -42,10 +42,10 @@ sidebar:
 
 A change often belongs on more than one page. Change each page the list names for it:
 
-- A device page row (a new setting, switch or button on the panel's own page): `using/device-page.md`, under its tab, and the page for its feature (`using/weather.md` for a Weather setting, and so on). Name the row in bold, as the page shows it.
+- A device page row (a new setting, switch or button on the panel's own page): the page for its tab (`using/device-page.md` for Home, `using/device-page-teams.md`, `using/device-page-display.md` or `using/device-page-device.md`), and the page for its feature (`using/weather.md` for a Weather setting, and so on). Name the row in bold, as the page shows it.
 - A screen shape or layout (a panel size, two rows, a bigger screen): `using/panel-sizes.md`, and `diy/panels.md` when a builder wires or hangs it differently.
 - A new saved setting: the list of what a backup holds in `using/backup.md`.
-- A change to what the phone app shows or does: `get-started/the-app.md`, plus the setup or pick-your-team steps it touches.
+- A change to what the phone app shows or does: `get-started/the-app.md` for Home and moving around, or the `get-started/app-*.md` page for that part of the app, plus the setup or pick-your-team steps it touches.
 - A new message the panel shows on its screen: `help/panel-messages.md`.
 - A new `/gameday/set` key: the page for the feature it sets, named as code, like `big`, and its row in the key tables on `using/local-api.md`.
 - A new `/gameday/...` route or `/gameday/action` action: `using/local-api.md`.
