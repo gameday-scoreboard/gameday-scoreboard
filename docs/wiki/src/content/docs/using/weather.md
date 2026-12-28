@@ -52,7 +52,7 @@ Over the sky, top left:
 
 - The temperature now in big numbers, like **62°**
 - What it feels like outside, like **Feels like 57°** (**Feels 57°** on a single 64x64 panel)
-- The sky in words, like **Some clouds**
+- The sky in words, like **Some clouds**, or **Storms** for any thunderstorm, heavy ones and ones with hail too
 
 The three start on one edge, a few pixels in from the side of the screen. Each letter has a dark edge in the sky's own color, so it reads over bright clouds and falling snow.
 
