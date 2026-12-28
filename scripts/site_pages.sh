@@ -42,7 +42,8 @@ pick() {
 }
 
 selftest() {
-  local bad=0
+  local bad=0 self
+  self=$(realpath "$0")
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
@@ -52,17 +53,18 @@ selftest() {
   commit() { mkdir -p "$(dirname "$1")"; echo "$2" > "$1"; git add -A; git commit -qm "$3"; }
   # check <what> <page wanted> <text the missed line has, or - for none>
   check() {
-    local got page missed named=no
+    local got page missed named=no code=0
     git clone -q -b main "$tmp/origin" "$tmp/run"
     : > "$tmp/out"
-    got=$(cd "$tmp/run" && GITHUB_OUTPUT="$tmp/out" pick) || got="failed: $got"
+    # A process of its own: a function called before || ignores set -e.
+    got=$(cd "$tmp/run" && GITHUB_OUTPUT="$tmp/out" bash "$self" 2>&1) || code=$?
     page=$(cat "$tmp/run/docs/site/index.html")
     missed=$(sed -n 's/^missed=//p' "$tmp/out")
     if [ "$3" = - ]; then [ -n "$missed" ] || named=yes; elif [[ "$missed" == *"$3"* ]]; then named=yes; fi
-    if [ "$page" = "$2" ] && [ "$named" = yes ] && [ "$(cat "$tmp/run/firmware")" = main ] && [ ! -e "$tmp/run/docs/site/gone.html" ]; then
+    if [ "$code" = 0 ] && grep -q '^missed=' "$tmp/out" && [ "$page" = "$2" ] && [ "$named" = yes ] && [ "$(cat "$tmp/run/firmware")" = main ] && [ ! -e "$tmp/run/docs/site/gone.html" ]; then
       echo "ok   $1"
     else
-      echo "BAD  $1: page $page, missed '$missed' ($got)"
+      echo "BAD  $1: exit $code, page $page, missed '$missed' ($got)"
       bad=1
     fi
     rm -rf "$tmp/run"
@@ -96,15 +98,30 @@ selftest() {
   git rm -q docs/site/index.html
   commit docs/site/index.html again "Fix it again, copied by hand"
   git checkout -q main
-  commit docs/site/gone.html x "A page"
-  git rm -q docs/site/gone.html
-  commit other y "Take the page down"
+  commit other y "Another hotfix"
   check "a fix with no source commit is named" fixed "copied by hand"
 
   git checkout -q "$BRANCH"
   git merge -q --no-edit main
   git checkout -q main
   check "$BRANCH caught up: its pages again" again -
+
+  commit docs/site/gone.html x "A page"
+  git checkout -q "$BRANCH"
+  git merge -q --no-edit main
+  git rm -q docs/site/gone.html
+  git commit -qm "Take the page down"
+  git checkout -q main
+  check "a page $BRANCH took down is gone" again -
+
+  git clone -q -b main "$tmp/origin" "$tmp/run"
+  git -C "$tmp/run" remote set-url origin "$tmp/nowhere"
+  if (cd "$tmp/run" && bash "$self" > "$tmp/out" 2>&1) || ! grep -q "Couldn't ask GitHub" "$tmp/out"; then
+    echo "BAD  GitHub doesn't answer: the run must stop"
+    bad=1
+  else
+    echo "ok   GitHub doesn't answer: the run stops"
+  fi
 
   cd /
   return "$bad"
