@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The night schedule: between two times the owner sets, the panel runs at
-// its own night brightness or turns the screen off. A live game of the
-// owner's team or one of their favorites lights it at the normal brightness
-// until the game ends, and the owner can skip the rest of a night (a remote
-// press, a team pick, Power on). Off out of the box. Pure, with no ESPHome includes,
-// so the host tests compile it directly.
+// its own night brightness or switches its light off. A dimmed night goes to
+// the normal brightness for a live game of the owner's team or one of their
+// favorites, or a race, golf round or bout they follow, until it ends; a
+// screen-off night stays dark whatever is on. The owner can skip the rest of
+// either (a remote press, a team pick, Power on). Off out of the box. Pure,
+// with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
 #include <cstdint>
@@ -118,24 +119,25 @@ enum class Night : uint8_t {
   DAY = 0,   // off, outside its hours, or no clock yet
   DIM,       // at the night brightness
   DARK,      // screen off
-  GAME,      // its hours, but a live game of the owner's has the panel lit
+  GAME,      // its hours, at the normal brightness: a dimmed night with a game, race, round or bout of the owner's, or Keep score up (wake.h)
   SKIPPED,   // its hours, but the owner turned it off for the rest of this night
 };
 
 // clock_valid false (no time yet) never darkens the panel: a dark panel
-// that can't say why looks broken.
+// that can't say why looks broken. Screen off comes before a live game, also
+// one that was on when the night began: only the owner lights it (skipped).
 inline Night night_state(const NightPrefs &p, bool clock_valid, int minute, bool owner_live, bool skipped = false) {
   if (!p.on || !clock_valid || !night_window(p.start, p.end, minute))
     return Night::DAY;
   if (skipped)
     return Night::SKIPPED;
-  if (owner_live)
-    return Night::GAME;
-  return p.screen_off ? Night::DARK : Night::DIM;
+  if (p.screen_off)
+    return Night::DARK;
+  return owner_live ? Night::GAME : Night::DIM;
 }
 
 // True when the schedule has the panel dim or dark, the states an owner's
-// press takes it out of. A live game already has it lit.
+// press takes it out of. In GAME it is lit already.
 inline bool night_holding(Night state) { return state == Night::DIM || state == Night::DARK; }
 
 // When a night skipped at `now` (seconds, local minute `minute`) is over:
@@ -193,6 +195,127 @@ inline uint8_t night_brightness(uint8_t day, Night state, const NightPrefs &p) {
     default:
       return day;
   }
+}
+
+// What the schedule does with the panel's light (the Display light, Panel on):
+// a screen-off night switches it off, and the end of the night, a skip or a
+// change to a dimmed night switches back on only what the schedule switched off.
+// Before it goes off the panel says good night (night_screen.cpp).
+static const uint32_t kNightByeMs = 8000;
+
+struct NightLight {
+  uint32_t bye_ms{0};  // when the goodnight screen went up, 0 while it isn't up
+  bool off{false};     // the schedule switched the light off
+};
+
+enum class NightLightDo : uint8_t {
+  NONE,
+  BYE,  // put the goodnight screen up; the step after kNightByeMs is OFF
+  OFF,
+  ON,
+};
+
+// Keep score lights a dark panel for its game (keep_score_screen.cpp) and
+// leaves it as it found it.
+struct NightBorrow {
+  bool skips{false};   // lighting it skips the rest of the night, taken back when the game ends
+  bool theirs{false};  // somebody had it off, not the schedule: it goes back off first
+};
+inline NightBorrow night_borrow(const NightLight &l, Night state) { return {night_holding(state), !l.off}; }
+
+// One step, for what the schedule wants now. light_on: the Display light is
+// on. say_bye false goes dark at once: a start inside the night hours.
+inline NightLightDo night_light_step(NightLight &l, Night next, bool light_on, bool say_bye, uint32_t now_ms) {
+  if (next != Night::DARK) {
+    l.bye_ms = 0;
+    const bool ours = l.off;
+    l.off = false;
+    return ours && !light_on ? NightLightDo::ON : NightLightDo::NONE;
+  }
+  if (!light_on) {
+    // Off already: the schedule's doing (off stays set) or somebody else's,
+    // whose light stays off in the morning.
+    l.bye_ms = 0;
+    return NightLightDo::NONE;
+  }
+  if (say_bye && l.bye_ms == 0) {
+    l.bye_ms = now_ms == 0 ? 1 : now_ms;
+    return NightLightDo::BYE;
+  }
+  if (say_bye && now_ms - l.bye_ms < kNightByeMs)
+    return NightLightDo::NONE;
+  l.bye_ms = 0;
+  l.off = true;
+  return NightLightDo::OFF;
+}
+
+// A start with the light already off for the night (RTC memory kept, but a
+// brownout can lose the clock): without the time nobody can tell whether the
+// night is over, so the light waits for it. Not past kNightClockWaitMs: a
+// dark panel that never gets the time lights, as night_state has it.
+static const uint32_t kNightClockWaitMs = 120000;
+inline bool night_wait_clock(bool kept_off, bool clock_valid, bool in_setup, uint32_t up_ms) {
+  return kept_off && !clock_valid && !in_setup && up_ms < kNightClockWaitMs;
+}
+
+// How the last run left the light in the night hours, kept until a look with
+// the time known has used it, and what happened to the light before that.
+enum class NightKept : uint8_t {
+  NONE = 0,
+  OURS,    // off, switched off by the schedule
+  THEIRS,  // off, switched off by anybody else, before a crash or a dip in the power
+};
+struct NightBoot {
+  NightKept kept{NightKept::NONE};
+  bool moved{false};     // the light has changed since: the wait ran out and lit it, or somebody switched it off
+  uint32_t taken_ms{0};  // when somebody switched it on, 0 for nobody
+};
+
+// One look at the kept light, before night_light_step, which handles the
+// schedule's own (OURS) from there. next is DAY while the time isn't known.
+// asleep: After the game switched the light off.
+inline NightLightDo night_boot_step(NightBoot &b, Night next, bool clock_valid, bool in_setup, bool asleep) {
+  const bool theirs = b.kept == NightKept::THEIRS;
+  if (clock_valid || in_setup)
+    b.kept = NightKept::NONE;
+  if (in_setup)  // Reset Wi-Fi or a factory reset: setup needs the screen
+    return theirs && !b.moved ? NightLightDo::ON : NightLightDo::NONE;
+  if (clock_valid && next != Night::DAY)
+    return theirs && b.moved ? NightLightDo::OFF : NightLightDo::NONE;
+  // The hours are over, so it lights as after any other crash, or the
+  // wait for the time is.
+  const bool light = theirs && !b.moved && !asleep;
+  b.moved = b.moved || b.kept != NightKept::NONE;
+  return light ? NightLightDo::ON : NightLightDo::NONE;
+}
+
+// Somebody switched the light before the time was known, or picked something
+// on a lit panel. On: the panel is theirs and what was kept is dropped. Off:
+// it stays off like any light switched off by hand. ESPHome reports an off on
+// a light that is off already too, which changes nothing.
+inline void night_boot_hand(NightBoot &b, bool on, uint32_t now_ms) {
+  if (on) {
+    b.kept = NightKept::NONE;
+    b.taken_ms = now_ms == 0 ? 1 : now_ms;
+    return;
+  }
+  if (b.kept != NightKept::NONE && !b.moved)
+    return;
+  if (b.kept != NightKept::NONE || b.taken_ms != 0) {
+    b.kept = NightKept::THEIRS;
+    b.moved = true;
+  }
+  b.taken_ms = 0;
+}
+
+// The first look with the time known, at `now` (local minute `minute`), after
+// somebody switched the light on ago_s seconds earlier: true when that was in
+// this same night, which it then skips like any other turn on in the hours.
+// The offsets (night_skip_until) count a clock change in between.
+inline bool night_boot_skips(const NightPrefs &p, Night next, int minute, int64_t now, uint32_t ago_s,
+                             NightUtcOffset offset) {
+  const int64_t into = (int64_t) ((minute - p.start + kMinutesPerDay) % kMinutesPerDay) * 60 + now % 60;
+  return night_holding(next) && (int64_t) ago_s + offset(now) - offset(now - ago_s) <= into;
 }
 
 // For the state document's night_now and the log

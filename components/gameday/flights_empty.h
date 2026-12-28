@@ -46,6 +46,33 @@ inline bool fl_far_after(uint8_t pick, const Sky &read, float near_km) {
   return true;
 }
 
+// The card after a read: pick_card's pick among the planes within near_km
+// only, so a plane first heard while looking farther out takes the card
+// when it comes within the distance, and its time on the card (a rare
+// plane's banner, flights_rare.h) starts then. card is the card's address
+// ("" for none) and card_ms when it took the card; now is the read's time.
+// Returns the card's index in read, -1 for none.
+inline int fl_card_after(const Sky &read, float near_km, char (&card)[8], uint32_t &card_ms, uint32_t now,
+                         FlRareMode mode, FlRareKind kind) {
+  const int i = pick_card(read, card, mode, kind, near_km);
+  if (i < 0) {
+    card[0] = '\0';
+  } else if (strcmp(read.p[i].hex, card) != 0) {
+    memcpy(card, read.p[i].hex, sizeof(card));
+    card_ms = now;
+  }
+  return i;
+}
+
+// The plane whose route is looked up: the card's, else while looking
+// farther out the nearest plane in the read, the one the far look draws
+// (fl_quiet). -1 for none.
+inline int fl_route_plane(const Sky &read, int card, bool far) {
+  if (card >= 0)
+    return card;
+  return far && read.n > 0 ? 0 : -1;
+}
+
 // The line under "Quiet sky" when looking farther out finds no plane to
 // show. read_km is how far the read on hand went: until a read has gone out
 // to far_km, saying nothing is within it would be a guess, so it says where

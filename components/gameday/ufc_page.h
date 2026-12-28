@@ -15,8 +15,6 @@
 // 128x128 and 256x64: bigger faces and the clock in a font twice the size
 // (ufc_faces_square, ufc_faces_strip), the flags board's rows in bigger
 // letters (ufc_rows_big) and Up next around the bigger faces (ufc_next_big).
-// Their other scenes still draw the two panel picture in the top left
-// 128x64 (ufc_card_part).
 //
 // Flags and rows, when ESPN has no picture of one of them: a row per fighter
 // with the corner's colour, the country's flag and the name, then the state,
@@ -150,7 +148,7 @@ inline void ufc_fill(UfcCanvas &c, int x0, int y0, int x1, int y1, uint32_t rgb)
 
 // The 256x64 strip and the 128x128 square get a canvas their own size and
 // layouts of their own. Three panels in a row (192x64) keep the 128x64
-// board in their left two, as the Golf page does.
+// board in their left two, with the card beside it (ufc_column.h).
 inline bool ufc_fills(const UfcCanvas &c) { return c.w >= 256 || c.h >= 128; }
 inline bool ufc_square(const UfcCanvas &c) { return c.h >= 128; }
 
@@ -162,23 +160,23 @@ inline int ufc_face_side(const UfcCanvas &c) {
   return c.w >= 128 ? 28 : 22;
 }
 
-// A bigger canvas's top left 128x64 to draw a two panel scene in, for the
-// scenes with no layout of their own on a bigger screen. The scene clears
-// its own 128x64; ufc_card_rest clears the rest of the canvas.
-inline UfcCanvas ufc_card_part(const UfcCanvas &c) {
-  UfcCanvas part = c;
-  part.w = c.w < 128 ? c.w : 128;
-  part.h = c.h < 64 ? c.h : 64;
-  part.stride = c.stride != 0 ? c.stride : c.w;
-  return part;
+// A w x h part of a canvas with its top left at (x, y), to draw a scene in:
+// what the scene draws lands in the canvas, at the canvas's stride
+inline UfcCanvas ufc_view(const UfcCanvas &c, int x, int y, int w, int h) {
+  UfcCanvas v = c;
+  const int stride = c.stride != 0 ? c.stride : c.w;
+  v.px = c.px != nullptr ? c.px + (size_t) y * stride + x : nullptr;
+  v.w = w, v.h = h, v.stride = stride;
+  return v;
 }
 
-// The canvas outside ufc_card_part, cleared
-inline void ufc_card_rest(UfcCanvas &c) {
-  if (c.w > 128)
-    ufc_fill(c, 128, 0, c.w - 1, c.h < 64 ? c.h - 1 : 63, 0x000000);
-  if (c.h > 64)
-    ufc_fill(c, 0, 64, c.w - 1, c.h - 1, 0x000000);
+// A fighter's picture in a spot `side` pixels a side: the face, red's facing
+// right and blue's left, or the 28 pixel flag in the middle of the spot
+inline void ufc_spot(UfcCanvas &c, int x, int y, int side, const UfcPic &pic, bool face, bool blue) {
+  if (face)
+    ufc_pic(c, x, y, pic, side, blue);
+  else
+    ufc_pic(c, x + (side - 28) / 2, y + (side - 28) / 2, pic, 28, false, 200);
 }
 
 // ---- What a frame says -----------------------------------------------------

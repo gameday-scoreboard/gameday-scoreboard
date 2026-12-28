@@ -5,6 +5,8 @@
 // The kinds and the owner's setting are celeb_plan.h, each sport's big plays
 // celeb_<sport>.h, the animations celebrate_fx.h.
 #pragma once
+#include <algorithm>
+#include <cstring>
 #include <cstdint>
 #include <string>
 
@@ -39,17 +41,35 @@ inline bool celeb_three_play(const GameSnapshot &cur, bool ours) {
 }
 
 // Who won, the way each sport's splash decides it: more points, or in soccer
-// a shootout (shootout_decides).
-inline bool celeb_team_won(const GameSnapshot &cur) {
+// a shootout (shootout_decides). Above 0 the board's own side, below 0 the
+// other one, 0 level.
+inline int celeb_margin(const GameSnapshot &cur) {
+#if SOCCER_TWO_LEGS()
+  if (tie_decides(cur))
+    return cur.soc.through;
+#endif
   if (shootout_decides(cur))
-    return cur.soc.team_shootout > cur.soc.opp_shootout;
-  return cur.team_score > cur.opp_score;
+    return cur.soc.team_shootout - cur.soc.opp_shootout;
+  return cur.team_score - cur.opp_score;
 }
+inline bool celeb_team_won(const GameSnapshot &cur) { return celeb_margin(cur) > 0; }
+
+// Whether decide_splash's answer is a win.
+inline bool splash_wins(const Splash &splash) { return splash.text.find("WINS") != std::string::npos; }
 
 // The win's second line: the winner's points first, and a shootout in
 // brackets after the score, "1-1 (4-3)", or "1-2 (4-3)" after a second leg.
 inline std::string celeb_final_line(const GameSnapshot &cur, bool team_won) {
   int a = team_won ? cur.team_score : cur.opp_score, b = team_won ? cur.opp_score : cur.team_score;
+#if SOCCER_TWO_LEGS()
+  // A second leg's win is the tie's: "AGG 7-5", or "3-3 (5-4)" on penalties.
+  if (tie_decides(cur)) {
+    a = team_won ? cur.soc.team_total : cur.soc.opp_total;
+    b = team_won ? cur.soc.opp_total : cur.soc.team_total;
+    if (!shootout_decides(cur))
+      return "AGG " + std::to_string(a) + "-" + std::to_string(b);
+  }
+#endif
   std::string line = std::to_string(a) + "-" + std::to_string(b);
   if (shootout_decides(cur)) {
     int sa = team_won ? cur.soc.team_shootout : cur.soc.opp_shootout;
@@ -128,7 +148,7 @@ inline CelebPlan decide_celebration(const GameSnapshot &prev, const GameSnapshot
     return p;
   }
 
-  const bool win = splash.text.find("WINS") != std::string::npos;
+  const bool win = splash_wins(splash);
   // Whose splash: a win is the winner's (the shootout decides a level soccer
   // final, as soccer_splash does); a score is the side whose points moved
   // (both can move in one read; the splash picked ours).
@@ -149,6 +169,15 @@ inline CelebPlan decide_celebration(const GameSnapshot &prev, const GameSnapshot
     return p;
   }
 
+  // The CFP title game or the Super Bowl, for the winner's fans: they're
+  // champions, and the confetti falls in both of the team's colors. A panel
+  // with neither team or both in its favorites (neutral) says who won.
+  if (win && ours && !neutral && cur.sport == Sport::FOOTBALL && tourney_title_named(cur.game_name) != 0) {
+    p.text = "CHAMPIONS!";
+    if (cur.team_alt != 0 && cur.team_alt != splash.color)
+      p.alt = celeb_bright(cur.team_alt);
+  }
+
   if (!ours && !neutral) {
     p.kind = CelebKind::MUTED;
     p.color = celeb_dim(p.color);
@@ -166,7 +195,7 @@ inline CelebPlan decide_celebration(const GameSnapshot &prev, const GameSnapshot
     p.duration_ms = kCelebWinMs;
     return p;
   }
-  const int pts = ours ? delta : odelta;
+  const int pts = football_points(cur, ours ? delta : odelta);
   switch (cur.sport) {
     case Sport::FOOTBALL:
       if (pts >= 6 && pts <= 8) {
@@ -198,6 +227,12 @@ inline CelebPlan decide_celebration(const GameSnapshot &prev, const GameSnapshot
       p.kind = CelebKind::WAVE;
       p.duration_ms = kCelebWaveMs;
       return p;
+#if SPORT_LACROSSE()
+    case Sport::LACROSSE:
+      p.kind = CelebKind::LAX_GOAL;
+      p.duration_ms = kCelebLaxGoalMs;
+      return p;
+#endif
     case Sport::BASKETBALL:
     default:
       // Nothing but the win splashes here; a stray text gets the flash.
@@ -205,6 +240,18 @@ inline CelebPlan decide_celebration(const GameSnapshot &prev, const GameSnapshot
       p.duration_ms = kCelebFlashMs;
       return p;
   }
+}
+
+// The win screen of a final that isn't the board's game, one of two or four
+// on the screen: the winner's name, whichever side it is. NONE for a tie, a
+// game that was called off, or Celebrations off.
+inline CelebPlan win_celebration(const GameSnapshot &g, CelebLevel level) {
+  const int margin = celeb_margin(g);
+  if (!g.valid || g.state != GameState::POST || !g.completed || margin == 0)
+    return CelebPlan{};
+  const Splash splash{(margin > 0 ? g.team_abbr : g.opp_abbr) + " WINS!",
+                      parse_color(margin > 0 ? g.team_color : g.opp_color)};
+  return decide_celebration(g, g, splash, level, true);
 }
 
 // A score that drops out of a read and comes back is one the board has
@@ -245,7 +292,8 @@ struct CelebScoreHold {
   };
   Held team, opp, over;
 
-  void read(GameSnapshot &prev, const GameSnapshot &cur, uint32_t now) {
+  void read(GameSnapshot &prev, GameSnapshot &cur, uint32_t now) {
+    read_try(prev, cur);
     if (!celeb_same_game(prev, cur) || prev.team_id != cur.team_id) {
       *this = CelebScoreHold{};
       return;
@@ -326,13 +374,50 @@ inline bool celeb_latched(CelebKind k) { return k == CelebKind::THREE || celeb_i
 // same answer for its label; the host renderer for its own text.
 struct CelebTextPlace {
   int y;         // top of the first line
-  int font;      // 16, 12 or 8: the Spleen size
-  int line2_y;   // top of the second line (the win), -1 when none
+  int font;      // 24, 16, 12 or 8: the Spleen size
+  int line2_y;   // top of the second part (the win's score), -1 when none
 };
-inline CelebTextPlace celeb_text_place(CelebKind kind, int w, int h) {
+
+// A screen two modules tall (128x128): the celebration fills all of it, and
+// the words get bigger letters and lines of their own (celeb_label).
+inline bool celeb_tall(int w, int h) { return w >= 128 && h >= 128; }
+
+// lines and lines2 are how many lines the words and the second part take
+// (celeb_label counts them). font is the size celeb_label picked for a tall
+// screen; the others have one size each.
+inline CelebTextPlace celeb_text_place(CelebKind kind, int w, int h, int font = 24, int lines = 1, int lines2 = 0) {
+  if (celeb_tall(w, h)) {
+    // Spleen's line height equals its size; the label adds 2 between lines.
+    const int lh = font, block = (lines + lines2) * (lh + 2) - 2;
+    CelebTextPlace t{(h - block) / 2, font, -1};
+    switch (kind) {
+      case CelebKind::TOUCHDOWN:
+        t.y = (h - 22 - block) / 2;  // in the middle of the sky over the goalposts (22 rows)
+        break;
+      case CelebKind::HOME_RUN:
+        t.y = (h * 7 / 16 - block) / 2;  // over the top of the ball's flight
+        break;
+      case CelebKind::THREE:
+        t.y = h - block - 14;  // the ball flies over it to the hoop
+        break;
+#if SPORT_LACROSSE()
+      case CelebKind::LAX_GOAL:
+        t.y = (h * 5 / 16 - block) / 2;  // over the goal
+        break;
+#endif
+      default:
+        if (celeb_is_art(kind))
+          t.y = h + 4;  // the art draws its own title; the words sit off the board
+        break;
+    }
+    if (lines2 > 0 && !celeb_is_art(kind))
+      t.line2_y = t.y + lines * (lh + 2);
+    return t;
+  }
   const bool wide = w >= 128;
   CelebTextPlace t{0, wide ? 16 : 12, -1};
   const int lh = t.font;  // Spleen's line height equals its size
+  const int block = lines * (lh + 2) - 2;  // the label adds 2 between lines
   switch (kind) {
     case CelebKind::WIN:
       t.y = h / 2 - lh - 1;
@@ -345,18 +430,119 @@ inline CelebTextPlace celeb_text_place(CelebKind kind, int w, int h) {
       t.y = wide ? 4 : 2;  // the ball peaks under it and leaves high on the right
       break;
     case CelebKind::THREE:
-      t.y = h - lh - (wide ? 14 : 10);  // the ball flies over it to the hoop
+      // The ball flies over it to the hoop. Two lines keep 4 rows under them.
+      t.y = h - block - (wide ? 14 : lines > 1 ? 4 : 10);
       break;
+#if SPORT_LACROSSE()
+    case CelebKind::LAX_GOAL:
+      t.y = wide ? 2 : 5;  // over the goal
+      break;
+#endif
     default:
       if (celeb_is_art(kind)) {
         t.y = h + 4;  // the art draws its own title; the words sit off the board
         t.line2_y = -1;
         break;
       }
-      t.y = (h - lh) / 2;
+      t.y = (h - block) / 2;
       break;
   }
   return t;
+}
+
+namespace detail {
+// Letters in s: UTF-8 lead bytes, so an accented letter counts once.
+inline int celeb_letters(const std::string &s, size_t from = 0, size_t to = std::string::npos) {
+  int n = 0;
+  for (size_t i = from; i < s.size() && i < to; i++)
+    n += ((uint8_t) s[i] & 0xC0) != 0x80;
+  return n;
+}
+// The longest word in s, in letters.
+inline int celeb_longest_word(const std::string &s) {
+  int most = 0;
+  size_t i = 0;
+  while (i < s.size()) {
+    size_t sp = s.find(' ', i);
+    size_t e = sp == std::string::npos ? s.size() : sp;
+    int n = celeb_letters(s, i, e);
+    most = n > most ? n : most;
+    i = e + 1;
+  }
+  return most;
+}
+// s broken at spaces into lines of at most per letters, onto out; returns
+// how many lines. A word longer than a line keeps a line to itself.
+inline int celeb_break(const std::string &s, int per, std::string &out) {
+  int lines = 0, used = 0;
+  size_t i = 0;
+  while (i < s.size()) {
+    size_t sp = s.find(' ', i);
+    size_t e = sp == std::string::npos ? s.size() : sp;
+    const int n = celeb_letters(s, i, e);
+    if (e > i) {
+      if (lines > 0 && used + 1 + n <= per) {
+        out += ' ';
+        used += 1 + n;
+      } else {
+        if (lines > 0)
+          out += '\n';
+        lines++;
+        used = n;
+      }
+      out.append(s, i, e - i);
+    }
+    i = e + 1;
+  }
+  return lines;
+}
+
+// The glyphs spleen_24 carries (gameday-common.yaml lists the same ones):
+// upper case, digits and the marks in a celebration's words and score, as
+// ESPN abbreviations ("TA&M", "M-OH") and the fixed words use them. Text
+// with any other letter takes 8x16, which has every panel glyph.
+inline constexpr const char *kCelebBigGlyphs = " !&'()+-.0123456789:?ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+inline bool celeb_big_glyphs(const std::string &s) {
+  for (char c : s)
+    if (c == '\0' || !std::strchr(kCelebBigGlyphs, c))
+      return false;
+  return true;
+}
+}  // namespace detail
+
+// The label's words and where they go. On a tall screen the words and the
+// second part are broken into lines here, in Spleen 12x24 when every word
+// fits the width and 8x16 when one doesn't ("INTERCEPTION!" is 13 letters,
+// and 12x24 fits 10 across 128) or has a letter 12x24 doesn't carry;
+// elsewhere the label wraps them itself.
+struct CelebLabel {
+  std::string words;  // "\n" between lines
+  CelebTextPlace place;
+};
+inline CelebLabel celeb_label(CelebKind kind, const std::string &text, const std::string &line2, int w, int h) {
+  CelebLabel l;
+  if (!celeb_tall(w, h)) {
+    l.words = line2.empty() ? text : text + "\n" + line2;
+    // One size of letters, half as wide as they are tall: the label breaks
+    // words that don't fit a line itself, so only their place needs the count.
+    std::string broken;
+    const int font = w >= 128 ? 16 : 12;
+    const int lines = detail::celeb_break(text, w / (font / 2), broken);
+    l.place = celeb_text_place(kind, w, h, font, lines > 0 ? lines : 1);
+    return l;
+  }
+  const int longest = std::max(detail::celeb_longest_word(text), detail::celeb_longest_word(line2));
+  const bool big = longest * 12 <= w && detail::celeb_big_glyphs(text) && detail::celeb_big_glyphs(line2);
+  const int font = big ? 24 : 16;
+  const int per = w / (font / 2);  // Spleen is half as wide as it is tall
+  const int lines = detail::celeb_break(text, per, l.words);
+  int lines2 = 0;
+  if (!line2.empty()) {
+    l.words += '\n';
+    lines2 = detail::celeb_break(line2, per, l.words);
+  }
+  l.place = celeb_text_place(kind, w, h, font, lines > 0 ? lines : 1, lines2);
+  return l;
 }
 
 }  // namespace espn

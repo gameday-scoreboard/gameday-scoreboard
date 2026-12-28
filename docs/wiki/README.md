@@ -47,11 +47,18 @@ A change often belongs on more than one page. Change each page the list names fo
 - A new saved setting: the list of what a backup holds in `using/backup.md`.
 - A change to what the phone app shows or does: `get-started/the-app.md`, plus the setup or pick-your-team steps it touches.
 - A new message the panel shows on its screen: `help/panel-messages.md`.
-- A new `/gameday/set` key: the page for the feature it sets, named as code, like `big`.
+- A new `/gameday/set` key: the page for the feature it sets, named as code, like `big`, and its row in the key tables on `using/local-api.md`.
+- A new `/gameday/...` route or `/gameday/action` action: `using/local-api.md`.
 
 `scripts/docs_coverage.py` checks two of these on every pull request into `dev`: each device page row is named in bold on some page, and each `/gameday/set` key in `tests/fixtures/api/set_params.json` is named as code on some page. One that has no docs on purpose (an older key, a bench-only control) goes in `scripts/docs_coverage_allow.json` with its reason. The check also fails on an entry a page now names, or a row or key that is gone, so the list only shrinks. `python3 scripts/docs_coverage.py --list` shows where each row and key is named.
 
 Images go in `src/assets/` and are pulled in with a relative Markdown image link. Files in `public/` are served as they are.
+
+## Links
+
+`python3 scripts/docs_links.py`, from the top of the repo after `npm run build`, checks that every link between the docs, the install site and the panel's own page lands on a page and a heading that exist. The build alone passes with a broken one. It doesn't open links to other sites.
+
+`linked-from-outside.txt` lists the docs addresses that the phone apps, the app site or printed papers send people to. Those can't be changed once they're out, so when a page moves, add a redirect for its old address in `astro.config.mjs`. Link to a new page from outside this repo? Add its address there.
 
 ## The changelog page
 
@@ -59,6 +66,16 @@ Images go in `src/assets/` and are pulled in with a relative Markdown image link
 
 ## Publishing
 
-The site is published to docs.gameday-scoreboard.com by GitHub Pages in the [gameday-scoreboard/docs](https://github.com/gameday-scoreboard/docs) repo. Its Publish workflow builds this repo's `main` every 15 minutes and deploys it when `main` has moved, so what is live is always what customers run. Nothing is edited over there. Here, a pull request that touches `docs/wiki/` or `CHANGELOG.md` builds the site through the Docs workflow (`.github/workflows/docs.yml`) to catch broken pages.
+The site is published to docs.gameday-scoreboard.com by GitHub Pages in the [gameday-scoreboard/docs](https://github.com/gameday-scoreboard/docs) repo. Its Publish workflow checks this repo every 15 minutes and deploys the site when its pages have moved. It publishes `docs-current` while that branch has everything `main` has, and `main` otherwise, so what is live describes what customers run. Nothing is edited over there. Here, a pull request that touches `docs/wiki/`, a page in `docs/site/` or `CHANGELOG.md` builds the site and checks its links through the Docs workflow (`.github/workflows/docs.yml`).
 
 A pull request into `dev` that changes `firmware/` or `components/` must also change a page under `src/content/docs/`, or say why not on a line of the PR description: `No owner-visible change, no docs: <why>`. The reviewer checks that claim. The Docs updated workflow (`.github/workflows/docs-check.yml`) enforces that.
+
+### Docs fixes that can't wait for a release
+
+Most docs changes go live with the next release. `docs-current` is `main` plus the few fixes owners need sooner: a page that's wrong, or an app feature that's already out. For maintainers:
+
+1. Merge the fix into `dev` first, like any other change.
+2. Check that every line is true for the released firmware, and copy the fix to `docs-current` with `git cherry-pick -x <commit on dev>`. The `-x` line tells the publisher whether a release has the fix.
+3. Run Publish by hand in the docs repo to put it up right away.
+
+A release needs nothing from this branch: `main` moves ahead and the publisher goes back to it. If a fix that was live isn't in the release, the Publish run fails and names it. Before the next early fix, start the branch again from `main` (`git push --force-with-lease origin origin/main:docs-current`) and copy over any fix the release missed. Never merge `docs-current` into another branch.

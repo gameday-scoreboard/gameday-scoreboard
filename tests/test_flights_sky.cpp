@@ -437,7 +437,10 @@ static void test_texts_fit() {
       {"AWI12345", "BCS3", "KDAL", "KHOU", -1200, 99, 9.4f},   {"N5NR", "C172", "T31", "X", 400, 60, 0.0f},
       {"RCH4521", "K35R", "KTIK", "KADW", 51000, 600, 79.6f},  {"DAL9", "", "ATL", "LAX", kAltUnknown, NAN, 5.0f},
       {"", "ZZZZ", "", "", 35000, 450, 80.0f}};
-  for (const Size &z : kSizes)
+  // Three modules in a row too: it takes the strip's layout with less room,
+  // so a long airline (Air Wisconsin, China Southern) meets the route
+  const Size sizes[5] = {kSizes[0], kSizes[1], kSizes[2], kSizes[3], {192, 64, 64, 18, 42, 0, 0}};
+  for (const Size &z : sizes)
     for (const auto &p : planes)
       for (int k = 0; k < 16; k++)
         for (float secs : {NAN, 3.0f, 24.0f, 179.9f})

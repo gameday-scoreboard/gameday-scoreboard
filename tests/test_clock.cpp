@@ -613,6 +613,7 @@ static void sweep_millis() {
   sweep_wait("news_read_due", kNewsReadMs, [](u32 now, u32 from) { return news_read_due(now, from, true, 0); });
   sweep_wait("news_read_due retry", kNewsRetryMs, [](u32 now, u32 from) { return news_read_due(now, 0, true, from); });
   sweep_wait("wx_due_in_ms", 30 * m, [=](u32 now, u32 from) { return wx_due_in_ms(from, 30 * m, now) == 0; });
+  sweep_wait("backoff_left_ms", 10 * m, [=](u32 now, u32 from) { return backoff_left_ms(from, 10 * m, now) == 0; });
   sweep_wait("wx_fav_read_in_ms", m, [=](u32 now, u32 from) { return wx_fav_read_in_ms(true, from, now, m, 6 * h) == 0; });
   sweep_wait("fx_due", 10 * m, [=](u32 now, u32 from) {
     FxPlayer p;

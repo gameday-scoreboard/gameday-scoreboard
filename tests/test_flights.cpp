@@ -11,7 +11,9 @@
 
 #include "flights.h"
 #include "flights_looks.h"
+#include "flights_iss.h"
 #include "flights_page.h"
+#include "health.h"
 
 using namespace espn;
 
@@ -61,6 +63,65 @@ static int find_hex(const Sky &s, const char *hex) {
   return -1;
 }
 
+// The page coming up after a long time down forgets the reads from before:
+// their millis() stamps come round again 49.7 days on and would read as
+// fresh (in.fresh, fl_due_'s adsb.lol gap). The time down is 64-bit.
+static void test_up_forgets() {
+  const uint32_t read = 0xFFFF0000u;           // the last read, just before the wrap
+  const uint64_t down = (uint64_t) read + 5000;  // the page went down 5 s later
+  // Back after 20 s: the read is still fresh and kept.
+  CHECK(!fl_up_forgets(down, down + 20000));
+  CHECK(!fl_up_forgets(down, down + kFlStaleMs - 1));
+  CHECK(fl_up_forgets(down, down + kFlStaleMs));
+  // Back 49.7 days later, a minute past the read's millis(): the 32-bit sum
+  // calls it fresh, the 64-bit time down forgets it.
+  const uint64_t up = (uint64_t) read + (1ull << 32) + 60000;
+  const uint32_t now = (uint32_t) up;
+  CHECK(now - read < kFlStaleMs);
+  CHECK(fl_up_forgets(down, up));
+}
+
+// Back after a day or more, it forgets the waits after old failures too. An
+// hour's adsb.lol wait that began just before millis() came round would run
+// again 49.7 days on: the page would show the old error with its wait_s and
+// skip the reads.
+static void test_up_forgets_wait() {
+  const uint32_t fail = 0xFFFF0000u;
+  uint32_t fail_ms = fail, backoff_ms = 3600u * 1000;
+  Backoff streak;
+  streak.fail(true, 0, 0);  // refused, as a 429 is
+  const uint64_t down = (uint64_t) fail + 5000;
+  // Back 5 minutes after the failure, the hour's wait is still running and
+  // is kept, though the reads are forgotten: 3,600 - 300 = 3,300 s left.
+  const uint64_t soon = (uint64_t) fail + 300000;
+  CHECK(fl_up_forgets(down, soon));
+  CHECK(!fl_up_forgets_waits(down, soon));
+  CHECK_EQ(backoff_wait_s(fail_ms, backoff_ms, (uint32_t) soon), 3300u);
+  CHECK(!iss_read_due((uint32_t) soon, 0, kIssFarMs, fail_ms, backoff_ms));
+  // A day's limit, the longest wait, ends before the waits are forgotten:
+  // down 24 hours and 10 minutes (a 2-minute read still running when the
+  // page went down and 8 more to spare).
+  CHECK_EQ(kFlWaitsForgetMs, 24u * 3600 * 1000 + 600u * 1000);
+  CHECK(!fl_up_forgets_waits(down, down + 24ull * 3600 * 1000));
+  CHECK(fl_up_forgets_waits(down, down + 24ull * 3600 * 1000 + 600u * 1000));
+  const uint64_t up = (uint64_t) fail + (1ull << 32) + 60000;  // a minute past the failure's millis()
+  const uint32_t now = (uint32_t) up;
+  CHECK(fl_up_forgets_waits(down, up));
+  // Kept, the wait reads as a minute old: 3,600 - 60 = 3,540 s left, and
+  // no read is due (the same test as fl_due_'s and the Space Station's).
+  CHECK_EQ(backoff_wait_s(fail_ms, backoff_ms, now), 3540u);
+  CHECK(!iss_read_due(now, 0, kIssFarMs, fail_ms, backoff_ms));
+  fl_forget_wait(fail_ms, backoff_ms, streak);
+  CHECK_EQ(fail_ms, 0u);
+  CHECK_EQ(backoff_wait_s(fail_ms, backoff_ms, now), 0u);
+  CHECK(iss_read_due(now, 0, kIssFarMs, fail_ms, backoff_ms));
+  CHECK_EQ((int) streak.streak, 0);
+  CHECK(!streak.throttled);
+  // The next failure waits as a first one does, not the refusal's longer one.
+  Backoff first;
+  CHECK_EQ(streak.fail(false, 0, 7), first.fail(false, 0, 7));
+}
+
 static void test_urls() {
   CHECK_STR(point_url(32.95457, -97.01501, 25), "https://api.adsb.lol/v2/point/32.95/-97.02/25");
   CHECK_STR(point_url(-0.001, 0.004, 5), "https://api.adsb.lol/v2/point/0.00/0.00/5");
@@ -90,6 +151,15 @@ static void test_urls() {
             "http://192.168.1.50/tar1090/data/aircraft.json");
   CHECK_STR(receiver_url("http://10.0.0.5:8504/?icao=a1b2c3#map"), "http://10.0.0.5:8504/tar1090/data/aircraft.json");
   CHECK_STR(receiver_url("http://10.0.0.5//"), "http://10.0.0.5/tar1090/data/aircraft.json");
+  // A page file on the end: dump1090's map, tar1090's own page, and a map at
+  // the top of its port
+  CHECK_STR(receiver_url("http://192.168.1.50/dump1090/gmap.html"), "http://192.168.1.50/dump1090/data/aircraft.json");
+  CHECK_STR(receiver_url("192.168.1.50/tar1090/index.html"), "http://192.168.1.50/tar1090/data/aircraft.json");
+  CHECK_STR(receiver_url("http://192.168.1.50/tar1090/index.html?icao=a1b2c3"),
+            "http://192.168.1.50/tar1090/data/aircraft.json");
+  CHECK_STR(receiver_url("http://192.168.1.50:8080/index.html"), "http://192.168.1.50:8080/data/aircraft.json");
+  CHECK_STR(receiver_url("http://192.168.1.50:8080/GMAP.HTM"), "http://192.168.1.50:8080/data/aircraft.json");
+  CHECK_STR(receiver_url("adsb.html"), "http://adsb.html/tar1090/data/aircraft.json");
   CHECK_STR(receiver_url(""), "");
   CHECK_STR(receiver_url("   "), "");
   CHECK_STR(receiver_url("my pi"), "");
@@ -217,11 +287,10 @@ static void test_sky_receiver() {
   CHECK(parse_sky(empty, kHomeLat, kHomeLon, 25.0f, s));
   CHECK_EQ((int) s.n, 0);
 
-  // The firmware's entry point reads through a WxSource.
-  struct StringSource : WxSource {
+  // The firmware's entry point reads through a ByteSource.
+  struct StringSource : ByteSource {
     explicit StringSource(const std::string &s) : s(s) {}
-    int read() override { return pos < s.size() ? (unsigned char) s[pos++] : -1; }
-    size_t readBytes(char *dst, size_t n) override {
+    size_t next_block(char *dst, size_t n) override {
       size_t take = std::min(n, s.size() - pos);
       memcpy(dst, s.data() + pos, take);
       pos += take;
@@ -236,6 +305,88 @@ static void test_sky_receiver() {
   StringSource rsrc(route);
   Route r;
   CHECK(parse_route_from(rsrc, r) && r.found);
+}
+
+// The far read over DFW at midday on a weekday: 132 planes in the reply.
+// The figures come from the fixture itself (a script counting the planes
+// with a position within 50 mi, and the nearest one in the air).
+static void test_sky_far_busy() {
+  std::string json = slurp("fixtures/flights_adsblol_point_dfw43.json");
+  Sky s;
+  CHECK(parse_sky(json, 32.90f, -97.04f, fl_far_km(kFlRadiusDefault, false), s));
+  CHECK_EQ((int) s.heard, 132);
+  CHECK_EQ((int) s.airborne, 97);
+  CHECK_EQ((int) s.n, (int) kSkyMax);
+  for (int i = 0; i < s.n; i++) {
+    CHECK(!s.p[i].ground);
+    if (i > 0)
+      CHECK(s.p[i - 1].dist_km <= s.p[i].dist_km);
+  }
+  CHECK_STR(s.p[0].hex, "a2da59");
+  CHECK_STR(s.p[0].call, "ENY3362");
+
+  // Cut off part way: false, and the last read stays.
+  Sky keep = s;
+  std::string cut = json.substr(0, json.size() / 2);
+  CHECK(!parse_sky(cut, 32.90f, -97.04f, fl_far_km(kFlRadiusDefault, false), s));
+  CHECK_EQ((int) s.n, (int) keep.n);
+  CHECK_EQ((int) s.heard, (int) keep.heard);
+  CHECK_STR(s.p[0].hex, keep.p[0].hex);
+}
+
+// The list streams in one plane at a time; these read as the whole document
+// did through ArduinoJson.
+static void test_sky_keys() {
+  const std::string a = R"({"hex":"aaaaaa","lat":32.9,"lon":-97.04,"alt_baro":1000,"seen_pos":0})";
+  const std::string b = R"({"hex":"bbbbbb","lat":32.91,"lon":-97.04,"alt_baro":2000,"seen_pos":0})";
+  auto one = [](std::string json, const char *hex) {
+    Sky s;
+    bool ok = parse_sky(json, 32.9f, -97.04f, 25.0f, s);
+    CHECK(ok);
+    CHECK_EQ((int) s.n, 1);
+    if (ok && s.n == 1)
+      CHECK_STR(s.p[0].hex, hex);
+  };
+  auto none = [](std::string json) {
+    Sky s;
+    CHECK(!parse_sky(json, 32.9f, -97.04f, 25.0f, s));
+  };
+  // "ac" wins over "aircraft" in either order.
+  one(R"({"aircraft":[)" + a + R"(],"ac":[)" + b + "]}", "bbbbbb");
+  one(R"({"ac":[)" + b + R"(],"aircraft":[)" + a + "]}", "bbbbbb");
+  // A later key replaces an earlier one, a list or not.
+  one(R"({"ac":[)" + a + R"(],"ac":[)" + b + "]}", "bbbbbb");
+  none(R"({"ac":[)" + a + R"(],"ac":7})");
+  none(R"({"aircraft":[)" + a + R"(],"aircraft":null})");
+  one(R"({"ac":null,"aircraft":[)" + a + "]}", "aaaaaa");
+  // Escaped keys read as the text they stand for, and a key without quotes
+  // as itself; a longer key that only starts with "aircraft" is neither.
+  // JSON's backslash-u escape, built from a backslash and "u00".
+  const std::string esc = std::string(1, '\\') + "u00";
+  one(R"({"a)" + esc + R"(63":[)" + a + "]}", "aaaaaa");
+  one(R"({")" + esc + R"(61ircraft":[)" + a + "]}", "aaaaaa");
+  none(R"({")" + esc + R"(61ircraftXX":[)" + a + "]}");
+  one("{ac:[" + a + "]}", "aaaaaa");
+  // What isn't a plane in the list is passed over.
+  {
+    Sky s;
+    std::string mixed = R"({"ac":[)" + a + R"(,7,"x",[1],null,)" + b + "]}";
+    CHECK(parse_sky(mixed, 32.9f, -97.04f, 25.0f, s));
+    CHECK_EQ((int) s.n, 2);
+  }
+  // Nested too deep, in a plane or a key the read skips: false, as before.
+  none(R"({"ac":[{"x":[[[[[[[[[[1]]]]]]]]]],)" + a.substr(1) + "]}");
+  none(R"({"y":[[[[[[[[[[[1]]]]]]]]]]],"ac":[)" + a + "]}");
+  one(R"({"ac":[{"x":[[[[[1]]]]],)" + a.substr(1) + "]}", "aaaaaa");
+  // Cut off after the list: false. ArduinoJson takes a comma before the
+  // closing bracket, and so does the walk.
+  none(R"({"ac":[)" + a + "]");
+  none(R"({"ac":[])");
+  one(R"({"ac":[)" + a + ",]}", "aaaaaa");
+  // An object where the list goes, or no object at all.
+  none(R"({"ac":{}})");
+  none("[]");
+  none("");
 }
 
 static void test_routes() {
@@ -489,6 +640,49 @@ static void test_pick() {
   CHECK_EQ(f1_text_w("52\u00B0 NE", F1Font::F8), 6 * 5);
 }
 
+// A town well above sea level: a plane's altitude is from sea level, how high
+// it is in the owner's sky from home. Denver is at 1,609 m, 5,279 ft.
+static Plane denver(const char *hex, float dist_km, int32_t alt_ft, float brg_deg = 0) {
+  Plane p = up(hex, dist_km, alt_ft, brg_deg);
+  p.home_ft = fl_home_ft(1609);
+  return p;
+}
+
+static void test_high_town() {
+  CHECK_EQ(fl_home_ft(1609), 5279);
+  CHECK_EQ(fl_home_ft(0), 0);
+  CHECK_EQ(fl_home_ft(-430), -1411);
+  CHECK_EQ(fl_home_ft(kWxNoFact), 0);
+
+  // Worked out by hand: 10,000 ft is 1,439 m over the town, at 10 km 8.2
+  // degrees; 6,000 ft is 220 m over it, at 2 km 6.3 degrees.
+  CHECK_NEAR(plane_elev_deg(denver("a", 10, 10000)), 8.19, 0.02);
+  CHECK_NEAR(plane_elev_deg(denver("a", 2, 6000)), 6.27, 0.02);
+  // Lower than the town, over a valley: on the horizon, not under it.
+  CHECK_NEAR(plane_elev_deg(denver("a", 20, 4500)), 0.0, 0.01);
+  CHECK_NEAR(plane_elev_deg(denver("a", 0, 5279)), 0.0, 0.01);
+  Plane g = denver("g", 1, 0);
+  g.ground = true;
+  CHECK_NEAR(plane_elev_deg(g), -90.0, 0.01);
+  CHECK_NEAR(plane_elev_deg(denver("n", 1, kAltUnknown)), -90.0, 0.01);
+
+  char t[24];
+  CHECK_STR(look_text(t, sizeof(t), denver("a", 10, 10000, 45), true), "Look up 8\u00B0 NE");
+  CHECK_STR(look_text(t, sizeof(t), denver("a", 5, 6500, 45), true), "Low in the NE");  // 372 m up, 4.3 degrees
+  CHECK_STR(alt_text(t, sizeof(t), denver("a", 10, 10000), false), "10,000 ft");  // still from sea level
+
+  // One landing 2 km out at 6,000 ft against one at 11,000 ft 6 km out: 42
+  // degrees against 29 from sea level, 6 against 16 from the town.
+  CHECK_EQ(pick_card(sky_of({denver("land", 2, 6000), denver("high", 6, 11000)}), nullptr), 1);
+  // With the town's height not known yet, as from sea level.
+  CHECK_EQ(pick_card(sky_of({up("land", 2, 6000), up("high", 6, 11000)}), nullptr), 0);
+  CHECK_NEAR(plane_elev_deg(up("a", 10, 10000)), 16.95, 0.02);
+  // Moving the plane on keeps the home's height.
+  Plane m = denver("m", 10, 10000);
+  plane_advance(m, 0, 33.0, -97.0);
+  CHECK_EQ(m.home_ft, 5279);
+}
+
 static void test_names() {
   CHECK(airline_call("AAL2192"));
   CHECK(airline_call("WNG23A"));
@@ -619,6 +813,16 @@ static void test_text() {
   CHECK_EQ(vrate_dir(-768), -1);
 }
 
+// Which failed read of the receiver the page tells about.
+static void test_receiver_error() {
+  CHECK(fl_receiver_error_counts(0, false, false));
+  CHECK(fl_receiver_error_counts(1, true, false));   // the second in a row hands over to adsb.lol
+  CHECK(fl_receiver_error_counts(2, false, false));  // which hasn't been read yet
+  CHECK(fl_receiver_error_counts(2, true, true));    // or fails too
+  CHECK(!fl_receiver_error_counts(2, true, false));
+  CHECK(!fl_receiver_error_counts(255, true, false));
+}
+
 // The page's screens (flights_page.h).
 static void test_page() {
   FlPageIn in;
@@ -631,6 +835,25 @@ static void test_page() {
   in.addr = "gameday-74de74.local";
   fl_compose(in, empty, -1, nullptr, v);
   CHECK_STR(v.sub, "Pick your town at gameday-74de74.local");
+  // A town just typed, its place still being looked up. The old town's read
+  // is still fresh then, and says nothing of the new one.
+  in.finding = true;
+  fl_compose(in, empty, -1, nullptr, v);
+  CHECK_STR(v.sub, "Looking for planes");
+  in.fresh = true;
+  fl_compose(in, sky_of({at("a1b2c3", 3.86f, 225, 90, 310)}), 0, nullptr, v);
+  CHECK(v.screen == FlScreen::MESSAGE);
+  CHECK_STR(v.sub, "Looking for planes");
+  // A running limit still says so
+  in.err = FlErr::LIMIT;
+  in.wait_s = 90;
+  fl_compose(in, empty, -1, nullptr, v);
+  CHECK_STR(v.title, "Flight data paused");
+  CHECK_STR(v.sub, "Back in 2 min");
+  in.err = FlErr::NONE;
+  in.wait_s = 0;
+  in.fresh = false;
+  in.finding = false;
   in.addr = nullptr;
 
   in.home = true;
@@ -765,15 +988,21 @@ static void test_look_pick() {
 
 int main() {
   test_look_pick();
+  test_up_forgets();
+  test_up_forgets_wait();
   test_urls();
   test_sky_adsblol();
   test_sky_receiver();
+  test_sky_far_busy();
+  test_sky_keys();
   test_routes();
   test_geometry();
   test_cpa();
   test_pick();
+  test_high_town();
   test_names();
   test_text();
+  test_receiver_error();
   test_page();
   printf("test_flights: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;

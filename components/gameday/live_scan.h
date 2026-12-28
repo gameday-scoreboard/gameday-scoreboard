@@ -14,35 +14,30 @@
 #include <vector>
 
 #include "espn_parse.h"
-#include "leagues.h"
+#include "league_mask.h"
 
 namespace espn {
 
-// A 17th league needs every 16-bit league mask widened. The saved ones
-// (gameday.h Prefs7 live_mask and Prefs13) must move to a new preference key
-static_assert(kLeagueCount <= 16, "scan_league_bit holds a bit per League value in 16 bits");
-inline uint16_t scan_league_bit(uint8_t league) { return league < 16 ? (uint16_t) (1u << league) : 0; }
-
-// The leagues with a game in progress in a scan's list, a bit per league.
-inline uint16_t scan_live_leagues(const LiveList &live) {
-  uint16_t mask = 0;
+// The leagues with a game in progress in a scan's list.
+inline LeagueMask scan_live_leagues(const LiveList &live) {
+  LeagueMask mask = 0;
   for (const auto &g : live)
-    mask |= scan_league_bit(g.league);
+    mask |= league_bit(g.league);
   return mask;
 }
 
 // What the panel remembers after a scan: every league read answered
 // (complete), so the list is the whole truth; a scan that showed a game
 // early or lost a league only adds to what it knew.
-inline uint16_t scan_live_after(uint16_t before, uint16_t found, bool complete) {
-  return complete ? found : (uint16_t) (before | found);
+inline LeagueMask scan_live_after(LeagueMask before, LeagueMask found, bool complete) {
+  return complete ? found : before | found;
 }
 
 // The order a scan reads its leagues in: those with a game on at the last
 // scan (live_last) first, each group in the owner's own order.
-inline std::vector<League> scan_order(std::vector<League> leagues, uint16_t live_last) {
+inline std::vector<League> scan_order(std::vector<League> leagues, LeagueMask live_last) {
   std::stable_partition(leagues.begin(), leagues.end(),
-                        [live_last](League l) { return (live_last & scan_league_bit((uint8_t) l)) != 0; });
+                        [live_last](League l) { return (live_last & league_bit(l)) != 0; });
   return leagues;
 }
 
@@ -52,11 +47,25 @@ inline std::vector<League> scan_order(std::vector<League> leagues, uint16_t live
 // that game until the whole scan is read, as before.
 inline bool scan_may_show_early(bool following_game, bool nothing_live) { return !following_game || nothing_live; }
 
+// The same with the finals up. With Team up splitting the games (split), the
+// first game a scan finds is often one another panel has: showing it took a
+// panel left over off its finals for a few seconds at every scan. The whole
+// scan says whether a game is free.
+inline bool finals_may_show_early(bool split) { return !split; }
+
 // Worker, after each league: stop here and let the board show a game while
 // the rest are read. Never after the last league, which is the whole scan.
 inline bool scan_show_now(bool may_show_early, size_t live_found, size_t leagues_left) {
   return may_show_early && live_found > 0 && leagues_left > 0;
 }
+
+// Worker, after each league: stop the scan when the league's read got no
+// answer at all (status 0 or below: no connection, or none in the timeout).
+// The next league would only wait out the same 20 s timeout, so a scan of
+// 13 leagues on a network that stopped answering held the fetch task for
+// over four minutes, and the board's backoff started only after it. A read
+// that answered with an error (a 404, a 500, a refusal) goes on as before.
+inline bool scan_stops(bool read_ok, int status) { return !read_ok && status <= 0; }
 
 // Where a game sits in the list, -1 when it isn't there.
 inline int live_index(const LiveList &games, const std::string &event_id) {

@@ -47,9 +47,9 @@ class PanelLayout : public Component {
   bool has_built() const { return this->has_built_; }
   uint8_t built_cols() const { return this->built_.cols; }
   uint8_t built_rows() const { return this->built_.rows; }
-  // Erases every setting and restarts, keeping the bench's built-as byte and
-  // the storage area's files (the picture library). The Factory Reset button
-  // and the boot button's long hold run it.
+  // Erases every setting and the storage area's files (the picture library)
+  // and restarts, keeping only the bench's built-as byte. The Factory Reset
+  // button and the boot button's long hold run it.
   void factory_reset();
 
   void setup() override;

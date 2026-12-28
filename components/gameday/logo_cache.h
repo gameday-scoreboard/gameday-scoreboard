@@ -73,6 +73,9 @@ class LogoCache {
   // starts the logo task again if it could not start.
   // True when at least one logo became ready.
   bool loop();
+  // True once after a logo that had not failed before couldn't be loaded:
+  // time for the board to show that team's letters (missing()).
+  bool take_missed() { return this->missed_.exchange(false); }
   // Logo bytes downloaded since boot, any task.
   uint32_t bytes_downloaded() const { return this->bytes_downloaded_.load(); }
 
@@ -100,6 +103,8 @@ class LogoCache {
     State state{State::QUEUED};
     bool own_size{false};  // decoded at the PNG's size, not px_
     uint8_t fails{0};  // failures in a row, for the wait
+    // ESPN answered 404 for the dark logo: ask for the plain one alone.
+    bool no_dark{false};
     uint32_t used_ms{0};
     uint32_t failed_ms{0};
     uint32_t wait_ms{0};  // how long after failed_ms to ask again
@@ -107,7 +112,7 @@ class LogoCache {
 
   static void task_fn_(void *arg);
   void run_();
-  bool download_(const std::string &url, Bytes &body, bool &throttled, uint32_t &retry_after_ms);
+  bool download_(const std::string &url, Bytes &body, bool &throttled, uint32_t &retry_after_ms, int &status);
   bool decode_(std::optional<Logo> &image, const Bytes &body, int px);
   void make_room_();
   void start_task_();
@@ -124,6 +129,7 @@ class LogoCache {
   StaticTask task_;
   uint16_t start_fails_{0};  // failed task starts in a row
   std::atomic<bool> downloaded_{false};
+  std::atomic<bool> missed_{false};  // a logo's first failure in a row
   std::atomic<uint32_t> bytes_downloaded_{0};
 };
 

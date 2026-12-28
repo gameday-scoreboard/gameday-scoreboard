@@ -23,18 +23,23 @@ class Component {
   virtual void dump_config() {}
   virtual float get_setup_priority() const { return 0.0f; }
 
-  // Runs everything due up to then, in the order it is due.
+  // Runs everything due up to then, in the order it is due. Times are
+  // compared as differences, so a run across millis()'s wrap keeps working
+  // as ESPHome's own timers do; then is less than 2^31 ms ahead.
   void run_until(uint32_t then) {
     while (true) {
       size_t next = this->timers_.size();
       for (size_t i = 0; i < this->timers_.size(); i++)
-        if (this->timers_[i].at <= then && (next == this->timers_.size() || this->timers_[i].at < this->timers_[next].at))
+        if ((int32_t) (this->timers_[i].at - then) <= 0 &&
+            (next == this->timers_.size() || (int32_t) (this->timers_[i].at - this->timers_[next].at) < 0))
           next = i;
       if (next == this->timers_.size())
         break;
       Timer t = std::move(this->timers_[next]);
       this->timers_.erase(this->timers_.begin() + next);
       fake_clock::now_ms = t.at;
+      if (t.every != 0)
+        this->timers_.push_back({t.name, t.at + t.every, t.f, t.every});
       t.f();
     }
     fake_clock::now_ms = then;
@@ -44,6 +49,10 @@ class Component {
   void set_timeout(const char *name, uint32_t ms, std::function<void()> &&f) {
     this->cancel_timeout(name);
     this->timers_.push_back({name, fake_clock::now_ms + ms, std::move(f)});
+  }
+  void set_interval(const char *name, uint32_t ms, std::function<void()> &&f) {
+    this->cancel_timeout(name);
+    this->timers_.push_back({name, fake_clock::now_ms + ms, std::move(f), ms});
   }
   bool cancel_timeout(const char *name) {
     for (size_t i = 0; i < this->timers_.size(); i++) {
@@ -61,6 +70,7 @@ class Component {
     std::string name;
     uint32_t at;
     std::function<void()> f;
+    uint32_t every{0};  // 0 for a timeout
   };
   std::vector<Timer> timers_;
 };

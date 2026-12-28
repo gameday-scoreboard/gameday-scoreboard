@@ -19,9 +19,10 @@
 //   scoreboard doesn't say who has a headshot: ESPN answers 404 for one it
 //   doesn't have.
 //
-// ESPN's live round clock counts down with the fight (about one second a
-// second between reads), so the page counts it down between reads too
-// (ufc_clock_left). A finished bout's clock is when it ended in its round.
+// ESPN's live round clock counts down with the fight, but ESPN moves it only
+// about every 40 seconds, so the page counts it down by itself from the read
+// where it last moved (ufc_clock_from, ufc_clock_left). A finished bout's
+// clock is when it ended in its round.
 //
 // Fixed-size throughout, so a read allocates nothing outside its JSON
 // document. Pure, with no ESPHome includes, so the host tests compile it.
@@ -72,8 +73,8 @@ constexpr uint32_t kUfcHoldMs = 3 * 60 * 1000;
 // The same for the night's last bout. ESPN took four minutes to correct a
 // 12/5/2026 result (ufc_result.h).
 constexpr uint32_t kUfcLastHoldMs = 15 * 60 * 1000;
-// The round clock stops counting this long after the read it came from, so a
-// read that fails doesn't run the clock out
+// The round clock stops counting this long after the last read that worked,
+// so failing reads don't run the clock out
 constexpr uint32_t kUfcStaleMs = 60 * 1000;
 
 // ESPN's play types, as a scoreboard's details[].type.id
@@ -135,6 +136,9 @@ struct UfcFighter {
 
 struct UfcBout {
   uint32_t id{0};    // ESPN's competition id
+  // millis() at the read where the state, round or clock last changed, 0
+  // before ufc_clock_from sets it
+  uint32_t clock_ms{0};
   int64_t start{0};  // epoch seconds: its card part's start, not the bout's
   UfcState state{UfcState::SCHEDULED};
   uint8_t round{0};   // the round on, or the one it ended in
@@ -142,7 +146,7 @@ struct UfcBout {
   // LIVE although ESPN said STATUS_END_OF_ROUND: its round is being fought
   // (ufc_fix_rounds)
   bool fought{false};
-  // LIVE: seconds left in the round at the read. FINAL: when in its round
+  // LIVE: seconds left in the round at clock_ms. FINAL: when in its round
   // it ended (5:00 for one that went the distance)
   uint16_t clock_s{0};
   char weight[kUfcWeightMax]{};  // ESPN's weight class in capitals: "W STRAWWEIGHT"
@@ -268,7 +272,7 @@ inline uint32_t ufc_id(JsonVariantConst v) {
   return v | 0u;
 }
 
-inline int64_t ufc_time(const char *iso) { return iso != nullptr ? parse_iso8601_z(std::string(iso)) : 0; }
+inline int64_t ufc_time(const char *iso) { return parse_iso8601_z(iso); }
 
 // Where the last word of s[0..len) starts, 0 when it is the only one.
 inline size_t ufc_last_word(const char *s, size_t len) {
@@ -341,36 +345,38 @@ inline void ufc_country(char (&out)[4], const char *href) {
 
 // ---- The reads -------------------------------------------------------------
 
+namespace detail {
+
+inline void fill_ufc_card_filter(JsonDocument &f) {
+  JsonObject ev = keep_each(f.to<JsonObject>(), "events");
+  keep(ev, {"id", "name"});
+  JsonObject c = keep_each(ev, "competitions");
+  keep(c, {"id", "date"});
+  keep(keep_in(c, "type"), {"abbreviation"});
+  keep(keep_in(keep_in(c, "format"), "regulation"), {"periods"});
+  JsonObject st = keep_in(c, "status");
+  keep(st, {"clock", "displayClock", "period"});
+  keep(keep_in(st, "type"), {"name", "state"});
+  JsonObject d = keep_each(c, "details");
+  keep(d, {"id"});
+  keep(keep_in(d, "type"), {"id"});
+  JsonObject a = keep_each(c, "competitors");
+  keep(a, {"id", "order", "winner"});
+  JsonObject who = keep_in(a, "athlete");
+  keep(who, {"shortName", "displayName"});
+  keep(keep_in(who, "flag"), {"href"});
+  keep(keep_each(a, "records"), {"summary"});
+  keep(keep_each(keep_each(a, "linescores"), "linescores"), {"value"});
+}
+
+}  // namespace detail
+
 // ESPN's site scoreboard for mma/ufc: every bout of the card it lists, the
 // first event with a bout on when it lists more than one. True for a
 // scoreboard document, even one with no event or no bouts yet.
 template<typename TInput> bool parse_ufc_card(TInput &input, UfcCard &out) {
   JsonDocument filter(detail::json_allocator());
-  JsonObject ev = filter["events"][0].to<JsonObject>();
-  ev["id"] = true;
-  ev["name"] = true;
-  JsonObject c = ev["competitions"][0].to<JsonObject>();
-  c["id"] = true;
-  c["date"] = true;
-  c["type"]["abbreviation"] = true;
-  c["format"]["regulation"]["periods"] = true;
-  JsonObject st = c["status"].to<JsonObject>();
-  st["clock"] = true;
-  st["displayClock"] = true;
-  st["period"] = true;
-  st["type"]["name"] = true;
-  st["type"]["state"] = true;
-  c["details"][0]["id"] = true;
-  c["details"][0]["type"]["id"] = true;
-  JsonObject a = c["competitors"][0].to<JsonObject>();
-  a["id"] = true;
-  a["order"] = true;
-  a["winner"] = true;
-  a["athlete"]["shortName"] = true;
-  a["athlete"]["displayName"] = true;
-  a["athlete"]["flag"]["href"] = true;
-  a["records"][0]["summary"] = true;
-  a["linescores"][0]["linescores"][0]["value"] = true;
+  detail::fill_ufc_card_filter(filter);
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                              DeserializationOption::NestingLimit(20));
@@ -460,15 +466,23 @@ template<typename TInput> bool parse_ufc_card(TInput &input, UfcCard &out) {
   return true;
 }
 
+namespace detail {
+
+inline void fill_ufc_bout_filter(JsonDocument &f) {
+  JsonObject root = f.to<JsonObject>();
+  keep(root, {"id", "matchNumber"});
+  keep(keep_each(root, "types"), {"text"});
+  keep(keep_in(root, "cardSegment"), {"description"});
+}
+
+}  // namespace detail
+
 // One bout's competition document on ESPN's core API: whether it is a title
 // fight, its place on the card and its card part. False for another bout's
 // document or none.
 template<typename TInput> bool parse_ufc_bout(TInput &input, uint32_t bout, UfcBoutInfo &out) {
   JsonDocument filter(detail::json_allocator());
-  filter["id"] = true;
-  filter["matchNumber"] = true;
-  filter["types"][0]["text"] = true;
-  filter["cardSegment"]["description"] = true;
+  detail::fill_ufc_bout_filter(filter);
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                              DeserializationOption::NestingLimit(10));
@@ -488,8 +502,8 @@ template<typename TInput> bool parse_ufc_bout(TInput &input, uint32_t bout, UfcB
 }
 
 // The parsers over a read's stream, in espn_parse.cpp
-bool parse_ufc_card_from(WxSource &input, UfcCard &out);
-bool parse_ufc_bout_from(WxSource &input, uint32_t bout, UfcBoutInfo &out);
+bool parse_ufc_card_from(ByteSource &input, UfcCard &out);
+bool parse_ufc_bout_from(ByteSource &input, uint32_t bout, UfcBoutInfo &out);
 
 // ---- Which bout, and when to read ------------------------------------------
 
@@ -696,15 +710,34 @@ inline void ufc_fix_rounds(UfcCard &card, const UfcCard *before) {
   }
 }
 
-// Seconds left in the round now, counted down from the read at read_ms
-// while the round is on
-inline uint16_t ufc_clock_left(const UfcBout &b, uint32_t read_ms, uint32_t now_ms) {
-  if (b.state != UfcState::LIVE || read_ms == 0)
+// Sets when each bout's clock started counting, for a card read at now_ms
+// (never 0). A clock ESPN repeats keeps the count it had: on UFC 335
+// (12/12/2026) about half came back the same in the next read, 20 seconds on,
+// and one stood at 4:28 for 140 seconds of fighting, then went to 1:59. Any
+// other clock, a correction up included, counts from this read. `before` is
+// the card in hand, after ufc_fix_rounds has settled the new one's states.
+inline void ufc_clock_from(UfcCard &card, const UfcCard &before, uint32_t now_ms) {
+  const bool same_card = before.valid && before.event == card.event;
+  for (uint8_t i = 0; i < card.n; i++) {
+    UfcBout &b = card.bout[i];
+    b.clock_ms = now_ms;
+    const int k = same_card ? ufc_find(before, b.id) : -1;
+    if (k < 0)
+      continue;
+    const UfcBout &was = before.bout[k];
+    if (was.clock_ms != 0 && was.state == b.state && was.round == b.round && was.clock_s == b.clock_s)
+      b.clock_ms = was.clock_ms;
+  }
+}
+
+// Seconds left in the round now, counted down from clock_ms while the round
+// is on, until kUfcStaleMs after the last read that worked (ok_ms). ESPN
+// doesn't say when the referee stops the clock, so the count runs on then.
+inline uint16_t ufc_clock_left(const UfcBout &b, uint32_t ok_ms, uint32_t now_ms) {
+  if (b.state != UfcState::LIVE || b.clock_ms == 0 || ok_ms == 0)
     return b.clock_s;
-  uint32_t gone = now_ms - read_ms;
-  if (gone > kUfcStaleMs)
-    gone = kUfcStaleMs;
-  const uint32_t s = gone / 1000;
+  const uint32_t since = now_ms - ok_ms;
+  const uint32_t s = (ok_ms - b.clock_ms + (since > kUfcStaleMs ? kUfcStaleMs : since)) / 1000;
   return (uint16_t) (s >= b.clock_s ? 0 : b.clock_s - s);
 }
 

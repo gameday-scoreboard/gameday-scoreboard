@@ -23,7 +23,19 @@ if (first === -1) {
 	process.exit(1);
 }
 
-const releases = lines.slice(first).join('\n').trimEnd();
+// A released section stays as it shipped (scripts/changelog_check.py), and some
+// carry example home network addresses like http://192.168.1.50/tar1090/ in
+// plain text, which the site would turn into links to someone else's network.
+// Show those as code instead.
+const lanAddress =
+	/(?<![`\w/])https?:\/\/(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}(?::\d+)?(?:\/[\w\-./%?=&#~]*)?/g;
+const asCode = (line) =>
+	line.replace(lanAddress, (url) => {
+		const tail = url.match(/[.]+$/)?.[0] ?? '';
+		return `\`${url.slice(0, url.length - tail.length)}\`${tail}`;
+	});
+
+const releases = lines.slice(first).map(asCode).join('\n').trimEnd();
 const page = `---
 title: "What's new"
 description: "Every Game Day Scoreboard firmware release, newest first."

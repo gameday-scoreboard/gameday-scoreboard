@@ -38,11 +38,14 @@ inline int pick_evict(const std::vector<LogoSlot> &slots, uint32_t now) {
 // A logo that fails waits longer after each failure in a row, counted per
 // logo so one missing logo never holds back the others or the score reads:
 // the same 30 s doubling to 10 min the ESPN reads use, and the longer 5 min
-// to an hour after a 403 or 429. A logo that loads starts over.
-inline void logo_failed(uint8_t &fails, uint32_t &wait_ms, bool throttled, uint32_t retry_after_ms, uint32_t rnd) {
+// to an hour after a 403 or 429, or a 404 (missing: ESPN has no such logo,
+// which a team's card on screen for days asked for about 12 times an hour at
+// the 10 min cap). A logo that loads starts over.
+inline void logo_failed(uint8_t &fails, uint32_t &wait_ms, bool throttled, uint32_t retry_after_ms, uint32_t rnd,
+                        bool missing = false) {
   if (fails < 255)
     fails++;
-  wait_ms = backoff_ms(fails, throttled, retry_after_ms, rnd);
+  wait_ms = backoff_ms(fails, throttled || missing, retry_after_ms, rnd);
 }
 
 inline void logo_loaded(uint8_t &fails, uint32_t &wait_ms) {
@@ -67,12 +70,14 @@ inline bool logo_hold_over(bool team_waiting, bool opp_waiting, uint32_t since_m
 // The plain logo for a dark one (espn::dark_logo), or "" for any other URL.
 // A few teams have no dark variant: Fenerbahce's answers 404 (2026-10-14).
 inline std::string plain_logo_url(const std::string &url) {
-  size_t pos = url.find("/500-dark/");
-  if (pos == std::string::npos)
-    return "";
   std::string out = url;
-  out.replace(pos, 10, "/500/");
-  return out;
+  size_t pos = url.find("/500-dark/");
+  if (pos != std::string::npos)
+    return out.replace(pos, 10, "/500/");
+  pos = url.find("/default-dark.png");
+  if (pos != std::string::npos)
+    return out.replace(pos, 17, "/default.png");
+  return "";
 }
 
 }  // namespace espn

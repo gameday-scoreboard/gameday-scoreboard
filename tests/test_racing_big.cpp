@@ -796,6 +796,59 @@ static void test_three_wide() {
   CHECK(n.tidy());
 }
 
+// Three in a row reads every car, as the bigger screens do: the tower
+// beside the race shows the top six's gaps also when the owner's scenes
+// need only a few cars read, here Your driver alone with a driver in 15th.
+// Each round reads what f1_pick_reads picks for the scenes gameday.cpp
+// passes it, and every car read gets a gap of 1.1 s a place.
+static void read_round(Page &p, uint8_t scenes, uint32_t now_ms) {
+  uint32_t ids[kF1StatReads];
+  const uint8_t n = f1_pick_reads(p.r, scenes, p.in.follow, now_ms, ids, kF1StatReads);
+  for (uint8_t k = 0; k < n; k++) {
+    const F1Car *c = f1_find(p.r, ids[k]);
+    F1Stat st;
+    st.place = c->order;
+    st.laps = 9;
+    st.gap_ms = c->order == 1 ? -1 : (int32_t) (c->order - 1) * 1100;
+    f1_apply_stat(p.r, ids[k], st, now_ms);
+  }
+}
+
+static void test_three_wide_reads() {
+  F1Frame f;
+  const int kEvery[5][3] = {{64, 64, 0}, {128, 64, 0}, {192, 64, 1}, {256, 64, 1}, {128, 128, 1}};
+  for (auto &s : kEvery) {
+    f.w = s[0];
+    f.h = s[1];
+    CHECK_EQ(f1_reads_every_car(f), s[2] == 1);
+    CHECK_EQ(f1_tower_beside(f), s[0] == 192);
+  }
+  const uint8_t driver = 1 << (uint8_t) F1Scene::DRIVER;
+  for (int every = 0; every < 2; every++) {
+    Page p(192, 64, 20);
+    for (uint8_t i = 0; i < p.r.n; i++)
+      p.r.car[i].stat_ms = 0;  // nothing read yet
+    p.in.follow = 14;
+    p.d.scene = F1Scene::DRIVER;
+    // every = 0 is the scenes the owner picked, as before the fix
+    const uint8_t scenes = every ? (f1_reads_every_car(p.f) ? kF1AllScenes : driver) : driver;
+    read_round(p, scenes, 2000);
+    p.in.now_ms = 3000;
+    CHECK(p.draw() == F1Screen::SCENE);
+    // Your driver and the cars either side are read either way
+    CHECK(f1_gap(p.r, 14) == 14 * 1100 && f1_gap(p.r, 13) == 13 * 1100 && f1_gap(p.r, 15) == 15 * 1100);
+    // The tower's six: the leader, then 1.1 s a place
+    CHECK(tower_text(p, "C00") != nullptr && tower_text(p, "C05") != nullptr);
+    const char *gap[5] = {"1.1", "2.2", "3.3", "4.4", "5.5"};
+    for (const char *g : gap) {
+      if (every)
+        CHECK(tower_text(p, g) != nullptr);
+      else
+        CHECK(tower_text(p, g) == nullptr);
+    }
+  }
+}
+
 int main() {
   test_sizes();
   test_names();
@@ -818,6 +871,7 @@ int main() {
   test_caution();
   test_words();
   test_three_wide();
+  test_three_wide_reads();
   printf("test_racing_big: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

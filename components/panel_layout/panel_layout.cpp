@@ -6,8 +6,8 @@
 #include "esphome/core/defines.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
-#ifdef USE_STORAGE
-#include "esphome/components/storage/storage.h"
+#ifdef USE_STORAGE_AREA
+#include "esphome/components/storage_area/storage.h"
 #endif
 
 #include <cstring>
@@ -254,6 +254,13 @@ void PanelLayout::factory_reset() {
     ESP_LOGI(TAG, "Factory reset: erasing every setting, keeping the built-as byte 0x%02X", this->built_byte_);
   else
     ESP_LOGI(TAG, "Factory reset: erasing every setting");
+#ifdef USE_STORAGE_AREA
+  // The storage area's files (the picture library) aren't in NVS. They go
+  // first, so a power cut can't leave them on a panel whose settings are
+  // erased (components/storage_area/storage_path.h erase_for_reset). One that
+  // won't erase doesn't stop the reset: the next start tries again.
+  storage_area::erase_for_reset();
+#endif
   // ESPHome's own reset, as its factory_reset button does it: erases the
   // whole NVS partition and stops ESPHome's saves until the restart, so no
   // pending setting is written back. It leaves NVS shut down (ESPHome
@@ -264,14 +271,13 @@ void PanelLayout::factory_reset() {
   // built at home has none to keep. A power cut between the erase and this
   // write loses it: the unit then starts in the build's default, as every
   // reset did before, and setup treats it as built at home.
-  // The storage area's files (the picture library) aren't in NVS, so the
-  // erase leaves them; its note that the area has mounted here goes back
-  // too, so a start where the area doesn't mount can't take it for new and
-  // format it (components/storage). A power cut before this write leaves
-  // the note out: the files stay unless that next mount fails.
+  // The storage area's note is written again too, since the erase took it: it
+  // has the next start empty the area before it mounts. A power cut before
+  // this write leaves no note, and the next start formats the area because
+  // it reads blank, unless the flash refused both erases above.
   bool keep = this->built_byte_present_;
-#ifdef USE_STORAGE
-  keep = keep || storage::present();
+#ifdef USE_STORAGE_AREA
+  keep = true;
 #endif
   if (keep) {
     const esp_err_t err = nvs_flash_init();
@@ -280,8 +286,8 @@ void PanelLayout::factory_reset() {
     } else {
       if (this->built_byte_present_ && !save_built(this->built_byte_))
         ESP_LOGW(TAG, "Couldn't keep the built-as byte");
-#ifdef USE_STORAGE
-      storage::note_mounted_after_reset();
+#ifdef USE_STORAGE_AREA
+      storage_area::note_after_reset();
 #endif
       nvs_flash_deinit();
     }

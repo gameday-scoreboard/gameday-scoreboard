@@ -10,6 +10,7 @@
 
 #include "flights_scene_fixture.h"
 #include "flights_empty.h"
+#include "flights_rare.h"
 
 using namespace fltest;
 
@@ -454,6 +455,77 @@ static void test_iss_page() {
   CHECK(text(f, "Quiet sky") == nullptr);  // no room on one panel
 }
 
+// A rare plane first heard while the page looks farther out: it takes the
+// card, and its banner starts, at the read that finds it within the
+// distance, not at the far read that first heard it.
+static void test_card_through_far() {
+  const float near_km = 16.09f;  // 10 mi
+  Plane mil = plane("RCH401", "C17", 64.0f, 0.0f, 180.0f, 20000, 300.0f, 0);
+  mil.military = true;
+  snprintf(mil.hex, sizeof(mil.hex), "ae1234");
+  Sky far;  // the far read at 60 s: nothing within 10 mi
+  espn::detail::sky_insert(far, mil);
+  espn::detail::sky_insert(far, plane("SWA1234", "B737", 30.0f, 90.0f, 270.0f, 5000, 250.0f, 0));
+  char card[8] = "";
+  uint32_t card_ms = 0;
+  // Before, the card came from the whole far read and was stamped then.
+  CHECK(pick_card(far, card, FlRareMode::ON_FLIGHTS, FlRareKind::NOTABLE) >= 0);
+  CHECK(fl_card_after(far, near_km, card, card_ms, 60000, FlRareMode::ON_FLIGHTS, FlRareKind::NOTABLE) == -1);
+  CHECK_STR(card, "");
+  CHECK(card_ms == 0);
+
+  // At 600 s it reads 8 km out, within the distance: the card from now
+  Sky near;
+  mil.dist_km = 8.0f;
+  espn::detail::sky_insert(near, mil);
+  espn::detail::sky_insert(near, plane("SWA1234", "B737", 12.0f, 90.0f, 270.0f, 5000, 250.0f, 0));
+  const int i = fl_card_after(near, near_km, card, card_ms, 600000, FlRareMode::ON_FLIGHTS, FlRareKind::NOTABLE);
+  CHECK(i >= 0 && strcmp(near.p[i].hex, "ae1234") == 0);
+  CHECK(card_ms == 600000);
+  // The page has been up since 0: the banner shows for 20 s from 600 s
+  CHECK(fl_rare_banner_on(600000 + 5000, card_ms, 0));
+  CHECK(!fl_rare_banner_on(600000 + kFlRareBannerMs, card_ms, 0));
+  // Before the fix the stamp was 60 s, and at 605 s the banner was long over
+  CHECK(!fl_rare_banner_on(605000, 60000, 0));
+
+  // The next read keeps the card and its time
+  CHECK(fl_card_after(near, near_km, card, card_ms, 660000, FlRareMode::ON_FLIGHTS, FlRareKind::NOTABLE) == i);
+  CHECK(card_ms == 600000);
+  // Taken while another page showed: counted from when Flights came up
+  CHECK(fl_rare_banner_on(700000, card_ms, 690000));
+  CHECK(!fl_rare_banner_on(690000 + kFlRareBannerMs, card_ms, 690000));
+
+  // Gone out of the distance again: no card, so coming back is a new one
+  Sky gone;
+  mil.dist_km = 20.0f;
+  espn::detail::sky_insert(gone, mil);
+  CHECK(fl_card_after(gone, near_km, card, card_ms, 720000, FlRareMode::ON_FLIGHTS, FlRareKind::NOTABLE) == -1);
+  CHECK_STR(card, "");
+}
+
+// Looking farther out, the route looked up is the one for the plane the far
+// look draws: the nearest, not the card's pick by height.
+static void test_far_route() {
+  Sky read;
+  espn::detail::sky_insert(read, plane("UAL5678", "B738", 60.0f, 45.0f, 220.0f, 36000, 450.0f, 0));  // 10.4 deg up
+  espn::detail::sky_insert(read, plane("SWA1234", "B737", 30.0f, 200.0f, 30.0f, 5000, 250.0f, 0));   // 2.9 deg up
+  // Before, the card was the cruiser, and its route was the one asked for
+  const int old_card = pick_card(read, nullptr, FlRareMode::ON_FLIGHTS, FlRareKind::NOTABLE);
+  CHECK(old_card >= 0 && strcmp(read.p[old_card].call, "UAL5678") == 0);
+  // Now no card (none within 10 mi), and the route is the nearest one's
+  char card[8] = "";
+  uint32_t card_ms = 0;
+  const int c = fl_card_after(read, 16.09f, card, card_ms, 1000, FlRareMode::ON_FLIGHTS, FlRareKind::NOTABLE);
+  CHECK(c == -1);
+  const int r = fl_route_plane(read, c, true);
+  CHECK(r >= 0 && strcmp(read.p[r].call, "SWA1234") == 0);
+  // Not looking farther out (the weather or the clock picked): no route
+  CHECK(fl_route_plane(read, c, false) == -1);
+  // A card within the distance: its route, far or not
+  CHECK(fl_route_plane(read, 1, true) == 1);
+  CHECK(fl_route_plane(Sky{}, -1, true) == -1);
+}
+
 int main() {
   test_parse();
   test_angles();
@@ -462,6 +534,8 @@ int main() {
   test_pass_change();
   test_read_due();
   test_far_distance();
+  test_card_through_far();
+  test_far_route();
   test_choice();
   test_quiet();
   test_clock_page();

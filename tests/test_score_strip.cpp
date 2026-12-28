@@ -7,12 +7,17 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
 
+#include "best_game.h"
 #include "espn_parse.h"
+#include "game_tiles.h"
+#include "games_list.h"
 #include "espn_parse_impl.h"
+#include "games_feed.h"
 
 using namespace espn;
 
@@ -154,6 +159,119 @@ static void test_parse_other_days() {
   CHECK(!parse_strip_day(junk, 0, bad));
   std::string cut = slurp("day_ncaa_20261017.json").substr(0, 5000);
   CHECK(!parse_strip_day(cut, 1, bad));
+  CHECK(bad.empty());  // the games read before the cut are dropped with it
+}
+
+// The same Saturday for two or four games on one screen: the three live
+// games, the closest first, then the next kickoff or a favorite's.
+static std::vector<uint32_t> day_picks(const StripList &v, size_t spots, uint32_t fav) {
+  std::vector<TileGame> all;
+  for (const auto &g : v) {
+    TileGame t;
+    t.event = g.event;
+    t.state = g.state == StripState::LIVE    ? TileState::LIVE
+              : g.state == StripState::LATER ? TileState::PRE
+                                             : TileState::FINAL;
+    t.interest = g.interest;
+    t.start = g.kickoff;
+    t.fav = g.away_id == fav || g.home_id == fav ? 0 : kTileNotFav;
+    t.ended_s = UINT32_MAX;
+    all.push_back(t);
+  }
+  const TilePick p = pick_tiles(all.data(), all.size(), spots, {});
+  std::vector<uint32_t> out;
+  for (size_t i = 0; i < p.n; i++)
+    out.push_back(all[p.at[i]].event);
+  return out;
+}
+
+static void test_games_at_once() {
+  StripList v;
+  CHECK(read_day("day_ncaa_20261017.json", League::NCAA, v));
+  const StripGame *fla = find(v, "FLA"), *cit = find(v, "CIT"), *msst = find(v, "MSST"), *aub = find(v, "AUB");
+  CHECK(fla != nullptr && cit != nullptr && msst != nullptr && aub != nullptr);
+  if (fla == nullptr || cit == nullptr || msst == nullptr || aub == nullptr)
+    return;
+  CHECK(fla->event == 401856724 && cit->event == 401856725 && aub->event == 401856719);
+  // Texas is one score up at the half, LSU three
+  CHECK(fla->interest > msst->interest && msst->interest > 0);
+  CHECK(aub->interest == 0);
+  const std::vector<uint32_t> four = day_picks(v, 4, 0);
+  CHECK(four.size() == 4 && four[0] == 401856724);
+  const std::vector<uint32_t> live = {401856720, 401856724, 401856725};
+  for (uint32_t e : live)
+    CHECK(std::count(four.begin(), four.begin() + 3, e) == 1);
+  CHECK(four.size() == 4 && four[3] == 401856719);  // the first of three at 2:30 PM Central
+  // Oklahoma's 6:30 PM game goes ahead of the 2:30 ones for its fan, and
+  // LSU's goes first of all
+  const std::vector<uint32_t> ou = day_picks(v, 4, 201);
+  CHECK(ou.size() == 4 && ou[3] == 401856722);
+  const std::vector<uint32_t> lsu = day_picks(v, 2, 99);
+  CHECK(lsu.size() == 2 && lsu[0] == 401856720 && lsu[1] == 401856724);
+}
+
+// Two or four games in Favorite teams come from the leagues of the favorites
+// alone. The ticker's days keep a league that was dropped, or that Live games
+// went through, and its games on now don't take a place.
+static void test_games_followed() {
+  constexpr uint32_t kNow = 5000000;
+  constexpr int64_t kClock = 1792267200;  // Oct 17, 2026, 3 PM Central
+  const uint8_t ncaa = (uint8_t) League::NCAA, mlb = (uint8_t) League::MLB;
+  for (bool ticker : {false, true}) {
+    // Both leagues' days are read and kept, as apply_strip_job_ does
+    StripReads reads{};
+    StripList days;
+    const uint8_t both[] = {ncaa, mlb};
+    for (uint8_t lg : both) {
+      StripList day;
+      CHECK(read_day(lg == ncaa ? "day_ncaa_20261017.json" : "day_mlb_20261012.json", (League) lg, day));
+      StripRead *r = strip_read_entry(reads, both, 2, lg, kNow);
+      CHECK(r != nullptr);
+      if (r == nullptr)
+        return;
+      strip_read_ok(*r, kNow);
+      strip_drop_old(reads, days, lg);
+      strip_add_day(days, day);
+    }
+    std::unique_ptr<GamesFeed> feed(new GamesFeed());
+    uint32_t now = kNow;
+    auto run = [&](LeagueMask followed, const uint8_t *lg, size_t n) {
+      strip_show(reads, days, lg, ticker ? n : 0, now, kClock);  // ticker_put_
+      for (int i = 0; i < 20; i++, now += 500) {
+        feed->clear();
+        games_from_days(days, followed, [&](GamesCand &c, int interest) {
+          c.t.interest = interest;
+          feed->add(c);
+        });
+        feed->step(4, true, now);
+        if (GamesRead *r = feed->due(0, now, kClock)) {
+          Spot s;
+          s.event = r->c.t.event;
+          s.state = r->c.t.state;
+          feed->read_ok(s.event, s, now);
+        }
+      }
+    };
+    auto from = [&](uint8_t league) {
+      int n = 0;
+      for (size_t p = 0; p < feed->n; p++)
+        n += feed->find(feed->place[p])->c.league == league ? 1 : 0;
+      return n;
+    };
+    // The Saturday has three on, the baseball day has one
+    run(league_bit(ncaa) | league_bit(mlb), both, 2);
+    CHECK(feed->up && from(ncaa) == 3 && from(mlb) == 1);
+    // The last baseball team comes off the favorites: the fourth place goes
+    // to the next college kickoff
+    run(league_bit(ncaa), &ncaa, 1);
+    CHECK(feed->up && from(ncaa) == 4 && from(mlb) == 0);
+    CHECK(!days.empty() && std::any_of(days.begin(), days.end(), [&](const StripGame &g) { return g.league == mlb; }));
+    // From Live games to Favorite teams: the days it went through are kept,
+    // and the screen starts from the favorites' leagues
+    feed.reset(new GamesFeed());
+    run(league_bit(ncaa), &ncaa, 1);
+    CHECK(feed->up && from(ncaa) == 4 && from(mlb) == 0);
+  }
 }
 
 // The volleyball tournament's first round, 12/3: most matches at a neutral
@@ -170,6 +288,37 @@ static void test_parse_neutral() {
   if (semo != nullptr)
     CHECK_STR(lvgl_draws(game_text(*semo)).substr(0, 11), "SEMO @ LOU ");
 }
+
+#if LEAGUE_GLEAGUE()
+// The G League, 12/13: seven finals, two in overtime. One of them put back
+// in play by hand with ESPN's made-up overtime clock, which the strip drops.
+static void test_parse_no_clock() {
+  std::string doc = slurp("day_gleague_20261213.json");
+  StripList v;
+  CHECK(parse_strip_day(doc, (uint8_t) League::GLEAGUE, v) && v.size() == 7);
+  const StripGame *mcc = find(v, "MCC");
+  CHECK(mcc != nullptr && mcc->state == StripState::FINAL && mcc->away_score == 122 && mcc->home_score == 127);
+  if (mcc != nullptr)
+    CHECK_STR(mcc->status, "Final/OT");
+  const StripGame *sto = find(v, "STO");
+  CHECK(sto != nullptr && strcmp(sto->home, "VAL") == 0);
+
+  JsonDocument live;
+  CHECK(!deserializeJson(live, doc));
+  JsonObject type = live["events"][0]["status"]["type"];
+  type["state"] = "in";
+  type["completed"] = false;
+  type["shortDetail"] = "1:36:29 - OT";
+  doc.clear();
+  serializeJson(live, doc);
+  v.clear();
+  CHECK(parse_strip_day(doc, (uint8_t) League::GLEAGUE, v));
+  mcc = find(v, "MCC");
+  CHECK(mcc != nullptr && mcc->state == StripState::LIVE);
+  if (mcc != nullptr)
+    CHECK_STR(mcc->status, "OT");
+}
+#endif
 
 static StripGame game(const char *away, const char *home, StripState st, int as, int hs, uint32_t aid, uint32_t hid,
                       const char *status, bool fav = false, uint8_t rank = 99, int64_t kick = 0) {
@@ -409,13 +558,16 @@ static void test_no_start_time() {
 }
 
 static void test_read_due() {
-  CHECK(strip_read_due(5000, 0, 0, false));
-  CHECK(!strip_read_due(5000 + kStripLiveMs - 1, 5000, 0, true));
-  CHECK(strip_read_due(5000 + kStripLiveMs, 5000, 0, true));
-  CHECK(!strip_read_due(5000 + kStripLiveMs, 5000, 0, false));
-  CHECK(strip_read_due(5000 + kStripIdleMs, 5000, 0, false));
-  CHECK(!strip_read_due(9000, 5000, 8000, false));
-  CHECK(strip_read_due(8000 + kStripRetryMs, 5000, 8000, false));
+  StripRead r;
+  CHECK(strip_read_due(5000, r, false));
+  r.read_ms = 5000;
+  CHECK(!strip_read_due(5000 + kStripLiveMs - 1, r, true));
+  CHECK(strip_read_due(5000 + kStripLiveMs, r, true));
+  CHECK(!strip_read_due(5000 + kStripLiveMs, r, false));
+  CHECK(strip_read_due(5000 + kStripIdleMs, r, false));
+  CHECK(strip_failed(r, 8000, false, 0, 0) == kStripRetryMs);  // the first failure: a minute, not 15 s
+  CHECK(!strip_read_due(9000, r, false));
+  CHECK(strip_read_due(8000 + kStripRetryMs, r, false));
   StripList v;
   v.push_back(game("CAR", "MIN", StripState::LATER, 0, 0, 1, 2, "4:25 PM", false, 99, 10000));
   v[0].league = 0;
@@ -467,11 +619,10 @@ static int day_reads(StripReads &reads, StripList &games, const std::vector<uint
     if (r == nullptr)
       return count;
     if (!ok) {
-      r->fail_ms = now;
+      strip_failed(*r, now, false, 0, (uint32_t) t * 2654435761u);
       continue;
     }
-    r->fail_ms = 0;
-    r->read_ms = now;
+    strip_read_ok(*r, now);
     strip_drop_old(reads, games, (uint8_t) due);
     StripList day;
     day.push_back(game("AAA", "BBB", live ? StripState::LIVE : StripState::FINAL, 1, 2, 1, 2, "Final"));
@@ -511,12 +662,25 @@ static void test_reads_across_turns() {
     CHECK(n == 16);
   }
   {
-    // A failed read keeps its one-minute wait across turns: 10 minutes, two leagues.
+    // A failed read keeps its wait across turns, and the wait grows: two
+    // leagues, ten minutes. Each tries at 0, 1 and 2 minutes, then waits 1 to
+    // 2, then 2 to 4: 4 or 5 tries each, against 10 with a flat minute.
     StripReads reads;
     StripList games;
     const int n = day_reads(reads, games, {NFL, NBA}, {NFL, NBA}, 10, 1, 601, false);
     printf("two leagues, ten minutes of failed reads: %d tries\n", n);
-    CHECK(n == 20);
+    CHECK(n >= 8 && n <= 10);
+  }
+  {
+    // Four leagues whose day reads all fail, an hour: the back-off reaches its
+    // 5 to 10 minutes within the first quarter hour. Each tries 9 to 14
+    // times; a flat minute was 60 each, 240 in all (234 on the host at
+    // fd7b3ee3), against 16 an hour when they read.
+    StripReads reads;
+    StripList games;
+    const int n = day_reads(reads, games, {NFL, NBA, NHL, MLS}, {NFL, NBA, NHL, MLS}, 20, 1, 3601, false);
+    printf("four leagues, an hour of failed reads: %d tries\n", n);
+    CHECK(n >= 36 && n <= 56);
   }
   {
     // The board moves to a league nobody follows and back (Live games): the
@@ -586,10 +750,286 @@ static void test_reads_across_turns() {
   }
 }
 
+// A league ESPN refuses (403 or 429) waits from 5 minutes, or its
+// Retry-After when that is longer; a good read puts it back on the usual
+// clock.
+static void test_read_back_off() {
+  StripRead r;
+  r.read_ms = 1000;
+  uint32_t w = strip_failed(r, 10000, true, 0, 0);
+  CHECK(w >= kThrottleBaseMs / 2 && w <= kThrottleBaseMs);
+  CHECK(!strip_read_due(10000 + kStripRetryMs, r, true));
+  CHECK(strip_read_due(10000 + w, r, true));
+  // Retry-After 20 minutes: nothing sooner, and at most a quarter on top.
+  w = strip_failed(r, 20000, true, 20u * 60u * 1000u, 12345);
+  CHECK(w >= 20u * 60u * 1000u && w <= 25u * 60u * 1000u);
+  CHECK(!strip_read_due(20000 + 20u * 60u * 1000u - 1, r, false));
+  // A refusal keeps the longer schedule for the plain failures after it.
+  w = strip_failed(r, 30000, false, 0, 0);
+  CHECK(w >= kThrottleBaseMs);
+  // An ordinary failure run tops out at ESPN's 10 minutes.
+  StripRead p;
+  for (int i = 0; i < 20; i++)
+    w = strip_failed(p, 1000, false, 0, kBackoffCapMs / 2);
+  CHECK(w == kBackoffCapMs);
+  strip_read_ok(r, 40000);
+  CHECK(r.fail_ms == 0 && r.fails.streak == 0 && !r.fails.throttled);
+  CHECK(!strip_read_due(40000 + kStripLiveMs - 1, r, true));
+  CHECK(strip_read_due(40000 + kStripLiveMs, r, true));
+  // Day reads stopped for the board's own: the first kStripCutsMax are
+  // tried at the next gap, the one after waits as a failure, and so on
+  // until a read comes in.
+  StripRead c;
+  c.read_ms = 1000;
+  for (uint8_t i = 1; i <= kStripCutsMax; i++) {
+    CHECK(!strip_cut(c, 2000 + i, 0));
+    CHECK(c.fail_ms == 0);
+  }
+  CHECK(strip_cut(c, 5000, 0));
+  CHECK(c.fail_ms == 5000 && c.wait_ms >= kStripRetryMs);
+  CHECK(!strip_read_due(5000 + kStripRetryMs - 1, c, true));
+  CHECK(strip_cut(c, 70000, 0));
+  CHECK(c.fails.streak == 2);
+  strip_read_ok(c, 80000);
+  CHECK(c.cuts == 0);
+  CHECK(!strip_cut(c, 90000, 0));
+}
+
+// One live game of `league`, read in at `now` (strip_read_ok).
+static void live_day(StripReads &reads, StripList &games, uint8_t league, uint32_t now) {
+  const uint8_t lg[] = {league};
+  StripRead *r = strip_read_entry(reads, lg, 1, league, now);
+  CHECK(r != nullptr);
+  strip_read_ok(*r, now);
+  strip_drop_old(reads, games, league);
+  StripList day;
+  day.push_back(game("BUF", "MIA", StripState::LIVE, 21, 17, 1, 2, "3rd 4:12"));
+  day.back().league = league;
+  strip_add_day(games, day);
+}
+
+// The ticker never keeps a live score its league can't read again: reads
+// that fail, or that the board's read stops on a slow link, leave the game
+// up for three missed reads (6 minutes), then it goes. The review's host
+// run at fd7b3ee3 still showed "BUF 21 MIA 17 3rd 4:12" in gold after six
+// hours of each.
+static void test_stale_drops() {
+  const uint8_t NFL = 0;
+  const uint8_t lg[] = {NFL};
+  {
+    // Every read fails after the one good one.
+    StripReads reads;
+    StripList games;
+    live_day(reads, games, NFL, 1000);
+    uint32_t last_seen = 0;
+    int tries = 0;
+    for (uint32_t t = 1; t <= 6 * 3600; t++) {
+      const uint32_t now = 1000 + t * 1000;
+      strip_show(reads, games, lg, 1, now, 1000000 + t);
+      if (shown_games(games, NFL) > 0)
+        last_seen = now;
+      if (strip_due(reads, lg, 1, games, now, 1000000 + t) != (int) NFL)
+        continue;
+      tries++;
+      strip_failed(*strip_read_entry(reads, lg, 1, NFL, now), now, false, 0, t * 2654435761u);
+    }
+    printf("live game, reads failing for six hours: shown until %u s, %d tries\n", (unsigned) (last_seen / 1000),
+           tries);
+    CHECK(last_seen >= 1000 + kStripStaleLiveMs - 1000 && last_seen < 1000 + kStripStaleLiveMs);
+    CHECK(league_games(games, NFL) == 0);
+    CHECK(pass_text(games, 8, 9, 0).empty());
+    CHECK(tries <= 60);  // 5 to 10 minutes apart once backed off, against 360 at a flat minute
+    // A read comes in again: the ticker has its games back.
+    live_day(reads, games, NFL, 7u * 3600u * 1000u);
+    strip_show(reads, games, lg, 1, 7u * 3600u * 1000u, 1000000 + 7 * 3600);
+    CHECK(shown_games(games, NFL) == 1);
+  }
+  {
+    // Every read is stopped for the board's (a slow link): after
+    // kStripCutsMax in a row they back off, and the game goes at 6 minutes.
+    StripReads reads;
+    StripList games;
+    live_day(reads, games, NFL, 1000);
+    int tries = 0;
+    for (uint32_t t = 1; t <= 6 * 3600; t++) {
+      const uint32_t now = 1000 + t * 1000;
+      strip_show(reads, games, lg, 1, now, 1000000 + t);
+      if (now - 1000 < kStripStaleLiveMs)
+        CHECK(shown_games(games, NFL) == 1);
+      if (strip_due(reads, lg, 1, games, now, 1000000 + t) != (int) NFL)
+        continue;
+      tries++;
+      strip_cut(*strip_read_entry(reads, lg, 1, NFL, now), now, t * 2654435761u);
+    }
+    printf("live game, reads stopped for six hours: %d tries\n", tries);
+    CHECK(league_games(games, NFL) == 0);
+    CHECK(tries <= 60);
+  }
+  {
+    // A quiet day (finals only) keeps its games for 30 minutes of failures.
+    StripReads reads;
+    StripList games;
+    live_day(reads, games, NFL, 1000);
+    games[0].state = StripState::FINAL;
+    strip_failed(*strip_read_entry(reads, lg, 1, NFL, 2000), 2000, false, 0, 0);
+    strip_show(reads, games, lg, 1, 1000 + kStripStaleIdleMs - 1, 1000000);
+    CHECK(shown_games(games, NFL) == 1);
+    strip_show(reads, games, lg, 1, 1000 + kStripStaleIdleMs, 1000000);
+    CHECK(league_games(games, NFL) == 0);
+    // Dropping it keeps the back-off: the next try still waits it out.
+    const StripRead *r = strip_read_entry(reads, lg, 1, NFL, 0);
+    CHECK(r->read_ms == 0 && r->fail_ms == 2000 && r->fails.streak == 1);
+  }
+  {
+    // Reads that work keep a live game up the whole time.
+    StripReads reads;
+    StripList games;
+    live_day(reads, games, NFL, 1000);
+    for (uint32_t t = 1; t <= 3600; t++) {
+      const uint32_t now = 1000 + t * 1000;
+      strip_show(reads, games, lg, 1, now, 1000000 + t);
+      CHECK(shown_games(games, NFL) == 1);
+      if (strip_due(reads, lg, 1, games, now, 1000000 + t) == (int) NFL)
+        live_day(reads, games, NFL, now);
+    }
+  }
+}
+
+// Live games with four games on one screen, on a made-up clock: the board
+// reads its own game every 10 s and looks at the leagues when a switch is due,
+// the screen reads its games in the gaps (gameday.cpp's loop), and every read
+// takes the 0.75 s it takes on a bench panel.
+struct LivePanel {
+  bool best;
+  int switch_s;
+  uint32_t on;  // games on, events 1 to on
+  uint32_t break_at{UINT32_MAX};  // when the followed game's quarter ends
+  std::unique_ptr<GamesFeed> feed{new GamesFeed()};
+  uint32_t now{1000000}, start{now}, started{now}, next{now}, busy{now};
+  uint32_t listed{0}, list_ms{0}, look_ms{0}, own{1}, looks{0};
+  uint32_t oldest{0};
+  uint32_t fail_ms{0};  // how long a look at the leagues takes to fail, 0 for one that works
+  uint32_t own_ms{0};   // when the board read its own game
+
+  void read(uint32_t event) {
+    if (event == this->own)
+      this->own_ms = this->now;
+    Spot s;
+    s.event = event;
+    s.state = TileState::LIVE;
+    this->busy = this->now + 750;
+    this->feed->read_ok(event, s, this->now);
+  }
+  void look() {
+    if (this->fail_ms != 0) {
+      this->looks++;
+      this->busy = this->now + this->fail_ms;
+      return games_look_over(false, this->busy, this->list_ms, this->look_ms);
+    }
+    this->listed = this->on;
+    this->list_ms = this->now;
+    this->looks++;
+    this->busy = this->now + 750;
+  }
+  uint32_t switch_ms() const { return (uint32_t) games_switch_s(this->switch_s, this->listed > 1) * 1000; }
+  void tick() {
+    this->now += 250;
+    const bool idle = this->now >= this->busy;
+    if (idle && this->now >= this->next) {  // start_job_
+      const bool brk = this->now >= this->break_at;
+      if (rotate_due(this->now - this->started, this->switch_ms(), false, false, this->best, brk, false)) {
+        // Under a minute a switch picks from the kept list while it is fresh
+        if (!rotate_list_fresh(this->now, this->list_ms, this->switch_s, true))
+          this->look();
+        this->own = this->own * 7 % 31 % this->on + 1;
+        this->started = this->now;
+        this->next = this->busy;
+      } else if (this->looks_alone()) {
+        this->look_ms = this->now;
+        this->look();
+        this->next = this->busy;
+      } else {
+        this->read(this->own);
+        this->next = this->busy + rotate_wait_ms(10000, this->busy - this->started, this->switch_ms(), false, false,
+                                                 this->best);
+      }
+    }
+    this->feed->clear();
+    for (uint32_t e = 1; e <= this->listed; e++) {
+      GamesCand c;
+      c.t.event = e;
+      c.t.interest = 100 - (int) e;
+      this->feed->add(c);
+    }
+    this->feed->step(4, true, this->now);
+    if (this->now >= this->busy && this->next >= this->now + kStripGapMs)
+      if (GamesRead *r = this->feed->due(this->own, this->now, 0))
+        this->read(r->c.t.event);
+    for (size_t p = 0; this->feed->up && p < this->feed->n; p++)
+      this->oldest = std::max(this->oldest, this->now - this->feed->find(this->feed->place[p])->read_ms);
+  }
+  bool looks_alone() const { return games_look_due(this->now, this->list_ms, this->look_ms); }
+  void run(uint32_t seconds) {
+    for (uint32_t i = 0; i < seconds * 4; i++)
+      this->tick();
+  }
+};
+
+static void test_live_games_at_once() {
+  // Pick the best game on, back on its game after a restart with 20 minutes
+  // left in the quarter. The four games don't wait for the quarter to end
+  LivePanel p{true, 60, 4};
+  p.break_at = p.now + 20 * 60000;
+  p.run(60);
+  CHECK(p.feed->up && p.feed->n == 4);
+  CHECK(p.own == 1);  // the board is still on its game
+  // Two more start mid quarter: found in three minutes, one look each time
+  p.on = 6;
+  p.run(200);
+  CHECK(p.listed == 6 && p.own == 1);
+  CHECK(p.looks <= 3);
+  // Leagues that can't be read are asked again after a minute, not each time
+  CHECK(!games_look_due(1030000, 0, 1000000) && games_look_due(1060000, 0, 1000000));
+  // A look that takes over a minute to fail doesn't keep the board from its own game
+  LivePanel slow{true, 60, 4};
+  slow.break_at = slow.now + 120 * 60000;
+  slow.fail_ms = 70000;
+  uint32_t own_age = 0;
+  slow.own_ms = slow.now;
+  for (int i = 0; i < 1800 * 4; i++) {
+    slow.tick();
+    own_age = std::max(own_age, slow.now - slow.own_ms);
+  }
+  CHECK(slow.looks > 5 && own_age <= 85000);
+  // A panel that looks at every switch, a minute apart, never needs one
+  CHECK(!games_look_due(1060000, 1000000, 0) && games_look_due(1180000, 1000000, 0));
+  CHECK(!games_look_due(60000, UINT32_MAX - 60000 + 1, 0));  // the clock turned over
+
+  // Switch every 5 s on a busy Sunday: the scores are still read in turn
+  // (every 20 s, and a read or a look can be ahead of one), not only when the
+  // board happens to land on their game
+  for (int s : {5, 10, 60}) {
+    LivePanel q{false, s, 30};
+    q.run(120);
+    CHECK(q.feed->up && q.feed->n == 4);
+    q.oldest = 0;
+    q.run(3600);
+    CHECK(q.feed->up && q.oldest <= 40000);
+    printf("four games of 30, Switch every %d s: a score is %u s old at most\n", s, (unsigned) (q.oldest / 1000));
+  }
+  // One game at a time keeps the owner's 5 seconds, and longer ones are theirs
+  CHECK(games_switch_s(5, false) == 5 && games_switch_s(5, true) == 10 && games_switch_s(15, true) == 15);
+}
+
 int main() {
   test_parse_college_saturday();
   test_parse_other_days();
+  test_games_at_once();
+  test_games_followed();
   test_parse_neutral();
+#if LEAGUE_GLEAGUE()
+  test_parse_no_clock();
+#endif
   test_order();
   test_game_text();
   test_turns();
@@ -597,7 +1037,10 @@ int main() {
   test_hash_glyph();
   test_no_start_time();
   test_read_due();
+  test_read_back_off();
+  test_stale_drops();
   test_reads_across_turns();
+  test_live_games_at_once();
   printf("%d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

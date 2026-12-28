@@ -55,7 +55,14 @@ email, which answers faster than an issue.
 1. Fork the repo and branch from `dev`. Name the branch after the change,
    like `espn-gzip`.
 2. Make the change and test it (below).
-3. Open a pull request against `dev`. `beta` and `main` only take
+3. Commit and write the pull request's description to a file. Fetch this
+   repo's latest `dev` (once: `git remote add upstream
+   https://github.com/gameday-scoreboard/gameday-scoreboard.git`, then
+   `git fetch --tags upstream dev`) and run
+   `python3 scripts/pr_check.py --base upstream/dev --body-file <file>`. It
+   checks the branch, the C++ memory rules, docs, changelog and description
+   by the same rules as CI, on the merge with the `dev` you fetched.
+4. Open a pull request against `dev`. `beta` and `main` only take
    promotion PRs from the maintainers, and CI fails anything else.
 
 For anything bigger than a fix, open an issue first so we can agree on
@@ -125,7 +132,8 @@ A fix we want that is only in an ESPHome beta, in order:
 
 ### Setup
 
-- [ESPHome](https://esphome.io/) 2026.11.3, the version CI builds with.
+- [ESPHome](https://esphome.io/) 2026.12.2, the version CI builds with. It needs
+  Python 3.12 or newer.
 - g++ for the host tests.
 - Node and Python 3 for the device page tests.
 
@@ -142,8 +150,8 @@ Use `compile`, not `config`: `config` doesn't catch C++ errors.
 The device page has browser tests against a mock panel. In `tests/web`,
 run `npm ci` and `npx playwright install chromium` once, then `npm test`.
 
-If you edit `firmware/web/app.js` or `app.css`, run
-`python scripts/build_web.py` and commit the regenerated `bundle.js` and
+If you edit `firmware/web/app.js`, `panels.js` or `app.css`, run
+`python3 scripts/build_web.py` (`python` on Windows) and commit the regenerated `bundle.js` and
 `bundle-demo.js`. CI fails the PR if either is stale.
 
 If you change what the panel does, run it on a panel for a while
@@ -157,11 +165,17 @@ league, hardware. The PR template has the line; CI fails the PR while
 it's empty. If everything was covered, say what covered it:
 `Not tested: nothing, <what covered it>`.
 
+Then say what to try on the beta. A PR into `dev` that changes `firmware/`
+or `components/` adds one small file, `beta-tests/<branch>.md`, with a line
+for each thing worth trying and what should happen
+([the format](beta-tests/README.md)). If the beta can't show the change,
+write `No beta test: <why>` in the description instead.
+
 ### Docs
 
 The docs at [docs.gameday-scoreboard.com](https://docs.gameday-scoreboard.com/)
 are built from `docs/wiki` (Astro + Starlight). GitHub Pages publishes
-this repo's `main`, so they always describe what customers run. If your change alters what
+this repo's `main`, plus a few early docs fixes, so they always describe what customers run. If your change alters what
 the panel shows, a setting, a button hold or anything else an owner or
 DIY builder would notice, update or add the page for it under
 `docs/wiki/src/content/docs/` in the same pull request. CI fails a PR

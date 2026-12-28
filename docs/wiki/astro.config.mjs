@@ -4,6 +4,12 @@ import starlight from '@astrojs/starlight';
 
 export default defineConfig({
 	site: 'https://docs.gameday-scoreboard.com',
+	// Pages that moved or went away, so links to the old address still land
+	// somewhere useful. The Score ticker page left when the ticker's other
+	// games' scores became its only remaining part.
+	redirects: {
+		'/using/score-ticker/': '/using/ticker/#other-games-scores',
+	},
 	integrations: [
 		starlight({
 			title: 'Game Day Scoreboard',
@@ -17,6 +23,7 @@ export default defineConfig({
 					label: 'GitHub',
 					href: 'https://github.com/gameday-scoreboard/gameday-scoreboard',
 				},
+				{ icon: 'discord', label: 'Discord', href: 'https://discord.gg/zvCpKDwKab' },
 			],
 			editLink: {
 				baseUrl: 'https://github.com/gameday-scoreboard/gameday-scoreboard/edit/dev/docs/wiki/',

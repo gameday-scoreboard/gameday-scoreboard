@@ -12,6 +12,7 @@
 #include <cstring>
 
 #include "flights.h"
+#include "poll_timing.h"
 
 // Built for size, as flights.h is.
 #if defined(__GNUC__) && !defined(__clang__)
@@ -48,9 +49,24 @@ constexpr uint32_t kFlLolKeyMs = 30 * 1000;
 // first time it answers.
 constexpr uint8_t kFlReceiverFails = 2;
 constexpr uint32_t kFlReceiverRetryMs = 60 * 1000;
+// Whether a failed read of the receiver is what the page should say: not once
+// adsb.lol has taken over (fails, before this one) and its last read worked.
+inline bool fl_receiver_error_counts(uint8_t fails, bool lol_read, bool lol_failing) {
+  return fails < kFlReceiverFails || !lol_read || lol_failing;
+}
+// With Flights down and rare planes taking the panel (wake.h rare_take_step),
+// the receiver keeps its 10 s and adsb.lol is read this often, key or not:
+// at most 288 reads a day, so the free 500 leave about 3.5 hours of Flights
+// on screen.
+constexpr uint32_t kFlWatchLolMs = 5 * 60 * 1000;
 // A read older than this isn't drawn: the page says it is looking, or that
 // it can't reach the data.
 constexpr uint32_t kFlStaleMs = 150 * 1000;
+// The page coming up after kFlStaleMs or more down forgets the reads from
+// before (their millis() stamps): 49.7 days on, millis() comes round to them
+// again and they would pass for fresh. down_ms and now_ms are 64-bit
+// millis_64() times, which don't come round.
+inline bool fl_up_forgets(uint64_t down_ms, uint64_t now_ms) { return now_ms - down_ms >= kFlStaleMs; }
 // Routes: one lookup per 15 s at most, only for the card's plane, kept for
 // 3 hours (1 hour for a callsign adsbdb doesn't know).
 constexpr uint32_t kFlRouteGapMs = 15 * 1000;
@@ -59,6 +75,21 @@ constexpr uint32_t kFlRouteMissMs = 3600 * 1000;
 constexpr size_t kFlRouteCache = 16;
 // A daily limit's wait is kept up to a day.
 constexpr uint32_t kFlLimitMaxMs = 24 * 3600 * 1000;
+// The waits after failed reads (adsb.lol's, a route's, the Space Station's)
+// are kept through a shorter time down, since one may still be running: a
+// limit's wait goes up to a day (kFlLimitMaxMs). Down longer than that and
+// the fetch task's deadline for a read still running when the page went
+// down, every one has run out; 49.7 days on, millis() comes round to the old
+// failure and its wait would run again, so the page coming up forgets them.
+constexpr uint32_t kFlWaitsForgetMs = kFlLimitMaxMs + 10 * 60 * 1000;
+inline bool fl_up_forgets_waits(uint64_t down_ms, uint64_t now_ms) { return now_ms - down_ms >= kFlWaitsForgetMs; }
+// A failed read's wait forgotten: no failure, no wait left, no failures in
+// a row.
+inline void fl_forget_wait(uint32_t &fail_ms, uint32_t &backoff_ms, Backoff &streak) {
+  fail_ms = 0;
+  backoff_ms = 0;
+  streak.clear();
+}
 // With more than one plane, the card and the list of the nearest take turns
 // this long each. A plane about to pass overhead keeps the card.
 constexpr uint32_t kFlTurnMs = 8000;
@@ -96,6 +127,7 @@ struct FlView {
 
 struct FlPageIn {
   bool home{false};   // the weather town is found
+  bool finding{false};  // a town is set and its place still being looked up; home is false
   const char *addr{nullptr};  // the device page's address, for the ask with no town (wx_town_ask)
   bool fresh{false};  // the last good read is recent enough to draw
   FlErr err{FlErr::NONE};
@@ -142,7 +174,7 @@ inline void fl_message(FlView &v, const char *title, const char *sub) {
 // for none; route its route when one fits, else nullptr.
 inline void fl_compose(const FlPageIn &in, const Sky &sky, int card, const Route *route, FlView &v) {
   v = FlView{};
-  if (!in.home) {
+  if (!in.home && !in.finding) {
     char ask[sizeof(v.sub)];
     wx_town_ask(ask, sizeof(ask), in.addr);
     fl_message(v, "Flights", ask);
@@ -157,7 +189,7 @@ inline void fl_compose(const FlPageIn &in, const Sky &sky, int card, const Route
     fl_message(v, "Flight data paused", sub);
     return;
   }
-  if (!in.fresh) {
+  if (!in.home || !in.fresh) {
     if (in.err == FlErr::NET || in.err == FlErr::HTTP)
       fl_message(v, "Flights", "Can't reach flight data");
     else

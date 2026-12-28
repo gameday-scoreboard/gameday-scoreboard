@@ -47,4 +47,52 @@ template<class T> struct PsramAllocator {
 template<class T> using PsVector = std::vector<T, PsramAllocator<T>>;
 using PsString = std::basic_string<char, std::char_traits<char>, PsramAllocator<char>>;
 
+// A file's bytes in PSRAM (internal RAM only if PSRAM is full), for a block
+// that can be too big to count on: alloc() says false instead of aborting
+// when no block that size is free. A check of the largest free block first
+// isn't enough: another task can take the room before the allocation.
+class PsBytes {
+ public:
+  PsBytes() = default;
+  ~PsBytes() { this->reset(); }
+  PsBytes(const PsBytes &) = delete;
+  PsBytes &operator=(const PsBytes &) = delete;
+
+  // n bytes, not cleared, in place of what it held. False, holding none,
+  // when there is no room or n is 0.
+  bool alloc(size_t n) {
+    this->reset();
+    if (n == 0)
+      return false;
+#ifdef ESP_PLATFORM
+    this->p_ = static_cast<unsigned char *>(heap_caps_malloc_prefer(n, 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT));
+#else
+    this->p_ = static_cast<unsigned char *>(malloc(n));
+#endif
+    this->n_ = this->p_ != nullptr ? n : 0;
+    return this->p_ != nullptr;
+  }
+  void reset() {
+    psram_free(this->p_);
+    this->p_ = nullptr;
+    this->n_ = 0;
+  }
+  void swap(PsBytes &o) {
+    unsigned char *p = this->p_;
+    const size_t n = this->n_;
+    this->p_ = o.p_;
+    this->n_ = o.n_;
+    o.p_ = p;
+    o.n_ = n;
+  }
+  unsigned char *data() { return this->p_; }
+  const unsigned char *data() const { return this->p_; }
+  size_t size() const { return this->n_; }
+  bool empty() const { return this->n_ == 0; }
+
+ private:
+  unsigned char *p_{nullptr};
+  size_t n_{0};
+};
+
 }  // namespace espn

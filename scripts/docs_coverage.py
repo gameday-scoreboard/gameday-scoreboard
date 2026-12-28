@@ -11,8 +11,7 @@ device page row or a new set key that no page names at all. This does:
         code, `big`, or as big= in a command
 
 A row or key no page names goes in scripts/docs_coverage_allow.json with the
-reason it isn't documented (bench only, an older key, no page lists the API's
-keys yet). The check also fails on an allowlist entry that is out of date: a
+reason it isn't documented (bench only, an older key). The check also fails on an allowlist entry that is out of date: a
 page names it now, or the row or key is gone. Either way, drop the entry.
 
 Where a change's docs go is listed in docs/wiki/README.md.

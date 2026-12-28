@@ -106,9 +106,10 @@ inline size_t draw_race(RaceCanvas &c, const RaceRow *rows, const Flag *const *f
     }
   }
 
-  // The pin in the top lane, its flag flapping six times a second.
+  // The pin at the top of the top lane, its flag flapping six times a
+  // second; the pole 7 px at most, in a tall lane too.
   const int top = l.lane_top + l.track_y;
-  for (int y = top; y <= top + l.track_h - 2; y++) c.put(l.cup_x, y, kRacePole);
+  for (int y = top; y <= top + (l.track_h < 8 ? l.track_h - 2 : 6); y++) c.put(l.cup_x, y, kRacePole);
   int flap = static_cast<int>(t * 6.0f);
   for (int i = 0; i < 3; i++) {
     int yy = top + (((i + flap) % 4) >= 2 ? 1 : 0);

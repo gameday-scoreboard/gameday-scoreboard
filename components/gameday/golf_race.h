@@ -14,8 +14,8 @@
 //   (places_moved).
 //
 // Pure functions over fixed arrays: no ESPHome, no heap. Host-tested in
-// tests/test_golf_race.cpp. Timings and pixel positions match the design
-// mockup at 128x64 and 64x64.
+// tests/test_golf_race.cpp. The race's timings, and where the climb and the
+// movers sit at 128x64 and 64x64, match the design mockup.
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -26,7 +26,8 @@ namespace golf {
 // Golfers in one race: the top six before the change and the top six after,
 // so twelve when none of them overlap.
 constexpr int kRaceRows = 12;
-// Lanes on the screen; a golfer sorted below the sixth is off the bottom.
+// Lanes on the screen; a golfer sorted below the last lane is off the
+// bottom. A 64 x 64 or 128 x 64 screen draws golf_spotlight.h's race instead.
 constexpr int kRaceLanes = 6;
 constexpr int kLaneTop = 9;  // y of the first lane, under the 8 px header
 constexpr int kLaneH = 9;
@@ -67,16 +68,14 @@ struct RaceLayout {
   int8_t ball{2};              // the ball's size, and its trail's spacing
   int16_t flag_x{0};           // the country flag
   int8_t flag_y{1};
-  int16_t place_r{0};          // right edge of the place; 0 for none
+  int16_t place_r{0};          // right edge of the place
   int8_t name_chars{3};        // letters of the name
   bool big{false};             // words in the 12 px font
 };
 
-// 128 wide shows place, flag and seven letters of the name; 64 wide a flag
-// and three letters. Anything narrower than 128 gets the 64 layout. The
-// 256 x 64 strip makes the lane longer and the name whole; the 128 x 128
-// square puts each golfer's words in the bigger font over a mowed lane as
-// wide as the screen.
+// The 256 x 64 strip shows six lanes with place, flag and the whole name;
+// the 128 x 128 square puts each golfer's words in the bigger font over a
+// mowed lane as wide as the screen.
 inline RaceLayout race_layout(int width, int height = 64) {
   if (width >= 128 && height >= 128) {
     RaceLayout l{29, 0, 118, 14};
@@ -94,21 +93,11 @@ inline RaceLayout race_layout(int width, int height = 64) {
     l.big = true;
     return l;
   }
-  if (width >= 256) {
-    RaceLayout l{25, 90, 226, 14};
-    l.flag_x = 17;
-    l.place_r = 15;
-    l.name_chars = 12;
-    return l;
-  }
-  if (width >= 128) {
-    RaceLayout l{25, 62, 104, 7};
-    l.flag_x = 17;
-    l.place_r = 15;
-    l.name_chars = 7;
-    return l;
-  }
-  return RaceLayout{8, 25, 43, 4};
+  RaceLayout l{25, 90, 226, 14};
+  l.flag_x = 17;
+  l.place_r = 15;
+  l.name_chars = 12;
+  return l;
 }
 
 inline float clamp01(float t) { return t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t); }

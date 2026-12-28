@@ -68,6 +68,7 @@ static void test_download_decode_drops_the_decoder() {
   CHECK(c.waiting(url(1)));
   run_task(c);
   CHECK(c.loop());
+  CHECK(!c.take_missed());  // it came at once
   CHECK(c.get(url(1)) != nullptr);
   CHECK(!c.waiting(url(1)));
   // The picture is in; nothing holds a decoder for it.
@@ -107,17 +108,29 @@ static void test_missing() {
   CHECK(!c.missing(url(1)));  // never asked for
   c.get(url(1), true);
   CHECK(!c.missing(url(1)));  // on its way
+  CHECK(!c.take_missed());
   run_task(c);
   tick(c, 10);
   CHECK(c.missing(url(1)));
-  // Past the first wait, 30 s at most, it is asked for again
-  fake_clock::now_ms += 60000;
+  CHECK(c.take_missed());   // the board is told once
+  CHECK(!c.take_missed());
+  // Past the first wait, 5 min at most for a 404, it is asked for again
+  fake_clock::now_ms += 300000;
   CHECK(c.get(url(1), true) == nullptr);
   CHECK(c.waiting(url(1)));
   CHECK(c.missing(url(1)));
-  http.replies[url(1)] = {200, "PNG face"};
+  // It fails again: nothing new for the board
   run_task(c);
   tick(c, 10);
+  CHECK(c.missing(url(1)) && !c.waiting(url(1)));
+  CHECK(!c.take_missed());
+  fake_clock::now_ms += 3600000;
+  c.get(url(1), true);
+  http.replies[url(1)] = {200, "PNG face"};
+  run_task(c);
+  fake_clock::now_ms += 10;
+  CHECK(c.loop());  // it came: the board is told
+  CHECK(!c.take_missed());
   CHECK(!c.missing(url(1)));
   CHECK(c.get(url(1), true) != nullptr);
 }
@@ -153,6 +166,7 @@ static void test_bad_png_fails_and_frees() {
   CHECK(!c.loop());
   CHECK(c.get(url(1)) == nullptr);
   CHECK(!c.waiting(url(1)));  // failed is not on its way
+  CHECK(c.missing(url(1)) && c.take_missed());
   CHECK(runtime_image::fake_decoder::live == 0);
 }
 
@@ -471,6 +485,7 @@ static void test_missing_dark_logo_uses_the_plain_one() {
     c.get(dark);
     run_task(c);
     CHECK(c.loop());
+    CHECK(!c.take_missed() && !c.missing(dark));
     CHECK(c.get(dark) != nullptr);
     CHECK(http.asked.size() == 2 && http.asked[0] == dark && http.asked[1] == plain);
     run_task(c);
@@ -491,6 +506,44 @@ static void test_missing_dark_logo_uses_the_plain_one() {
     CHECK(!c.loop());
     CHECK(!c.waiting(dark));
     CHECK(http.requests == 2);
+    // On screen, it is asked for again only after 150 s at least (a 404
+    // waits like a refusal, 5 min to an hour), and then the plain one alone.
+    c.pin(dark, "");
+    tick(c, 149000);
+    run_task(c);
+    CHECK(http.requests == 2);
+    tick(c, 151000);
+    run_task(c);
+    tick(c, 10);
+    CHECK(http.requests == 3);
+    CHECK(http.asked.size() == 3 && http.asked[2] == plain);
+    CHECK(c.missing(dark));
+    // Once ESPN has it, it loads from the plain address.
+    http.replies[plain] = {200, "PNG plain"};
+    tick(c, 3600000);
+    run_task(c);
+    tick(c, 10);
+    CHECK(http.asked.size() == 4 && http.asked[3] == plain);
+    CHECK(c.get(dark) != nullptr);
+  }
+  // The dark address 404s and the plain one gets no answer: not missing, so
+  // the short wait, and the next try asks the dark address again first.
+  {
+    reset_fakes();
+    http_request::HttpRequestComponent http;
+    http.replies[dark] = {404, ""};
+    TestLogoCache c;
+    c.set_http(&http);
+    c.setup();
+    c.get(dark);
+    run_task(c);
+    CHECK(!c.loop());
+    CHECK(http.asked.size() == 2 && http.asked[1] == plain);
+    c.pin(dark, "");
+    tick(c, 31000);
+    run_task(c);
+    tick(c, 10);
+    CHECK(http.asked.size() == 4 && http.asked[2] == dark && http.asked[3] == plain);
   }
   // A server error is not a missing logo.
   {

@@ -2,7 +2,7 @@
 // to raw RGB565 frames, one file a show, with a JSON sidecar saying its size,
 // frame count, words and where the words go. render_celebrations.py turns
 // them into GIFs that look like the panel. `make celebrate-gifs` in tests/.
-// Usage: render_celebrations <out dir> [width]
+// Usage: render_celebrations <out dir> [width] [height]
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -23,11 +23,11 @@ struct Show {
 
 int main(int argc, char **argv) {
   if (argc < 2) {
-    fprintf(stderr, "usage: render_celebrations <out dir> [width]\n");
+    fprintf(stderr, "usage: render_celebrations <out dir> [width] [height]\n");
     return 2;
   }
   const std::string out = argv[1];
-  const int w = argc > 2 ? atoi(argv[2]) : 128, h = 64, fps = 30;
+  const int w = argc > 2 ? atoi(argv[2]) : 128, h = argc > 3 ? atoi(argv[3]) : 64, fps = 30;
   const Show shows[] = {
       {"touchdown", CelebKind::TOUCHDOWN, "TOUCHDOWN!", "", 0xE31837},
       {"field-goal", CelebKind::WAVE, "FIELD GOAL!", "", 0x002244},
@@ -50,6 +50,9 @@ int main(int argc, char **argv) {
       {"sack", CelebKind::SACK, "SACK!", "", 0xE31837},
       {"grand-slam", CelebKind::GRAND_SLAM, "GRAND SLAM!", "", 0x002D72},
       {"walk-off", CelebKind::WALK_OFF, "WALK-OFF!", "", 0x005A9C},
+#if SPORT_LACROSSE()
+      {"goal-lacrosse", CelebKind::LAX_GOAL, "GOAL!", "", 0xFF671F},
+#endif
   };
   std::vector<uint16_t> buf((size_t) w * h);
   for (const Show &s : shows) {
@@ -80,12 +83,15 @@ int main(int argc, char **argv) {
       case CelebKind::SACK: p.duration_ms = kCelebSackMs; break;
       case CelebKind::GRAND_SLAM: p.duration_ms = kCelebGrandSlamMs; break;
       case CelebKind::WALK_OFF: p.duration_ms = kCelebWalkOffMs; break;
+#if SPORT_LACROSSE()
+      case CelebKind::LAX_GOAL: p.duration_ms = kCelebLaxGoalMs; break;
+#endif
       default: p.duration_ms = kCelebFlashMs; break;
     }
     Celebration c;
     c.start(p, w, h, 0xC0FFEE);
     CelebFrame f{buf.data(), w, h, w};
-    std::string base = out + "/" + s.name + "-" + std::to_string(w);
+    std::string base = out + "/" + s.name + "-" + std::to_string(w) + (h != 64 ? "x" + std::to_string(h) : "");
     FILE *bin = fopen((base + ".rgb565").c_str(), "wb");
     if (bin == nullptr) {
       fprintf(stderr, "cannot write %s\n", base.c_str());
@@ -101,14 +107,22 @@ int main(int argc, char **argv) {
         break;
     }
     fclose(bin);
-    CelebTextPlace t = celeb_text_place(s.kind, w, h);
+    // The words as the page's label has them; a tall screen's come in
+    // lines of their own, the win's score included ("\n" in the JSON's text).
+    const CelebLabel label = celeb_label(s.kind, s.text, s.line2, w, h);
+    const CelebTextPlace &t = label.place;
+    const bool tall = celeb_tall(w, h);
+    const std::string text = tall ? label.words : s.text, line2 = tall ? "" : s.line2;
+    std::string text_js;
+    for (char ch : text)
+      text_js += ch == '\n' ? std::string("\\n") : std::string(1, ch);
     const bool white = !celeb_animated(s.kind) || s.kind == CelebKind::WAVE || s.kind == CelebKind::GOAL_LAMP ||
                        s.kind == CelebKind::WIN;
     FILE *js = fopen((base + ".json").c_str(), "w");
     fprintf(js,
             "{\"w\": %d, \"h\": %d, \"fps\": %d, \"frames\": %d, \"text\": \"%s\", \"line2\": \"%s\", "
             "\"text_y\": %d, \"line2_y\": %d, \"font\": %d, \"text_color\": \"%06X\"}\n",
-            w, h, fps, frames, s.text, s.line2, t.y, t.line2_y, t.font, white ? 0xFFFFFFu : p.color);
+            w, h, fps, frames, text_js.c_str(), line2.c_str(), t.y, t.line2_y, t.font, white ? 0xFFFFFFu : p.color);
     fclose(js);
     printf("%s: %d frames\n", base.c_str(), frames);
   }

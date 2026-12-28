@@ -11,14 +11,14 @@ Both cards are for your teams in **Favorite teams** mode in every league but MLB
 
 ## Turn them on or off
 
-Both are on to start. **Schedule** and **Season recap** are under **Between games** on the [device page](/using/device-page/). Without a team outside MLB in the playlist that's playing, they're grey and say so.
+Both are on to start. **Schedule** and **Season recap** are under **What takes turns** on the [device page](/using/device-page/#what-takes-turns)'s Display tab. Without a team outside MLB in the playlist that's playing, they're grey and say so.
 
 ## What they show
 
 Every 5 minutes between games, one of your favorites takes a turn, and the next turn is the next favorite's.
 
 - **Schedule**, during the season: the team's next three games under a line like **DAL SCHEDULE**, each with the day, the date, the opponent (**@** for a road game, never for a neutral site like a bowl game or a tournament game) and the start time, plus the TV network when there's room. On two panels each game takes one line, like **Sun 11/1 vs ARI 12P Fox**; on one panel, two. Once the regular season is over, a team's bowl, College Football Playoff or playoff game shows here as soon as ESPN lists it, like **Sat 12/26 vs NU 12P ABC** for a bowl.
-- **Season recap**, between seasons: the season's record under a line like **DAL 2025**, and how the playoffs ended, like **11-6, lost NFC Wild Card** or **15-2, won Super Bowl LX**. Soccer records are wins, draws and losses, and NHL records are wins, losses and overtime or shootout losses, like **43-33-6**. College hockey records are wins, losses and ties, like **12-5-2**, the way ESPN writes them. A college basketball or college hockey team's NCAA tournament shows its round, like **lost NCAA Sweet 16**. Volleyball's shows the record alone, tournament matches included. A team that missed the playoffs shows its record alone.
+- **Season recap**, between seasons: the season's record under a line like **DAL 2025**, and how the playoffs ended, like **11-6, lost NFC Wild Card** or **15-2, won Super Bowl LX**. Soccer records are wins, draws and losses, and NHL records are wins, losses and overtime or shootout losses, like **43-33-6**. College hockey records are wins, losses and ties, like **12-5-2**, the way ESPN writes them. A college basketball or college hockey team's NCAA tournament shows its round, like **lost NCAA Sweet 16**. A college football team's shows its bowl, like **won Gasparilla Bowl**, or its College Football Playoff round, like **lost CFP Quarterfinal**. Volleyball's shows the record alone, tournament matches included. A team that missed the playoffs shows its record alone.
 
 A team is between seasons when the panel's [off-season clock](/using/brightness-and-clock/#the-off-season-clock) would come up for it: no game left on its schedule, or for soccer, nothing for more than 10 days, which can include a long international break.
 
@@ -30,4 +30,4 @@ The panel reads each team's season schedule from ESPN: about 200 to 400 KB for a
 
 ## When they step aside
 
-Like the [news card](/using/news/), they never cover a live game, a celebration, or the panel's own trouble messages, and they take turns with the message card, the news card, the College Top 25 and your pictures: none of them comes up over another. A message card on **Whenever no game is on** keeps the board, so these two wait. The countdowns and the weather card are the board's own turns, so a schedule or recap card can come up over them, the same as a headline.
+Like the [news card](/using/news/), they never cover a live game, a celebration, or the panel's own trouble messages, and they take turns with your message, the news card, the College Top 25 and your pictures: none of them comes up over another. A message on **Whenever no game is on** keeps the board, so these two wait. The countdowns and the weather card are the board's own turns, so a schedule or recap card can come up over them, the same as a headline.

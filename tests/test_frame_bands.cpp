@@ -1,0 +1,170 @@
+// Host tests for the bands of rows a frame sends (frame_rows_bands in
+// components/gameday/frame_rows.h): what changed since the frame before, and what the
+// Flights board and sky looks send from one frame to the next, 200 ms apart
+// as the page draws them. Build with `make` in tests/.
+#include <cstdlib>
+
+#include "flights_scene_fixture.h"
+#include "flights_board.h"
+#include "flights_sky.h"
+#include "frame_rows.h"
+
+using namespace fltest;
+
+using espn::FrameBand;
+using espn::FrameRows;
+using espn::frame_rows_bands;
+using espn::kFrameBands;
+
+static FrameRows g_rows;
+static FrameBand g_band[kFrameBands];
+
+static int bands(const uint16_t *px, int stride, int w, int h) { return frame_rows_bands(g_rows, px, stride, w, h, g_band); }
+static int send(const F1Frame &f) { return bands(f.px, f.stride, f.w, f.h); }
+
+// A frame of pixels that differ from row to row and pixel to pixel.
+static void noise(uint16_t *px, int n, unsigned seed) {
+  srand(seed);
+  for (int i = 0; i < n; i++)
+    px[i] = (uint16_t) (rand() & 0xFFFF);
+}
+
+static void test_bands() {
+  static uint16_t px[256 * 64];
+  noise(px, 256 * 64, 1);
+  g_rows = FrameRows();
+
+  // The first frame: every row is new, one band over the whole picture
+  CHECK(bands(px, 256, 256, 64) == 1);
+  CHECK(g_band[0].y0 == 0 && g_band[0].y1 == 63);
+  // The same frame again sends nothing
+  CHECK(bands(px, 256, 256, 64) == 0);
+
+  // One pixel: its row alone
+  px[10 * 256 + 200] ^= 1;
+  CHECK(bands(px, 256, 256, 64) == 1);
+  CHECK(g_band[0].y0 == 10 && g_band[0].y1 == 10);
+  CHECK(bands(px, 256, 256, 64) == 0);
+
+  // Rows 3 and 6, two unchanged rows between: one band. Rows 3 and 8, four
+  // between: two.
+  px[3 * 256] ^= 1;
+  px[6 * 256] ^= 1;
+  CHECK(bands(px, 256, 256, 64) == 1);
+  CHECK(g_band[0].y0 == 3 && g_band[0].y1 == 6);
+  px[3 * 256] ^= 1;
+  px[8 * 256] ^= 1;
+  CHECK(bands(px, 256, 256, 64) == 2);
+  CHECK(g_band[0].y0 == 3 && g_band[0].y1 == 3);
+  CHECK(g_band[1].y0 == 8 && g_band[1].y1 == 8);
+
+  // Six rows far apart: four bands, the last reaching the last row
+  for (int y : {0, 10, 20, 30, 40, 63})
+    px[y * 256 + 5] ^= 0x8000;
+  CHECK(bands(px, 256, 256, 64) == kFrameBands);
+  CHECK(g_band[0].y0 == 0 && g_band[0].y1 == 0);
+  CHECK(g_band[2].y0 == 20 && g_band[2].y1 == 20);
+  CHECK(g_band[3].y0 == 30 && g_band[3].y1 == 63);
+
+  // Any one pixel anywhere, flipped by any one bit, is seen in its row
+  int missed = 0, wrong = 0;
+  for (int y = 0; y < 64; y++)
+    for (int x = 0; x < 256; x++) {
+      const uint16_t bit = (uint16_t) (1u << ((x + y) % 16));
+      px[y * 256 + x] ^= bit;
+      if (bands(px, 256, 256, 64) != 1)
+        missed++;
+      else if (g_band[0].y0 != y || g_band[0].y1 != y)
+        wrong++;
+      px[y * 256 + x] ^= bit;
+      bands(px, 256, 256, 64);
+    }
+  CHECK(missed == 0);
+  CHECK(wrong == 0);
+}
+
+static void test_stride_and_odd_width() {
+  // A canvas whose rows are wider than the picture: the pixels past w are
+  // not the picture's and don't count
+  static uint16_t px[70 * 8];
+  noise(px, 70 * 8, 2);
+  g_rows = FrameRows();
+  CHECK(bands(px, 70, 63, 8) == 1);
+  px[2 * 70 + 63] ^= 1;
+  px[5 * 70 + 69] ^= 1;
+  CHECK(bands(px, 70, 63, 8) == 0);
+  // An odd width's last pixel counts
+  px[4 * 70 + 62] ^= 1;
+  CHECK(bands(px, 70, 63, 8) == 1);
+  CHECK(g_band[0].y0 == 4 && g_band[0].y1 == 4);
+}
+
+struct Size { int w, h; };
+static const Size kSizes[4] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
+
+// The flight board's picture doesn't move between reads: after its first
+// frame, five seconds of frames send nothing (its countdown is a label).
+static void test_board_sends_nothing() {
+  for (const Size &z : kSizes) {
+    Scene sc;
+    scene(sc);
+    g_rows = FrameRows();
+    F1Frame f = frame(z.w, z.h);
+    sc.s.ms = 0;
+    fl_board(f, sc.s);
+    CHECK(send(f) == 1);
+    int sent = 0;
+    for (uint32_t ms = 200; ms <= 5000; ms += 200) {
+      sc.s.ms = ms;
+      fl_board(f, sc.s);
+      sent += send(f);
+    }
+    CHECK(sent == 0);
+  }
+}
+
+// Out the window: only the rows the planes fly in and the bar under the
+// words change, so each frame sends those and nothing of the rest.
+static void test_sky_sends_flying_rows() {
+  const FlSkyRows *rows[4] = {&kFlSky64, &kFlSkyWide, &kFlSkyStrip, &kFlSkySquare};
+  for (int i = 0; i < 4; i++) {
+    const Size &z = kSizes[i];
+    const FlSkyRows &r = *rows[i];
+    Scene sc;
+    scene(sc);
+    g_rows = FrameRows();
+    F1Frame f = frame(z.w, z.h);
+    sc.s.ms = 0;
+    fl_sky(f, sc.s);
+    send(f);
+    int sent_rows = 0, frames = 0, outside = 0;
+    for (uint32_t ms = 200; ms <= 6000; ms += 200) {
+      sc.s.ms = ms;
+      fl_sky(f, sc.s);
+      const int n = send(f);
+      frames++;
+      for (int b = 0; b < n; b++) {
+        sent_rows += g_band[b].y1 - g_band[b].y0 + 1;
+        // The flying rows, or the bar's three rows (fl_sky_bar) and
+        // what a band joins between them
+        for (int y = g_band[b].y0; y <= g_band[b].y1; y++)
+          if (y < r.top && y >= 0)
+            outside++;
+      }
+    }
+    const int avg = sent_rows / frames;
+    printf("  sky %dx%d: %d of %d rows a frame on average\n", z.w, z.h, avg, z.h);
+    CHECK(outside == 0);
+    CHECK(sent_rows > 0);
+    CHECK(avg * 10 <= z.h * 7);  // well under the whole screen
+  }
+}
+
+int main() {
+  test_bands();
+  test_stride_and_odd_width();
+  test_board_sends_nothing();
+  test_sky_sends_flying_rows();
+  printf("test_frame_bands: %d checks, %d failed\n", checks, failures);
+  return failures == 0 ? 0 : 1;
+}

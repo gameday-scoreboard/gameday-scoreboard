@@ -1,7 +1,9 @@
 """Turns render_celebrations' raw frames into GIFs that look like the panel:
 round LEDs on black, the words in Spleen 5x8 drawn twice size over the frames
 where the panel's label goes. Needs Pillow.
-Usage: render_celebrations.py <render_celebrations binary> <out dir> [width]"""
+A 128x128 screen's words (Spleen 12x24 on the panel) are drawn 5x8 at twice
+the size on a 12 px advance, one line each.
+Usage: render_celebrations.py <render_celebrations binary> <out dir> [width] [height]"""
 import json
 import os
 import subprocess
@@ -31,10 +33,10 @@ def bdf_glyphs(path):
     return glyphs
 
 
-def draw_text(img, glyphs, text, y, color, scale):
+def draw_text(img, glyphs, text, y, color, scale, adv=None):
     """Centered text, each glyph 5x8 scaled, 6 px advance like the panel's."""
     w = img.width
-    adv = 6 * scale
+    adv = adv or 6 * scale
     x = (w - len(text) * adv) // 2
     px = img.load()
     for ch in text:
@@ -63,10 +65,12 @@ def leds(img):
 def main():
     binary, out = sys.argv[1], Path(sys.argv[2])
     width = sys.argv[3] if len(sys.argv) > 3 else "128"
+    height = sys.argv[4] if len(sys.argv) > 4 else "64"
     out.mkdir(parents=True, exist_ok=True)
-    subprocess.run([binary, str(out), width], check=True)
+    subprocess.run([binary, str(out), width, height], check=True)
     glyphs = bdf_glyphs(HERE.parent / "firmware" / "fonts" / "spleen-5x8.bdf")
-    for meta_path in sorted(out.glob(f"*-{width}.json")):
+    suffix = width if height == "64" else f"{width}x{height}"
+    for meta_path in sorted(out.glob(f"*-{suffix}.json")):
         m = json.loads(meta_path.read_text())
         raw = (out / (meta_path.stem + ".rgb565")).read_bytes()
         w, h, n = m["w"], m["h"], m["frames"]
@@ -83,9 +87,16 @@ def main():
                     px[x, y] = ((v >> 11) * 255 // 31, ((v >> 5) & 0x3F) * 255 // 63, (v & 0x1F) * 255 // 31)
             # The words, as the panel's label puts them; the fade is the
             # engine's, the label just goes away with the splash.
-            draw_text(img, glyphs, m["text"], m["text_y"], color, scale)
-            if m["line2"]:
-                draw_text(img, glyphs, m["line2"], m["line2_y"], color, scale)
+            if m["font"] >= 24:
+                # Lines of their own (the score among them), 24 rows and 2
+                # between, each 5x8 at twice the size in the middle of its rows.
+                lines = m["text"].split("\n")
+                for i, line in enumerate(lines):
+                    draw_text(img, glyphs, line, m["text_y"] + i * 26 + 4, color, 2, 12)
+            else:
+                draw_text(img, glyphs, m["text"], m["text_y"], color, scale)
+                if m["line2"]:
+                    draw_text(img, glyphs, m["line2"], m["line2_y"], color, scale)
             frames.append(leds(img) if i % 1 == 0 else None)
         gif = out / (meta_path.stem + ".gif")
         frames[0].save(gif, save_all=True, append_images=frames[1:], duration=int(1000 / m["fps"]), loop=0,
