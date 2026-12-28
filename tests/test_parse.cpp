@@ -12135,6 +12135,14 @@ static void test_weather() {
   CHECK_EQ(std::string(wx_words(2, true)), std::string("Partly cloudy"));
   CHECK_EQ(std::string(wx_words(66, false)), std::string("Icy rain"));
   CHECK_EQ(std::string(wx_words(255, true)), std::string(""));
+  // Every weather code Open-Meteo's docs list (https://open-meteo.com/en/docs,
+  // read 2026-12-27) has words, in both forms.
+  for (int c : {0,  1,  2,  3,  45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66,
+                67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 97, 99}) {
+    CHECK(wx_words((uint8_t) c, true)[0] != '\0');
+    CHECK(wx_words((uint8_t) c, false)[0] != '\0');
+  }
+  CHECK_EQ(std::string(wx_words(97, false)), std::string("Storms"));
   // Every word fits a single panel at 5x8 (12 characters) on the narrow form.
   for (int c = 0; c < 100; c++)
     CHECK(strlen(wx_words((uint8_t) c, false)) <= 12);

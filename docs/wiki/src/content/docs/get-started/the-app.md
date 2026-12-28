@@ -354,6 +354,12 @@ On iPhone, **Check for updates** says when it can't reach the update server too,
 :::
 
 :::note[Coming in the next app update]
+On iPhone and Android, **Device > Home** has three more timezones: **British Columbia and Yukon**, **Alberta and Saskatchewan**, and **Manitoba**. British Columbia, Alberta and Manitoba stopped changing their clocks in 2026, and these stay on the same time all year. A panel that follows your phone gets the right one when you open the app there.
+
+The panel needs firmware that has them. Until then the app sets the closest US timezone, which can be an hour slow in winter: US Pacific for British Columbia and Yukon, US Mountain for Alberta, and US Central for Manitoba. A phone in Saskatchewan gets US Central. If you pick one of the three by hand, the app says it needs newer firmware and which timezone the panel is on for now.
+:::
+
+:::note[Coming in the next app update]
 On Android, when an update's download fails, the app says so within about 10 seconds: **The update didn't install.**, with the version the panel is still on. Tap **Install** to try again.
 :::
 
@@ -443,7 +449,11 @@ On iPhone, the **Pictures** tab's **+** takes a video too. A video opens **Video
 :::
 
 :::note[Coming in the next app update]
-On iPhone, a picture's sheet on the **Pictures** tab has **When it plays**, with a switch for **Between games**, **Game day morning** and **On a date**. **When they play** on the **Display** tab lists each rule with its pictures; tap a row to open the picture and change it. Both show once the panel runs firmware with play rules. See [When each picture plays](/using/pictures/#when-each-picture-plays).
+On Android, a panel with a [picture library](/using/pictures/#the-picture-library) gets a fifth tab too, **Pictures**, between **Teams** and **Display**: the library's pictures in tiles, **Add** to pick one from your phone's photos, which opens a fit screen for a photo and sends a GIF as it is, and **Select** to delete several. Tap a picture for **Show now**, **Edit fit** (a photo only), **When it plays**, **Rename** and **Delete picture**. **Edit fit** starts from the whole photo while the phone you added it from still has it, else from the picture on the panel. Once the library has a picture, **Pictures** under **Between games** on the **Display** tab hides. A panel without the library keeps four tabs and that Pictures page.
+:::
+
+:::note[Coming in the next app update]
+On iPhone and Android, a picture's sheet on the **Pictures** tab has **When it plays**, with a switch for **Between games**, **Game day morning** and **On a date**. **When they play** (**What plays when** on Android) on the **Display** tab lists each rule with its pictures; tap a row to open the picture and change it. Both show once the panel runs firmware with play rules. See [When each picture plays](/using/pictures/#when-each-picture-plays).
 :::
 
 **Flights** has the device page's Flights settings: **Within**, **Facing**, **ADS-B receiver** and **adsb.lol key**, and a line that says what the page is doing, like **8 planes nearby, from adsb.lol, read 20 s ago** (see [Setting it up](/using/flights/#setting-it-up)). Once a key is saved, the app shows only **Key saved**, with **Clear**. With no town set, **Set your town in Weather first** opens **Weather**. When the panel is on **Flights**, the same line shows under **Choose what to show**. It shows once the panel runs firmware with the Flights page.

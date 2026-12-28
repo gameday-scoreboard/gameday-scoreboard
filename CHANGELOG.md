@@ -35,6 +35,14 @@ change, a panel that won't start) starts its summary line with
 says "Important update ready" instead of "Update ready", and the app is told
 through `update_important` in the panel's state.
 
+## Unreleased
+
+A heavy thunderstorm says Storms on the panel, where the Weather page and card showed the storm picture with no words.
+
+### 🐛 Fixes
+
+- ⛈️ A heavy thunderstorm says **Storms** with its picture on the **Weather** page and card, where the words were missing
+
 ## v2026.12.2
 
 The device page is new, with a live picture of your panel. Put your screens in a list the panel goes round, keep score of your own games, see up to four live games and link your scoreboards. Some things work differently, so read Heads up.
@@ -62,12 +70,13 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - 🏈 **Games at once** on the Display tab puts **Two games** or **Four games** on the panel together while more than one is on: your favorites first, then the closest ones. Pick a **Look**: **Hot seat**, one big game that changes with the action, **Color wall** or **Every field**. On 128x64, 256x64 and 128x128. A favorite's win takes the whole screen for 10 seconds, then the games come back
 - 🤝 Two or more panels on the same Wi-Fi can work together with **Link scoreboards**: the device page offers it once it finds the second one, and turns it on at all of them. They split the live games so no two show the same one, and a touchdown, home run, goal or win of a favorite runs from one to the next while a rival's panel goes gray
 - ⛳ **Golf** page's leaderboard on a 64x64 or 128x64 panel puts the leader on a strip of course with a pin flag, with second and third racing to the pin under it, and a new leader rolls up into the strip
-- 📺 Scores showing up before your TV? **Sync with my TV** holds the game on the board back by up to 90 seconds to match. In Home Assistant, press **My TV just showed it** right after any play on your TV and the panel finds the delay by itself
+- 📺 Scores showing up before your TV? **Sync with my TV** holds the game on the board back by up to 90 seconds to match. Tap **My TV just showed it** on the device page's **Teams** tab, or press it in Home Assistant, right after any play on your TV and the panel finds the delay by itself. If it went by the wrong play, **Wrong play?** lists the last ones to pick from
 - 🔎 **Add a team** starts with a list of sports: tap one for its leagues, then a league for its teams. Once you have teams, you get their leagues as tabs, and **More leagues** has the rest by sport. **Live games**, setup and a playlist's **Sports** go by sport too, and **On now** starts with the leagues you follow
 - 🌈 In **Effects**, **Colored Bursts** and **Rotozoomer** fill a 128x64 display, **Plasma Ball** is redrawn and runs faster there, and **Metaballs**, **Polar Lights**, **Sun Radiation** and **Crazy Bees** are drawn to fit the display's size. The circles in **Blobs** are rounder
 - 🛜 A panel that lost its Wi-Fi says whether it **Can't find** or **Can't join** your network and walks you through the fix on its screen one step at a time, in the same words as the app. About 20 seconds after a press of the top button, a 128x64 panel shows a QR code that joins your phone to its hotspot in one scan, where the hotspot used to take a minute and a half to come up
 - 🛜 On a panel that lost its Wi-Fi, the **Game Day** hotspot's page asks only for that network's password and says why it's off. It stays open until the panel is **Back on** your network, or asks again if it **Couldn't join**
 - 🌤️ In the US, the Weather card's and Weather page's highs, lows and skies for each day, and the forecast for kickoff when ESPN has none, now come from the National Weather Service. Open-Meteo fills in if it doesn't answer, and still has every other country
+- 🔑 **Weather from**, under **Weather** on the Display tab, can be **Pirate Weather** with a key from a free account of your own. If it stops answering, the usual weather fills in and the page says why
 - 📈 At halftime and the final, football and basketball games take turns with a chart of the whole game's win chance, so a comeback is one picture. **Win chance** turns it off
 - 📐 **Panel size** on the device page offers **256x64** and **128x128** for a panel you built, with **Layout** (**One game, full screen** or **Game + other scores**), and **Serpentine** on 128x128 for a bottom panel mounted upside down
 - 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves while they're on: in **Favorite teams** for the driver, golfer or fighter you follow, and in **Live games** with their new chips beside the leagues. When more than one is on, a bout goes first, then a race, then a golf round. They take turns with a live game, each turn showing the race or the bout as it is now, and **Turn on for the game** turns the panel on for the ones you follow, with no team needed. If your team's game ends during their turn, the win, or the final score after a loss, takes the screen for 10 seconds. On a dimmed night, the ones you follow keep the panel at its normal brightness until they're over (for golf, on the PGA Tour only)

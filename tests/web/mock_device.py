@@ -388,7 +388,7 @@ INITIAL = {
     "hook": "", "pregame": 15, "hooksaved": True,
     # The weather card (weather.h): the town, the switch and the degrees (0
     # auto, 1 F, 2 C); wx once a town is set.
-    "town": "", "wxon": False, "wxunit": 0, "wxline": 0, "wxlook": 1, "clklook": 0, "clkdate": True,
+    "town": "", "wxon": False, "wxunit": 0, "wxline": 0, "wxlook": 1, "wxsrc": 0, "wxkey_set": False, "clklook": 0, "clkdate": True,
     # The Weather page (weather_page.h) is up on a lit screen: rebuilt by
     # state_doc().
     "wxpage": False,
@@ -617,10 +617,9 @@ def send_pushed(write, sent):
     """Writes the changes in PUSHED after the first `sent` to an open stream and
     returns how many have gone out now. Counted as they are written: a post that
     lands during the writes goes out on the next call, not never."""
-    # A reset empties the list under an open stream
-    sent = min(sent, len(PUSHED))
     for e in PUSHED[sent:]:
-        write(("event: state\ndata: " + json.dumps(state_event(e)) + "\n\n").encode())
+        if e is not None:  # a reset blanks what came before it
+            write(("event: state\ndata: " + json.dumps(state_event(e)) + "\n\n").encode())
         sent += 1
     return sent
 
@@ -866,8 +865,9 @@ def lib_post(raw, q):
     return lib_add(raw, q)
 
 
-# The adsb.lol key the page set: kept here, never in the state (set_key_secret).
+# The adsb.lol key and the weather source's the page set: kept here, never in the state (set_key_secret).
 FL_KEY = [""]
+WX_KEYS = {}  # by source: one is never sent to another
 TEAM_WORD = [""]
 
 
@@ -881,6 +881,10 @@ def reset_state(overrides):
     FL_KEY[0] = STATE.pop("flkey", "")
     if FL_KEY[0]:
         STATE["flkey_set"] = True
+    WX_KEYS.clear()
+    if "wxkey" in STATE:
+        WX_KEYS[STATE["wxsrc"]] = STATE.pop("wxkey")
+        STATE["wxkey_set"] = bool(WX_KEYS.get(STATE["wxsrc"]))
     TEAM_WORD[0] = STATE.pop("teamword", "")
     if TEAM_WORD[0]:
         STATE["teamword_set"] = True
@@ -2168,6 +2172,14 @@ def apply_set(kv):
         elif k == "wxlook":
             if whole_int(v) and 0 <= int(v) <= 3:
                 STATE["wxlook"] = int(v)
+        elif k == "wxsrc":
+            if whole_int(v) and 0 <= int(v) <= 1:
+                STATE["wxsrc"] = int(v)
+                STATE["wxkey_set"] = bool(WX_KEYS.get(int(v)))
+        elif k == "wxkey":
+            if fl_text_ok(v) and STATE["wxsrc"] != 0:
+                WX_KEYS[STATE["wxsrc"]] = v
+                STATE["wxkey_set"] = bool(v)
         elif k == "clklook":
             if whole_int(v) and 0 <= int(v) <= 6:
                 STATE["clklook"] = int(v)
@@ -2533,7 +2545,7 @@ def import_settings(doc):
         if k not in doc or doc[k] is None:
             continue
         # set_key_once: no setting to restore; set_key_secret: never in a backup
-        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "tv_sync", "tv_pick", "tv_reject", "flkey", "teamword"):
+        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "tv_sync", "tv_pick", "tv_reject", "flkey", "wxkey", "teamword"):
             continue
         v, kind = doc[k], SETTINGS_TYPES.get(k)
         if k == "lists":
@@ -2669,7 +2681,7 @@ def import_settings(doc):
                 return fail(k + " should be a whole number.")
             lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
-                      "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5), "wxlook": (0, 3), "clklook": (0, 6),
+                      "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5), "wxlook": (0, 3), "wxsrc": (0, 1), "clklook": (0, 6),
                       "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 4), "flrare": (0, 2 if "watch" in STATE.get("fl", {}) else 1), "flkind": (0, 1), "flempty": (0, 2), "f1look": (0, 2), "gameslook": (0, 2),
                       "list": (0, LIMITS["kListMax"]), "fxlist": (0, LIMITS["kFxListMax"])}.get(k, (None, None))
             if k in ranges:
@@ -2773,7 +2785,7 @@ def import_settings(doc):
                 skipped.append(f"{name}={doc[name]}")
                 continue
             numbers[ent] = doc[name]
-    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "tv_sync", "tv_pick", "tv_reject", "flkey", "teamword", "rot", "rotgo", "rothold"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
+    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "tv_sync", "tv_pick", "tv_reject", "flkey", "wxkey", "teamword", "rot", "rotgo", "rothold"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
     skipped += [k for k in doc if k not in known]
     restart = any(k == "panels" and parse_shape(v) != (STATE.get("panels"), STATE.get("rows", 1)) for k, v in kv) or any(
         k == "big" and v != STATE.get("big") and (STATE.get("rows", 1) >= 2 or STATE.get("panels", 1) >= 4) for k, v in kv) or any(
@@ -2979,6 +2991,11 @@ def selftest():
     print(f"settings backup: {bad} failures in all")
 
     # The adsb.lol key goes in and never comes back out, in the state or a backup.
+    reset_state({})
+    apply_set([("wxsrc", "1"), ("wxkey", "sekrit-key-456")])
+    if not state_doc()["wxkey_set"] or "sekrit" in json.dumps(state_doc()) or "sekrit" in json.dumps(settings_doc()):
+        bad += 1
+        print("FAIL the weather key wasn't kept, or came back in the state or the backup")
     reset_state({})
     apply_set([("flkey", "sekrit-key-123")])
     if not state_doc()["flkey_set"] or "sekrit" in json.dumps(state_doc()) or "sekrit" in json.dumps(settings_doc()):
@@ -3467,7 +3484,9 @@ class Handler(BaseHTTPRequestHandler):
                 wiz = entity("WizMote Status")
                 wiz["state"] = wiz["value"] = body["wizmote"]
                 WIZMOTE["mac"] = body["wizmote"][len("Paired: "):] if body["wizmote"].startswith("Paired: ") else ""
-            PUSHED.clear()
+            # Blanked, not emptied: an open stream counts its place in the list,
+            # and would take the first push after this for one it has sent.
+            PUSHED[:] = [None] * len(PUSHED)
             SPORT_UP[0] = ""
             return self._json(200, {"ok": True})
         if u.path == "/_sportup":

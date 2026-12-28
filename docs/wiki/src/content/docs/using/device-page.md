@@ -221,6 +221,8 @@ The chooser is for favorites only.
 | **Jump to the action** | Off to start. Moves the panel to another favorite's game at its big moment, then back. See [When a game is on](/using/favorites/#when-a-game-is-on). |
 | **Score banner** | On to start. Shows another favorite's score along the bottom for five seconds. |
 
+**Sync with my TV** is for a stream that runs behind the scores. Tap **My TV just showed it** right after a play on your TV, or set **Scores wait** yourself, up to 90 seconds. See [Sync with my TV](/using/modes/#sync-with-my-tv).
+
 ### Other games
 
 **Live games** is what the panel shows while Home is set to **Live games**:
@@ -358,7 +360,7 @@ Every card is on to start except News headlines, the Game Day card and Weather (
 The settings for the screens you add under **Choose what to show** on Home. Each change shows on the panel as you tap it, if that screen is up.
 
 - **Clock**: **Look** picks how the time is drawn, and **Show date** is under it while the look is **Digital**. See [The Clock page](/using/brightness-and-clock/#the-clock-page).
-- **Weather**: a **Town or ZIP code** box with **Look up**, the place the panel found, and when the forecast was last read and what it said. **Look** picks **Sky**, **Big picture**, **Day ahead** or **Take turns**, by picture. **Degrees** picks °F, °C or Auto, and **Bottom line** picks whether the [bottom line](/using/weather/#the-line-along-the-bottom) takes turns or stays on one thing. See [Weather](/using/weather/).
+- **Weather**: a **Town or ZIP code** box with **Look up**, the place the panel found, and when the forecast was last read and what it said. **Look** picks **Sky**, **Big picture**, **Day ahead** or **Take turns**, by picture. **Degrees** picks °F, °C or Auto, and **Bottom line** picks whether the [bottom line](/using/weather/#the-line-along-the-bottom) takes turns or stays on one thing. **Weather from** picks **The usual sources** or [**Pirate Weather**](/using/weather/#use-pirate-weather-with-your-own-key), which has a box for a key from a free account of your own. See [Weather](/using/weather/).
 - **Flights**: **Look** (**Radar**, **Out the window**, **Flight board**, **The trip** or **Take turns**), **Within**, **Rare planes** (**Off**, **On Flights** or **Take the panel**), **Which planes**, **When the sky is empty** and **Show the Space Station passing over**. **Where the planes come from** has an optional **ADS-B receiver** and an optional **adsb.lol key**. A line says what it's reading. See [Flights](/using/flights/).
 - **Effects**: one of 52 moving patterns in place of the scoreboard, with **Effect**, **Palette**, **Speed** and **Intensity**. **Effect playlists** are up to 4 named lists of effects the panel steps through, each effect with its own palette, speed, intensity and time on screen, and a **Shuffle** switch. **New effect playlist** makes one and **Play** starts it. Once you have one, an **Effect playlist** picker starts or stops it. See [Effects](/using/effects/).
 - **Smart board**: the words and color of its four rows, **Row 1** to **Row 4**, with **Edit** or **Add** on each. Home Assistant usually fills them, and writes over a row you change here at its next update. See [Smart board](/using/smart-board/#the-rows).

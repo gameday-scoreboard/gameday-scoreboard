@@ -12,6 +12,7 @@
 #include "ufc_result.h"
 #include "ufc_week.h"
 #include "nws.h"
+#include "pirate.h"
 #include "weather.h"
 #include "weather_station.h"
 
@@ -438,7 +439,9 @@ bool parse_champ_road(ByteSource &in, Champ &c) {
     bool won = false;
     for (JsonObjectConst s : game["competitors"].as<JsonArrayConst>()) {
       const uint32_t id = (uint32_t) atol(s["team"]["id"] | "0");
-      const int16_t score = (int16_t) (s["score"]["value"] | 0.0f);
+      // ESPN's number can be anything a float holds, more than an int16_t does
+      const float value = s["score"]["value"] | 0.0f;
+      const int16_t score = value > 0.0f && value < 1000.0f ? (int16_t) value : 0;
       if (id == c.id) {
         won = s["winner"] | false;
         g.us = score;
@@ -478,6 +481,9 @@ bool parse_forecast_from(ByteSource &input, WxForecast &out, WxUtcOffset offset)
 bool parse_hour_from(ByteSource &input, WxHour &out) { return parse_hour(input, out); }
 bool parse_stations_from(ByteSource &input, float lat, float lon, int64_t now, WxStation &out) {
   return parse_stations(input, lat, lon, now, out);
+}
+bool parse_pirate_from(ByteSource &input, float lat, float lon, int64_t at, WxForecast &out, WxUtcOffset offset) {
+  return parse_pirate(input, lat, lon, at, out, offset);
 }
 bool parse_nws_grid_from(ByteSource &input, NwsGrid &out) { return parse_nws_grid(input, out); }
 bool parse_nws_days_from(ByteSource &input, NwsDays &out) { return parse_nws_days(input, out); }

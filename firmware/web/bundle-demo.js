@@ -469,6 +469,7 @@ teams: [
 { name: "When they play", rows: [
 { id: "play", name: "Before and after a game", icon: "clock", say: "How early their game comes up, and how long it stays.", words: "take over kickoff minutes final lock today release stays weather flights early", cards: ["playCard"] },
 { id: "two", name: "Two teams at once", icon: "two", say: "When two of your teams play at the same time.", words: "collide both turns switch jump action score banner higher alternate favorites", cards: ["twoCard"] },
+{ id: "tv", name: "Sync with my TV", icon: "tv", say: "Scores showing up before your TV? Hold them back to match.", words: "delay stream streaming behind late early spoiler seconds wait play youtube cable", cards: ["tvCard"] },
 ] },
 { name: "Other games", rows: [
 { id: "live", name: "Live games", icon: "live", say: "What the panel shows when Home is set to Live games.", words: "leagues sport random best game any switch rotate " + leagueWords, cards: ["liveCard"] },
@@ -503,7 +504,7 @@ display: [
 ] },
 { name: "The other screens", rows: [
 { id: "clock", name: "Clock", icon: "clock", say: "How the time is drawn.", words: "look face nixie tubes wall dial flip cards ballpark sky digital date", cards: ["clkCtls"] },
-{ id: "weather", name: "Weather", icon: "cloud", say: "For your town.", words: "forecast temperature degrees town zip celsius rain location", cards: ["wxCard", "wxpSet"] },
+{ id: "weather", name: "Weather", icon: "cloud", say: "For your town.", words: "forecast temperature degrees town zip celsius rain location pirate key source", cards: ["wxCard", "wxpSet", "wxSrcCard"] },
 { id: "flights", name: "Flights", icon: "plane", say: "The planes near your home.", words: "airplane ads-b receiver radar rare take the panel space station", cards: ["flCtls", "flCard"] },
 { id: "effects", name: "Effects", icon: "fx", say: "Moving patterns in place of the scoreboard.", words: "wled fire patterns palette playlist lights", cards: ["fxNow", "fxCard"] },
 { id: "board", name: "Smart board", icon: "board", say: "Four rows of text, often from Home Assistant.", words: "rows text home assistant", cards: ["sbCard"] },
@@ -577,6 +578,7 @@ plus: '<path d="M12 5v14M5 12h14"/>',
 list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/>',
 clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 two: '<rect x="2" y="6" width="9" height="12" rx="1.5"/><rect x="13" y="6" width="9" height="12" rx="1.5"/>',
+tv: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6"/>',
 live: '<circle cx="12" cy="12" r="2"/><path d="M8 8a6 6 0 0 0 0 8M16 8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>',
 golf: '<path d="M8 21V3l9 4-9 4M4 21h12"/>',
 ufc: '<path d="M7 3h10l4 5v8l-4 5H7l-4-5V8z"/><path d="M9 9l6 6M15 9l-6 6"/>',
@@ -607,6 +609,7 @@ const NOW = {
 "teams/playlists": () => { const p = playingList(); return p ? p.n + " playing" : lists().length ? lists().length + " saved" : "None yet"; },
 "teams/play": () => (S.lockon || 15) + " min before",
 "teams/two": () => (S.collide ? "Take turns" : "The higher team"),
+"teams/tv": () => (S.tv_delay ? S.tv_delay + " s" : "Off"),
 "teams/live": () => (everyAuto() ? leagueCount(liveKeys()) : liveAuto() ? "Follows your teams" : some(liveKeys().map(liveName))),
 "teams/f1": () => ($("#f1LookRow").hidden ? howMany("#f1Card") : picked("#f1Look")),
 "teams/golf": () => howMany("#golfpCard"),
@@ -868,6 +871,29 @@ document.body.innerHTML = `
 <div class="ctl"><label>Favorites take over<small>Keeps the panel on your team's game until it ends.</small></label><button class="sw" data-set="favtake" aria-label="Favorites take over"></button></div>
 </div>
 </div>
+<div class="card" id="tvCard" hidden>
+<div class="cbody">
+<div id="tvMain">
+<button class="tvgo" id="tvGo"><i class="tvicon"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="tvfirst"><rect x="3.5" y="5" width="17" height="11.5" rx="2"/><path d="M9 20h6"/></g><path class="tvagain" d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4v5h-5"/></svg></i><span><b>My TV just showed it</b><small id="tvGoHint"></small></span></button>
+<div class="tvnote" id="tvNote" role="status" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="tvbad" d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17v.1"/><path class="tvgood" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 12.2l2.8 2.8L16 9.5"/></svg><div><span id="tvNoteText"></span><small id="tvNoteMore" hidden><span id="tvNoteWait"></span> <button class="linkbtn" id="tvWrong">Wrong play?</button></small></div></div>
+<div class="tvwait"><label for="tvDelay">Scores wait</label><output id="tvDelayVal" for="tvDelay"></output></div>
+<div class="tvslide">
+<button class="btn" id="tvLess" aria-label="Wait 1 second less">\u2212</button>
+<input type="range" id="tvDelay" min="0" max="90" step="1">
+<button class="btn" id="tvMore" aria-label="Wait 1 second more">+</button>
+</div>
+<div class="tvticks" aria-hidden="true"><span>Off</span><span>30 s</span><span>60 s</span><span>90 s</span></div>
+<div class="tvoff" id="tvOffRow"><span>Clock keeps running the whole time</span><button class="btn danger" id="tvOff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5V12M7 6.5a8 8 0 1 0 10 0"/></svg>Turn off</button></div>
+</div>
+<div id="tvAsk" hidden>
+<div id="tvWhich"><b>Which play did your TV just show?</b><p class="hint">The wait counts from your tap, so there's no rush.</p></div>
+<div class="tvcatch" id="tvCatch"><i class="tvicon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17M12 7.5V12l3 2"/></svg></i><div><b>Waiting for the panel to catch up...</b><small>New plays show up below.<span id="tvLeft"></span></small></div><i id="tvBar"></i></div>
+<div id="tvPlays"></div>
+<button class="tvplay later" id="tvLater"><b>Not here yet</b><span>My TV is ahead</span></button>
+<div class="actions"><button class="btn" id="tvCancel">Cancel</button></div>
+</div>
+</div>
+</div>
 <div class="card" id="teamCard" hidden>
 <div class="cbody">
 <div class="ctl"><label for="teamUp">Together, they<small>Turn it on at each panel. Split the games shows a different live game on each. Same games lets each pick alone. Your team's big plays run across them all.</small></label><select id="teamUp">
@@ -1068,7 +1094,7 @@ document.body.innerHTML = `
 <p class="hint" id="wxPlace" hidden></p>
 <p class="hint" id="wxRead" hidden></p>
 <div class="ctl" id="wxOnRow"><label>Weather card</label><button class="sw" data-set="wxon" aria-label="Weather card"></button></div>
-<p class="hint">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.</p>
+<p class="hint" id="wxGoes">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.</p>
 </div>
 </div>
 <div class="card" id="wxpSet" hidden>
@@ -1079,6 +1105,22 @@ document.body.innerHTML = `
 <div class="chips pgchips" id="wxpUnitChips" role="group" aria-label="Degrees"></div>
 <div class="pgsub" id="wxpLineSub">Bottom line</div>
 <div class="chips pgchips" id="wxpLineChips" role="group" aria-label="Bottom line"></div>
+</div>
+</div>
+<div class="card" id="wxSrcCard" hidden>
+<h3>Weather from</h3>
+<div class="cbody">
+<div class="chips pgchips" id="wxSrcChips" role="group" aria-label="Weather from"></div>
+<p class="hint">Pirate Weather needs a key from a free account of your own.</p>
+<div id="wxKeyBox" hidden>
+<div id="wxKeyNew">
+<label class="fl" for="wxKey">Pirate Weather key<small><a href="https://pirateweather.net/" target="_blank" rel="noopener">Get a free key</a>. A new key can take 20 minutes to start working.</small></label>
+<input type="password" id="wxKey" class="field" maxlength="63" autocomplete="off" autocapitalize="off" spellcheck="false">
+<div class="actions"><button class="btn primary" id="wxKeySave">Save</button></div>
+</div>
+<div class="ctl" id="wxKeySet" hidden><label>Key saved</label><button class="btn" id="wxKeyClear">Clear</button></div>
+<p class="hint" id="wxOwn" hidden></p>
+</div>
 </div>
 </div>
 <div class="card" id="flCtls" hidden>
@@ -1963,7 +2005,7 @@ const ref = (key) => ({ l: key.split(":")[0], id: Number(key.split(":")[1]) });
 const stateForm = {
 mode: Number, rotate: Number, rotsec: Number, lockon: Number, release: Number, collide: Number,
 down: (v) => v === "1", count: (v) => v === "1", match: (v) => v === "1", play: (v) => v === "1", odds: (v) => v === "1", leaders: (v) => v === "1", scores: (v) => v === "1", opp: (v) => v === "1",
-celebrate: Number, bigplays: (v) => v === "1",
+celebrate: Number, tv_delay: Number, bigplays: (v) => v === "1",
 best: (v) => v === "1",
 bootaddr: (v) => v === "1", today: (v) => v === "1", jump: (v) => v === "1", banner: (v) => v === "1", favtake: (v) => v === "1",
 countdown: (v) => v === "1", top25: (v) => v === "1", news: (v) => v === "1", gameleaders: (v) => v === "1",
@@ -1973,7 +2015,7 @@ const pairs = new Map(v.split(",").map((p) => p.split(":")));
 return ((S && S.cards) || []).map((c) => (pairs.has(c.id) ? Object.assign({}, c, { on: pairs.get(c.id) === "1" }) : c));
 },
 cdname: String, cddate: (v) => (v === "none" ? "" : v),
-town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number, clklook: Number, clkdate: (v) => v === "1",
+town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number, wxsrc: Number, clklook: Number, clkdate: (v) => v === "1",
 leaderboards: (v) => {
 const m = lbParse(S && S.leaderboards);
 for (const [sport, keys] of lbParse(v)) m.set(sport, keys);
@@ -2697,6 +2739,147 @@ $("#teamWordNew").hidden = !!S.teamword_set;
 $("#teamWordSet").hidden = !S.teamword_set;
 renderOffer();
 };
+const TV_SYNC_S = 90;  // kTvSyncMs
+const tvDelay = $("#tvDelay");
+let tvDragging = false;
+let tvTapped = 0;  // when this page sent the tap; 0 for one from somewhere else
+let tvSent = false;  // sent, and the panel hasn't told of it yet
+let tvOwed = false;  // tapped here, or this page asked about it: it says how that ended
+let tvTap = 0;  // the panel's time for the last tap it told of
+let tvTimer = 0;
+let tvSig = "";
+const tvSeconds = (n) => n + (n === 1 ? " second" : " seconds");
+const showTvDelay = (n) => {
+const text = n ? n + " s" : "Off";
+$("#tvDelayVal").textContent = text;
+tvDelay.setAttribute("aria-valuetext", n ? tvSeconds(n) : "Off");
+tvDelay.style.setProperty("--at", n / 90);
+tvDelay.classList.toggle("on", n > 0);
+};
+const setTvDelay = (n) => {
+tvOwed = false;  // set by hand, so what came of the last tap is old news
+setGD({ tv_delay: Math.min(90, Math.max(0, n)) });
+};
+tvDelay.onpointerdown = () => {
+tvDragging = true;
+const end = () => {
+window.removeEventListener("pointerup", end);
+window.removeEventListener("pointercancel", end);
+setTimeout(() => { tvDragging = false; renderTvSync(); }, 0);
+};
+window.addEventListener("pointerup", end);
+window.addEventListener("pointercancel", end);
+};
+tvDelay.oninput = () => showTvDelay(Number(tvDelay.value));
+tvDelay.onchange = () => { tvDragging = false; setTvDelay(Number(tvDelay.value)); };
+$("#tvLess").onclick = () => setTvDelay(S.tv_delay - 1);
+$("#tvMore").onclick = () => setTvDelay(S.tv_delay + 1);
+$("#tvOff").onclick = () => setTvDelay(0);
+$("#tvGo").onclick = async () => {
+const before = [tvTapped, tvOwed];
+const now = tvTapped = Date.now();
+tvSent = tvOwed = true;
+if ((await setGD({ tv_sync: 1 })) || tvTapped !== now) return;
+tvSent = false;
+[tvTapped, tvOwed] = before;
+renderTvSync();
+};
+const tvAnswer = (params) => { tvOwed = true; setGD(params); };
+$("#tvWrong").onclick = () => tvAnswer({ tv_reject: 1 });
+$("#tvLater").onclick = () => tvAnswer({ tv_pick: -1 });
+$("#tvCancel").onclick = () => setGD({ tv_sync: 0 });
+const tvSince = () => {
+const from = tvTapped || (S.tv_sync.tap || 0) * 1000;
+return from ? Math.max(0, (Date.now() - from) / 1000) : null;
+};
+const tvRow = (e, i, waiting) => {
+const row = el("button", "tvplay");
+const what = el("b", null, e.text);
+if (e.kind === "score") what.prepend(el("i", "tvscore", "Score"), " ");
+const sync = S.tv_sync;
+const under = [e.kind === "score" ? sync.away + " " + e.away + " \u2013 " + sync.home + " " + e.home : e.down, e.clock];
+const words = el("span");
+words.append(what, el("small", null, under.filter(Boolean).join(" \u00b7 ")));
+row.append(words, el("span", null, waiting ? -e.ago + " s after" : e.ago + " s ago"));
+row.onclick = () => tvAnswer({ tv_pick: i });
+return row;
+};
+const renderTvPlays = () => {
+const sync = S.tv_sync;
+const waiting = sync.result === "waiting";
+const since = waiting ? tvSince() : null;
+let plays = (sync.scores || []).map((e, i) => [e, i]);
+if (waiting) plays = plays.reverse();
+const sig = JSON.stringify([sync.result, sync.scores]);
+if (sig !== tvSig) {
+tvSig = sig;
+$("#tvPlays").replaceChildren(...plays.map(([e, i]) => tvRow(e, i, waiting)));
+}
+if (!waiting || !plays.length) return;
+const top = $("#tvPlays").firstElementChild, ago = plays[0][0].ago;
+const fresh = since !== null && since + ago < 10;
+top.classList.toggle("fresh", fresh);
+top.lastElementChild.textContent = fresh ? "just now" : -ago + " s after";
+};
+const tvTick = () => {
+if ($("#tvAsk").offsetParent) tvOwed = true;
+const since = tvSince();
+const left = since === null ? null : Math.max(0, Math.ceil(TV_SYNC_S - since));
+$("#tvLeft").textContent = left === null ? "" : " " + left + " s left";
+$("#tvBar").style.width = left === null ? "0" : (left / TV_SYNC_S) * 100 + "%";
+renderTvPlays();
+};
+const renderTvSync = () => {
+const sync = S.tv_sync;
+$("#tvCard").hidden = S.tv_delay === undefined || !sync;
+const waiting = !!sync && sync.result === "waiting";
+if (waiting && !tvTimer) {
+let n = 0;
+tvTimer = setInterval(() => {
+tvTick();
+const since = tvSince();
+if (++n % 3 === 0 && !document.hidden && (since === null ? n : since) < TV_SYNC_S + 6) scheduleState(0, false);
+}, 1000);
+} else if (!waiting && tvTimer) {
+clearInterval(tvTimer);
+tvTimer = 0;
+}
+if ($("#tvCard").hidden) return;
+if (sync.tap && sync.tap !== tvTap) {
+if (Date.now() - tvTapped > (tvSent ? 15000 : 5000)) { tvTapped = 0; tvOwed = false; }
+tvSent = false;
+tvTap = sync.tap;
+}
+const asking = waiting || sync.result === "pick";
+$("#tvMain").hidden = asking;
+$("#tvAsk").hidden = !asking;
+if (asking) {
+$("#tvWhich").hidden = waiting;
+$("#tvLater").hidden = waiting;
+$("#tvCatch").hidden = !waiting;
+tvTick();
+return;
+}
+const n = S.tv_delay;
+const synced = sync.result === "set" && n > 0 && sync.matched;
+$("#tvGo").classList.toggle("again", !!synced);
+$("#tvGoHint").textContent = synced ? "Tap again to re-sync" : "Tap right after any play on your TV";
+const note = synced ? 'Synced to "' + sync.matched.text + '".'
+: tvOwed && sync.result === "ahead" ? "Your TV is already ahead, so there's nothing to sync."
+: tvOwed && sync.result === "none" ? "Nothing new came in. Try again after the next play." : "";
+$("#tvNote").hidden = !note;
+$("#tvNote").classList.toggle("ok", !!synced);
+$("#tvNoteText").textContent = note;
+$("#tvNoteMore").hidden = !synced;
+$("#tvNoteWait").textContent = "Scores wait " + tvSeconds(n) + ".";
+if (!tvDragging) {
+tvDelay.value = n;
+showTvDelay(n);
+}
+$("#tvLess").disabled = n <= 0;
+$("#tvMore").disabled = n >= 90;
+$("#tvOffRow").hidden = n <= 0;
+};
 $("#celebTry").onclick = () => {
 const first = ((S && S.favs) || []).find((f) => f && f.id && !f.btn);
 setGD({ celebnow: first ? refKey(first) : "panel" });
@@ -2825,6 +3008,7 @@ releaseSelect.value = v;
 if (document.activeElement !== celebrateSelect) celebrateSelect.value = String(S.celebrate === undefined ? 2 : S.celebrate);
 $("#recCard").hidden = S.records === undefined;
 if (document.activeElement !== recordsSelect) recordsSelect.value = S.records || "always";
+renderTvSync();
 renderTeamUp();
 if (document.activeElement !== collideSelect) {
 collideSelect.value = String(S.collide || 0);
@@ -3143,12 +3327,46 @@ const town = $("#town");
 const postTown = () => saveBoxes([town], { town: town.value.trim() });
 $("#townGo").onclick = postTown;
 town.onkeydown = (e) => { if (e.key === "Enter") postTown(); };
+const wxKey = $("#wxKey");
+const postWxKey = () => {
+const v = wxKey.value.trim();
+if (!v) return;
+if (!flTextOk(v)) return toast("The key can't have spaces.");
+wxKey.value = "";
+setGD({ wxsrc: S.wxsrc, wxkey: v }).then((ok) => { if (ok) toast("Key saved"); });
+};
+$("#wxKeySave").onclick = postWxKey;
+wxKey.onkeydown = (e) => { if (e.key === "Enter") postWxKey(); };
+$("#wxKeyClear").onclick = () => setGD({ wxsrc: S.wxsrc, wxkey: "" }).then((ok) => { if (ok) toast("Key cleared"); });
+const wxGoesUsual = $("#wxGoes").textContent;
+const wxOwnText = () => {
+if (!S.wxkey_set) return "Until you save a key, the weather is from the usual sources.";
+const w = S.wx || {};
+const st = w.own;
+if (st === undefined || st === 200) return "";
+const src = w.trouble ? undefined : w.src;  // whose forecast is up; with trouble, none is
+return (st === 401 || st === 403 ? "Pirate Weather didn't take the key." : st === 429 ? "This key's free calls are used up for now."
+: "Pirate Weather didn't answer.")
++ (src === undefined ? " There's no forecast until a source answers." : src === "pirate" ? " The panel shows its last forecast until a source answers."
+: " The weather is from the usual sources until it works.") + " The panel keeps trying.";
+};
 const mins = (s) => Math.max(1, Math.round(s / 60));
 const ago = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "a minute ago" : `${mins(s)} minutes ago`);
 const renderWeather = () => {
 $("#wxCard").hidden = S.town === undefined;  // firmware from before the card
 if (S.town === undefined) return;
 fillBox(town, S.town || "");
+$("#wxSrcCard").hidden = S.wxsrc === undefined;  // firmware from before the setting
+wxSrcPick();
+$("#wxKeyBox").hidden = !S.wxsrc;
+$("#wxKeyNew").hidden = !!S.wxkey_set;
+$("#wxKeySet").hidden = !S.wxkey_set;
+const own = S.wxsrc ? wxOwnText() : "";
+$("#wxOwn").hidden = !own;
+$("#wxOwn").textContent = own;
+$("#wxGoes").textContent = S.wxsrc && S.wxkey_set
+? "Your town's place on the map and your key go to Pirate Weather for the forecast. Open-Meteo finds the town, and the usual sources fill in when Pirate Weather can't be used."
+: wxGoesUsual;
 const w = S.wx;
 const place = $("#wxPlace");
 const read = $("#wxRead");
@@ -3308,6 +3526,8 @@ const wxpUnit = chipRow($("#wxpUnitChips"), [[0, "Auto"], [1, "°F"], [2, "°C"]
 () => S.wxunit || 0, (v) => setGD({ wxunit: v }));
 const wxpLine = chipRow($("#wxpLineChips"), [[0, "Takes turns"], [1, "High and low"], [2, "Rain and wind"], [3, "Next hours"], [4, "Humidity"], [5, "Sunset"]],
 () => S.wxline || 0, (v) => setGD({ wxline: v }));
+const wxSrcPick = chipRow($("#wxSrcChips"), [[0, "The usual sources"], [1, "Pirate Weather"]],
+() => S.wxsrc || 0, (v) => setGD({ wxsrc: v }));
 const flLookHome = lookTiles($("#flLookChips"),
 [[1, "Radar", [FL_LOOKS[0]]], [2, "Out the window", [FL_LOOKS[1]]], [3, "Flight board", [FL_LOOKS[2]]], [4, "The trip", [FL_LOOKS[3]]], [0, "Take turns", FL_LOOKS]],
 () => S.fllook || 0, (v) => setGD({ fllook: v }));
@@ -3346,7 +3566,8 @@ const town = S.town;
 if (await setGD({ town })) townSaidYes = town;
 renderPageSetup();
 };
-const wxFrom = (w) => w.src === "nws" ? " Forecast from the National Weather Service."
+const wxFrom = (w) => w.src === "pirate" ? " Forecast from Pirate Weather."
+: w.src === "nws" ? " Forecast from the National Weather Service."
 : w.src !== "open-meteo" ? ""
 : w.nws === undefined || w.nws === 200 || w.nws === 404 ? " Forecast from Open-Meteo."
 : " Forecast from Open-Meteo, since the National Weather Service didn't answer.";

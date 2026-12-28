@@ -200,6 +200,16 @@ static void test_road() {
   CHECK(road(c, "{\"events\":[]}") && c.n == 1 && !c.road);
   c.kickoff += 370 * 86400;
   CHECK(road(c, json) && c.n == 1 && !c.road);
+  // A score no game has: past an int16_t (70000 would wrap to 4464), past an
+  // int, or below zero. It reads as 0, and the game keeps its place.
+  for (const char *odd : {"70000", "4.29497e11", "-7", "1000"}) {
+    std::string wild = json;
+    const size_t at = wild.find("38.0");
+    CHECK(at != std::string::npos);
+    wild.replace(at, 4, odd);
+    Champ w = champ_from_final(cfp());
+    CHECK(road(w, wild) && w.n == 3 && is(w.game[0], "Rose", 0, 3, "ALA", 333));
+  }
   Champ none;
   CHECK(!road(none, json) && none.n == 0);
 }
