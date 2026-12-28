@@ -11,7 +11,7 @@ While you follow a college football or men's college basketball team, the panel 
 
 The Top 25 shows when the panel follows a college football or men's college basketball team:
 
-- **Favorite teams**: one of your favorites is a college football or men's college basketball team.
+- **Favorite teams**: one of your favorites is a college football or men's college basketball team, or the playlist that's playing has either [sport](/using/favorites/#sports-in-a-playlist) in it.
 - **Live games**: college football or men's college basketball is one of the leagues you picked, or one of your favorites is a team in either.
 
 A panel with no team picked yet doesn't show it.

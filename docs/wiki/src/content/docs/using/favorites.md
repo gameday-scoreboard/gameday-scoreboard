@@ -45,12 +45,15 @@ The device page's Teams tab has these settings, under **Before and after a game*
 | --- | --- | --- |
 | **Game comes up before the start** | How many minutes before kickoff the game takes the panel, 5 to 120. On the day of a game with no kickoff time yet, the panel looks every 15 minutes, so that game takes over within 15 minutes of its start. | 15 minutes |
 | **Stays after the final** | How long the final stays up before the cards come back, 30 seconds to 60 minutes. | 30 seconds |
+| **Games take over** | Brings the game up over the weather, flights or [your rotation](/using/rotation/#when-your-team-plays), then goes back. | On |
 | **The panel should**, when two of your teams play at once | **Stay with the higher team** shows the favorite higher in your list. **Take turns** switches between the games every **Switch every**, from 5 seconds to 30 minutes. | **Take turns** on a new panel |
 
-The Game Day app calls these **Take over**, **After the final** and **Two games at once** until its next update.
+**Turn the panel on for games**, below these, opens [Turn on for the game](/using/brightness-and-clock/#turn-on-for-the-game).
+
+The Game Day app calls these **Take over**, **After the final** and **Two games at once** (**Two favorites at once** on Android).
 
 :::note[Coming in the next app update]
-On Android, the app uses the names in the table above. **After the final** is then a different setting: what the panel does once the final has been up a while. See [After the final](/using/brightness-and-clock/#after-the-final).
+The app uses the names in the table above. **After the final** is then a different setting: what the panel does once the final has been up a while. See [After the final](/using/brightness-and-clock/#after-the-final).
 :::
 
 With **Stay with the higher team**, a start held up by weather doesn't keep the panel on a countdown: 15 minutes past the set time, another favorite's game that's on takes over until the delayed one starts. If ESPN posts a new start time, the delayed game takes the panel back as many minutes before that as **Game comes up before the start** says.
@@ -59,18 +62,16 @@ The time for **Take turns** is the same setting as **Switch every** in Live game
 
 A game that ended while the panel was in Live games, or on a playlist without that team, isn't celebrated when Favorite teams comes back more than an hour later. The board shows its final for the **Stays after the final** time, with no win screen. With **Stay with the higher team** and both **Score banner** and **Jump to the action** off, it goes on to a favorite's game that's on now instead, or to your team's next game. A win during a short internet outage still is, but not one from an outage of over an hour.
 
-**When one of them ends.** On **Take turns**, a favorite's game that ends while the other game has the board takes it as soon as the panel sees the final. A win is celebrated there, and the final counts its **Stays after the final** time from then. With a time longer than **Switch every**, the final and the other game take turns until it is up, then the other game has the board. Two that end together go one after the other. A game you picked with a remote button stays up, and **Stay with the higher team** keeps the higher team's game on. With **Score banner** and **Jump to the action** both off, **Stay with the higher team** doesn't look at the other games until that one is over. A favorite still playing gets the board after that final, and one that ended in the meantime may not show its final.
+**When one of them ends.** On **Take turns**, a favorite's game that ends while the other game has the board takes it as soon as the panel sees the final. A win is celebrated there, and the final counts its **Stays after the final** time from then. With a time longer than **Switch every**, the final and the other game take turns until it is up, then the other game has the board. Two that end together go one after the other. A game you picked with a remote button stays up, and **Stay with the higher team** keeps the higher team's game on. With **Score banner** and **Jump to the action** both off, **Stay with the higher team** doesn't look at the other games until that one is over. A favorite still playing gets the board after that final, and one that ended in the meantime may not show its final. What happened in the other game before it first gets the board sends no [game events](/using/game-events/#when-they-come).
 
 **When two favorites play each other.** They share one spot. The higher one in your list is on the left for the whole game, unless you pick the other with its remote button or play a playlist that has only the other. A score or a win by either one gets the full celebration, once, with **Opponent scores too** on or off. The left one's says "TOUCHDOWN!" and the other's has its name, like "PHI TOUCHDOWN".
-
-Panels set up before Favorite teams could take turns keep **Stay with the higher team** until you change it.
 
 **When two favorites are playing.** While one favorite's game is on the board, the panel also checks your other favorites' games in progress, each about every 30 seconds. Two switches under **Two teams at once** on the Teams tab use those checks:
 
 - **Jump to the action** moves the panel to another favorite's game at its big moment, then back to the game it left once that moment has passed for a minute. A big moment is football in the red zone, the bases loaded, a volleyball match's fifth set or match point, or a game within one score (6 points in basketball) in its last two minutes or overtime (from the 88th minute in soccer). It's off on every panel until you turn it on. A game you picked with a remote button stays up, and a favorite's game that ends on the board stays for the first 15 seconds of its final.
 - **Score banner** shows another favorite's score along the bottom of the board for five seconds, like **KC TD, 21-17**, the favorite's score first. It covers touchdowns, field goals, runs, home runs, goals and volleyball sets, not basketball, where teams score on most trips down the floor. A banner comes within about 30 seconds of the score. It's on until you turn it off.
 
-The checks behind Jump to the action and Score banner no longer affect the game on the board. If one of your other favorites' games can't be read, the panel checks it again after a few minutes, then less often, up to once an hour, instead of every 30 seconds. The board's game keeps updating on time, and a board whose own score stops updating says **waiting on ESPN** as it should. The same goes for the panel's look every few hours at each favorite's next game: one that fails no longer delays the board's next update.
+These checks don't slow the game on the board. If one of your other favorites' games can't be read, the panel checks it again after a few minutes, then less often, up to once an hour. The board's game keeps updating on time, and a board whose own score stops updating says **waiting on ESPN**.
 
 ## Playlists
 
@@ -78,7 +79,7 @@ A playlist is a group of your favorites with a name, like your football teams or
 
 - **Playlists** on the device page's Teams tab makes them. **New playlist** adds one; tap the teams to put in it, and type over its name to rename it. A team can be in more than one playlist. Each row moves up or down, or comes out. Moving a favorite up or down under **Favorites** keeps it in its playlists, and removing one takes it out of them.
 - Up to 16 playlists. A name is up to 16 characters, fewer with accented letters. Emoji are left out, and a name of emoji alone isn't saved.
-- **Playing**, under **The Scoreboard follows** on the device page's Home tab, picks the playlist. **All favorites** plays every favorite, as before. Picking a playlist switches the panel to Favorite teams.
+- **Playing**, under **The Scoreboard follows** on the device page's Home tab, picks the playlist. **All favorites** plays every favorite. Picking a playlist switches the panel to Favorite teams.
 
 ### Sports in a playlist
 
@@ -92,7 +93,7 @@ A playlist with a sport in it plays like Live games over its sports:
 - **Only this list's games** and **Only today's games** don't apply to live games, so they're hidden for a playlist with a sport in it.
 - The bar on the Home tab says what it plays, like **Playing your Sunday playlist: live NFL games, and its teams while they play**.
 
-Its schedule, color, icon and remote button work as with any playlist, and a settings backup carries its sports. A playlist of teams only plays exactly as before.
+Its schedule, color, icon and remote button work as with any playlist, and a settings backup carries its sports.
 
 The Game Day app shows a playlist's sports under its teams and lets you change them.
 
@@ -104,7 +105,6 @@ When your favorites cover more than one sport, **Playing** has a row for each of
 - Picking one plays every favorite in that sport, with the same rules as a playlist: **Only today's games**, **Game comes up before the start** and the rest.
 - You don't make or edit these rows. Add a basketball favorite and **All basketball** is there and has the new team in it; take out your last hockey team and **All hockey** goes. If it was playing, the panel goes back to **All favorites**.
 - They aren't playlists: they don't show under **Playlists**, don't count toward the 16, and a remote button plays one only when you set it to (see [The numbered buttons](/using/remote/#the-numbered-buttons)). A playlist of your own named Football sits beside **All football**.
-- The **One per sport** button is gone, since these rows do its job and never go out of date. Playlists it made before stay until you remove them.
 
 ### Tournament rows: bowl games, NFL playoffs and NCAA volleyball
 
@@ -145,7 +145,7 @@ A settings backup carries all three. The Game Day app shows the same options und
 
 When a remote button or **Playing** switches to a playlist, the panel shows its name for 3 seconds in its color, with its icon above the name. **Playing** on the device page shows the playing list's icon, or a dot of its color, beside the picker, and each playlist's name in its color where the browser allows. The look moves with the playlist when you rename or reorder it, and a settings backup carries it.
 
-Picking a playlist or a sport row in **Playing** now shows its name on the panel too, as a remote button does. Home Assistant's Playlist select and a playlist's schedule switch quietly.
+Picking a playlist or a sport row in **Playing** shows its name on the panel too, as a remote button does. Home Assistant's Playlist select and a playlist's schedule switch quietly.
 
 The remote's buttons don't follow the playlists' order: set a button to a playlist under **Remote** on the Device tab. See below.
 
