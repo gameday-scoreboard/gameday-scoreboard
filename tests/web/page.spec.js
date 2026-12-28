@@ -371,6 +371,25 @@ test("a device that never answers /gameday/state leaves the page waiting, not br
   await expect(page.locator("#modes button")).toHaveText([/^Favorite teams/, /^Live games/]);
 });
 
+test("What did I miss is off to start, and its switch posts catchup", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await open(page, "display/missed");
+  const sw = page.getByRole("switch", { name: "Play the scores you missed", exact: true });
+  await expect(sw).not.toHaveClass(/\bon\b/);
+  await sw.click();
+  await expectSet(request, { catchup: "1" });
+  await expect(sw).toHaveClass(/\bon\b/);
+  await sw.click();
+  await expectSet(request, { catchup: "0" });
+  // Firmware from before the setting sends no catchup key: no row.
+  await reset(request, { catchup: null });
+  await page.goto("/#display");
+  await page.reload();
+  await expect(page.locator("#row-display-celebrations")).toBeVisible();
+  await expect(page.locator("#row-display-missed")).toBeHidden();
+});
+
 test("Diagnostics shows the Wi-Fi history, its drops and the weak-signal hint", async ({ page, request }) => {
   await reset(request, {});
   await page.goto("/");
@@ -5076,7 +5095,7 @@ test("Display is one short list in the order of a game day, and the banner is on
   const list = page.locator("#list-display");
   await expect(list.locator("h2:visible")).toHaveText(["Before a game", "During a game", "Between games", "At night", "The other screens"]);
   await expect(list.locator(".row:visible .rn")).toHaveText(["Turn on for the game",
-    "Games at once", "Line at the bottom", "Field and win chance", "Team records", "Celebrations",
+    "Games at once", "Line at the bottom", "Field and win chance", "What did I miss?", "Team records", "Celebrations",
     "After the final", "What takes turns", "Message between games", "Pictures", "Countdown to a day",
     "Night schedule", "Clock", "Weather", "Flights", "Effects", "Smart board"]);
   await open(page, "display/line");
@@ -8315,6 +8334,7 @@ const SWITCHES = {
   scores: { at: "display/line" },
   field: { at: "display/field" },
   winbar: { at: "display/field" },
+  catchup: { at: "display/missed" },
   opp: { at: "display/celebrations" },
   bigplays: { at: "display/celebrations" },
   countdown: { at: "display/turns", state: OLD_CARDS },

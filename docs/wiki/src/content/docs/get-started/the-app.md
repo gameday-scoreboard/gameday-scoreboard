@@ -464,6 +464,10 @@ On Android, a receiver address or key longer than 63 characters gets **Too long 
 
 On Android, **Flights** also has **Look**: **Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip** (see [What the panel shows](/using/flights/#what-the-panel-shows)). Once the panel runs firmware with rare planes, **Rare planes** and **Which planes** take the place of **Facing**: **Rare planes** is **On Flights** or **Off**, and **Which planes** is **Military** or **Notable**, hidden while Rare planes is **Off**.
 
+:::note[Coming in the next app update]
+On Android, once the panel runs firmware with it, **Rare planes** has a third choice, **Take the panel**: a rare plane also shows over any other page for 20 seconds, then that page comes back. It's on **Flights** under **Display > Pages**, and under **Choose what to show** on **Home** with the panel on **Flights**. The app says what it does under **Which planes** while it's picked. With another page up, the line about what Flights is reading says **Watching for rare planes**, and where it reads from. The demo panel has it too. See [Rare planes on any page](/using/flights/#rare-planes-on-any-page).
+:::
+
 On Android, with the panel on **Flights**, **When the sky is empty** and **Show the Space Station passing over** show under **Choose what to show**, like the device page. **When the sky is empty** picks what the page shows when no plane is within your distance: **Look farther out**, **Show the weather** or **Show the clock**. **Show the Space Station passing over** puts the station on the page while it's more than 10° up from home. Each shows once the panel runs firmware with it. See [Flights](/using/flights/).
 
 :::note[Coming in the next app update]
@@ -472,6 +476,10 @@ On iPhone, **Flights** under **Pages** has **Look** too.
 
 :::note[Coming in the next app update]
 On iPhone, once the panel runs firmware with rare planes, **Flights** under **Pages** on the **Display** tab has **Rare planes** and **Which planes** in place of **Facing**, like the device page: **Rare planes** is **On Flights** or **Off**, and **Which planes** is **Military** or **Notable**, hidden while Rare planes is **Off**. With the panel on **Flights**, the same two show under **Choose what to show**. See [Flights](/using/flights/).
+:::
+
+:::note[Coming in the next app update]
+On iPhone, once the panel runs firmware with it, **Rare planes** has a third choice, **Take the panel**: a rare plane also shows over any other page for 20 seconds, then that page comes back. The line saying what it does shows right under the choice while it's picked. With another page up, the line about what Flights is reading on the **Display** tab says **Watching for rare planes**, and where it reads from. The demo panel has it too. See [Rare planes on any page](/using/flights/#rare-planes-on-any-page).
 :::
 
 :::note[Coming in the next app update]

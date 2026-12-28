@@ -36,7 +36,7 @@ A backup from another panel leaves this panel's nickname, its own address and it
 - **Game comes up before the start**, **Stays after the final** and what the panel does with **Two teams at once**
 - The [Sync with my TV](/using/modes/#sync-with-my-tv) delay
 - **How many games** and **Look** under **Games at once**
-- Every ticker switch and **Opponent scores too**
+- Every ticker switch, **Play the scores you missed** and **Opponent scores too**
 - **Team records** and **Game leaders**
 - The **Field and win chance** switches, like **Field strip** and **Win chance**
 - **Celebrations** (Off, Subtle or Full), and **Big plays**
