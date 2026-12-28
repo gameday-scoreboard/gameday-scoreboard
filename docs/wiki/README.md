@@ -72,10 +72,12 @@ A pull request into `dev` that changes `firmware/` or `components/` must also ch
 
 ### Docs fixes that can't wait for a release
 
-Most docs changes go live with the next release. `docs-current` is `main` plus the few fixes owners need sooner: a page that's wrong, or an app feature that's already out. For maintainers:
+Most docs changes go live with the next release. `docs-current` is `main` plus the few fixes owners need sooner: a page that's wrong, or an app feature that's already out. It carries fixes for this site (`docs/wiki/`) and for install.gameday-scoreboard.com (`docs/site/`). For maintainers:
 
 1. Merge the fix into `dev` first, like any other change.
 2. Check that every line is true for the released firmware, and copy the fix to `docs-current` with `git cherry-pick -x <commit on dev>`. The `-x` line tells the publisher whether a release has the fix.
-3. Run Publish by hand in the docs repo to put it up right away.
+3. Put it up right away. For this site, run Publish by hand in the docs repo. For install.gameday-scoreboard.com, run the Site workflow by hand on `main` in this repo: it takes `docs/site/` from `docs-current` and everything else from `main` and the latest release. Then look at the page: the workflow checks that the firmware is live, not the words.
 
-A release needs nothing from this branch: `main` moves ahead and the publisher goes back to it. If a fix that was live isn't in the release, the Publish run fails and names it. Before the next early fix, start the branch again from `main` (`git push --force-with-lease origin origin/main:docs-current`) and copy over any fix the release missed. Never merge `docs-current` into another branch.
+Don't merge a page fix straight into `main`. That leaves `docs-current` behind, and both sites go back to `main` without the early fixes until the branch has caught up.
+
+A release needs nothing from this branch: `main` moves ahead and the publisher goes back to it. If a fix to either site that was live isn't in the release, the next Publish run in the docs repo fails and names it, within about 15 minutes. A Site run does too. Before the next early fix, start the branch again from `main` (`git push --force-with-lease origin origin/main:docs-current`) and copy over any fix the release missed. Never merge `docs-current` into another branch.

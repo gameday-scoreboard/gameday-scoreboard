@@ -35,7 +35,8 @@ people; this file is the short version.
   `python3 scripts/site_seo.py check docs/site` lists what's missing.
   `docs/site/diy` is the page for DIY owners (boards, panels, wiring);
   keep it in step with `firmware/controllers/` and the README's Hardware
-  section.
+  section. The Site workflow publishes `main`'s pages, or `docs-current`'s
+  while it has all of `main` (docs/wiki/README.md, Publishing).
 - `docs/wiki`: the documentation site (Astro + Starlight). The
   gameday-scoreboard/docs repo publishes this repo's `main`, or
   `docs-current` (`main` plus early docs fixes), to
