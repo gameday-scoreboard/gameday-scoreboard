@@ -117,7 +117,7 @@ The big picture is at the left of the screen (top middle on two rows of two): th
 | **Snow**: how deep it is, and how fast it's falling | Snow is falling or on the ground |
 | **Heat**: what it feels like, from **High** to **Extreme** | Heat and damp together are hard on the body, as the panel works out from the temperature and the dew point |
 | **Moon**: how much of it is lit tonight | At night |
-| **Pressure**: with **Rising**, **Falling** or **Steady** | Always. The word needs 3 hours of readings, so it comes back 3 hours after a restart |
+| **Pressure**: with an arrow up or down when it's rising or falling, or **Steady** (a single 64x64 panel and two rows of two say **Rising** and **Falling** too) | Always. The arrow and the word need 3 hours of readings, so they come back 3 hours after a restart |
 | **Dew point**: from **Dry** to **Oppressive** (**Soupy** where that doesn't fit) | Always |
 | **Visibility** and **Clouds** | Always |
 

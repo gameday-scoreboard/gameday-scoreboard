@@ -1,5 +1,5 @@
 - try: Under **Weather** on the Display tab, pick **Posters** as the **Look** and put **Weather** up under **Choose what to show**. One reading at a time slides in every 5 seconds, and the pictures move smoothly.
-- try: Leave **Posters** up for an evening. The moon comes in after dark, and **Pressure** says **Rising**, **Falling** or **Steady** after 3 hours.
+- try: Leave **Posters** up for an evening. The moon comes in after dark, and after 3 hours **Pressure** has an arrow up or down, or says **Steady**.
 - try: With **Weather from** on **Pirate Weather** or **Tomorrow.io** and your own key, the forecast still comes in and the posters show the readings that source has.
 - bench: Posters on 192x64, 256x64 and 128x128: the page stays smooth, and the device page and a live game's scores stay as quick as with **Sky**.
 - bench: Tomorrow.io in a town with snow on the ground: whether **Snow** shows its depth.

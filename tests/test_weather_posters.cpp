@@ -368,14 +368,18 @@ static void test_round() {
   d.storm = 70;
   r = wxp_round(d, true);
   CHECK(r.at[0] == kWxpNow && r.at[1] == (uint8_t) WxpKind::STORM && times(r, (uint8_t) WxpKind::STORM) == 2);
-  // No UV in the rain, no rain while it snows, no moon by day
+  // No UV at night or in the rain, no rain while it snows, no moon by day
   d.uv = 5;
   d.rain = 1;
   CHECK(wxp_worth(d, WxpKind::UV) && wxp_worth(d, WxpKind::RAIN) && !wxp_worth(d, WxpKind::MOON));
+  d.night = true;
+  CHECK(!wxp_worth(d, WxpKind::UV));
+  d.night = false;
   d.code = 61;
+  CHECK(!wxp_worth(d, WxpKind::UV));
   d.snow = 0.2f;
   d.night = true;
-  CHECK(!wxp_worth(d, WxpKind::UV) && !wxp_worth(d, WxpKind::RAIN) && wxp_worth(d, WxpKind::MOON));
+  CHECK(!wxp_worth(d, WxpKind::RAIN) && wxp_worth(d, WxpKind::MOON));
   // All of them at once stay inside the round
   WxpData most = all_of(false);
   CHECK(wxp_round(most, true).n <= kWxpRoundMax);
@@ -405,6 +409,15 @@ static void test_words() {
   CHECK(strcmp(wxp_say(d, WxpKind::DEW, true).word, "OPPRESSIVE") == 0);
   CHECK(strcmp(wxp_say(d, WxpKind::RAIN, true).num, "12.55") == 0);
   CHECK(strcmp(wxp_say(d, WxpKind::PRESSURE, true).num, "30.12") == 0);
+  // Rising or falling is an arrow beside PRESSURE and a word on a square
+  // screen; steady is a word on both, and says nothing until it is known
+  for (auto [trend, square, wide] : {std::tuple{0.2f, "RISING", ""}, {-0.2f, "FALLING", ""}, {0.0f, "STEADY", "STEADY"}}) {
+    d.trend = trend;
+    CHECK(strcmp(wxp_say(d, WxpKind::PRESSURE, false).name, square) == 0);
+    CHECK(strcmp(wxp_say(d, WxpKind::PRESSURE, true).word, wide) == 0);
+  }
+  d.trend_known = false;
+  CHECK(wxp_say(d, WxpKind::PRESSURE, false).name[0] == '\0' && wxp_say(d, WxpKind::PRESSURE, true).word[0] == '\0');
   d.metric = true;
   CHECK(strcmp(wxp_say(d, WxpKind::PRESSURE, true).num, "1020") == 0);
   CHECK(strcmp(wxp_say(d, WxpKind::GUST, true).num, "167") == 0);
@@ -486,18 +499,31 @@ static void test_draws() {
             d.rain = 0.01f;
             d.depth = 0.3f;
             d.heat = 28;
-            d.night = k == WxpKind::MOON;
             d.pressure = 25.2f;
           }
+          // What each needs to get a turn
+          d.night = k == WxpKind::MOON;
+          if (k == WxpKind::RAIN)
+            d.snow = 0;
           d.have = 0;
           d.set(k);
           Screen s(size);
-          for (uint32_t ms : {0u, 700u, 2300u, 4999u}) {
+          // Its whole turn, which comes after the weather now's where that has one
+          const int left = size.w - wxp_turn_w(size.w);
+          const uint32_t start = left == 0 ? kWxpTurnMs : 0;
+          uint32_t ms = 0;
+          for (; ms < start + kWxpTurnMs; ms += 200) {
             wx_posters(s.f, s.keep, d, ms);
             CHECK(s.clean());
+            if (ms >= start)
+              CHECK_EQ(s.keep.showing, (uint8_t) k);
           }
-          // Something to see on the side with the number
-          const int left = size.w - wxp_turn_w(size.w);
+          // Something to see on the side with the number, all of it drawn now
+          for (int y = 0; y < size.h; y++)
+            memset(s.f.px + y * s.f.stride, 0, sizeof(uint16_t) * size.w);
+          wx_posters(s.f, s.keep, d, ms - 1);
+          CHECK_EQ(s.keep.showing, (uint8_t) k);
+          CHECK(s.clean());
           int lit = 0;
           for (int y = 0; y < size.h; y++)
             for (int x = left; x < size.w; x++)
@@ -587,10 +613,19 @@ static void test_turns() {
     wx_posters(s.f, s.keep, d, ms += 60000);
     CHECK_EQ(s.keep.showing, wide ? (uint8_t) WxpKind::DEW : kWxpNow);
     CHECK(!s.keep.slid);
-    // Its reading gone on the way: no stale place in the round
-    d.have = 0;
-    for (int i = 0; i < 60; i++)
+    // The reading on screen gone: the next frame has moved on, to another
+    // reading or the weather now, and with none left it stays on the weather now
+    while (s.keep.showing != (uint8_t) WxpKind::DEW)
       wx_posters(s.f, s.keep, d, ms += 200);
+    d.have = 0;
+    d.set(WxpKind::CLOUDS);
+    wx_posters(s.f, s.keep, d, ms += 200);
+    CHECK_EQ(s.keep.showing, wide ? (uint8_t) WxpKind::CLOUDS : kWxpNow);
+    d.have = 0;
+    for (int i = 0; i < 60; i++) {
+      wx_posters(s.f, s.keep, d, ms += 200);
+      CHECK_EQ(s.keep.showing, kWxpNow);
+    }
     CHECK(s.clean());
   }
 }
