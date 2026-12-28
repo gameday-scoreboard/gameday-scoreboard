@@ -37,7 +37,7 @@ const helpDesk = async (page, answer = (route) => route.fulfill({ json: { ok: tr
 };
 const open = async (page) => {
   await page.goto("/#device");
-  await page.locator("#reportOpen").click();
+  await page.locator("#row-device-report").click();
   await expect(page.locator("#reportModal")).toBeVisible();
 };
 // The facts list as [label, text] pairs.
@@ -97,14 +97,26 @@ test("Report a problem shows the whole report, and opening and closing it sends 
 
   await page.locator("#reportCancel").click();
   await expect(page.locator("#reportModal")).toBeHidden();
-  await page.locator("#reportOpen").click();
+  await page.locator("#row-device-report").click();
   await page.keyboard.press("Escape");
   await expect(page.locator("#reportModal")).toBeHidden();
   // A fresh read on the next open shows the page has moved on past the closes.
-  await page.locator("#reportOpen").click();
+  await page.locator("#row-device-report").click();
   await expect(page.locator("#reportStatus")).toHaveText("Everything below goes with your email and what you wrote.");
   expect(posted).toEqual([]);
 });
+
+// The report's panels is how many 64x64 modules wide the screen is.
+for (const [panels, name] of [[1, "64x64"], [3, "192x64"], [4, "256x64"]]) {
+  test("Report a problem names a " + name + " screen's size", async ({ page, request }) => {
+    await reset(request, { report: { panels } });
+    await helpDesk(page);
+    await open(page);
+    await page.locator("#reportSent summary").click();
+    await expect(page.locator("#reportStatus")).toHaveText("Everything below goes with your email and what you wrote.");
+    expect(await fact(page, "Panel size")).toBe(name);
+  });
+}
 
 test("Report a problem sends on Send and shows the ticket and when we'll answer", async ({ page, request }) => {
   await reset(request);
@@ -127,7 +139,7 @@ test("Report a problem sends on Send and shows the ticket and when we'll answer"
   await page.unroute(HELP_DESK);
   const again = await helpDesk(page);
   await page.locator("#reportCancel").click();
-  await page.locator("#reportOpen").click();
+  await page.locator("#row-device-report").click();
   await expect(page.locator("#reportSend")).toHaveText("Send");
   await expect(page.locator("#reportEmail")).toHaveValue("fan@example.com");
   await page.getByLabel("Include recent log").uncheck();
@@ -200,7 +212,7 @@ test("Report a problem on firmware without the report, or with no room for it, s
 
   await reset(request, { fail: ["report_full"] });
   await page.locator("#reportCancel").click();
-  await page.locator("#reportOpen").click();
+  await page.locator("#row-device-report").click();
   await expect(page.locator("#reportStatus")).toHaveText("Couldn't read the panel's report (no room for the report). Close this and open it again.");
   await page.locator("#reportSend").click();
   await expect(page.locator("#reportMsg")).toHaveText("The panel's report isn't ready yet. Wait for it under What gets sent.");
@@ -208,7 +220,7 @@ test("Report a problem on firmware without the report, or with no room for it, s
   // The panel back: opening again reads it fresh.
   await reset(request);
   await page.locator("#reportCancel").click();
-  await page.locator("#reportOpen").click();
+  await page.locator("#row-device-report").click();
   await expect(page.locator("#reportStatus")).toHaveText("Everything below goes with your email and what you wrote.");
   expect(posted).toEqual([]);
 });
@@ -235,7 +247,7 @@ test("Report a problem names favorites, the saved crash, the log level and keys 
   // A panel with no room for its log says so, rather than "0 lines".
   await reset(request, { report: { log: { ring: false, dropped: 0, lines: "" } } });
   await page.locator("#reportCancel").click();
-  await page.locator("#reportOpen").click();
+  await page.locator("#row-device-report").click();
   await expect(page.locator("#reportStatus")).toHaveText("Everything below goes with your email and what you wrote.");
   expect(await fact(page, "Recent log")).toBe("Not kept on this panel (no room)");
 });
@@ -247,7 +259,7 @@ test("Report a problem gives up on a report that stops partway, and on support n
   const posted = await helpDesk(page, (route) => { held = route; });
   await page.goto("/#device");
   const headers = page.waitForResponse((r) => r.url().endsWith("/gameday/report"));
-  await page.locator("#reportOpen").click();
+  await page.locator("#row-device-report").click();
   await headers;
   // The panel's answer started and then stopped: the 15 s limit still holds.
   await expect(page.locator("#reportStatus")).toHaveText("Reading the panel's report...");
@@ -258,7 +270,7 @@ test("Report a problem gives up on a report that stops partway, and on support n
   // page doesn't say the owner is offline.
   await reset(request);
   await page.locator("#reportCancel").click();
-  await page.locator("#reportOpen").click();
+  await page.locator("#row-device-report").click();
   await expect(page.locator("#reportStatus")).toHaveText("Everything below goes with your email and what you wrote.");
   await page.locator("#reportEmail").fill("fan@example.com");
   await page.locator("#reportText").fill("The ticker stopped");
@@ -282,7 +294,7 @@ test("Report a problem leaves a box opened again alone when an earlier send land
   await expect(page.locator("#reportMsg")).toHaveText("Sending...");
   await expect.poll(() => posted.length).toBe(1);
   await page.locator("#reportCancel").click();
-  await page.locator("#reportOpen").click();
+  await page.locator("#row-device-report").click();
   await expect(page.locator("#reportStatus")).toHaveText("Everything below goes with your email and what you wrote.");
   await page.locator("#reportText").fill("new words");
   await held.fulfill({ json: { ok: true } });
@@ -313,19 +325,19 @@ test("Report a problem closed while sending says on the next open that support r
   const posted = await helpDesk(page, (route) => { held = route; });
   await closedWhileSending(page, posted);
   // Opened while the post is still out: it says so, and Send waits.
-  await page.locator("#reportOpen").click();
+  await page.locator("#row-device-report").click();
   await expect(page.locator("#reportMsg")).toHaveText("Your earlier report is still sending...");
   await expect(page.locator("#reportSend")).toBeDisabled();
   await page.locator("#reportCancel").click();
   await held.fulfill({ status: 429, json: { error: "We already have 3 reports from this scoreboard today and will reply to those. Reply to our email to add more." } });
   await expect(page.locator("#reportSend")).toBeEnabled();
-  await page.locator("#reportOpen").click();
+  await page.locator("#row-device-report").click();
   await expect(page.locator("#reportMsg")).toHaveText("We already have 3 reports from this scoreboard today and will reply to those. Reply to our email to add more.");
   // Not sent, so the words stay for another try.
   await expect(page.locator("#reportText")).toHaveValue("The score froze");
   // Said once: the open after that starts clean.
   await page.locator("#reportCancel").click();
-  await page.locator("#reportOpen").click();
+  await page.locator("#row-device-report").click();
   await expect(page.locator("#reportMsg")).toHaveText("");
   expect(posted.length).toBe(1);
 });
@@ -337,7 +349,7 @@ test("Report a problem closed while sending says Sent. on the next open, and won
   await closedWhileSending(page, posted);
   await held.fulfill({ json: { ok: true, ticket: 88 } });
   await expect(page.locator("#reportSend")).toBeEnabled();
-  await page.locator("#reportOpen").click();
+  await page.locator("#row-device-report").click();
   await expect(page.locator("#reportMsg")).toHaveText("Sent. Your ticket number is 88. We'll reply to fan@example.com within one business day.");
   // The words that went are cleared, so Send can't file the same report again.
   await expect(page.locator("#reportText")).toHaveValue("");

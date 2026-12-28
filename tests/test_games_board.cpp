@@ -3,8 +3,10 @@
 // and number of games drawn whole, inside its own picture, with the right
 // team where the layout says, and the sweep when two games trade places.
 // Build with `make` in tests/.
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <utility>
 #include <vector>
 
 #include "games_field.h"
@@ -299,6 +301,28 @@ static void test_colors() {
   CHECK(games_colors(g, 200).side[0] != games_colors(g, 200).side[1]);
   CHECK(games_colors(g, 200).side[1] == 0xFFD520);
   CHECK(games_dark_ink(0xFFD520) && !games_dark_ink(0x0C2340));
+
+  // Pairs of teams and what each side ends up in, the first five with ESPN's
+  // colors. The right one's second color comes first, then the left one's.
+  struct Pair {
+    uint32_t rgb[2], alt[2], shown[2];
+  };
+  static const Pair kPairs[] = {
+      {{0xE31837, 0x00338D}, {0xFFB612, 0xD50A0A}, {0xE31837, 0x00338D}},  // Kansas City at Buffalo: both their own
+      {{0xCE0E2D, 0xC8102E}, {0x000000, 0xFDB927}, {0xCE0E2D, 0xFDB927}},  // Houston (its second is black) at Atlanta
+      {{0xC8102E, 0xCE0E2D}, {0xFDB927, 0x000000}, {0xFDB927, 0xCE0E2D}},  // Atlanta at Houston: Atlanta is gold here too
+      {{0xE31837, 0xA71930}, {0xFFB612, 0x000000}, {0xFFB612, 0xA71930}},  // Kansas City at Atlanta
+      {{0xCE1141, 0xCE0E2D}, {0x000000, 0x000000}, {0xCE1141, 0xCE0E2D}},  // Chicago at Houston: nothing else to show
+      {{0x003B75, 0x005A8A}, {0xFFFFFF, 0x000000}, {0x003B75, 0x005A8A}},  // two blues, not a white score on white
+      {{0xC8102E, 0xD91244}, {0xFDB927, 0xCE1141}, {0xFDB927, 0xD91244}},  // the right one's second is alike too
+  };
+  for (const Pair &p : kPairs) {
+    g = spot(1, p.rgb[0], p.rgb[1]);
+    g.side[0].alt = p.alt[0], g.side[1].alt = p.alt[1];
+    const GamesColors c = games_colors(g, 1);  // as they are, no brighter
+    CHECK(c.side[0] == p.shown[0]);
+    CHECK(c.side[1] == p.shown[1]);
+  }
 }
 
 // No two digits look alike at any size the boards use.
@@ -314,6 +338,38 @@ static void test_digits() {
             differ += games_digit_on(a, x, y, n) != games_digit_on(b, x, y, n) ? 1 : 0;
         CHECK(differ >= n.tx * 2);
       }
+}
+
+// No two scores from 100 to 199 look alike, in any place of any look on any
+// screen.
+static void test_hundreds() {
+  for (const Size &z : kSizes)
+    for (int look = 0; look < 3; look++)
+      for (int n = 2; n <= 4; n++)
+        for (int place = 0; place < n; place++) {
+          std::vector<std::vector<uint16_t>> seen;
+          for (int v = 100; v < 200; v++) {
+            Spot s[kTilesMax];
+            for (int i = 0; i < (int) kTilesMax; i++) {
+              s[i] = spot(i + 1, 0xC00000, 0x0000C0);
+              s[i].sport = Sport::BASKETBALL;
+            }
+            s[place].side[place % 2].score = (int16_t) v;
+            GamesIn in;
+            in.spot = s;
+            in.n = (uint8_t) n;
+            Screen scr(z.w, z.h);
+            GamesCanvas c = scr.canvas();
+            kLooks[look](c, in);
+            seen.push_back(std::move(scr.px));
+          }
+          std::sort(seen.begin(), seen.end());
+          const int same = (int) (seen.end() - std::unique(seen.begin(), seen.end()));
+          CHECK(same == 0);
+          if (same != 0)
+            printf("  look %d, %dx%d, %d games, place %d: %d scores look like another\n", look, z.w, z.h, n, place + 1,
+                   same);
+        }
 }
 
 // The small letters in bold keep their holes: a 0 isn't an 8, and a 4 is open.
@@ -342,6 +398,116 @@ static void test_bold_digits() {
     for (int x = 1; x < 7; x++)
       open |= !px[4][y][x] && px[4][y][x - 1] && px[4][y][x + 1];
   CHECK(open);
+}
+
+// How many pixels of `word` the screen lacks where it shows it best, in any of
+// the panel's fonts, white.
+static int word_missing(const Screen &a, const char *word) {
+  int best = 999;
+  for (GamesFont f : {GamesFont::F8, GamesFont::F12, GamesFont::F16}) {
+    Screen b(48, 16);
+    GamesCanvas c = b.canvas();
+    c.fill(0, 0, b.w, b.h, 0);
+    int at = 0;
+    for (const char *p = word; *p != '\0'; at += games_letter_w(*p, f, GAMES_PLAIN), p++)
+      games_letter(c, at, 0, *p, 0xFFFFFF, f, false);
+    std::vector<std::pair<int, int>> lit;
+    for (int y = 0; y < b.h; y++)
+      for (int x = 0; x < b.w; x++)
+        if (b.at(x, y) != 0)
+          lit.push_back({x, y});
+    for (int y = -4; y < a.h; y++)
+      for (int x = 0; x < a.w; x++) {
+        int missing = 0;
+        for (size_t i = 0; i < lit.size() && missing < best; i++) {
+          const int px = x + lit[i].first, py = y + lit[i].second;
+          missing += px < a.w && py >= 0 && py < a.h && a.at(px, py) == 0xF7BE ? 0 : 1;
+        }
+        best = missing < best ? missing : best;
+      }
+  }
+  return best;
+}
+
+// A team with no logo keeps every pixel of its letters, four of them too,
+// beside any score and before the start: "SEMO" read "SEM" with a score over
+// its O. The score blinks gold, so only the letters are the white looked for.
+static void test_letters_whole() {
+  std::vector<uint8_t> logo(64 * 64 * 3, 0x40);
+  struct Say {
+    TileState state;
+    const char *when, *clock;
+  };
+  static const Say kSay[] = {{TileState::LIVE, "Q4", "12:00"}, {TileState::PRE, "SUN", "12:30"}, {TileState::FINAL, "OT", "FINAL"}};
+  for (const Size &z : kSizes)
+    for (int look = 0; look < 3; look++)
+      for (int n : {2, 4})
+        for (const char *word : {"SEMO", "MTSU", "WUUT", "WSH"})
+          for (int side = 0; side < 2; side++)
+            for (const Say &say : kSay)
+              for (int16_t score : {7, 24, 108}) {
+                if (say.state == TileState::PRE && score != 7)
+                  continue;
+                Spot s[kTilesMax];
+                for (int i = 0; i < (int) kTilesMax; i++) {
+                  s[i] = spot(i + 1, 0x600000, 0x000060);
+                  s[i].sport = Sport::BASKETBALL;
+                  for (SpotSide &d : s[i].side) {
+                    d.abbr[0] = '\0';
+                    d.pic = SpotPic{logo.data(), 64, 64};
+                  }
+                }
+                Spot &g = s[0];
+                g.state = say.state;
+                snprintf(g.when, sizeof(g.when), "%s", say.when);
+                snprintf(g.clock, sizeof(g.clock), "%s", say.clock);
+                snprintf(g.side[side].abbr, sizeof(g.side[side].abbr), "%s", word);
+                g.side[side].pic = SpotPic{};
+                g.side[side].score = score, g.side[1 - side].score = (int16_t) (score - 1);
+                g.hit = (int8_t) side, g.hit_ms = 5000;
+                GamesIn in;
+                in.spot = s;
+                in.n = (uint8_t) n;
+                Screen a(z.w, z.h);
+                GamesCanvas c = a.canvas();
+                kLooks[look](c, in);
+                const int missing = word_missing(a, word);
+                CHECK(missing == 0);
+                if (missing != 0)
+                  printf("  look %d, %dx%d, %d games: %s on the %s, %s %s, score %d, lacks %d pixels\n", look, z.w, z.h, n,
+                         word, side == 0 ? "left" : "right", say.when, say.clock, score, missing);
+              }
+}
+
+// Color wall's bases cover none of the visitors' score, whatever it is. The
+// score blinks gold and there's no runner, so it is all the gold there is.
+static void test_wall_score_whole() {
+  for (const Size &z : {Size{256, 64}, Size{128, 128}})
+    for (int16_t score = 0; score <= 29; score++) {
+      int gold[2] = {};
+      for (int on = 0; on < 2; on++) {
+        Spot s[kTilesMax];
+        for (int i = 0; i < 2; i++) {
+          s[i] = spot(i + 1, 0x600000, 0x000060);
+          s[i].sport = Sport::BASEBALL;
+          s[i].outs = on != 0 ? 1 : -1;
+          s[i].side[0].score = score;
+          s[i].hit = 0, s[i].hit_ms = 5000;
+        }
+        GamesIn in;
+        in.spot = s;
+        in.n = 2;
+        Screen a(z.w, z.h);
+        GamesCanvas c = a.canvas();
+        games_wall_draw(c, in);
+        for (int y = 0; y < z.h; y++)
+          for (int x = 0; x < z.w; x++)
+            gold[on] += gold_px(a.at(x, y)) ? 1 : 0;
+      }
+      CHECK(gold[0] > 100 && gold[1] == gold[0]);
+      if (gold[1] != gold[0])
+        printf("  %dx%d: a score of %d loses %d of %d pixels\n", z.w, z.h, score, gold[0] - gold[1], gold[0]);
+    }
 }
 
 // Hot seat's rows say who has the ball: gold on that side of the clock, and
@@ -524,19 +690,136 @@ static void test_line_words() {
   CHECK(draw(hit).mostly(0, 0, 0, 27, 15) > 200);
 }
 
+// `word` stands somewhere on the screen with every pixel of it lit in one color
+// and none of that color between its letters, in one of the boards' fonts.
+static bool reads_whole(const Screen &a, const char *word, uint32_t rgb) {
+  Screen ink(1, 1);
+  GamesCanvas one = ink.canvas();
+  one.put(0, 0, rgb);
+  const uint16_t lit = ink.at(0, 0);
+  for (GamesFont f : {GamesFont::F8, GamesFont::F12, GamesFont::F16}) {
+    const int w = games_text_w(word, f, GAMES_BOLD), h = f == GamesFont::F8 ? 8 : f == GamesFont::F12 ? 12 : 16;
+    Screen m(w + 2, h);
+    GamesCanvas c = m.canvas();
+    c.fill(0, 0, c.w, c.h, 0);
+    games_text(c, c.w / 2, 0, word, rgb, f, GAMES_BOLD);
+    for (int oy = 0; oy + m.h <= a.h; oy++)
+      for (int ox = -1; ox + m.w <= a.w + 1; ox++) {  // its empty columns may be off the screen
+        bool same = true;
+        for (int y = 0; y < m.h && same; y++)
+          for (int x = 0; x < m.w && same; x++)
+            same = (m.at(x, y) == lit) == (a.at(ox + x, oy + y) == lit);
+        if (same)
+          return true;
+      }
+  }
+  return false;
+}
+
+// A two-point score's word has room in every place of every look, for either
+// side. In Hot seat's narrow rows on 128x64, 48 wide, two letters more wouldn't.
+static void test_two_point_fits() {
+  std::vector<uint8_t> logo(64 * 64 * 3, 0x40);
+  for (const Size &z : kSizes)
+    for (int look = 0; look < 3; look++)
+      for (int n = 2; n <= 4; n++)
+        for (int place = 0; place < n; place++)
+          for (int side = 0; side < 2; side++) {
+            const auto draw = [&](const char *word) {
+              Spot s[kTilesMax];
+              for (int i = 0; i < (int) kTilesMax; i++) {
+                s[i] = spot(i + 1, 0xC00000, 0x0000C0);
+                s[i].side[0].pic = s[i].side[1].pic = SpotPic{logo.data(), 64, 64};
+              }
+              s[place].side[side].score = 108;
+              s[place].hit = (int8_t) side, s[place].word = word, s[place].hit_ms = 1000;
+              GamesIn in;
+              in.spot = s;
+              in.n = (uint8_t) n;
+              Screen scr(z.w, z.h);
+              GamesCanvas c = scr.canvas();
+              kLooks[look](c, in);
+              return scr;
+            };
+            const char *word = spot_score_word(Sport::FOOTBALL, 2);
+            const Screen a = draw(word);
+            const bool ok = reads_whole(a, word, kGamesWhite) || reads_whole(a, word, kGamesGold);
+            CHECK(ok);
+            if (!ok)
+              printf("  look %d, %dx%d, %d games, place %d, side %d\n", look, z.w, z.h, n, place, side);
+            if (look == 0 && z.w == 128 && z.h == 64 && n > 2 && place > 0)
+              CHECK(!reads_whole(draw("2-POINTER"), "2-POINTER", kGamesGold));  // cut off, and seen to be
+          }
+}
+
+// The narrow row of Hot seat on 128x64 is 48 wide with its scores up to 31.
+// Drawn on a wider screen, nothing of it is past its edge, and the word in the
+// last columns leaves the scores as they are.
+static void test_narrow_row_words() {
+  const auto draw = [](TileState state, const char *when, const char *clock, int poss) {
+    Spot g = spot(1, 0xC00000, 0x0000C0);
+    g.state = state;
+    g.poss = (int8_t) poss;
+    g.side[0].score = 108, g.side[1].score = 28;
+    snprintf(g.when, sizeof(g.when), "%s", when);
+    snprintf(g.clock, sizeof(g.clock), "%s", clock);
+    Screen scr(80, 21);
+    GamesCanvas c = scr.canvas();
+    c.fill(0, 0, c.w, c.h, 0);
+    espn::detail::games_row_narrow(c, g, 0);
+    return scr;
+  };
+  const auto lit = [](const Screen &a, int x0, int x1) {
+    int n = 0;
+    for (int y = 0; y < a.h; y++)
+      for (int x = x0; x < x1; x++)
+        n += a.at(x, y) != 0 ? 1 : 0;
+    return n;
+  };
+  struct {
+    TileState state;
+    const char *when, *clock;
+  } const words[] = {
+      {TileState::FINAL, "", "FINAL"},  {TileState::FINAL, "OT", "FINAL"}, {TileState::FINAL, "", "PPD"},
+      {TileState::FINAL, "", "CANC"},   {TileState::FINAL, "", "SUSP"},    {TileState::FINAL, "", "CANCELED"},
+      {TileState::FINAL, "", "FORF"},   {TileState::LIVE, "Q4", "2:07"},   {TileState::LIVE, "4OT", "2:07"},
+      {TileState::LIVE, "BOT", "9TH"},  {TileState::LIVE, "TOP", "10TH"},  {TileState::LIVE, "MID", "5TH"},
+      {TileState::LIVE, "END", "2OT"},  {TileState::LIVE, "1ST", "19:58"}, {TileState::LIVE, "2ND", "8:22"},
+      {TileState::LIVE, "", "HALF"},    {TileState::LIVE, "", "90'+12'"},  {TileState::LIVE, "SET", "5TH"},
+      {TileState::LIVE, "", "DELAYED"},
+  };
+  for (const auto &w : words)
+    for (int poss = w.state == TileState::LIVE ? 0 : -1; poss < (w.state == TileState::LIVE ? 2 : 0); poss++) {
+      const Screen a = draw(w.state, w.when, w.clock, poss), bare = draw(w.state, "", "", poss);
+      bool scores = true;
+      for (int y = 0; y < a.h; y++)
+        for (int x = 0; x < 32; x++)
+          scores = scores && a.at(x, y) == bare.at(x, y);
+      const bool ok = lit(a, 48, 80) == 0 && scores && lit(a, 32, 48) > lit(bare, 32, 48);
+      CHECK(ok);
+      if (!ok)
+        printf("  \"%s\" \"%s\": %d past the edge, scores %s\n", w.when, w.clock, lit(a, 48, 80), scores ? "clear" : "covered");
+    }
+}
+
 int main() {
   test_every_board();
   test_bold_digits();
+  test_letters_whole();
+  test_wall_score_whole();
   test_row_ball();
   test_field_clock_clear();
   test_places();
   test_lines();
   test_line_words();
+  test_narrow_row_words();
   test_two_games();
+  test_two_point_fits();
   test_even_places();
   test_grounds();
   test_colors();
   test_digits();
+  test_hundreds();
   printf("games board: %d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }

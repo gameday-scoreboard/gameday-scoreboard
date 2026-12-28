@@ -7,9 +7,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <string>
+
+#include "psram.h"
 
 namespace espn {
 
@@ -18,6 +20,7 @@ static const uint32_t kWifiDrops = 64;         // the last drops kept, with thei
 static const uint32_t kWifiStep = 5;           // minutes per point in the JSON (288 for a day)
 static const uint32_t kWifiWeakWindow = 30;    // minutes the weak-signal hint looks back
 static const uint32_t kWifiWeakMin = 10;       // readings it needs in that window
+static const size_t kWifiJsonMax = 1800;       // the most json() writes, for the caller's reserve
 static const int kWifiWeakDbm = -75;           // "weak" is a median below this
 
 // Why a connection ended, from the ESP-IDF reason code. SIGNAL: the router
@@ -177,7 +180,8 @@ class WifiHistory {
     return v[n / 2] < kWifiWeakDbm;
   }
 
-  // The "wifi" object of GET /gameday/state:
+  // Appends the "wifi" object of GET /gameday/state to the reply, which is in
+  // PSRAM: a full day is about 1.5 KB, on every read of the page or an app.
   //   rssi       the signal now (left out off Wi-Fi)
   //   step       seconds per point of hist
   //   hist       the mean signal per step, oldest first, null where the panel
@@ -188,8 +192,8 @@ class WifiHistory {
   //   causes     the last 24 hours by cause, roams too, nonzero only
   //   last, last_ago, last_down   the newest drop: cause, seconds since, and
   //              how long it lasted (left out while it lasts)
-  std::string json(uint32_t now_s, bool connected, int8_t rssi) const {
-    std::string out = "{";
+  void json(PsString &out, uint32_t now_s, bool connected, int8_t rssi) const {
+    out += '{';
     char buf[96];  // room for the weak, drops and day piece at any count
     if (connected && rssi < 0 && rssi > -127) {
       snprintf(buf, sizeof(buf), "\"rssi\":%d,", (int) rssi);
@@ -256,7 +260,6 @@ class WifiHistory {
       }
     }
     out += '}';
-    return out;
   }
 
  protected:

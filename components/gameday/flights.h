@@ -82,6 +82,7 @@ struct Plane {
   uint8_t military{0};
   uint8_t interesting{0};  // adsb.lol's "interesting" flag: government, NASA, a famous plane
   int16_t vrate_fpm{0};
+  int16_t home_ft{0};  // the home's own height above sea level; 0 until it is known
   float gs_kt{NAN};
   float track{NAN};  // degrees true
   float lat{0}, lon{0};
@@ -205,13 +206,22 @@ inline Cpa plane_cpa(const Plane &p) {
 
 inline bool cpa_overhead(const Cpa &c) { return c.km < kOverheadKm && c.secs > 0 && c.secs < kOverheadS; }
 
+// A town's height for Plane::home_ft, from meters; 0, sea level, for one not
+// known (kWxNoFact).
+inline int16_t fl_home_ft(int16_t elev_m) {
+  return wx_elev_ok(elev_m) ? (int16_t) lroundf((float) elev_m / 0.3048f) : 0;
+}
+
 // How high the plane is in the owner's sky, in degrees over the horizon; -90
-// on the ground or with no altitude. Flat earth: at the page's 80 km at most,
+// on the ground or with no altitude. A plane's altitude is above sea level, so
+// the home's own height comes off it; one lower than the home (its airport is
+// in the valley) is on the horizon. Flat earth: at the page's 80 km at most,
 // the curve takes a fraction of a degree.
 inline float plane_elev_deg(const Plane &p) {
   if (p.ground || p.alt_ft == kAltUnknown)
     return -90.0f;
-  return atan2f((float) p.alt_ft * 0.0003048f, p.dist_km > 0.01f ? p.dist_km : 0.01f) / kFlRadPerDeg;
+  const float up_ft = (float) p.alt_ft - (float) p.home_ft;
+  return atan2f(up_ft > 0 ? up_ft * 0.0003048f : 0.0f, p.dist_km > 0.01f ? p.dist_km : 0.01f) / kFlRadPerDeg;
 }
 
 // ---- Rare planes -------------------------------------------------------------
@@ -222,10 +232,11 @@ inline float plane_elev_deg(const Plane &p) {
 enum class FlRareKind : uint8_t { NOTABLE = 0, MILITARY = 1 };
 constexpr uint8_t kFlRareKinds = 2;
 // What the rare planes do (the flrare setting): jump to the card on Flights
-// with a banner, or nothing. Stored so that 0, an old blob's spare byte, is
-// On Flights.
-enum class FlRareMode : uint8_t { ON_FLIGHTS = 0, OFF = 1 };
-constexpr uint8_t kFlRareModes = 2;
+// with a banner, nothing, or that and take the panel from any other page
+// (wake.h rare_take_step). Stored so that 0, an old blob's spare byte, is
+// On Flights: only somebody picking it turns TAKE on.
+enum class FlRareMode : uint8_t { ON_FLIGHTS = 0, OFF = 1, TAKE = 2 };
+constexpr uint8_t kFlRareModes = 3;
 
 // Why a plane is rare, for its banner.
 enum class FlRare : uint8_t { NONE, MILITARY, NOTABLE, TYPE };
@@ -801,21 +812,15 @@ inline std::string route_url(const char *call) {
 namespace detail {
 
 inline void fill_plane_filter(JsonObject a) {
-  for (const char *k : {"hex", "flight", "r", "t", "alt_baro", "alt_geom", "gs", "track", "baro_rate", "geom_rate",
-                        "squawk", "emergency", "lat", "lon", "seen_pos", "dbFlags"})
-    a[k] = true;
+  keep(a, {"hex", "flight", "r", "t", "alt_baro", "alt_geom", "gs", "track", "baro_rate", "geom_rate", "squawk",
+           "emergency", "lat", "lon", "seen_pos", "dbFlags"});
 }
 
 inline void fill_route_filter(JsonDocument &f) {
-  JsonObject r = f["response"]["flightroute"].to<JsonObject>();
-  r["callsign"] = true;
-  for (const char *end : {"origin", "destination"}) {
-    JsonObject e = r[end].to<JsonObject>();
-    e["iata_code"] = true;
-    e["icao_code"] = true;
-    e["latitude"] = true;
-    e["longitude"] = true;
-  }
+  JsonObject r = keep_in(keep_in(f.to<JsonObject>(), "response"), "flightroute");
+  keep(r, {"callsign"});
+  for (const char *end : {"origin", "destination"})
+    keep(keep_in(r, end), {"iata_code", "icao_code", "latitude", "longitude"});
 }
 
 // Copy printable ASCII, cut to fit, without leading or trailing spaces.
@@ -1075,10 +1080,10 @@ inline bool route_fits(const Route &r, const Plane &p) {
 }
 
 // The firmware's entry points, reading the HTTP reply through the same
-// WxSource as the weather reads. Compiled once, in espn_parse.cpp, for the
+// ByteSource as the weather reads. Compiled once, in espn_parse.cpp, for the
 // reason weather.h gives.
-bool parse_sky_from(WxSource &input, float home_lat, float home_lon, float radius_km, Sky &out);
-bool parse_route_from(WxSource &input, Route &out);
+bool parse_sky_from(ByteSource &input, float home_lat, float home_lon, float radius_km, Sky &out);
+bool parse_route_from(ByteSource &input, Route &out);
 
 }  // namespace espn
 

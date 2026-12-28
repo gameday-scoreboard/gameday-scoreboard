@@ -210,6 +210,28 @@ static void test_touchdown_takes_the_big_place() {
   CHECK(two.feed->find(at[1])->scored_ms != 0 && two.feed->place == at);
 }
 
+// The try after a touchdown comes in a later read, as points of its own: good
+// for two is a 2-POINT, as on the one-game board, and a kick has no show.
+static void test_try_after_a_touchdown() {
+  for (int points : {1, 2}) {
+    Sunday s;
+    s.at(102).away = 0;
+    s.run(3);
+    const GamesRead *r = s.feed->find(102);
+    CHECK(r != nullptr && r->spot.sport == Sport::FOOTBALL);
+    s.at(102).away = 6;
+    s.run(25);  // each game is read at least every 20 s
+    CHECK(r->spot.side[0].score == 6 && strcmp(r->spot.word, "TOUCHDOWN") == 0);
+    const uint32_t touchdown = r->scored_ms;
+    CHECK(touchdown != 0);
+    s.at(102).away += points;
+    s.run(25);
+    CHECK(r->spot.side[0].score == 6 + points && r->spot.hit == 0);
+    CHECK(r->scored_ms != touchdown);
+    CHECK(strcmp(r->spot.word, points == 2 ? "2-POINT" : "") == 0);
+  }
+}
+
 // A score from while the page was down is old news.
 static void test_old_score() {
   Sunday s;
@@ -218,6 +240,100 @@ static void test_old_score() {
   s.at(102).home += 7;
   s.run(3);
   CHECK(s.feed->find(102)->spot.side[1].score == 7 && s.feed->find(102)->scored_ms == 0);
+}
+
+static void test_new_set() {
+  // Volleyball: the point that ends a set 25 to 17 blinks gold, and five
+  // seconds later the next set's 0 doesn't, nor a final's sets.
+  for (TileState then : {TileState::LIVE, TileState::FINAL}) {
+    Sunday s;
+    s.run(2);
+    Spot v = Sunday::spot(s.at(102));
+    v.sport = Sport::VOLLEYBALL;
+    std::array<Spot, kTilesMax> spots{};
+    auto read = [&](int away, int home, TileState state) {
+      s.now += 5000;
+      v.state = state;
+      v.side[0].score = (int16_t) away;
+      v.side[1].score = (int16_t) home;
+      s.feed->read_ok(102, v, s.now);
+      s.feed->board(spots, s.now + 1000);
+      for (const Spot &g : spots)
+        if (g.event == 102)
+          return g;
+      return Spot{};
+    };
+    read(17, 24, TileState::LIVE);
+    Spot g = read(17, 25, TileState::LIVE);
+    CHECK(g.hit == 1 && g.hit_ms == 1000 && g.word[0] == '\0');
+    g = then == TileState::LIVE ? read(0, 0, then) : read(1, 3, then);
+    CHECK(g.event == 102 && g.hit_ms >= kGamesBlinkMs);
+    CHECK(!s.feed->moving(s.now + 1000));
+    if (then == TileState::LIVE) {
+      g = read(1, 0, then);
+      CHECK(g.hit == 0 && g.hit_ms == 1000);
+    }
+  }
+}
+
+// The visitors lose a set 1 to 25 and score first in the next: their 1 is a
+// point, not the last set's 1 come back. Within a set an old copy still isn't.
+static void test_first_point_of_a_set() {
+  Sunday s;
+  s.run(2);
+  Spot v = Sunday::spot(s.at(102));
+  v.sport = Sport::VOLLEYBALL;
+  std::array<Spot, kTilesMax> spots{};
+  auto read = [&](int set, int away, int home) {
+    s.now += 5000;
+    v.set = (uint8_t) set;
+    v.side[0].score = (int16_t) away;
+    v.side[1].score = (int16_t) home;
+    s.feed->read_ok(102, v, s.now);
+    s.feed->board(spots, s.now + 1000);
+    for (const Spot &g : spots)
+      if (g.event == 102)
+        return g;
+    return Spot{};
+  };
+  read(1, 1, 24);
+  Spot g = read(1, 1, 25);
+  CHECK(g.hit == 1 && g.hit_ms == 1000);
+  g = read(2, 0, 0);
+  CHECK(g.event == 102 && g.hit_ms >= kGamesBlinkMs);
+  g = read(2, 1, 0);
+  CHECK(g.hit == 0 && g.hit_ms == 1000);
+  read(2, 0, 0);
+  g = read(2, 1, 0);
+  CHECK(g.hit == 0 && g.hit_ms > 1000);
+  // ESPN's old copy of the first set, and back: no point either time
+  g = read(1, 1, 25);
+  CHECK(g.hit_ms >= kGamesBlinkMs);
+  g = read(2, 1, 0);
+  CHECK(g.hit_ms >= kGamesBlinkMs);
+}
+
+// A league comes off the favorites while the games to take its places can't
+// be read: its game leaves at once, and the ones still followed stay.
+static void test_unfollowed() {
+  Sunday s;
+  s.run(3);
+  CHECK(s.feed->n == 4 && s.feed->shown(105));
+  s.at(104).fails = true;
+  s.at(105).event = 104;  // off the list
+  s.at(105).state = TileState::PRE;
+  auto followed = [](const GamesCand &c) { return c.t.event != 105; };
+  s.tick();
+  CHECK(s.feed->shown(105));  // as before: it waits for the next one's read
+  s.feed->drop_unfollowed(s.now, followed);
+  CHECK(!s.feed->shown(105) && s.feed->n == 3 && s.feed->place[3] == 0);
+  s.run(3);
+  CHECK(s.feed->up && s.feed->n == 3 && !s.feed->shown(105));
+  for (uint32_t e : {101u, 102u, 103u})
+    CHECK(s.feed->shown(e));
+  // One that is listed stays, whatever is followed
+  s.feed->drop_unfollowed(s.now, [](const GamesCand &) { return false; });
+  CHECK(s.feed->n == 3);
 }
 
 // A game that ends leaves after its final has been up, the next one takes
@@ -241,6 +357,139 @@ static void test_replaced() {
   for (size_t p = 0; p < 4; p++)
     moved += s.feed->place[p] != before[p] && before[p] != gone && s.feed->place[p] != 104 ? 1 : 0;
   CHECK(moved == 0);
+}
+
+// ESPN stops answering: a score from hours ago never stays up as a live one.
+// The games leave for the board, whose ticker says how old its score is,
+// about three minutes after the last good reads, and come back by themselves.
+static void test_outage() {
+  for (uint8_t spots : {(uint8_t) 2, (uint8_t) 4}) {
+    for (bool equal : {false, true}) {
+      Sunday s;
+      s.spots = spots;
+      s.equal = equal;
+      s.run(60);
+      CHECK(s.feed->up && s.feed->n == spots);
+      for (Game &x : s.g)
+        x.fails = true;
+      bool kept = true;
+      for (int i = 0; i < 150; i++) {
+        s.run(1);
+        kept = kept && s.feed->up && s.feed->n == spots;
+      }
+      CHECK(kept);  // a couple of minutes without a read isn't an old score
+      s.run(60);
+      CHECK(!s.feed->up && s.feed->n == 0);
+      bool down = true;
+      for (int i = 0; i < 3 * 3600; i++) {
+        s.run(1);
+        down = down && !s.feed->up;
+      }
+      CHECK(down);
+      // Reads work again. The scores since then are old news
+      for (Game &x : s.g) {
+        x.fails = false;
+        x.home += x.state == TileState::LIVE ? 7 : 0;
+      }
+      s.run(130);
+      CHECK(s.feed->up && s.feed->n == spots);
+      for (size_t p = 0; p < s.feed->n; p++) {
+        const GamesRead *r = s.feed->find(s.feed->place[p]);
+        CHECK(r->spot.side[1].score == s.at(r->c.t.event).home && r->scored_ms == 0);
+      }
+    }
+  }
+}
+
+// Reads that fail now and then, up to three in a row, never take a game off.
+static void test_no_flicker() {
+  Sunday s;
+  s.run(5);
+  bool steady = true;
+  for (int i = 0; i < 1800; i++) {
+    for (Game &x : s.g)
+      x.fails = x.reads % 4 != 0;
+    s.run(1);
+    steady = steady && s.feed->up && s.feed->n == 4;
+  }
+  CHECK(steady);
+}
+
+// One game that can't be read leaves alone. With two up, the other is the
+// board's, and next games to come don't hold the page up for it.
+static void test_one_stops_answering() {
+  Sunday s;
+  s.equal = true;
+  s.run(5);
+  s.at(102).fails = true;
+  s.run(200);
+  CHECK(s.feed->up && s.feed->n == 3 && !s.feed->shown(102));
+  s.at(102).fails = false;
+  s.run(130);
+  CHECK(s.feed->n == 4 && s.feed->shown(102));
+
+  Sunday two;
+  for (uint32_t e : {101u, 104u, 105u})
+    two.at(e).state = TileState::PRE;
+  two.run(5);
+  CHECK(two.feed->up && two.feed->n == 4);  // two on, two to come
+  two.at(102).fails = true;
+  two.run(200);
+  CHECK(!two.feed->up);
+}
+
+// The board's own game, which only the board reads: it leaves too when the
+// board's reads stop, and the others don't wait for it to come back.
+static void test_boards_own_stops() {
+  Sunday s;
+  s.own = 103;
+  s.tick();
+  s.feed->read_ok(103, Sunday::spot(s.at(103)), s.now);
+  s.run(5);
+  CHECK(s.feed->up && s.feed->shown(103));
+  for (Game &x : s.g)
+    x.fails = true;
+  s.run(200);
+  CHECK(!s.feed->up);
+  for (Game &x : s.g)
+    x.fails = false;
+  s.run(130);
+  CHECK(s.feed->up && s.feed->n == 3 && !s.feed->shown(103));
+  s.feed->read_ok(103, Sunday::spot(s.at(103)), s.now);
+  s.tick();
+  CHECK(s.feed->n == 4 && s.feed->shown(103));
+
+  CHECK(games_board_read_counts(true, 10 * 1000));
+  CHECK(games_board_read_counts(true, 179 * 1000));
+  CHECK(!games_board_read_counts(true, 180 * 1000));
+  CHECK(!games_board_read_counts(true, 10 * 60 * 1000));
+  CHECK(games_board_read_counts(false, 10 * 60 * 1000));  // one to come is read every 15 minutes
+}
+
+// The board's copy of a game is as old as its own read (Alternate puts a
+// favorite's game up as it was last read): taking it doesn't start the three
+// minutes over, and it never goes over a newer read.
+static void test_boards_old_copy() {
+  Sunday s;
+  s.own = 103;
+  s.tick();
+  s.feed->read_ok(103, Sunday::spot(s.at(103)), s.now, 150 * 1000);
+  s.run(5);
+  CHECK(s.feed->up && s.feed->shown(103));
+  s.run(23);
+  CHECK(s.feed->shown(103));  // 2:58 old
+  s.run(4);
+  CHECK(!s.feed->shown(103) && s.feed->n == 3);  // 3:02
+
+  s.feed->read_ok(103, Sunday::spot(s.at(103)), s.now);
+  s.run(20);
+  CHECK(s.feed->shown(103));
+  Game old = s.at(103);
+  old.home = 3;
+  s.feed->read_ok(103, Sunday::spot(old), s.now, 60 * 1000);
+  CHECK(s.feed->find(103)->spot.side[1].score == 10);  // read 20 s ago, that one 60
+  s.run(155);
+  CHECK(s.feed->shown(103));  // 2:55 after its own read
 }
 
 // Every quarter hour of an afternoon with scores, endings and starts at odd
@@ -289,6 +538,172 @@ static void test_afternoon() {
   CHECK(full);
 }
 
+// Live games: the list is what the last look at the leagues found, and that
+// has only games in progress. A game that ends is never listed as over.
+struct LiveSunday : Sunday {
+  std::array<uint32_t, 7> list{};
+  void look() {
+    for (size_t i = 0; i < this->g.size(); i++)
+      this->list[i] = this->g[i].state == TileState::LIVE ? this->g[i].event : 0;
+  }
+  void tick() {
+    this->now += 250;
+    this->feed->clear();
+    for (uint32_t e : this->list) {
+      if (e == 0)
+        continue;
+      GamesCand c;
+      c.t.event = e;
+      c.t.interest = this->at(e).interest;
+      c.t.fav = this->at(e).fav;
+      c.t.start = kNoon;
+      this->feed->add(c);
+    }
+    this->feed->add_left(this->now);
+    this->feed->step(this->spots, this->equal, this->now);
+    if (GamesRead *r = this->feed->due(this->own, this->now, kNoon)) {
+      Game &x = this->at(r->c.t.event);
+      if (x.fails)
+        this->feed->read_failed(x.event, this->now);
+      else
+        this->feed->read_ok(x.event, spot(x), this->now);
+    }
+  }
+  void run(uint32_t seconds) {
+    for (uint32_t i = 0; i < seconds * 4; i++)
+      this->tick();
+  }
+  // Its final is on the screen, with the score it ended on
+  bool final_up(uint32_t event) const {
+    const GamesRead *r = this->feed->find(event);
+    return this->feed->up && this->feed->shown(event) && r->spot.state == TileState::FINAL &&
+           r->spot.side[1].score == this->g[event - 101].home;
+  }
+};
+
+// A game ends on a late score and the next look finds it gone, before its own
+// read: its final is seen, for the time the docs give it.
+static void test_live_final() {
+  // Another live game waits for the place: 30 seconds
+  LiveSunday s;
+  s.look();
+  s.run(10);
+  CHECK(s.feed->up && s.feed->shown(102) && !s.feed->shown(104));
+  const Place before = s.feed->place;
+  s.at(102).home = 7;
+  s.at(102).state = TileState::FINAL;
+  s.look();
+  s.tick();
+  CHECK(s.feed->place == before);  // still up, and its own read is next
+  int up = 0;
+  for (int i = 0; i < 4 * 60; i++) {
+    s.tick();
+    up += s.final_up(102) ? 1 : 0;
+  }
+  CHECK(up >= 4 * 29 && up <= 4 * 32);
+  CHECK(!s.feed->shown(102) && s.feed->shown(104) && s.feed->n == 4);
+
+  // Nothing waits: two minutes, then three are left
+  LiveSunday w;
+  w.at(104).state = TileState::PRE;
+  w.look();
+  w.run(10);
+  CHECK(w.feed->up && w.feed->n == 4);
+  w.at(102).home = 7;
+  w.at(102).state = TileState::FINAL;
+  w.look();
+  w.run(2);
+  CHECK(w.final_up(102));
+  w.run(115);
+  CHECK(w.final_up(102));
+  w.run(10);
+  CHECK(w.feed->up && w.feed->n == 3 && !w.feed->shown(102));
+
+  // One of two ends: its final keeps the page up, then the board is back
+  LiveSunday two;
+  for (uint32_t e : {101u, 104u, 105u})
+    two.at(e).state = TileState::PRE;
+  two.look();
+  two.run(10);
+  CHECK(two.feed->up);
+  two.at(102).state = TileState::FINAL;
+  two.look();
+  two.run(100);
+  CHECK(two.final_up(102));
+  two.run(30);
+  CHECK(!two.feed->up);
+
+  // Its own read saw the end five minutes before the look: its time is over
+  LiveSunday late;
+  late.at(104).state = TileState::PRE;
+  late.look();
+  late.run(10);
+  late.at(102).state = TileState::FINAL;
+  late.run(300);
+  CHECK(late.final_up(102));
+  late.look();
+  late.run(1);
+  CHECK(!late.feed->shown(102) && late.feed->n == 3);
+}
+
+// Gone from the list and not over: it doesn't stay.
+static void test_live_gone() {
+  // ESPN stops serving it, or goes on calling it live
+  for (bool fails : {true, false}) {
+    LiveSunday s;
+    s.look();
+    s.run(10);
+    s.at(102).fails = fails;
+    for (uint32_t &e : s.list)
+      e = e == 102 ? 0 : e;
+    s.run(130);
+    CHECK(s.feed->up && !s.feed->shown(102) && s.feed->shown(104));
+    // Back on the list, it is a live game like the rest
+    s.at(102).fails = false;
+    s.at(104).state = TileState::FINAL;
+    s.look();
+    s.run(180);
+    CHECK(s.feed->shown(102) && s.feed->find(102)->spot.state == TileState::LIVE);
+  }
+  // Missing from one look only: it never leaves
+  LiveSunday once;
+  once.look();
+  once.run(10);
+  for (uint32_t &e : once.list)
+    e = e == 102 ? 0 : e;
+  once.run(60);
+  CHECK(once.feed->shown(102));
+  once.look();
+  once.run(200);
+  CHECK(once.feed->shown(102));
+  // The owner picked other leagues: the list starts over, and what was up goes
+  LiveSunday other;
+  other.look();
+  other.run(10);
+  other.list = {};
+  other.tick();
+  CHECK(!other.feed->up && other.feed->n == 0);
+  other.list = {104, 105};
+  other.run(10);
+  CHECK(other.feed->up && other.feed->n == 2 && other.feed->shown(104) && other.feed->shown(105));
+  // ESPN answers for the new pick before the empty list is seen: the same
+  LiveSunday quick;
+  quick.look();
+  quick.run(10);
+  CHECK(quick.feed->shown(101) && quick.feed->shown(102));
+  quick.feed->start_over();
+  quick.list = {104, 105};
+  quick.tick();
+  CHECK(!quick.feed->shown(101) && !quick.feed->shown(102));
+  quick.run(10);
+  CHECK(quick.feed->up && quick.feed->n == 2 && quick.feed->shown(104) && quick.feed->shown(105));
+  // And a game that ends after that still gets its final
+  quick.at(104).state = TileState::FINAL;
+  quick.look();
+  quick.run(2);
+  CHECK(quick.final_up(104));
+}
+
 static void test_list() {
   GamesFeed &f = *std::unique_ptr<GamesFeed>(new GamesFeed()).release();
   GamesCand c;
@@ -310,16 +725,178 @@ static void test_list() {
   delete &f;
 }
 
+// A college Saturday with more games on than the feed keeps, in ESPN's order:
+// the owner's team and the closest games get their places wherever they are in
+// the list, and a game that is up stays up.
+static void test_more_than_it_keeps() {
+  constexpr uint32_t kOn = 60;
+  for (uint32_t mine : {1u, 47u, 48u, 49u, 55u, 60u}) {
+    std::unique_ptr<GamesFeed> f(new GamesFeed());
+    uint32_t now = 1000000;
+    int close = 900;  // the closest game's interest, the last but one of the list
+    auto run = [&](int ticks) {
+      for (int i = 0; i < ticks; i++, now += 500) {
+        f->clear();
+        for (uint32_t k = 1; k <= kOn; k++) {
+          GamesCand c;
+          c.t.event = 1000 + k;
+          c.t.state = TileState::LIVE;
+          c.t.start = kNoon;
+          c.t.fav = k == mine ? 0 : kTileNotFav;
+          c.t.interest = k == 59 ? close : k == 58 ? 800 : k == 57 ? 700 : 50;
+          f->add(c);
+        }
+        CHECK(f->cands == kGamesCandMax);
+        f->step(4, true, now);
+        if (GamesRead *r = f->due(0, now, kNoon)) {
+          Spot spot;
+          spot.event = r->c.t.event;
+          spot.state = TileState::LIVE;
+          f->read_ok(spot.event, spot, now);
+        }
+      }
+    };
+    run(20);
+    CHECK(f->up && f->n == 4);
+    for (uint32_t k : {mine, 57u, 58u, 59u})
+      CHECK(f->shown(1000 + k));
+    // It turns into a blowout: it is up, so it stays
+    close = 0;
+    run(20);
+    CHECK(f->shown(1059));
+  }
+}
+
+#if LEAGUE_UFL()
+static void test_ufl_try() {
+  Sunday s;
+  s.run(2);
+  s.feed->find(102)->c.league = (uint8_t) League::UFL;
+  const auto read = [&s](int away, const char *clock) {
+    Spot x = Sunday::spot(s.at(102));
+    x.side[0].score = (int16_t) away;
+    snprintf(x.clock, sizeof(x.clock), "%s", clock);
+    s.feed->read_ok(102, x, s.now += 10000);
+    return std::string(s.feed->find(102)->spot.word);
+  };
+  read(0, "7:05");
+  CHECK(read(6, "7:05") == "TOUCHDOWN" && read(9, "7:05") == "3-POINT");
+  CHECK(read(13, "2:00") == "FIELD GOAL" && read(16, "1:00") == "FIELD GOAL");  // the first from 60 yards
+  CHECK(read(25, "0:40") == "TOUCHDOWN" && read(28, "0:10") == "FIELD GOAL");
+}
+#endif
+
+// One old read from ESPN's cache, as in PHI at BUF on October 21, 2026: 1-0,
+// 0-0, 1-0 is one goal. The shows started, counted from the reads.
+static int shows(std::initializer_list<std::array<int, 2>> reads, Sport sport, uint32_t every = 20000, int gap_before = -1) {
+  GamesFeed feed;
+  GamesCand c;
+  c.t.event = 7;
+  c.t.state = TileState::LIVE;
+  GamesCand other = c;
+  other.t.event = 8;
+  feed.add(c);
+  feed.add(other);
+  uint32_t now = 1000000, last = 0;
+  feed.step(2, false, now);
+  int n = 0;
+  int at = 0;
+  for (const auto &r : reads) {
+    if (at++ == gap_before)
+      now += 120000;
+    Spot s;
+    s.event = 7;
+    s.sport = sport;
+    s.state = TileState::LIVE;
+    s.side[0].score = (int16_t) r[0], s.side[1].score = (int16_t) r[1];
+    feed.read_ok(7, s, now);
+    const GamesRead *g = feed.find(7);
+    CHECK(g != nullptr && g->spot.side[0].score == r[0] && g->spot.side[1].score == r[1]);
+    if (g != nullptr && g->scored_ms != last)
+      last = g->scored_ms, n++;
+    now += every;
+  }
+  return n;
+}
+
+static void test_old_read() {
+  CHECK(shows({{0, 0}, {0, 0}, {1, 0}, {1, 0}}, Sport::HOCKEY) == 1);
+  CHECK(shows({{0, 0}, {0, 0}, {1, 0}, {0, 0}, {1, 0}, {1, 0}}, Sport::HOCKEY) == 1);
+  CHECK(shows({{0, 0}, {0, 0}, {0, 1}, {0, 0}, {0, 0}, {0, 1}}, Sport::HOCKEY) == 1);
+  CHECK(shows({{0, 7}, {7, 7}, {0, 7}, {7, 7}}, Sport::FOOTBALL) == 1);
+  // The old read is the first one after two minutes of failed ones.
+  CHECK(shows({{0, 0}, {1, 0}, {0, 0}, {1, 0}}, Sport::HOCKEY, 20000, 2) == 1);
+  // The other side scored for real in the read that brings it back.
+  CHECK(shows({{0, 0}, {1, 0}, {0, 0}, {1, 1}}, Sport::HOCKEY) == 2);
+  // The old read, then more than there was: the field goal is new.
+  CHECK(shows({{0, 0}, {7, 0}, {0, 0}, {10, 0}}, Sport::FOOTBALL) == 2);
+  // Taken off for good: a touchdown on review and the field goal after it, and
+  // a goal waved off, then scored minutes later.
+  CHECK(shows({{0, 0}, {6, 0}, {0, 0}, {3, 0}}, Sport::FOOTBALL) == 2);
+  CHECK(shows({{0, 0}, {1, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {1, 0}}, Sport::HOCKEY) == 2);
+}
+
+// A favorite's game ends with four up: its read says so once, for the win
+// screen. Not at its first read, and not after a gap in the reads.
+static void test_ended() {
+  Sunday s;
+  s.run(10);
+  CHECK(s.feed->up && s.feed->shown(103));
+  Spot live = Sunday::spot(s.at(103)), over = live;
+  over.state = TileState::FINAL;
+  CHECK(!s.feed->read_ok(103, live, s.now += 1000));
+  CHECK(s.feed->read_ok(103, over, s.now += 20000));
+  CHECK(!s.feed->read_ok(103, over, s.now += 20000));  // the same final again
+  s.at(103).state = TileState::FINAL;
+  s.tick();
+  CHECK(s.feed->shown(103));  // still up, so the games come back with its final
+
+  CHECK(!s.feed->find(103)->won);
+  s.feed->find(103)->won = true;
+  // Taken back and final again: the component goes by `won`
+  s.feed->read_ok(103, live, s.now += 10000);
+  CHECK(s.feed->read_ok(103, over, s.now += 10000));
+  CHECK(s.feed->find(103)->won);
+
+  Sunday old;
+  old.run(10);
+  CHECK(!old.feed->read_ok(103, over, old.now += kGamesFreshMs + 20000));
+  CHECK(!old.feed->read_ok(999, over, old.now));  // not one it has
+
+  Sunday first;  // over before it was ever read
+  first.at(103).state = TileState::FINAL;
+  first.tick();
+  if (first.feed->find(103) != nullptr)
+    CHECK(!first.feed->read_ok(103, over, first.now += 1000));
+}
+
 int main() {
+  test_old_read();
   test_goes_up();
   test_one_game_is_the_boards();
   test_reads();
   test_failed_read();
   test_touchdown_takes_the_big_place();
+  test_try_after_a_touchdown();
   test_old_score();
+  test_new_set();
+  test_first_point_of_a_set();
+  test_unfollowed();
   test_replaced();
+  test_outage();
+  test_no_flicker();
+  test_one_stops_answering();
+  test_boards_own_stops();
+  test_boards_old_copy();
   test_afternoon();
+  test_live_final();
+  test_live_gone();
   test_list();
+  test_more_than_it_keeps();
+  test_ended();
+#if LEAGUE_UFL()
+  test_ufl_try();
+#endif
   printf("games feed: %d checks, %d failures (%u B in PSRAM)\n", checks, failures, (unsigned) sizeof(GamesFeed));
   return failures ? 1 : 0;
 }

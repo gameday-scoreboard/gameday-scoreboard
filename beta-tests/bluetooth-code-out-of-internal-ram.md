@@ -1,0 +1,3 @@
+- try: Set up a brand new or factory reset panel from the phone app. It finds the panel, lists your networks and joins the one you pick.
+- try [wifi-outage]: Turn off your router. When the panel says it can't find your network, press its top button and put it on a phone's hotspot from the app. The panel goes back to its scores.
+- bench: Bluetooth setup on a Waveshare board while settings are being saved. The phone stays connected.

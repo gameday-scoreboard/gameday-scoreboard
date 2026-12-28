@@ -9,13 +9,15 @@ name ESPHome builds at boot. Each unit gets a row in factory/log.csv and a
 label in factory/labels/<name>.svg, 50 x 25 mm, ready to print.
 
 The same write also leaves the QC flag in the panel's NVS, so its first boot
-goes straight into QC mode (firmware/pages/qc.yaml). One press of the button
-there passes the button test and clears the flag. On a Waveshare board that is
-the top button: a press of BOOT shows "Wrong button" and passes nothing. Until
-then the panel runs QC on every boot. With a test panel on the ribbon, the
-script waits for that press in the log, asks whether the colors looked right,
-and only writes the label for a unit that passed. --print-cmd sends each label
-to a printer.
+goes straight into QC mode (firmware/pages/qc.yaml), and the size the panel is
+built as (--shape, 128x64 unless told otherwise), which Factory Reset comes
+back to. QC's first log line says that size, and a unit that says another
+gets no label. One press of the button there passes the button test and clears
+the flag. On a Waveshare board that is the top button: a press of BOOT shows
+"Wrong button" and passes nothing. Until then the panel runs QC on every boot.
+With a test panel on the ribbon, the script waits for that press in the log,
+asks whether the colors looked right, and only writes the label for a unit that
+passed. --print-cmd sends each label to a printer.
 
 Run it with the ESPHome venv's python, which has esptool and pyserial:
 
@@ -28,14 +30,17 @@ Run it with the ESPHome venv's python, which has esptool and pyserial:
 --release downloads the factory image from the GitHub release once and keeps
 it in factory/firmware/. The version and pinout are read from the image
 itself, and an image built for another pinout is refused, as is a Waveshare
-image built before the storage area (--old-map flashes one anyway). --dry-run prints
-the esptool commands with a made-up MAC instead of talking to a board.
+image built before the storage area (--old-map flashes one anyway, but firmware
+that old doesn't report its size, so the boot check refuses it a label).
+--dry-run prints the esptool commands with a made-up MAC instead of talking to
+a board.
 
 Leave out --port for a batch. Each controller has its own USB serial number,
 so Windows gives every one a new COM port, and the script finds it each time.
 """
 
 import argparse
+import contextlib
 import csv
 import datetime
 import hashlib
@@ -60,8 +65,12 @@ LABEL_W_MM = 50
 LABEL_H_MM = 25
 # ESPHome logs this at boot: "Project Game Day.Scoreboard version 1.5.5"
 BOOT_VERSION_RE = re.compile(r"Project Game Day\.Scoreboard version (\d+\.\d+\.\d+)")
-# And this as the flag starts QC mode (firmware/pages/qc.yaml)
-BOOT_QC_RE = re.compile(r"QC mode on \(factory flag\)")
+# And this as the flag starts QC mode (firmware/pages/qc.yaml):
+# "QC mode on (factory flag), built as 128x64". Firmware from before the
+# built-as shape logs the line without it. The lookahead waits for the end of
+# the line (a color code or a line break), so a line read in two pieces
+# isn't taken for one without the size.
+BOOT_QC_RE = re.compile(r"QC mode on \(factory flag\)(?:, built as (\d+x\d+))?(?=[\x1b\r\n])")
 # And this when the QC press clears the flag
 QC_PRESS_RE = re.compile(r"Factory flag cleared")
 # And this when the press wasn't the button the check needs
@@ -71,6 +80,12 @@ QC_BUTTON = {"waveshare": "top button", "moonhub75": "button"}
 # The flag the firmware reads (components/gameday/qc.h). Change both together.
 QC_FLAG_NAMESPACE = "gameday"
 QC_FLAG_KEY = "qc_pending"
+# The size the panel is built as, one byte: modules across << 4 | modules down
+# (components/panel_layout, BUILT_KEY and panel_shape::shape_byte). Change both together.
+BUILT_SHAPE_KEY = "built_shape"
+# The sizes the firmware drives, in 64x64 modules: (across, down).
+SHAPES = {"64x64": (1, 1), "128x64": (2, 1), "192x64": (3, 1), "256x64": (4, 1),
+          "128x128": (2, 2)}
 NVS_PAGE_SIZE = 0x1000
 
 
@@ -188,18 +203,21 @@ def nvs_entry(ns_index, key, value):
     return head + struct.pack("<I", crc) + rest
 
 
-def qc_flag_page():
-    """The first NVS page with the QC flag set, as ESP-IDF's nvs_partition_gen writes it.
+def qc_flag_page(shape="128x64"):
+    """The first NVS page with the QC flag set and the built-as shape, as ESP-IDF's
+    nvs_partition_gen writes it.
 
     The rest of the partition stays erased, so this only goes on after a full
     erase. The firmware's own settings (namespace "esphome") join it at boot.
     """
+    across, down = SHAPES[shape]
     header = struct.pack("<II", 0xFFFFFFFE, 0) + b"\xfe" + b"\xff" * 19  # active, seq 0, NVS v2
     header += struct.pack("<I", zlib.crc32(header[4:28], 0xFFFFFFFF) & 0xFFFFFFFF)
-    # Two bits per entry: 10 is written. Entries 0 and 1 are.
-    bitmap = b"\xfa" + b"\xff" * 31
+    # Two bits per entry: 10 is written. Entries 0, 1 and 2 are.
+    bitmap = b"\xea" + b"\xff" * 31
     # Namespace entries live in namespace 0, their value is the namespace's index.
-    entries = nvs_entry(0, QC_FLAG_NAMESPACE, 1) + nvs_entry(1, QC_FLAG_KEY, 1)
+    entries = (nvs_entry(0, QC_FLAG_NAMESPACE, 1) + nvs_entry(1, QC_FLAG_KEY, 1)
+               + nvs_entry(1, BUILT_SHAPE_KEY, across << 4 | down))
     page = header + bitmap + entries
     return page + b"\xff" * (NVS_PAGE_SIZE - len(page))
 
@@ -288,10 +306,11 @@ def pick_port():
 QC_START_GRACE_S = 10
 
 
-def watch_boot(port, seconds, want_qc, press_wait=0, button="button"):
-    """(version, qc, pressed) from the boot log: the version the firmware logs,
-    or None if it isn't seen in time, whether QC mode started from the flag,
-    and whether the QC button press cleared it.
+def watch_boot(port, seconds, want_qc, press_wait=0, button="button", want_shape=None):
+    """(version, qc, pressed, shape) from the boot log: the version the firmware
+    logs, or None if it isn't seen in time, whether QC mode started from the
+    flag, whether the QC button press cleared it, and the built-as shape QC
+    logged ("128x64"), or None if its line had none.
 
     Native USB drops off the bus while the chip resets, so keep trying to open
     the port until the time runs out. The two lines can come in either order:
@@ -299,6 +318,7 @@ def watch_boot(port, seconds, want_qc, press_wait=0, button="button"):
     dumps the config after setup, so on real boards QC is usually first. If
     the version comes first, wait up to QC_START_GRACE_S more for QC. With
     press_wait, keep reading that long after QC starts for the operator's press.
+    A size other than want_shape can't pass, so it ends that wait at once.
     """
     import serial
 
@@ -307,6 +327,7 @@ def watch_boot(port, seconds, want_qc, press_wait=0, button="button"):
     version = None
     qc = False
     pressed = False
+    shape = None
     wrong = False
     while time.monotonic() < deadline:
         try:
@@ -319,8 +340,13 @@ def watch_boot(port, seconds, want_qc, press_wait=0, button="button"):
                         # Once QC is on, its press_wait deadline stands.
                         if not qc:
                             deadline = min(deadline, time.monotonic() + QC_START_GRACE_S)
-                    if not qc and BOOT_QC_RE.search(buf):
+                    m = None if qc else BOOT_QC_RE.search(buf)
+                    if m:
                         qc = True
+                        shape = m.group(1)
+                        if want_shape and shape != want_shape:
+                            press_wait = 0
+                            deadline = min(deadline, time.monotonic() + QC_START_GRACE_S)
                         if press_wait:
                             print(f"  QC is on the panel. Check red, green, blue and white, then press the "
                                   f"{button} (waiting {press_wait} s).")
@@ -331,11 +357,11 @@ def watch_boot(port, seconds, want_qc, press_wait=0, button="button"):
                               "not wired.")
                     pressed = pressed or (qc and bool(QC_PRESS_RE.search(buf)))
                     if version is not None and (not want_qc or (qc and (pressed or not press_wait))):
-                        return version, qc, pressed
+                        return version, qc, pressed, shape
                     buf = buf[-200:]
         except (OSError, serial.SerialException):
             time.sleep(0.5)
-    return version, qc, pressed
+    return version, qc, pressed, shape
 
 
 def ask_colors():
@@ -425,25 +451,36 @@ def flash_one(args, image, image_sha, version, out, qc_flag):
 
     if args.boot_check > 0 and not args.dry_run:
         press_wait = args.qc_wait if qc_flag else 0
-        seen, qc, pressed = watch_boot(port, args.boot_check, bool(qc_flag), press_wait,
-                                       QC_BUTTON[args.variant])
+        seen, qc, pressed, shape = watch_boot(port, args.boot_check, bool(qc_flag), press_wait,
+                                              QC_BUTTON[args.variant], args.shape)
+        size = f", built as {shape}" if shape else ""
         if seen is None:
-            row["boot_log"] = "not seen"
-            print("  Boot log: no version line seen. Check the panel lights up.")
+            row["boot_log"] = "not seen" + (" QC" if qc else "") + (f" {shape}" if shape else "")
+            print("  Boot log: no version line seen" + (", QC mode on" if qc else "") + size
+                  + ". Check the panel lights up.")
         else:
-            row["boot_log"] = seen + (" QC" if qc else "")
-            print(f"  Boot log: firmware {seen}" + (", QC mode on" if qc else ""))
+            row["boot_log"] = seen + (" QC" if qc else "") + (f" {shape}" if shape else "")
+            print(f"  Boot log: firmware {seen}" + (", QC mode on" if qc else "") + size)
             if qc_flag and not qc:
                 print("  No QC line in the boot log. Check the panel is cycling red, green, blue, white.")
             if version and seen != version:
                 row["result"] = "wrong version"
                 save(log_path, lambda: append_log(log_path, row))
                 raise RuntimeError(f"{name} runs firmware {seen}, expected {version}. No label printed.")
+        # Outside the version check: a missed version line must not let a wrong size through.
+        if qc and shape != args.shape:
+            row["result"] = "wrong shape"
+            save(log_path, lambda: append_log(log_path, row))
+            if shape:
+                raise RuntimeError(f"{name} says it is built as {shape}, expected {args.shape}. Factory Reset "
+                                   "would bring it back at the wrong size. Flash it again. No label printed.")
+            raise RuntimeError(f"{name} doesn't say what size it is built as: this firmware is too old to. "
+                               "Flash it with a newer release. No label printed.")
         if press_wait and not qc:
             row["result"] = "no QC"
             save(log_path, lambda: append_log(log_path, row))
             raise RuntimeError(f"QC never started on {name}, so it wasn't checked. Run it again, or pass "
-                               "--qc-wait 0 to label without the check. No label printed.")
+                               "--qc-wait 0 to label without the check, its size not read back. No label printed.")
         if press_wait:
             if not pressed:
                 row["result"] = "no QC press"
@@ -466,7 +503,11 @@ def flash_one(args, image, image_sha, version, out, qc_flag):
     print(f"OK {name}  label {label}")
 
 
-QC_FLAG_PAGE_SHA256 = "78a1f6ce5bc6b96148acda0fec3819e4cd89d838d94f5781d0b3845a26141450"
+# Page hashes from ESP-IDF's nvs_partition_gen (esp-idf-nvs-partition-gen 0.3.0, NVS v2)
+# for gameday/qc_pending = u8 1 and gameday/built_shape = u8 0x21 (128x64), and for the
+# QC flag alone (the page before built_shape, kept to show the tool is unchanged).
+QC_FLAG_PAGE_SHA256 = "70df5df53c422e7f8f4ed99fd835f2cd457a4dd880dcfe71f19e065c3342658e"
+QC_FLAG_ONLY_PAGE_SHA256 = "78a1f6ce5bc6b96148acda0fec3819e4cd89d838d94f5781d0b3845a26141450"
 
 
 def selftest():
@@ -524,15 +565,26 @@ def selftest():
     assert has_storage(bytes(table))
     assert not has_storage(bytes(good))
 
-    # Byte for byte what ESP-IDF's nvs_partition_gen (v0.3.0, NVS v2) writes for
-    # gameday/qc_pending = u8 1, checked when this was written.
+    # Byte for byte what ESP-IDF's nvs_partition_gen writes, checked when this was written.
     page = qc_flag_page()
     assert len(page) == NVS_PAGE_SIZE
     assert hashlib.sha256(page).hexdigest() == QC_FLAG_PAGE_SHA256, hashlib.sha256(page).hexdigest()
     assert page[:4] == b"\xfe\xff\xff\xff" and page[0x48:0x50] == b"gameday\x00"
+    # The third entry is built_shape; its value byte sits 24 bytes in.
+    assert page[0x80 + 8:0x80 + 19] == b"built_shape" and page[0x80 + 24] == 0x21
+    assert qc_flag_page("64x64")[0x80 + 24] == 0x11
+    assert qc_flag_page("192x64")[0x80 + 24] == 0x31
+    assert qc_flag_page("256x64")[0x80 + 24] == 0x41
+    assert qc_flag_page("128x128")[0x80 + 24] == 0x22
+    # Without the third entry, the same code gives the page nvs_partition_gen wrote for the flag alone.
+    only = bytearray(page)
+    only[0x20] = 0xFA  # the bitmap, after the 32-byte header
+    only[0x80:0xA0] = b"\xff" * 32
+    assert hashlib.sha256(bytes(only)).hexdigest() == QC_FLAG_ONLY_PAGE_SHA256
 
-    assert BOOT_QC_RE.search("[I][qc:066]: QC mode on (factory flag)")
-    assert not BOOT_QC_RE.search("[I][qc:066]: QC mode on")
+    assert BOOT_QC_RE.search("[I][qc:066]: QC mode on (factory flag)\n")
+    assert not BOOT_QC_RE.search("[I][qc:066]: QC mode on\n")
+    assert not BOOT_QC_RE.search("[I][qc:066]: QC mode on (factory flag)")  # the rest of the line not read yet
     assert QC_PRESS_RE.search("[I][qc:193]: Factory flag cleared")
 
     assert print_line("lp {label}", "factory/labels/gameday-2f6a70.svg") == 'lp "factory/labels/gameday-2f6a70.svg"'
@@ -567,27 +619,75 @@ def selftest():
     fake.SerialException = OSError
     real_serial = sys.modules.get("serial")
     sys.modules["serial"] = fake
+
+    def flash_unit(script, qc_wait=1):
+        """(result, boot log column, label written) of flash_one on a board whose boot log is script."""
+        global run, ask_colors
+        real_run, real_ask = run, ask_colors
+        run, ask_colors = (lambda cmd, dry_run: s3), (lambda: True)
+        FakeSerial.script = list(script)
+        try:
+            with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
+                out = Path(d)
+                args = argparse.Namespace(dry_run=False, port="COM7", no_erase=False, variant="waveshare",
+                                          baud=460800, boot_check=1, qc_wait=qc_wait, shape="128x64", print_cmd=None)
+                try:
+                    flash_one(args, Path("x.factory.bin"), "0" * 64, "1.5.5", out, (0xF90000, out / "qc_flag.bin"))
+                    failed = False
+                except RuntimeError:
+                    failed = True
+                row = read_log(out / "log.csv")[-1]
+                label = (out / "labels" / "gameday-2f6a70.svg").exists()
+                assert failed != label
+                return row["result"], row["boot_log"], label
+        finally:
+            run, ask_colors = real_run, real_ask
+
     boot = ["[I][app:100]: Project Game Day.Scoreboard version 1.5.5\n",
-            "[I][qc:066]: QC mode on (factory flag)\n"]
+            "\x1b[0;32m[I][qc:058]: QC mode on (factory flag), built as 128x64\x1b[0m\n"]
     try:
         FakeSerial.script = boot + ["[I][qc:189]: Button OK\n[I][qc:193]: Factory flag cleared\n"]
-        assert watch_boot("COM7", 5, True, press_wait=5) == ("1.5.5", True, True)
+        assert watch_boot("COM7", 5, True, press_wait=5) == ("1.5.5", True, True, "128x64")
         # A press of the wrong key passes nothing
         FakeSerial.script = boot + ["[W][qc:201]: Wrong button: the factory check needs top_key\n"]
-        assert watch_boot("COM7", 5, True, press_wait=1) == ("1.5.5", True, False)
+        assert watch_boot("COM7", 5, True, press_wait=1) == ("1.5.5", True, False, "128x64")
         FakeSerial.script = list(boot)
-        assert watch_boot("COM7", 5, True) == ("1.5.5", True, False)
+        assert watch_boot("COM7", 5, True) == ("1.5.5", True, False, "128x64")
         FakeSerial.script = list(boot)
-        assert watch_boot("COM7", 5, True, press_wait=1) == ("1.5.5", True, False)
+        assert watch_boot("COM7", 5, True, press_wait=1) == ("1.5.5", True, False, "128x64")
         FakeSerial.script = boot[:1] + ["[I][qc:193]: Factory flag cleared\n"]
-        assert watch_boot("COM7", 1, True, press_wait=5) == ("1.5.5", False, False)
+        assert watch_boot("COM7", 1, True, press_wait=5) == ("1.5.5", False, False, None)
+        # The QC line read in two pieces: the size is only taken with the whole line.
+        FakeSerial.script = [boot[0], "[I][qc:058]: QC mode on (factory flag), built as 6", "4x64\r\n"]
+        assert watch_boot("COM7", 5, True) == ("1.5.5", True, False, "64x64")
+        # Firmware from before the built-as shape: QC starts, no size.
+        FakeSerial.script = [boot[0], "[I][qc:066]: QC mode on (factory flag)\n"]
+        assert watch_boot("COM7", 5, True) == ("1.5.5", True, False, None)
         # Real boards log QC first and the version after setup. The press then
         # still gets press_wait, not the short wait for QC to start.
         global QC_START_GRACE_S
         grace, QC_START_GRACE_S = QC_START_GRACE_S, 0.1
         try:
             FakeSerial.script = [boot[1], boot[0]] + [""] * 30 + ["[I][qc:193]: Factory flag cleared\n"]
-            assert watch_boot("COM7", 5, True, press_wait=5) == ("1.5.5", True, True)
+            assert watch_boot("COM7", 5, True, press_wait=5) == ("1.5.5", True, True, "128x64")
+
+            # Whole units, from the flash to the label, against scripted logs.
+            press = "[I][qc:193]: Factory flag cleared\n"
+            assert flash_unit([boot[1], boot[0], press]) == ("ok", "1.5.5 QC 128x64 pressed", True)
+            assert flash_unit([boot[1], press]) == ("ok", "not seen QC 128x64 pressed", True)
+            wrong = boot[1].replace("128x64", "64x64")
+            assert flash_unit([wrong, boot[0], press]) == ("wrong shape", "1.5.5 QC 64x64", False)
+            # The version line missed, the size still counts, with or without the wait for the press.
+            assert flash_unit([wrong, press]) == ("wrong shape", "not seen QC 64x64", False)
+            assert flash_unit([wrong], qc_wait=0) == ("wrong shape", "not seen QC 64x64", False)
+            # Firmware that logs no size: refused at once, not after the two minutes for the press.
+            none = "[I][qc:066]: QC mode on (factory flag)\n"
+            began = time.monotonic()
+            assert flash_unit([none, boot[0]], qc_wait=120) == ("wrong shape", "1.5.5 QC", False)
+            assert time.monotonic() - began < 60
+            assert flash_unit([boot[0], press]) == ("no QC", "1.5.5", False)
+            assert flash_unit(["[I][app:100]: Project Game Day.Scoreboard version 1.5.4\n", boot[1], press]) == (
+                "wrong version", "1.5.4 QC 128x64", False)
         finally:
             QC_START_GRACE_S = grace
     finally:
@@ -619,6 +719,8 @@ def selftest():
 
     assert BOOT_VERSION_RE.search("[I][app:100]: Project Game Day.Scoreboard version 1.5.5").group(1) == "1.5.5"
     assert BOOT_VERSION_RE.search("[I][app:100]: Project bharvey88.gameday-scoreboard version 1.5.5") is None
+    assert BOOT_QC_RE.search("[I][qc:058]: QC mode on, built as 128x64\n") is None  # started from the button
+    assert BOOT_QC_RE.search("[I][qc:058]: QC mode on (factory flag), built as 128x128\n").group(1) == "128x128"
 
     with tempfile.TemporaryDirectory() as d:
         log = Path(d) / "log.csv"
@@ -649,9 +751,13 @@ def main():
     ap.add_argument("--baud", type=int, default=460800)
     ap.add_argument("--out", type=Path, default=Path("factory"), help="log, labels and downloads (default: factory/)")
     ap.add_argument("--count", type=int, default=0, help="stop after this many units (default: until you quit)")
+    ap.add_argument("--shape", default="128x64", choices=list(SHAPES),
+                    help="the panels each unit drives, saved as the size Factory Reset comes back to "
+                    "(default 128x64, one 128x64 panel or two 64x64 side by side)")
     ap.add_argument("--no-erase", action="store_true", help="skip the full erase (keeps old settings)")
     ap.add_argument("--old-map", action="store_true",
-                    help="flash a Waveshare image built before the storage area (refused without this)")
+                    help="flash a Waveshare image built before the storage area (refused without this). "
+                    "Firmware that old doesn't report its size, so the unit gets no label")
     ap.add_argument("--boot-check", type=int, default=20, metavar="SECONDS",
                     help="watch the boot log this long for the firmware version, 0 to skip")
     ap.add_argument("--qc-wait", type=int, default=120, metavar="SECONDS",
@@ -700,7 +806,7 @@ def main():
         # A unit flashed over USB keeps this table for good: updates over Wi-Fi write only the app.
         if args.variant == "waveshare" and not has_storage(data) and not args.old_map:
             print(f"{image}: built before the Waveshare storage area, so this unit would ship without it. "
-                  "Use a newer release, or pass --old-map to flash it anyway.", file=sys.stderr)
+                  "Use a newer release, or pass --old-map to flash it anyway, with no label.", file=sys.stderr)
             return 1
         image_sha = hashlib.sha256(data).hexdigest()
         print(f"Image {image} ({len(data)} bytes, {built_for or 'unknown pinout'} "
@@ -712,14 +818,16 @@ def main():
 
     qc_flag = None
     if args.no_erase:
-        print("No QC flag: --no-erase keeps the old settings, and the flag only goes on an erased panel.")
+        print("No QC flag and no built-as shape: --no-erase keeps the old settings, and both only go on an "
+              "erased panel.")
     else:
         if nvs_at is None:  # a dry run with no image: ESPHome's 16MB layout
             nvs_at = 0xF90000
         flag_file = args.out / "qc_flag.bin"
-        flag_file.write_bytes(qc_flag_page())
+        flag_file.write_bytes(qc_flag_page(args.shape))
         qc_flag = (nvs_at, flag_file)
-        print(f"QC flag: {flag_file} at {hex(nvs_at)}, so each panel boots into QC")
+        print(f"QC flag and built-as shape {args.shape}: {flag_file} at {hex(nvs_at)}, so each panel boots "
+              "into QC")
 
     done = 0
     while not args.count or done < args.count:

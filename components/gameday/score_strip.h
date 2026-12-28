@@ -17,6 +17,7 @@
 #include <cstring>
 #include <string>
 
+#include "leagues.h"
 #include "poll_timing.h"
 #include "psram.h"
 
@@ -30,6 +31,15 @@ constexpr size_t kStripMax = 24;
 constexpr size_t kStripPerPass = 3;
 // At most this many leagues are read: the board's, then the favorites'.
 constexpr size_t kStripLeagues = 4;
+// One more league to read, n in `out` so far. Not one that's there already, a
+// leaderboard (golf), which has no games to show, or one not in this build,
+// which would hold a place and never be read.
+inline void strip_add_league(uint8_t league, uint8_t *out, size_t &n) {
+  if (n == kStripLeagues || league_info((League) league) == nullptr || leaderboard_league((League) league) ||
+      std::find(out, out + n, league) != out + n)
+    return;
+  out[n++] = league;
+}
 // Leagues whose last day read is kept, on the ticker or not: Live games moves
 // the board from league to league, and the one it left is back within a few
 // switches, still inside its two minutes.

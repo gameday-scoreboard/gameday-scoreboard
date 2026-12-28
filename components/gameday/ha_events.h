@@ -62,7 +62,7 @@ struct HaEvent {
   std::string play;  // a score: "touchdown", "field_goal", "run", "goal"...; "final" for a final
   int points{0};     // a score: the points between two reads
   int team_score{0}, opponent_score{0};
-  std::string sport;   // "football", "baseball", "basketball", "hockey", "soccer", "volleyball"
+  std::string sport;   // "football", "baseball", "basketball", "hockey", "soccer", "volleyball", "lacrosse"
   std::string result;  // a final: "win", "loss" or "draw" for team
   std::string winner;  // a final: the winner's abbreviation, "" on a draw
   // A lead change: "took_lead" from a tie, "lead_change" from the other side,
@@ -90,6 +90,10 @@ inline const char *ha_sport(Sport s) {
       return "volleyball";
     case Sport::GOLF:
       return "golf";
+#if SPORT_LACROSSE()
+    case Sport::LACROSSE:
+      return "lacrosse";
+#endif
     default:
       return "football";
   }
@@ -105,6 +109,9 @@ inline const char *ha_play(const GameSnapshot &cur, int points) {
       return baseball_home_run(cur) ? "home_run" : "run";
     case Sport::HOCKEY:
     case Sport::SOCCER:
+#if SPORT_LACROSSE()
+    case Sport::LACROSSE:
+#endif
       return "goal";
     case Sport::BASKETBALL:
       return "score";
@@ -113,12 +120,16 @@ inline const char *ha_play(const GameSnapshot &cur, int points) {
     default:
       break;
   }
-  switch (points) {
+  switch (football_points(cur, points)) {
     case 6:
     case 7:
     case 8:
       return "touchdown";
     case 3:
+#if LEAGUE_UFL()
+      if (cur.three_try)
+        return "three_point";
+#endif
       return "field_goal";
     case 1:
       return "extra_point";
@@ -371,6 +382,7 @@ inline PsString ha_webhook_json(const HaEvent &e, const std::string &panel) {
 // What the tracker needs besides the game.
 struct HaContext {
   bool neutral{false};        // Live games: neither side is the owner's
+  bool both_ours{false};      // two favorites playing each other: both sides are
   std::string league;         // the game's league key, "" when unknown
   int64_t now_epoch{0};       // the wall clock, 0 before it is set (no reminder then)
   int pregame_minutes{0};     // the reminder's lead, 0 for none
@@ -520,6 +532,12 @@ class HaTracker {
   // happened while nobody was following (showing.h) stays unreported.
   void clear() { this->seen_.clear(); }
 
+  // The same for one game (favorites.h, fav_old_news).
+  void forget(const std::string &event_id) {
+    if (this->find_(event_id) != nullptr)
+      this->seen_.pop_back();  // find_ moved it there
+  }
+
  private:
   struct Seen {
     std::string event_id;
@@ -611,7 +629,7 @@ class HaTracker {
   // copy at the first that holds the whole 90 s would send the first again;
   // that needs ESPN to serve the old copy for a minute and a half.
   static int back_base_(const GameSnapshot &cur, int stored, int before, int now) {
-    int td = stored - before;
+    int td = football_points(cur, stored - before);
     if (cur.sport == Sport::FOOTBALL && td >= 6 && td <= 8 && now - before == 3)
       return before;
     return std::min(stored, now);
@@ -660,7 +678,7 @@ class HaTracker {
     e.opponent_rgb = ha_rgb(ours ? cur.opp_color : cur.team_color);
     e.team_score = ours ? cur.team_score : cur.opp_score;
     e.opponent_score = ours ? cur.opp_score : cur.team_score;
-    e.my_team = ours && !ctx.neutral;
+    e.my_team = (ours || ctx.both_ours) && !ctx.neutral;
     return e;
   }
 
@@ -693,6 +711,12 @@ class HaTracker {
       us = cur.soc.team_shootout;
       them = cur.soc.opp_shootout;
     }
+#if SOCCER_TWO_LEGS()
+    if (tie_decides(cur)) {
+      us = cur.soc.through;
+      them = 0;
+    }
+#endif
     e.result = us > them ? "win" : us < them ? "loss" : "draw";
     e.winner = us > them ? cur.team_abbr : us < them ? cur.opp_abbr : "";
     return e;

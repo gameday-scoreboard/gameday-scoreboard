@@ -91,21 +91,22 @@ inline void other_start_text(char *out, size_t n, const struct tm &kick, const s
 // The clock the area shows when the list has no game in it: "9:43" with
 // "PM" beside it in smaller letters, and "Wednesday, Dec 16" under them.
 // The date line is 17 characters at most, 102 px in the 6 px letters, so it
-// fits the area's 128.
+// fits the area's 128. The 64 px column of three panels in a row (`narrow`)
+// has the day and the date on two lines, "Wednesday" the longest at 54 px.
 struct OtherClock {
   char time[6];   // "12:59"
   char ampm[3];   // "AM" or "PM"
   char date[20];  // "Wednesday, Sep 30"
 };
 
-inline void other_clock(OtherClock &c, const struct tm &now) {
+inline void other_clock(OtherClock &c, const struct tm &now, bool narrow = false) {
   static const char *const kDays[7] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
   static const char *const kMonths[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                           "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
   const int h12 = now.tm_hour % 12 == 0 ? 12 : now.tm_hour % 12;
   snprintf(c.time, sizeof(c.time), "%d:%02d", h12 % 100, now.tm_min % 100);
   snprintf(c.ampm, sizeof(c.ampm), "%s", now.tm_hour < 12 ? "AM" : "PM");
-  snprintf(c.date, sizeof(c.date), "%s, %s %d", kDays[(now.tm_wday % 7 + 7) % 7],
+  snprintf(c.date, sizeof(c.date), "%s%s%s %d", kDays[(now.tm_wday % 7 + 7) % 7], narrow ? "\n" : ", ",
            kMonths[(now.tm_mon % 12 + 12) % 12], now.tm_mday % 100);
 }
 
