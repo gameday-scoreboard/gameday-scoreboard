@@ -42,9 +42,15 @@ struct CatchSide {
   uint32_t rgb{0}, alt{0};  // ESPN's two colors, 0 for none
 };
 
+// A score the owner has seen, ours and theirs. Both, not their sum: a
+// touchdown taken back and one by the other side leave the sum as it was.
+struct CatchSaw {
+  int16_t us{0}, them{0};
+};
+
 struct CatchUp {
   uint32_t event{0};
-  int16_t from{0};  // points on the board when the owner last saw it, both sides'; 0 for the whole game
+  CatchSaw saw;  // the score when the owner last saw it; 0 to 0 for the whole game
   int16_t from_us{0}, from_them{0};  // that score, as the scores say it
   uint8_t n{0};
   // Past kMissedMax the oldest goes, and the replay starts from its score
@@ -158,15 +164,16 @@ inline void catch_clock(char (&out)[12], int period, int left) {
 
 // ---- What it plays -----------------------------------------------------------
 
-// Drops the scores the owner had seen (from points on the board, both sides'),
-// and any newer than the live score: those are the live board's to celebrate.
+// Drops the scores the owner had seen (saw), and any newer than the live score: those are the live board's to celebrate.
 // False when nothing is left to play.
 inline bool catch_trim(CatchUp &c) {
   int kept = 0;
   for (int i = 0; i < c.n; i++) {
     const MissedScore &s = c.score[i];
     // Up before it, or seen before ESPN folded the extra point into it
-    if (s.us + s.them <= c.from || s.us + s.them - s.points < c.from) {
+    const int us = s.us - (s.ours ? s.points : 0), them = s.them - (s.ours ? 0 : s.points);
+    if ((s.us <= c.saw.us && s.them <= c.saw.them) ||
+        (s.ours ? us < c.saw.us && s.them <= c.saw.them : them < c.saw.them && s.us <= c.saw.us)) {
       c.from_us = s.us;
       c.from_them = s.them;
       continue;
@@ -195,7 +202,6 @@ struct CatchLook {
   uint32_t event{0};
   bool football_live{false};  // under way, not at a final
   int16_t us{0}, them{0};
-  int points() const { return this->us + this->them; }
 };
 
 // Says when the owner has missed scores: once each time the board comes up
@@ -224,8 +230,8 @@ class CatchWhen {
     }
   }
   // A read of the board's game that landed with the board up. True when a
-  // replay is due: from is the points the owner had seen of this game.
-  bool read(const CatchLook &g, uint32_t now, int16_t &from) {
+  // replay is due: from is the score the owner had seen of this game.
+  bool read(const CatchLook &g, uint32_t now, CatchSaw &from) {
     if (!this->up_)
       return false;
     if (this->armed_ && now - this->armed_ms_ > kCatchArmMs)
@@ -233,12 +239,13 @@ class CatchWhen {
     // The first look at this game since the board came up: a score after that
     // is one the owner saw
     const Seen *s = this->find_(g.event);
-    const int saw = s == nullptr ? 0 : s->points;
+    const CatchSaw saw = s == nullptr ? CatchSaw{} : s->score;
     const bool first = s == nullptr || s->arm != this->arm_;
-    const bool due = this->armed_ && first && g.football_live && g.event != 0 && g.points() > saw;
+    const bool due = this->armed_ && first && g.football_live && g.event != 0 &&
+                     (g.us > saw.us || g.them > saw.them);
     if (due) {
       this->armed_ = false;
-      from = (int16_t) saw;
+      from = saw;
     }
     this->see(g);
     return due;
@@ -249,11 +256,11 @@ class CatchWhen {
       return;
     for (Seen &s : this->saw_)
       if (s.event == g.event) {
-        s.points = (int16_t) g.points();
+        s.score = {g.us, g.them};
         s.arm = this->arm_;
         return;
       }
-    this->saw_[this->next_] = {g.event, (int16_t) g.points(), this->arm_};
+    this->saw_[this->next_] = {g.event, {g.us, g.them}, this->arm_};
     this->next_ = (uint8_t) ((this->next_ + 1) % kGames);
   }
   bool armed() const { return this->armed_; }
@@ -262,7 +269,7 @@ class CatchWhen {
   static constexpr int kGames = 8;
   struct Seen {
     uint32_t event{0};
-    int16_t points{0};
+    CatchSaw score;
     uint8_t arm{0};  // arm_ when it was last on the board
   };
   const Seen *find_(uint32_t event) const {

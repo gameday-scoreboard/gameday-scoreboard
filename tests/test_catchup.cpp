@@ -54,11 +54,11 @@ static bool parse(const std::string &json, const char *event, bool home, CatchUp
 static std::string title_game() { return slurp("fixtures/summary_ncaa_title.json"); }
 
 // Indiana's side of it, as the panel had it at 24-21 with 5:10 left
-static CatchUp indiana(int from = 0) {
+static CatchUp indiana(int saw_us = 0, int saw_them = 0) {
   CatchUp c;
   CHECK(parse(title_game(), "401769076", true, c));
   c.event = 401769076;
-  c.from = (int16_t) from;
+  c.saw = {(int16_t) saw_us, (int16_t) saw_them};
   c.us = 24;
   c.them = 21;
   c.period = 4;
@@ -119,6 +119,19 @@ static void test_words() {
   CHECK(clock(6, 0) == "2OT");
   CHECK(clock(20, 0) == "9OT");
   CHECK(clock(0, 0) == "Q1 0:00");
+
+  // Only the name gets shorter
+  auto cut = [](const char *text, int room) {
+    char s[kMissedText];
+    snprintf(s, sizeof(s), "%s", text);
+    catch_cut(s, catch_name_end(s), GamesFont::F8, room);
+    return std::string(s);
+  };
+  CHECK(cut("Valdes-Scantling 57 yd pass", 500) == "Valdes-Scantling 57 yd pass");
+  CHECK(cut("Valdes-Scantling 57 yd pass", 0) == "V 57 yd pass");
+  CHECK(cut("St. Brown pick six", 0) == "S pick six");
+  CHECK(cut("St. Brown TD", 0) == "S TD");
+  CHECK(cut("Touchdown", 0) == "T");
 }
 
 static void test_read() {
@@ -204,24 +217,36 @@ static void test_missed() {
   CHECK(catch_trim(c));
   CHECK(c.n == 7 && c.from_us == 0 && c.score[6].them == 21);
   // Last seen at 10-7: from there
-  c = indiana(17);
+  c = indiana(10, 7);
   CHECK(catch_trim(c));
   CHECK(c.n == 4 && c.from_us == 10 && c.from_them == 7 && c.score[0].us == 17);
   // Nothing new
-  c = indiana(45);
+  c = indiana(24, 21);
   CHECK(!catch_trim(c) && c.n == 0);
   // Left at 6 to 0, back at 7 to 0: ESPN lists one touchdown for 7, and it was seen
   CatchUp t;
   CHECK(parse(R"({"header":{"id":"5"},"scoringPlays":[{"awayScore":0,"homeScore":7},{"awayScore":0,"homeScore":10}]})",
               "5", true, t));
-  t.from = 6;
+  t.saw = {6, 0};
   t.us = 7;
   CHECK(!catch_trim(t));
   CHECK(parse(R"({"header":{"id":"5"},"scoringPlays":[{"awayScore":0,"homeScore":7},{"awayScore":0,"homeScore":10}]})",
               "5", true, t));
-  t.from = 6;
+  t.saw = {6, 0};
   t.us = 10;
   CHECK(catch_trim(t) && t.n == 1 && t.score[0].us == 10 && t.from_us == 7);
+
+  // Seen at 14 to 0, then the second touchdown was taken back and they scored:
+  // the sum is the same, and theirs is news
+  CHECK(parse(R"({"header":{"id":"5"},"scoringPlays":[{"awayScore":0,"homeScore":7},{"awayScore":7,"homeScore":7},
+      {"awayScore":10,"homeScore":7}]})",
+              "5", true, t));
+  t.saw = {14, 0};
+  t.us = 7;
+  t.them = 10;
+  CHECK(catch_trim(t) && t.n == 2 && t.score[0].them == 7 && t.from_us == 7 && t.from_them == 0);
+  // Asked again, after the owner's text: the same scores
+  CHECK(catch_trim(t) && t.n == 2 && t.from_us == 7);
 
   // The board is ahead of the summary: what the summary has
   c = indiana();
@@ -234,14 +259,14 @@ static void test_missed() {
 struct Panel {
   CatchWhen when;
   uint32_t now{1000};
-  int16_t from{-1};
+  CatchSaw from;
   bool see(uint32_t event, int us, int them, bool live = true) {
     CatchLook l;
     l.event = event;
     l.football_live = live;
     l.us = (int16_t) us;
     l.them = (int16_t) them;
-    this->from = -1;
+    this->from = {-1, -1};
     return this->when.read(l, this->now, this->from);
   }
   void on() { this->when.board(true, this->now); }
@@ -258,7 +283,7 @@ static void test_when() {
     // Turned on mid-game: once, then never for the scores that follow
     Panel p;
     p.on();
-    CHECK(p.see(1, 24, 21) && p.from == 0);
+    CHECK(p.see(1, 24, 21) && p.from.us == 0 && p.from.them == 0);
     p.wait(10000);
     CHECK(!p.see(1, 24, 21));
     p.wait(10000);
@@ -290,7 +315,7 @@ static void test_when() {
     CHECK(!p.see(1, 14, 0));
     p.off(6 * kMin);
     p.on();
-    CHECK(p.see(1, 14, 10) && p.from == 14);
+    CHECK(p.see(1, 14, 10) && p.from.us == 14 && p.from.them == 0);
     // Away again with nothing new
     p.off(6 * kMin);
     p.on();
@@ -347,7 +372,7 @@ static void test_when() {
     CHECK(!p.see(1, 14, 7));
     p.off(15 * kMin);
     p.on();
-    CHECK(p.see(1, 21, 7) && p.from == 21);
+    CHECK(p.see(1, 21, 7) && p.from.us == 14 && p.from.them == 7);
   }
   {
     // A read that lands with another page up isn't seen
@@ -358,7 +383,7 @@ static void test_when() {
     CHECK(!p.see(1, 21, 0));
     p.wait(3 * kMin);
     p.on();
-    CHECK(p.see(1, 21, 0) && p.from == 7);
+    CHECK(p.see(1, 21, 0) && p.from.us == 7 && p.from.them == 0);
   }
   {
     // Off before the first read, on again a minute later: still owed
@@ -376,7 +401,20 @@ static void test_when() {
     CHECK(p.see(1, 7, 0));
     p.off(6 * kMin);
     p.on();
-    CHECK(p.see(1, 14, 0) && p.from == 7);
+    CHECK(p.see(1, 14, 0) && p.from.us == 7 && p.from.them == 0);
+  }
+  {
+    // A touchdown taken back and one by the other side while the owner was
+    // away: the same sum, and still a score missed. Only taken back: none
+    Panel p;
+    p.on();
+    CHECK(p.see(1, 14, 0));
+    p.off(6 * kMin);
+    p.on();
+    CHECK(p.see(1, 7, 7) && p.from.us == 14 && p.from.them == 0);
+    p.off(6 * kMin);
+    p.on();
+    CHECK(!p.see(1, 0, 7));
   }
   {
     // More games than it keeps: a forgotten one counts from the start again
@@ -387,7 +425,7 @@ static void test_when() {
       CHECK(!p.see(e, 3, 0));
     p.off(6 * kMin);
     p.on();
-    CHECK(p.see(1, 14, 0) && p.from == 0);
+    CHECK(p.see(1, 14, 0) && p.from.us == 0 && p.from.them == 0);
   }
 }
 
@@ -499,6 +537,59 @@ static void test_frames() {
         const int tw = games_text_w(clock, p.clock), x = z.w / 2 - tw / 2;
         CHECK(x - inner >= 2 && z.w - inner - (x + tw) >= 2);
       }
+    // With no logos yet their abbreviations are there: the words between are
+    // clear of both, and the clock still has its time
+    for (const char *abbr : {"IU", "MIA", "ARMY", "WWWW"}) {
+      Spot spot;
+      for (SpotSide &side : spot.side)
+        snprintf(side.abbr, sizeof(side.abbr), "%s", abbr);
+      Screen names(z.w, z.h);
+      GamesCanvas nc = names.canvas();
+      nc.fill(0, 0, z.w, z.h, 0);
+      games_logo(nc, z.w >= 128 ? 2 : 0, p.logo_y, spot.side[0], p.logo);
+      games_logo(nc, z.w - p.logo - (z.w >= 128 ? 2 : 0), p.logo_y, spot.side[1], p.logo);
+      for (const char *top : {"MISSED", "Q2 10:51", "Q4 0:00", "OT 6:10", "2OT"}) {
+        Screen words(z.w, z.h);
+        GamesCanvas wc = words.canvas();
+        wc.fill(0, 0, z.w, z.h, 0);
+        catch_top(wc, p, spot, top, kGamesWhite, p.clock);
+        int both = 0;
+        for (int y = 0; y < z.h; y++)
+          for (int x = 1; x < z.w; x++)
+            both += words.at(x, y) != 0 && (names.at(x, y) != 0 || names.at(x - 1, y) != 0) ? 1 : 0;
+        CHECK(both == 0);
+        CHECK(words.lit(0, 0, z.w, z.h) > 0 || strcmp(top, "MISSED") == 0 || strcmp(abbr, "WWWW") == 0);
+      }
+    }
+    // The longest names give way to the panel's edges, and the play stays whole
+    for (const char *text : {"Valdes-Scantling 57 yd pass", "Wolfeschlegelste 57 yd pass", "Valdes-Scantling TD",
+                             "Valdes-Scantling pick six", "WWWWWWWWWWWWWWWWWWWWWWWWWWW", "Fletcher Jr. 57 yd run"}) {
+      Screen f(z.w, z.h);
+      GamesCanvas fc = f.canvas();
+      fc.fill(0, 0, z.w, z.h, 0);
+      catch_words(fc, p, text, kGamesWhite);
+      CHECK(f.lit(0, 0, 1, z.h) == 0 && f.lit(z.w - 1, 0, 1, z.h) == 0 && f.lit(0, 0, z.w, z.h) > 20);
+    }
+    // A score ESPN left out before this one: the number counts this one's own
+    // points, as it does with that score there
+    CatchUp gap = indiana(), whole = indiana();
+    gap.n = whole.n = 2;
+    gap.score[0].us = 0, gap.score[0].them = 7;
+    whole.score[0].us = 2, whole.score[0].them = 13;
+    for (CatchUp *u : {&gap, &whole})
+      u->score[1].ours = true, u->score[1].us = 9, u->score[1].them = 13, u->score[1].points = 7;
+    for (uint32_t since = 0; since < 400; since += 50) {
+      const uint32_t ms = kCatchOpenMs + 2 * kCatchMoveMs + kCatchHoldMs + since;
+      Screen a(z.w, z.h), b(z.w, z.h);
+      GamesCanvas ac = a.canvas(), bc = b.canvas();
+      catch_draw(ac, gap, ms, none);
+      catch_draw(bc, whole, ms, none);
+      bool same = true;
+      for (int y = p.num_y; y < p.num_y + p.num.h; y++)
+        for (int x = 0; x < z.w; x++)
+          same = same && a.at(x, y) == b.at(x, y);
+      CHECK(same);
+    }
     // The words fit: nothing touches the edges of their row
     for (int i = 0; i < c.n; i++) {
       Screen f(z.w, z.h);

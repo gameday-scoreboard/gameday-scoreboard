@@ -44,11 +44,36 @@ inline CatchPlace catch_place(int w, int h) {
   return {11, 1, 15, 16, {11, 15, 3, 3, 1}, 3, GamesFont::F8, 20, 38, 2, 4, 47, GamesFont::F8, true};
 }
 
+// Drops letters before `end` until s is no wider than room, or none are
+// left there.
+inline void catch_cut(char *s, size_t end, GamesFont f, int room) {
+  while (end > 1 && games_text_w(s, f) > room) {
+    memmove(s + end - 1, s + end, strlen(s + end) + 1);
+    end--;
+  }
+}
+
+// Where the name ends in catch_text's words: before the yards, "TD", or two
+// words like "pick six".
+inline size_t catch_name_end(const char *s) {
+  for (const char *q = s; *q != '\0'; q++)
+    if (*q == ' ' && q[1] >= '0' && q[1] <= '9')
+      return (size_t) (q - s);
+  const char *last = strrchr(s, ' ');
+  if (last == nullptr)
+    return strlen(s);
+  if (strcmp(last, " TD") != 0)
+    for (const char *q = last - 1; q > s; q--)
+      if (*q == ' ')
+        return (size_t) (q - s);
+  return (size_t) (last - s);
+}
+
 inline void catch_words(GamesCanvas &c, const CatchPlace &p, const char *s, uint32_t rgb) {
   char a[kMissedText];
   snprintf(a, sizeof(a), "%s", s);
-  const int lh = p.text == GamesFont::F12 ? 12 : 9;
-  if (p.two && games_text_w(a, p.text) > c.w) {
+  const int lh = p.text == GamesFont::F12 ? 12 : 9, room = c.w - 2;
+  if (p.two && games_text_w(a, p.text) > room) {
     // Break at the space nearest the middle that lets both halves fit: "Fletcher Jr." over "57 yd run"
     char *best = nullptr;
     int least = INT_MAX;
@@ -65,12 +90,37 @@ inline void catch_words(GamesCanvas &c, const CatchPlace &p, const char *s, uint
     }
     if (best != nullptr) {
       *best = '\0';
+      // "Valdes-Scantling" is wider than the panel by itself
+      catch_cut(a, strlen(a), p.text, room);
+      catch_cut(best + 1, strlen(best + 1), p.text, room);
       games_text(c, c.w / 2, p.text_y, a, rgb, p.text);
       games_text(c, c.w / 2, p.text_y + lh - 1, best + 1, rgb, p.text);
       return;
     }
   }
+  catch_cut(a, catch_name_end(a), p.text, room);
   games_text(c, c.w / 2, p.text_y + (p.two ? lh / 2 : 0), a, rgb, p.text);
+}
+
+// The words at the clock's place. With no logo yet a team's abbreviation is
+// there and can be wider than one ("ARMY" on 64x64): then the clock goes
+// without its quarter, which the line below shows, and the title goes.
+inline void catch_top(GamesCanvas &c, const CatchPlace &p, const Spot &spot, const char *s, uint32_t rgb,
+                      GamesFont f) {
+  int room = c.w / 2;  // either side of the middle
+  for (int i = 0; i < 2; i++)
+    if (c.w < 128 && spot.side[i].pic.px == nullptr) {
+      const int half = c.w / 2 - 1 - games_text_w(spot.side[i].abbr, GamesFont::F8);
+      room = half < room ? half : room;
+    }
+  auto fits = [&](const char *t) { return (games_text_w(t, f) + 1) / 2 <= room; };
+  if (!fits(s)) {
+    const char *time = strchr(s, ' ');
+    if (time == nullptr || !fits(time + 1))
+      return;
+    s = time + 1;
+  }
+  games_text(c, c.w / 2, p.clock_y, s, rgb, f);
 }
 
 // The replay ms into it. logo: ours and theirs, px null for one not here yet.
@@ -92,8 +142,8 @@ inline void catch_draw(GamesCanvas &c, const CatchUp &u, uint32_t ms, const Spot
   int us = last == nullptr ? u.from_us : last->us, them = last == nullptr ? u.from_them : last->them;
   const bool fresh = last != nullptr && at.since < 400;
   if (fresh) {
-    const int was_us = at.done > 1 ? u.score[at.done - 2].us : u.from_us;
-    const int was_them = at.done > 1 ? u.score[at.done - 2].them : u.from_them;
+    // From its own points, not the mark before: ESPN can leave one out between
+    const int was_us = us - (last->ours ? last->points : 0), was_them = them - (last->ours ? 0 : last->points);
     us = was_us + (us - was_us) * (int) at.since / 400;
     them = was_them + (them - was_them) * (int) at.since / 400;
   }
@@ -147,14 +197,14 @@ inline void catch_draw(GamesCanvas &c, const CatchUp &u, uint32_t ms, const Spot
   if (at.opening) {
     // The title, where the clock and the words will be
     const char *top = c.w >= 128 ? "WHAT YOU MISSED" : "MISSED";
-    games_text(c, c.w / 2, p.clock_y, top, kGamesGold, c.w >= 192 ? GamesFont::F12 : p.clock);
+    catch_top(c, p, spot, top, kGamesGold, c.w >= 192 ? GamesFont::F12 : p.clock);
     snprintf(s, sizeof(s), "%d score%s", u.n, u.n == 1 ? "" : "s");
     catch_words(c, p, s, kGamesSoft);
     return;
   }
   if (at.ending) {
     catch_clock(s, u.period, u.left);
-    games_text(c, c.w / 2, p.clock_y, s, kGamesWhite, p.clock);
+    catch_top(c, p, spot, s, kGamesWhite, p.clock);
     catch_words(c, p, "LIVE", kGamesRed);
     return;
   }
@@ -166,7 +216,7 @@ inline void catch_draw(GamesCanvas &c, const CatchUp &u, uint32_t ms, const Spot
     const int q = head_s / 900, left = 900 - head_s % 900;
     catch_clock(s, q + 1, left == 900 && q > 0 ? 900 : left);
   }
-  games_text(c, c.w / 2, p.clock_y, s, stopped ? kGamesGold : kGamesGrey, p.clock);
+  catch_top(c, p, spot, s, stopped ? kGamesGold : kGamesGrey, p.clock);
   if (last == nullptr)
     return;
   const uint32_t rgb = col.side[last->ours ? 0 : 1];

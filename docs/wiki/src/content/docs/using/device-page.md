@@ -284,7 +284,7 @@ A picture of the game in the row under the clock, on a 128-wide board. A single 
 
 #### What did I miss?
 
-**Play the scores you missed** is off to start. With it on, a panel turned on in the middle of a football game shows the live score, then plays every score you missed and goes back to the game. See [What did I miss?](/using/football/#what-did-i-miss).
+**Play the scores you missed** is off to start. With it on, a panel turned on in the middle of a football game shows the live score, then plays the scores you missed and goes back to the game. See [What did I miss?](/using/football/#what-did-i-miss).
 
 #### Team records
 

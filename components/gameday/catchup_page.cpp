@@ -53,14 +53,25 @@ void GamedayComponent::catchup_tick_() {
   CatchPage &p = this->catch_;
   const uint32_t now = millis();
   const bool up = this->catchup_board_();
-  p.when.board(up, now);
+  // F1, Golf, UFC or several games at once have the board's turn: a read of
+  // this game says nothing about what the owner saw. A long turn of the first
+  // three is time away from the board, as another page is.
+  const ::espn::SportUp page = this->sport_page_();
+  const bool clear = up && page == ::espn::SportUp::NONE;
+  p.when.board(clear || (up && page == ::espn::SportUp::GAMES), now);
   // Let go once it has passed: an old stamp reads as still to come after 24 days
   if (p.splash_ms != 0 && (int32_t) (now - p.splash_ms) >= 0)
     p.splash_ms = 0;
-  // F1, Golf, UFC or several games at once have the board's turn: a read of
-  // this game says nothing about what the owner saw
-  const ::espn::SportUp page = this->sport_page_();
-  const bool clear = up && page == ::espn::SportUp::NONE;
+  // Text the owner sent is over the board: a replay waits for it to go, and one
+  // it cut off plays again
+  if (this->say_up_(now)) {
+    if (p.start_ms != 0) {
+      this->catchup_stop_();
+      p.step = CatchPage::Step::PLAY;
+    }
+    if (p.step == CatchPage::Step::PLAY)
+      p.due_ms = now;
+  }
   if (up && page == ::espn::SportUp::GAMES)
     this->catchup_games_();
   if (p.start_ms != 0) {
@@ -84,13 +95,13 @@ void GamedayComponent::catchup_tick_() {
     p.good_ms = p.board_ms;  // only a read that lands with the board up counts
   } else if (p.board_ms != p.good_ms) {
     p.good_ms = p.board_ms;
-    int16_t from = 0;
+    ::espn::CatchSaw from;
     const ::espn::CatchLook l = this->catchup_look_();
     if (p.when.read(l, now, from) && this->catchup_on() && !this->catchup_brief_()) {
-      ESP_LOGI(TAG, "What did I miss: %d-%d now, %d points seen", l.us, l.them, from);
+      ESP_LOGI(TAG, "What did I miss: %d-%d now, %d-%d seen", l.us, l.them, from.us, from.them);
       ::espn::reset_in_place(p.up);
       p.up.event = l.event;
-      p.up.from = from;
+      p.up.saw = from;
       p.step = CatchPage::Step::READ;
       p.due_ms = now;
     }

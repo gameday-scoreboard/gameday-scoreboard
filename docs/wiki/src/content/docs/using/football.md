@@ -63,11 +63,11 @@ The live score comes up first. A few seconds later a marker runs along the whole
 
 - It plays when the panel is turned on, or when the Scoreboard comes back after 5 minutes or more on another page. A game that takes the board more than 2 minutes after that doesn't get one.
 - If you had already seen part of the game, it plays only the scores since then. After a restart the panel doesn't remember, so it plays the whole game.
-- A game with seven scores takes about 15 seconds. With more than eight, the early ones go by quickly and the last eight stop.
+- A game with seven scores takes about 15 seconds. With more than eight, the early ones go by quickly and the last eight stop. It has room for the last 24.
 - A new score ends it at once, so it never covers a touchdown.
 - It takes one read from ESPN. If ESPN is slow or doesn't have the scores, there is no replay and the board stays as it is.
 - It needs one game on the screen, so it doesn't play while more than one is up under **How many games**, or when games take turns faster than every 30 seconds.
-- With [Sync with my TV](/using/modes/#sync-with-my-tv) on, it stops at the score your TV is at, so it never gives one away.
+- With [Sync with my TV](/using/modes/#sync-with-my-tv) on, it stops at the score on the board, so it's never ahead of the board.
 - NFL and college football only.
 
 ## Scoring splashes

@@ -842,7 +842,7 @@ const homeColleges = (state) => {
       </div>
       <div class="card" id="missCard">
         <div class="cbody">
-          <div class="ctl"><label>Play the scores you missed<small>Football: the live score, then every score since you last looked, then the live game again. Also after 5 minutes on another screen. A new score ends it at once.</small></label><button class="sw" data-set="catchup" aria-label="Play the scores you missed"></button></div>
+          <div class="ctl"><label>Play the scores you missed<small>Football, with one game on the screen: the live score, then the scores since you last looked, then the live game again. Also after 5 minutes on another screen. A new score ends it at once.</small></label><button class="sw" data-set="catchup" aria-label="Play the scores you missed"></button></div>
         </div>
       </div>
       <div class="card" id="recCard">
