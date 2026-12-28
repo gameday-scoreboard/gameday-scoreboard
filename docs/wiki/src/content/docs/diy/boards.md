@@ -29,7 +29,9 @@ The Waveshare build splits the 32 MB of flash into two 10 MB firmware slots, one
 | storage | 0x1410000 | 11.5 MB | Files features keep, in a folder each |
 | nvs | 0x1F90000 | 448 KB | Your settings and Wi-Fi networks |
 
-The layout is written when the board is installed over USB, from the [installer](/diy/install/) or a release's `gameday-scoreboard-v<version>-waveshare.factory.bin`. An update over Wi-Fi changes only the firmware, so a board installed before the storage area existed keeps working as before, without the features that need it. The first start on the new layout prepares the empty storage area, which takes under a second. If the power goes out before that's done, the next start prepares it again. Once the storage area has been in use, only a factory reset erases it. The board never does on its own, not even after it had to clear its settings because it found them damaged: if it finds files there that it can't open, or can't read the storage area at all, it leaves it as it is and the features that need the storage area stay hidden; **Report a problem** on the device page's Device tab shows it in the log it sends (see [Get help](/help/support/)). When it finds files it can't open, a [factory reset](/using/buttons-and-resets/) is the way back: it erases the storage area, and the next start prepares it again, empty. When it can't read the storage area at all, a restart may bring it back; if it doesn't, send **Report a problem**.
+Installing over USB sets up this layout, from the [installer](/diy/install/) or a release's `gameday-scoreboard-v<version>-waveshare.factory.bin`. An update over Wi-Fi changes only the firmware, so a board installed before the storage area existed works without the features that need it.
+
+Once it's in use, only a [factory reset](/using/buttons-and-resets/) erases the storage area. If the features that keep files disappear, restart the panel. If they stay gone, send **Report a problem** from the device page's Device tab first (see [Get help](/help/support/)). A factory reset gives you a fresh, empty storage area if the files in it were the problem.
 
 Settings sit at the same place in either layout, so a board moved from one to the other by USB without erasing keeps them. The MoonHub75 build keeps ESPHome's standard 16 MB layout and has no storage area.
 
@@ -47,11 +49,13 @@ Run the panels' power cables to the supply as well. If a panel's cable has to go
 The board has no fuse and no reverse-polarity protection. Check the power leads before you plug them in.
 :::
 
+The board also has two microphones. Home Assistant gets a **Microphone Enabled** switch for them. Nothing on the panel uses the sound yet.
+
 ## MoonHub75
 
 The MoonHub75 has a prebuilt firmware. Install it from your browser with the [installer](/diy/install/) and it takes updates over Wi-Fi like any other panel.
 
-Its pin map in the firmware also sets up an I2S microphone on GPIO10, GPIO11 and GPIO12, as the MoonHub75 carries one. The scoreboard pages don't use it.
+Its pin map in the firmware also sets up an I2S microphone on GPIO10, GPIO11 and GPIO12, as the MoonHub75 carries one. Home Assistant gets a **Microphone Enabled** switch for it. Nothing on the panel uses the sound yet.
 
 ### Power the MoonHub75
 

@@ -55,7 +55,7 @@ A build of four 64x64 panels in two rows runs at 128x128. If **Panel size** on t
 curl -X POST -d "" "http://PANEL-IP/gameday/set?panels=2x2"
 ```
 
-`panels=2x2` is two panels wide and two rows tall. The panel answers `{"ok":true}` and restarts a few seconds later with the new layout. `panels=2` goes back to 128x64, two panels side by side, `panels=3` sets 192x64, three panels side by side, and `panels=1` a single 64x64 panel. A shape the panel's firmware doesn't drive is refused, and the panel stays as it was. See [Panel sizes and layouts](/using/panel-sizes/) for what each size shows.
+`panels=2x2` is two panels wide and two rows tall. The panel answers `{"ok":true}` and restarts a few seconds later with the new layout. `panels=2` goes back to 128x64, two panels side by side, `panels=3` sets 192x64, three panels side by side, `panels=4` sets 256x64, four 64x64 panels in a row or two 128x64 panels, and `panels=1` a single 64x64 panel. A shape the panel's firmware doesn't drive is refused, and the panel stays as it was. See [Panel sizes and layouts](/using/panel-sizes/) for what each size shows.
 
 ## Common errors
 
@@ -65,6 +65,7 @@ curl -X POST -d "" "http://PANEL-IP/gameday/set?panels=2x2"
 | `404`, `{"error":"unknown route"}` | The request went as a GET, which is what a browser's address bar sends, or the address has a typo. `/gameday/set` and `/gameday/action` only take a POST. | Use one of the commands above. Check the spelling after `/gameday/`. |
 | `400`, `{"error":"nothing to set"}` | The request named no key `/gameday/set` knows, like a misspelled key or one from the settings backup that isn't a set key. | Check the key against [the list below](#settings-gamedayset). |
 | `200`, `{"ok":true}`, but nothing changed | The key was right and its value wasn't: a word the panel doesn't have, a team it doesn't know or a number that isn't a whole number. The panel skips that one key and applies the rest. | Read the setting back from `/gameday/state` to see whether it took. |
+| `409`, with the reason in `why` | The panel can't do that right now. Only `celebnow`, `rotgo` and `rothold` answer this way, like when the screen is dark. Nothing in the request was applied. | Try again once the panel is lit and showing the board, and send your other settings in their own request. |
 | `403`, `This panel doesn't answer to that name` | The address is a name with a dot in it that isn't the panel's own, like `scoreboard.lan`. | Use the panel's IP address or its `gameday-xxxxxx.local` name. |
 | `403` with no message, or `not from this network` | The request came from a web page that isn't the panel's own. | Send it from a script, a command or the device page. |
 | `Could not resolve host`, or another error saying the name wasn't found | The computer can't find `gameday-xxxxxx.local`. | Use the panel's IP address. |
@@ -127,7 +128,17 @@ How it reads a request:
 
 A team is its league and ESPN's team number: `nfl:6` is the Dallas Cowboys. The league words are `nfl`, `ncaa` (college football), `mlb`, `mls`, `epl`, `nwsl`, `nba`, `wnba`, `mcbb` (men's college basketball), `wcbb` (women's college basketball), `nhl`, `wcvb` (women's college volleyball), `mchk` (men's college hockey), and `pga`, `lpga` and `eur` for golfers. The easiest way to find a team's number is to add it on the device page and read `favs` in `/gameday/state`.
 
-A playlist in `lists` is a name, `=`, then its teams, each already a favorite, and playlists are split by `;`. Options go after the teams: `@d:06` for the days it plays (0 Sunday to 6 Saturday), `@t:11:00-23:00` for its hours, `@only` so other favorites don't take the panel, `@today:1` or `@today:0` for its own **Only today's games**, `@c:blue` for its color and `@i:star` for its icon. A playlist sent without an option loses it, so send each one whole, the way `lists` in `/gameday/state` shows it.
+A playlist in `lists` is a name of up to 16 characters without `;` or `=`, then `=`, then its teams, each already a favorite. Playlists are split by `;`, up to 16 of them. Options go after the teams:
+
+- `@d:06`: the days it plays, 0 Sunday to 6 Saturday.
+- `@t:11:00-23:00`: its hours.
+- `@only`: other favorites don't take the panel.
+- `@today:1` or `@today:0`: its own **Only today's games**.
+- `@lg:nfl`: a whole league, named as in `live`, one `@lg:` for each. A playlist with one plays like Live games over its leagues, and its own teams take over while their game is on.
+- `@c:blue`: its color, `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple` or `pink`.
+- `@i:star`: its icon, `star`, `heart`, `bolt`, `crown`, `flag` or `trophy`.
+
+A playlist sent without an option loses it, so send each one whole, the way `lists` in `/gameday/state` shows it.
 
 ### When games are on
 
@@ -201,15 +212,15 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | Key | Values | Sets |
 | --- | --- | --- |
 | `cards` | Cards and `1` or `0`, like `news:1,clock:0` | Turns cards on or off under **What takes turns**. The cards are `next`, `clock`, `countdown`, `custom`, `message`, `picture`, `gameleaders`, `top25`, `schedule`, `seasonrecap`, `news`, `weather`, `gamedaycard` and `golf`. Cards left out keep their setting. |
-| `cdname` | Text | **Name** under **Countdown to a day**. |
+| `cdname` | Text, up to 20 characters | **Name** under **Countdown to a day**. |
 | `cddate` | A date, like `2026-12-25`, or empty | **Day** under **Countdown to a day**. Empty clears it. |
 | `msg` | Text | The text of **Message between games**. Each line is an entry; send a line break as `%0A`. Empty clears it. |
-| `msgurl` | An `http` or `https` address, or empty | The address **Message between games** reads its list from. |
+| `msgurl` | An `http` or `https` address of up to 160 characters, or empty | The address **Message between games** reads its list from. |
 | `msgevery` | Minutes, `0` to `30` | **Show it**: how often your message takes its turn. `0` keeps it up between games. |
 | `town` | A town or ZIP code | The weather's town. Empty clears it and turns the Weather card off. |
 | `wxon` | `1` or `0` | The Weather card. |
 | `wxunit` | `0` auto, `1` °F, `2` °C | **Degrees**. |
-| `wxline` | `0` to `5` | **Bottom line** on the Weather page: `0` takes turns, then high and low, rain and wind, the next hours, humidity and sunset. |
+| `wxline` | `0` to `5` | **Bottom line** on the Weather page: `0` takes turns, `1` high and low, `2` rain and wind, `3` the next hours, `4` humidity, `5` sunset. |
 | `wxlook` | `0` to `3` | **Look** on Weather: `0` takes turns, `1` sky, `2` big picture, `3` day ahead. |
 | `wxsrc` | `0` the usual sources, `1` Pirate Weather, `2` Tomorrow.io | **Weather from**. `1` and `2` need a key. |
 | `wxkey` | A key, or empty | Your key for the source `wxsrc` picks. Each source keeps its own. The panel never shows it back. |
@@ -230,12 +241,12 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `flkey` | A key, or empty | Your adsb.lol key. The panel never shows it back. |
 | `f1scenes` | Any of `track`, `ribbon`, `battle`, `driver` | The F1 page's scenes, at least one. |
 | `f1moments` | `1` or `0` | **Moments** on the F1 page. |
-| `f1driver` | A driver's three letters, like `NOR`, or empty | **Follow** on the F1 page. |
+| `f1driver` | A driver's code, two or three letters, like `NOR`, or empty | **Follow** on the F1 page. |
 | `f1look` | `0` takes turns, `1` big track, `2` timing tower | **Look** on the F1 page on a 256x64 or 128x128 screen. |
 | `golfscenes` | Any of `board`, `golfer`, `course`, `holecam` | The Golf page's scenes, at least one. |
 | `golfmoments` | `1` or `0` | **Moments** on the Golf page. |
 | `ufccards` | `main`, `maincard`, `all` or `off` | **Fight cards**: main event, main card, whole card or off. |
-| `ufcfighters` | Like `4285679:Israel Adesanya`, or empty | **Fighters** the UFC page follows, ESPN's number and a name, split by commas. |
+| `ufcfighters` | Like `4285679:Israel Adesanya`, or empty | **Fighters** the UFC page follows, ESPN's number and a name, up to 8, split by commas. |
 
 ### Screen, night and wake
 
@@ -266,10 +277,10 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `bootaddr` | `1` or `0` | **Show how to connect when the panel starts**. |
 | `autoupd` | `1` or `0` | **Install updates automatically**. |
 | `beta` | `1` or `0` | **Follow beta**. Beta versions are test builds for test panels; leave it off. |
-| `hook` | An `http` address, or empty | The web address the game events are posted to. `hooksaved` in `/gameday/state` is `false` when the panel couldn't save it, or `pregame`, and a restart brings the old one back. See [Game events](/using/game-events/). |
+| `hook` | An `http` address (not `https`) of up to 160 characters, or empty | The web address the game events are posted to. `hooksaved` in `/gameday/state` is `false` when the panel couldn't save it, or `pregame`, and a restart brings the old one back. See [Game events](/using/game-events/). |
 | `pregame` | Minutes, `0` to `120` | The heads-up event before the start. `0` sends none. |
 | `remote1`, `remote2`, `remote3`, `remote4` | `fav`, `all`, `none`, `live`, `scoreboard`, `clock`, `smartboard`, `keep`, `team:nfl:6`, `list:<name>`, `sport:<sport>` and more | What each WiZmote button does. Easiest to set on the device page; `remote` in `/gameday/state` shows each button's value. |
-| `fxlists` | Like `Party=Matrix\|Party\|128\|128\|15,@shuffle` | Your effect playlists: a name, then each effect as effect, palette, speed, intensity and seconds split by `\|`, and `@shuffle` to shuffle. Playlists are split by `;`. |
+| `fxlists` | Like `Party=Matrix\|Party\|128\|128\|15,@shuffle` | Your effect playlists, up to 4 of up to 8 effects each: a name, then each effect as effect, palette, speed, intensity and seconds split by `\|`, and `@shuffle` to shuffle. Playlists are split by `;`. |
 | `fxlist` | `0` to `4` | Plays an effect playlist from the top, counting from 1. `0` stops it. |
 | `rots` | Like `My rotation=weather\|60,lib:12\|20,scoreboard\|60` | [Your rotation](/using/rotation/): a name, then up to 16 rows, each `scoreboard`, `clock`, `weather`, `flights`, `effects`, `smartboard`, `pic:` and the id of one of the four pictures (`pics` in the state) or `lib:` and the id of a picture in the library, with its seconds up, 5 to 3600. Empty clears it. |
 | `rot` | `1` or `0` | Turns the rotation on or off. With only `scoreboard` in it, it stays off and the Scoreboard goes up. |
@@ -371,8 +382,8 @@ A Waveshare panel installed over USB with a storage area keeps a [picture librar
 | --- | --- |
 | `GET /gameday/library?file=<id>` | Downloads the picture as it was uploaded. |
 | `POST /gameday/library?name=<name>` with a GIF or PNG as the body | Adds a picture. Answers its `id`. |
-| `POST /gameday/library?play=<id>` | Shows the picture now, over whatever is up. |
-| `POST /gameday/library?set=<id>&name=<name>` | Renames a picture. |
+| `POST /gameday/library?play=<id>` | Shows the picture now, over whatever is up. While the screen is dark it answers `400` and says why. |
+| `POST /gameday/library?set=<id>&name=<name>` | Renames a picture. `r` sets when it shows: `1` between games, `4` game-day mornings, `16` on a date, added together, or `0` for none. `m` and `d` set that date's month and day. Send only what you want changed. |
 | `POST /gameday/library?delete=<id>,<id>` | Deletes pictures. |
 
 ```sh
@@ -410,6 +421,8 @@ The apps use `POST /gameday/preview` to play a short animation over whatever the
 `GET /gameday/crash` shows the report the panel keeps after a crash, a freeze or a power dip. `count` 0 means it hasn't restarted unexpectedly. `POST /gameday/crash?clear=1` clears it.
 
 `GET /gameday/report` is the problem report the device page's **Report a problem** sends, as JSON. The panel only builds it when asked and never sends it anywhere itself. See [Get support](/help/support/#built-your-own-or-found-a-bug).
+
+`GET /gameday/heap` shows the panel's free memory right now, for people testing the firmware.
 
 ## ESPHome's own controls
 

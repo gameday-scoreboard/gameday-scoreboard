@@ -23,7 +23,7 @@ furthest right now:
   the panel should show, stays covered from then on. This one needs only
   curl, g++ and some C++.
 - Get it running on a board we haven't tested. A pin map in `firmware/controllers/` and a line on
-  the [DIY page](docs/site/diy/index.html) make a good first pull
+  the [Boards page](docs/wiki/src/content/docs/diy/boards.md) make a good first pull
   request. Say which panel you used and how long it ran.
 - The device page is plain HTML and JavaScript in `firmware/web`, with
   browser tests in `tests/web`. Fixes for small phones, keyboard use and

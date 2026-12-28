@@ -48,7 +48,7 @@ If you turned on **Install updates automatically**, the panel can update by itse
 
 A few diagnostic sensors, the Wi-Fi signal (**RSSI**) and the free memory readings (**Free Heap (PSRAM)**, **Free Heap (internal)** and **Largest Free Block (internal)**), are there but turned off until you turn them on in Home Assistant.
 
-Favorites, the timezone, the ticker switches, the celebrations, the Live games leagues and the panel size have no entities. Nor do the night schedule, **Turn on for the game**, **After the final**, the cards under **What takes turns**, the Weather, Flights and Clock settings, the WiZmote's buttons 1 to 4, or what's in each effect playlist (the **Effect playlist** select below plays one, but can't change what's in it). Set them on the device page, in the app (it doesn't have the Clock settings yet), or with a [web request](/using/local-api/). To dim or turn off the panel from an automation, use [the panel's light](#the-panels-light).
+Favorites, the timezone, the ticker switches, the celebrations, the Live games leagues and the panel size have no entities. Nor do the night schedule, **Turn on for the game**, **After the final**, the cards under **What takes turns**, the Weather, Flights and Clock settings, the WiZmote's buttons 1 to 4, or what's in each effect playlist (the **Effect playlist** select below plays one, but can't change what's in it). Set them on the device page, in the app (the Clock's settings are on the device page only until the app's next update), or with a [web request](/using/local-api/). To dim or turn off the panel from an automation, use [the panel's light](#the-panels-light).
 
 A **Playlist** select picks the playlist Favorite teams plays: **All favorites** or one of your playlists by name. Choosing one switches the panel to Favorite teams. Home Assistant reads the names when it connects to the panel, so a playlist you add or rename shows in the list after the panel restarts or Home Assistant reconnects. A playlist you gave the name of one of the select's own choices, like **All favorites**, is listed with a word after it, **All favorites playlist**, while the panel offers that choice. The choices come and go: a tournament like **Bowl season** is there only while it is on, and a sport like **All hockey** only while you have favorites in more than one sport. If a playlist has one of those names, reload the panel in Home Assistant after its choice appears or goes away. See [Playlists](/using/favorites/#playlists).
 
@@ -56,7 +56,7 @@ With favorites in more than one sport, the select also lists **All football**, *
 
 While a tournament is on, the select also lists its row by name beside the sport rows: **Bowl season**, **NFL playoffs** or **NCAA volleyball**. See [Tournament rows](/using/favorites/#tournament-rows-bowl-games-nfl-playoffs-and-ncaa-volleyball).
 
-The controller's chip temperature, the reading behind the panel's **Running warm** mark, is on the device page under Diagnostics rather than in Home Assistant, where it wrote a row to the database every 30 seconds. **Chip Temperature**, **Effect FPS**, **Effect Render Time** and **Effect Output Time** entities left over from an older firmware show as unavailable; delete them in Home Assistant.
+The controller's chip temperature, the reading behind the panel's **Running warm** mark, is on the device page under Diagnostics, not in Home Assistant. If Home Assistant still lists **Chip Temperature**, **Effect FPS**, **Effect Render Time** or **Effect Output Time** as unavailable, delete them there.
 
 **Effects** under **Select Page** fills the panel with a moving pattern in place of the scoreboard, with **Effect** and **Effect Palette** selects and **Effect Speed** and **Effect Intensity** numbers (0 to 255) to set it. Effects stays up through a restart, with its effect, speed and intensity, except one from a crash or a freeze. The panel puts the Scoreboard back itself when it has something to show you, like a Wi-Fi problem or a banner, so an automation that wants the pattern back after that selects Effects again. See [Effects](/using/effects/).
 
@@ -64,15 +64,15 @@ An **Effect playlist** select plays one of your [effect playlists](/using/effect
 
 **Select Page** also has **Smart board**, and four text entities, **Smart board row 1** to **Smart board row 4**, fill it: set one with **Text: Set value**, from a template that reads any entity's state or attribute, with color tags like `[red]`. Picked under **Select Page**, the Smart board stays up through restarts until something picks another page. See [Smart board](/using/smart-board/).
 
-The game entities below, Game Status and Last Play come from the Scoreboard. While **Select Page** is on any other page, the panel sends them nothing, and each keeps its last state until the Scoreboard is back.
-
 **Game Live** is on while the game in Game Status is being played. **Team Score** and **Opponent Score** are that game's two scores: Team is the side on the left of the board, your team in Favorite teams. They change only when a score does, and are unknown when there is no game or it hasn't started.
 
 **Team** and **Opponent** name the two sides, **Team Color** and **Opponent Color** give each side's color as `0,42,92` for a light to follow, **Period** says where the game is (`3rd quarter`, `Halftime`) and **Game Clock** shows the clock. See [Game events](/using/game-events/#entities-for-the-game).
 
+These game entities, **Game Status** and **Last Play** update only while **Select Page** is on **Scoreboard**. On any other page, each keeps its last state until the Scoreboard is back.
+
 ## Score events
 
-The panel also sends an event before the start, at the start, when the lead changes and at the end of each period, every event carries the league and both teams' colors, and there are ready-made blueprints for team-colored lights and a goal horn. The score and final events keep every field below. See [Game events](/using/game-events/).
+The panel sends Home Assistant an event before the start, at the start, on every score, when the lead changes, at the end of each period and at the final. Ready-made blueprints flash your lights in team colors or sound a goal horn. This section covers the score and final events; see [Game events](/using/game-events/) for the others and the blueprints.
 
 The panel sends Home Assistant an event every time either side scores in the game Game Status follows, and another when that game ends. They come only while the panel is lit and on the Scoreboard (see [When they come](/using/game-events/#when-they-come)), whether or not the panel celebrates the score on screen, in every sport, basketball included. An event goes out once per score, so nothing repeats in your logbook. When the board takes turns between games, in Live games or with two favorites playing at once, a score in the game that's off the board arrives when the board comes back to that game.
 
@@ -114,7 +114,7 @@ Use `play: goal` for hockey or soccer, `play: home_run` for baseball, or leave `
 
 ## Messages
 
-The **Message** text entity puts a banner on the panel: set it, from a dashboard or an automation's `text.set_value`, and the text goes over the board for 10 seconds. The banner keeps the first 200 characters, where an accented letter counts as two and a curly quote as three. The **show_message** action, listed as `esphome.<your panel's name>_show_message`, does the same with `message` and `seconds` (0 for 10):
+The **Message** text entity puts a banner on the panel: set it, from a dashboard or an automation's `text.set_value`, and the text goes over the board for 10 seconds. The banner keeps the first 200 characters, where an accented letter counts as two and a curly quote as three. The **show_message** action, listed as `esphome.<your panel's name>_show_message`, does the same with `message` and `seconds` (0 for 10, up to 600):
 
 ```yaml
 - alias: "Tell the room the pizza is here"
@@ -153,7 +153,7 @@ Game Status changes when a game starts, when someone scores and when it ends, no
 - Install updates on your own schedule with the **Firmware** entity.
 - Change a setting that has no entity, like **Turn on for the game** or the night schedule's hours, with a web request from a [RESTful Command](https://www.home-assistant.io/integrations/rest_command/). Every setting's key is on the [Local API](/using/local-api/) page.
 
-If you want room lighting to celebrate with the score, the separate [gameday-matrix](https://github.com/bharvey88/gameday-matrix) project does the same game tracking through a Home Assistant blueprint, using the same splash rules.
+If you want room lighting to celebrate with the score, the separate [gameday-matrix](https://github.com/bharvey88/gameday-matrix) project tracks games the same way through a Home Assistant blueprint, for other LED matrix hardware.
 
 ## On your network
 
