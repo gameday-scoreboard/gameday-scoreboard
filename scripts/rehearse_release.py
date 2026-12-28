@@ -171,6 +171,7 @@ class World:
         self.flows = {f: yaml.safe_load((ROOT / f".github/workflows/{f}.yml").read_text()) for f in ("build", "site", "discord")}
         self.pages = []  # the names of the sites this workflow run has uploaded, its earlier attempts' included
         self.stuck = False  # deploys that report success and change nothing
+        self.early = ""  # added to the install page on docs-current; empty for no such branch
         self.log = ""
         bin_dir = folder / "bin"
         bin_dir.mkdir(parents=True)
@@ -258,6 +259,8 @@ class World:
             text = notes.read_text(encoding="utf-8")
             if not re.search(rf"^## {re.escape(self.tag)}$", text, re.M):
                 notes.write_text(promote.rename_unreleased(text, self.tag[1:]), encoding="utf-8")
+            if given.get("fetch-depth") == "0":
+                self.history(work)
         elif uses == "actions/upload-artifact":
             (store / given["name"]).mkdir(exist_ok=True)
             shutil.copy(work / given["path"], store / given["name"])
@@ -277,6 +280,28 @@ class World:
         else:
             raise SystemExit(f"rehearse_release.py doesn't know the action {uses}: say in action() what it leaves behind")
         return None
+
+    def history(self, work):
+        """Make the checkout a git repo on main, with an origin that has docs-current when there's an early fix."""
+        who = {f"GIT_{x}_{k}": v for x in ("AUTHOR", "COMMITTER") for k, v in (("NAME", "r"), ("EMAIL", "r@invalid"))}
+
+        def git(*a):
+            subprocess.run(["git", *a], cwd=work, env={**os.environ, **who}, stdout=subprocess.DEVNULL, check=True)
+        origin = self.dir / f"origin{self.runs}.git"
+        git("init", "-q", "-b", "main")
+        git("add", "-Af")
+        git("commit", "-qm", "main")
+        git("init", "-q", "--bare", str(origin))
+        git("remote", "add", "origin", str(origin))
+        git("push", "-q", "origin", "main")
+        if self.early:
+            git("checkout", "-qb", "docs-current")
+            with open(work / "docs/site/index.html", "a", encoding="utf-8") as f:
+                f.write(self.early)
+            git("commit", "-qam", "An early page fix")
+            git("push", "-q", "origin", "docs-current")
+            git("checkout", "-q", "main")
+            git("branch", "-qD", "docs-current")
 
     def build(self):
         """Build on the tag, then what discord.yml does about it."""
@@ -371,6 +396,11 @@ def rehearse(tmp, firmware):
     print("-- the Site workflow after it")
     live = world.files("live/firmware")
     check("Site passes", world.site(), "success")
+    check("the site has the same firmware", world.files("live/firmware") == live, True)
+    print("-- a page fix on docs-current")
+    world.early = "<!-- an early page fix -->\n"
+    check("Site passes", world.site(), "success")
+    check("the fix is on the site", world.early in (world.dir / "live/index.html").read_text(encoding="utf-8"), True)
     check("the site has the same firmware", world.files("live/firmware") == live, True)
 
     print("-- a deploy that changes nothing")

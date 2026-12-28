@@ -31,7 +31,7 @@ While any screen but the Scoreboard stays up, a line under the list opens its se
 
 ## When your team plays
 
-With **Games take over** on (it's on to start), a game of your own teams, the team the panel is set to or one of your favorites, takes the panel when its start is near: at the **Turns on** time before the start, 15 minutes unless you change it. The Scoreboard stays until the final has been up a while (30 minutes, 10 for baseball), then the list goes on.
+With **Games take over** on (it's on to start), one of your favorites' games takes the panel 15 minutes before its start. To change that, turn on **Turn on for the game** under **Before a game** on the Display tab and set **Turns on**. You can turn the switch back off after: the time stays. The Scoreboard stays until the final has been up a while (30 minutes, 10 for baseball), then the list goes on.
 
 **When your team plays**, under the list, opens the page with **Games take over**. Turn it off to have the list carry on through your games too. The Scoreboard then shows the game on its own turns. If your team wins or loses during one, the win or the final score has its 10 seconds before the list goes on.
 
@@ -39,7 +39,7 @@ With **Games take over** on (it's on to start), a game of your own teams, the te
 
 ## Good to know
 
-- Picking a page somewhere else stops the list and leaves the panel on that page: **Select Page** in [Home Assistant](/using/home-assistant/), **Choose what to show** in the app, or a [remote](/using/remote/) button that picks a page or a team. The list is kept: press play to start it again.
+- Picking a page somewhere else stops the list and leaves the panel on that page: **Select Page** in [Home Assistant](/using/home-assistant/), **Showing** in the app, or a [remote](/using/remote/) button that picks a page or a team. The list is kept: press play to start it again.
 - With more than the Scoreboard in it, the list takes the place of [**After the final**](/using/between-games/#a-page-that-takes-over-after-the-final), except **Turn off**, which still turns the panel off after the final.
 - With a picture in your list, or no Scoreboard in it, pictures don't also take turns on the Scoreboard between games. The other cards still do.
 - A big GIF takes a second or two to load. What was up stays until it's ready, so there's no black gap.

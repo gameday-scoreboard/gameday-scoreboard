@@ -5,7 +5,7 @@ sidebar:
   order: 13.8
 ---
 
-**UFC** shows a UFC fight card in place of the scoreboard: the bout that's on, both fighters' faces with their names in their corner's color, the round and the clock counting down, the weight class, and a gold line for a title fight. The Scoreboard puts it up for you while a fighter you follow is on. It needs no account. It shows each card's main event until you [pick more](#what-you-follow).
+**UFC** shows a UFC fight card in place of the scoreboard: the bout that's on, both fighters' faces with their names in their corner's color, the round and the clock counting down, the weight class, and a gold line for a title fight. The Scoreboard puts it up for you while a fighter you follow is on. It needs no account. With the **UFC** chip on in Live games, it shows each card's main event until you [pick more](#what-you-follow).
 
 ## Turning it on
 
@@ -13,7 +13,17 @@ UFC is a sport you follow, not a page under **Choose what to show**. Follow a fi
 
 ### On the Scoreboard
 
-With a fighter you follow (see [What you follow](#what-you-follow)) and the panel in **Favorite teams**, the Scoreboard puts UFC up by itself, with or without a team picked, for that fighter's bout, from the walkouts to a few minutes after the result, and goes back to the board after it. The panel stays on **Scoreboard** the whole time. **Fight cards** alone doesn't put the page up. If one of your teams is playing at the same time, the game and the bout take turns on the panel, each for **Switch every** (at least 30 seconds). The panel keeps reading the bout during the game's turns, so the bout's turn shows the round and clock as they are. A switch waits for a celebration, a knockdown or a result splash on the screen to finish, up to 15 seconds. If your team wins during the bout's turn, the win screen takes the whole screen for its 10 seconds, then the bout comes back. A loss or a tie shows the plain final score for 10 seconds instead, also when the bout was only waiting for the game to end. Any other score is on the board at the game's next turn. When more than one of F1, Golf and UFC is on, a bout comes first, then a race, then a golf round, also when a longer one is already up. The longer one comes back after it if it's still on. Picking **Scoreboard** again under **Choose what to show** while the bout is up, from Home Assistant say, brings the bout straight back. With **Turn on for the game** on, a panel that is off comes on for it: see [Turn on for the game](/using/brightness-and-clock/#turn-on-for-the-game).
+With a fighter you follow (see [What you follow](#what-you-follow)) and the panel in **Favorite teams**, the Scoreboard puts UFC up by itself, with or without a team picked, for that fighter's bout, from the walkouts to a few minutes after the result, and goes back to the board after it. The panel stays on **Scoreboard** the whole time. **Fight cards** alone doesn't put the page up.
+
+If one of your teams is playing at the same time, the game and the bout take turns on the panel, each for **Switch every** (at least 30 seconds). The panel keeps reading the bout during the game's turns, so the bout's turn shows the round and clock as they are. A switch waits for a celebration, a knockdown or a result splash on the screen to finish, up to 15 seconds.
+
+If your team wins during the bout's turn, the win screen takes the whole screen for its 10 seconds, then the bout comes back. A loss or a tie shows the plain final score for 10 seconds instead, also when the bout was only waiting for the game to end. Any other score is on the board at the game's next turn.
+
+When more than one of F1, Golf and UFC is on, a bout comes first, then a race, then a golf round, also when a longer one is already up. The longer one comes back after it if it's still on.
+
+Picking **Scoreboard** again under **Choose what to show** while the bout is up, from Home Assistant say, brings the bout straight back.
+
+With **Turn on for the game** on, a panel that is off comes on for it: see [Turn on for the game](/using/brightness-and-clock/#turn-on-for-the-game).
 
 A status line at the bottom of **UFC** on the Teams tab says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. The age at the end, in seconds, counts up until the next read.
 
@@ -21,7 +31,7 @@ A status line at the bottom of **UFC** on the Teams tab says what the page is do
 
 **UFC** on the device page's Teams tab has two settings.
 
-**Fight cards** is how much of every card you see:
+**Fight cards** is how much of every card you see with the **UFC** chip on in Live games:
 
 - **Main event**: the last fight of the night. This is how a panel starts. A card runs for hours, so the panel can wait on that one bout all evening; pick **Whole card** to watch every fight.
 - **Main card**: the main event and the bouts on its part of the card.
@@ -42,7 +52,7 @@ Out of the bouts you follow, the panel picks one by itself:
 
 Before the first walkouts, and once the last result has been up a while, the Scoreboard is back.
 
-A cancelled bout is skipped. A fighter who isn't named yet shows as **TBA**.
+A canceled bout is skipped. A fighter who isn't named yet shows as **TBA**.
 
 With **Fight cards** off, a card without any of your fighters shows **No fighter you follow on this card**. If you follow nobody either, it shows **Fight cards is off in UFC settings**.
 
@@ -63,8 +73,8 @@ On one 64x64 panel the faces are in the top corners, with the round and its dots
 Three panels in a row show the two-panel board on the left, with three more bouts from the card beside it: the one before the bout on the board and the two after it, in the order they're fought. At either end of the card it's the nearest three. The list stays up through the Up next screen and the result.
 
 - A bout to come has its two names in their corners' colors, red over blue.
-- A finished bout has the winner in white with the round it ended in, like **R3**, and the loser in grey.
-- A draw or a no contest has both names in grey with **DRAW** or **NC** beside them. The panel knows that only for bouts it had on the board. Any other bout with no winner shows its round.
+- A finished bout has the winner in white with the round it ended in, like **R3**, and the loser in gray.
+- A draw or a no contest has both names in gray with **DRAW** or **NC** beside them. The panel knows that only for bouts it had on the board. Any other bout with no winner shows its round.
 - A bout that's on while the board shows another has its round in gold.
 
 A long name is shortened to make room for the round. Canceled bouts are left out.
@@ -105,10 +115,10 @@ How the bout ended flashes as one big word for two seconds:
 | **KO** | Red | Knockout or technical knockout, a doctor's stoppage included |
 | **SUB** | Yellow | Submission |
 | **DEC** | White | Unanimous decision |
-| **DEC** | Grey | Majority decision |
-| **SPLIT** | Grey | Split decision |
-| **DRAW** | Grey | Draw |
-| **NO CONTEST** | Grey | No contest |
+| **DEC** | Gray | Majority decision |
+| **SPLIT** | Gray | Split decision |
+| **DRAW** | Gray | Draw |
+| **NO CONTEST** | Gray | No contest |
 | **DQ** | Red | Disqualification |
 
 Then the winner's name in gold with how, the round and the time, like **TRIANGLE CHOKE R1 3:23**. A draw or a no contest names both fighters. One 64x64 panel also shows the winner's old and new record when there's room, like **17-2>18-2**. After a decision or a draw, the three judges' scorecards follow, the winner's score first, as soon as ESPN has them.

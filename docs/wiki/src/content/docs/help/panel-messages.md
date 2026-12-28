@@ -136,13 +136,18 @@ These show in place of the page, under its name, like **GOLF**, **UFC**, **Weath
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
+| **Loading the leaderboard**, **Loading the race weekend** or **Loading the fight card** | The page is reading for the first time. | Wait. |
+| **Waiting for the clock** | The Golf page doesn't have the time yet. | Wait. If it stays, check the internet connection. |
+| **No tournament this week**, **No race on the calendar** or **No fight card listed right now** | There's nothing to show yet. | Nothing. |
+| **The bouts aren't listed yet** | The card is announced without its fights. | Wait. |
+| **No race data right now, trying again** | The F1 page can't read the race calendar. | Check the internet connection. |
 | **No scores right now, trying again** | The Golf page can't read the leaderboard, and the last one it has is over an hour old during a round. | Check the internet connection. The page catches up once a read works. See [Golf](/using/golf/#when-the-leaderboard-cant-be-read). |
 | **Waiting for timing** | A session is on, and the F1 page has no timing for it yet. | Wait. |
 | **No timing right now, trying again** | A session is on, and the F1 page hasn't had a good read of the timing for two minutes. | Wait. The timing comes back by itself. See [F1](/using/f1/#what-it-cant-show). |
 | **No fight data right now, trying again** | The UFC page can't read the fight card, or its reads have stopped working. | Check the internet connection. The page catches up once a read works. |
 | **No fighter you follow on this card** | **Fight cards** is off, and none of your fighters is on this card. | Nothing, or pick more under **Fight cards**. See [What you follow](/using/ufc/#what-you-follow). |
 | **Fight cards is off in UFC settings** | **Fight cards** is off and you follow no fighters, so there is no bout to show. | Pick a **Fight cards** choice or a fighter in **UFC** on the Teams tab. |
-| **Pick your town at** and an address, like **Pick your town at gameday-74de74.local** | The Weather or Flights page has no town to work from, and the panel couldn't find one by itself. Flights uses the town you set for Weather. | Open that address in a browser on the same Wi-Fi and type your town or ZIP code under **Choose what to show** on Home. See [Set your town](/using/weather/#set-your-town). |
+| **Pick your town at** and an address, like **Pick your town at gameday-74de74.local**, or **Set your town on the device page** | The Weather or Flights page has no town to work from, and the panel couldn't find one by itself. Flights uses the town you set for Weather. | Open the device page in a browser on the same Wi-Fi and type your town or ZIP code under **Choose what to show** on Home. If the panel shows no address, hold the top button for about 1.5 seconds to see it. See [Set your town](/using/weather/#set-your-town). |
 | **Town not found** | The Weather page couldn't find the town you set. The device page says **No place found**. | Type the town and state, or a ZIP code. See [Set your town](/using/weather/#set-your-town). |
 | **Getting the forecast** | The Weather page is reading the forecast. | Wait. |
 | **Waiting on the forecast** | The weather service isn't answering. | Wait. The panel keeps trying. See [Weather page messages](/using/weather/#messages). |

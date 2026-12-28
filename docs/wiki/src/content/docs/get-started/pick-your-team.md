@@ -85,14 +85,12 @@ A new team shows on the panel within a few seconds, with nothing to restart. The
 
 ## Before you pick a team
 
-A panel with no favorites doesn't follow a team. It shows live games, and when nothing is on, the latest final scores and when the next game starts. After it first joins Wi-Fi, the panel says **Next: Pick a team in the Game Day app** once (**Scan to pick a team**, with a QR code for the device page, after setup without the app), and after that it leaves the board alone. Until you pick a team or a mode, the ticker says **Pick a team in the Game Day app, or hold the button for a code to scan**. Pick a team whenever you like.
+A panel with no favorites doesn't follow a team. It shows live games, and when nothing is on, the latest final scores and when the next game starts. Right after it first joins Wi-Fi, the panel says **Next: Pick a team in the Game Day app**, once. If you set it up without the app, it says **Scan to pick a team**, with a QR code for the device page. Until you pick a team or a mode, the ticker says **Pick a team in the Game Day app, or hold the button for a code to scan**. Pick a team whenever you like.
 
 Those live games come from every league the panel supports, hockey, basketball, baseball and soccer as well as football. See [A panel with no favorites](/using/modes/#a-panel-with-no-favorites).
 
 ## More than one team
 
-**Favorite teams** cycles through your teams in your order, and a team's game takes the panel shortly before kickoff. The device page has one other mode:
-
-- **Live games** follows a game in progress in the leagues you choose and moves on when it ends.
+**Favorite teams** cycles through your teams in your order, and a team's game takes the panel shortly before kickoff. The other mode, **Live games**, follows a game in progress in the leagues you choose and moves on when it ends.
 
 See [Modes](/using/modes/) and [Favorite teams](/using/favorites/).

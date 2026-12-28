@@ -34,7 +34,7 @@ The two logos sit side by side at the top, with the abbreviations and scores sta
 
 A single panel has no room for the records, the timeout pips, the red card marks or the situation row, so down and distance, the count and the soccer goals are in the ticker only, when their switches are on, and so are volleyball's finished sets. See [The ticker](/using/ticker/).
 
-Before a game, a single panel's ticker shows both teams' records after the kickoff time (after the playoff series in baseball, basketball and hockey when there is one), since the board has no room for them. A 128x64 board keeps them under the logos and leaves them out of the ticker.
+Before a game, a single panel shows both teams' records on the ticker, after the start time (and after the playoff series in baseball, basketball and hockey, when there is one). A 128x64 panel shows them under the logos.
 
 The off-season clock shows the date under the time, and the next game goes in the ticker. During setup, the QR code and the words take turns on the screen.
 
@@ -60,7 +60,11 @@ A 256x64 or 128x128 screen is two 128x64 panels' worth. Some pages are laid out 
 
 These use the whole screen:
 
-- **Scoreboard**: what **Layout** under **Panel size** picks. **One game, full screen**, the first choice, draws one game across the whole screen: on 256x64 a big logo sits at each end, with the scores, the abbreviations and the rest of the board between them, and the ticker runs the full width of the screen under it all; on 128x128 the two logos fill the top half side by side, and the scores, the abbreviations, the game clock and the rest of the board are under them. Before the start the game clock's place says when the game starts, like **7:20 PM** or **Sat 12:30P**, unless the kickoff forecast is there, and after the end it says how the game ended, like **Final** or **Final/OT**. **Game + other scores** draws the game as a 128x64 panel shows it, with the other favorites' scores in the room left, one game a row: to its right on 256x64, under it on 128x128. When none of your other favorites has a game to list, that room shows the time in big digits and the day and date under it, so it never sits dark. The ticker runs along the bottom.
+- **Scoreboard**: **Layout** under **Panel size** picks one of two.
+  - **One game, full screen**, the first choice, draws one game across the whole screen. On 256x64 a big logo sits at each end, with the scores and the rest of the board between them. On 128x128 the two logos fill the top half, with the scores and the game clock under them. Where the game clock goes, the board says before the game when it starts, like **7:20 PM** or **Sat 12:30P**, unless the kickoff forecast is there. After the game it says how it ended, like **Final** or **Final/OT**.
+  - **Game + other scores** draws the game as a 128x64 panel shows it, with your other favorites' scores in the room left, one game a row: to its right on 256x64, under it on 128x128. When none of them has a game to list, that room shows the time in big digits with the day and date under it.
+
+  With either one, the ticker runs along the bottom.
 - **Clock**: every look is laid out for the whole screen. **Ballpark sky**, the one a panel starts on, draws the time over a stadium as wide as the screen. **Digital** shows the time in big digits with one small line under it, the date and AM or PM. With **Show date** off the digits get bigger still. On 256x64, **Nixie tubes** and **Flip cards** show the seconds too. See [The Clock page](/using/brightness-and-clock/#the-clock-page).
 - **Flights**: every look, Radar, Out the window, Flight board and The trip, is drawn for the whole screen.
 - **Show a message**: your words take the biggest size that fits the whole screen, in its middle. See [Your own messages](/using/messages/#show-a-message-now).

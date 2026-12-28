@@ -7,7 +7,7 @@ sidebar:
 
 **The Scoreboard follows** on the device page's Home tab has two choices, **Favorite teams** and **Live games**. They choose what the panel follows. The Game Day app has the same choice. The panel changes over right away and keeps the choice through restarts.
 
-To follow one team, make it your only favorite. A panel updated from firmware that had a My team mode starts in Favorite teams, without that team: add it as a favorite.
+To follow one team, make it your only favorite.
 
 ## Favorite teams
 
@@ -44,7 +44,7 @@ To find a game, the panel reads each league's scoreboard in turn, starting with 
 
 With **Switch every** under a minute, the panel moves between the games it found the last time it read the leagues, and reads only the game it moves to, so the next one is up within a second or two. It reads every league again once a minute, so a game that just started joins within a minute. With only one game on at the last read, it stays on that game until the next read. At 5 seconds the ticker shows only the game on the board, not [other games' scores](/using/ticker/#other-games-scores), and at 15 seconds or less the **Game leaders** card doesn't show while another game is on.
 
-**Pick the best game**, on the Teams tab under **Switch every**, starts off. Turn it on and Live games follows the best game on instead of a random one:
+**Pick the best game**, under **Live games** on the device page's Teams tab, starts off. Turn it on and Live games follows the best game on instead of a random one:
 
 - **The best game** is the closest one with the least time left. A game in overtime or extra innings comes first, and in college a ranked team, more so a top-ranked one, moves a game up.
 - **It never leaves mid-play.** The panel looks for a better game at the end of a quarter, period or half inning, at halftime, or when the game ends, and no sooner than **Switch every** after the last look. It stays on the game it shows unless another one is clearly better.
@@ -80,7 +80,16 @@ Until you pick any, Live games follows the leagues of your favorites, and the pa
 
 With no favorites, or only golfers, it follows every league, as a new panel does, with men's and women's college basketball from the Top 25 games, so tapping Live games on a new panel keeps what it was showing. No league shows as a chip then. Tapping one under **More leagues** follows only that league; tap more to add them.
 
-**F1**, **Golf** and **UFC** are in the same list, under **Racing**, **Golf** and **Fighting**. With one on, the Scoreboard puts that sport's page up by itself while a race, a sprint or qualifying ([F1](/using/f1/)), a round on the Golf page's tours ([Golf](/using/golf/#the-golf-page)) or a bout ([UFC](/using/ufc/)) is on, whoever is in it, and goes back to the live games after. With a live game on too, the two take turns, each for **Switch every** (at least 30 seconds), and a switch waits up to 15 seconds for a celebration or a film to finish. If a favorite of yours wins its game during the sport's turn, the win screen takes the whole screen for its 10 seconds, then the sport comes back. If the game on the board ends in a loss or a tie, the final score has the screen for 10 seconds, with no celebration, before the sport comes up. With **Celebrations** on **Off** a win does the same. With two or more live games on and **Pick the best game** off, only the time a game is on the screen counts toward its **Switch every**, so each still gets its share. They're apart from the leagues: turning one on or off leaves your leagues as they are, and the panel stays on **Scoreboard**.
+#### F1, golf and UFC in Live games
+
+**F1**, **Golf** and **UFC** are in the same list, under **Racing**, **Golf** and **Fighting**. With one on, the Scoreboard puts that sport's page up by itself, whoever is in it, and goes back to the live games after. It comes up during a race, a sprint or qualifying ([F1](/using/f1/)), a round on the Golf page's tours ([Golf](/using/golf/#the-golf-page)) or a bout ([UFC](/using/ufc/)).
+
+- With a live game on too, the two take turns, each for **Switch every** (at least 30 seconds). A switch waits up to 15 seconds for a celebration or a film to finish.
+- If a favorite of yours wins its game during the sport's turn, the win screen takes the whole screen for its 10 seconds, then the sport comes back. With **Celebrations** on **Off**, the final score shows instead, with no celebration.
+- If the game on the board ends in a loss or a tie, the final score has the screen for 10 seconds before the sport comes up.
+- With two or more live games on and **Pick the best game** off, only the time a game is on the screen counts toward its **Switch every**, so each still gets its share.
+
+They're apart from the leagues: turning one on or off leaves your leagues as they are, and the panel stays on **Scoreboard**.
 
 ### When nothing is live
 
@@ -127,4 +136,4 @@ If the panel hasn't read a play in the last 90 seconds, it waits up to 90 second
 
 ## Remote buttons and modes
 
-Buttons 1 to 4 on a WiZmote remote pick your first four favorites. In Favorite teams, a button jumps to that favorite. In Live games, a button switches the panel to Favorite teams on that favorite. See [WiZmote remote](/using/remote/).
+Buttons 1 to 4 on a WiZmote remote start on your first four favorites. A favorite's button jumps to that team, and switches the panel from Live games to Favorite teams. You can set each button to another team, a playlist, a league's live games or a page instead. See [WiZmote remote](/using/remote/).

@@ -31,7 +31,7 @@ ESPN doesn't send who is serving or the last play in volleyball, so the board an
 
 ## Set and match splashes
 
-A set your team wins splashes with "SET!" in your team's color. The other side's says their abbreviation, like "WIS SET", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab. Points don't splash.
+A set your team wins splashes with "SET!" in your team's color. The other side's says their abbreviation, like "WIS SET", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab. When two of your favorites play each other in Favorite teams, both teams' show either way. Points don't splash.
 
 When your team wins the match, a victory splash says your abbreviation and "WINS", with the sets under it.
 
@@ -41,10 +41,14 @@ In Home Assistant, the scores and the score events are the sets won. See [Game e
 
 ## The final
 
-The final shows the sets, like 3-1, and the ticker says "Final" with the records. In Favorite teams the final stays up for the **Stays after the final** time (see [Favorite teams](/using/favorites/#when-a-game-is-on)). When Live games shows your first favorite with nothing live, the final stays up for half an hour, then the panel looks up the team's next match.
+The final shows the sets, like 3-1, and the ticker says "Final" with the records. In Favorite teams the final stays up for the **Stays after the final** time (see [Favorite teams](/using/favorites/#when-a-game-is-on)). In Live games, when nothing is live and the panel shows your first favorite, the final stays up for half an hour, then the panel looks up the team's next match.
 
 At the final the board takes turns, 10 seconds each, with the line score: each team's points in every set, and the sets won under **S**. On a 64x64 panel the teams sit side by side under their abbreviations, with the sets down the left; a five-set match leaves out the **S** row, since the board it takes turns with says 3-2.
 
 With **Last play** on, the final's ticker also runs ESPN's headline for the match when it has one.
 
 A postponed or canceled match shows ESPN's word for it and gets no victory splash.
+
+## The NCAA tournament
+
+While the NCAA volleyball tournament is on, **Playing** on the device page's Home tab has a row for it. See [Tournament rows](/using/favorites/#tournament-rows-bowl-games-nfl-playoffs-and-ncaa-volleyball).

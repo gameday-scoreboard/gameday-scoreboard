@@ -16,7 +16,9 @@ On a panel you built, the board's boot button does the same. See [What's differe
 | Quick press | Turns the panel on or off. On a panel the [night schedule](/using/brightness-and-clock/#night-schedule) has dark, or while it says **Good night**, turns it on for the rest of the night. |
 | Hold about 1.5 seconds | Shows a QR code for the panel's device page with **Scan to open settings or type the address**, then its `.local` address and IP address, for 20 seconds, then goes back to the board. Nothing is reset. |
 
-This hold is the quickest way to find the panel again: point your phone's camera at the QR code and the device page opens. See [Wi-Fi](/using/wifi/).
+If the panel says it can't find or join your Wi-Fi, a quick press does something else: it lets the Game Day app connect for 3 minutes, so you can give the panel the new network, and the screen stays on. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password).
+
+The 1.5 second hold is the quickest way to find the panel again: point your phone's camera at the QR code and the device page opens. See [Wi-Fi](/using/wifi/).
 
 Holding longer resets the panel, but nothing resets until you let go. Hold it and watch the screen:
 
@@ -32,15 +34,19 @@ Holding the top button on a panel that is off turns it on, so you can see the co
 
 If a press and a hold both do nothing, the button is broken. See [If the top button doesn't work](/get-started/setup/#if-the-top-button-doesnt-work).
 
+## Restart the panel
+
+To restart it and keep everything, tap **Reboot** under **Restart or reset** on the device page's Device tab, or unplug it and plug it back in.
+
 ## Reset Wi-Fi
 
 Reset Wi-Fi is for a new router, a new Wi-Fi password, or moving the panel to another network. Start it by holding the top button past 10 seconds and letting go before 20, or with **Reset Wi-Fi** under **Restart or reset** on the device page's Device tab.
 
-The panel restarts into setup, showing **Scan to set up** and the QR code for the Game Day app, and starting its own hotspot. Give it the new network from the app or the hotspot; see [Set up your panel](/get-started/setup/). On a panel the [night schedule](/using/brightness-and-clock/#night-schedule) has dark, the setup screen stays lit until the panel joins a network, then the night schedule has it again. A panel that **After the final** turned off comes on for setup too, and stays on until **After the final** turns it off after another final. In setup the panel joins no Wi-Fi by itself, not even an open network nearby like a neighbor's guest Wi-Fi, so the app can always find it.
+The panel restarts into setup for 15 minutes, showing **Scan to set up** and the QR code for the Game Day app, and starts its own hotspot. Give it the new network from the app or the hotspot; see [Set up your panel](/get-started/setup/).
 
-Your team, favorites and every other setting stay as they were.
+Your teams and every other setting stay as they were, and so do the saved networks. To go back to one of those, unplug the panel and plug it back in, as the screen says (**Unplug it to use saved Wi-Fi again**), or wait: the panel goes back by itself after the 15 minutes, or a little later if you're still setting it up. During setup it joins no Wi-Fi by itself, not even an open network nearby like a neighbor's guest Wi-Fi, so the app can always find it.
 
-Reset Wi-Fi keeps the saved networks. The panel restarts into setup mode for 15 minutes, so you can put it on a new network from the Game Day app or its hotspot. The setup screen also says **Unplug it to use saved Wi-Fi again**: unplug the panel and plug it back in, and it goes back to the networks it already knows. It does that by itself after the 15 minutes too, or a little later if you're still setting it up from the app or the hotspot.
+On a panel the [night schedule](/using/brightness-and-clock/#night-schedule) has dark, the setup screen stays lit until the panel joins a network. A panel that **After the final** turned off comes on for setup too, and stays on until **After the final** turns it off after another final.
 
 If the network name or password you type in the app is wrong, the panel stays in setup and the app asks for them again. Close the app instead and, a minute later, the panel goes back to the networks it already knows.
 
