@@ -256,8 +256,7 @@ int main() {
       const std::string &s;
       size_t at{0};
       explicit StringSource(const std::string &str) : s(str) {}
-      int read() override { return this->at < this->s.size() ? (unsigned char) this->s[this->at++] : -1; }
-      size_t readBytes(char *dst, size_t n) override {
+      size_t next_block(char *dst, size_t n) override {
         const size_t k = std::min(n, this->s.size() - this->at);
         memcpy(dst, this->s.data() + this->at, k);
         this->at += k;

@@ -12586,13 +12586,7 @@ void GamedayComponent::run_catchup_job_() {
     return;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
   this->bound_read_(reader.pace());
-  struct Source : ::espn::ByteSource {
-    ContainerReader &r;
-    explicit Source(ContainerReader &reader) : r(reader) {}
-    int read() override { return r.read(); }
-    size_t readBytes(char *dst, size_t n) override { return r.readBytes(dst, n); }
-  } src(reader);
-  j.catchup_ok = ::espn::parse_catchup_from(src, j.catch_event.c_str(), j.catch_home, j.catchup) &&
+  j.catchup_ok = ::espn::parse_catchup_from(reader.source(), j.catch_event.c_str(), j.catch_home, j.catchup) &&
                  !reader.aborted() && !reader.timed_out();
   container->end();
   ESP_LOGI(TAG, "What did I miss: %s, %u score(s) in %u ms (%s)", j.catchup_ok ? "read" : "not read",

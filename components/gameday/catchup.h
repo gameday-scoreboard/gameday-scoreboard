@@ -351,7 +351,7 @@ inline int catch_secs(int period, int left) {
 }
 inline int catch_span(const CatchUp &c) { return 900 * (c.period > 4 ? c.period : 4); }
 
-struct ByteSource;  // espn_parse.h
+class ByteSource;  // byte_source.h
 
 // The scores in a football game's summary (summary_url), oldest first, into
 // out.score with out.n; everything else in out is left alone. False on a
