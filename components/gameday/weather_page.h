@@ -958,7 +958,7 @@ struct WxPace {
   }
   void drew(uint32_t ms) {
     const uint32_t took = ms - this->at;
-    this->wait = !this->posters ? kSlowMs : std::min(kSlowMs, std::max(kFastMs, took * 3));
+    this->wait = !this->posters ? kSlowMs : std::max(kFastMs, took * 3);
   }
 };
 

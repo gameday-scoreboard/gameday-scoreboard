@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "pirate.h"
@@ -78,13 +79,13 @@ static void test_address_sizes() {
 static void test_open_meteo() {
   const std::string url = forecast_url(32.95f, -96.99f, "America/Chicago");
   for (const char *k : {"uv_index", "wind_gusts_10m", "dew_point_2m", "visibility", "cloud_cover", "pressure_msl",
-                        "snowfall", "snow_depth", "precipitation_sum"})
+                        "snowfall", "snow_depth", "rain_sum", "showers_sum"})
     CHECK(url.find(k) != std::string::npos);
 
   const std::string start = "{\"current\":{\"temperature_2m\":30,\"weather_code\":73,\"is_day\":1";
   const std::string end = "},\"daily\":{\"time\":[\"2026-11-23\",\"2026-11-24\",\"2026-11-25\",\"2026-11-26\"],"
                           "\"weather_code\":[0,3,61,0],\"temperature_2m_max\":[60,61,62,63],"
-                          "\"temperature_2m_min\":[40,41,42,43],\"precipitation_sum\":[21.3,0,0,0]}}";
+                          "\"temperature_2m_min\":[40,41,42,43],\"rain_sum\":[20.1,0,0,0],\"showers_sum\":[1.2,0,0,0]}}";
   WxForecast f;
   std::string json = start + ",\"interval\":900,\"uv_index\":7.25,\"wind_gusts_10m\":41.8,\"dew_point_2m\":-3.4,"
                              "\"visibility\":24140,\"cloud_cover\":88,\"pressure_msl\":1013.2,\"snowfall\":0.7,"
@@ -382,6 +383,20 @@ static void test_round() {
 
 static void test_words() {
   WxpData d = all_of(false);
+  // A little snow isn't 0 inches, and none on the ground yet is
+  for (auto [depth, metric, want] : {std::tuple{0.3f, false, "0.3"}, {0.3f, true, "0.8"}, {0.0f, false, "0"},
+                                     {0.97f, false, "1"}, {38.0f, true, "97"}}) {
+    d.depth = depth;
+    d.metric = metric;
+    CHECK(strcmp(wxp_say(d, WxpKind::SNOW, true).num, want) == 0);
+  }
+  d.metric = false;
+  // A half goes the same way in the number and the word
+  for (auto [uv, num, word] : {std::tuple{0.5f, "1", "LOW"}, {2.5f, "3", "MEDIUM"}, {10.5f, "11", "EXTREME"}}) {
+    d.uv = uv;
+    const WxpSay s = wxp_say(d, WxpKind::UV, true);
+    CHECK(strcmp(s.num, num) == 0 && strcmp(s.word, word) == 0);
+  }
   CHECK(strcmp(wxp_say(d, WxpKind::STORM, true).word, "12 PM") == 0);
   d.storm_hour = 0;
   CHECK(strcmp(wxp_say(d, WxpKind::STORM, true).word, "12 AM") == 0);
@@ -640,7 +655,7 @@ static void test_pace() {
   ms += 100;
   p.posters = true;
   p.drew(ms + 90);
-  CHECK(!p.due(ms + 150) && p.due(ms + 200));
+  CHECK(!p.due(ms + 250) && p.due(ms + 270));
 }
 
 int main(int argc, char **argv) {

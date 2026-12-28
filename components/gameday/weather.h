@@ -96,7 +96,7 @@ struct WxMore {
   int16_t sight{kWxNoFact};     // how far one can see, in hundredths of a km
   int16_t clouds{kWxNoFact};    // percent of the sky
   int16_t press10{kWxNoFact};   // tenths of a hPa, at sea level
-  int16_t rain100{kWxNoFact};   // today's rain and melted snow, hundredths of a mm
+  int16_t rain100{kWxNoFact};   // today's rain, hundredths of a mm
   int16_t snow10{kWxNoFact};    // tenths of a mm of snow an hour
   int16_t depth{kWxNoFact};     // mm of snow lying
 };
@@ -194,7 +194,7 @@ inline std::string forecast_url(float lat, float lon, const char *tz_iana) {
          "&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m,"
          "uv_index,wind_gusts_10m,dew_point_2m,visibility,cloud_cover,pressure_msl,snowfall,snow_depth"
          "&daily=weather_code,temperature_2m_max,temperature_2m_min,"
-         "sunrise,sunset,precipitation_sum&hourly=temperature_2m,weather_code,precipitation_probability,is_day"
+         "sunrise,sunset,rain_sum,showers_sum&hourly=temperature_2m,weather_code,precipitation_probability,is_day"
          "&temperature_unit=fahrenheit&timezone=" +
          url_encode(tz_iana) + "&forecast_days=4&forecast_hours=15";
 }
@@ -219,7 +219,7 @@ inline void fill_forecast_filter(JsonDocument &f) {
                                   "snow_depth"});
   keep(keep_in(root, "daily"),
        {"time", "weather_code", "temperature_2m_max", "temperature_2m_min", "sunrise", "sunset",
-        "precipitation_sum"});
+        "rain_sum", "showers_sum"});
   keep(keep_in(root, "hourly"), {"time", "temperature_2m", "weather_code", "precipitation_probability", "is_day"});
 }
 
@@ -454,7 +454,11 @@ template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out, Wx
   if (span >= 60)
     f.more.snow10 = wx_more(cur["snowfall"], 0, 50 * span / 3600, 100 * 3600 / span);
   f.more.depth = wx_more(cur["snow_depth"], 0, 30, 1000);  // m
-  f.more.rain100 = wx_more(doc["daily"]["precipitation_sum"][0], 0, 320, 100);
+  // Its precipitation counts melted snow, so the rain is its two kinds
+  const int16_t rain = wx_more(doc["daily"]["rain_sum"][0], 0, 160, 100);
+  const int16_t showers = wx_more(doc["daily"]["showers_sum"][0], 0, 160, 100);
+  if (rain != kWxNoFact && showers != kWxNoFact)
+    f.more.rain100 = rain + showers;
   JsonVariantConst elev = doc["elevation"];
   if (elev.is<float>() && wx_elev_ok(elev.as<float>()))
     f.elev_m = (int16_t) lroundf(elev.as<float>());

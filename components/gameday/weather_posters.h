@@ -651,7 +651,7 @@ inline WxpSay wxp_say(const WxpData &d, WxpKind k, bool wide) {
   auto num = [&s](const char *fmt, float v) { snprintf(s.num, sizeof(s.num), fmt, (double) v); };
   switch (k) {
     case WxpKind::UV:
-      num("%.0f", d.uv);
+      num("%.0f", wxs_round(d.uv));  // the word's rounding
       name = "UV";
       word = wxp_uv_word(d.uv);
       s.rgb = wxp_uv_rgb(d.uv);
@@ -680,14 +680,16 @@ inline WxpSay wxp_say(const WxpData &d, WxpKind k, bool wide) {
       s.rgb = 0x5AAEFF;
       break;
     }
-    case WxpKind::SNOW:
-      num("%.0f", m ? d.depth * 2.54f : d.depth);
+    case WxpKind::SNOW: {
+      const float deep = m ? d.depth * 2.54f : d.depth;
+      num(deep >= 0.05f && deep < 0.95f ? "%.1f" : "%.0f", deep);
       name = wide ? "DEEP" : m ? "CM DEEP" : "INCHES";
       s.unit = !wide ? "" : m ? "CM" : "IN";
       if (d.snow > 0)
         snprintf(s.word, sizeof(s.word), "%.1f/HOUR", (double) (m ? d.snow * 2.54f : d.snow));
       s.rgb = 0xDCEBFF;
       break;
+    }
     case WxpKind::HEAT:
       snprintf(s.num, sizeof(s.num), "%d`", d.feels);
       name = wxp_heat_word(d.heat);
