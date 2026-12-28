@@ -458,11 +458,26 @@ static void test_when() {
     CHECK(!p.see(1, 0, 7));
   }
   {
+    // Sixteen favorites, the most there are, one after another: coming back to
+    // the first shows a score the owner saw, and only what's new since plays
+    Panel p;
+    p.on();
+    CHECK(p.see(1, 7, 0));
+    for (uint32_t e = 2; e <= 16; e++)
+      CHECK(!p.see(e, 3, 0));
+    p.off(6 * kMin);
+    p.on();
+    CHECK(!p.see(1, 7, 0));
+    p.off(6 * kMin);
+    p.on();
+    CHECK(p.see(1, 14, 0) && p.from.us == 7 && p.from.them == 0);
+  }
+  {
     // More games than it keeps: a forgotten one counts from the start again
     Panel p;
     p.on();
     CHECK(p.see(1, 7, 0));
-    for (uint32_t e = 2; e < 10; e++)
+    for (uint32_t e = 2; e < 2 + (uint32_t) kCatchGames; e++)
       CHECK(!p.see(e, 3, 0));
     p.off(6 * kMin);
     p.on();

@@ -22,6 +22,8 @@ namespace esphome::gameday {
 
 static const char *const TAG = "gameday.catchup";
 
+static_assert(::espn::kCatchGames >= FAV_MAX, "a favorite's seen score would be forgotten");
+
 // The board's page is what the panel shows: Scoreboard on a lit screen, past
 // its first read, with setup closed and nothing over it: Keep score, a
 // picture on Show now or in the list, a preview.

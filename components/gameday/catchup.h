@@ -199,6 +199,9 @@ constexpr uint32_t kCatchAwayMs = 5u * 60u * 1000u;
 // favorites to get to the one that is playing, too short for a move hours later.
 // Picking another team on a panel that is up plays nothing: the owner's call.
 constexpr uint32_t kCatchArmMs = 2u * 60u * 1000u;
+// Games whose seen score is kept: at least every favorite at once (FAV_MAX), or a
+// game goes back to 0 to 0 and scores the owner saw play again.
+constexpr int kCatchGames = 16;
 
 // The board's game as a read left it
 struct CatchLook {
@@ -274,12 +277,11 @@ class CatchWhen {
         return;
       }
     this->saw_[this->next_] = {g.event, CatchSaw{g.us, g.them}.turned(g.home), this->arm_};
-    this->next_ = (uint8_t) ((this->next_ + 1) % kGames);
+    this->next_ = (uint8_t) ((this->next_ + 1) % kCatchGames);
   }
   bool armed() const { return this->armed_; }
 
  private:
-  static constexpr int kGames = 8;
   struct Seen {
     uint32_t event{0};
     CatchSaw score;  // away, home: the same however the board shows the game
@@ -292,7 +294,7 @@ class CatchWhen {
     return nullptr;
   }
 
-  Seen saw_[kGames];
+  Seen saw_[kCatchGames];
   uint8_t next_{0}, arm_{0};
   bool up_{false}, been_up_{false}, armed_{false};
   uint32_t down_ms_{0}, armed_ms_{0};

@@ -12676,6 +12676,10 @@ void GamedayComponent::run_catchup_job_() {
   this->bound_read_(reader.pace());
   j.catchup_ok = ::espn::parse_catchup_from(reader.source(), j.catch_event.c_str(), j.catch_home, j.catchup) &&
                  !reader.aborted() && !reader.timed_out();
+  // The last of a slow one can land after the main loop has called it off, with
+  // no request left to stop at
+  if (this->job_moot_)
+    j.catchup_ok = false;
   container->end();
   ESP_LOGI(TAG, "What did I miss: %s, %u score(s) in %u ms (%s)", j.catchup_ok ? "read" : "not read",
            (unsigned) j.catchup.n, (unsigned) (millis() - t0), reader.stats());
