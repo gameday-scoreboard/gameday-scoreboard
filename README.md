@@ -38,7 +38,7 @@ Every Game Day Scoreboard runs the firmware in this repo. Put it on your own boa
 
 A standalone scoreboard for HUB75 LED matrix panels. Install it from your browser, join it to WiFi, pick your team on the panel's own web page, and it follows the game from ESPN by itself. Nothing else to run. It covers the NFL, college football, MLB, the NBA, the WNBA, men's and women's college basketball, women's college volleyball, the NHL, men's college hockey, MLS, the Premier League and the NWSL, the PGA Tour, LPGA and DP World Tour leaderboards in golf, Formula 1 weekends and UFC fight cards. Between games it can show the planes flying near you, the weather, a clock, light effects, your pictures or a message.
 
-Watch the [full demo](https://install.gameday-scoreboard.com/) on the installer page. The [docs](https://docs.gameday-scoreboard.com/) cover setup, every setting, each sport's board, troubleshooting and running the firmware on your own board.
+Install it from the [installer page](https://install.gameday-scoreboard.com/). The [docs](https://docs.gameday-scoreboard.com/) cover setup, every setting, each sport's board, troubleshooting and running the firmware on your own board.
 
 If you already use Home Assistant and want room lighting to celebrate too, [gameday-matrix](https://github.com/bharvey88/gameday-matrix) does the same thing through a blueprint.
 
