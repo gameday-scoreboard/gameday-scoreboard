@@ -346,7 +346,7 @@ const homeColleges = (state) => {
         ] },
         { name: "The other screens", rows: [
           { id: "clock", name: "Clock", icon: "clock", say: "How the time is drawn.", words: "look face nixie tubes wall dial flip cards ballpark sky digital date", cards: ["clkCtls"] },
-          { id: "weather", name: "Weather", icon: "cloud", say: "For your town.", words: "forecast temperature degrees town zip celsius rain location", cards: ["wxCard", "wxpSet"] },
+          { id: "weather", name: "Weather", icon: "cloud", say: "For your town.", words: "forecast temperature degrees town zip celsius rain location pirate key source", cards: ["wxCard", "wxpSet", "wxSrcCard"] },
           { id: "flights", name: "Flights", icon: "plane", say: "The planes near your home.", words: "airplane ads-b receiver radar rare take the panel space station", cards: ["flCtls", "flCard"] },
           { id: "effects", name: "Effects", icon: "fx", say: "Moving patterns in place of the scoreboard.", words: "wled fire patterns palette playlist lights", cards: ["fxNow", "fxCard"] },
           { id: "board", name: "Smart board", icon: "board", say: "Four rows of text, often from Home Assistant.", words: "rows text home assistant", cards: ["sbCard"] },
@@ -949,7 +949,7 @@ const homeColleges = (state) => {
             <p class="hint" id="wxPlace" hidden></p>
             <p class="hint" id="wxRead" hidden></p>
             <div class="ctl" id="wxOnRow"><label>Weather card</label><button class="sw" data-set="wxon" aria-label="Weather card"></button></div>
-            <p class="hint">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.</p>
+            <p class="hint" id="wxGoes">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.</p>
         </div>
       </div>
       <div class="card" id="wxpSet" hidden>
@@ -960,6 +960,22 @@ const homeColleges = (state) => {
             <div class="chips pgchips" id="wxpUnitChips" role="group" aria-label="Degrees"></div>
             <div class="pgsub" id="wxpLineSub">Bottom line</div>
             <div class="chips pgchips" id="wxpLineChips" role="group" aria-label="Bottom line"></div>
+        </div>
+      </div>
+      <div class="card" id="wxSrcCard" hidden>
+        <h3>Weather from</h3>
+        <div class="cbody">
+          <div class="chips pgchips" id="wxSrcChips" role="group" aria-label="Weather from"></div>
+          <p class="hint">Pirate Weather needs a key from a free account of your own.</p>
+          <div id="wxKeyBox" hidden>
+            <div id="wxKeyNew">
+              <label class="fl" for="wxKey">Pirate Weather key<small><a href="https://pirateweather.net/" target="_blank" rel="noopener">Get a free key</a>. A new key can take 20 minutes to start working.</small></label>
+              <input type="password" id="wxKey" class="field" maxlength="63" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <div class="actions"><button class="btn primary" id="wxKeySave">Save</button></div>
+            </div>
+            <div class="ctl" id="wxKeySet" hidden><label>Key saved</label><button class="btn" id="wxKeyClear">Clear</button></div>
+            <p class="hint" id="wxOwn" hidden></p>
+          </div>
         </div>
       </div>
       <div class="card" id="flCtls" hidden>
@@ -1949,13 +1965,13 @@ const homeColleges = (state) => {
       return ((S && S.cards) || []).map((c) => (pairs.has(c.id) ? Object.assign({}, c, { on: pairs.get(c.id) === "1" }) : c));
     },
     cdname: String, cddate: (v) => (v === "none" ? "" : v),
-    town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number, clklook: Number, clkdate: (v) => v === "1",
+    town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number, wxsrc: Number, clklook: Number, clkdate: (v) => v === "1",
     leaderboards: (v) => {
       const m = lbParse(S && S.leaderboards);
       for (const [sport, keys] of lbParse(v)) m.set(sport, keys);
       return lbText(m);
     },
-    // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
+    // The adsb.lol key (flkey) and the weather's (wxkey) aren't here: the state only says whether one is set.
     flrad: Number, flface: Number, fllook: Number, flempty: Number, fliss: (v) => v === "1", flrx: String,
     flrare: Number, flkind: Number,
     golfscenes: String, golfmoments: (v) => v === "1",
@@ -3532,6 +3548,32 @@ const homeColleges = (state) => {
   const postTown = () => saveBoxes([town], { town: town.value.trim() });
   $("#townGo").onclick = postTown;
   town.onkeydown = (e) => { if (e.key === "Enter") postTown(); };
+  // The key for the weather's source (wxSrcPick). It goes to the panel and
+  // nowhere else, as the adsb.lol key does (postKey below).
+  const wxKey = $("#wxKey");
+  const postWxKey = () => {
+    const v = wxKey.value.trim();
+    if (!v) return;
+    if (!flTextOk(v)) return toast("The key can't have spaces.");
+    wxKey.value = "";
+    setGD({ wxsrc: S.wxsrc, wxkey: v }).then((ok) => { if (ok) toast("Key saved"); });
+  };
+  $("#wxKeySave").onclick = postWxKey;
+  wxKey.onkeydown = (e) => { if (e.key === "Enter") postWxKey(); };
+  $("#wxKeyClear").onclick = () => setGD({ wxsrc: S.wxsrc, wxkey: "" }).then((ok) => { if (ok) toast("Key cleared"); });
+  // How the owner's source is doing: "" while it works or hasn't been asked.
+  const wxGoesUsual = $("#wxGoes").textContent;
+  const wxOwnText = () => {
+    if (!S.wxkey_set) return "Until you save a key, the weather is from the usual sources.";
+    const w = S.wx || {};
+    const st = w.own;
+    if (st === undefined || st === 200) return "";
+    const src = w.trouble ? undefined : w.src;  // whose forecast is up; with trouble, none is
+    return (st === 401 || st === 403 ? "Pirate Weather didn't take the key." : st === 429 ? "This key's free calls are used up for now."
+      : "Pirate Weather didn't answer.")
+      + (src === undefined ? " There's no forecast until a source answers." : src === "pirate" ? " The panel shows its last forecast until a source answers."
+        : " The weather is from the usual sources until it works.") + " The panel keeps trying.";
+  };
   // The weather block: the place the lookup found and how the reads go.
   const mins = (s) => Math.max(1, Math.round(s / 60));
   const ago = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "a minute ago" : `${mins(s)} minutes ago`);
@@ -3539,6 +3581,17 @@ const homeColleges = (state) => {
     $("#wxCard").hidden = S.town === undefined;  // firmware from before the card
     if (S.town === undefined) return;
     fillBox(town, S.town || "");
+    $("#wxSrcCard").hidden = S.wxsrc === undefined;  // firmware from before the setting
+    wxSrcPick();
+    $("#wxKeyBox").hidden = !S.wxsrc;
+    $("#wxKeyNew").hidden = !!S.wxkey_set;
+    $("#wxKeySet").hidden = !S.wxkey_set;
+    const own = S.wxsrc ? wxOwnText() : "";
+    $("#wxOwn").hidden = !own;
+    $("#wxOwn").textContent = own;
+    $("#wxGoes").textContent = S.wxsrc && S.wxkey_set
+      ? "Your town's place on the map and your key go to Pirate Weather for the forecast. Open-Meteo finds the town, and the usual sources fill in when Pirate Weather can't be used."
+      : wxGoesUsual;
     const w = S.wx;
     const place = $("#wxPlace");
     const read = $("#wxRead");
@@ -3722,6 +3775,8 @@ const homeColleges = (state) => {
     () => S.wxunit || 0, (v) => setGD({ wxunit: v }));
   const wxpLine = chipRow($("#wxpLineChips"), [[0, "Takes turns"], [1, "High and low"], [2, "Rain and wind"], [3, "Next hours"], [4, "Humidity"], [5, "Sunset"]],
     () => S.wxline || 0, (v) => setGD({ wxline: v }));
+  const wxSrcPick = chipRow($("#wxSrcChips"), [[0, "The usual sources"], [1, "Pirate Weather"]],
+    () => S.wxsrc || 0, (v) => setGD({ wxsrc: v }));
   const flLookHome = lookTiles($("#flLookChips"),
     [[1, "Radar", [FL_LOOKS[0]]], [2, "Out the window", [FL_LOOKS[1]]], [3, "Flight board", [FL_LOOKS[2]]], [4, "The trip", [FL_LOOKS[3]]], [0, "Take turns", FL_LOOKS]],
     () => S.fllook || 0, (v) => setGD({ fllook: v }));
@@ -3768,7 +3823,8 @@ const homeColleges = (state) => {
     renderPageSetup();
   };
   // Whose forecast days they are; "" on firmware from before it said.
-  const wxFrom = (w) => w.src === "nws" ? " Forecast from the National Weather Service."
+  const wxFrom = (w) => w.src === "pirate" ? " Forecast from Pirate Weather."
+    : w.src === "nws" ? " Forecast from the National Weather Service."
     : w.src !== "open-meteo" ? ""
     : w.nws === undefined || w.nws === 200 || w.nws === 404 ? " Forecast from Open-Meteo."
     : " Forecast from Open-Meteo, since the National Weather Service didn't answer.";
