@@ -38,14 +38,19 @@ inline ArduinoJson::Allocator *json_allocator() {
   return a != nullptr ? a : ArduinoJson::detail::DefaultAllocator::instance();
 }
 
-// Text with control characters as spaces, "" for none. ArduinoJson writes most
-// of them unescaped, and one in /gameday/state makes the whole document
-// unreadable to the device page and the apps.
+// Control characters become spaces. ArduinoJson writes most of them unescaped,
+// and one in /gameday/state makes the whole document unreadable to the device
+// page and the apps.
+__attribute__((noinline)) inline void clean_chars(char *s) {
+  for (; *s != '\0'; s++)
+    if ((unsigned char) *s < 0x20 || *s == 0x7F)
+      *s = ' ';
+}
+
+// A copy of the text, cleaned; "" for none
 __attribute__((noinline)) inline std::string clean_text(const char *s) {
   std::string out(s != nullptr ? s : "");
-  for (char &c : out)
-    if ((unsigned char) c < 0x20 || c == 0x7F)
-      c = ' ';
+  clean_chars(&out[0]);
   return out;
 }
 
@@ -295,7 +300,7 @@ inline std::string weather_text(JsonObjectConst w) {
     words = w["conditionId"].as<const char *>();
   if (!has_letter(words))
     return out;
-  std::string text = words;
+  std::string text = clean_text(words);
   if (text.size() > 32) {
     size_t cut = text.rfind(' ', 32);
     text.resize(cut != std::string::npos && cut > 0 ? cut : 32);

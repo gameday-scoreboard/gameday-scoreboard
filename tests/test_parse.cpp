@@ -5575,6 +5575,8 @@ static void test_pregame_extras() {
   };
   CHECK_EQ(wx(R"({"temperature":76,"displayValue":"Cloudy","conditionId":"7"})"), std::string("76F Cloudy"));
   CHECK_EQ(wx(R"({"temperature":-4,"displayValue":"Snow","conditionId":"22"})"), std::string("-4F Snow"));
+  // The state sends the words, so a control character in them is a space
+  CHECK_EQ(wx(R"({"temperature":54,"displayValue":"Mostly\u000bclear","conditionId":"34"})"), std::string("54F Mostly clear"));
   CHECK_EQ(wx(R"({"temperature":71.6,"displayValue":"7","conditionId":"7"})"), std::string("72F"));
   CHECK_EQ(wx(R"({"temperature":"hot","displayValue":"Sunny"})"), std::string(""));
   CHECK_EQ(wx(R"({"displayValue":"Sunny"})"), std::string(""));
