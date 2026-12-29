@@ -138,9 +138,32 @@ On iPhone, all of these come to the top of **Home** and under **Choose what to s
 :::
 
 :::note[Coming in the next app update]
+On iPhone, **Choose what to show** is [your own list](/using/rotation/), the same one as on the device page: the panel goes round your screens and pictures, each up for as long as you say. It needs firmware with the list; older firmware keeps the menu of pages.
+
+- **Add to your list** shows every picture and screen with its small picture. Tap one to add it. The list starts playing when you add the first one, and it goes after the screen that is up now.
+- Under each name, pick how long it stays up. The arrows move it, and the X takes it out.
+- Tap a small picture to put it on the panel and keep it there until you press play. Your team's game still takes the panel while **Games take over** is on. Tap one during a game and it stays over the game until you press play.
+- The line at the top says what's up, how long it has left and what comes next.
+
+A screen's settings, like which effect or the clock's look, are under the list while that screen stays up. When one of your pictures is on the panel, the top of **Home** shows it live.
+:::
+
+:::note[Coming in the next app update]
 On iPhone, when the panel is on **Clock**, **Look** sits right under **Choose what to show**, like on the device page: **Digital**, **Nixie tubes**, **Wall clock**, **Night dial**, **Flip cards**, **Old scoreboard** or **Ballpark sky** (see [The Clock page](/using/brightness-and-clock/#the-clock-page)). Tap one and the panel changes to it. With **Digital** picked, **Show date** is under the looks: turn it off and the date and AM or PM go away, and the numbers fill the screen. Both show once the panel runs firmware with them.
 
 On Android, with the panel on **Clock**, **Look** picks how the clock is drawn: **Digital**, **Nixie tubes**, **Wall clock**, **Night dial**, **Flip cards**, **Old scoreboard** or **Ballpark sky** (see [The Clock page](/using/brightness-and-clock/#the-clock-page)). The live screen at the top of **Home** shows the new one. **Show date** is under it while **Look** is **Digital**: off, the numbers fill the screen. Both show once the panel runs firmware with them, and the demo panel has them too.
+:::
+
+:::note[Coming in the next app update]
+On Android, **Choose what to show** is [your own list](/using/rotation/) of screens and pictures, as on the device page, in place of the picker for one page. It shows once the panel runs firmware with the list; on older firmware the picker stays.
+
+- **Add** opens small pictures of your [pictures](/using/pictures/) and the screens. Tap one to put it at the end of the list, then **Done**. The list starts playing with the first one you add.
+- Under each name, pick how long it stays up, from 5 seconds to an hour. The arrows move it, and **✕** takes it out.
+- Tap a picture in the list to put it on the panel and keep it there until you press play. The pause button keeps up whatever is on now.
+- Above the list is what's on the panel now and what comes next. While one screen stays up, its settings, like **Look**, are under the list.
+- **Games take over** is at the bottom: one of your games takes the panel from the list near its start, and the list goes on after the final.
+
+If another phone or the device page changed the list a moment before you moved, timed or took one out, the app says **Your list just changed, so nothing was saved** and shows the new list. One you add still goes in, at the end of the new list. The demo panel has the list too.
 :::
 
 If the app loses its connection to the panel for a moment while the panel still answers, **Reconnecting…** shows at the top of **Home** until it's back. If the panel doesn't answer at all, **Home** says **Can't reach** and the panel's name, with what to check.

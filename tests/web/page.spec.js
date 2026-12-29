@@ -6576,6 +6576,41 @@ test("the board names the page while the panel starts sending its screen", async
   await expect(page.locator("#pageView")).toBeHidden();
 });
 
+// The panel's line and "Last play: ..." under it, on the board drawn without the live picture.
+test("the board says the last play once", async ({ page, request }) => {
+  await reset(request);
+  const g = (await (await request.get("/gameday/state")).json()).game;
+  const run = "K.Milton right guard to CIN 44 for 6 yards (J.Owens).";
+  const long = run + " " + "PENALTY on IND, Holding, declined. ".repeat(5);
+  const FOOTBALL = 0, BASKETBALL = 2, HOCKEY = 3;
+  // [what, sport, the panel's line, the play, whether "Last play: ..." shows]
+  const cases = [
+    ["Last play off", FOOTBALL, "2nd & 7 at JAX 18 | 8:12 - 2nd", run, true],
+    ["Last play on", FOOTBALL, run, run, false],
+    ["other items around it", FOOTBALL, `2nd & 4 at CIN 44 | ${run} | Drive: 5 plays, 31 yards | CIN 61% to win`, run, false],
+    ["cut short", FOOTBALL, `2nd & 4 at CIN 44 | ${long.slice(0, 157)}... | CIN 61% to win`, long, false],
+    ["another play, cut short", FOOTBALL, "T.Other up the middle...", long, true],
+    ["another play that starts the same", FOOTBALL, "Kickoff returned 31 yards", "Kickoff", true],
+    ["dots alone", FOOTBALL, "...", run, true],
+    ["a team's rebound", BASKETBALL, "PHI rebound", "Team rebound", false],
+    ["a team's rebound in football", FOOTBALL, "PHI rebound", "Team rebound", true],
+    ["a line break", BASKETBALL, "Baker bad pass turnover", "Baker bad pass\nturnover", false],
+    ["two dots", BASKETBALL, "Foul on Antonio Baker Jr.", "Foul on Antonio Baker Jr..", false],
+    ["a substitution under a held play", BASKETBALL, "DAL rebound", "Baker subbing in for Cole", true],
+    ["a goal before its scorer", HOCKEY, "assists: N. Pionk (1)", ", assists: N. Pionk (1)", false],
+  ];
+  for (const [what, sport, status, lp, shows] of cases) {
+    await reset(request, { game: { ...g, ...LIVE, sport, lp }, status }, ["screen"]);
+    await page.goto("/");
+    await expect(page.locator("#ticker"), what).toHaveText(status);
+    await expect(page.locator("#ticker"), what).toBeVisible();
+    await expect(page.locator("#play"), what).toHaveText(shows ? "Last play: " + lp : "");
+    // On a phone the line wraps: cut short there, it would hide the only copy of the play.
+    await page.setViewportSize({ width: 360, height: 780 });
+    expect(await page.locator("#ticker").evaluate((el) => el.scrollWidth - el.clientWidth), what + ", cut off").toBeLessThanOrEqual(0);
+  }
+});
+
 test("on firmware without the live screen the board names the page the panel shows", async ({ page, request }) => {
   await reset(request, { mode: 5, game: { s: "NOT_FOUND", l: "nfl" }, next: [] }, ["screen"]);
   await page.goto("/");
