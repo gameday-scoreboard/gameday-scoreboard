@@ -10883,10 +10883,15 @@ test("the list: an arrow keeps the focus on the row it moved, also with the same
   await page.keyboard.press("Enter");
   await expect.poll(() => rotRows(page)).toBe("Clock/60* Clock/30 Weather/60 Effects/30");
   await expect(page.getByRole("button", { name: "Move up Clock, 2 of 4" })).toBeFocused();
-  await page.keyboard.press("Enter");
   // Two Clocks trade places: to the panel only their times changed, so the same
-  // place stays up. Read once, before the panel's answer could put it right.
+  // place stays up. The panel's answer waits, or it could put a wrong guess right.
+  let go;
+  const held = new Promise((r) => { go = r; });
+  await page.route(/\/gameday\/state/, async (r) => { await held; await r.fallback(); });
+  await page.keyboard.press("Enter");
   expect(await rotRows(page)).toBe("Clock/30* Clock/60 Weather/60 Effects/30");
+  go();
+  await expectSet(request, { rots: "Mine=clock|30,clock|60,weather|60,effects|30" });
   // At the top there is no further up
   await expect(page.getByRole("button", { name: "Move down Clock, 1 of 4" })).toBeFocused();
   await page.getByRole("button", { name: "Take out Effects" }).focus();
