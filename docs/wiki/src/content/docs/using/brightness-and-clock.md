@@ -148,7 +148,7 @@ The app and the settings backup have the same settings.
 :::note[Coming in the next app update]
 The app calls **Showing** **Choose what to show**, as the device page does.
 
-On iPhone it's the same list as on the device page, once the panel runs firmware with the list. Tap a picture there to keep it up, and the scores keep coming in behind it. With older firmware it still picks one page.
+It's the same list as on the device page, once the panel runs firmware with the list. Tap a picture there to keep it up, and the scores keep coming in behind it. With older firmware it still picks one page.
 :::
 
 The page you pick stays up through restarts and power cuts, until somebody picks another. Effects is the one exception: after a crash or a freeze the panel starts on the Scoreboard, in case the effect caused it.

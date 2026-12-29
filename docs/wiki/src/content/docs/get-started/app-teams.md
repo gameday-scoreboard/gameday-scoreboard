@@ -32,6 +32,10 @@ On iPhone, the chooser has **NWSL** too: a tab while you have an NWSL team, and 
 In the chooser's **On now** tab, a search that matches none of today's games lists the matching teams under a **Teams** heading instead, so a team that isn't playing today still turns up.
 
 :::note[Coming in the next app update]
+On Android, **On now** starts with the leagues you follow, your favorites' and the ones on in **Live games**, and says which, like **Games in NFL and NHL**. **Show every league** adds the rest of today's games. If some leagues don't load, **Couldn't load** names them; open the tab again in a moment and it tries again.
+:::
+
+:::note[Coming in the next app update]
 On iPhone and Android, when the phone can't reach ESPN for today's games (no internet, or a network that blocks it), **On now** says **Couldn't load today's games. Check your connection.** in place of **No games today**. Tap **Try again** once you're back online.
 :::
 
@@ -42,6 +46,10 @@ Each league tab in the chooser starts with that league's games today, under the 
 Each playlist has **Options** under its teams, with the device page's playlist options: **Plays on** (tap the days, then set **From** and **To**), **Only this list's games**, and **Only today's games** (**Same as Favorites**, **On** or **Off**). The playlist's row shows its schedule, like "Weekends 8:00 PM to 2:00 AM". **Options** shows once the panel runs firmware with playlist options. See [Playlists](/using/playlists/).
 
 **Sports** under a playlist's teams has a button for each league: tap one to put it in the playlist, and again to take it out. The line under them says what the playlist plays, like "Plays live NFL games. Its teams take over while their game is on." A playlist with a sport hides **Only this list's games** and **Only today's games**, and its row lists its sports after its teams. **New playlist** works with no favorites, for a playlist of sports only. While one plays, **Home** says so, like "Playing your Sunday playlist: live NFL games, and its teams while they play". **Sports** shows once the panel runs firmware with sports in playlists. See [Sports in a playlist](/using/playlists/#sports-in-a-playlist).
+
+:::note[Coming in the next app update]
+On Android, **Sports** shows the leagues in the playlist at the top, and **More leagues** under them has every league by sport. Tap a sport to open it, then a league to put it in the playlist or take it out.
+:::
 
 While a tournament is on, **Playing** has a **Tournaments** group after the sport rows with a row for it, like **Bowl season**, **NFL playoffs** or **NCAA volleyball**. Pick one to play it in Favorite teams, and **Home** says what it plays, like "Playing Bowl season: bowl games and the CFP, and your teams while they play". Pick **All favorites**, a sport row or a playlist to stop it. The demo panel offers **Bowl season** all year, so you can try it there. The rows show once the panel runs firmware with them. See [Tournament rows](/using/playlists/#tournament-rows-bowl-games-nfl-playoffs-and-ncaa-volleyball).
 

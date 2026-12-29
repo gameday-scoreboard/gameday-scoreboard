@@ -96,7 +96,7 @@ The rest of the choices:
 The Game Day app has all of these choices except **Keep score**, the sports with **All NFL live games** and **Another NFL team...** included.
 
 :::note[Coming in the next app update]
-On iPhone, **Showing** becomes [your list](/using/rotation/), once the panel runs firmware with the list. Tapping a picture there keeps it up and your list stays on. A remote button for a page still stops the list.
+In the app, **Showing** becomes [your list](/using/rotation/), once the panel runs firmware with the list. Tapping a picture there keeps it up and your list stays on. A remote button for a page still stops the list.
 :::
 
 A button set to a team, a playlist, a sport, a league, **All favorites** or **Live games** also brings the panel back to the scoreboard when another page is up, so the press always shows. If the [Clock](/using/brightness-and-clock/#choose-what-to-show-the-scoreboard-or-the-clock), the [Smart board](/using/smart-board/) or an [effect](/using/effects/) is up, the button switches back to **Scoreboard** and shows what you pressed. If **After the final** has the clock, the Smart board or an effect up between games, the press ends that too: the panel stays on what you pressed, and the clock, Smart board or effect comes back only after your next game's final. A button set to **Nothing** still does nothing.
