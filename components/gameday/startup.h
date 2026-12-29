@@ -399,14 +399,16 @@ struct OffWifiScreen {
 static const uint32_t FIX_NO_PHONE_MS = 20 * 1000;
 static const uint32_t FIX_PRESS_MS = 3 * 60 * 1000;
 
-// What the boot screen (firmware/pages/boot.yaml) keeps between polls for
-// the fix, in one static where YAML globals cost a component apiece. All
-// zero at start, so it sits in .bss with no copy in flash. Main loop only.
+// What the boot screen (firmware/pages/boot.yaml) keeps between polls, most
+// of it for the fix, in one static where YAML globals cost a component
+// apiece. All zero at start, so it sits in .bss with no copy in flash. Main
+// loop only.
 struct BootFixKeep {
   uint32_t back_on_ms = 0;  // millis() when Back on started, 0 for none
   uint8_t bar_still = 0;    // the bar stands still at BootLines.left + 1 percent, 0 while it moves
   bool shown = false;       // a step of the fix showed since the panel last joined
   bool join_fails = false;  // OffWifiFacts.join_fails, since the panel last joined
+  uint8_t drawn = 0;        // boot_drawn_key of the lines on the screen, 0 before the first
 };
 inline BootFixKeep &boot_fix_keep() {
   static BootFixKeep keep;
@@ -530,10 +532,25 @@ struct BootLines {
   int8_t left = -1;          // the bar standing still at this percent, -1 none
 };
 
+// What the lines' places depend on besides their words. Never 0.
+inline uint8_t boot_drawn_key(int layout, bool busy) { return (uint8_t) (0x80 | layout << 1 | (busy ? 1 : 0)); }
+
+// True when the screen already shows these lines in this layout: shown is the
+// four labels' text and key the boot_drawn_key they were drawn with.
+inline bool boot_lines_drawn(const char *const shown[4], uint8_t key, const BootLines &l, int layout) {
+  if (key != boot_drawn_key(layout, l.busy))
+    return false;
+  for (int i = 0; i < 4; i++) {
+    if (strcmp(shown[i], l.line[i]) != 0)
+      return false;
+  }
+  return true;
+}
+
 // Room for the fix's lines that write a name into the words.
 struct FixText {
-  char lead[48];     // "Can't find <network>" and the like: a network's name is up to 32 bytes
-  char tail[24];     // "the top button", "Press the BOOT button"
+  char lead[56];     // "Can't find <network>" and the like: a network's name is up to 32 bytes
+  char tail[40];     // "the top button", "New Wi-Fi? Press the BOOT button"
   char hotspot[24];  // "Game Day 2f6a70"
 };
 
