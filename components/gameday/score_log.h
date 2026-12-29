@@ -11,6 +11,8 @@
 // ticker already lists the goals) keep no log. Pure, for the host tests.
 
 #include <algorithm>
+#include <cstdio>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -195,11 +197,12 @@ inline uint32_t game_point(const GameSnapshot &g) {
     return UINT32_MAX;
   const uint32_t period = (uint32_t) std::clamp(g.period, 0, 1000) * kPart;
   if (g.sport == Sport::BASEBALL) {
-    static constexpr const char *kHalves[] = {"Top", "Mid", "Bot", "End"};
-    uint32_t half = 0;
-    for (uint32_t i = 0; i < 4; i++) {
-      if (g.short_detail.rfind(kHalves[i], 0) == 0)
-        half = i;
+    uint32_t half = 0;  // "Top 6th", "Mid 6th", "Bot 6th", "End 6th"
+    switch (g.short_detail.empty() ? 'T' : g.short_detail[0]) {
+      case 'M': half = 1; break;
+      case 'B': half = 2; break;
+      case 'E': half = 3; break;
+      default: break;
     }
     return period + half * 8 + (uint32_t) std::clamp<int>(g.mlb.outs, 0, 3);
   }
@@ -238,48 +241,42 @@ class ScoreLog {
         return;
       if (this->games_.size() >= kGames)
         this->games_.erase(this->games_.begin());
-      Game fresh;
-      fresh.event_id = cur.event_id;
-      fresh.team_abbr = cur.team_abbr;
-      fresh.team_score = cur.team_score;
-      fresh.opp_score = cur.opp_score;
-      fresh.last_read = cur.read_no;
-      this->games_.push_back(fresh);
+      auto fresh = std::make_unique<Game>();
+      fresh->event_id = cur.event_id;
+      fresh->now = std::make_unique<Board>();
+      fresh->now->team_abbr = cur.team_abbr;
+      fresh->now->team_score = cur.team_score;
+      fresh->now->opp_score = cur.opp_score;
+      fresh->last_read = cur.read_no;
+      this->games_.push_back(std::move(fresh));
       return;
     }
     const bool new_read = cur.read_no == 0 || cur.read_no != g->last_read;
     g->last_read = cur.read_no;
-    if (!lower_(*g, cur)) {
-      if (g->held) {
-        g->held = false;
-        g->back = Board{};
-      }
-      take_(*g, cur);
+    if (!lower_(*g->now, cur)) {
+      g->back.reset();
+      take_(*g->now, cur);
       return;
     }
     const uint32_t at = detail::game_point(cur);
-    if (at < g->rise)
+    if (at < g->now->rise)
       return;  // from before the score: an old copy
-    const bool past = at > g->rise;
+    const bool past = at > g->now->rise;
     if (new_read) {
-      if (!g->held) {
-        g->held = true;
+      if (g->back == nullptr) {
         g->back_since = now_ms;
-        g->back = *g;
+        g->back = std::make_unique<Board>(*g->now);
       }
       // Older than what was logged since the score came off
-      if (lower_(g->back, cur) && at < g->back.rise)
+      if (lower_(*g->back, cur) && at < g->back->rise)
         return;
-      take_(g->back, cur);
+      take_(*g->back, cur);
     } else if (cur.state != GameState::POST || !past) {
       return;  // a redraw is no second read; a final needs none, it can't be an old copy
     }
-    if (!g->held || now_ms - g->back_since < kScoreBackHoldMs || !(past || cur.state == GameState::POST))
+    if (g->back == nullptr || now_ms - g->back_since < kScoreBackHoldMs || !(past || cur.state == GameState::POST))
       return;
-    Board real = std::move(g->back);
-    static_cast<Board &>(*g) = std::move(real);
-    g->back = Board{};
-    g->held = false;
+    g->now = std::move(g->back);
   }
 
   // The game's lines, oldest first: "Q1 7:12 Lamb 12 yd pass, DAL 7-0". A
@@ -287,12 +284,16 @@ class ScoreLog {
   std::vector<std::string> lines(const std::string &event_id) const {
     std::vector<std::string> out;
     for (const auto &g : this->games_) {
-      if (g.event_id != event_id)
+      if (g->event_id != event_id)
         continue;
-      for (const auto &e : g.entries)
-        out.push_back(e.unsure ? e.what
-                               : e.what + ", " + e.abbr + " " + std::to_string(e.score) + "-" +
-                                     std::to_string(e.other));
+      for (const auto &e : g->now->entries) {
+        out.push_back(e.what);
+        if (e.unsure)
+          continue;
+        char score[28];
+        snprintf(score, sizeof(score), " %d-%d", e.score, e.other);
+        out.back().append(", ").append(e.abbr).append(score);
+      }
     }
     return out;
   }
@@ -317,20 +318,22 @@ class ScoreLog {
     uint32_t rise{0};  // detail::game_point of the read that last raised a score
     std::vector<Entry> entries;
   };
-  struct Game : Board {
+  struct Game {
     std::string event_id;
-    uint32_t last_read{0};   // its read_no
-    bool held{false};        // reads have a lower score than ours, not believed yet
-    uint32_t back_since{0};  // now_ms of the first of them
-    Board back;              // the list if they are right, kept up with them; empty when not held
+    std::unique_ptr<Board> now;  // the list, never null
+    uint32_t last_read{0};  // its read_no
+    // Reads have a lower score than ours, not believed yet: the list if they
+    // are right, kept up with them, and now_ms of the first of them.
+    std::unique_ptr<Board> back;
+    uint32_t back_since{0};
   };
 
   Game *find_(const std::string &event_id) {
     for (size_t i = 0; i < this->games_.size(); i++) {
-      if (this->games_[i].event_id != event_id)
+      if (this->games_[i]->event_id != event_id)
         continue;
       std::rotate(this->games_.begin() + i, this->games_.begin() + i + 1, this->games_.end());
-      return &this->games_.back();
+      return this->games_.back().get();
     }
     return nullptr;
   }
@@ -518,7 +521,7 @@ class ScoreLog {
       goal(last == OURS, false, true);
   }
 
-  static void push_(Board &g, Entry e, const std::string &period, const std::string &clock, const std::string &what) {
+  static void push_(Board &g, Entry &&e, const std::string &period, const std::string &clock, const std::string &what) {
     e.what = period;
     if (!clock.empty() && clock != "0:00" && clock != "0.0")
       e.what += (e.what.empty() ? "" : " ") + clock;
@@ -528,7 +531,7 @@ class ScoreLog {
       g.entries.erase(g.entries.begin());
   }
 
-  std::vector<Game> games_;  // followed least recently first
+  std::vector<std::unique_ptr<Game>> games_;  // followed least recently first
 };
 
 // The halftime or final ticker with the headline (a final only) and the
