@@ -53,6 +53,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 ### 🐛 Fixes
 
 - 🔳 The start-up and Wi-Fi setup screens fill 128x128, 192x64 and 256x64 screens, where they sat in the top left corner. The QR code on a 128x128 is half again as big
+- ⛳ Follow an LPGA golfer and the **Golf** page now comes up for the whole round while they're still in the tournament, where it never did. The same goes for the DP World Tour when ESPN says a round is being played
 - ⛈️ A heavy thunderstorm says **Storms** with its picture on the **Weather** page and card, where the words were missing
 - 🔑 When the app and the panel's hotspot page give it different passwords for the same Wi-Fi, the panel keeps the one that worked. The app's typo could hold up the next start by a minute
 - 🏈 With **Last play** on, the device page's Home says the last play once when the live picture isn't up, where it said it twice

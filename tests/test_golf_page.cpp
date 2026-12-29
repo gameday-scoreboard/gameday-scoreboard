@@ -1358,6 +1358,26 @@ static void test_page_pick() {
   CHECK_EQ(golf_page_pick(boards, failed, pga | lpga, true, now).slot, 0);
   boards[1] = pick_board(GolfState::IN, true, now - 600, now + day, true);
   CHECK_EQ(golf_page_pick(boards, failed, pga | lpga, true, now).slot, 1);
+  // A followed golfer on both: the PGA Tour's while theirs is on the course,
+  // the LPGA's, which lists no holes, once that one is done or was cut
+  boards[1].league = League::LPGA;
+  boards[0] = pick_board(GolfState::IN, true, now - 600, now + day, true);
+  boards[0].league = League::PGA;
+  boards[0].rows[0].thru = 17;
+  CHECK_EQ(golf_page_pick(boards, failed, pga | lpga, true, now).slot, 0);
+  boards[0].rows[0].thru = 18;
+  CHECK_EQ(golf_page_pick(boards, failed, pga | lpga, true, now).slot, 1);
+  boards[0].rows[0].thru = 5;
+  boards[0].rows[0].gone = GolfGone::CUT;
+  CHECK_EQ(golf_page_pick(boards, failed, pga | lpga, true, now).slot, 1);
+  // The LPGA golfer cut too: neither is playing, so the tours' order
+  boards[1].rows[0].gone = GolfGone::CUT;
+  CHECK_EQ(golf_page_pick(boards, failed, pga | lpga, true, now).slot, 0);
+  // A golfer done for the day still beats a tour with nobody followed
+  boards[1].rows[0].favorite = false;
+  boards[0].rows[0].gone = GolfGone::NO;
+  boards[0].rows[0].thru = 18;
+  CHECK_EQ(golf_page_pick(boards, failed, pga | lpga, true, now).slot, 0);
   // A fresh final beats scores in progress gone old
   boards[1] = pick_board(GolfState::IN, true, now - 2 * 3600, now + day, true);
   boards[0] = pick_board(GolfState::POST, false, now - 600, now - day);

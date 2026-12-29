@@ -237,7 +237,8 @@ void GamedayComponent::sport_tick_() {
   ::espn::SportUp want = ::espn::SportUp::NONE;
   const bool board = this->sport_board_();
   const bool golf_was_on = p.golf_on;
-  p.golf_on = false;
+  const bool golf_was_mine = p.golf_mine;
+  p.golf_on = p.golf_mine = false;
   if (this->sport_look_()) {
     const int64_t t = (int64_t) this->time_->timestamp_now();
     const bool live = this->sport_live_();
@@ -264,7 +265,7 @@ void GamedayComponent::sport_tick_() {
         golf_known = false;
         continue;
       }
-      golf_due = golf_due || ::espn::golf_on_for(b);
+      golf_due = golf_due || ::espn::golf_on_course(b);
       golf = golf || (live ? ::espn::golf_round_on(b) : ::espn::golf_on_for(b));
     }
     const uint32_t held = this->ufc_held_();
@@ -284,9 +285,10 @@ void GamedayComponent::sport_tick_() {
       for (const BoardData &d : this->boards_.of)
         race = race || ::espn::f1_holds(d.week, t, this->board_follows_(d));
 #endif
-      const bool film = !golf && golf_was_on && slots != 0 &&
+      const bool film = golf_was_on && slots != 0 &&
                         ::espn::golf_film_on(this->golf_page_.ps, now, this->golf_page_pick_());
       p.golf_on = ::espn::golf_stays(golf, golf_was_on, film, race || ufc);
+      p.golf_mine = ::espn::golf_brightens(golf_due, golf_was_mine, !live && film && p.golf_on);
 #if RACING_BOARDS()
       const ::espn::SportUp next_race = this->board_up_next_(p.turn.up, t, p.golf_on);
 #else
@@ -295,10 +297,9 @@ void GamedayComponent::sport_tick_() {
       want = ::espn::sport_want(p.turn.up, ::espn::f1_wants(this->f1_data_.week, t, this->f1_follows_(), p.golf_on),
                                 p.golf_on, ufc, next_race);
     }
-    // After the game waits for a round's last films too, and a followed
-    // golfer's keep a dimmed night bright
-    ::espn::sport_note(p.on, ::espn::kLiveGolf, slots != 0, golf_known || golf || p.golf_on, golf || p.golf_on,
-                       golf_due ? 1 : 0, golf_due || (p.golf_on && !live));
+    // After the game waits for a round's last films too, and those of
+    // a golfer seen on the course keep a dimmed night bright
+    ::espn::golf_note(p.on, slots != 0, golf_known, golf || p.golf_on, golf_due, golf_due || p.golf_mine);
   }
   const ::espn::SportUp was = this->sport_page_();
   // Keep score covers the board, so a win would play behind it
