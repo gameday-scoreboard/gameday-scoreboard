@@ -48,6 +48,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 - 🖼️ Waveshare panels updated over Wi-Fi get the **Pictures** tab, with room for a whole library of pictures and GIFs instead of 4
 - 🔖 Open the device page at an address you pick, like `scoreboard.local`: type a name under **Your own address**, under **Name and address** on the Device tab. The address the panel came with still works, and the Game Day app keeps using it
 - 🪧 **Posters**, a new **Look** for the Weather page: the UV index, wind gusts, when storms start, today's rain, snow, the moon and more take turns, each as big as fits over a moving picture. Pick it under **Weather** on the Display tab
+- ⛳ On a 128x128 or 256x64 screen, the **Golf** page's leaderboard looks like the one on a golf broadcast: a table with the round, each golfer's place, flag, holes played and total, and a tall gold row for whoever leads alone
 
 ### 🐛 Fixes
 
