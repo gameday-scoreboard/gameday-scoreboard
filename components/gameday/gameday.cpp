@@ -21,6 +21,7 @@
 
 #include "cert_trust.h"
 #include "f1_circuits.h"
+#include "forwarded_read.h"
 #include "gzip_stream.h"
 #include "logo_lru.h"
 #include "panel_text.h"
@@ -249,6 +250,9 @@ class EspnConn {
   void set_stop(const ::espn::ReadStop &stop) { this->stop_ = stop; }
   // A client is set up, open or not: its buffers are held.
   bool is_open() const { return this->client_ != nullptr; }
+  // The open connection's server is one the panel could verify, or a bench's
+  // plain http one. False for one it reads anyway (cert_trust.h).
+  bool vouched() const { return this->vouched_; }
   // Frees the client, its buffers and its socket. The next get() opens anew.
   void close() {
     if (this->client_ != nullptr)
@@ -269,6 +273,7 @@ class EspnConn {
   bool gzip_set_{false};
   bool live_{false};  // a connection is open from an earlier read
   bool https_{false};  // the client was set up for https (its certificates)
+  bool vouched_{true};  // set at each connect
   uint32_t connects_{0};
   ::espn::ReadStop stop_;
 };
@@ -337,9 +342,11 @@ esp_err_t EspnConn::event_(esp_http_client_event_t *evt) {
   auto *self = static_cast<EspnConn *>(evt->user_data);
   if (self == nullptr)
     return ESP_OK;
-  if (evt->event_id == HTTP_EVENT_ON_CONNECTED)
+  if (evt->event_id == HTTP_EVENT_ON_CONNECTED) {
     self->connects_++;
-  else if (evt->event_id == HTTP_EVENT_ON_HEADER && self->reply_ != nullptr && evt->header_key != nullptr &&
+    // The handshake just ran on this task (esp_http_client_open).
+    self->vouched_ = !self->https_ || !::espn::handshake_unverified();
+  } else if (evt->event_id == HTTP_EVENT_ON_HEADER && self->reply_ != nullptr && evt->header_key != nullptr &&
            evt->header_value != nullptr) {
     for (const char *keep : ESPN_KEEP)
       if (strcasecmp(evt->header_key, keep) == 0) {
@@ -5810,20 +5817,30 @@ std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::
   const uint32_t had = conn != nullptr ? conn->connects() : 0;
   std::shared_ptr<http_request::HttpContainer> container;
   ::espn::UnverifiedOk unverified_ok(::espn::Source::SCORES);
-  if (conn != nullptr) {
+  bool alone = conn == nullptr;
+  if (!alone) {
     // A kept connection sets its headers from constants (EspnConn::get), so
-    // the reads of a live game build no header lists.
+    // the reads of a live game build no header lists. It counts each connect
+    // it made (EspnConn::event_).
     container = conn->get(url, gzip, this->http_->get_timeout());
-  } else {
-    // http_request takes lists; it sets up a new client for each read anyway.
+    this->espn_conns_ += conn->connects() - had;
+    // It doesn't follow a new address; http_request, below, does.
+    alone = ::espn::leave_for_forward(container, conn->vouched(), this->read_time_up_(), [conn]() { conn->close(); });
+    if (alone) {
+      ESP_LOGI(TAG, "ESPN forwards %s", url.c_str());
+      this->espn_answers_++;  // the forward itself
+      this->espn_requests_++;
+    }
+  }
+  if (alone) {
+    // http_request takes lists; it sets up a new client for each read anyway,
+    // which opens one connection when it gets an answer.
     std::vector<http_request::Header> headers = {{"User-Agent", USER_AGENT}, {"Accept", ESPN_ACCEPT}};
     if (gzip)
       headers.push_back({"Accept-Encoding", "gzip"});
     container = this->http_->get(url, headers, {ESPN_KEEP[0], ESPN_KEEP[1]});
+    this->espn_conns_ += container != nullptr ? 1 : 0;
   }
-  // A read through http_request opens its own connection, when it gets an
-  // answer; a kept one counts each connect it made (EspnConn::event_).
-  this->espn_conns_ += conn != nullptr ? conn->connects() - had : (container != nullptr ? 1 : 0);
   this->espn_status_.answered(container == nullptr ? 0 : container->status_code, millis());
   if (container == nullptr) {
     ESP_LOGW(TAG, "Request failed: %s", url.c_str());
