@@ -84,11 +84,16 @@ struct HandTyped {
   // A try started while the screen still reported an earlier one's failure
   // (the same name and password saved again), which isn't this try's.
   bool stale : 1;
-  HandTyped() : joining(false), failed(false), stale(false) {}
+  // The same name and password again with the earlier try still going, like a
+  // reload of the hotspot's Joining page: the screen goes on counting from
+  // the first, so nothing it says is this try's.
+  bool again : 1;
+  HandTyped() : joining(false), failed(false), stale(false), again(false) {}
 
-  void start() {
+  void start(bool same_as_running) {
     this->failed = false;
     this->stale = true;
+    this->again = same_as_running;
   }
   // saved_networks gave up on the try. True when its "didn't join" starts
   // now: the screen hadn't called it failed already.
@@ -96,6 +101,7 @@ struct HandTyped {
     const bool marks = !this->failed;
     this->failed = false;
     this->stale = false;
+    this->again = false;
     return marks;
   }
   // What the screen says on each poll; failed_ms is its last failure, 0 for
@@ -106,7 +112,7 @@ struct HandTyped {
     this->joining = joining_now;
     if (joining_now) {
       this->failed = false;
-      this->stale = false;
+      this->stale = this->again;
       return false;
     }
     if (failed_ms == 0 || this->failed || this->stale)
@@ -118,6 +124,7 @@ struct HandTyped {
   void joined() {
     this->joining = false;
     this->failed = false;
+    this->again = false;
   }
 };
 

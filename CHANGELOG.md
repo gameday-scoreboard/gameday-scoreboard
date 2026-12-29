@@ -47,6 +47,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 ### 🐛 Fixes
 
 - ⛈️ A heavy thunderstorm says **Storms** with its picture on the **Weather** page and card, where the words were missing
+- 🛜 A panel that lost its Wi-Fi no longer stays on **Joining** for good after a wrong password on its **Game Day** hotspot page, when you had forgotten every network under **Wi-Fi networks**. With two networks saved, that page asks for the password of the one the panel names
 
 ## v2026.12.2
 

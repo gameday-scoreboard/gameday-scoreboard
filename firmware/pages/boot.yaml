@@ -191,10 +191,10 @@ globals:
     type: std::string
     initial_value: ''
   # The network the Lost Wi-Fi screen names, as gameday::panel_text gives
-  # it, so the label's own text compares equal. boot_refresh sets it when
-  # SavedNetworks::lost_network() gives another name than boot_lost_picked,
-  # its fnv1_hash(), so nothing is allocated on the other polls. Main loop
-  # only.
+  # it, so the label's own text compares equal. boot_refresh sets it at a
+  # join and when SavedNetworks::lost_network() gives another name than
+  # boot_lost_picked, its fnv1_hash(), so nothing is allocated on the other
+  # polls. Main loop only.
   - id: boot_lost_name
     type: std::string
     initial_value: ''
@@ -514,6 +514,9 @@ script:
               id(boot_was_setup) = false;
               id(boot_app_ssid).clear();
               id(boot_joined_ssid) = ssid;
+              // The next outage names it until lost_network() has another.
+              if (::espn::boot_lost_renamed(id(boot_lost_picked), fnv1_hash(ssid)))
+                id(boot_lost_name) = gameday::panel_text(std::string(ssid));
               // Marked as shown only once it draws (below), so a join that
               // never gets to it (a sign-in page, a drop during the moment)
               // keeps it for the next.
@@ -685,10 +688,8 @@ script:
             } else if (lost) {
               char ssid[wifi_list::SSID_SIZE];
               const uint32_t picked = id(gd_networks).lost_network(ssid);
-              if (picked != id(boot_lost_picked)) {
-                id(boot_lost_picked) = picked;
-                id(boot_lost_name) = gameday::panel_text(*ssid != '\0' ? std::string(ssid) : w->get_sta().get_ssid().str());
-              }
+              if (::espn::boot_lost_renamed(id(boot_lost_picked), picked))
+                id(boot_lost_name) = gameday::panel_text(std::string(ssid));
             } else if (s.what != OffWifi::SETUP) {
               name = network();
             }

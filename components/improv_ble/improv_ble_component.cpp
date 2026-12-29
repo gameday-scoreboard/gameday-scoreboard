@@ -1052,7 +1052,7 @@ bool ImprovBLEComponent::lost_note_(wifi_list::LostEvent e) {
   return true;
 }
 
-void ImprovBLEComponent::set_trying_unsaved(bool trying, const char *ssid) {
+void ImprovBLEComponent::set_trying_unsaved(bool trying, const char *ssid, bool again) {
   // Nothing to end: a join ended it already, or nothing was tried.
   if (!trying && !this->lost_unsaved_.load())
     return;
@@ -1061,7 +1061,7 @@ void ImprovBLEComponent::set_trying_unsaved(bool trying, const char *ssid) {
     this->lost_quiet_until_ = std::max<uint32_t>(millis() + wifi_list::HANDOVER_QUIET_MS, 1);
   bool marks = false;
   if (trying)
-    this->typed_.start();
+    this->typed_.start(again);
   else
     marks = this->typed_.over();
   // Over with the panel still off Wi-Fi: the network typed didn't join.

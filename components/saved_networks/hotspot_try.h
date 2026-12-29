@@ -54,6 +54,10 @@ struct HotspotTry {
     copy_(this->net.ssid, ssid, SSID_SIZE);
     copy_(this->net.password, password, PASSWORD_SIZE);
   }
+  // Whether that is what is being tried now.
+  bool joining(const char *ssid, const char *password) const {
+    return this->state == TryState::JOINING && this->typed == slot_hash(ssid, password);
+  }
   void fail(uint32_t now) {
     if (this->state != TryState::JOINING)
       return;

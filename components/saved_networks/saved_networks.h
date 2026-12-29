@@ -231,8 +231,7 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
     wifi_list::TryState state;
     // Why the panel can't get back on. JOIN_FAILS is about ssid.
     wifi_list::LostReason reason;
-    // The network tried or joined, else the saved one whose joins fail, else
-    // the first saved one.
+    // The network tried or joined, else the one lost_network() names.
     char ssid[wifi_list::SSID_SIZE];
   };
   // from_page: the page that waits for the join is asking. Safe from the HTTP
@@ -241,8 +240,10 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // The saved network the panel is off, for its screen and the app: the one
   // whose joins fail, else the first saved one. With the reason unknown (a
   // try starts it over) the one named before stays until the next join, as in
-  // fix_wants_password(). ssid is blank with nothing saved. Returns the
-  // name's fnv1_hash(), so a caller can tell a change. Main loop only.
+  // fix_wants_password(). With nothing saved, the network it still tries.
+  // Returns the name's fnv1_hash(), so a caller can tell a change, or 0 with
+  // ssid blank: nothing saved and ESPHome between two tries, so ask again.
+  // Main loop only.
   uint32_t lost_network(char (&ssid)[wifi_list::SSID_SIZE]);
   // A join was refused over its password. For the network typed on the hotspot
   // page, the first one has it tried again at once and the second ends its
@@ -339,6 +340,9 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   wifi::WiFiAP fallback_ap_();  // spare_.fallback_to for set_sta(); main loop only
   // The saved name with this fnv1_hash(), nullptr for none. Under mutex_.
   const char *saved_ssid_(uint32_t hash) const;
+  // The saved network the screen, the app and the hotspot page name for this
+  // reason; blank with nothing saved. Under mutex_.
+  const char *lost_name_(wifi_list::LostReason reason) const;
   void hotspot_timeout_();
   void hotspot_try_again_();
   void end_hotspot_hold_();  // main loop only
@@ -372,8 +376,8 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // Written on the event task, read on the HTTP task.
   std::atomic<uint32_t> join_failed_{0};
   // fnv1_hash() of the name lost_network() last gave, 0 since the last join.
-  // Main loop only.
-  uint32_t lost_named_{0};
+  // Written on the main loop, read on the HTTP task.
+  std::atomic<uint32_t> lost_named_{0};
   // The hotspot is up past its join. Written on the main loop, read on the
   // HTTP task.
   std::atomic<bool> hotspot_held_{false};

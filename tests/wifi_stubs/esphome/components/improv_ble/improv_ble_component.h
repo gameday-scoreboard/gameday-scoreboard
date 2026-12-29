@@ -42,7 +42,9 @@ class ImprovBLEComponent {
   // joins out of the advert (lost_reason.h), and how many tries began. A
   // restart ends one too. tried: the name a try started on, which its
   // "didn't join" names (the station list can be blank by its end).
-  void set_trying_unsaved(bool trying, const char *ssid = nullptr) {
+  // again: the last try began with the name and password of the one going.
+  void set_trying_unsaved(bool trying, const char *ssid = nullptr, bool again = false) {
+    this->again = trying && again;
     if (trying)
       this->unsaved_tries++;
     if (trying && ssid != nullptr)
@@ -51,6 +53,7 @@ class ImprovBLEComponent {
   }
   bool unsaved{false};
   int unsaved_tries{0};
+  bool again{false};
   std::string tried;
   // Stepped by the test: only the driver's events reach it on the panel.
   uint8_t lost_state{0};

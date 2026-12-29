@@ -413,6 +413,16 @@ inline BootFixKeep &boot_fix_keep() {
   return keep;
 }
 
+// Whether the lost steps' name has to be read again. shown: the hash of the
+// one on the screen. picked: SavedNetworks::lost_network()'s, 0 for no name
+// yet, which leaves the one shown and is asked again on the next poll.
+inline bool boot_lost_renamed(uint32_t &shown, uint32_t picked) {
+  if (picked == 0 || picked == shown)
+    return false;
+  shown = picked;
+  return true;
+}
+
 // Lost means there is a real saved network and the panel is not on it, in
 // two cases, deliberately different. On it at some point this boot and not
 // now is a drop: say so at once, the owner is watching a board that just

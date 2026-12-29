@@ -151,7 +151,8 @@ class ImprovBLEComponent final : public Component,
   // about the saved networks only. From components/saved_networks, on the
   // main loop, which ends it once that network is out of the live list or
   // saved. ssid names the network a try starts on (nullptr to end one).
-  void set_trying_unsaved(bool trying, const char *ssid = nullptr);
+  // again: with the same name and password as the try still going.
+  void set_trying_unsaved(bool trying, const char *ssid = nullptr, bool again = false);
   // A network typed by hand (the hotspot page, or sent over USB) is being
   // joined, or millis() when its join failed (0 for none), as the start-up
   // screen works it out (components/gameday/typed_join.h). Main loop only.
