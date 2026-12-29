@@ -1,0 +1,2 @@
+- try: On a 128-wide board, put on a soccer match with a goal by a player with a long name, like Bellingham. The row under the clock shows the whole name, without the minute when both don't fit.
+- bench: A goal in stoppage time by a player with a seven letter name reads like 45' Havertz, without the added minutes.

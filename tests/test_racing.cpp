@@ -206,6 +206,20 @@ static void test_parsers() {
     CHECK(m.s[4].kind == F1Kind::RACE);
   }
 
+  // A control character in a session's name is read as a space: the state
+  // sends the name, and has to stay JSON
+  {
+    std::string cd = doc;
+    const std::string fp1 = "\"abbreviation\":\"FP1\"";
+    const size_t at = cd.find(fp1);
+    CHECK(at != std::string::npos);
+    cd.replace(at, fp1.size(), "\"abbreviation\":\"FP\\u000b1\"");
+    F1Weekend c;
+    StrSource cs(cd);
+    CHECK(parse_f1_weekend_from(cs, kRaceNow, c));
+    CHECK_STR(f1_session_word(c.s[0]), "FP 1");
+  }
+
   // Not a scoreboard: false, the output untouched
   F1Weekend w2;
   std::string junk = "{\"hello\":1}";
