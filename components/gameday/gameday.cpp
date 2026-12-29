@@ -9052,7 +9052,7 @@ bool GamedayComponent::clock_now(::espn::ClkNow &t) const {
   return true;
 }
 
-void GamedayComponent::other_scores_view(::espn::OtherView &v) const {
+void GamedayComponent::other_scores_view(::espn::OtherView &v, bool games) const {
   v.n = 0;
   if (!this->favorites_mode_() || !this->clock_set_() || this->time_ == nullptr)
     return;
@@ -9063,13 +9063,18 @@ void GamedayComponent::other_scores_view(::espn::OtherView &v) const {
       break;
     if (!e.game.valid || this->fav_off_(e) || !this->fav_in_list_((size_t) e.slot - 1))
       continue;
+    // Beside two or four games, not one of those, nor a live score too old to
+    // stay among them.
+    if (games && (this->sport_.games.feed.shown(::espn::spot_event(e.game.event_id)) ||
+                  !::espn::games_board_read_counts(e.game.state == GameState::IN, millis() - e.read_ms)))
+      continue;
     const int64_t at = e.game.time_tbd ? ::espn::tbd_day_epoch(e.game.kickoff_epoch) : e.game.kickoff_epoch;
     in[n].game = &e.game;
     in[n].kick = ESPTime::from_epoch_local((time_t) at).to_c_tm();
     n++;
   }
   const struct tm now = this->time_->now().to_c_tm();
-  ::espn::other_scores(v, in, n, this->game_.valid ? this->game_.event_id.c_str() : "", now);
+  ::espn::other_scores(v, in, n, !games && this->game_.valid ? this->game_.event_id.c_str() : "", now);
 }
 
 // After midnight the forecast's first day is yesterday's: move it on a day,
