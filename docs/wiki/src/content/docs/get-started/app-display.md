@@ -31,6 +31,10 @@ On iPhone, **Celebrations** under **Display** has a **Try it** row, as on the de
 
 **Live pictures**, after the ticker, has the **Field strip** and **Win chance** switches. **Field strip** shows while the panel follows football and **Win chance** while it follows football or basketball, so a panel that follows only hockey, baseball or soccer has neither (see [Field and win chance](/using/device-page-display/#field-and-win-chance)). They show once the panel runs firmware with them.
 
+:::note[Coming in the next app update]
+On Android, **What did I miss?** comes after **Field and win chance** on the **Display** tab. **Play the scores you missed** is off until you turn it on. With it on, a panel turned on in the middle of a football game shows the live score, then plays the scores you missed and goes back to the game (see [What did I miss?](/using/football/#what-did-i-miss)). It shows once the panel runs firmware with it, and the demo panel has the switch too.
+:::
+
 On Android, **Team records**, after **Live pictures**, picks what a 128-wide board does with the records under the logos while a game is on: **At breaks** hides them while the clock runs and brings them back when it stops between periods, like the end of a quarter or period, halftime or an intermission, **Always** keeps them up beside the clock, and **Never** hides them until the final (see [Team records](/using/device-page-display/#team-records)). A single 64x64 panel doesn't show records. It shows once the panel runs firmware with the setting.
 
 :::note[Coming in the next app update]
