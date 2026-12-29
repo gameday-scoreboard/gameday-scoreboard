@@ -46,13 +46,10 @@ struct GolfTable {
   GolfTableRow row[kGolfTableRows];
   uint8_t n{0};
   uint16_t tied{0};  // golfers in first place, the ones past the table too
-  bool solo() const { return this->n > 0 && this->tied <= 1; }
-  bool full() const { return this->tied >= kGolfTableRows; }
-};
-struct GolfTableHead {
-  char event[48]{};  // in capitals, whole
   char word[12]{};   // "ROUND 4", "PLAYOFF", "FINAL"
   bool live{false};
+  bool solo() const { return this->n > 0 && this->tied <= 1; }
+  bool full() const { return this->tied >= kGolfTableRows; }
 };
 
 // Cuts s to `max` letters, back to the space before a word that doesn't fit.
@@ -112,7 +109,7 @@ inline GolfCardFont golf_table_name(char *s, int room, GolfCardFont f) {
 // unless the one under it shows more of the name.
 inline GolfCardFont golf_table_event(char *s, int room, GolfCardFont big) {
   const GolfCardFont small = (GolfCardFont) ((int) big - 1);
-  char more[sizeof(GolfTableHead::event)];
+  char more[48];
   snprintf(more, sizeof(more), "%s", s);
   golf_cut_words(more, (room + 1) / golf_card_cell(small));
   golf_cut_words(s, (room + 1) / golf_card_cell(big));
@@ -232,24 +229,25 @@ inline int golf_table_at(const GolfTable &t, bool square, int i) {
   return k < t.n ? k : -1;
 }
 
-inline void golf_table_head(GolfCardCanvas &c, const GolfTableHead &head, const GolfTable &t) {
+// name: the event's, in capitals and whole
+inline void golf_table_head(GolfCardCanvas &c, const char *name, const GolfTable &t) {
   const bool square = c.h >= 128;
   const int bar = square ? 21 : 12;
   golf_table_shade(c, 0, 0, c.w, bar, kGolfTableNavy, kGolfTableNavyLow);
   c.rect(0, bar, c.w, 1, kGolfGold);
-  char event[sizeof(head.event)], tied[24] = "";
-  snprintf(event, sizeof(event), "%s", head.event);
+  char event[48], tied[24] = "";
+  snprintf(event, sizeof(event), "%s", name);
   if (t.full()) {
     char par[8];
     golf_table_par(par, t.row[0].total);
     snprintf(tied, sizeof(tied), "%u TIED AT %s", (unsigned) t.tied, par);
   }
-  const int word_w = golf_table_text_w(head.word, GolfCardFont::F8);
+  const int word_w = golf_table_text_w(t.word, GolfCardFont::F8);
   if (square) {
     const GolfCardFont f = golf_table_event(event, c.w - 2 - word_w - 4 - 3, GolfCardFont::F16);
     golf_table_text(c, 3, 0, bar + 1, event, kGolfGold, f);
-    golf_table_text_r(c, c.w - 2, head.live ? 3 : 7, 6, head.word, kGolfWhite, GolfCardFont::F8);
-    if (head.live) {
+    golf_table_text_r(c, c.w - 2, t.live ? 3 : 7, 6, t.word, kGolfWhite, GolfCardFont::F8);
+    if (t.live) {
       c.rect(100, 13, 4, 4, kGolfRed);
       golf_table_text_r(c, c.w - 2, 12, 6, "LIVE", kGolfRed, GolfCardFont::F8);
     }
@@ -268,13 +266,13 @@ inline void golf_table_head(GolfCardCanvas &c, const GolfTableHead &head, const 
     return;
   }
   const int tied_x = 156 - golf_table_text_w(tied, GolfCardFont::F8) / 2;
-  const int end = t.full() ? tied_x - 8 : head.live ? 221 : c.w - 3;
+  const int end = t.full() ? tied_x - 8 : t.live ? 221 : c.w - 3;
   const GolfCardFont f = golf_table_event(event, end - word_w - 8 - 3, GolfCardFont::F12);
   golf_table_text(c, 3, 0, bar, event, kGolfGold, f);
-  golf_table_text(c, 3 + golf_table_text_w(event, f) + 8, 0, bar, head.word, kGolfWhite, GolfCardFont::F8);
+  golf_table_text(c, 3 + golf_table_text_w(event, f) + 8, 0, bar, t.word, kGolfWhite, GolfCardFont::F8);
   if (t.full())
     golf_table_text(c, tied_x, 0, bar, tied, kGolfGold, GolfCardFont::F8);
-  if (head.live) {
+  if (t.live) {
     c.rect(227, 4, 4, 4, kGolfRed);
     golf_table_text_r(c, 253, 0, bar, "LIVE", kGolfRed, GolfCardFont::F8);
   }
@@ -282,13 +280,13 @@ inline void golf_table_head(GolfCardCanvas &c, const GolfTableHead &head, const 
 
 // One frame, t seconds into the race. was: the table before the change, the
 // same as `now` when there is none to play.
-inline void golf_table_draw(GolfCardCanvas &c, const GolfTableHead &head, const GolfTable &was, const GolfTable &now,
+inline void golf_table_draw(GolfCardCanvas &c, const char *event, const GolfTable &was, const GolfTable &now,
                             float t) {
   const bool square = c.h >= 128;
   const float u = golf_card_ease((t - ::golf::kChangeStart) / kGolfTableSlide);
   c.unclip();
   c.rect(0, 0, c.w, c.h, 0x000000);
-  golf_table_head(c, head, u < 0.5f ? was : now);
+  golf_table_head(c, event, u < 0.5f ? was : now);
   const bool blink = u >= 1.0f && t < ::golf::kLitEnd && (int) (t * 4) % 2 == 0;
   auto draw = [&](const GolfTable &tb, int k, int cell, int x, int y, int w, int h) {
     const GolfTableRow &r = tb.row[k];

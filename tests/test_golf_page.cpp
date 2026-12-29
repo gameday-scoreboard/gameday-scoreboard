@@ -577,12 +577,14 @@ static GolfBoard table_board(int64_t epoch, std::vector<GolfRow> rows, uint16_t 
   return b;
 }
 
-// The page over `reads`, each drawn once when it lands with the first turn up.
+// The page over one read, then the ones read() lands on it. The page keeps a
+// pointer to the board, so each has to outlive it.
 struct TablePage {
   GolfPageState ps;
   Pic p;
   GolfCanvas c;
   GolfPageIn in;
+  TablePage(bool square, GolfBoard &&first) = delete;
   TablePage(bool square, const GolfBoard &first) : p(square ? 128 : 256, square ? 128 : 64), c(p.canvas()) {
     this->in = page_in(first, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD);
     this->at(0);
@@ -768,6 +770,92 @@ static void test_broadcast_big_tie() {
   CHECK(ps.change);
 }
 
+// Reads that land in the middle of something: a film, a turn playing the last
+// change, the end of a playoff, a withdrawal
+static void test_broadcast_reads() {
+  const uint16_t gold_row = ::golf::race_565(kGolfTableGold), gold = ::golf::race_565(kGolfGold);
+  const GolfBoard tie = table_board(100, {row(1, 1, true, LI, "Li", "-16", "-3", 17),
+                                          row(2, 1, true, PENGE, "Penge", "-16", "-4", 17),
+                                          row(3, 3, false, KOIVUN, "Koivun", "-12", "-2", 17)});
+  const GolfBoard solo = table_board(400, {row(1, 1, false, PENGE, "Penge", "-17", "-5", 18),
+                                           row(2, 2, false, LI, "Li", "-16", "-3", 18),
+                                           row(3, 3, false, KOIVUN, "Koivun", "-12", "-2", 18)});
+  for (bool square : {true, false}) {
+    const int low = square ? 49 : 45;  // the taller row's last line of gold
+    // A new leader's film cuts in over the table: it comes back with the new
+    // leader's row open, and the change isn't played again
+    TablePage pg(square, tie);
+    const uint32_t began = pg.ps.since_ms;
+    CHECK_EQ(pg.at(1.0f).at(1, low) == gold, false);
+    GolfFilmCue q;
+    q.film = ::golf::Film::kNewLeader;
+    q.dur = 7.0f;
+    q.at_ms = pg.in.now_ms;
+    q.id = PENGE;
+    golf_film_push(pg.ps, q);
+    pg.read(solo, 2.0f);
+    CHECK(pg.ps.film.film == ::golf::Film::kNewLeader);
+    pg.at(9.1f);
+    CHECK(pg.ps.film.film == ::golf::Film::kCount);
+    CHECK(pg.ps.since_ms != began);
+    const Pic back = pg.at(0.5f);
+    save(back, square ? "table_after_film_square" : "table_after_film_strip");
+    CHECK_EQ(back.at(1, low), gold);
+    CHECK(pg.at(8.0f).px == back.px);
+    pg.next_turn();
+    CHECK(pg.at(1.0f).px == back.px);
+
+    // Another event in a turn that plays a change: its rows are on at once
+    TablePage ev(square, tie);
+    ev.read(solo, 2.0f);
+    ev.next_turn();
+    CHECK(ev.ps.playing);
+    GolfBoard other = tie;
+    other.read_epoch = 700;
+    snprintf(other.event, sizeof(other.event), "Masters Tournament");
+    TablePage fresh(square, other);
+    CHECK(ev.read(other, 1.0f).px == fresh.at(1.0f).px);
+
+    // The playoff's winner: the bar says PLAYOFF as long as the rows show the
+    // tie, and FINAL with the winner's row
+    GolfBoard po = tie, won = tie;
+    po.playoff = true;
+    won.read_epoch = 400;
+    won.state = GolfState::POST;
+    won.round_live = false;
+    won.rows[0].tied = won.rows[1].tied = false;
+    won.rows[1].place = 2;
+    TablePage pl(square, po);
+    const Pic level = pl.at(1.0f);
+    CHECK_EQ(level.at(19, square ? 33 : 14), gold_row);
+    CHECK(level.count(kGolfRed) > 0);  // LIVE
+    CHECK(pl.read(won, 3.0f).px == level.px);
+    pl.next_turn();
+    CHECK(pl.at(3.6f).px == level.px);
+    TablePage end(square, won);
+    CHECK(pl.at(8.0f).px == end.at(8.0f).px);
+    CHECK_EQ(pl.p.count(kGolfRed), 0);
+  }
+  // The golfer in third withdraws and the ones under him move up: a change,
+  // though nobody is new to the read and no total moved
+  std::vector<GolfRow> rows;
+  const uint32_t ids[] = {HOJGAARD, GREYSERMAN, THORBJORNSEN, KOIVUN, VALIMAKI, LI, PENGE};
+  const char *scores[] = {"-12", "-11", "-10", "-9", "-8", "-7", "-6"};
+  for (int i = 0; i < 7; i++)
+    rows.push_back(row((uint16_t) (i + 1), (uint16_t) (i + 1), false, ids[i], "Li", scores[i], "-2", 9));
+  GolfBoard b = table_board(100, rows);
+  GolfPageState ps;
+  espn::detail::golf_take_read(ps, b);
+  CHECK(!ps.change);
+  b.read_epoch = 200;
+  b.rows[2].gone = GolfGone::LEFT;
+  espn::detail::golf_take_read(ps, b);
+  CHECK(ps.change);
+  b.read_epoch = 300;
+  espn::detail::golf_take_read(ps, b);
+  CHECK(!ps.change);
+}
+
 static void test_broadcast_words() {
   // The rows' names have 59 px with holes to show: ten letters of the 12 px
   // font, twelve of the 8 px one
@@ -798,8 +886,8 @@ static void test_broadcast_words() {
   // Over par, level and a big total in the leader's 12x24, and a tour that
   // sends no holes: the round's score in their place
   for (const char *score : {"+4", "E", "-28"}) {
-    GolfRow r = row(1, 1, false, LI, "Li", score, "-3", 0);
-    TablePage pg(true, table_board(100, {r}));
+    const GolfBoard b = table_board(100, {row(1, 1, false, LI, "Li", score, "-3", 0)});
+    TablePage pg(true, b);
     const Pic &p = pg.at(1.0f);
     save(p, score[0] == '+' ? "table_over_square" : score[0] == 'E' ? "table_level_square" : "table_28_square");
     CHECK_EQ(p.at(89, 24), ::golf::race_565(score[0] == '+' ? kGolfTableOver : score[0] == 'E' ? kGolfTableLevel : kGolfTableUnder));
@@ -3412,6 +3500,7 @@ int main(int argc, char **argv) {
   test_recorded();
   test_broadcast_change();
   test_broadcast_big_tie();
+  test_broadcast_reads();
   test_broadcast_words();
   test_lead_count();
   test_recorded_bigger();
