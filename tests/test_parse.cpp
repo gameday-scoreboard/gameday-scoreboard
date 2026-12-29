@@ -1381,6 +1381,99 @@ static void test_ha_game_events() {
     CHECK(!x.my_team);
 }
 
+// A period no game gets to, from ESPN in the middle of a live game: a few
+// events at most, none for a period below 1, and the game goes on after it.
+static void test_ha_wild_period() {
+  auto read = [](long long period) {
+    const std::string body =
+        R"({"events":[{"id":"5","date":"2026-10-24T18:00Z","status":{"period":)" + std::to_string(period) +
+        R"(,"type":{"state":"in"}},"competitions":[{"competitors":[)"
+        R"({"id":"9","homeAway":"home","score":"1","team":{"id":"9","abbreviation":"III"}},)"
+        R"({"id":"10","homeAway":"away","score":"0","team":{"id":"10","abbreviation":"JJJ"}}]}]}]})";
+    GameSnapshot g;
+    CHECK(parse_scoreboard(body, "5", 9, g));
+    CHECK(g.state == GameState::IN);
+    return g;
+  };
+  CHECK_EQ(read(26).period, 26);  // the longest major league ball game
+  CHECK_EQ(read(99).period, 99);
+  for (long long wild : {100LL, 20000LL, 2147483647LL, 9999999999LL, -2LL, -2147483648LL}) {
+    CHECK_EQ(read(wild).period, 0);
+    // One bad read: held as an old copy, and nothing is said twice.
+    HaContext c = ha_ctx();
+    HaTracker t;
+    t.update(read(2), c);
+    CHECK(t.update(read(wild), c).empty());
+    CHECK(t.update(read(2), c).empty());
+    CHECK_EQ(kinds(t.update(read(3), c)), std::string("period"));
+    // One that stays past the hold, then the real period again.
+    CHECK(t.update(read(wild), c).empty());
+    c.mono_ms = kHaStepBackHoldS * 1000;
+    CHECK(t.update(read(wild), c).empty());
+    CHECK(t.update(read(3), c).empty());  // the 1st and 2nd were said before it
+    auto e = t.update(read(4), c);
+    CHECK_EQ(kinds(e), std::string("period"));
+    CHECK_EQ(e[0].period, 3);
+    // The first read of the game: what was over by then stays unsaid.
+    HaTracker first;
+    CHECK(first.update(read(wild), c).empty());
+    CHECK(first.update(read(4), c).empty());
+    e = first.update(read(5), c);
+    CHECK_EQ(kinds(e), std::string("period"));
+    CHECK_EQ(e[0].period, 4);
+    // Followed since before the start, so the 1st did end since.
+    HaTracker early;
+    GameSnapshot pre = read(0);
+    pre.state = GameState::PRE;
+    early.update(pre, c);
+    CHECK_EQ(kinds(early.update(read(wild), c)), std::string("start"));
+    e = early.update(read(2), c);
+    CHECK_EQ(kinds(e), std::string("period"));
+    CHECK_EQ(e[0].period, 1);
+  }
+  // A period inside the limit but far ahead: the latest ones only, once.
+  HaContext c = ha_ctx();
+  HaTracker far;
+  far.update(read(1), c);
+  auto e = far.update(read(99), c);
+  CHECK_EQ(e.size(), (size_t) kHaPeriodsAtOnce);
+  CHECK_EQ(e.front().period, 90);
+  CHECK_EQ(e.back().period, 98);
+  CHECK(far.update(read(99), c).empty());
+}
+
+// The scan for live games and the ticker rate a game with such a period like
+// one with none, not like overtime.
+static void test_wild_period_interest() {
+  auto body = [](long long period) {
+    return R"({"events":[{"id":"5","date":"2026-10-24T18:00Z","status":{"clock":600,"period":)" +
+           std::to_string(period) +
+           R"(,"type":{"state":"in","shortDetail":"10:00 - 1st"}},"competitions":[{"competitors":[)"
+           R"({"id":"9","homeAway":"home","score":"7","team":{"id":"9","abbreviation":"III"}},)"
+           R"({"id":"10","homeAway":"away","score":"0","team":{"id":"10","abbreviation":"JJJ"}}]}]}]})";
+  };
+  auto scan = [&](long long period) {
+    LiveList games;
+    std::string doc = body(period);
+    CHECK(parse_live_games(doc, games));
+    CHECK_EQ(games.size(), (size_t) 1);
+    return games.empty() ? -1 : (int) games[0].period;
+  };
+  auto strip = [&](long long period) {
+    StripList games;
+    std::string doc = body(period);
+    CHECK(parse_strip_day(doc, (uint8_t) League::NFL, games));
+    CHECK_EQ(games.size(), (size_t) 1);
+    return games.empty() ? -1 : (int) games[0].interest;
+  };
+  CHECK_EQ(scan(5), 5);
+  CHECK(strip(5) > strip(0));  // overtime does rate higher
+  for (long long wild : {100LL, 20000LL, 2147483647LL, -2LL}) {
+    CHECK_EQ(scan(wild), 0);
+    CHECK_EQ(strip(wild), strip(0));
+  }
+}
+
 // The reminder before the start goes by the clock.
 static void test_ha_pregame() {
   const int64_t kick = 1790000000;
@@ -16934,6 +17027,8 @@ int main() {
   test_ha_events();
   test_ha_events_after_away();
   test_ha_game_events();
+  test_ha_wild_period();
+  test_wild_period_interest();
   test_ha_pregame();
   test_ha_events_stale();
   test_ha_events_after_correction();

@@ -396,6 +396,10 @@ struct HaContext {
 // it (the field goal after it, the final) goes out then.
 constexpr uint32_t kHaStepBackHoldS = 90;
 
+// The most periods one read reports as over, the latest ones: a whole ball
+// game's innings. Each is an event in internal RAM until it is sent.
+constexpr int kHaPeriodsAtOnce = 9;
+
 // Remembers the last read of the games Home Assistant followed most
 // recently, so Favorites alternating between two live games, or Live games
 // rotating, still sees each score once when its game comes back: late, if
@@ -454,7 +458,9 @@ class HaTracker {
       was_opp = std::min<int>(same_side ? s->back_opp : s->back_team, cur.opp_score);
       if (rank(cur.state) < rank(s->state))
         s->state = cur.state;
-      s->period_done = std::min<int>(s->period_done, cur.period);
+      // A read with no period says nothing about the ones already reported.
+      if (cur.period > 0)
+        s->period_done = std::min<int>(s->period_done, cur.period);
     }
     s->back_since_set = false;  // the next step back waits its own 90 s
     s->back_real = false;
@@ -502,7 +508,11 @@ class HaTracker {
     // order. A final ends the last one itself.
     if (cur.state == GameState::IN && !was_pre) {
       int last = ha_periods_over(cur);
-      for (int ended = s->period_done + 1; ended <= last; ended++) {
+      // The first read that has a period, in a game picked up without one.
+      if (s->period_done < 0 && cur.period > 0)
+        s->period_done = last;
+      // A read with no period counts as before the 1st, which has no end.
+      for (int ended = std::max({1, s->period_done + 1, last - kHaPeriodsAtOnce + 1}); ended <= last; ended++) {
         HaEvent e = base_(cur, true, ctx);
         e.kind = HaKind::PERIOD;
         e.period = ended;
@@ -512,7 +522,7 @@ class HaTracker {
       }
     }
     if (cur.state == GameState::IN && was_pre)
-      s->period_done = ha_periods_over(cur);
+      s->period_done = std::max(0, ha_periods_over(cur));
     // ESPN also moves a suspended or canceled game to post, with completed
     // false. Only a completed game has a final.
     if (s->state == GameState::IN && cur.state == GameState::POST && cur.completed)
@@ -545,7 +555,7 @@ class HaTracker {
     GameState state{GameState::NOT_FOUND};
     int team_score{0}, opp_score{0};
     int period{0};
-    int period_done{0};  // the last period whose end has been reported
+    int period_done{0};  // the last period whose end has been reported, -1 when picked up live with no period
     bool pregame_done{false};
     bool pregame_known{false};  // whether pregame_done has been settled by a read with the clock
     // Each side's score before its last rise, team_abbr's side first: what a
@@ -645,7 +655,7 @@ class HaTracker {
     s.opp_before = (int16_t) cur.opp_score;
     // Whatever already happened stays unreported: a period already over, a
     // reminder already due.
-    s.period_done = cur.state != GameState::IN ? 0 : ha_periods_over(cur);
+    s.period_done = cur.state != GameState::IN ? 0 : cur.period > 0 ? ha_periods_over(cur) : -1;
     s.pregame_done = s.pregame_known = cur.state != GameState::PRE;
     if (!s.pregame_known)
       pregame_decide_(s, cur, ctx);
