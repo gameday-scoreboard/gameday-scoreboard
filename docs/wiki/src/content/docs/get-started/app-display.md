@@ -38,7 +38,7 @@ On iPhone, **Display** gets **Team records** too.
 :::
 
 :::note[Coming in the next app update]
-On iPhone, **What did I miss?** comes after **Field and win chance** on the **Display** tab, with the same **Play the scores you missed** switch as the device page. It's off until you turn it on. With it on, a panel turned on in the middle of a football game shows the live score, then plays the scores you missed and goes back to the game (see [What did I miss?](/using/football/#what-did-i-miss)). It shows once the panel runs firmware with it, and the demo panel has the switch too.
+On iPhone, **What did I miss?** comes after **Field and win chance** on the **Display** tab, with the same **Play the scores you missed** switch as the device page. It's off until you turn it on. With it on, and one game on the screen, a panel turned on in the middle of a football game shows the live score, then plays the scores you missed and goes back to the game (see [What did I miss?](/using/football/#what-did-i-miss)). It shows once the panel runs firmware with it, and the demo panel has the switch too.
 :::
 
 ## Between games
