@@ -48,6 +48,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 
 - ⛈️ A heavy thunderstorm says **Storms** with its picture on the **Weather** page and card, where the words were missing
 - 🏈 With **Last play** on, the device page's Home says the last play once when the live picture isn't up, where it said it twice
+- ⚽ A soccer scorer with a long name keeps the whole name on the latest goal row: the added minutes make room first, then the minute
 
 ## v2026.12.2
 
