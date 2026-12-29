@@ -1317,19 +1317,17 @@ inline void wx_posters(F1Frame &frame, WxpKeep &k, const WxpData &d, uint32_t ms
   // Counted from the turn's start, so it is as smooth after a month as at
   // first, and not the same every time a poster comes up
   const uint32_t up = ms - k.since, art = up + k.turns * 7919u;
-  if (left > 0 && k.showing == kWxpNow) {  // no reading is worth a turn
-    WxpArt all(frame, k, d);
-    wxp_now(all, ms);
-    return;
-  }
-  WxpArt a(turn, k, d);
-  if (k.showing == kWxpNow)
+  // On a wide screen the weather now has the right half only when no reading is
+  // worth a turn: then it has it all
+  const bool now_only = k.showing == kWxpNow;
+  WxpArt a(now_only ? frame : turn, k, d);
+  if (now_only)
     wxp_now(a, ms);
   else
     wxp_reading(a, (WxpKind) k.showing, art, up / 1000.0f, left == 0);
   if (k.slid && up < kWxpSlideMs)
     wxp_slide(turn, k, up);
-  if (left > 0) {
+  if (left > 0 && !now_only) {
     F1Frame now = wxp_part(frame, 0, left);
     WxpArt n(now, k, d);
     wxp_now(n, ms);

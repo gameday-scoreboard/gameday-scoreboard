@@ -556,12 +556,12 @@ inline float wx_moon_phase(int64_t epoch) {
 // Night at now_min by the day's sunrise and sunset, which a forecast read
 // before one of them still has right; its own word without the two.
 inline bool wx_night_now(const WxForecast &f, int32_t now_min) {
-  const int32_t day = f.day0 == 0 || now_min < f.day0 * 1440 ? -1 : now_min / 1440 - f.day0;
-  if (day < 0 || day >= (int32_t) kWxSunDays || f.sunrise[day] == kWxNoSun || f.sunset[day] == kWxNoSun)
+  const uint32_t day = (uint32_t) (now_min / 1440 - f.day0);
+  if (day >= kWxSunDays || f.sunrise[day] == kWxNoSun || f.sunset[day] == kWxNoSun)
     return f.night;
   const int32_t m = now_min % 1440, rise = f.sunrise[day], set = f.sunset[day];
-  // A sunset past midnight is the next day's early hours
-  return rise < set ? m < rise || m >= set : m < rise && m >= set;
+  // The last part turns it around for a sunset past midnight, in the early hours
+  return ((m < rise) == (m < set)) != (set < rise);
 }
 
 // The posters' readings: what the source gave, and what the panel works out

@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 
@@ -597,19 +598,19 @@ struct WxPressure {
   // kWxNoFact with no reading from then. Reads that fail add nothing, so one
   // old reading is never compared with itself.
   int16_t trend(const WxForecast &f) const {
-    constexpr int64_t kBack = 3 * 3600, kOff = 40 * 60;
+    constexpr int32_t kBack = 3 * 3600, kOff = 40 * 60;
     if (f.more.press10 == kWxNoFact || f.own != this->own)
       return kWxNoFact;
-    int64_t best = kOff + 1;
-    int16_t was = 0;
+    int32_t best = kOff + 1;
+    int16_t went = kWxNoFact;
     for (size_t i = 0; i < this->n; i++) {
-      const int64_t off = this->last - this->at[i] - kBack, far = off < 0 ? -off : off;
+      const int32_t far = std::abs((int32_t) (this->last - this->at[i]) - kBack);
       if (far < best) {
         best = far;
-        was = this->p10[i];
+        went = (int16_t) (f.more.press10 - this->p10[i]);
       }
     }
-    return best <= kOff ? (int16_t) (f.more.press10 - was) : kWxNoFact;
+    return went;
   }
 };
 

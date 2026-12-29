@@ -356,6 +356,16 @@ static void test_fill() {
     CHECK_EQ(s.night, night);
     CHECK_EQ(wxp_worth(s, WxpKind::MOON), night);
   }
+  // Reykjavik in June: up at 2:55 AM, down at 12:03 AM
+  early.sunrise[0] = early.sunrise[1] = 2 * 60 + 55;
+  early.sunset[0] = early.sunset[1] = 3;
+  for (auto [minute, night] : {std::pair{0, false}, {2, false}, {3, true}, {174, true}, {175, false}, {720, false},
+                               {1439, false}, {1440, false}, {1443, true}}) {
+    in.now_min = 20000 * 1440 + minute;
+    WxpData s;
+    wx_posters_fill(s, in, early, f.hour0);
+    CHECK_EQ(s.night, night);
+  }
   // Without the two, the forecast's own word
   early.sunset[0] = kWxNoSun;
   in.now_min = 20000 * 1440 + 12 * 60;
