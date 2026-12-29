@@ -42,6 +42,7 @@
 #include "golf_settings.h"
 #include "golf_spotlight.h"
 #include "pixel_font.h"
+#include "sport_turn.h"
 
 // Built for size, as the F1 page is: ten small frames a second don't need
 // the speed, and the flash is scarce.
@@ -292,8 +293,9 @@ inline void golf_page_message(const GolfBoard &b, int64_t now, GolfPagePick &p) 
 // page's tours as bits. Of the tours read: a round being played first, then
 // an event in progress, then one over (fresh boards only), then a tour the
 // page is trying again for (golf_page_behind), then an event to come, the
-// one that starts first; a tour with a followed golfer on its board before
-// one without; then the tours' order.
+// one that starts first; a tour whose followed golfer brings the page up
+// (golf_on_for) before one that only has a followed golfer on its board, done
+// or cut, and that before one without; then the tours' order.
 inline GolfPagePick golf_page_pick(const GolfBoard *boards, const bool *failed, uint8_t slots, bool clock,
                                    int64_t now) {
   GolfPagePick p;
@@ -326,13 +328,14 @@ inline GolfPagePick golf_page_pick(const GolfBoard *boards, const bool *failed, 
         start = m.start;
       }
     }
-    rank *= 2;
+    constexpr int kStarts = 3;  // an event to come, whoever is on its board
+    rank *= 3;
     for (const auto &r : b.rows)
-      if (r.favorite && rank != 2) {
-        rank++;
+      if (r.favorite && rank != kStarts) {
+        rank += golf_on_for(b) ? 2 : 1;
         break;
       }
-    if (rank > best_rank || (rank == 2 && best_rank == 2 && start < best_start)) {
+    if (rank > best_rank || (rank == kStarts && best_rank == kStarts && start < best_start)) {
       p.slot = s;
       best_rank = rank;
       best_start = start;

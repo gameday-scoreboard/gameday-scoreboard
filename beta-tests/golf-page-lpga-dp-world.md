@@ -1,3 +1,4 @@
 - try: Follow an LPGA golfer in Favorite teams while a round is being played. The Golf page comes up on the Scoreboard for the whole round, and goes when play is over for the day.
 - try: Follow an LPGA golfer who missed the cut. The Golf page stays down on the weekend.
 - bench: Night mode on Dim, an LPGA round being played with a followed golfer in it. The Golf page is up at the night brightness.
+- try: Follow a PGA Tour golfer and an LPGA golfer with both tours playing. Once the PGA Tour golfer has finished 18, the Golf page shows the LPGA leaderboard.

@@ -99,8 +99,8 @@ With a [golfer you follow](#follow-a-golfer) and the panel in **Favorite teams**
 
 That's how it goes for a PGA Tour golfer. The other two tours don't send the holes a golfer has played, so nothing says when yours tees off or finishes:
 
-- **LPGA:** the page is up for the whole round, from its first tee time until play is over for the day, while your golfer is still in the tournament. One who missed the cut or withdrew doesn't bring it up, and neither does a playoff.
-- **DP World Tour:** the same, when ESPN says a round is being played. It often doesn't until the round is over, and then the page doesn't come up. The leaderboard card between games still shows your golfer, with the scores after each round.
+- **LPGA:** the page is up for the whole round, from its first tee time until play is over for the day, while your golfer is still in the tournament. One who missed the cut doesn't bring it up, and neither does a playoff. One who withdraws can keep it up until that round is over.
+- **DP World Tour:** the same, when ESPN says a round is being played. It often doesn't until the round is over, and then the page doesn't come up. The leaderboard card between games still shows your golfer, with the scores after each round. After a missed cut the page can still come up in round 3, since ESPN can keep that golfer on the list until the round is over.
 
 If one of your teams is playing at the same time, the game and the round take turns on the panel, each for **Switch every** (at least 30 seconds). A switch waits for a celebration or a [film](#moments) on the screen to finish, up to 15 seconds, so your team's win plays out before the round comes back.
 
@@ -110,9 +110,9 @@ When more than one of F1, Golf and UFC is on, a bout comes first, then a race, t
 
 Picking **Scoreboard** again under **Choose what to show** while the round is up, from Home Assistant say, brings the round straight back.
 
-With **Turn on for the game** on, a panel that is off comes on for it: see [Turn on for the game](/using/brightness-and-clock/#turn-on-for-the-game).
+With **Turn on for the game** on, a panel that is off comes on for a PGA Tour golfer's round, not for the other two tours: see [Turn on for the game](/using/brightness-and-clock/#turn-on-for-the-game).
 
-It shows the tours you picked on the **Golf leaderboard** card and the tours of the golfers you follow, or the PGA Tour when there are none. With more than one, it shows the tour with a round being played, then one with a golfer you follow on its board. The page works with **Golf leaderboard** off under **What takes turns** too.
+It shows the tours you picked on the **Golf leaderboard** card and the tours of the golfers you follow, or the PGA Tour when there are none. With more than one, it shows the tour with a round being played. When two are, it's the one where a golfer you follow is playing, then one with a golfer you follow on its board. The page works with **Golf leaderboard** off under **What takes turns** too.
 
 While the page is up, the panel reads the leaderboard as often as it does for the card: every five minutes while a round is being played.
 
