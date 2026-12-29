@@ -1,0 +1,1 @@
+- bench: In an outage, send the panel its network from the app with a wrong password, then save the right one on its hotspot page within 30 seconds. It joins, and after an unplug it's back without an extra minute.
