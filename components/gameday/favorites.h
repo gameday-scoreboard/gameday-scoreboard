@@ -488,6 +488,7 @@ inline int action_favorite(const std::vector<FavGame> &games, int base, int curr
 // old score to celebrate again, nor on a live game after the final. Its other
 // details wait for its own read.
 inline void read_other_side(const GameSnapshot &read, GameSnapshot &card) {
+  card.read_no = read.read_no;
   card.state = read.state;
   card.completed = read.completed;
   card.kickoff_epoch = read.kickoff_epoch;

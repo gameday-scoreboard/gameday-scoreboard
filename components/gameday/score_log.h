@@ -12,8 +12,10 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "best_game.h"
 #include "espn_parse.h"
 #include "line_score.h"
 
@@ -184,20 +186,44 @@ inline std::string score_period(const GameSnapshot &g) {
   return "";
 }
 
+// How far the game was at this read, only for comparing two reads of one game:
+// the period with the clock's seconds gone, or baseball's half inning and
+// outs. A final is past them all.
+inline uint32_t game_point(const GameSnapshot &g) {
+  constexpr uint32_t kPart = 1u << 14;  // more than a period's seconds, or a half inning's outs
+  if (g.state == GameState::POST)
+    return UINT32_MAX;
+  const uint32_t period = (uint32_t) std::clamp(g.period, 0, 1000) * kPart;
+  if (g.sport == Sport::BASEBALL) {
+    static constexpr const char *kHalves[] = {"Top", "Mid", "Bot", "End"};
+    uint32_t half = 0;
+    for (uint32_t i = 0; i < 4; i++) {
+      if (g.short_detail.rfind(kHalves[i], 0) == 0)
+        half = i;
+    }
+    return period + half * 8 + (uint32_t) std::clamp<int>(g.mlb.outs, 0, 3);
+  }
+  if (at_halftime(g))
+    return period + kPart;
+  const int left = clock_seconds(g.display_clock);
+  return left < 0 ? period : period + kPart - 1 - (uint32_t) std::min<int>(left, kPart - 1);
+}
+
 }  // namespace detail
 
 // A lower score is usually an old copy of the document from ESPN's cache;
-// counting from it would log the next read's score a second time. One that
-// holds this long is a real correction, a score taken off on review: its line
-// goes, and what the side scored since gets its own.
+// counting from it would log the next read's score a second time. One is
+// believed, a score taken off on review, when new reads still have it this
+// long after the first and the game has gone on past the score. An old copy
+// never gets past it, however long ESPN sends it.
 constexpr uint32_t kScoreBackHoldMs = 90 * 1000;
 
 class ScoreLog {
  public:
-  // Takes one read of the board's game. A read repeats on every redraw; only
-  // a change in the score adds a line. The first read of a game logs
-  // nothing: the panel just picked it up and did not see the scores before.
-  // now_ms is millis(), for how long a lower score has held.
+  // Takes one read of the board's game. A read repeats on every redraw, with
+  // the same read_no; only a change in the score adds a line. The first read
+  // of a game logs nothing: the panel just picked it up and did not see the
+  // scores before. now_ms is millis(), for how long a lower score has held.
   void update(const GameSnapshot &cur, uint32_t now_ms = 0) {
     if (!cur.valid || cur.event_id.empty() || cur.sport == Sport::BASKETBALL || cur.sport == Sport::SOCCER ||
         cur.sport == Sport::VOLLEYBALL || is_lacrosse(cur.sport))
@@ -217,53 +243,43 @@ class ScoreLog {
       fresh.team_abbr = cur.team_abbr;
       fresh.team_score = cur.team_score;
       fresh.opp_score = cur.opp_score;
+      fresh.last_read = cur.read_no;
       this->games_.push_back(fresh);
       return;
     }
-    // The same game read from the other side (two favorites playing each
-    // other) keeps its scores straight.
-    bool same_side = g->team_abbr == cur.team_abbr;
-    int was_team = same_side ? g->team_score : g->opp_score;
-    int was_opp = same_side ? g->opp_score : g->team_score;
-    if (cur.team_score < was_team || cur.opp_score < was_opp) {
-      if (!g->back_since_set) {
-        g->back_since_set = true;
-        g->back_since = now_ms;
-        g->back_team = same_side ? cur.team_score : cur.opp_score;
-        g->back_opp = same_side ? cur.opp_score : cur.team_score;
+    const bool new_read = cur.read_no == 0 || cur.read_no != g->last_read;
+    g->last_read = cur.read_no;
+    if (!lower_(*g, cur)) {
+      if (g->held) {
+        g->held = false;
+        g->back = Board{};
       }
-      if (now_ms - g->back_since < kScoreBackHoldMs)
+      take_(*g, cur);
+      return;
+    }
+    const uint32_t at = detail::game_point(cur);
+    if (at < g->rise)
+      return;  // from before the score: an old copy
+    const bool past = at > g->rise;
+    if (new_read) {
+      if (!g->held) {
+        g->held = true;
+        g->back_since = now_ms;
+        g->back = *g;
+      }
+      // Older than what was logged since the score came off
+      if (lower_(g->back, cur) && at < g->back.rise)
         return;
-      // Real: count from the first read that went back, so a field goal
-      // since then is logged, not from the score taken away.
-      const int back_team = std::min({was_team, cur.team_score, same_side ? g->back_team : g->back_opp});
-      const int back_opp = std::min({was_opp, cur.opp_score, same_side ? g->back_opp : g->back_team});
-      was_team = take_back_(*g, cur, cur.team_abbr, back_team);
-      was_opp = take_back_(*g, cur, cur.opp_abbr, back_opp);
+      take_(g->back, cur);
+    } else if (cur.state != GameState::POST || !past) {
+      return;  // a redraw is no second read; a final needs none, it can't be an old copy
     }
-    g->back_since_set = false;
-    const int64_t goals = (int64_t) cur.team_score - was_team + cur.opp_score - was_opp;
-    if (cur.sport == Sport::HOCKEY && goals > 0 && goals <= (int) kLines) {
-      add_goals_(*g, cur, was_team, was_opp);
-      was_team = cur.team_score;
-      was_opp = cur.opp_score;
-    }
-    bool both = cur.team_score > was_team && cur.opp_score > was_opp;
-    if (cur.team_score > was_team)
-      this->add_(*g, cur, true, cur.team_score - was_team, both);
-    if (cur.opp_score > was_opp)
-      this->add_(*g, cur, false, cur.opp_score - was_opp, both);
-    // The try comes with the clock stopped where the touchdown left it. A
-    // read with the clock moved on is past it, so 1 or 2 points after that
-    // (a safety the read missed) are a score of their own.
-    if (cur.sport == Sport::FOOTBALL && !g->entries.empty()) {
-      Entry &last = g->entries.back();
-      if (last.try_due && (cur.period != last.period || cur.display_clock != last.clock))
-        last.try_due = false;
-    }
-    g->team_abbr = cur.team_abbr;
-    g->team_score = cur.team_score;
-    g->opp_score = cur.opp_score;
+    if (!g->held || now_ms - g->back_since < kScoreBackHoldMs || !(past || cur.state == GameState::POST))
+      return;
+    Board real = std::move(g->back);
+    static_cast<Board &>(*g) = std::move(real);
+    g->back = Board{};
+    g->held = false;
   }
 
   // The game's lines, oldest first: "Q1 7:12 Lamb 12 yd pass, DAL 7-0". A
@@ -295,14 +311,18 @@ class ScoreLog {
     int period{0};        // and the touchdown's period and clock, to tell when the try is past
     std::string clock;
   };
-  struct Game {
-    std::string event_id;
+  struct Board {
     std::string team_abbr;  // the side team_score is
     int team_score{0}, opp_score{0};
-    bool back_since_set{false};
-    uint32_t back_since{0};  // now_ms when the score started reading lower
-    int back_team{0}, back_opp{0};  // and that read's scores
+    uint32_t rise{0};  // detail::game_point of the read that last raised a score
     std::vector<Entry> entries;
+  };
+  struct Game : Board {
+    std::string event_id;
+    uint32_t last_read{0};   // its read_no
+    bool held{false};        // reads have a lower score than ours, not believed yet
+    uint32_t back_since{0};  // now_ms of the first of them
+    Board back;              // the list if they are right, kept up with them; empty when not held
   };
 
   Game *find_(const std::string &event_id) {
@@ -315,12 +335,57 @@ class ScoreLog {
     return nullptr;
   }
 
+  // The scores as cur's sides have them: the same game read from the other
+  // side (two favorites playing each other) keeps its scores straight.
+  static std::pair<int, int> scores_(const Board &g, const GameSnapshot &cur) {
+    return g.team_abbr == cur.team_abbr ? std::make_pair(g.team_score, g.opp_score)
+                                        : std::make_pair(g.opp_score, g.team_score);
+  }
+  static bool lower_(const Board &g, const GameSnapshot &cur) {
+    const auto [team, opp] = scores_(g, cur);
+    return cur.team_score < team || cur.opp_score < opp;
+  }
+
+  // Brings a list to this read's score: lines above it go, new points get theirs.
+  static void take_(Board &g, const GameSnapshot &cur) {
+    auto [was_team, was_opp] = scores_(g, cur);
+    if (cur.team_score < was_team)
+      was_team = take_back_(g, cur, cur.team_abbr, cur.team_score);
+    if (cur.opp_score < was_opp)
+      was_opp = take_back_(g, cur, cur.opp_abbr, cur.opp_score);
+    const int team_from = was_team, opp_from = was_opp;
+    const int64_t goals = (int64_t) cur.team_score - was_team + cur.opp_score - was_opp;
+    if (cur.sport == Sport::HOCKEY && goals > 0 && goals <= (int) kLines) {
+      add_goals_(g, cur, was_team, was_opp);
+      was_team = cur.team_score;
+      was_opp = cur.opp_score;
+    }
+    bool both = cur.team_score > was_team && cur.opp_score > was_opp;
+    if (cur.team_score > was_team)
+      add_(g, cur, true, cur.team_score - was_team, both);
+    if (cur.opp_score > was_opp)
+      add_(g, cur, false, cur.opp_score - was_opp, both);
+    // The try comes with the clock stopped where the touchdown left it. A
+    // read with the clock moved on is past it, so 1 or 2 points after that
+    // (a safety the read missed) are a score of their own.
+    if (cur.sport == Sport::FOOTBALL && !g.entries.empty()) {
+      Entry &last = g.entries.back();
+      if (last.try_due && (cur.period != last.period || cur.display_clock != last.clock))
+        last.try_due = false;
+    }
+    if (cur.team_score > team_from || cur.opp_score > opp_from)
+      g.rise = detail::game_point(cur);
+    g.team_abbr = cur.team_abbr;
+    g.team_score = cur.team_score;
+    g.opp_score = cur.opp_score;
+  }
+
   // A side's score went back to `score` for good. Its lines above that go. One
   // whose points partly stand (the extra point taken off a touchdown, one of
   // two runs) stays, with the score that's left; a touchdown needs its 6, so
   // with only 3 left it was overturned and a field goal came in the same
   // read. Returns the score to count the side's next points from.
-  static int take_back_(Game &g, const GameSnapshot &cur, const std::string &abbr, int score) {
+  static int take_back_(Board &g, const GameSnapshot &cur, const std::string &abbr, int score) {
     for (size_t i = g.entries.size(); i-- > 0;) {
       Entry &e = g.entries[i];
       if (e.abbr != abbr || e.score <= score)
@@ -329,6 +394,7 @@ class ScoreLog {
       if (left >= (cur.sport == Sport::FOOTBALL ? 6 : 1)) {
         e.score = score;
         e.points = left;
+        e.try_due = cur.sport == Sport::FOOTBALL && left == 6;  // the try may be taken again
         break;
       }
       g.entries.erase(g.entries.begin() + i);
@@ -339,7 +405,7 @@ class ScoreLog {
 
   // both: the two sides scored between reads, so the last play can only
   // describe one of them and describes neither.
-  void add_(Game &g, const GameSnapshot &cur, bool ours, int points, bool both) {
+  static void add_(Board &g, const GameSnapshot &cur, bool ours, int points, bool both) {
     const std::string &abbr = ours ? cur.team_abbr : cur.opp_abbr;
     int score = ours ? cur.team_score : cur.opp_score;
     int other = ours ? cur.opp_score : cur.team_score;
@@ -407,7 +473,7 @@ class ScoreLog {
   // side ESPN's last play names, or the only side that scored; it gets the
   // read's clock and the scorer. With goals from both sides before it the
   // order isn't known, so only the last of those has a score.
-  static void add_goals_(Game &g, const GameSnapshot &cur, int team, int opp) {
+  static void add_goals_(Board &g, const GameSnapshot &cur, int team, int opp) {
     const int ours = cur.team_score - team, theirs = cur.opp_score - opp;
     const std::string period = detail::score_period(cur);
     const bool so = period == "SO";
@@ -452,7 +518,7 @@ class ScoreLog {
       goal(last == OURS, false, true);
   }
 
-  static void push_(Game &g, Entry e, const std::string &period, const std::string &clock, const std::string &what) {
+  static void push_(Board &g, Entry e, const std::string &period, const std::string &clock, const std::string &what) {
     e.what = period;
     if (!clock.empty() && clock != "0:00" && clock != "0.0")
       e.what += (e.what.empty() ? "" : " ") + clock;

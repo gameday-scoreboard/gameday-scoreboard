@@ -3176,6 +3176,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void apply_cup_job_(uint32_t now);
   bool fetch_upcoming_(const ::espn::Team *team, std::vector<::espn::Upcoming> &out);
   bool fetch_game_(const ::espn::Team *team, const Schedule &schedule, GameSnapshot &out);
+  uint32_t reads_taken_{0};  // game reads that came through, for GameSnapshot::read_no; worker task only
   // The game summary for the board's game (game_leaders.h), into j.leaders.
   bool fetch_leaders_(Job &j);
   // A summary read is due: the board's game is at a stage the card reads at,
@@ -3400,7 +3401,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   static void hook_task_fn_(void *arg);
   void hook_post_();  // on the hook task: one post
   // The board game's scores as they went by, for the halftime and final
-  // tickers (score_log.h): about 1 KB of internal RAM for two games.
+  // tickers (score_log.h): about 1 KB of internal RAM for two games, and up to
+  // that again while ESPN has a lower score than the list.
   ::espn::ScoreLog score_log_;
   // The board game's win chance over game time, for the chart at halftime
   // and the final (win_chart.h): about 3 KB for four games, in PSRAM.

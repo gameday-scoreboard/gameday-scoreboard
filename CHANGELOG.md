@@ -47,6 +47,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 ### 🐛 Fixes
 
 - ⛈️ A heavy thunderstorm says **Storms** with its picture on the **Weather** page and card, where the words were missing
+- 📜 The scoring plays on the halftime and final ticker stay, with their names, when ESPN sends an old score for a while
 
 ## v2026.12.2
 
