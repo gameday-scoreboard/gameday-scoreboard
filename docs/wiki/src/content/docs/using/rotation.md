@@ -17,6 +17,10 @@ The list has up to 16 in it, and the same one can be in it more than once. Above
 
 The list plays on after a restart or a power cut.
 
+:::note[Coming in the next app update]
+On iPhone, the same list is on the [app](/get-started/the-app/)'s **Home** tab, under **Choose what to show**.
+:::
+
 ## Keep one up
 
 Tap a picture in the list, yours or a screen's, to put it on the panel and keep it there until you press play. It's how you show one picture all day, or check a new one without waiting for its turn. The pause button does the same for whatever is up now.
@@ -39,7 +43,7 @@ With **Games take over** on (it's on to start), one of your favorites' games tak
 
 ## Good to know
 
-- Picking a page somewhere else stops the list and leaves the panel on that page: **Select Page** in [Home Assistant](/using/home-assistant/), **Showing** in the app, or a [remote](/using/remote/) button that picks a page or a team. The list is kept: press play to start it again.
+- Picking a page somewhere else stops the list and leaves the panel on that page: **Select Page** in [Home Assistant](/using/home-assistant/), **Showing** in the app (on iPhone, until the next app update), or a [remote](/using/remote/) button that picks a page or a team. The list is kept: press play to start it again.
 - With more than the Scoreboard in it, the list takes the place of [**After the final**](/using/between-games/#a-page-that-takes-over-after-the-final), except **Turn off**, which still turns the panel off after the final.
 - With a picture in your list, or no Scoreboard in it, pictures don't also take turns on the Scoreboard between games. The other cards still do.
 - A big GIF takes a second or two to load. What was up stays until it's ready, so there's no black gap.

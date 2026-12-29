@@ -138,6 +138,17 @@ On iPhone, all of these come to the top of **Home** and under **Choose what to s
 :::
 
 :::note[Coming in the next app update]
+On iPhone, **Choose what to show** is [your own list](/using/rotation/), the same one as on the device page: the panel goes round your screens and pictures, each up for as long as you say. It needs firmware with the list; older firmware keeps the menu of pages.
+
+- **Add to your list** shows every picture and screen with its small picture. Tap one to add it. The list starts with the first one you add.
+- Under each name, pick how long it stays up. The arrows move it, and the X takes it out.
+- Tap a small picture to put it on the panel and keep it there until you press play.
+- The line at the top says what's up, how long it has left and what comes next.
+
+A screen's settings, like which effect or the clock's look, are under the list while that screen stays up. When one of your pictures is on the panel, the top of **Home** shows it live.
+:::
+
+:::note[Coming in the next app update]
 On iPhone, when the panel is on **Clock**, **Look** sits right under **Choose what to show**, like on the device page: **Digital**, **Nixie tubes**, **Wall clock**, **Night dial**, **Flip cards**, **Old scoreboard** or **Ballpark sky** (see [The Clock page](/using/brightness-and-clock/#the-clock-page)). Tap one and the panel changes to it. With **Digital** picked, **Show date** is under the looks: turn it off and the date and AM or PM go away, and the numbers fill the screen. Both show once the panel runs firmware with them.
 
 On Android, with the panel on **Clock**, **Look** picks how the clock is drawn: **Digital**, **Nixie tubes**, **Wall clock**, **Night dial**, **Flip cards**, **Old scoreboard** or **Ballpark sky** (see [The Clock page](/using/brightness-and-clock/#the-clock-page)). The live screen at the top of **Home** shows the new one. **Show date** is under it while **Look** is **Digital**: off, the numbers fill the screen. Both show once the panel runs firmware with them, and the demo panel has them too.
