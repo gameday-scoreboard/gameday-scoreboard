@@ -319,6 +319,14 @@ inline void fill_letters(std::string &abbr, JsonObjectConst team) {
 }
 #endif
 
+// A game's period. One no game gets to counts as not sent: code that goes
+// through the periods one by one would otherwise run to 2147483647.
+constexpr int kMaxPeriod = 99;
+inline int game_period(JsonVariantConst v) {
+  const int period = v | 0;
+  return period < 0 || period > kMaxPeriod ? 0 : period;
+}
+
 inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSnapshot &out) {
   GameSnapshot s;
   s.event_id = str_or_empty(ev["id"]);
@@ -334,7 +342,7 @@ inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSn
   s.completed = status["type"]["completed"] | false;
   s.short_detail = str_or_empty(status["type"]["shortDetail"]);
   s.display_clock = str_or_empty(status["displayClock"]);
-  s.period = status["period"] | 0;
+  s.period = game_period(status["period"]);
 
   JsonObjectConst comp = ev["competitions"][0];
   if (comp.isNull())

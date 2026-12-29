@@ -396,6 +396,10 @@ struct HaContext {
 // it (the field goal after it, the final) goes out then.
 constexpr uint32_t kHaStepBackHoldS = 90;
 
+// The most periods one read reports as over, the latest ones: a whole ball
+// game's innings. Each is an event in internal RAM until it is sent.
+constexpr int kHaPeriodsAtOnce = 9;
+
 // Remembers the last read of the games Home Assistant followed most
 // recently, so Favorites alternating between two live games, or Live games
 // rotating, still sees each score once when its game comes back: late, if
@@ -502,7 +506,8 @@ class HaTracker {
     // order. A final ends the last one itself.
     if (cur.state == GameState::IN && !was_pre) {
       int last = ha_periods_over(cur);
-      for (int ended = s->period_done + 1; ended <= last; ended++) {
+      // A read with no period counts as before the 1st, which has no end.
+      for (int ended = std::max({1, s->period_done + 1, last - kHaPeriodsAtOnce + 1}); ended <= last; ended++) {
         HaEvent e = base_(cur, true, ctx);
         e.kind = HaKind::PERIOD;
         e.period = ended;

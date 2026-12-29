@@ -1334,6 +1334,57 @@ static void test_ha_game_events() {
     CHECK(!x.my_team);
 }
 
+// A period no game gets to, from ESPN in the middle of a live game: a few
+// events at most, none for a period below 1, and the game goes on after it.
+static void test_ha_wild_period() {
+  auto read = [](long long period) {
+    const std::string body =
+        R"({"events":[{"id":"5","date":"2026-10-24T18:00Z","status":{"period":)" + std::to_string(period) +
+        R"(,"type":{"state":"in"}},"competitions":[{"competitors":[)"
+        R"({"id":"9","homeAway":"home","score":"1","team":{"id":"9","abbreviation":"III"}},)"
+        R"({"id":"10","homeAway":"away","score":"0","team":{"id":"10","abbreviation":"JJJ"}}]}]}]})";
+    GameSnapshot g;
+    CHECK(parse_scoreboard(body, "5", 9, g));
+    CHECK(g.state == GameState::IN);
+    return g;
+  };
+  CHECK_EQ(read(26).period, 26);  // the longest major league ball game
+  CHECK_EQ(read(99).period, 99);
+  for (long long wild : {100LL, 20000LL, 2147483647LL, 9999999999LL, -2LL, -2147483648LL}) {
+    CHECK_EQ(read(wild).period, 0);
+    // One bad read: held as an old copy, and nothing is said twice.
+    HaContext c = ha_ctx();
+    HaTracker t;
+    t.update(read(2), c);
+    CHECK(t.update(read(wild), c).empty());
+    CHECK(t.update(read(2), c).empty());
+    CHECK_EQ(kinds(t.update(read(3), c)), std::string("period"));
+    // One that stays past the hold, then the real period again.
+    CHECK(t.update(read(wild), c).empty());
+    c.mono_ms = kHaStepBackHoldS * 1000;
+    CHECK(t.update(read(wild), c).empty());
+    auto e = t.update(read(3), c);
+    CHECK(e.size() <= 2);
+    for (const auto &x : e)
+      CHECK(x.period >= 1);
+    // The first read of the game.
+    HaTracker first;
+    CHECK(first.update(read(wild), c).empty());
+    e = first.update(read(2), c);
+    CHECK_EQ(kinds(e), std::string("period"));
+    CHECK_EQ(e[0].period, 1);
+  }
+  // A period inside the limit but far ahead: the latest ones only, once.
+  HaContext c = ha_ctx();
+  HaTracker far;
+  far.update(read(1), c);
+  auto e = far.update(read(99), c);
+  CHECK_EQ(e.size(), (size_t) kHaPeriodsAtOnce);
+  CHECK_EQ(e.front().period, 90);
+  CHECK_EQ(e.back().period, 98);
+  CHECK(far.update(read(99), c).empty());
+}
+
 // The reminder before the start goes by the clock.
 static void test_ha_pregame() {
   const int64_t kick = 1790000000;
@@ -16642,6 +16693,7 @@ int main() {
   test_ha_events();
   test_ha_events_after_away();
   test_ha_game_events();
+  test_ha_wild_period();
   test_ha_pregame();
   test_ha_events_stale();
   test_ha_events_after_correction();
