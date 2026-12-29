@@ -436,6 +436,7 @@ bool parse_f1_weekend(TInput &input, int64_t now, F1Weekend &out, const RacingSe
       const char *ab = s["type"]["abbreviation"] | "";
       x.kind = series.sessions ? f1_kind(ab, s["type"]["text"] | "") : F1Kind::RACE;
       snprintf(x.abbr, sizeof(x.abbr), "%s", ab);
+      detail::clean_chars(x.abbr);  // the state has it
       x.state = f1_state(s["status"]["type"]["state"] | "");
       w.ns++;
     }
