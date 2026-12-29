@@ -2056,7 +2056,7 @@ return name ? Object.assign(r, { name }) : r;
 }),
 lists: (v, slots = favSlots) => v.split(";").filter(Boolean).map((p) => {
 const [n, refs] = p.split("=");
-const keys = (refs || "").split(",");
+const keys = listToks(refs);
 return Object.assign({ n, f: slots.map((k, i) => (k && keys.includes(k) ? i : -1)).filter((i) => i >= 0) }, listOpts(keys));
 }),
 list: Number,
@@ -2169,7 +2169,7 @@ fetchState();
 });
 const setRequest = (params) => {
 if (params.fxlists !== undefined) {
-const doc = { schema: 1, fxlists: fxFromText(String(params.fxlists)) };
+const doc = { schema: 1, fxlists: fxFromText(String(params.fxlists), true) };
 return ["/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc) }];
 }
 if (params.lists === undefined) {
@@ -2183,7 +2183,7 @@ const doc = {
 schema: 1,
 lists: String(params.lists).split(";").filter(Boolean).map((p) => {
 const [n, refs] = p.split("=");
-const toks = (refs || "").split(",").filter(Boolean);
+const toks = listToks(refs);
 const o = listOpts(toks);
 const e = { n, t: toks.filter((t) => t[0] !== "@") };
 if (o.days) { e.days = o.days; if (o.start !== o.end) { e.start = o.start; e.end = o.end; } }
@@ -2192,7 +2192,7 @@ if ("today" in o) e.today = o.today;
 if (o.color) e.color = o.color;
 if (o.icon) e.icon = o.icon;
 e.lg = o.lg;
-return e;
+return sayWas(e, toks);
 }),
 };
 if (params.list !== undefined) doc.list = Number(params.list);
@@ -4417,6 +4417,15 @@ const playingSport = () => (S && S.sport && sportRows().includes(S.sport) ? S.sp
 const tourneyRows = () => (S && S.tourneys) || [];
 const playingTourney = () => (S && S.tourney ? tourneyRows().find((t) => t.k === S.tourney) || null : null);
 const tourneyWhat = { bowls: "bowl games and the CFP", nfl_playoffs: "the NFL playoffs", ncaa_volleyball: "the NCAA volleyball tournament" };
+const listToks = (refs = "") => {
+const at = refs.indexOf("@was:");
+return (at < 0 ? refs : refs.slice(0, at)).split(",").concat(at < 0 ? [] : refs.slice(at)).filter(Boolean);
+};
+const sayWas = (e, toks) => {
+const t = toks.find((x) => x.startsWith("@was:"));
+return t === undefined ? e : Object.assign(e, { was: t.slice(5) });
+};
+const wasToken = (l) => ("was" in l ? ",@was:" + l.was : "");
 const listOpts = (toks) => {
 const o = { days: "", start: "00:00", end: "00:00", only: false };
 let color = "", icon = "";
@@ -4437,7 +4446,7 @@ return o;
 const optTokens = (l) => (l.days ? ",@d:" + l.days + (l.start !== l.end ? ",@t:" + l.start + "-" + l.end : "") : "")
 + (l.only ? ",@only" : "") + ("today" in l ? (l.today ? ",@today:1" : ",@today:0") : "")
 + (l.color ? ",@c:" + l.color : "") + (l.icon ? ",@i:" + l.icon : "")
-+ (l.lg || []).map((lg) => ",@lg:" + lg).join("");
++ (l.lg || []).map((lg) => ",@lg:" + lg).join("") + wasToken(l);
 const listsParam = (ls, slots) => ls.map((l) => l.n + "=" + l.f.map((i) => slots[i]).filter(Boolean).join(",") + optTokens(l)).join(";");
 const postLists = (change) => setGD((doc) => {
 const slots = favRefs(doc);
@@ -4510,7 +4519,7 @@ name.blur();
 const was = named;
 postLists((ls, slots, doc) => {
 if (ls.some((o) => o.n === n)) return "Another playlist has that name";
-const next = listEdit(ls, i, was, () => ({ n }));
+const next = listEdit(ls, i, was, () => ({ n, was }));
 const at = listAt(ls, i, was) + 1;
 return Array.isArray(next) && doc.list === at ? { lists: listsParam(next, slots), list: at } : next;
 }).then((ok) => { if (!ok) named = was; });
@@ -4693,7 +4702,7 @@ $("#listAdd").hidden = ls.length >= listMax();
 const listNew = (ls, word, rest) => {
 let n = ls.length + 1;
 while (ls.some((l) => l.n === word + n)) n++;
-return ls.concat([Object.assign({ n: word + n }, rest)]);
+return ls.concat([Object.assign({ n: word + n, was: "" }, rest)]);
 };
 $("#listAdd").onclick = () => postLists((ls, _, doc) =>
 (ls.length >= (doc.listmax || 16) ? LISTS_FULL : listNew(ls, "Playlist ", { f: [] })));
@@ -4701,12 +4710,12 @@ const fxLists = () => (S && S.fxlists) || [];
 const fxWaits = () => (S && S.fxwaits) || [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 120, 300, 600, 900, 1800, 3600];
 const FX_WAIT_NEW = 15;  // fx_playlists.h kFxWaitDefault
 const fxListsText = (ls) => ls.map((l) => l.n + "=" + l.fx.map((e) => [e.e, e.p, e.s, e.i, e.w].join("|"))
-.concat(l.shuffle ? ["@shuffle"] : []).join(",")).join(";");
-function fxFromText(v) {
+.concat(l.shuffle ? ["@shuffle"] : []).join(",") + wasToken(l)).join(";");
+function fxFromText(v, post) {
 return v.split(";").filter(Boolean).map((p) => {
 const at = p.indexOf("=");
-const toks = (at < 0 ? "" : p.slice(at + 1)).split(",").filter(Boolean);
-return {
+const toks = listToks(at < 0 ? "" : p.slice(at + 1));
+const l = {
 n: at < 0 ? p : p.slice(0, at),
 shuffle: toks.includes("@shuffle"),
 fx: toks.filter((t) => t[0] !== "@").map((t) => {
@@ -4714,6 +4723,7 @@ const [e, pal, s, i, w] = t.split("|");
 return { e, p: pal || "", s: Number(s), i: Number(i), w: Number(w) };
 }),
 };
+return post ? sayWas(l, toks) : l;
 });
 }
 const postFx = (change) => setGD((doc) => {
@@ -4769,7 +4779,7 @@ if (fxLists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; retu
 if (n === "None") { name.value = cur().n; return toast("That name is taken"); }
 name.blur();
 const was = named;
-postFx((ls) => (ls.some((o) => o.n === n) ? "Another effect playlist has that name" : listEdit(ls, i, was, () => ({ n }))))
+postFx((ls) => (ls.some((o) => o.n === n) ? "Another effect playlist has that name" : listEdit(ls, i, was, () => ({ n, was }))))
 .then((ok) => { if (!ok) named = was; });
 named = n;
 };
@@ -9044,7 +9054,7 @@ postLists((ls, slots, doc) => {
 if (ls.some((l) => l.n === name)) return "You have a " + name + " playlist";
 if (ls.length >= (doc.listmax || 16)) return LISTS_FULL;
 const f = slots.map((k, i) => (k && k.split(":")[0] === lg && !doc.favs[i].btn ? i : -1)).filter((i) => i >= 0);
-return ls.concat([{ n: name, f, lg: [lg] }]);
+return ls.concat([{ n: name, was: "", f, lg: [lg] }]);
 }).then((ok) => { if (ok) toast("Made a " + name + " playlist"); });
 };
 chips.appendChild(b);

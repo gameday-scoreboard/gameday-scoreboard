@@ -47,6 +47,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 ### 🐛 Fixes
 
 - ⛈️ A heavy thunderstorm says **Storms** with its picture on the **Weather** page and card, where the words were missing
+- 🎮 A playlist you add on the device page never takes over the remote button or the hours of one that went away at the same time
 
 ## v2026.12.2
 
