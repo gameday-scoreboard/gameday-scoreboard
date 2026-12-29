@@ -74,7 +74,7 @@ static void test_two_finals() {
     CHECK(one == "01230");
     CHECK(two == "01230");
   }
-  // Turns of 25 seconds carry on too, and the card cut off at half its time or more counts
+  // Turns of 25 seconds carry on too, and the card cut off after three seconds or more counts
   Board c;
   CHECK(c.run(7, 26) == "012");
   CHECK(c.run(8, 26) == "012");
@@ -86,6 +86,17 @@ static void test_two_finals() {
   CHECK(d.run(7, 10) == "1");
   CHECK(d.run(8, 10) == "1");
   CHECK(d.run(7, 10) == "2");
+  // The shortest Switch every is 5 seconds, and a late draw takes some of it
+  for (int s : {5, 4}) {
+    Board f;
+    std::string one, two;
+    for (int i = 0; i < 5; i++) {
+      one += f.run(7, s);
+      two += f.run(8, s);
+    }
+    CHECK(one == "01230");
+    CHECK(two == "01230");
+  }
   // The board is about to change: the card up stays
   Board e;
   CHECK(e.run(7, 9) == "0");
@@ -127,6 +138,13 @@ static void test_other_boards() {
   CHECK(g.run(7, 10) == "0");
   CHECK(g.run(0, 10, 0, false) == "0");
   CHECK(g.run(7, 10) == "1");
+  // The next game is being read, the last one still drawn: its card stays up,
+  // and the game carries on when it comes back
+  Board i;
+  CHECK(i.run(7, 15) == "01");
+  CHECK(i.run(0, 3, kAll, false) == "1");
+  CHECK(i.run(8, 10) == "0");
+  CHECK(i.run(7, 10) == "2");
   // More games than places: the ones that left first start over
   Board h;
   for (uint32_t n = 1; n <= 17; n++)

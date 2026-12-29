@@ -19,8 +19,9 @@ constexpr uint8_t board_bit(BoardCard c) { return (uint8_t) (1u << c); }
 // Asked once a second, so this comes out at 10 s give or take half of one.
 constexpr uint32_t kCardTurnMs = 9500;
 // Up at least this long, a card had its turn when another game takes the
-// board. One seen for less comes up again.
-constexpr uint32_t kCardSeenMs = 5000;
+// board. One seen for less comes up again. Under the shortest Switch every
+// (5 s, startup.h), whose turns lose a moment to the next board's draw.
+constexpr uint32_t kCardSeenMs = 3000;
 
 // A game id as a number that is never 0 (FNV-1a), 0 for no id.
 inline uint32_t card_event(const std::string &id) {
@@ -48,8 +49,12 @@ struct BoardTurns {
 
   // The card to show. ready: a board_bit for each card the game has. plain: a
   // loss or a tie has its plain board first. ending: another game is about to
-  // take the board, so no new card comes up for its last moment.
+  // take the board, so no new card comes up for its last moment. No event with
+  // cards ready: the next game is being read and the last one is still drawn,
+  // so its card stays (a board drawn with no game has none ready).
   BoardCard show(uint32_t event, bool final, uint8_t ready, bool plain, bool ending, uint32_t now) {
+    if (event == 0 && (ready & ~board_bit(CARD_BOARD)) != 0)
+      return this->up.card;
     if (event != this->up.event || final != this->up.final) {
       this->leave_(now);
       this->up = this->kept_(event, final);
