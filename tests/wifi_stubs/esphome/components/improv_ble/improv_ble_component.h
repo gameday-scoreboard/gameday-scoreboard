@@ -14,6 +14,7 @@
 
 #include "app_handover.h"
 #include "esphome/components/wifi/wifi_component.h"
+#include "fix_step.h"
 #include "lost_reason.h"
 #include "setup_network.h"
 
@@ -45,12 +46,18 @@ class ImprovBLEComponent {
   // again: the last try began with the name and password of the one going.
   void set_trying_unsaved(bool trying, const char *ssid = nullptr, bool again = false) {
     this->again = trying && again;
-    if (trying)
+    if (trying) {
       this->unsaved_tries++;
+      this->typed_.start(again);
+    } else if (this->unsaved) {
+      this->typed_.over();
+    }
     if (trying && ssid != nullptr)
       this->tried = ssid;
     this->unsaved = trying;
   }
+  // The network the last "didn't join" was about, as the panel picks it.
+  const std::string &failed_ssid() const { return this->typed_.named ? this->tried : this->failed_ssid_; }
   bool unsaved{false};
   int unsaved_tries{0};
   bool again{false};
@@ -62,6 +69,8 @@ class ImprovBLEComponent {
   // A restart: all of this is in RAM. The counters above are the test's.
   void restart() {
     this->unsaved = false;
+    this->typed_ = {};
+    this->failed_ssid_.clear();
     this->setup_mode_ = false;
     this->joined_since_ = false;
     this->last_connected_ = {};
@@ -88,9 +97,11 @@ class ImprovBLEComponent {
       this->state_ = improv::STATE_PROVISIONED;
       return;
     }
+    this->failed_ssid_ = this->connecting_.get_ssid().str();
     const wifi_list::GoBack back = wifi_list::go_back(
         this->setup_mode_, !this->restore_.get_ssid().empty(),
         [this]() { return this->restore_networks_ && this->restore_networks_(); }, [this]() { return this->unsaved; });
+    this->typed_.app_failed();
     if (back.live == wifi_list::LiveList::BEFORE)
       w->set_sta(this->restore_);
     else if (back.live == wifi_list::LiveList::SETUP)
@@ -117,6 +128,8 @@ class ImprovBLEComponent {
 
  protected:
   improv::State state_{improv::STATE_AUTHORIZED};
+  wifi_list::HandTyped typed_;
+  std::string failed_ssid_;
   wifi::WiFiAP connecting_;
   wifi::WiFiAP restore_;
   wifi::WiFiAP last_connected_;

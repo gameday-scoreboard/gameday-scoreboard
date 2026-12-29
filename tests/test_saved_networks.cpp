@@ -903,6 +903,7 @@ static void test_hotspot_typo_not_tried_after_its_try() {
   CHECK(p.wifi.radio.get_ssid().str() == "Hotel");
   p.app.give_up();
   CHECK(!p.app.unsaved);
+  CHECK(p.app.failed_ssid() == "Hotel");  // the panel says Didn't join Hotel
   CHECK(p.live_pw() == "Home:pw-home");
   CHECK(p.wifi.radio.get_ssid().str() == "Home");
   CHECK(p.wifi.radio.get_password().str() == "pw-home");
@@ -926,10 +927,12 @@ static void test_hotspot_typo_not_tried_after_its_try() {
   r.app.send("Hotel", "pw-wrong");
   r.app.give_up();
   CHECK(r.app.unsaved);
+  CHECK(r.app.failed_ssid() == "Hotel");
   CHECK(r.live_pw() == "Home:typo");
   CHECK(r.wifi.radio.get_password().str() == "typo");
   r.run(SavedNetworks::PENDING_MS - 15000);
   CHECK(!r.app.unsaved);
+  CHECK(r.app.failed_ssid() == "Home");  // the typo's own end
   CHECK(r.live_pw() == "Home:pw-home");
 
   // No hotspot page: a failed setup goes back to the network it began on.

@@ -655,7 +655,6 @@ void ImprovBLEComponent::on_wifi_connect_timeout_() {
   this->check_lost_reason_();
   this->fix_mark_ms_ = std::max<uint32_t>(millis(), 1);  // "didn't join" (fix_step.h)
   this->fix_mark_failed_ = true;
-  this->unsaved_failed_ = false;
 #endif
   this->failed_ssid_ = this->connecting_sta_.get_ssid().str();
   this->failed_ms_ = std::max<uint32_t>(millis(), 1);
@@ -674,6 +673,7 @@ void ImprovBLEComponent::on_wifi_connect_timeout_() {
         return false;
 #endif
       });
+  this->typed_.app_failed();
   if (back.live == wifi_list::LiveList::BEFORE) {
     w->set_sta(this->restore_sta_);
   } else if (back.live == wifi_list::LiveList::SETUP) {
@@ -1077,7 +1077,6 @@ void ImprovBLEComponent::set_trying_unsaved(bool trying, const char *ssid, bool 
   if (marks && wifi::global_wifi_component != nullptr && !wifi::global_wifi_component->is_connected()) {
     this->fix_mark_ms_ = std::max<uint32_t>(millis(), 1);
     this->fix_mark_failed_ = true;
-    this->unsaved_failed_ = true;
   }
   if (trying && ssid != nullptr)
     strncpy(this->unsaved_ssid_, ssid, sizeof(this->unsaved_ssid_) - 1);
@@ -1123,7 +1122,6 @@ void ImprovBLEComponent::note_typed_join(bool joining, uint32_t failed_ms) {
     return;
   this->fix_mark_ms_ = this->fix_mark_failed_ ? later_ms(this->fix_mark_ms_, failed_ms, millis()) : failed_ms;
   this->fix_mark_failed_ = true;
-  this->unsaved_failed_ = this->lost_unsaved_.load();
 }
 
 wifi_list::FixFacts ImprovBLEComponent::fix_facts_(uint32_t now) {

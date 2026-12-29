@@ -88,7 +88,10 @@ struct HandTyped {
   // reload of the hotspot's Joining page: the screen goes on counting from
   // the first, so nothing it says is this try's.
   bool again : 1;
-  HandTyped() : joining(false), failed(false), stale(false), again(false) {}
+  // The last "didn't join" was a try's of this kind, so it names that network
+  // and not the one the app's setup last failed on.
+  bool named : 1;
+  HandTyped() : joining(false), failed(false), stale(false), again(false), named(false) {}
 
   void start(bool same_as_running) {
     this->failed = false;
@@ -102,6 +105,7 @@ struct HandTyped {
     this->failed = false;
     this->stale = false;
     this->again = false;
+    this->named |= marks;
     return marks;
   }
   // What the screen says on each poll; failed_ms is its last failure, 0 for
@@ -118,8 +122,13 @@ struct HandTyped {
     if (failed_ms == 0 || this->failed || this->stale)
       return false;
     this->failed = true;
+    this->named = true;
     return true;
   }
+  // The app's setup failed. After its hand-back (app_handover.h, go_back()),
+  // which can end a try from the hotspot page: the panel was joining the
+  // app's network then.
+  void app_failed() { this->named = false; }
   // On a network.
   void joined() {
     this->joining = false;
