@@ -6416,6 +6416,10 @@ bool GamedayComponent::fetch_game_(const ::espn::Team *team, const Schedule &sch
 #if LEAGUE_PWHL()
   ::espn::pwhl_hold_level(out, (int64_t) this->time_->timestamp_now());
 #endif
+  // Worker task only.
+  if (++this->reads_taken_ == 0)
+    this->reads_taken_ = 1;
+  out.read_no = this->reads_taken_;
   ESP_LOGD(TAG, "Game: %s %s %d - %s %d [%s] (%s)", ::espn::state_name(out.state), out.team_abbr.c_str(),
            out.team_score, out.opp_abbr.c_str(), out.opp_score, out.short_detail.c_str(), reader.stats());
   return true;

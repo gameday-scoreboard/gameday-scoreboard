@@ -14844,6 +14844,225 @@ static void test_ufl() {
 }
 #endif
 
+// A score that reads lower: an old copy from ESPN, or one taken off on review.
+// Each read has its own number, as fetch_game_ gives them; the same snapshot
+// again is a redraw.
+static void test_score_log_back() {
+  constexpr uint32_t kHold = kScoreBackHoldMs;
+  struct Reads {
+    ScoreLog log;
+    GameSnapshot last;
+    uint32_t no{0};
+    void read(GameSnapshot g, uint32_t ms) {
+      g.read_no = ++no;
+      last = g;
+      log.update(last, ms);
+    }
+    void redraw(uint32_t from, uint32_t to) {
+      for (uint32_t ms = from; ms <= to; ms += 5000)
+        log.update(last, ms);
+    }
+    std::string all() const {
+      std::string out;
+      for (const auto &l : log.lines("401"))
+        out += (out.empty() ? "" : " | ") + l;
+      return out;
+    }
+  };
+  auto ball = [](int us, int them, const char *half, int outs, int value = 0, uint32_t team = 0,
+                 const char *text = "") {
+    GameSnapshot g = log_read(us, them, 1, "0:00", "", value, team, "", 0, text);
+    g.sport = Sport::BASEBALL;
+    g.short_detail = std::string(half) + " 1st";
+    g.mlb.outs = (int8_t) outs;
+    return g;
+  };
+  const std::string homer = "T1 N1 homered, DAL 3-0", both = homer + " | B1 PHI 7 runs, PHI 7-3";
+  {  // One old copy, then no read for longer than the hold
+    Reads r;
+    r.read(ball(0, 0, "Top", 1), 0);
+    r.read(ball(3, 0, "Top", 1, 3, 6, "N1 homered."), 10000);
+    r.read(ball(0, 0, "Top", 1), 20000);
+    r.redraw(25000, 20000 + 2 * kHold);
+    CHECK_EQ(r.all(), homer);
+    r.read(ball(3, 7, "Bot", 0), 30000 + 2 * kHold);
+    CHECK_EQ(r.all(), both);
+  }
+  {  // The old copy read again and again, for ten minutes
+    Reads r;
+    r.read(ball(0, 0, "Top", 1), 0);
+    r.read(ball(3, 0, "Top", 1, 3, 6, "N1 homered."), 10000);
+    for (uint32_t ms = 20000; ms < 620000; ms += 15000)
+      r.read(ball(0, 0, "Top", 1), ms);
+    CHECK_EQ(r.all(), homer);
+    r.read(ball(3, 7, "Bot", 0), 620000);
+    CHECK_EQ(r.all(), both);
+  }
+  {  // The homer really taken off: the inning goes on without it
+    Reads r;
+    r.read(ball(0, 0, "Top", 1), 0);
+    r.read(ball(3, 0, "Top", 1, 3, 6, "N1 homered."), 10000);
+    r.read(ball(0, 0, "Top", 1), 60000);
+    r.read(ball(0, 0, "Top", 2), 60000 + kHold - 1);
+    CHECK_EQ(r.all(), homer);
+    r.redraw(60000 + kHold, 60000 + 2 * kHold);
+    CHECK_EQ(r.all(), homer);  // redraws of that one read don't settle it
+    r.read(ball(0, 0, "Mid", 3), 70000 + 2 * kHold);
+    CHECK_EQ(r.all(), std::string(""));
+  }
+  {  // A live game's one read of 0-0 with the clock moved on (PHI at BUF, October 21, 2026)
+    Reads r;
+    auto ice = [](int us, const char *clock, int value = 0) {
+      GameSnapshot g = log_read(us, 0, 1, clock, "Goal", value, 6, "S. Crosby");
+      g.sport = Sport::HOCKEY;
+      return g;
+    };
+    r.read(ice(0, "12:00"), 0);
+    r.read(ice(1, "11:30", 1), 10000);
+    r.read(ice(0, "9:40"), 130000);
+    r.redraw(135000, 130000 + 2 * kHold);
+    r.read(ice(1, "9:20"), 140000 + 2 * kHold);
+    CHECK_EQ(r.all(), std::string("P1 11:30 Crosby goal, DAL 1-0"));
+  }
+  {  // Taken off, a field goal instead, and the other side scores, all inside the hold
+    Reads r;
+    r.read(log_read(20, 17, 4, "9:54"), 0);
+    r.read(log_read(26, 17, 4, "8:50", "Rushing Touchdown", 6, 6, "J. Williams", 1), 10000);
+    r.read(log_read(20, 17, 4, "8:50"), 40000);
+    r.read(log_read(23, 17, 4, "8:10", "Field Goal Good", 3, 6, "B. Aubrey", 22), 60000);
+    r.read(log_read(20, 17, 4, "8:50"), 70000);  // an old copy, from before the field goal
+    r.read(log_read(23, 24, 4, "7:55", "Kickoff Return Touchdown", 7, 21, "K. Turpin", 98), 90000);
+    r.read(log_read(23, 24, 4, "7:30"), 40000 + kHold);
+    CHECK_EQ(r.all(), std::string("Q4 8:10 Aubrey 22 yd FG, DAL 23-17 | Q4 7:55 Turpin 98 yd kickoff return, PHI 24-23"));
+  }
+  const std::string run = "Q1 7:12 Williams 1 yd run, DAL 7-0";
+  for (bool settled : {false, true}) {  // A good extra point wiped out by a flag, then kicked again
+    Reads r;
+    r.read(log_read(0, 0, 1, "9:00"), 0);
+    r.read(log_read(6, 0, 1, "7:12", "Rushing Touchdown", 6, 6, "J. Williams", 1), 10000);
+    r.read(log_read(7, 0, 1, "7:12", "Extra Point Good", 1, 6), 40000);
+    r.read(log_read(6, 0, 1, "7:12", "Penalty", 0, 6), 50000);
+    if (settled)
+      r.redraw(55000, 50000 + 2 * kHold);
+    r.read(log_read(7, 0, 1, "7:12", "Extra Point Good", 1, 6), 60000 + (settled ? 2 * kHold : 0));
+    CHECK_EQ(r.all(), run);
+    r.read(log_read(7, 0, 1, "7:05", "Kickoff", 0, 6), 90000 + 2 * kHold);
+    CHECK_EQ(r.all(), run);
+  }
+  {  // The same after a touchdown that replaced one taken off
+    Reads r;
+    r.read(log_read(0, 0, 1, "9:00"), 0);
+    r.read(log_read(8, 0, 1, "8:00"), 10000);
+    r.read(log_read(0, 0, 1, "7:50"), 30000);
+    r.read(log_read(6, 0, 1, "7:12", "Rushing Touchdown", 6, 6, "J. Williams", 1), 40000);
+    r.read(log_read(7, 0, 1, "7:12", "Extra Point Good", 1, 6), 60000);
+    r.read(log_read(6, 0, 1, "7:12", "Penalty", 0, 6), 70000);
+    r.read(log_read(7, 0, 1, "7:12", "Extra Point Good", 1, 6), 80000);
+    r.read(log_read(7, 0, 1, "7:05", "Kickoff", 0, 6), 40000 + kHold);
+    CHECK_EQ(r.all(), run);
+  }
+  // A touchdown taken off and another on the next snap, each read with its play
+  // id: us, clock, type, points, who, id.
+  struct Play {
+    int us;
+    const char *clock, *type;
+    int value;
+    const char *who;
+    int64_t id;
+  };
+  auto plays = [](std::initializer_list<Play> list) {
+    Reads r;
+    for (const Play &p : list) {
+      GameSnapshot g = log_read(p.us, 0, 1, p.clock, p.type, p.value, 6, p.who, 1);
+      g.play_id = p.id;
+      r.read(g, r.no * 30000);
+    }
+    return r.all();
+  };
+  const char *kTd = "Rushing Touchdown", *kXp = "Extra Point Good";
+  const Play before{0, "9:00", "Rush", 0, "", 1}, first{6, "8:50", kTd, 6, "J. Williams", 2};
+  const std::string again = "Q1 8:45 Prescott 1 yd run, DAL 7-0", kept = "Q1 8:50 Williams 1 yd run, DAL 7-0";
+  CHECK_EQ(plays({before, first, {0, "8:50", "Rush", 0, "", 2}, {6, "8:45", kTd, 6, "D. Prescott", 3},
+                  {7, "8:45", kXp, 1, "B. Aubrey", 4}}), again);
+  // With its extra point in the same read, and with time put back on the clock
+  CHECK_EQ(plays({before, first, {0, "8:50", "Rush", 0, "", 2}, {7, "8:45", kTd, 7, "D. Prescott", 3}}), again);
+  CHECK_EQ(plays({before, first, {0, "8:55", "Rush", 0, "", 2}, {6, "8:45", kTd, 6, "D. Prescott", 3},
+                  {7, "8:45", kXp, 1, "B. Aubrey", 4}}), again);
+  // The same with college football's negative play ids
+  CHECK_EQ(plays({before, {6, "8:50", kTd, 6, "J. Williams", -20}, {0, "8:55", "Rush", 0, "", -20},
+                  {6, "8:45", kTd, 6, "D. Prescott", -30}, {7, "8:45", kXp, 1, "B. Aubrey", -40}}), again);
+  // An old copy, then the same touchdown with its clock put right
+  CHECK_EQ(plays({before, first, before, {6, "8:45", kTd, 6, "J. Williams", 2}, {7, "8:45", kXp, 1, "B. Aubrey", 4}}),
+           kept);
+  // An old copy of the first read's own score, then that score again
+  CHECK_EQ(plays({first, {0, "8:50", "Rush", 0, "", 1}, first}), std::string(""));
+  CHECK_EQ(plays({first, before, before, before, before, before, first}), std::string(""));
+  // An old copy from before the extra point, after the field goal that replaced
+  // the touchdown, then a second field goal to the same score
+  CHECK_EQ(plays({before, first, {7, "8:50", kXp, 1, "B. Aubrey", 3}, {0, "8:50", "Rush", 0, "", 4},
+                  {3, "8:10", "Field Goal Good", 3, "B. Aubrey", 5}, first,
+                  {6, "7:10", "Field Goal Good", 3, "B. Aubrey", 6}, {6, "7:00", "Rush", 0, "", 7}}),
+           std::string("Q1 8:10 Aubrey 1 yd FG, DAL 3-0 | Q1 7:10 Aubrey 1 yd FG, DAL 6-0"));
+  {  // An old copy of the touchdown that came off, after the field goal that replaced it
+    Reads r;
+    r.read(log_read(20, 17, 4, "9:54"), 0);
+    const GameSnapshot td = log_read(26, 17, 4, "8:50", "Rushing Touchdown", 6, 6, "J. Williams", 1);
+    r.read(td, 10000);
+    r.read(log_read(20, 17, 4, "8:50"), 40000);
+    r.read(log_read(23, 17, 4, "8:10", "Field Goal Good", 3, 6, "B. Aubrey", 22), 60000);
+    r.read(td, 70000);
+    r.read(log_read(23, 17, 4, "7:30"), 40000 + kHold);
+    CHECK_EQ(r.all(), std::string("Q4 8:10 Aubrey 22 yd FG, DAL 23-17"));
+  }
+  {  // A homer read with no outs, then old copies that have them
+    Reads r;
+    r.read(ball(0, 0, "Top", 1), 0);
+    r.read(ball(3, 0, "Top", -1, 3, 6, "N1 homered."), 10000);
+    for (uint32_t ms = 20000; ms < 200000; ms += 15000)
+      r.read(ball(0, 0, "Top", 1), ms);
+    CHECK_EQ(r.all(), homer);
+  }
+  for (bool completed : {true, false}) {  // First seen on a final and taken off there; a game stopped early waits
+    Reads r;
+    r.read(log_read(14, 7, 4, "0:10"), 0);
+    GameSnapshot fin = log_read(17, 7, 4, "0:00", "Field Goal Good", 3, 6, "B. Aubrey", 40);
+    fin.state = GameState::POST;
+    fin.completed = completed;
+    r.read(fin, 10000);
+    fin.team_score = 14;
+    r.read(fin, 20000);
+    r.redraw(25000, 20000 + kHold);
+    CHECK_EQ(r.log.lines("401").size(), (size_t) (completed ? 0 : 1));
+  }
+  {  // Taken off as the half ends, and as the game does: a final needs no second read
+    Reads r;
+    r.read(log_read(0, 0, 2, "0:20"), 0);
+    r.read(log_read(6, 0, 2, "0:00", "Passing Touchdown", 6, 6, "B. Smith", 12), 10000);
+    GameSnapshot half = log_read(0, 0, 2, "0:00");
+    half.short_detail = "Halftime";
+    r.read(half, 60000);
+    CHECK_EQ(r.log.lines("401").size(), (size_t) 1);
+    r.read(half, 60000 + kHold);
+    CHECK_EQ(r.all(), std::string(""));
+    r.read(log_read(3, 0, 4, "0:04", "Field Goal Good", 3, 6, "B. Aubrey", 40), 400000);
+    GameSnapshot fin = log_read(0, 0, 4, "0:00");
+    fin.state = GameState::POST;
+    fin.completed = true;
+    r.read(fin, 420000);
+    r.redraw(425000, 420000 + kHold - 5000);
+    CHECK_EQ(r.log.lines("401").size(), (size_t) 1);
+    r.redraw(420000 + kHold, 420000 + kHold);
+    CHECK_EQ(r.all(), std::string(""));
+  }
+  // The other favorite's card takes the read's number with its score.
+  GameSnapshot a = log_read(3, 0, 1, "9:00"), b;
+  a.read_no = 7;
+  a.mlb.outs = 2;
+  read_other_side(a, b);
+  CHECK_EQ(b.read_no, (uint32_t) 7);
+  CHECK_EQ((int) b.mlb.outs, 2);
+}
+
 static void test_score_log() {
   CHECK_EQ(espn::detail::last_name("J. Grier"), std::string("Grier"));
   CHECK_EQ(espn::detail::last_name("O. Mabson II"), std::string("Mabson II"));
@@ -15150,6 +15369,7 @@ static void test_score_log() {
   CHECK_EQ(go.lines("401").size(), (size_t) 1);
   ice.team_score = 1;
   go.update(ice, 60000);
+  ice.display_clock = "8:12";
   go.update(ice, 60000 + kScoreBackHoldMs);
   CHECK(go.lines("401").empty());
 
@@ -16722,6 +16942,7 @@ int main() {
   test_game_leaders();
   test_leaders_book();
   test_score_log();
+  test_score_log_back();
 #if LEAGUE_UFL()
   test_ufl();
 #endif
