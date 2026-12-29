@@ -193,8 +193,8 @@ globals:
   # The network the Lost Wi-Fi screen names, as gameday::panel_text gives
   # it, so the label's own text compares equal. boot_refresh sets it when
   # SavedNetworks::lost_network() gives another name than boot_lost_picked,
-  # its fnv1_hash(), so nothing is allocated on the other polls. Main loop
-  # only.
+  # its fnv1_hash(), so nothing is allocated on the other polls. A join
+  # clears both. Main loop only.
   - id: boot_lost_name
     type: std::string
     initial_value: ''
@@ -514,6 +514,9 @@ script:
               id(boot_was_setup) = false;
               id(boot_app_ssid).clear();
               id(boot_joined_ssid) = ssid;
+              // The next outage can open with no name to read yet.
+              id(boot_lost_picked) = 0;
+              id(boot_lost_name).clear();
               // Marked as shown only once it draws (below), so a join that
               // never gets to it (a sign-in page, a drop during the moment)
               // keeps it for the next.

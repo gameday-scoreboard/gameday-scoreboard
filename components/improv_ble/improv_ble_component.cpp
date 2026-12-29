@@ -1071,13 +1071,15 @@ void ImprovBLEComponent::set_trying_unsaved(bool trying, const char *ssid, bool 
   // Didn't join names the network from the try's start (a saved name typed
   // with a new password on the hotspot page is no TypedJoin of the
   // screen's): get_sta() is blank while ESPHome rescans between attempts,
-  // and after the restart's pending try may be another saved network.
+  // and after the restart's pending try may be another saved network. A setup
+  // from the app can have failed on yet another one since the start.
   if (marks && wifi::global_wifi_component != nullptr && !wifi::global_wifi_component->is_connected()) {
     this->fix_mark_ms_ = std::max<uint32_t>(millis(), 1);
     this->fix_mark_failed_ = true;
+    this->failed_ssid_ = this->unsaved_ssid_;
   }
   if (trying && ssid != nullptr)
-    this->failed_ssid_ = ssid;
+    this->unsaved_ssid_ = ssid;
   this->lost_unsaved_ = trying;
   this->lost_event_(wifi_list::LostEvent::START_OVER);
   this->check_lost_reason_();
@@ -1120,6 +1122,8 @@ void ImprovBLEComponent::note_typed_join(bool joining, uint32_t failed_ms) {
     return;
   this->fix_mark_ms_ = this->fix_mark_failed_ ? later_ms(this->fix_mark_ms_, failed_ms, millis()) : failed_ms;
   this->fix_mark_failed_ = true;
+  if (this->lost_unsaved_.load())
+    this->failed_ssid_ = this->unsaved_ssid_;
 }
 
 wifi_list::FixFacts ImprovBLEComponent::fix_facts_(uint32_t now) {

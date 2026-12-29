@@ -467,8 +467,9 @@ void SavedNetworks::note_joined_(const std::string &ssid, const std::string &pas
     }
   }
   // The pending network or password worked, so put_front() below stores it.
-  if (this->spare_.pending.ssid[0] != '\0' && ssid == this->spare_.pending.ssid &&
-      password == this->spare_.pending.password)
+  // Or a setup from the app has sent the right password since, and the
+  // pending one mustn't go ahead of it in the live list.
+  if (ssid == this->spare_.pending.ssid)
     this->drop_pending_();
   // Joined, and no network that isn't saved is tried first any more: a
   // hotspot page network that joined is saved below. A pending one still
@@ -570,9 +571,13 @@ bool SavedNetworks::hotspot_save(const std::string &ssid, const std::string &pas
       w->save_wifi_sta(ssid.c_str(), password.c_str());
       this->slot_ = Slot::WRITTEN;
     }
-    this->set_timeout("hotspot", PENDING_MS, [this]() { this->hotspot_timeout_(); });
+    this->hotspot_ends_in_(PENDING_MS);
   });
   return true;
+}
+
+void SavedNetworks::hotspot_ends_in_(uint32_t ms) {
+  this->set_timeout("hotspot", ms, [this]() { this->hotspot_timeout_(); });
 }
 
 // In setup after "Reset Wi-Fi" reapply() does nothing: the setup window
@@ -583,7 +588,7 @@ void SavedNetworks::hotspot_timeout_() {
   // On a network, or a switch has the live list now.
   const bool moved_on = w == nullptr || w->is_connected() || this->switching_;
   if (!moved_on && app_provisioning()) {
-    this->set_timeout("hotspot", 10000, [this]() { this->hotspot_timeout_(); });
+    this->hotspot_ends_in_(10000);
     return;
   }
   {
@@ -1287,10 +1292,13 @@ Forgot SavedNetworks::forget(const std::string &ssid) {
   ESP_LOGI(TAG, "Forgot %s%s", ssid.c_str(), leaves ? "; leaving it for the next saved network" : "");
   this->defer([this, rewrite_slot, leaves, ssid, last]() {
     // The network a restart is trying first for a minute: that try ends, and
-    // the networks left are tried at once. With none left it gets the rest of
-    // its minute.
-    if (ssid == this->spare_.pending.ssid && this->count() > 0)
+    // the networks left are tried at once. With none left it is still tried,
+    // and gets a hotspot save's minute.
+    if (ssid == this->spare_.pending.ssid) {
       this->drop_pending_();
+      if (this->count() == 0)
+        this->hotspot_ends_in_(PENDING_MS);
+    }
     // Forgetting the network a failed switch is going back to ends that:
     // every network left is tried, and joining that one would save it again.
     bool ends_fallback = false;

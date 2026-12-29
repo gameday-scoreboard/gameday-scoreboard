@@ -770,6 +770,38 @@ static void test_hotspot_try_kept_out_of_the_advert() {
     CHECK(n.nets->hotspot_fix(false).state == wifi_list::TryState::FAILED);
   }
 
+  // A setup from the app that joins in the minute a restart gives a typo of
+  // Home: the typo isn't tried again, whether Home was forgotten first or its
+  // new password came from the app.
+  struct AppSetup {
+    bool forgotten;
+    const char *ssid, *password, *live;
+  };
+  for (const AppSetup &setup : {AppSetup{true, "Home", "pw-home2", "Home:pw-home2"},
+                                AppSetup{true, "Cabin", "pw-cabin", "Cabin:pw-cabin"},
+                                AppSetup{false, "Home", "pw-home2", "Home:pw-home2"}}) {
+    Panel n;
+    n.wifi.save_wifi_sta("Home", "pw-home");
+    n.boot();
+    n.join();
+    n.boot();
+    n.hotspot_save("Home", "typo");
+    n.boot();
+    if (setup.forgotten)
+      n.nets->forget("Home");
+    n.run(10000);
+    n.app.send(setup.ssid, setup.password);
+    n.online();
+    n.app.check_connection();
+    n.land();
+    n.run(100);
+    CHECK(!n.app.unsaved);
+    CHECK(n.saved() == setup.ssid);
+    CHECK(n.live_pw() == setup.live);
+    n.run(SavedNetworks::PENDING_MS);
+    CHECK(n.live_pw() == setup.live);
+  }
+
   // Home is the only saved network and is forgotten while its typo is still
   // tried first: no saved network is left to hand back, so the typo stays
   // the one tried, and its try is over a minute later. It can still join.

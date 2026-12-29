@@ -264,6 +264,11 @@ struct Panel {
       this->lost_name = name;
     return this->lost_name;
   }
+  // A join, on which boot_refresh forgets that name.
+  void lost_over() {
+    this->lost_picked = 0;
+    this->lost_name.clear();
+  }
 
   // Polls every 500 ms until `until`, and checks each poll with ok().
   template <typename Ok> bool hold(uint32_t until, Ok ok) {
@@ -904,13 +909,27 @@ static void stories() {
     check(p.poll().s.step == 1, "forgotten: then press the top button");
     p.pressed = true;
     bool named = false, shown = false;
-    p.hold(p.now + 60000, [&](const Shot &s) {
-      named |= s.line(1).find("2f6a70") != std::string::npos;
-      for (int i = 0; i < 4; i++)
-        shown |= s.line(i).find("K7MQ") != std::string::npos;
-      return s.s.step == 3;
-    });
+    check(p.hold(p.now + 60000,
+                 [&](const Shot &s) {
+                   named |= s.line(1).find("2f6a70") != std::string::npos;
+                   for (int i = 0; i < 4; i++)
+                     shown |= s.line(i).find("K7MQ") != std::string::npos;
+                   return s.s.step == 3;
+                 }),
+          "forgotten: the hotspot's step for a minute after the press");
     check(named && shown, "forgotten: the press shows the hotspot's name and password");
+
+    // Back on Wi-Fi, on another network, forgotten too. The next outage opens
+    // in a rescan: it doesn't name the network of the last one.
+    p.pressed = false;
+    p.lost_over();
+    p.joined = "Cabin";
+    p.now += 600000;
+    p.ssid = "";
+    check(p.poll().line(0) == "Can't find Wi-Fi", "forgotten: the next outage doesn't name the last one's network");
+    p.ssid = "Cabin";
+    p.now += 500;
+    check(p.poll().line(0) == "Can't find Cabin", "forgotten: and names its own on the next poll");
   }
   {
     // Password changed, 128 px, no app: after the press a phone on the

@@ -346,6 +346,7 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // failed says nothing about the rest: UNKNOWN. Under mutex_.
   const char *lost_name_(wifi_list::LostReason &reason) const;
   void hotspot_timeout_();
+  void hotspot_ends_in_(uint32_t ms);  // hotspot_timeout_() then; main loop only
   void hotspot_try_again_();
   void end_hotspot_hold_();  // main loop only
   void stop_own_try_();      // main loop only
