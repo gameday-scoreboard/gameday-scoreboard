@@ -374,7 +374,7 @@ See [Wi-Fi](/using/wifi/#add-a-network-from-the-device-page) for how the panel p
 
 ## Pictures
 
-A Waveshare panel installed over USB with a storage area keeps a [picture library](/using/pictures/#the-picture-library); every other panel keeps four picture slots. See [Pictures](/using/pictures/).
+A Waveshare panel with a storage area keeps a [picture library](/using/pictures/#the-picture-library); every other panel keeps four picture slots. See [Pictures](/using/pictures/).
 
 `GET /gameday/library` lists the library as JSON, with each picture's `id`. A panel with no library answers `"present":false`.
 
