@@ -114,6 +114,7 @@ struct GolfBoard {
   int64_t next_epoch{0};  // on a final kept between events: the next event's start
   int64_t read_epoch{0};  // the clock at the last good read
   uint16_t field{0};     // competitors in the document
+  uint16_t lead_n{0};    // golfers in first place, the ones past the rows too
   uint32_t event_id{0};  // ESPN's id for the event, for its leaderboard read
   // From the event's leaderboard, read once an event (the scoreboard
   // document has no course): ESPN's id for the host course and how many

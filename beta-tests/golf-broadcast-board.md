@@ -1,0 +1,2 @@
+- try: On a 128x128 or 256x64 screen, watch the Golf page's Leaderboard while a round is being played. When someone takes the lead alone, their row grows tall and gold; when a tie forms, it closes and every golfer tied is gold.
+- try: In a first round, look for six or more tied for the lead. The top says how many, like 8 TIED AT -6.

@@ -2,9 +2,10 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // What the golf page (firmware/pages/golf.yaml) draws, one frame at a time,
 // into its canvas: the leaderboard made big (the race, how they got here,
-// movers today; golf_race.h and golf_race_draw.h paint their pixels) and
-// your golfer's scorecard (golf_scorecard.h, golf_scorecard_draw.h), taken
-// in turn by Director as the owner picked them. The text goes into the same
+// movers today; golf_spotlight.h, golf_broadcast.h and golf_race_draw.h
+// paint their pixels) and your golfer's scorecard (golf_scorecard.h,
+// golf_scorecard_draw.h), taken in turn by Director as the owner picked
+// them. The text goes into the same
 // canvas in the panel's Spleen fonts (pixel_font.h), so a frame is one
 // picture: the host tests check it and tools can save it.
 //
@@ -22,8 +23,10 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <strings.h>
 
 #include "golf.h"
+#include "golf_broadcast.h"
 #include "golf_coursemap.h"
 #include "golf_coursemap_draw.h"
 #include "golf_films.h"
@@ -355,13 +358,18 @@ inline GolfPagePick golf_page_pick(const GolfBoard *boards, const bool *failed, 
 
 // ---- What the page keeps between frames ------------------------------------
 
-// One golfer of a read, as the race compares two reads
+// One golfer of a read, as the race compares two reads. The words are kept
+// for a golfer who has dropped off the board since.
 struct GolfSeen {
   uint32_t id{0};
   int16_t total{0};
   uint16_t place{0};
   bool tied{false};
   uint8_t hole{0};  // golf_card_hole_no
+  uint8_t thru{0};
+  char last[16]{};
+  char today[6]{};
+  char country[4]{};
 };
 
 // ---- The moments' films ----------------------------------------------------
@@ -426,7 +434,8 @@ struct GolfPageState {
   uint8_t nnow{0};
   GolfSeen before[kGolfRowsMax]{};  // the read before, for the race's change
   uint8_t nbefore{0};
-  // Who stands where in the Spotlight race, as places in `now` and
+  uint16_t ntop{0}, ntop_before{0};  // golfers in first place in each, on the board or not
+  // Who stands where in the race, as places in `now` and
   // `before` (golf_order).
   uint8_t order[kGolfRowsMax]{};
   uint8_t order_before[kGolfRowsMax]{};
@@ -729,7 +738,7 @@ inline uint32_t golf_follow_rgb(const GolfPageIn &in, uint32_t id) {
 // A row the race and the movers can draw: still in, with a score
 inline bool golf_drawable(const GolfRow &r) { return r.gone == GolfGone::NO && r.score[0] != '\0'; }
 
-// The Spotlight race's order: by total and place, and golfers level on both
+// The race's order: by total and place, and golfers level on both
 // by who has stood there longest, so a golfer keeps the leader's strip until
 // somebody passes them or their own score gets worse, however ESPN lists the
 // tie. The ones who just got there go after them: up from below first, then
@@ -776,7 +785,9 @@ inline void golf_take_read(GolfPageState &ps, const GolfBoard &b) {
   memcpy(ps.before, ps.now, sizeof(ps.now));
   memcpy(ps.order_before, ps.order, sizeof(ps.order));
   ps.nbefore = same ? ps.nnow : 0;
+  ps.ntop_before = ps.ntop;
   ps.nnow = 0;
+  uint16_t first = 0;
   for (const GolfRow &r : b.rows) {
     int total = 0;
     if (!golf_drawable(r) || !golf_score(r.score, total) || ps.nnow >= kGolfRowsMax)
@@ -787,7 +798,14 @@ inline void golf_take_read(GolfPageState &ps, const GolfBoard &b) {
     s.place = r.place;
     s.tied = r.tied;
     s.hole = golf_card_hole_no(b, r);
+    s.thru = r.thru;
+    snprintf(s.last, sizeof(s.last), "%s", r.last);
+    snprintf(s.today, sizeof(s.today), "%s", r.today);
+    memcpy(s.country, r.scores.country.data(), sizeof(s.country) - 1);
+    s.country[sizeof(s.country) - 1] = '\0';
+    first += r.place == 1 ? 1 : 0;
   }
+  ps.ntop = b.lead_n > first ? b.lead_n : first;
   golf_order(ps);
   // A playoff's winner takes the lead with the totals as they were
   bool moved = ps.nnow > 0 && ps.nbefore > 0 && ps.now[ps.order[0]].id != ps.before[ps.order_before[0]].id;
@@ -795,6 +813,15 @@ inline void golf_take_read(GolfPageState &ps, const GolfBoard &b) {
     for (uint8_t k = 0; k < ps.nbefore; k++)
       if (ps.before[k].id == ps.now[i].id && ps.before[k].total != ps.now[i].total)
         moved = true;
+  // So does a tie for the lead that grows or shrinks, and a golfer who comes
+  // onto the board among the ones the race shows
+  moved = moved || (ps.nbefore > 0 && ps.ntop != ps.ntop_before);
+  for (uint8_t i = 0; i < ps.nnow && i < kGolfTableRows && ps.nbefore > 0; i++) {
+    bool had = false;
+    for (uint8_t k = 0; k < ps.nbefore; k++)
+      had = had || ps.before[k].id == ps.now[ps.order[i]].id;
+    moved = moved || !had;
+  }
   ps.change = moved;
 }
 
@@ -891,6 +918,11 @@ inline void golf_direct(GolfPageState &ps, const GolfPageIn &in) {
   }
 }
 
+// The event's name in capitals without a leading "The"
+inline void golf_event_name(char *out, size_t n, const GolfBoard &b) {
+  golf_upper(out, n, strncasecmp(b.event, "The ", 4) == 0 ? b.event + 4 : b.event, sizeof(b.event));
+}
+
 // "RSM CLASSIC R4": the event's name in capitals without a leading "The",
 // cut to fit, then the round's word.
 inline void golf_event_head(char *out, size_t n, const GolfBoard &b, int max_chars) {
@@ -903,24 +935,9 @@ inline void golf_event_head(char *out, size_t n, const GolfBoard &b, int max_cha
     snprintf(word, sizeof(word), "R%u", (unsigned) b.round);
   else
     word[0] = '\0';
-  const char *name = b.event;
-  if ((name[0] == 'T' || name[0] == 't') && (name[1] == 'h' || name[1] == 'H') && (name[2] == 'e' || name[2] == 'E') &&
-      name[3] == ' ')
-    name += 4;
-  int room = max_chars - (int) strlen(word) - (word[0] != '\0' ? 1 : 0);
   char up[48];
-  golf_upper(up, sizeof(up), name, room > 0 ? (size_t) room : 0);
-  int len = (int) strlen(up);
-  // Cut inside a word: back to the space before it, if there is one
-  if (len < (int) strlen(name) && name[len] != ' ') {
-    int k = len;
-    while (k > 0 && up[k - 1] != ' ')
-      k--;
-    if (k > 0)
-      up[len = k] = '\0';
-  }
-  while (len > 0 && up[len - 1] == ' ')
-    up[--len] = '\0';
+  golf_event_name(up, sizeof(up), b);
+  golf_cut_words(up, max_chars - (int) strlen(word) - (word[0] != '\0' ? 1 : 0));
   snprintf(out, n, "%s%s%s", up, up[0] != '\0' && word[0] != '\0' ? " " : "", word);
 }
 
@@ -1002,85 +1019,56 @@ inline void golf_spotlight(GolfCanvas &c, const GolfPageIn &in, const GolfPageSt
   golf_spotlight_draw(cv, rows, n, t);
 }
 
-inline void golf_race(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &ps, float t) {
-  if (!golf_fills_screen(c.w, c.h)) {
-    golf_spotlight(c, in, ps, t);
-    return;
-  }
-  const GolfBoard &b = *in.board;
-  const ::golf::RaceLayout l = ::golf::race_layout(c.w, c.h);
-  const uint8_t lanes = (uint8_t) ::golf::kRaceLanes;
-  // The golfers: the top six of both reads, in the order the read before
-  // had them (so only the golfers who scored move), any it didn't have
-  // last. With no change to play, this read's top six.
-  ::golf::RaceRow rows[::golf::kRaceRows];
-  const ::golf::Flag *flags[::golf::kRaceRows];
-  bool tied_now[::golf::kRaceRows]{}, tied_before[::golf::kRaceRows]{};
-  size_t n = 0;
-  auto add = [&](const GolfSeen &now, const GolfSeen *was) {
-    for (size_t i = 0; i < n; i++)
-      if (rows[i].id == now.id)
-        return;
-    if (n >= (size_t) ::golf::kRaceRows)
-      return;
-    const GolfRow *r = golf_row_of(b, now.id);
-    rows[n] = ::golf::RaceRow{now.id,
-                              now.total,
-                              was != nullptr ? was->total : now.total,
-                              (uint8_t) (was != nullptr ? was->place : now.place),
-                              (uint8_t) now.place,
-                              r != nullptr ? r->thru : (uint8_t) 0};
-    tied_now[n] = now.tied;
-    tied_before[n] = was != nullptr ? was->tied : now.tied;
-    flags[n] = golf_flag_of(in, now.id);
-    n++;
+// A bigger screen's race (golf_broadcast.h): the top of this read, and of
+// the read before while the change between them plays. A read that lands with
+// the table up waits, the old rows on, for the turn that plays it.
+inline void golf_broadcast(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &ps, float t) {
+  auto table = [&](GolfTable &o, const GolfSeen *seen, const uint8_t *order, uint8_t n, uint16_t tied) {
+    o.n = n < kGolfTableRows ? n : kGolfTableRows;
+    o.tied = tied;
+    for (uint8_t i = 0; i < o.n; i++) {
+      const GolfSeen &s = seen[order[i]];
+      GolfTableRow &r = o.row[i];
+      r.id = s.id;
+      r.total = s.total;
+      r.thru = s.thru;
+      r.first = s.place == 1;
+      char place[8];
+      golf_place_text(place, sizeof(place), s.place, s.tied);
+      snprintf(r.place, sizeof(r.place), "%.4s", place);
+      golf_upper(r.name, sizeof(r.name), s.last, sizeof(r.name));
+      snprintf(r.today, sizeof(r.today), "%s", s.today);
+      r.mine = golf_follow_rgb(in, s.id);
+      r.flag = ::golf::find_flag(s.country);
+    }
   };
-  if (ps.playing) {
-    for (uint8_t k = 0; k < ps.nbefore; k++)
-      for (uint8_t i = 0; i < ps.nnow; i++)
-        if (ps.now[i].id == ps.before[k].id && (k < lanes || i < lanes))
-          add(ps.now[i], &ps.before[k]);
-  }
-  for (uint8_t i = 0; i < ps.nnow && i < lanes; i++) {
-    const GolfSeen *was = nullptr;
-    for (uint8_t k = 0; ps.playing && k < ps.nbefore; k++)
-      if (ps.before[k].id == ps.now[i].id)
-        was = &ps.before[k];
-    add(ps.now[i], was);
-  }
-  ::golf::draw_race(c, rows, flags, n, t);
+  GolfTable now, was;
+  table(now, ps.now, ps.order, ps.nnow, ps.ntop);
+  if (ps.change || ps.playing)
+    table(was, ps.before, ps.order_before, ps.nbefore, ps.ntop_before);
+  const GolfBoard &b = *in.board;
+  GolfTableHead head;
+  golf_event_name(head.event, sizeof(head.event), b);
+  if (b.state == GolfState::POST)
+    snprintf(head.word, sizeof(head.word), "FINAL");
+  else if (b.playoff)
+    snprintf(head.word, sizeof(head.word), "PLAYOFF");
+  else if (b.round > 0)
+    snprintf(head.word, sizeof(head.word), "ROUND %u", (unsigned) b.round);
+  head.live = b.round_live;
+  GolfCardCanvas cv;
+  cv.px = c.px;
+  cv.w = c.w;
+  cv.h = c.h;
+  cv.stride = c.stride > 0 ? c.stride : c.w;
+  golf_table_draw(cv, head, ps.change || ps.playing ? was : now, ps.change ? was : now, t);
+}
 
-  // The words over each lane: place, name, total
-  std::array<::golf::LaneFrame, ::golf::kRaceRows> lf{};
-  const GolfFont font = l.big ? GolfFont::F12 : GolfFont::F8;
-  const size_t laid = ::golf::race_frame(rows, n, l, t, lf);
-  bool better = false, lit_any = false;
-  for (size_t i = 0; i < laid; i++) {
-    const ::golf::LaneFrame &f = lf[i];
-    better = better || rows[i].total < rows[i].prev_total;
-    lit_any = lit_any || f.lit;
-    if (!f.visible)
-      continue;
-    const GolfRow *r = golf_row_of(b, rows[i].id);
-    const uint32_t mine = golf_follow_rgb(in, rows[i].id);
-    uint32_t nc = mine != 0 ? mine : kGolfWhite;
-    if (f.lit && (int) (t * 6) % 2 == 0)
-      nc = kGolfGold;
-    char name[16], tot[8];
-    golf_upper(name, sizeof(name), r != nullptr ? r->last : "", (size_t) l.name_chars);
-    golf_par_text(tot, sizeof(tot), (int) std::lround(f.total));
-    char place[8];
-    const bool now_place = ::golf::change_progress(t) >= 0.5f;  // as race_frame picks the place
-    golf_place_text(place, sizeof(place), f.place, now_place ? tied_now[i] : tied_before[i]);
-    golf_text_r(c, l.place_r, f.y, place, f.place == 1 ? kGolfGold : kGolfDim, font);
-    golf_text(c, l.name_x, f.y, name, nc, font);
-    golf_text_r(c, c.w, f.y, tot, golf_score_rgb((int) std::lround(f.total)), font);
-  }
-  char head[32];
-  const bool cheer = lit_any && t > ::golf::kChangeStart && t < ::golf::kLitEnd;
-  const char *right = cheer ? (better ? "BIRDIES!" : "BOGEYS") : "THE RACE";
-  golf_event_head(head, sizeof(head), b, (c.w - 1 - golf_text_w(right) - 4) / 5);
-  golf_head_bar(c, head, right, kGolfGold, cheer ? ((int) (t * 5) % 2 ? kGolfRed : kGolfGold) : kGolfWhite);
+inline void golf_race(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &ps, float t) {
+  if (golf_fills_screen(c.w, c.h))
+    golf_broadcast(c, in, ps, t);
+  else
+    golf_spotlight(c, in, ps, t);
 }
 
 // ---- How they got here -----------------------------------------------------

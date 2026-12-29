@@ -1366,6 +1366,7 @@ class GolfRead {
     b.league = league;
     b.valid = true;
     b.round_live = b.state == GolfState::IN && ev.round_in;
+    b.lead_n = b.state == GolfState::POST && ev.lead_n > 1 ? 1 : ev.lead_n;  // a playoff has one winner
     b.rows.clear();
     b.rows.reserve(ev.rows.size());
     // The read handed over the whole field: places after each round count.
