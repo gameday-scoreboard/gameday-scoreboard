@@ -340,8 +340,7 @@ std::string soccer_situation(const GameSnapshot &s, size_t max) {
       if (clock > 0 && *who != '\0')
         t += ' ';
       t += who;
-      if (i < 2)
-        t += mark;
+      t += i < 2 ? mark : "";
       if (!t.empty() && t.size() <= max)
         return t;
     }
