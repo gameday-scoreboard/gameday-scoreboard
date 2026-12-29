@@ -180,7 +180,8 @@ bool GamedayComponent::games_step_(uint32_t now) {
   SportPick::Games &p = this->sport_.games;
   const uint8_t spots = this->games_spots_();
   if (spots < 2 || !this->sport_board_() || this->press_alone_()) {
-    // Off, another page is up, or a press on the remote picked one game: what was read is old by the next time
+    // Off, another page is up, or a press on the remote picked one game: what
+    // was read is old by the next time
     if (p.feed.n != 0 || p.feed.cands != 0)
       ::espn::reset_in_place(p.feed);
     const bool was = p.page;

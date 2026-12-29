@@ -2181,13 +2181,9 @@ void GamedayComponent::remote_number(uint8_t n) {
       a.kind != ::espn::RemoteKind::KEEP && !::espn::remote_is_page((uint8_t) a.kind) &&
       !(a.kind == ::espn::RemoteKind::LEAGUE || (a.kind == ::espn::RemoteKind::TEAM && a.solo)))
     this->clear_held_(false);
-  // A golfer's or a tour's button leaves the round up; a team's puts its game
-  // up alone.
+  // A golfer's button leaves the round up; a team's puts its game up alone.
   const bool fav = a.kind == ::espn::RemoteKind::FAVORITE || a.kind == ::espn::RemoteKind::TEAM;
-  const uint8_t league = a.kind == ::espn::RemoteKind::LEAGUE ? a.league
-                         : fav                                ? this->fav_league_((uint8_t) (a.fav_slot - 1))
-                                                              : 0;
-  const bool golf = (fav || a.kind == ::espn::RemoteKind::LEAGUE) && ::espn::golf_slot((League) league) >= 0;
+  const bool golf = fav && ::espn::golf_slot((League) this->fav_league_((uint8_t) (a.fav_slot - 1))) >= 0;
   switch (a.kind) {
     case ::espn::RemoteKind::NONE:
       ESP_LOGI(TAG, "Remote button %u: nothing", (unsigned) n);

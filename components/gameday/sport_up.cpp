@@ -152,7 +152,7 @@ uint8_t GamedayComponent::golf_fav_slots_() const {
 
 // A button on the remote put the Scoreboard up for what it is set to: that
 // stays, and a race, round or bout on now doesn't take the screen back
-// (sport_turn.h, SportHeld). golf: it is set to a golfer or a tour. fav: the
+// (sport_turn.h, SportHeld). golf: it is set to a golfer. fav: the
 // favorite it is set to, whose game has the board to itself, 0 for none.
 void GamedayComponent::sport_press_(bool golf, uint8_t fav) {
   this->sport_.held.press(millis(), golf, fav);

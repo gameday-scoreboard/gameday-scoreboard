@@ -105,7 +105,7 @@ A button set to a team, a playlist, a sport, a league, **All favorites** or **Li
 
 A numbered button works the same while the Scoreboard has [F1](/using/f1/), [Golf](/using/golf/#the-golf-page) or [UFC](/using/ufc/) up: the panel goes to what the button is set to right away, and stays there. The race, round or bout that was on doesn't take the screen back, and neither does another one that was on behind it. A session, round or bout that starts later comes up as usual. With the **UFC** chip on in Live games, the rest of that night's card stays off too.
 
-To get the race, round or bout back, pick the **Scoreboard** under **Choose what to show** on the device page, or change what the panel follows there or in the app. A restart brings it back too. A button set to a golfer you follow, or to a golf tour's live games, leaves the round up and brings one back that you left.
+To get the race, round or bout back, pick the **Scoreboard** under **Choose what to show** on the device page, or change what the panel follows there or in the app. A restart brings it back too. A button on a golfer you follow leaves the round up, and brings back one that you left.
 
 With [two or four games](/using/games-on-screen/) on the screen, a team's button puts that team's game up on its own. The others come back when the panel moves on from that team, or when you press a button for a playlist, a sport, **All favorites** or **Live games**.
 
