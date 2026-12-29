@@ -8,6 +8,7 @@
 // on the new map (12/14) and, for otadata, phy_init and nvs, from today's
 // release map: nvs has to stay exactly where every earlier build put it, or
 // an owner's settings are lost on the move.
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -17,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "flash_move.h"
 #include "storage_path.h"
 
 using namespace esphome::storage_area;
@@ -478,7 +480,113 @@ static void space_figures() {
   check(!space_read(0, 0), "an area of 0 bytes doesn't read");
 }
 
+// ---- the move from the older map (flash_move.h) ----
+
+using Table = std::vector<uint8_t>;
+
+static void put(Table &t, size_t i, uint8_t type, uint8_t subtype, uint32_t offset, uint32_t size) {
+  uint8_t *e = t.data() + i * kTableEntry;
+  std::memset(e, 0, kTableEntry);
+  e[0] = 0xAA;
+  e[1] = 0x50;
+  e[2] = type;
+  e[3] = subtype;
+  for (int b = 0; b < 4; b++) {
+    e[4 + b] = offset >> (8 * b);
+    e[8 + b] = size >> (8 * b);
+  }
+}
+
+// ESPHome's default 32 MB map, read back from a 2026.11 Waveshare build.
+static Table old_table() {
+  Table t(kTableBytes, 0xFF);
+  put(t, 0, 1, 0x00, 0x9000, 0x2000);
+  put(t, 1, 1, 0x01, 0xB000, 0x1000);
+  put(t, 2, 0, 0x10, 0x10000, 0xFC0000);
+  put(t, 3, 0, 0x11, 0xFD0000, 0xFC0000);
+  put(t, 4, 1, 0x02, 0x1F90000, 0x70000);
+  return t;
+}
+
+static Table new_table() {
+  Table t(kTableBytes, 0xFF);
+  size_t i = 0;
+  for (const auto &r : read_map("../firmware/partitions-waveshare.csv")) {
+    const uint8_t type = r.type == "app" ? 0 : 1;
+    const uint8_t sub = r.subtype == "ota_0"      ? 0x10
+                        : r.subtype == "ota_1"    ? 0x11
+                        : r.subtype == "phy"      ? 0x01
+                        : r.subtype == "nvs"      ? 0x02
+                        : r.subtype == "littlefs" ? 0x83
+                                                  : 0x00;
+    put(t, i++, type, sub, r.offset, r.size);
+  }
+  return t;
+}
+
+static void move_plan() {
+  const uint32_t flash = 32u * 1024 * 1024, len = 6u * 1024 * 1024;
+  const Table now = old_table(), to = new_table();
+  auto plan = [&](const Table &a, const Table &b, uint32_t at, uint32_t n, uint32_t chip) {
+    return plan_move(a.data(), b.data(), at, n, chip);
+  };
+  check(plan(now, to, 0x10000, len, flash) == MovePlan::WRITE, "from the first slot: write the table");
+  check(plan(now, to, 0xFD0000, len, flash) == MovePlan::COPY, "from the second slot: copy first");
+  check(plan(now, to, 0x10000, 0xA00000, flash) == MovePlan::WRITE, "firmware that just fits a 10 MB slot");
+  check(plan(now, to, 0x10000, 0xA00001, flash) == MovePlan::REFUSED, "firmware a byte over a 10 MB slot");
+  check(plan(now, to, 0x10000, 0, flash) == MovePlan::REFUSED, "a firmware length that didn't read");
+  check(plan(now, to, 0x810000, 0x900000, flash) == MovePlan::REFUSED, "a copy over the running firmware");
+  check(plan(now, to, 0x10000, len, 16u * 1024 * 1024) == MovePlan::REFUSED, "a 16 MB chip");
+  check(plan(Table(kTableBytes, 0xFF), to, 0x10000, len, flash) == MovePlan::REFUSED, "no table in flash");
+  check(plan(now, Table(kTableBytes, 0xFF), 0x10000, len, flash) == MovePlan::REFUSED, "no table in the build");
+  // Settings, the slot choice or the radio calibration somewhere else.
+  Table t = now;
+  put(t, 4, 1, 0x02, 0x1F80000, 0x70000);
+  check(plan(t, to, 0x10000, len, flash) == MovePlan::REFUSED, "settings at another place");
+  t = now;
+  put(t, 4, 1, 0x02, 0x1F90000, 0x60000);
+  check(plan(t, to, 0x10000, len, flash) == MovePlan::REFUSED, "settings of another size");
+  t = now;
+  put(t, 0, 1, 0x00, 0xA000, 0x2000);
+  check(plan(t, to, 0x10000, len, flash) == MovePlan::REFUSED, "otadata at another place");
+  t = now;
+  put(t, 2, 0, 0x10, 0x20000, 0xFB0000);
+  check(plan(t, to, 0x20000, len, flash) == MovePlan::REFUSED, "a first slot at another place");
+  // Six entries; the rest is 0xFF, which an erase leaves.
+  check(table_used(to.data()) == 6 * kTableEntry, "the bytes a table uses");
+  check(table_used(Table(kTableBytes, 0xFF).data()) == 0, "an erased table uses none");
+  // A write that stopped partway leaves a table with no MD5 entry, or none.
+  auto md5 = [](Table t) {
+    const size_t used = table_used(t.data());
+    std::memset(t.data() + used, 0xEB, 2);
+    std::memset(t.data() + used + 16, 0x11, 16);
+    return t;
+  };
+  check(table_has_md5(md5(now).data()), "the whole older table");
+  check(table_has_md5(md5(to).data()), "the whole new table");
+  check(!table_has_md5(Table(kTableBytes, 0xFF).data()), "an erased table isn't whole");
+  check(!table_has_md5(now.data()), "entries with no MD5 aren't whole");
+  for (size_t n = 1; n <= 6; n++) {
+    Table part = md5(to);
+    std::fill(part.begin() + n * kTableEntry, part.end(), 0xFF);
+    check(!table_has_md5(part.data()), "a write that stopped after " + std::to_string(n) + " entries");
+  }
+  Table full(kTableBytes, 0xFF);
+  for (size_t i = 0; i < kTableBytes / kTableEntry; i++)
+    put(full, i, 1, 0x40, 0x10000, 0x1000);
+  check(!table_has_md5(full.data()), "entries to the end leave no room for the MD5");
+  // The count of tries is this build's own.
+  const uint32_t build = 0xABCDEF12;
+  check(move_tries(0, build) == 0, "no note: no tries yet");
+  for (uint8_t n : {uint8_t{1}, kMoveTries})
+    check(move_tries(move_note(build, n), build) == n, "a build reads its own tries");
+  check(move_tries(move_note(build, kMoveTries), build + 1) == 0, "another build starts over");
+  check(move_limit(MovePlan::COPY) == kMoveTries, "a copy gets all the tries but the table's own");
+  check(kMoveTries < move_limit(MovePlan::WRITE), "a copy on the last try leaves one for the table");
+}
+
 int main() {
+  move_plan();
   names();
   paths();
   magic();

@@ -40,7 +40,7 @@ esp32:
       CONFIG_SPI_FLASH_SUPPORT_TH_CHIP: n
 
 # Mounts the map's storage area at /storage for features that keep files
-# (components/storage_area). On a panel still on the older map it reports no area.
+# (components/storage_area), and moves a panel still on the older map to this one.
 storage_area:
 
 psram:
