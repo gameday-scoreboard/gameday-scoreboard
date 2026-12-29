@@ -10212,7 +10212,7 @@ turned: [],       // the ones it turned on, for Undo
 missed: [],       // the ones that didn't answer Link them, or Undo
 undo: false,      // Undo was pressed, and missed are the ones it didn't reach
 unsure: [],       // of those, the ones that never answered at all
-at: 0,            // when they were
+at: 0,            // when they were turned on
 picking: false,   // a switch on the card was tapped, so it stays with every panel off
 busy: false,
 shots: new Map(), // name -> a small picture of its screen (panShot)
