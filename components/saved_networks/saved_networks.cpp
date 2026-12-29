@@ -468,8 +468,10 @@ void SavedNetworks::note_joined_(const std::string &ssid, const std::string &pas
   }
   // The pending network or password worked, so put_front() below stores it.
   // Or a setup from the app has sent the right password since, and the
-  // pending one mustn't go ahead of it in the live list.
-  if (ssid == this->spare_.pending.ssid)
+  // pending one mustn't go ahead of it in the live list: the whole list goes
+  // back below, also when that password was the one saved all along.
+  const bool was_pending = ssid == this->spare_.pending.ssid;
+  if (was_pending)
     this->drop_pending_();
   // Joined, and no network that isn't saved is tried first any more: a
   // hotspot page network that joined is saved below. A pending one still
@@ -507,7 +509,7 @@ void SavedNetworks::note_joined_(const std::string &ssid, const std::string &pas
   // live list to its network. Left that way, a panel that lost this network
   // later never looked for the rest. And a network or password just saved that
   // joined after its try was over is missing from the list handed back then.
-  if (switched || was_setup || fell_back || narrowed || (changed && kind == wifi_list::Front::CONTENT))
+  if (switched || was_setup || fell_back || narrowed || was_pending || (changed && kind == wifi_list::Front::CONTENT))
     this->apply_();
 }
 

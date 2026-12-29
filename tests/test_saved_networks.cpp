@@ -772,14 +772,15 @@ static void test_hotspot_try_kept_out_of_the_advert() {
 
   // A setup from the app that joins in the minute a restart gives a typo of
   // Home: the typo isn't tried again, whether Home was forgotten first or its
-  // new password came from the app.
+  // new password, or the one saved all along, came from the app.
   struct AppSetup {
     bool forgotten;
     const char *ssid, *password, *live;
   };
   for (const AppSetup &setup : {AppSetup{true, "Home", "pw-home2", "Home:pw-home2"},
                                 AppSetup{true, "Cabin", "pw-cabin", "Cabin:pw-cabin"},
-                                AppSetup{false, "Home", "pw-home2", "Home:pw-home2"}}) {
+                                AppSetup{false, "Home", "pw-home2", "Home:pw-home2"},
+                                AppSetup{false, "Home", "pw-home", "Home:pw-home"}}) {
     Panel n;
     n.wifi.save_wifi_sta("Home", "pw-home");
     n.boot();
