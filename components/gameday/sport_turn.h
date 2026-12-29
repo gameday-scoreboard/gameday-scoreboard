@@ -69,15 +69,42 @@ inline bool f1_on_for(const F1Weekend &w, int64_t now, bool follows_driver) {
   return s >= 0 && f1_counts(w.s[s].kind);
 }
 
-// Golf: a round is being played and a golfer the owner follows is on the
-// course: started the round (thru 1 to 17) and not cut or out. The PGA Tour's
-// golfers only: the LPGA's and the DP World Tour's documents list no holes,
-// so thru stays 0 there.
-inline bool golf_on_for(const GolfBoard &b) {
+// Golf: a round is being played and a golfer the owner follows is seen on the
+// course: started the round (thru 1 to 17) and not cut or out. This wakes the
+// panel and keeps a dimmed night bright, so on a tour that lists no holes
+// (golf_lists_holes) neither happens.
+inline bool golf_on_course(const GolfBoard &b) {
   if (!b.valid || !b.round_live)
     return false;
   for (const GolfRow &r : b.rows)
     if (r.favorite && r.gone == GolfGone::NO && r.thru >= 1 && r.thru < 18)
+      return true;
+  return false;
+}
+
+// Whether the document says how far each golfer is. The PGA Tour's does, with
+// nobody's first hole finished yet too. The LPGA's and the DP World Tour's
+// have listed none in any read recorded up to December 2026; one that does
+// goes by the holes like the PGA Tour's.
+inline bool golf_lists_holes(const GolfBoard &b) {
+  if (b.league == League::PGA)
+    return true;
+  for (const GolfRow &r : b.rows)
+    if (r.thru != 0 || r.scores.current_round != 0)
+      return true;
+  return false;
+}
+
+// Golf's page for a golfer the owner follows: while they are on the course,
+// or for the whole round where the tour lists no holes, since nothing says
+// when they finish. Not for a playoff there, which most of the field isn't in.
+inline bool golf_on_for(const GolfBoard &b) {
+  if (golf_on_course(b))
+    return true;
+  if (!b.valid || !b.round_live || b.playoff || golf_lists_holes(b))
+    return false;
+  for (const GolfRow &r : b.rows)
+    if (r.favorite && r.gone == GolfGone::NO)
       return true;
   return false;
 }
@@ -125,6 +152,11 @@ inline bool golf_round_on(const GolfBoard &b) { return b.valid && b.round_live; 
 // (f1_holds, so not its result) or a bout is on, which doesn't wait for more
 // than the film on the screen (kSportBusyMaxMs).
 inline bool golf_stays(bool on, bool was_on, bool film, bool other) { return on || (was_on && film && !other); }
+
+// Whether golf keeps a dimmed night bright (SportsOn::mine): a followed golfer
+// is on the course (golf_on_course), or was at the last look (was) and the
+// films found by then are still playing (film: Golf is up for them).
+inline bool golf_brightens(bool on_course, bool was, bool film) { return on_course || (was && film); }
 
 // Live games with the UFC chip: any bout walking out, fought, or just ended
 // (held), whoever is in it.

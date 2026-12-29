@@ -7,7 +7,7 @@ sidebar:
 
 Golf is a leaderboard, not a game between two teams, so the panel shows it as one: the current tournament's top three in big type, with the golfers you follow who are further down taking turns in the third row. It covers the **PGA Tour**, the **LPGA** and the **DP World Tour**.
 
-There are two ways to watch: the leaderboard card takes turns between games, and the Scoreboard puts the [Golf page](#the-golf-page) up while a golfer you follow is on the course.
+There are two ways to watch: the leaderboard card takes turns between games, and the Scoreboard puts the [Golf page](#the-golf-page) up while a golfer you follow is on the course (on the LPGA and DP World Tour, while their round is being played).
 
 ## Follow a tour
 
@@ -97,6 +97,11 @@ Golf is a sport you follow, not a page under **Choose what to show**. [Follow a 
 
 With a [golfer you follow](#follow-a-golfer) and the panel in **Favorite teams**, the Scoreboard puts the Golf page up by itself, with or without a team picked, while that golfer is on the course, from their first hole to their 18th, and goes back to the board after it, or when play stops for the night or for weather, once any [film](#moments) still waiting has played. The panel stays on **Scoreboard** the whole time.
 
+That's how it goes for a PGA Tour golfer. The other two tours don't send the holes a golfer has played, so nothing says when yours tees off or finishes:
+
+- **LPGA:** the page is up for the whole round, from its first tee time until play is over for the day, while your golfer is still in the tournament. One who missed the cut or withdrew doesn't bring it up, and neither does a playoff.
+- **DP World Tour:** the same, when ESPN says a round is being played. It often doesn't until the round is over, and then the page doesn't come up. The leaderboard card between games still shows your golfer, with the scores after each round.
+
 If one of your teams is playing at the same time, the game and the round take turns on the panel, each for **Switch every** (at least 30 seconds). A switch waits for a celebration or a [film](#moments) on the screen to finish, up to 15 seconds, so your team's win plays out before the round comes back.
 
 If your team wins during the round's turn, the win screen takes the whole screen for its 10 seconds, then the round comes back. A loss or a tie shows the plain final score for 10 seconds instead, also when the round was only waiting for the game to end. Any other score is on the board at the game's next turn.
@@ -161,7 +166,7 @@ With **Moments** on (the switch in **Golf** on the Teams tab, on to start with),
 
 Each film plays to its end, 7 to 12 seconds, then the scene that was up gets its full turn. Up to three more wait their turn; when more happen at once, the smallest are skipped. From the biggest: a playoff, a hole in one, a new leader, your golfer's birdie or the cut line, an eagle, the back nine. ESPN sends each hole's score, not the shot, so the hole in one and the birdie putt are drawn to fit the real score. A golfer still finishing an earlier round, after a weather delay, has no total yet, so their eagle or birdie film shows their name without a score. A film's place counts the same golfers the board does: golfers who missed the cut or withdrew don't count.
 
-A film plays only for something that just happened while the page is up or taking turns with a game. In **Favorite teams** that is while a golfer you follow is on the course, so a cut made after they've finished their round has no film there; with the **Golf** chip in **Live games** it's the whole round. The page stays up after the round, or after your golfer's 18th, until the films found by then have played: the cut line, a playoff's winner, your golfer's birdie on the last hole. If a race or a bout is on, it waits 15 seconds at most.
+A film plays only for something that just happened while the page is up or taking turns with a game. In **Favorite teams** that is while a golfer you follow is on the course (the whole round on the LPGA and DP World Tour), so a cut made after they've finished their round has no film there; with the **Golf** chip in **Live games** it's the whole round. The page stays up after the round, or after your golfer's 18th, until the films found by then have played: the cut line, a playoff's winner, your golfer's birdie on the last hole. If a race or a bout is on, it waits 15 seconds at most.
 
 While one of your teams' games has the screen, the panel keeps reading the leaderboard, and a film found then plays when the Golf page is back up, if that's within 3 minutes. That goes for a round that ends during the game's turn too: Golf gets one more turn for its films. When the panel hasn't read the leaderboard for more than 15 minutes of a round (the screen off, or another page picked under **Choose what to show**), the first read back only learns where everyone stands and plays nothing. The same goes for the first read of a tournament, the first after you turn Moments back on, and, between rounds, the first after more than an hour.
 

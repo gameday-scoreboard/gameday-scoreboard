@@ -37,7 +37,7 @@ A race, a golf round or a bout you follow does the same while the panel is on **
 
 - **[F1](/using/f1/)**, for the driver you follow: a race, a sprint or qualifying, until the session ends. Its result stays up after that at the night brightness.
 - **[UFC](/using/ufc/)**, for a fighter you follow: their bout, until its result comes down.
-- **[Golf](/using/golf/#the-golf-page)**, for a golfer you follow on the PGA Tour: while they're on the course. Some of its tournaments are in Asia and Europe and play through the night in the US, so a golfer you follow there can keep a dimmed panel bright at 3 AM. Pick another page, like the clock, to have the night brightness back. The LPGA and the DP World Tour don't send the holes a golfer has played, so a golfer you follow there leaves the panel at the night brightness.
+- **[Golf](/using/golf/#the-golf-page)**, for a golfer you follow on the PGA Tour: while they're on the course. Some of its tournaments are in Asia and Europe and play through the night in the US, so a golfer you follow there can keep a dimmed panel bright at 3 AM. Pick another page, like the clock, to have the night brightness back. The LPGA and the DP World Tour don't send the holes a golfer has played, so a golfer you follow there leaves the panel at the night brightness, with the Golf page up too.
 
 In Live games the sport's chip has to be on too, and a chip with nobody followed stays at the night brightness.
 
@@ -97,7 +97,7 @@ It also turns the panel on for a race, a golf round or a bout you follow, with o
 
 - **[F1](/using/f1/)**, for the driver you follow: the **Turns on** time before a race, a sprint or qualifying. Practice doesn't count.
 - **[UFC](/using/ufc/)**, for a fighter you follow: when the bout before theirs is over. ESPN gives no time for each bout, only for the card, so the **Turns on** time counts only for the first bout of the night.
-- **[Golf](/using/golf/#the-golf-page)**, for a golfer you follow: once they've finished their first hole, usually within five minutes. The leaderboard doesn't say when they tee off.
+- **[Golf](/using/golf/#the-golf-page)**, for a golfer you follow on the PGA Tour: once they've finished their first hole, usually within five minutes. The leaderboard doesn't say when they tee off. The LPGA and the DP World Tour don't send the holes a golfer has played, so a golfer you follow there doesn't turn the panel on.
 
 In Live games the sport's chip has to be on too, and a chip with nobody followed doesn't turn the panel on. Like a game, each one turns the panel on once: turn it off again and it stays off until the next session or bout, even one that follows right after. For golf it stays off while any golfer you follow is still out. While the night schedule has the screen off, the panel stays dark for all three, and comes on in the morning if one is still on. On a dimmed night it comes on dimmed, and goes to its normal brightness once the race, the round or the bout is on.
 

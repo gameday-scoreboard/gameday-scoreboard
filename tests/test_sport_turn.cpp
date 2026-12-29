@@ -129,16 +129,17 @@ static std::string slurp(const char *path) {
 }
 
 // Recorded documents, each with a golfer who has a score in the round and is
-// still in the tournament. Only the PGA Tour's lists the holes played, so only
-// its golfer brings the page up and brightens a dimmed night, as
-// using/brightness-and-clock.md says. The LPGA's and the DP World Tour's were
-// recorded after play ended for the day, so the round is set live by hand.
+// still in the tournament. Each brings the page up (using/golf.md). Only the
+// PGA Tour's lists the holes played, so only its golfer wakes the panel and
+// brightens a dimmed night, as using/brightness-and-clock.md says. The LPGA's
+// and the DP World Tour's were recorded after play ended for the day, so the
+// round is set live by hand.
 static void test_golf_tours() {
   const struct {
     const char *path;
     League league;
     uint32_t id;
-    bool on;
+    bool holes;
   } tours[] = {
       {"fixtures/scoreboard_pga_20261106.json", League::PGA, 5077389, true},
       {"fixtures/scoreboard_lpga_20261106.json", League::LPGA, 10484, false},
@@ -148,13 +149,85 @@ static void test_golf_tours() {
     GolfBoard b;
     std::string json = slurp(t.path);
     CHECK(parse_golf(json, t.league, &t.id, 1, b));
-    b.round_live = true;
+    if (!t.holes) {
+      CHECK(!b.round_live && !golf_on_for(b));  // between rounds, as recorded
+      b.round_live = true;
+    }
     bool found = false;
     for (const GolfRow &r : b.rows)
       found = found || (r.favorite && r.id == t.id && r.gone == GolfGone::NO && r.today[0] != '\0');
     CHECK(found);
-    CHECK(golf_on_for(b) == t.on);
+    CHECK(golf_lists_holes(b) == t.holes);
+    CHECK(golf_on_for(b));
+    CHECK(golf_on_course(b) == t.holes);
+    // The same round with them cut or out, not followed, or in a playoff
+    // that may not be theirs
+    for (int off = 0; off < 4; off++) {
+      GolfBoard c = b;
+      for (GolfRow &r : c.rows) {
+        if (off == 0 && r.favorite)
+          r.gone = GolfGone::CUT;
+        if (off == 1 && r.favorite)
+          r.gone = GolfGone::LEFT;
+        if (off == 2)
+          r.favorite = false;
+      }
+      c.playoff = off == 3;
+      CHECK(golf_on_for(c) == (off == 3 && t.holes));
+      CHECK(golf_on_course(c) == (off == 3 && t.holes));
+    }
   }
+}
+
+// The FM Championship's recorded last round, wound back to being played: the
+// page for the leader, not for a golfer 13 over who missed the cut.
+static void test_golf_lpga_cut() {
+  std::string json = slurp("fixtures/scoreboard_lpga_20260830_final.json");
+  const std::string over = "\"state\":\"post\"";
+  int n = 0;
+  for (size_t at = json.find(over); at != std::string::npos; at = json.find(over, at), n++)
+    json.replace(at, over.size(), "\"state\":\"in\"");
+  CHECK(n > 0);
+  for (const uint32_t id : {4592235u, 5406111u}) {
+    GolfBoard b;
+    CHECK(parse_golf(json, League::LPGA, &id, 1, b));
+    CHECK(b.round_live && b.round == 4);
+    const bool leads = id == 4592235u;
+    bool found = false;
+    for (const GolfRow &r : b.rows)
+      found = found || (r.favorite && r.id == id && r.gone == (leads ? GolfGone::NO : GolfGone::CUT));
+    CHECK(found);
+    CHECK(golf_on_for(b) == leads);
+    CHECK(!golf_on_course(b));
+  }
+}
+
+// The PGA Tour before anybody has finished a hole of round 1 lists none
+// either, and still waits for the followed golfer's first. An LPGA document
+// that starts to list holes goes by them.
+static void test_golf_no_holes_yet() {
+  GolfBoard b = golf_board(true, true, 0, GolfGone::NO);
+  b.rows[0].thru = 0;
+  CHECK(golf_lists_holes(b) && !golf_on_for(b));
+  b.league = League::LPGA;
+  CHECK(!golf_lists_holes(b) && golf_on_for(b) && !golf_on_course(b));
+  b.rows[0].thru = 3;
+  CHECK(golf_lists_holes(b) && !golf_on_for(b));
+  b.rows[1].thru = 1;
+  CHECK(golf_on_for(b) && golf_on_course(b));
+  b.rows[1].thru = 18;
+  CHECK(!golf_on_for(b));
+}
+
+// A dimmed night: bright while a golfer is seen on the course and for the
+// films after their 18th, never for a round that lists no holes or its films.
+static void test_golf_brightens() {
+  CHECK(golf_brightens(true, false, false));
+  CHECK(golf_brightens(true, true, true));
+  CHECK(golf_brightens(false, true, true));
+  CHECK(!golf_brightens(false, true, false));
+  CHECK(!golf_brightens(false, false, true));
+  CHECK(!golf_brightens(false, false, false));
 }
 
 static UfcCard ufc_card(UfcState state, uint32_t red) {
@@ -1455,8 +1528,8 @@ static bool sport_facts(uint8_t bit, bool on, bool shown, bool picked, SportsOn 
     }
     case kLiveGolf: {
       const GolfBoard b = golf_board(on, picked, 5, GolfGone::NO);
-      sport_note(s, bit, shown, true, picked ? golf_on_for(b) : golf_round_on(b), golf_on_for(b),
-                 golf_on_for(b));
+      sport_note(s, bit, shown, true, picked ? golf_on_for(b) : golf_round_on(b), golf_on_course(b),
+                 golf_on_course(b));
       return true;
     }
     case kLiveUfc: {
@@ -1848,6 +1921,9 @@ int main() {
   test_f1();
   test_golf();
   test_golf_tours();
+  test_golf_lpga_cut();
+  test_golf_no_holes_yet();
+  test_golf_brightens();
   test_ufc();
   test_live_chips();
   test_by_chips();
