@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <fstream>
 #include <random>
 #include <sstream>
@@ -1366,9 +1367,21 @@ static void test_wake_near() {
   CHECK(!sport_read_known(true, true, 0, 1000));
   CHECK(sport_read_known(false, true, 0, 1000));
   CHECK(!sport_read_known(false, false, 1000, 1000));
-  // Lit, reads that stopped are no longer known either
-  CHECK(sport_read_known(false, true, 1000, 1000 + kSportFreshMs));
-  CHECK(!sport_read_known(false, true, 1000, 1001 + kSportFreshMs));
+}
+
+// What a lit panel's dimmed night and automatic update make of it.
+static void check_lit(const SportsOn &s, bool bright, bool waits) {
+  WakeFacts f;
+  f.clock_valid = true;
+  f.now = kNow;
+  f.minute = 60;
+  f.sport = s;
+  NightPrefs n{};
+  n.on = 1;
+  n.start = 0;
+  n.end = 1439;
+  CHECK((night_now(n, f, false) == Night::GAME) == bright);
+  CHECK(update_waits(f) == waits);
 }
 
 // The reads stop on a lit panel with a followed golfer thru 9, or a followed
@@ -1376,50 +1389,112 @@ static void test_wake_near() {
 // the others, none of them brightens a dimmed night or holds an update.
 static void test_reads_stop() {
   const uint32_t ms = 5000000;
+  auto note = [](const GolfLook &g) {
+    SportsOn s;
+    sport_note(s, kLiveGolf, true, g.known || g.on, g.on, g.due ? 1 : 0, g.mine, g.fresh);
+    return s;
+  };
   for (bool live : {false, true}) {
     GolfBoard b = golf_board(true, true, 9, GolfGone::NO);
-    b.read_epoch = kNow - 3600;
+    b.read_epoch = kNow - kGolfOldSecs;
     GolfLook g;
     golf_look(g, b, live, false, ms, ms, kNow);
-    CHECK(g.page && g.on && g.due && g.known);
-    // A second later: the page stays, to say it is trying again
+    CHECK(g.on && g.due && g.known);
+    check_lit(note(g), true, true);
+    // A second later: still up and due, for the page and the wake
     b.read_epoch--;
     g = GolfLook{};
     golf_look(g, b, live, false, ms, ms, kNow);
-    CHECK(g.page && !g.on && !g.due && !g.known);
-    // Another tour's fresh round counts
-    GolfBoard other = golf_board(true, true, 9, GolfGone::NO);
+    CHECK(g.on && g.due && g.known);
+    check_lit(note(g), false, false);
+    // Another tour's fresh round counts, and with nobody followed in it only
+    // for the update
+    GolfBoard other = golf_board(true, false, 9, GolfGone::NO);
     other.read_epoch = kNow - 300;
     golf_look(g, other, live, false, ms, ms, kNow);
-    CHECK(g.on && g.due && !g.known);
+    check_lit(note(g), false, live);
+    other = golf_board(true, true, 9, GolfGone::NO);
+    other.read_epoch = kNow - 300;
+    golf_look(g, other, live, false, ms, ms, kNow);
+    check_lit(note(g), true, true);
   }
-  // The chip with nobody followed: on, not due
-  GolfBoard b = golf_board(true, false, 9, GolfGone::NO);
-  b.read_epoch = kNow - 300;
-  GolfLook chip, pick, dark, none;
-  golf_look(chip, b, true, false, ms, ms, kNow);
-  CHECK(chip.page && chip.on && !chip.due);
-  golf_look(pick, b, false, false, ms, ms, kNow);
-  CHECK(!pick.page && !pick.on && !pick.due && pick.known);
   // Dark, a tour read longer ago than 40 minutes tells nothing
+  GolfLook dark, none;
   golf_look(dark, golf_board(true, true, 9, GolfGone::NO), false, true, ms, ms + kSportFreshMs + 1, kNow);
-  CHECK(!dark.page && !dark.on && !dark.known);
+  CHECK(!dark.on && !dark.due && !dark.known);
   golf_look(none, GolfBoard{}, false, false, 0, ms, kNow);
-  CHECK(!none.page && !none.on && !none.known);
+  CHECK(!none.on && !none.known);
 
   UfcFollow f;
   memset(&f, 0, sizeof f);
   f.fighter[0].id = 21;
   const UfcCard c = ufc_card(UfcState::LIVE, 21);
-  const F1Weekend w = weekend(F1Kind::RACE, F1State::IN, kNow - 6000);
-  for (uint32_t mins : {40, 41}) {
-    const bool known = sport_read_known(false, true, ms, ms + mins * 60000);
+  F1Weekend w = weekend(F1Kind::RACE, F1State::IN, kNow - 6000);
+  auto race = std::make_unique<F1Race>();
+  auto racing = [&](uint32_t now, uint32_t round_ok) {
     SportsOn s;
-    sport_note(s, kLiveUfc, true, known, ufc_on_for(c, f, 0), ufc_due(c, f, 0, kNow, 15), true);
-    sport_note(s, kLiveF1, true, known, f1_holds(w, kNow, true), f1_due(w, kNow, 15, true), true);
-    const uint8_t want = mins == 40 ? kLiveUfc | kLiveF1 : 0;
-    CHECK(s.on == want && s.mine == want && s.due == want && s.read == want);
+    sport_note(s, kLiveF1, true, sport_read_known(false, true, ms, now), f1_holds(w, kNow, true),
+               f1_due(w, kNow, 15, true), true, race_fresh(w, *race, ms, round_ok, now, kNow));
+    return s;
+  };
+  for (uint32_t mins : {40, 41}) {
+    const uint32_t now = ms + mins * 60000;
+    SportsOn s;
+    sport_note(s, kLiveUfc, true, sport_read_known(false, true, ms, now), ufc_on_for(c, f, 0),
+               ufc_due(c, f, 0, kNow, 15), true, sport_fresh(ms, now));
+    check_lit(s, mins == 40, mins == 40);
+    check_lit(racing(now, 0), mins == 40, mins == 40);
   }
+  // Only the weekend's reads fail: the live timing keeps the race on, while it
+  // is this race's, under way and read lately itself
+  const uint32_t later = ms + 90 * 60000;
+  race->comp = 1;
+  race->state = F1State::IN;
+  check_lit(racing(later, later - 5000), true, true);
+  check_lit(racing(later, later - kSportFreshMs - 1), false, false);
+  race->state = F1State::POST;
+  check_lit(racing(later, later - 5000), false, false);
+  race->state = F1State::IN;
+  race->comp = 2;
+  check_lit(racing(later, later - 5000), false, false);
+}
+
+// A panel the wake lit for a followed golfer, with After the game on Turn off:
+// it stays on through 70 minutes of failing reads and after them, and goes off
+// once a read says the round is over.
+static void test_wake_reads_stop() {
+  WakePrefs p = wake_defaults();
+  p.on = 1;
+  p.after = (uint8_t) After::OFF;
+  WakeState s;
+  SportEvents seen;
+  bool power = false;
+  auto minute = [&](int64_t now, int64_t read, bool live) {
+    GolfBoard b = golf_board(live, true, 9, GolfGone::NO);
+    b.read_epoch = read;
+    GolfLook g;
+    golf_look(g, b, false, false, 1, 1, now);
+    WakeInputs in;
+    in.clock_valid = true;
+    in.now = now;
+    in.power_on = power;
+    in.sport.look = true;
+    sport_note(in.sport, kLiveGolf, true, g.known || g.on, g.on, g.due ? 1 : 0, g.mine, g.fresh);
+    wake_next_event(s, seen, in.sport);
+    const WakeStep step = wake_step(p, s, in);
+    if (step != WakeStep::NONE)
+      power = step == WakeStep::WAKE;
+    return step;
+  };
+  CHECK(minute(kNow, kNow, true) == WakeStep::WAKE);
+  for (int m = 1; m <= 70; m++)
+    CHECK(minute(kNow + m * 60, kNow, true) == WakeStep::NONE && power);
+  for (int m = 71; m <= 80; m++)
+    CHECK(minute(kNow + m * 60, kNow + m * 60, true) == WakeStep::NONE && power);
+  int off = 0;
+  for (int m = 81; m <= 100; m++)
+    off += minute(kNow + m * 60, kNow + m * 60, false) == WakeStep::SLEEP;
+  CHECK(off == 1 && !power);
 }
 
 // One look at the sports, then one at the wake, as sport_tick_ and wake_tick_
@@ -1891,6 +1966,7 @@ static void test_jump() {
 int main() {
   test_wake_near();
   test_reads_stop();
+  test_wake_reads_stop();
   test_back_to_back();
   test_every_sport_and_page();
   test_turn_since();

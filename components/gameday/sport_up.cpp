@@ -247,12 +247,13 @@ void GamedayComponent::sport_tick_() {
     // After the game waits for what the Scoreboard puts up; the panel wakes
     // only for the driver, golfers and fighters somebody picked, in Live games
     // too (due), and only theirs brighten a dimmed night (mine).
-    auto racing = [&](uint8_t bit, const ::espn::F1Weekend &w, uint32_t ok_ms, bool shown, bool picked) {
-      ::espn::sport_note(p.on, bit, shown, ::espn::sport_read_known(dark, w.valid, ok_ms, now),
-                         ::espn::f1_holds(w, t, shown), ::espn::f1_due(w, t, lead, picked), picked);
+    auto racing = [&](uint8_t bit, const F1Data &d, bool shown, bool picked) {
+      const ::espn::F1Weekend &w = d.week;
+      ::espn::sport_note(p.on, bit, shown, ::espn::sport_read_known(dark, w.valid, d.week_ok_ms, now),
+                         ::espn::f1_holds(w, t, shown), ::espn::f1_due(w, t, lead, picked), picked,
+                         ::espn::race_fresh(w, d.race, d.week_ok_ms, d.round_ok_ms, now, t));
     };
-    racing(::espn::kLiveF1, this->f1_data_.week, this->f1_data_.week_ok_ms, this->f1_follows_(),
-           this->f1_data_.prefs.driver[0] != '\0');
+    racing(::espn::kLiveF1, this->f1_data_, this->f1_follows_(), this->f1_data_.prefs.driver[0] != '\0');
     const uint8_t slots = this->golf_watch_slots_();
     ::espn::GolfLook golf;
     golf.known = this->golf_ != nullptr;
@@ -265,10 +266,11 @@ void GamedayComponent::sport_tick_() {
     ::espn::sport_note(p.on, ::espn::kLiveUfc, this->ufc_follows_(),
                        ::espn::sport_read_known(dark, this->ufc_.card.valid, this->ufc_.ok_ms, now), ufc,
                        ::espn::ufc_due(this->ufc_.card, this->ufc_.follow, held, t, lead),
-                       ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held));
+                       ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held),
+                       ::espn::sport_fresh(this->ufc_.ok_ms, now));
 #if RACING_BOARDS()
     for (const BoardData &d : this->boards_.of)
-      racing(d.series().chip, d.week, d.week_ok_ms, this->board_follows_(d), d.driver.id != 0);
+      racing(d.series().chip, d, this->board_follows_(d), d.driver.id != 0);
 #endif
     if (board) {
       bool race = ::espn::f1_holds(this->f1_data_.week, t, this->f1_follows_());
@@ -276,9 +278,9 @@ void GamedayComponent::sport_tick_() {
       for (const BoardData &d : this->boards_.of)
         race = race || ::espn::f1_holds(d.week, t, this->board_follows_(d));
 #endif
-      const bool film = !golf.page && golf_was_on && slots != 0 &&
+      const bool film = !golf.on && golf_was_on && slots != 0 &&
                         ::espn::golf_film_on(this->golf_page_.ps, now, this->golf_page_pick_());
-      p.golf_on = ::espn::golf_stays(golf.page, golf_was_on, film, race || ufc);
+      p.golf_on = ::espn::golf_stays(golf.on, golf_was_on, film, race || ufc);
 #if RACING_BOARDS()
       const ::espn::SportUp next_race = this->board_up_next_(p.turn.up, t, p.golf_on);
 #else
@@ -289,9 +291,9 @@ void GamedayComponent::sport_tick_() {
     }
     // After the game waits for a round's last films too, and a followed
     // golfer's keep a dimmed night bright
-    const bool films = p.golf_on && !golf.page;
+    const bool films = p.golf_on && !golf.on;
     ::espn::sport_note(p.on, ::espn::kLiveGolf, slots != 0, golf.known || golf.on || films, golf.on || films,
-                       golf.due ? 1 : 0, golf.due || (films && !live));
+                       golf.due ? 1 : 0, golf.mine || (films && !live), golf.fresh || films);
   }
   const ::espn::SportUp was = this->sport_page_();
   // Keep score covers the board, so a win would play behind it
