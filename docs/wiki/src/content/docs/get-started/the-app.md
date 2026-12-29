@@ -152,7 +152,7 @@ On Android, **Choose what to show** is [your own list](/using/rotation/) of scre
 - Above the list is what's on the panel now and what comes next. While one screen stays up, its settings, like **Look**, are under the list.
 - **Games take over** is at the bottom: one of your games takes the panel from the list near its start, and the list goes on after the final.
 
-If another phone or the device page changed the list a moment before you did, the app says **Your list just changed, so nothing was saved** and shows the new one. The demo panel has the list too.
+If another phone or the device page changed the list a moment before you moved, timed or took one out, the app says **Your list just changed, so nothing was saved** and shows the new list. One you add still goes in, at the end of the new list. The demo panel has the list too.
 :::
 
 If the app loses its connection to the panel for a moment while the panel still answers, **Reconnecting…** shows at the top of **Home** until it's back. If the panel doesn't answer at all, **Home** says **Can't reach** and the panel's name, with what to check.

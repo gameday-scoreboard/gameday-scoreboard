@@ -18,7 +18,7 @@ The list has up to 16 in it, and the same one can be in it more than once. Above
 The list plays on after a restart or a power cut.
 
 :::note[Coming in the next app update]
-The app for Android has the same list, under **Choose what to show** on its **Home** tab. See [Home in the app](/get-started/the-app/#home).
+The app for Android has the same list, under **Choose what to show** on its **Home** tab, in place of **Showing**, so nothing there stops the list by picking a page. The app for iPhone keeps its picker for now. See [Home in the app](/get-started/the-app/#home).
 :::
 
 ## Keep one up
