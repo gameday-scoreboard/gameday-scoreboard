@@ -279,6 +279,43 @@ static void test_scoreboard_live() {
   CHECK(!parse_scoreboard_str(json, "1", kBoise, x));
 }
 
+// Control characters in ESPN's texts are read as spaces, so the state the
+// device page reads is JSON (RFC 8259 allows none unescaped in a string).
+static void test_control_characters() {
+  JsonDocument ev;
+  CHECK(!deserializeJson(ev, slurp("fixtures/event_nfl_super_bowl.json")));
+  JsonObject comp = ev["competitions"][0];
+  comp["venue"]["fullName"] = "Ball\vArena";
+  comp["broadcasts"][0]["names"][0] = "FOX\x01Sports";
+  comp["notes"][0]["headline"] = "Super\x1f\x42owl\x0bLX";
+  comp["odds"][0]["details"] = "SEA\x7f-3\t";
+  ev["status"]["type"]["shortDetail"] = "Final\nMontr\xC3\xA9\x61l";
+  std::string json;
+  serializeJson(ev, json);
+  CHECK(json.find('\v') != std::string::npos);  // ArduinoJson writes it raw, and reads it back
+
+  // The same game as ESPN would send it, the character escaped
+  for (size_t at; (at = json.find('\v')) != std::string::npos;)
+    json.replace(at, 1, "\\u000b");
+  GameSnapshot s;
+  CHECK(parse_event_str(json, Sport::FOOTBALL, 26, s, "401772988"));
+  CHECK_EQ(s.venue, std::string("Ball Arena"));
+  CHECK_EQ(s.tv, std::string("FOX Sports"));
+  CHECK_EQ(s.game_name, std::string("Super Bowl LX"));
+  CHECK_EQ(s.odds, std::string("SEA -3 "));
+  CHECK_EQ(s.short_detail, std::string("Final Montr\xC3\xA9\x61l"));  // letters past ASCII stay
+
+  JsonDocument state;
+  state["venue"] = s.venue;
+  state["tv"] = s.tv;
+  state["gn"] = s.game_name;
+  state["odds"] = s.odds;
+  state["detail"] = s.short_detail;
+  std::string out;
+  serializeJson(state, out);
+  CHECK(std::none_of(out.begin(), out.end(), [](unsigned char c) { return c < 0x20; }));
+}
+
 // The single-game document (event_url), recorded 2026-10-13 during FIU @ JXST.
 static void test_event_live() {
   std::string json = slurp("fixtures/event_ncaa_live.json");
@@ -16476,6 +16513,7 @@ int main() {
   test_scoreboard_live();
   test_scoreboard_post();
   test_event_live();
+  test_control_characters();
   test_nfl_overtime();
   test_event_matches_scoreboard();
   test_scoreboard_pre_nfl();

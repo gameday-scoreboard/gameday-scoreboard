@@ -38,9 +38,16 @@ inline ArduinoJson::Allocator *json_allocator() {
   return a != nullptr ? a : ArduinoJson::detail::DefaultAllocator::instance();
 }
 
-inline std::string str_or_empty(JsonVariantConst v) {
+// A text field, "" for none. Control characters become spaces: ArduinoJson
+// writes most of them unescaped, and one in /gameday/state makes the whole
+// document unreadable to the device page and the apps.
+__attribute__((noinline)) inline std::string str_or_empty(JsonVariantConst v) {
   const char *s = v.as<const char *>();
-  return s ? std::string(s) : std::string();
+  std::string out(s != nullptr ? s : "");
+  for (char &c : out)
+    if ((unsigned char) c < 0x20 || c == 0x7F)
+      c = ' ';
+  return out;
 }
 
 // Text that starts with a team's abbreviation, as the boards write it. Four
