@@ -1354,17 +1354,17 @@ script:
 
   # Halftime and the final: the board, the line score, the game leaders and the
   # win chance chart take turns, skipping a card the game doesn't have. The
-  # component keeps the turns (components/gameday/card_turns.h).
+  # component keeps the turns (components/gameday/board_turns.h).
   - id: gd_card_show
     then:
       - lambda: |-
           uint8_t ready = 0;
           if (id(gd_line_ready))
-            ready |= ::espn::card_bit(::espn::CARD_LINE);
+            ready |= ::espn::board_bit(::espn::CARD_LINE);
           if (id(gd_leaders_ready))
-            ready |= ::espn::card_bit(::espn::CARD_LEADERS);
+            ready |= ::espn::board_bit(::espn::CARD_LEADERS);
           if (id(gd_wpc_ready))
-            ready |= ::espn::card_bit(::espn::CARD_CHART);
+            ready |= ::espn::board_bit(::espn::CARD_CHART);
           const ::espn::BoardCard card = id(gameday_ctl).board_card(ready);
           // Only on a change: showing a card that is up already draws it again.
           auto show = [](lv_obj_t *o, bool on) {

@@ -14,7 +14,7 @@
 namespace espn {
 
 enum BoardCard : uint8_t { CARD_BOARD, CARD_LINE, CARD_LEADERS, CARD_CHART, CARD_COUNT };
-constexpr uint8_t card_bit(BoardCard c) { return (uint8_t) (1u << c); }
+constexpr uint8_t board_bit(BoardCard c) { return (uint8_t) (1u << c); }
 
 // Asked once a second, so this comes out at 10 s give or take half of one.
 constexpr uint32_t kCardTurnMs = 9500;
@@ -32,7 +32,7 @@ inline uint32_t card_event(const std::string &id) {
   return h == 0 ? 1 : h;
 }
 
-struct CardTurns {
+struct BoardTurns {
   struct Game {
     uint32_t event{0};  // card_event, 0 for a free place
     uint32_t used{0};   // which game left the board last, for the place to give up
@@ -46,7 +46,7 @@ struct CardTurns {
   uint32_t since{0};    // when its card came up, millis()
   uint32_t leaders{0};  // the game whose leaders card just had its turn, until the caller clears it
 
-  // The card to show. ready: a card_bit for each card the game has. plain: a
+  // The card to show. ready: a board_bit for each card the game has. plain: a
   // loss or a tie has its plain board first. ending: another game is about to
   // take the board, so no new card comes up for its last moment.
   BoardCard show(uint32_t event, bool final, uint8_t ready, bool plain, bool ending, uint32_t now) {
@@ -63,7 +63,7 @@ struct CardTurns {
       this->ended_(now);
       this->up.card = CARD_BOARD;
       this->since = now;
-    } else if ((ready & ~card_bit(CARD_BOARD)) == 0) {
+    } else if ((ready & ~board_bit(CARD_BOARD)) == 0) {
       this->since = now;  // no cards yet: the board's own turn starts with the first
     } else if (now - this->since >= kCardTurnMs && !plain && !ending) {
       this->ended_(now);
@@ -74,7 +74,7 @@ struct CardTurns {
   }
 
  protected:
-  static bool has_(uint8_t ready, BoardCard c) { return c == CARD_BOARD || (ready & card_bit(c)) != 0; }
+  static bool has_(uint8_t ready, BoardCard c) { return c == CARD_BOARD || (ready & board_bit(c)) != 0; }
 
   static BoardCard next_(uint8_t ready, BoardCard c) {
     do {

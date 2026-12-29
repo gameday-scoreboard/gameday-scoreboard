@@ -38,7 +38,6 @@
 #include "best_game.h"
 #include "big_board.h"
 #include "captive.h"
-#include "card_turns.h"
 #include "cards.h"
 #include "gameday_card.h"
 #include "celeb_now.h"
@@ -72,6 +71,7 @@
 #include "fx_playlists.h"
 #include "game_leaders.h"
 #include "story_rows.h"
+#include "board_turns.h"
 #include "boot_button.h"
 #include "guard.h"
 #include "ha_events.h"
@@ -661,7 +661,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The card for the board's game, laid out for width_px; font 0 when none is
   // due (pages/gameday-live.yaml draws it in turns with the line score).
   ::espn::LeadersCardText leaders_card(int width_px) const;
-  // Which of the board's cards is up (card_turns.h). ready: a card_bit for each
+  // Which of the board's cards is up (board_turns.h). ready: a board_bit for each
   // card pages/gameday-live.yaml has laid out for the game. It asks after each
   // update and once a second.
   ::espn::BoardCard board_card(uint8_t ready);
@@ -3930,7 +3930,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The board's games' leaders (game_leaders.h): each one's summary as read
   // at halftime or the final, and the tries for it.
   ::espn::LeadersBook &leaders_{psram_object<::espn::LeadersBook>()};
-  ::espn::CardTurns &card_turns_{psram_object<::espn::CardTurns>()};  // main loop only
+  ::espn::BoardTurns &board_turns_{psram_object<::espn::BoardTurns>()};  // main loop only
   Schedule &schedule_{psram_object<Schedule>()};  // in PSRAM
   uint32_t schedule_fetched_ms_{0};
   // Soccer: the fallback team's reads per competition (as Job::comps), the cup

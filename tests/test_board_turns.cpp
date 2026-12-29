@@ -1,5 +1,5 @@
 // Host tests for the board's cards at halftime and the final taking turns
-// (components/gameday/card_turns.h): the 10 seconds each, and a game that
+// (components/gameday/board_turns.h): the 10 seconds each, and a game that
 // carries on with its next card when it comes back to the board.
 // Build with `make` in tests/.
 //
@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <string>
 
-#include "card_turns.h"
+#include "board_turns.h"
 #include "game_leaders.h"
 
 using namespace espn;
@@ -30,7 +30,7 @@ static const uint8_t kLine = 2, kLeaders = 4, kChart = 8, kAll = kLine | kLeader
 // The panel's own calls: one a second for `s` seconds. Returns the cards that
 // came up, in order, as a digit each.
 struct Board {
-  CardTurns t;
+  BoardTurns t;
   uint32_t now;
   explicit Board(uint32_t start = 1000) : now(start) {}
   std::string run(uint32_t event, int s, uint8_t ready = kAll, bool final = true, bool plain = false,

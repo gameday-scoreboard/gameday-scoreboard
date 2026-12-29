@@ -4297,11 +4297,11 @@ const ::espn::GameLeaders *GamedayComponent::leaders_card_() const {
 }
 
 ::espn::BoardCard GamedayComponent::board_card(uint8_t ready) {
-  ::espn::CardTurns &turns = this->card_turns_;
+  ::espn::BoardTurns &turns = this->board_turns_;
   if (this->logo_held_)
     return turns.up.card;  // game_ is the next game already, the board still the last one
   if (this->leaders_card_() == nullptr)
-    ready &= ~::espn::card_bit(::espn::CARD_LEADERS);
+    ready &= ~::espn::board_bit(::espn::CARD_LEADERS);
   const ::espn::BoardCard card =
       turns.show(::espn::card_event(this->game_.event_id), this->game_.state == GameState::POST, ready,
                  this->final_up(), this->fav_turn_ending_(), millis());

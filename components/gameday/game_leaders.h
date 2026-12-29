@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-#include "card_turns.h"
+#include "board_turns.h"
 #include "espn_parse.h"
 #include "line_score.h"
 #include "panel_text.h"
