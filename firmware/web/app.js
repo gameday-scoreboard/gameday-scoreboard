@@ -6631,7 +6631,7 @@ const homeColleges = (state) => {
       const r = await fetchIn("/gameday/library?" + query, body ? { method: "POST", headers: { "Content-Type": body.type }, body } : { method: "POST" }, withJson, ms);
       // A delete that failed partway has taken some of them already.
       if ((r.ok || r.j.deleted) && !query.startsWith("play=")) libSaves++;
-      return r.ok ? r.j : { error: r.j.error || "The panel answered " + r.status + ".", deleted: r.j.deleted || 0 };
+      return r.ok ? r.j : { error: r.j.error || "The panel answered " + r.status + "." };
     } catch (_) {
       if (!query.startsWith("play=")) libSaves++;
       return { error: NO_ANSWER, late: true };
@@ -6891,7 +6891,7 @@ const homeColleges = (state) => {
     q("del").onclick = async () => {
       if (!confirm("Delete " + it.n + " from the panel?")) return;
       const j = await libPost("delete=" + id);
-      if (j.error && !j.late) { toast(j.error); if (j.deleted) libLoad(); return; }
+      if (j.error && !j.late) { toast(j.error); return; }
       libForget([id]);
       toast(j.late ? LATE : "Deleted");
       q("n").value = it.n;

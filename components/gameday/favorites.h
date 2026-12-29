@@ -199,9 +199,9 @@ inline int64_t fav_final_epoch(int64_t now, int64_t last_read, bool on_board) {
   return on_board || last_read == 0 || now - last_read <= kFinalLateS ? now : last_read;
 }
 
-// When the turn of Take turns' game began, after a read of it: the read that
-// sees it end starts the turn again, so the final has one of its own and not
-// what was left of the game's.
+// When the turn of Take turns' game began, after a read. ended: the read saw
+// that game end, which starts the turn again, so the final has one of its own
+// and not what was left of the game's.
 inline int64_t fav_turn_after_read(int64_t since, bool ended, int64_t now) { return ended ? now : since; }
 
 inline bool fav_locked(const FavGame &g, int64_t now, const FavRules &r) {

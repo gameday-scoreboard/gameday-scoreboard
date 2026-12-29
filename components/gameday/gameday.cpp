@@ -3209,7 +3209,11 @@ void GamedayComponent::take_fav_read_(int index, GameSnapshot &g, bool team_read
     const bool pinned = this->fav_pinned_ >= 0 && this->fav_[this->fav_pinned_].game.event_id == e.game.event_id;
     return unread ? ::espn::fav_final_epoch(tnow, read, on_board || pinned) : tnow;
   };
-  if (e.game.state == GameState::POST && old.valid && old.event_id == e.game.event_id && old.state != GameState::POST) {
+  const bool saw_end = e.game.state == GameState::POST && old.valid && old.event_id == e.game.event_id &&
+                       old.state != GameState::POST;
+  this->fav_base_since_ =
+      ::espn::fav_turn_after_read(this->fav_base_since_, saw_end && index == this->fav_base_, tnow);
+  if (saw_end) {
     e.final_epoch = ended(last_read);
     // Seen while another game has the board: it still has its turn coming.
     // Not a game that was stopped, which has no winner, one never seen under
@@ -3218,8 +3222,6 @@ void GamedayComponent::take_fav_read_(int index, GameSnapshot &g, bool team_read
                   this->fav_locked_ && this->fav_shown_ >= 0 && e.game.event_id != this->game_.event_id &&
                   !(this->team_splits_() && this->team_taken_((uint8_t) e.team->league, e.game.event_id,
                                                               ::espn::ClaimRank::FAVORITE));
-    if (index == this->fav_base_)
-      this->fav_base_since_ = ::espn::fav_turn_after_read(this->fav_base_since_, true, tnow);
   }
   if (::espn::in_action(e.game, e.team->league))
     e.action_epoch = tnow;

@@ -340,10 +340,11 @@ static void test_first_point_unseen_start() {
     CHECK(g.hit == side && g.hit_ms == 1000);
     g = read(2, 1, 0);
     CHECK(g.hit == side && g.hit_ms == 1000 && g.word[0] == '\0');
+    // Five seconds on, inside the point's blink: the old copy's 25 isn't gold
     g = read(1, 25, 0);
-    CHECK(g.event == 102 && g.hit_ms != 1000);
+    CHECK(g.event == 102 && g.hit_ms >= kGamesBlinkMs);
     g = read(2, 1, 0);
-    CHECK(g.event == 102 && g.hit_ms != 1000);
+    CHECK(g.event == 102 && g.hit_ms >= kGamesBlinkMs);
     g = read(2, 1, 1);
     CHECK(g.hit == 1 - side && g.hit_ms == 1000);
     // No point yet in the third set: the last one's doesn't blink there

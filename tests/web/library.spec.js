@@ -777,10 +777,10 @@ test("On a date starts on the day of the tap, also when it is sent after midnigh
 for (const partway of [false, true])
 test("a list asked for before a delete doesn't bring the picture back" + (partway ? ", nor when the delete fails partway" : ""), async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "Coffee" }, { n: "Tree" }] });
-  if (partway)  // the picture is gone, but the panel couldn't save its list
+  if (partway)  // Coffee is gone, then the panel couldn't save its list: Tree is still there
     await page.route("**/gameday/library?delete=*", async (route) => {
-      await route.fetch();
-      await route.fulfill({ status: 500, json: { error: "The panel couldn't save its list of pictures. Try again.", deleted: 1, kept: 0 } });
+      await request.post("/gameday/library?delete=100");
+      await route.fulfill({ status: 500, json: { error: "The panel couldn't save its list of pictures. Try again.", deleted: 1, kept: 1 } });
     });
   // Counts the held list once the page is through with it: json() has given it
   // to the page, and a task later the page has drawn it or thrown it away.
@@ -811,7 +811,14 @@ test("a list asked for before a delete doesn't bring the picture back" + (partwa
   await sheet.getByRole("switch", { name: "Game day morning" }).click();
   await expect.poll(() => had).toBe(2);
   page.once("dialog", (d) => d.accept());
-  await sheet.locator("[data-del]").click();
+  if (partway) {
+    await sheet.getByRole("button", { name: "Done" }).click();
+    await page.locator("#libSelect").click();
+    await page.locator("#libAll").click();
+    await page.locator("#libDel").click();
+  } else {
+    await sheet.locator("[data-del]").click();
+  }
   await expect(page.locator("#libCount")).toHaveText("Yours (1)");
   go();
   await page.waitForFunction(() => window.heldLists === 1);

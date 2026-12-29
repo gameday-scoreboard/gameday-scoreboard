@@ -780,14 +780,17 @@ static void test_final_and_what_is_due() {
     uint32_t flip_ms = 0, card_ms = 0;
     bool card = false;
     for (uint32_t now = 0; now <= c.next_ms + 5000; now += kTick) {
+      const GameState was = games[0].state;
       if (now == c.final_ms) {
         CHECK(r.page() == c.up);
         games[0].state = GameState::POST;
         games[0].final_epoch = kNow + now / 1000;
-        since = fav_turn_after_read(since, true, kNow + now / 1000);
         r.wins.add_plain(11, r.t.up, false, now);
         CHECK(r.wins.keeps(11) && !r.wins.keeps(12));
       }
+      // Read on every step: only the read that sees the end moves the turn
+      since = fav_turn_after_read(since, games[0].state == GameState::POST && was != GameState::POST,
+                                  kNow + now / 1000);
       if (now >= c.final_ms && flip_ms == 0 && !r.wins.keeps(11 + shown)) {
         shown = pick_favorite(games, kNow + now / 1000, rules, 0, turn_so_far(r.t, now), -1).index;
         if (shown == 1)
