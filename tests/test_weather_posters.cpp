@@ -536,6 +536,40 @@ static void test_draws() {
         }
 }
 
+// The dial's faint hand is where the pressure was 3 hours ago.
+static void test_dial() {
+  WxpData d = all_of(false);
+  d.night = false;
+  d.have = 0;
+  d.set(WxpKind::PRESSURE);
+  d.pressure = 29.92f;
+  d.trend = 0.4f;
+  Screen with({128, 64}), without({128, 64});
+  WxpData none = d;
+  none.trend_known = false;
+  const uint32_t ms = kWxpTurnMs + 3000;
+  for (uint32_t t = 0; t <= ms; t += 200) {
+    wx_posters(with.f, with.keep, d, t);
+    wx_posters(without.f, without.keep, none, t);
+  }
+  CHECK_EQ(with.keep.showing, (uint8_t) WxpKind::PRESSURE);
+  // What the hand adds, past the needle's hub
+  float sx = 0, sy = 0;
+  int n = 0;
+  for (int y = 0; y < 48; y++)
+    for (int x = 84; x < 123; x++) {
+      const float dx = x - 103.0f, dy = 24.0f - y;
+      if (with.at(x, y) != without.at(x, y) && dx * dx + dy * dy > 36) {
+        sx += dx;
+        sy += dy;
+        n++;
+      }
+    }
+  CHECK(n > 3);
+  const float was = -130 + 260 * (29.52f - 28.9f) / 2;
+  CHECK(fabsf(atan2f(sx, sy) * 57.29578f - was) < 6);
+}
+
 // The least a reading can say has a picture that agrees with its number: no
 // cloud at 0%, and no poster at all for no rain or a light wind.
 static void test_least() {
@@ -706,6 +740,7 @@ int main(int argc, char **argv) {
   test_round();
   test_words();
   test_draws();
+  test_dial();
   test_least();
   test_turns();
   test_page();

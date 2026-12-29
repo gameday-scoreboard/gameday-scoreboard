@@ -121,7 +121,7 @@ The big picture is at the left of the screen (top middle on two rows of two): th
 | **Dew point**: from **Dry** to **Oppressive** (**Soupy** where that doesn't fit) | Always |
 | **Visibility** and **Clouds** | Always |
 
-What matters now, like a storm on the way, strong sun or deep snow, goes first and comes back after every two others. A reading your weather source doesn't have gets no poster: Pirate Weather has no snow depth, and Tomorrow.io has it only in places. With Tomorrow.io, **Rain** can leave out what fell earlier today.
+What matters now, like a storm on the way, strong sun or deep snow, goes first, and one of them comes back after every two others. A reading your weather source doesn't have gets no poster: Pirate Weather has no snow depth, and Tomorrow.io has it only in places. With Tomorrow.io, **Rain** can leave out what fell earlier today.
 
 With **Take turns**, the page comes up in the next look each time it goes up: when somebody picks **Weather** under **Choose what to show**, when **After the final** puts it up, when the panel restarts on it, and when the screen comes back on after the night schedule or **Panel on** turned it off. It doesn't change looks while it's up.
 

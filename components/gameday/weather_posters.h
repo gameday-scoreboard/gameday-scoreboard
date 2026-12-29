@@ -1141,9 +1141,9 @@ inline void wxp_pressure(WxpArt &a, uint32_t ms, float in, float g) {
     const float q = (-130 + 260 * wxp_cl((p - 28.9f) / 2)) * 0.017453293f, c = wxp_cos(q), s = wxp_sin(q);
     wxp_seg(f, cx - s * 5 * z, cy + c * 5 * z, cx + s * len, cy - c * len, w * (a.big ? 1.7f : 1), rgb);
   };
-  // Where it is heading from, then the needle, which swings to its place
+  // Where it was 3 hours ago, then the needle, which swings to its place
   if (a.d.trend_known)
-    needle(a.d.pressure - a.d.trend * 3, r - 8 * z, 1, 0xC8A878);
+    needle(a.d.pressure - a.d.trend, r - 8 * z, 1, 0xC8A878);
   needle(a.d.pressure + (1 - g) * 0.8f * wxp_cos(in * 9) + 0.012f * wxp_sin(ms / 300.0f), r - 5 * z, 1.8f, 0xC81E1E);
   wxp_disc(f, cx, cy, 2.4f * z, 0x8A5A20);
   wxp_caption(a, WxpKind::PRESSURE, 0x140802);
