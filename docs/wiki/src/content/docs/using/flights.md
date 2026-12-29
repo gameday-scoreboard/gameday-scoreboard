@@ -74,7 +74,7 @@ With **Rare planes** on **Take the panel**, a rare plane within your **Within** 
 
 It never takes over:
 
-- in **Live games**, a [playlist with a sport in it](/using/favorites/#sports-in-a-playlist) or a tournament row while you have a favorite team. Those follow whole leagues, so the panel can't tell when one of your teams plays. A golfer, driver or fighter alone isn't a favorite team. With no favorite team, planes take over there too.
+- in **Live games**, a [playlist with a sport in it](/using/playlists/#sports-in-a-playlist) or a tournament row while you have a favorite team. Those follow whole leagues, so the panel can't tell when one of your teams plays. A golfer, driver or fighter alone isn't a favorite team. With no favorite team, planes take over there too.
 - in **Favorite teams**, during a game of your own teams, from the **Turns on** time before the start (15 minutes to start) until the final has been up a while. Another team's live game doesn't hold it off.
 - in **Favorite teams**, until the panel has read every favorite's game, about a minute for each one after a restart, and on the day of a game whose start isn't set yet
 - while the driver, golfer or fighter you follow is on the Scoreboard. **Live games** goes by the sports you tapped, not by who you follow, so there they don't hold it off.

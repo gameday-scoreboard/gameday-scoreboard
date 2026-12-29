@@ -49,7 +49,7 @@ After **Can't join**, a new panel goes back to **Scan to set up**.
 
 ## While you run setup
 
-These show while setup is open on the device page or in the app, once the panel is on Wi-Fi. See [What the panel shows during setup](/get-started/setup/#what-the-panel-shows-during-setup).
+These show while setup is open on the device page or in the app, once the panel is on Wi-Fi. See [What the panel shows during setup](/get-started/setup-device-page/#what-the-panel-shows-during-setup).
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
@@ -65,7 +65,7 @@ A panel that was on your Wi-Fi and lost it walks you through the fix on its scre
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
-| **Can't find Home WiFi / Still trying. / New Wi-Fi? Press / the top button** (**Can't find / Home WiFi / Press the / top button** on a 64x64 panel) | The panel has been off its Wi-Fi for more than about 10 seconds, and it can't see your network. Most often the router is off or restarting. It keeps trying. | If the router or internet is down, wait: the panel rejoins by itself. If you have a new router, press the top button once. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password). |
+| **Can't find Home WiFi / Still trying. / New Wi-Fi? Press / the top button** (**Can't find / Home WiFi / Press the / top button** on a 64x64 panel) | The panel has been off its Wi-Fi for more than about 10 seconds, and it can't see your network. Most often the router is off or restarting. It keeps trying. | If the router or internet is down, wait: the panel rejoins by itself. If you have a new router, press the top button once. See [New router or Wi-Fi password](/help/new-wifi/). |
 | **Can't join Home WiFi / Password changed? / Press the top button** (**Can't join / Home WiFi / Press the / top button** on a 64x64 panel) | The panel can see your network, and joining it fails, again and again. Most often its password changed. | Press the top button once, then give the panel the new password. |
 | **Got it! / Now open / the Game Day / app**, with a QR code and a bar that shrinks | You pressed the top button. For 3 minutes, the bar, the app can give the panel a network. The QR code opens the app, or a page about the fix on a phone without it. | Open the Game Day app on your phone. |
 | **No app? / Scan to / connect / your phone**, with a QR code, taking turns with **Wi-Fi name: / Game Day 2f6a70 / Password:** and eight letters and numbers | About 20 seconds after the press, with no phone connected yet. The QR code joins your phone to the panel's own Wi-Fi, named `Game Day 2f6a70`. The eight characters are its password, new each time the panel loses its Wi-Fi. On a 64x64 panel the name and the password take turns with **Got it!** and its QR code. | Without the app, scan the code with your phone's camera, or join that network in your phone's Wi-Fi settings and type the password. A page opens where you pick your network. If the phone says the password is wrong, it remembers an old one: forget the network and join again. With the app you don't need it. |
@@ -119,7 +119,7 @@ These show on the board or in the ticker.
 | **Tomorrow** | The same card before games that start after midnight where you are. | Nothing. |
 | **Yesterday's NHL scores**, or another day and league | A card before that day's final scores. | Nothing. |
 | **Next: BOS at NYR Thu 6:00 PM** | No game is left today. This is the next one. | Nothing. |
-| **National Championship**, or a bowl or round, over two teams and a time | No game is left today in the [tournament](/using/favorites/#tournament-rows-bowl-games-nfl-playoffs-and-ncaa-volleyball) the panel is playing. This is the next one. | Nothing. |
+| **National Championship**, or a bowl or round, over two teams and a time | No game is left today in the [tournament](/using/playlists/#tournament-rows-bowl-games-nfl-playoffs-and-ncaa-volleyball) the panel is playing. This is the next one. | Nothing. |
 | A clock, with **Next:** and a date, or only the date | Your team is between seasons. The clock is in your team's colors, or gray with no team picked. Under it is the next game once it's on the schedule. | Nothing. See [Brightness and the clock](/using/brightness-and-clock/). |
 | **Postponed**, **Canceled** or **Suspended** | The game stopped without being played out. | Nothing. If it goes on later the same evening, the panel [picks it up again](/using/modes/#how-a-teams-game-is-shown). |
 | **Sat TBD** | ESPN hasn't set the game's start time yet. | Nothing. The time shows once ESPN has it. |

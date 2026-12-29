@@ -24,7 +24,7 @@ In Favorite teams, your team has a row in the [Up next list](/using/device-page/
 - **The clock and period** under the scores, like "1:04 4th", or "45.3 4th" in the last minute, when ESPN drops the minutes. Overtime reads "OT", then "2OT" and so on. Men's college games play halves, so the clock reads "12:34 1st" or "12:34 2nd"; women's college games play quarters, like the WNBA.
 - **Breaks**: "Halftime", or "End" and the period, like "End 3rd".
 
-On a 128-wide board the records under the logos step aside while the clock runs, so the clock row reads on its own, and come back at the end of each quarter or half, at halftime and at the final. **Team records** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
+On a 128-wide board the records under the logos step aside while the clock runs, so the clock row reads on its own, and come back at the end of each quarter or half, at halftime and at the final. **Team records** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page-display/#team-records).
 
 On a 128-wide board the two bottom rows say one thing at a time, about 5 seconds each. The upper one, under the clock, names a team in its color and says what's happening; the lower one gives the detail behind it:
 
@@ -73,7 +73,7 @@ The ticker says "Final", or "Final/OT" after overtime, with the series or the re
 
 At halftime and the final the board takes turns, 10 seconds each, with the line score: each team's points by quarter (by half in men's college basketball) and the total, with one OT column after overtime. On a 64x64 panel it's by half, the teams side by side under their abbreviations. With **Last play** on, the final's ticker adds ESPN's headline for the game when it has one. Basketball has no list of scoring plays: nearly every trip down the floor scores.
 
-A **Game leaders** card joins the turns: each team's logo and abbreviation with its top scorer and top rebounder, like "Tatum 40 pts" and "George 7 reb". It shows once at halftime and takes its turn at the final. On a 64x64 panel it's the top scorer only, under each abbreviation. Turn it off under **What takes turns** on the [device page](/using/device-page/#what-takes-turns)'s Display tab.
+A **Game leaders** card joins the turns: each team's logo and abbreviation with its top scorer and top rebounder, like "Tatum 40 pts" and "George 7 reb". It shows once at halftime and takes its turn at the final. On a 64x64 panel it's the top scorer only, under each abbreviation. Turn it off under **What takes turns** on the [device page](/using/device-page-display/#what-takes-turns)'s Display tab.
 
 A **Win chance** card takes a turn too: the whole game as one line, ESPN's chance of your team winning from the tip to now, above the middle while your team is favored and below it while the other side is, with a dotted line at each quarter or half. It works as it does in [football](/using/football/#halftime-and-the-final). **Win chance** under **Field and win chance** on the device page's Display tab turns it off.
 

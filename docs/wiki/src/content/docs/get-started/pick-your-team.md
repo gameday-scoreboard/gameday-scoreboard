@@ -11,7 +11,7 @@ Favorites are the only way to pick a team.
 
 ## From the Game Day app
 
-Once the app has put the panel on your Wi-Fi, it opens the panel so you can add your teams. Later, open the **Teams** tab and tap **Add a favorite** to add more. The app's team chooser has a tab for each league, with the same search, and an **On now** tab for today's games. See [The Game Day app](/get-started/the-app/).
+Once the app has put the panel on your Wi-Fi, it opens the panel so you can add your teams. Later, open the **Teams** tab and tap **Add a favorite** to add more. The app's team chooser has a tab for each league, with the same search, and an **On now** tab for today's games. See [Teams in the app](/get-started/app-teams/).
 
 :::note[Coming in the next app update]
 In both apps, the team chooser opens on a list of sports, as the device page's does: tap a sport, then a league, then your team. Once you have teams, it has tabs for their leagues and **More leagues** for the rest.
@@ -28,7 +28,7 @@ On Android, the search finds a team however you type its name: **st louis**, **h
 
 The page says **Added the** and the team's name, and the panel switches to it within a few seconds.
 
-On a panel nobody has set up yet, the device page opens with setup over it. Its **Where's home?** screen offers the pro teams near your town in one tap and your state's college teams a tap each, and has **Search for another team**, the same team chooser. **Run setup again** on the Device tab opens it later. See [Set up on the device page](/get-started/setup/#set-up-on-the-device-page).
+On a panel nobody has set up yet, the device page opens with setup over it. Its **Where's home?** screen offers the pro teams near your town in one tap and your state's college teams a tap each, and has **Search for another team**, the same team chooser. **Run setup again** on the Device tab opens it later. See [Set up on the device page](/get-started/setup-device-page/).
 
 Lost the page? Hold the top button for about 1.5 seconds and the panel shows the QR code, the address and the IP address again, for 20 seconds.
 

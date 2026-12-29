@@ -9,7 +9,7 @@ Between games the panel can show the latest sports headlines from ESPN, one at a
 
 ## Turn it on
 
-The news card is off to start. Under **What takes turns** on the [device page](/using/device-page/#what-takes-turns)'s Display tab, tap **Add a card**, then **Add** next to **News headlines**. The **✕** beside it in the list turns it off again.
+The news card is off to start. Under **What takes turns** on the [device page](/using/device-page-display/#what-takes-turns)'s Display tab, tap **Add a card**, then **Add** next to **News headlines**. The **✕** beside it in the list turns it off again.
 
 ## What it shows
 
