@@ -67,5 +67,12 @@ void note_after_reset();
 // is about to (storage_move.cpp): it must keep its power. The panel's screen
 // says so. Main loop only.
 bool moving();
+// True when that move stopped on an error. The panel is as it was, and its
+// next start tries again. Main loop only.
+bool move_failed();
+// Keeps a move from beginning while its warning couldn't be seen or its
+// restart would be in the way. Held from the start until the first call with
+// false. A move that has begun carries on. Main loop only.
+void hold_move(bool hold);
 
 }  // namespace esphome::storage_area

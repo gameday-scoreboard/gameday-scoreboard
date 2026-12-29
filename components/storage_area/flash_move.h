@@ -99,6 +99,8 @@ inline MovePlan plan_move(const uint8_t *now, const uint8_t *to, uint32_t run_of
 // starts over. From the second slot a move that works takes two: the copy,
 // then the table.
 static constexpr uint8_t kMoveTries = 6;
+// One more for the table, so a copy that took the last try isn't wasted.
+inline uint8_t move_limit(MovePlan p) { return p == MovePlan::WRITE ? kMoveTries + 1 : kMoveTries; }
 
 inline uint8_t move_tries(uint32_t note, uint32_t build) {
   return (note >> 8) == (build & 0xFFFFFF) ? (uint8_t) (note & 0xFF) : 0;

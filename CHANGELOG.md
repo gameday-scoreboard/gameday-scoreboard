@@ -41,7 +41,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 
 ### ⚠️ Heads up
 
-- 🔌 A Waveshare panel without a **Pictures** tab adds the picture storage by itself about a minute after this update, and restarts once or twice. Keep it plugged in while the screen says so. Your settings stay
+- 🔌 A Waveshare panel without a **Pictures** tab adds the picture storage by itself about a minute after this update, once its screen is on, and restarts once or twice. Keep it plugged in while the screen says so. Your settings stay
 
 ### ✨ New
 

@@ -57,7 +57,7 @@ static constexpr int WRITE_TRIES = 3;
 
 enum class State : uint8_t {
   OFF,         // nothing to do, or no tries left
-  WAITING,     // for this start to be known good, and for any update to end
+  WAITING,     // for this start to be known good, any update to end and hold_move() to let go
   WARNING,     // the screen says to keep the panel plugged in
   COPYING,     // the firmware, to the first slot
   TORN,        // the table didn't write, and the next start would find none
@@ -76,6 +76,8 @@ static const esp_partition_t *g_to = nullptr;
 static size_t g_len = 0;
 static size_t g_done = 0;
 static uint8_t *g_buf = nullptr;
+static bool g_held = true;    // until the gameday component says the screen can carry the warning
+static bool g_failed = false;  // stopped by an error, until the next start
 static ota::UpdateLock g_lock;  // no update may start while the slots move
 
 // In the area's own NVS namespace (storage.cpp), beside its "mounted" note.
@@ -103,6 +105,8 @@ static bool save_note(uint32_t v) {
 }
 
 bool moving() { return g_state >= State::WARNING; }
+bool move_failed() { return g_failed; }
+void hold_move(bool hold) { g_held = hold; }
 
 static void set_state(State s) {
   g_state = s;
@@ -124,6 +128,7 @@ static void fail(const char *what, esp_err_t err) {
   ESP_LOGE(TAG, "Adding the storage area stopped: %s (%s)", what, esp_err_to_name(err));
   free_copy();
   g_lock.release();
+  g_failed = true;
   set_state(State::OFF);
 }
 
@@ -155,86 +160,105 @@ static bool start_is_good(const esp_partition_t *run) {
   return esp_ota_get_state_partition(run, &img) != ESP_OK || img != ESP_OTA_IMG_PENDING_VERIFY;
 }
 
-static bool table_reads_back(const uint8_t *want, size_t n) {
-  uint8_t got[64];
-  for (size_t at = 0; at < n; at += sizeof(got)) {
-    const size_t len = std::min(sizeof(got), n - at);
-    if (esp_flash_read(nullptr, got, ESP_PRIMARY_PARTITION_TABLE_OFFSET + at, len) != ESP_OK ||
-        memcmp(got, want + at, len) != 0)
-      return false;
-  }
-  return true;
-}
-
 enum class InFlash : uint8_t {
-  TORN,   // no table a start would accept, or no way to look
-  OLD,    // a whole one, with its MD5, that isn't this build's
-  MOVED,  // this build's
+  TORN,    // no table a start would accept
+  OLD,     // a whole one, with its MD5, that isn't this build's
+  MOVED,   // this build's
+  UNREAD,  // couldn't look, so it may be any of these
 };
 
 static InFlash table_in_flash() {
   RAMAllocator<uint8_t> alloc;
   uint8_t *now = alloc.allocate(kTableBytes);
   if (now == nullptr)
-    return InFlash::TORN;
-  InFlash r = InFlash::TORN;
+    return InFlash::UNREAD;
+  InFlash r = InFlash::UNREAD;
   int entries = 0;
-  if (esp_flash_read(nullptr, now, ESP_PRIMARY_PARTITION_TABLE_OFFSET, kTableBytes) == ESP_OK &&
-      esp_partition_table_verify(reinterpret_cast<const esp_partition_info_t *>(now), false, &entries) == ESP_OK)
-    r = memcmp(now, g_table, kTableBytes) == 0 ? InFlash::MOVED : InFlash::OLD;
+  if (esp_flash_read(nullptr, now, ESP_PRIMARY_PARTITION_TABLE_OFFSET, kTableBytes) == ESP_OK) {
+    if (memcmp(now, g_table, kTableBytes) == 0) {
+      r = InFlash::MOVED;
+    } else {
+      r = esp_partition_table_verify(reinterpret_cast<const esp_partition_info_t *>(now), false, &entries) == ESP_OK
+              ? InFlash::OLD
+              : InFlash::TORN;
+    }
+  }
   alloc.deallocate(now, kTableBytes);
   return r;
 }
 
-static void write_table() {
+// Erases and writes the table, up to WRITE_TRIES times, and says what is in
+// flash after. Only a table that reads back wrong is erased again: one that
+// did write would only be put at risk.
+static InFlash put_table(esp_err_t &err, uint32_t &took_us) {
   // The part that isn't 0xFF, rounded up to a flash page, in internal RAM:
   // the flash driver would copy it there piece by piece otherwise.
   static constexpr size_t MAX_USED = 512;
   alignas(4) uint8_t table[MAX_USED];
   const size_t used = (table_used(g_table) + 255) & ~size_t{255};
   if (used == 0 || used > MAX_USED) {
-    fail("the new map is too long", ESP_ERR_INVALID_SIZE);
-    return;
+    err = ESP_ERR_INVALID_SIZE;
+    return InFlash::OLD;
   }
   memcpy(table, g_table, used);
-  ESP_LOGW(TAG, "Adding the storage area: writing the new flash map");
-  esp_err_t err = ESP_FAIL;
-  bool ok = false;
-  int64_t took = 0;
+  InFlash now = InFlash::OLD;
   esp_flash_set_dangerous_write_protection(esp_flash_default_chip, false);
   // Nothing goes between the erase and the write: the panel has no table
   // until the write ends.
-  for (int i = 0; i < WRITE_TRIES && !ok; i++) {
+  for (int i = 0; i < WRITE_TRIES && (now == InFlash::OLD || now == InFlash::TORN); i++) {
     const int64_t start = esp_timer_get_time();
     err = esp_flash_erase_region(nullptr, ESP_PRIMARY_PARTITION_TABLE_OFFSET, kFlashSector);
     if (err == ESP_OK)
       err = esp_flash_write(nullptr, table, ESP_PRIMARY_PARTITION_TABLE_OFFSET, used);
-    took = esp_timer_get_time() - start;
-    // What is in flash decides, not err: another erase of a table that did
-    // write would only risk it.
-    ok = table_reads_back(table, used);
+    took_us = (uint32_t) (esp_timer_get_time() - start);
+    now = table_in_flash();
   }
   esp_flash_set_dangerous_write_protection(esp_flash_default_chip, true);
-  const InFlash now = ok ? InFlash::MOVED : table_in_flash();
+  return now;
+}
+
+static void write_table() {
+  esp_err_t err = ESP_FAIL;
+  uint32_t took = 0;
+  // After a try that went wrong, a look first: that one may be whole.
+  InFlash now = g_state == State::TORN ? table_in_flash() : InFlash::OLD;
+  if (now == InFlash::OLD || now == InFlash::TORN) {
+    ESP_LOGW(TAG, "Adding the storage area: writing the new flash map");
+    now = put_table(err, took);
+  }
   if (now == InFlash::OLD) {
-    // The erase never happened, so the old map is still there.
+    // Nothing was erased, so the old map is still there.
     fail("writing the new flash map", err);
     return;
   }
-  if (now == InFlash::TORN) {
-    // The panel runs on from its slot, and its next start would find no good
-    // table. No restart from here, only more tries, and the restarts for lost
+  if (now != InFlash::MOVED) {
+    // The panel runs on from its slot, and its next start may find no good
+    // table. No restart from here, only more tries. The restarts for lost
     // Wi-Fi (offline_restart.h) and for setup left unfinished
-    // (gd_setup_window in gameday-common.yaml) wait too.
+    // (gd_setup_window in gameday-common.yaml) wait, and on_shutdown() tries
+    // once more before any other.
     ESP_LOGE(TAG, "The new flash map didn't write (%s). Don't unplug the panel; trying again", esp_err_to_name(err));
     set_state(State::TORN);
     return;
   }
   save_note(0);  // moved: the tries are done with
-  ESP_LOGW(TAG, "Added the storage area: the flash map took %" PRIu32 " us. Restarting", (uint32_t) took);
+  ESP_LOGW(TAG, "Added the storage area: the flash map took %" PRIu32 " us. Restarting", took);
   g_lock.hold_until_reboot();
   set_state(State::RESTARTING);
   App.safe_reboot();
+}
+
+// An owner's restart (Reboot, Reset Wi-Fi, a factory reset, another panel
+// size) with the table still torn: the last chance to write it.
+void StorageComponent::on_shutdown() {
+  if (g_state != State::TORN)
+    return;
+  const InFlash now = table_in_flash();
+  if (now == InFlash::MOVED || now == InFlash::UNREAD)
+    return;
+  esp_err_t err = ESP_FAIL;
+  uint32_t took = 0;
+  put_table(err, took);
 }
 
 static void copy_some() {
@@ -273,12 +297,14 @@ static void copy_some() {
 void StorageComponent::move_setup_() {
   g_table = this->table_;
   const esp_partition_t *run = esp_ota_get_running_partition();
-  if (g_table == nullptr || run == nullptr || plan(run) == MovePlan::REFUSED) {
-    ESP_LOGW(TAG, "This panel's flash map can't take a storage area over Wi-Fi");
+  const MovePlan p = g_table == nullptr || run == nullptr ? MovePlan::REFUSED : plan(run);
+  if (p == MovePlan::REFUSED) {
+    ESP_LOGW(TAG, "This panel's flash map can't take a storage area over Wi-Fi, or couldn't be read");
     return;
   }
-  if (move_tries(load_note(), (uint32_t) App.get_build_time()) >= kMoveTries) {
-    ESP_LOGW(TAG, "Adding the storage area didn't work in %u tries; the next update tries again", kMoveTries);
+  const uint8_t tries = move_tries(load_note(), (uint32_t) App.get_build_time());
+  if (tries >= move_limit(p)) {
+    ESP_LOGW(TAG, "Adding the storage area didn't work in %u tries; the next update tries again", tries);
     return;
   }
   set_state(State::WAITING);
@@ -332,7 +358,7 @@ void StorageComponent::loop() {
       if (millis() - g_since < WAIT_MS)
         return;
       g_since = millis();
-      if (start_is_good(esp_ota_get_running_partition()) && g_lock.try_acquire())
+      if (!g_held && start_is_good(esp_ota_get_running_partition()) && g_lock.try_acquire())
         set_state(State::WARNING);
       return;
     case State::WARNING:

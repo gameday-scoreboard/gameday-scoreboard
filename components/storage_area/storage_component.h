@@ -15,6 +15,7 @@ class StorageComponent : public Component {
   void setup() override;
   void loop() override;  // the move to the map with the area (storage_move.cpp)
   void dump_config() override;
+  void on_shutdown() override;  // a last try at a flash map that didn't write (storage_move.cpp)
   // Before every component that might keep files (the gameday component
   // sets up at DATA and later), and just after crash_report (BUS), so its
   // log ring (log_ring.h keeps the "storage" tag) is already listening for

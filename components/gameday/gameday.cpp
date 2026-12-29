@@ -3436,7 +3436,12 @@ void GamedayComponent::loop() {
   this->champ_tick_();
 #ifdef USE_STORAGE_AREA
   // A panel moving to the flash map with the storage area (storage_move.cpp).
-  // Said again if another banner took its place or its time ran out.
+  // Said again if another banner took its place or its time ran out. It waits
+  // for a lit screen, and for setup, a change of network or a game somebody
+  // keeps score of to end: it restarts the panel.
+  const auto *move_nets = saved_networks::global_saved_networks;
+  storage_area::hold_move(this->screen_dark() || this->keep_playing() ||
+                          (move_nets != nullptr && (move_nets->in_setup() || move_nets->switching())));
   if (storage_area::moving()) {
     if (!this->storage_move_said_ || this->say_ms_ != this->storage_move_ms_ || !this->say_up_(millis())) {
       this->say("Adding picture storage. Keep me plugged in", ::espn::kSaySecsMax);
@@ -3445,7 +3450,10 @@ void GamedayComponent::loop() {
     }
   } else if (this->storage_move_said_) {
     this->storage_move_said_ = false;
-    this->say("", ::espn::kSaySecsMax);
+    if (storage_area::move_failed())
+      this->say("Picture storage not added. Restart me to try again", ::espn::kSaySecsMax);
+    else
+      this->say("", ::espn::kSaySecsMax);
   }
   if (this->library_playing_())
     this->library_tick_();  // media_card.cpp

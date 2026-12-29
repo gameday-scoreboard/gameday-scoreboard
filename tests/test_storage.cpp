@@ -560,6 +560,8 @@ static void move_plan() {
   for (uint8_t n : {uint8_t{1}, kMoveTries})
     check(move_tries(move_note(build, n), build) == n, "a build reads its own tries");
   check(move_tries(move_note(build, kMoveTries), build + 1) == 0, "another build starts over");
+  check(move_limit(MovePlan::COPY) == kMoveTries, "a copy gets all the tries but the table's own");
+  check(kMoveTries < move_limit(MovePlan::WRITE), "a copy on the last try leaves one for the table");
 }
 
 int main() {
