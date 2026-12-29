@@ -142,7 +142,7 @@ On iPhone, **Choose what to show** is [your own list](/using/rotation/), the sam
 
 - **Add to your list** shows every picture and screen with its small picture. Tap one to add it. The list starts playing when you add the first one, and it goes after the screen that is up now.
 - Under each name, pick how long it stays up. The arrows move it, and the X takes it out.
-- Tap a small picture to put it on the panel and keep it there until you press play.
+- Tap a small picture to put it on the panel and keep it there until you press play. Your team's game still takes the panel while **Games take over** is on.
 - The line at the top says what's up, how long it has left and what comes next.
 
 A screen's settings, like which effect or the clock's look, are under the list while that screen stays up. When one of your pictures is on the panel, the top of **Home** shows it live.
