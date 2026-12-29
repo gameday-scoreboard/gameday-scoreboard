@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 namespace espn {
 
@@ -107,11 +108,6 @@ static std::string player_name(const std::string &short_name) {
   if (dot != std::string::npos && dot <= 2)
     return short_name.substr(dot + 2);
   return short_name;
-}
-
-static std::string last_word(const std::string &name) {
-  size_t space = name.rfind(' ');
-  return space == std::string::npos ? name : name.substr(space + 1);
 }
 
 static bool has(const std::string &s, const char *part) { return s.find(part) != std::string::npos; }
@@ -329,22 +325,28 @@ std::string soccer_situation(const GameSnapshot &s, size_t max) {
   if (s.soc.goals.empty())
     return "";
   const SoccerGoal &g = s.soc.goals.back();
-  std::string mark = g.own_goal ? " OG" : g.penalty ? " (P)" : "";
-  std::string last = last_word(g.name);
-  // The name first, then the mark; a long name gives way to its last word.
-  const std::string *names[] = {&g.name, &last};
-  for (int with_mark = 1; with_mark >= 0; with_mark--) {
-    for (const std::string *name : names) {
-      std::string t = g.clock;
-      if (!name->empty())
-        t += " " + *name;
-      if (with_mark)
-        t += mark;
-      if (t.size() <= max)
+  const char *mark = g.own_goal ? " OG" : g.penalty ? " (P)" : "";
+  const char *name = g.name.c_str(), *space = strrchr(name, ' ');
+  const char *last = space == nullptr ? name : space + 1;
+  // "45'+3'" gives up its added time, then the whole minute, before a name is
+  // cut. Under each clock the name comes first, then the mark; a long name
+  // gives way to its last word.
+  const size_t clocks[] = {g.clock.size(), std::min(g.clock.find('+'), g.clock.size()), 0};
+  std::string t;
+  for (size_t clock : clocks) {
+    for (int i = 0; i < 4; i++) {
+      const char *who = i & 1 ? last : name;
+      t.assign(g.clock, 0, clock);
+      if (clock > 0 && *who != '\0')
+        t += ' ';
+      t += who;
+      t += i < 2 ? mark : "";
+      if (!t.empty() && t.size() <= max)
         return t;
     }
   }
-  return (g.clock + " " + last).substr(0, max);
+  t.resize(std::min(max, t.size()));
+  return t;
 }
 
 #if SOCCER_TWO_LEGS()
