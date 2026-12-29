@@ -748,14 +748,17 @@ static void test_final_and_what_is_due() {
     uint32_t next_ms, card_ms;
   };
   // next_ms: the other favorite's game waits for the final's fifteen seconds
-  // too (kFinalFirstS), counted in whole seconds from second 29 and from 80,
-  // and for the final's own turn, a whole Switch every from its read, or from
-  // second 85 when the sport's page was over it until then. card_ms: with a
-  // turn longer than those fifteen seconds the card doesn't wait for its end
+  // too (kFinalFirstS), counted in whole seconds from second 29, and for the
+  // final's own turn, a whole Switch every from its read. In the sport's turn
+  // the final plays over the sport's page, which has the screen for its whole
+  // minute, to 120: the final's turn on the board starts then, and ends with
+  // After the final (60 s from its read) when that comes first. card_ms: once
+  // the fifteen seconds are over and the board is up, though the final's turn
+  // may have longer to go
   for (const Case &c : {Case{SportUp::NONE, 29500, 0, 39500, 5, 44000, 44000},
                         Case{SportUp::NONE, 29500, 0, 39500, 30, 59000, 44000},
-                        Case{SportUp::UFC, 80000, 5000, 95000, 5, 95500, 95500},
-                        Case{SportUp::UFC, 80000, 5000, 95000, 30, 115000, 95500}}) {
+                        Case{SportUp::UFC, 80000, 5000, 95000, 5, 125000, 120500},
+                        Case{SportUp::UFC, 80000, 5000, 95000, 30, 140000, 120500}}) {
     WinRun r;
     FavRules rules;
     rules.alternate = true;
@@ -790,7 +793,8 @@ static void test_final_and_what_is_due() {
         if (shown == 1)
           flip_ms = now;
       }
-      const bool between = now >= c.final_ms && !r.wins.on && !r.wins.plain_up() &&
+      const bool cards = card_turns(Showing::BOARD, r.page(), false) == CardTurns::ALL;
+      const bool between = now >= c.final_ms && cards && !r.wins.on && !r.wins.plain_up() &&
                            !(shown == 0 && fav_final_then_game(games[0], fav_locked(games[1], kNow + now / 1000, rules),
                                                                kNow + now / 1000, rules));
       if (msg_turn(true, between, card, now, 0, kMsgPageMs) == MsgTurn::SHOW && card_ms == 0) {
