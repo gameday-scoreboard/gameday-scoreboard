@@ -1,2 +1,2 @@
 - try: On a fight night, turn on UFC under Leagues in Live games and leave Fight cards on Main event. From the first prelim on, the panel shows the bout that's on, then its result.
-- try: Turn the UFC chip off, pick Favorite teams and follow one fighter on the card. The panel shows UFC only for that fighter's bout.
+- try: Turn the UFC chip off, set Fight cards to Off, pick Favorite teams and follow one fighter on the card. The panel shows UFC only for that fighter's bout.
