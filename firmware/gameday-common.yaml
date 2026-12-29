@@ -818,6 +818,9 @@ http_request:
   # and marked unverified (cert_trust.h).
   verify_ssl: true
   buffer_size_rx: 2048
+  # A request's address has to fit in this whole, or it is never sent: the
+  # forecast's is about 620 characters (weather.h). The default is 512.
+  buffer_size_tx: 1024
 
 # Over-the-air updates from the release manifest. Checked on demand from the
 # device page, and every 6 hours by the gameday component (beta_channel's

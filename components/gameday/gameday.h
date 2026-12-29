@@ -1901,6 +1901,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool wx_station_due_() const {
     return this->wx_forecast_.valid && this->wx_forecast_.own == 0 && this->wx_station_.due(millis());
   }
+  ::espn::WxPressure &wx_pressure_{psram_object<::espn::WxPressure>()};
   // The forecast to show: with the nearest station's report as the weather
   // now, when there is a fresh one.
   ::espn::WxForecast wx_now_() const;

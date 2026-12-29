@@ -1255,19 +1255,22 @@ static void test_looks() {
   CHECK_EQ((int) wx_look_from_stored(2), 1);
   CHECK_EQ((int) wx_look_from_stored(3), 2);
   CHECK_EQ((int) wx_look_from_stored(4), 3);  // the day ahead
-  CHECK_EQ((int) wx_look_from_stored(5), (int) kWxLookSky);
+  CHECK_EQ((int) wx_look_from_stored(5), 4);  // the posters
+  CHECK_EQ((int) wx_look_from_stored(6), (int) kWxLookSky);
   CHECK_EQ((int) wx_look_from_stored(255), (int) kWxLookSky);
   // Picked, whatever the turn; in turns, the sky, the big picture, the day
-  // ahead, the sky
-  for (uint8_t turn = 0; turn < 4; turn++) {
+  // ahead, the posters, the sky
+  for (uint8_t turn = 0; turn < 5; turn++) {
     CHECK(wx_look_now(1, turn) == WxLook::SKY);
     CHECK(wx_look_now(2, turn) == WxLook::BIG);
     CHECK(wx_look_now(3, turn) == WxLook::DAY);
+    CHECK(wx_look_now(4, turn) == WxLook::POSTERS);
   }
   CHECK(wx_look_now(0, 0) == WxLook::SKY);
   CHECK(wx_look_now(0, 1) == WxLook::BIG);
   CHECK(wx_look_now(0, 2) == WxLook::DAY);
-  CHECK(wx_look_now(0, 3) == WxLook::SKY);
+  CHECK(wx_look_now(0, 3) == WxLook::POSTERS);
+  CHECK(wx_look_now(0, 4) == WxLook::SKY);
 
   WxForecast f = coppell();
   f.t10 = 620;

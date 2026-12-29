@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 
@@ -42,6 +43,10 @@ struct WxStation {
   bool near{false};   // inside the small box
   uint8_t code{255};  // WMO weather code; 255 when it says nothing of the sky
   int t10{0};         // tenths of a degree F
+  int16_t dew10{kWxNoFact};   // the same
+  int16_t gust10{kWxNoFact};  // tenths of a km/h; only when it's gusting
+  int16_t sight{kWxNoFact};   // hundredths of a km
+  bool sight_more{false};     // or further: 10 miles is the most a station says
   int64_t at{0};      // when it was made
   float km{0};        // from the town
   char id[8]{};       // "KDFW"
@@ -159,7 +164,7 @@ inline uint8_t wx_report_code(const char *weather, int cover, bool cold) {
 namespace detail {
 
 inline void fill_stations_filter(JsonObject r) {
-  keep(r, {"icaoId", "obsTime", "lat", "lon", "temp", "wxString", "cover"});
+  keep(r, {"icaoId", "obsTime", "lat", "lon", "temp", "dewp", "wgst", "visib", "wxString", "cover"});
   keep(keep_each(r, "clouds"), {"cover"});
 }
 
@@ -215,6 +220,17 @@ inline bool read_station(JsonObjectConst o, float lat, float lon, int64_t now, W
   s.valid = c > -90.0f && c < 60.0f;  // NaN fails too
   if (s.valid)
     s.t10 = (int) lroundf(c * 18.0f) + 320;
+  const float dew = o["dewp"] | NAN, gust = o["wgst"] | NAN;
+  if (dew > -100.0f && dew < 50.0f)
+    s.dew10 = (int16_t) (lroundf(dew * 18.0f) + 320);
+  if (gust > 0.0f && gust < 270.0f)
+    s.gust10 = (int16_t) lroundf(gust * 18.52f);  // knots
+  // Miles, as a number or as "10+"
+  const char *far = o["visib"].as<const char *>();
+  const float miles = far != nullptr ? strtof(far, nullptr) : o["visib"] | NAN;
+  if (miles >= 0.0f && miles <= 100.0f && (far == nullptr || (far[0] >= '0' && far[0] <= '9')))
+    s.sight = (int16_t) lroundf(miles * 160.9344f);
+  s.sight_more = far != nullptr && strchr(far, '+') != nullptr;
   int cover = wx_cover(o["cover"].as<const char *>());
   for (JsonObjectConst layer : o["clouds"].as<JsonArrayConst>())
     cover = std::max(cover, wx_cover(layer["cover"].as<const char *>()));
@@ -305,6 +321,13 @@ inline WxForecast wx_with_station(const WxForecast &f, const WxStation &s, int64
   w.today.lo10 = std::min(f.today.lo10, s.t10);
   if (s.code != 255)
     w.code = s.code;
+  if (s.dew10 != kWxNoFact)
+    w.more.dew10 = s.dew10;
+  if (s.gust10 != kWxNoFact)
+    w.more.gust10 = s.gust10;
+  // "10+" miles leaves how much further to the forecast
+  if (s.sight != kWxNoFact && !(s.sight_more && f.more.sight > s.sight))
+    w.more.sight = s.sight;
   return w;
 }
 
