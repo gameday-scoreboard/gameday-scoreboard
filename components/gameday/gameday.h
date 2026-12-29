@@ -3401,8 +3401,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   static void hook_task_fn_(void *arg);
   void hook_post_();  // on the hook task: one post
   // The board game's scores as they went by, for the halftime and final
-  // tickers (score_log.h): about 1 KB of internal RAM for two games, and up to
-  // that again while ESPN has a lower score than the list.
+  // tickers (score_log.h). The lists are in PSRAM, their text in internal RAM: up to
+  // about 1 KB a game, and that again while ESPN has a lower score than the list.
   ::espn::ScoreLog score_log_;
   // The board game's win chance over game time, for the chart at halftime
   // and the final (win_chart.h): about 3 KB for four games, in PSRAM.

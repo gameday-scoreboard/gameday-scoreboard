@@ -496,6 +496,7 @@ inline void read_other_side(const GameSnapshot &read, GameSnapshot &card) {
   card.period = read.period;
   card.display_clock = read.display_clock;
   card.short_detail = read.short_detail;
+  card.mlb.outs = read.mlb.outs;
   card.team_score = read.opp_score;
   card.opp_score = read.team_score;
   card.soc.team_shootout = read.soc.opp_shootout;

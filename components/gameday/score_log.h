@@ -20,6 +20,7 @@
 #include "best_game.h"
 #include "espn_parse.h"
 #include "line_score.h"
+#include "psram.h"
 
 namespace espn {
 
@@ -254,6 +255,8 @@ class ScoreLog {
     const bool new_read = cur.read_no == 0 || cur.read_no != g->last_read;
     g->last_read = cur.read_no;
     if (!lower_(*g->now, cur)) {
+      if (g->back != nullptr && scored_again_(*g, cur))
+        g->now = std::move(g->back);
       g->back.reset();
       take_(*g->now, cur);
       return;
@@ -316,7 +319,8 @@ class ScoreLog {
     std::string team_abbr;  // the side team_score is
     int team_score{0}, opp_score{0};
     uint32_t rise{0};  // detail::game_point of the read that last raised a score
-    std::vector<Entry> entries;
+    int64_t play{0};   // and its last play, ESPN's id
+    PsVector<Entry> entries;
   };
   struct Game {
     std::string event_id;
@@ -349,6 +353,16 @@ class ScoreLog {
     return cur.team_score < team || cur.opp_score < opp;
   }
 
+  // The score is back where it was, by a play of its own: a touchdown taken
+  // off and another on the next snap. After an old copy the last play is the
+  // one that was logged, or one that didn't score.
+  static bool scored_again_(const Game &g, const GameSnapshot &cur) {
+    const auto total = [](const auto &s) { return (int64_t) s.team_score + s.opp_score; };
+    const int64_t up = total(cur) - total(*g.back);
+    return total(cur) == total(*g.now) && cur.play_id != 0 && cur.play_id != g.now->play && up > 0 &&
+           up <= cur.play_value;
+  }
+
   // Brings a list to this read's score: lines above it go, new points get theirs.
   static void take_(Board &g, const GameSnapshot &cur) {
     auto [was_team, was_opp] = scores_(g, cur);
@@ -376,8 +390,10 @@ class ScoreLog {
       if (last.try_due && (cur.period != last.period || cur.display_clock != last.clock))
         last.try_due = false;
     }
-    if (cur.team_score > team_from || cur.opp_score > opp_from)
+    if (cur.team_score > team_from || cur.opp_score > opp_from) {
       g.rise = detail::game_point(cur);
+      g.play = cur.play_id;
+    }
     g.team_abbr = cur.team_abbr;
     g.team_score = cur.team_score;
     g.opp_score = cur.opp_score;
@@ -526,6 +542,7 @@ class ScoreLog {
     if (!clock.empty() && clock != "0:00" && clock != "0.0")
       e.what += (e.what.empty() ? "" : " ") + clock;
     e.what += (e.what.empty() ? "" : " ") + what;
+    g.entries.reserve(kLines + 1);
     g.entries.push_back(std::move(e));
     if (g.entries.size() > kLines)
       g.entries.erase(g.entries.begin());

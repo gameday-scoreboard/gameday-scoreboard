@@ -14890,6 +14890,26 @@ static void test_score_log_back() {
     r.read(log_read(7, 0, 1, "7:05", "Kickoff", 0, 6), 40000 + kHold);
     CHECK_EQ(r.all(), run);
   }
+  for (bool old_copy : {false, true}) {  // Taken off at the 1 and run in again on the next snap, or an old copy
+    Reads r;
+    auto play = [&](int us, const char *clock, const char *type, int value, const char *who, int64_t id) {
+      GameSnapshot g = log_read(us, 0, 1, clock, type, value, 6, who, 1);
+      g.play_id = id;
+      r.read(g, r.no * 30000);
+    };
+    play(0, "9:00", "Rush", 0, "", 1);
+    play(6, "8:50", "Rushing Touchdown", 6, "J. Williams", 2);
+    play(0, "8:50", "Rush", 0, "", old_copy ? 1 : 2);
+    if (old_copy)
+      play(6, "8:45", "Rushing Touchdown", 6, "J. Williams", 2);  // the same play, the clock put right
+    else
+      play(6, "8:45", "Rushing Touchdown", 6, "D. Prescott", 3);
+    play(7, "8:45", "Extra Point Good", 1, "B. Aubrey", 4);
+    if (!old_copy)
+      CHECK_EQ(r.all(), std::string("Q1 8:45 Prescott 1 yd run, DAL 7-0"));
+    else
+      CHECK(r.all().rfind("Q1 8:50 Williams 1 yd run, DAL ", 0) == 0);
+  }
   {  // Taken off as the half ends, and as the game does: a final needs no second read
     Reads r;
     r.read(log_read(0, 0, 2, "0:20"), 0);
@@ -14913,8 +14933,10 @@ static void test_score_log_back() {
   // The other favorite's card takes the read's number with its score.
   GameSnapshot a = log_read(3, 0, 1, "9:00"), b;
   a.read_no = 7;
+  a.mlb.outs = 2;
   read_other_side(a, b);
   CHECK_EQ(b.read_no, (uint32_t) 7);
+  CHECK_EQ((int) b.mlb.outs, 2);
 }
 
 static void test_score_log() {
