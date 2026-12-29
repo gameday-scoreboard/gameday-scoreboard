@@ -92,7 +92,7 @@ On a panel without the library, the app has no Pictures tab, and pictures stay o
 The panel can't play a video, so the device page turns a few seconds of one into a GIF before it sends it. On your phone, open the device page, tap **+ Add** and pick a video from your phone; on a computer, pick or drop a video file, such as an MP4, MOV, MKV or WebM. A **Video clip** sheet opens, makes a GIF of the first 3 seconds, and shows it as the panel will:
 
 - **Starts at**: slide to where the GIF begins.
-- **Length**: 1 to 6, 8 or 10 seconds, no longer than the video. It starts at 3.
+- **Length**: 1 to 6, 8 or 10 seconds, up to the length of the video. It starts at 3, or at the longest choice for a shorter video.
 - **Fill the screen**: off, all of the video shows, as big as fits, with black at the sides; a video filmed upright is a narrow strip. On, the middle of the video is cropped to the panel's whole shape.
 
 Under the preview, the sheet says the GIF's size in pixels, its length, frames and file size. Tap **Add to panel** to send it. Each change makes the GIF again, which takes about as long as the part of the video it uses. **Add to panel** waits for the new GIF, so what you send is always the part you picked last.

@@ -85,7 +85,7 @@ Each time the line comes around, the next three games take their place, so a bus
 
 Other scores update every 2 minutes while one of a league's games is on or about to start, and every 15 minutes otherwise. They never slow down your own game's score. With two of your favorites on at once, the other scores keep coming, whether **Score banner** and **Jump to the action** are on or off.
 
-If the panel can't read a league, its scores leave the ticker after 6 minutes while one of its games is on, and after 30 minutes otherwise, so an old score never shows as live. They come back by themselves once a read gets through.
+If the panel can't read a league, its scores leave the ticker 6 minutes after the last good read while one of its games is on or about to start, and 30 minutes after it otherwise, so an old score never shows as live. They come back by themselves once a read gets through.
 
 In [Live games](/using/modes/#live-games) with **Switch every** at 5 seconds, the ticker shows only the line of the game on the board, since the panel moves on before it could read the other scores. They show at 10 seconds and up, and at 5 seconds while **Pick the best game** decides when to move. Favorite teams shows them at any **Switch every**. With two favorites on **Take turns** at the shortest times, a league with a big day, like college football on a Saturday, can take longer to read than one game's turn: the panel moves on on time and tries that league again a minute later.
 

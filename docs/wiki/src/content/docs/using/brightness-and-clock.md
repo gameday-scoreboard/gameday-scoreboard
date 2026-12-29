@@ -106,7 +106,7 @@ In Live games the sport's chip has to be on too, and a chip with nobody followed
 **After the final**, under **Between games**, picks what the panel does once the final has been up a while (30 minutes, 10 for baseball, so the second game of a doubleheader isn't missed). The Game Day app calls it **After the game** until its next update. Under **The panel should**, pick one:
 
 - **Stay on the scoreboard**, where a new panel starts: the final, then your next game's card.
-- **Turn off**: the panel turns off. With **Turn on for the game** on, it comes back on before your next game, or stays on if that game starts within the **Turns on** time. See [More about Turn off](#more-about-turn-off).
+- **Turn off**: the panel turns off. With **Turn on for the game** on, it comes back on before your next game. If that game starts within the **Turns on** time, the panel stays on, whether **Turn on for the game** is on or off. See [More about Turn off](#more-about-turn-off).
 - **Show the clock**: the time and your next game, in that team's colors, until the **Turns on** time before that game, then the scoreboard. The countdown to the next game waits while the clock is up; the other cards you turned on under **What takes turns**, like your own countdown, the weather, your message and pictures, still get their turns.
 - **Show the Smart board**: your own rows of text, usually from Home Assistant, until the **Turns on** time before your next game, then the scoreboard. It only takes over while the panel is on the Scoreboard. See [Smart board](/using/smart-board/).
 - **Show effects**: the [effect](/using/effects/) the Effects page is set to, whenever no game of yours is on, until the **Turns on** time before your next game, then the scoreboard. A panel with no game coming up, between seasons, plays it in place of the off-season clock and "No upcoming game". The countdown to the next game waits while the effect is up; your own countdown, the weather and your message still get their turns, and the effect comes back after each one. It only takes over while the panel is on the Scoreboard. See [Between games](/using/effects/#between-games).
@@ -153,7 +153,7 @@ The page you pick stays up through restarts and power cuts, until somebody picks
 
 #### Scores while another page is up
 
-- With one page kept up, the panel stops reading scores from ESPN, apart from a check once a minute of a live game it was showing.
+- With one page picked in the app or Home Assistant, the panel stops reading scores from ESPN, apart from a check once a minute of a live game it was showing.
 - A list that plays, or keeps one of its screens up, keeps the scores coming behind it so your next game can take over.
 - Weather checks your games now and then for its bottom line, and every minute while one is live.
 - Home Assistant gets nothing about games until the Scoreboard is back.

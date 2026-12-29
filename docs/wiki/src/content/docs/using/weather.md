@@ -211,7 +211,7 @@ If your source can't be used, the panel goes back to the usual sources by itself
 
 | What it says | What to do |
 |---|---|
-| The service **didn't take the key** | A new Pirate Weather key can take 20 minutes to start working. The panel tries the key again by itself, at least once an hour. To try right away, press **Clear** and paste it in again. |
+| The service **didn't take the key** | A new Pirate Weather key can take 20 minutes to start working. The panel tries the key again by itself, within the hour, or once your game is over if it follows a live one. To try right away, press **Clear** and paste it in again. |
 | **This key's free calls are used up for now** | Wait: Pirate Weather counts by the month, Tomorrow.io by the hour and the day. Or use the key on fewer panels. |
 | The service **didn't answer** | Nothing. The panel uses it again once it answers. |
 

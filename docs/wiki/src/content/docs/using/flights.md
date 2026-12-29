@@ -9,7 +9,7 @@ sidebar:
 
 ## Turning it on
 
-- **All the time:** add **Flights** to the list under **Choose what to show** on the [device page](/using/device-page/)'s Home tab and tap its picture to keep it up, or set **Select Page** to **Flights** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page, and gives way to your own games (see [When your team plays](#when-your-team-plays)). While it's up, the panel doesn't follow scores. It only checks when your teams play next.
+- **All the time:** add **Flights** to the list under **Choose what to show** on the [device page](/using/device-page/)'s Home tab and tap its picture to keep it up, or set **Select Page** to **Flights** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page, and gives way to your own games (see [When your team plays](#when-your-team-plays)). From the list, the panel keeps reading scores behind it. Picked in Home Assistant, it checks when your teams play next, and a live game once a minute.
 - **Between games:** set **After the final** to **Show flights** (under **Between games** on the Display tab). Once your game's final has been up a while, Flights goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [After the final](/using/brightness-and-clock/#after-the-final).
 
 ## Setting it up
