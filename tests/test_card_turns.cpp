@@ -57,7 +57,8 @@ static void test_one_game() {
   CHECK(d.run(7, 40, kLine | kChart) == "0130");  // a card the game doesn't have is skipped
   Board e;
   CHECK(e.run(7, 60, 0) == "0");  // no cards
-  CHECK(e.run(7, 10) == "0");     // the first cards come after the board's own ten seconds
+  // Then the board's own turn first, counted from the last look without any, a second before
+  CHECK(e.run(7, 9) == "0");
   CHECK(e.run(7, 10) == "1");
 }
 
