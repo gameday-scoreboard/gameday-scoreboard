@@ -54,6 +54,7 @@ constexpr int64_t kWxFactTurnS = 5;
 // Rain on the way: a chance this high in the next this many hours.
 constexpr int kWxRainPop = 50;
 constexpr int kWxRainHours = 12;
+constexpr int16_t kWxFreezing10 = 320;  // tenths of a degree F
 // From this hour on (local, 24-hour) the high and low are tomorrow's, until
 // midnight.
 constexpr int kWxLateHour = 21;
@@ -238,13 +239,17 @@ inline void wx_live_text(char *out, size_t n, const GameSnapshot &g, bool wide) 
 
 // Rain on the way: the first hour in the next kWxRainHours with a chance of
 // kWxRainPop or more, "Storms after 4 PM" ("Storms 4 PM" on a 64 wide
-// screen), or "Rain now". False when none is that likely.
+// screen), or "Rain now". False when none is that likely. The chance and the
+// code come from different models, so a likely hour can be only cloudy: at
+// freezing or under, that is snow. Freezing rain has its own codes.
 inline bool wx_rain_text(char *out, size_t n, uint32_t &rgb, const WxForecast &f, int32_t now_hour, bool wide) {
   for (int32_t h = now_hour; h < now_hour + kWxRainHours; h++) {
     const WxHourly *w = wx_hour_at(f, h);
     if (w == nullptr || w->pop < kWxRainPop)
       continue;
-    const WxIcon icon = wx_icon(w->code, false);
+    WxIcon icon = wx_icon(w->code, false);
+    if (w->code < kWxWetCode && w->t10 <= kWxFreezing10)
+      icon = WxIcon::SNOW;
     const char *word = icon == WxIcon::STORM ? "Storms" : icon == WxIcon::SNOW ? "Snow" : "Rain";
     rgb = icon == WxIcon::STORM ? kWxRgbStorm : icon == WxIcon::SNOW ? kWxRgbSnow : kWxRgbRain;
     if (h == now_hour) {
