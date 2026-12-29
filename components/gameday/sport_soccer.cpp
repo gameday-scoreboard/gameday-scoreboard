@@ -332,18 +332,21 @@ std::string soccer_situation(const GameSnapshot &s, size_t max) {
   // cut. Under each clock the name comes first, then the mark; a long name
   // gives way to its last word.
   const size_t clocks[] = {g.clock.size(), std::min(g.clock.find('+'), g.clock.size()), 0};
-  char t[48];
-  max = std::min(max, sizeof(t) - 1);
+  std::string t;
   for (size_t clock : clocks) {
     for (int i = 0; i < 4; i++) {
       const char *who = i & 1 ? last : name;
-      const int n = snprintf(t, sizeof(t), "%.*s%s%s%s", (int) clock, g.clock.c_str(),
-                             clock > 0 && *who != '\0' ? " " : "", who, i < 2 ? mark : "");
-      if (n > 0 && (size_t) n <= max)
+      t.assign(g.clock, 0, clock);
+      if (clock > 0 && *who != '\0')
+        t += ' ';
+      t += who;
+      if (i < 2)
+        t += mark;
+      if (!t.empty() && t.size() <= max)
         return t;
     }
   }
-  snprintf(t, sizeof(t), "%.*s", (int) max, last);
+  t.resize(std::min(max, t.size()));
   return t;
 }
 
