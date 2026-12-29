@@ -199,6 +199,11 @@ inline int64_t fav_final_epoch(int64_t now, int64_t last_read, bool on_board) {
   return on_board || last_read == 0 || now - last_read <= kFinalLateS ? now : last_read;
 }
 
+// When the turn of Take turns' game began, after a read of it: the read that
+// sees it end starts the turn again, so the final has one of its own and not
+// what was left of the game's.
+inline int64_t fav_turn_after_read(int64_t since, bool ended, int64_t now) { return ended ? now : since; }
+
 inline bool fav_locked(const FavGame &g, int64_t now, const FavRules &r) {
   if (!g.valid)
     return false;
@@ -670,6 +675,22 @@ inline int64_t take_over_rescan_at(int64_t now, int64_t fav_kickoff) {
 // unless take_over_pick has another. Any other game keeps what was set: a scan
 // can move a random pick to another game, and a restart shouldn't.
 inline int64_t take_over_rescan_back(int live_fav, int64_t scan_at) { return live_fav >= 0 ? 1 : scan_at; }
+
+// What Live games knows of its favorites once that game is back: whose it is
+// (live_fav, -1 for nobody's) and when the next scan for another favorite's
+// kickoff is due. team is the board's own side. Without Take over neither
+// changes.
+struct LiveBack {
+  int live_fav;
+  int64_t scan_at;
+};
+inline LiveBack live_back(bool take_over, uint8_t league, uint32_t team, const std::vector<FavRef> &favs,
+                          const LiveBack &was) {
+  if (!take_over)
+    return was;
+  const int fav = live_fav_side(league, team, favs);
+  return {fav, take_over_rescan_back(fav, was.scan_at)};
+}
 
 // The same after a scan where a league's read failed: that league's favorite
 // kickoff can be missing from `next`, so the rescan already set stays when it

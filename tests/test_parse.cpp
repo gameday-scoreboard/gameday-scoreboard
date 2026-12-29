@@ -15274,6 +15274,15 @@ static void test_take_over() {
   CHECK_EQ(take_over_rescan_back(-1, 0), (int64_t) 0);
   CHECK_EQ(take_over_rescan_back(-1, 1), (int64_t) 1);
 
+  // Both at once, as the panel asks when that game is read: the Mavericks', a
+  // game of nobody's, and either without Take over.
+  LiveBack back = live_back(true, live[1].league, live[1].home_id, favs, {-1, 0});
+  CHECK(back.live_fav == 1 && back.scan_at == 1);
+  back = live_back(true, live[1].league, live[1].away_id, favs, {-1, k});
+  CHECK(back.live_fav == -1 && back.scan_at == k);
+  back = live_back(false, live[1].league, live[1].home_id, favs, {-1, 0});
+  CHECK(back.live_fav == -1 && back.scan_at == 0);
+
   // The scan reports the earliest favorite kickoff it saw, per league's ids.
   std::string nfl = slurp("fixtures/scoreboard_nfl.json");
   LiveList games;

@@ -702,6 +702,42 @@ test("a second tap builds on a change the panel saved without answering", async 
   expect((await libDoc(request)).items[0].r).toBe(4);
 });
 
+test("with the answer and the list both lost, the next taps aren't sent until a list is read", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Coffee" }] });
+  await page.goto("/#pictures");
+  await page.locator(".libtile").click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  const morning = sheet.getByRole("switch", { name: "Game day morning" });
+  const between = sheet.getByRole("switch", { name: "Between games" });
+  let reads = 0;
+  await page.route("**/gameday/library?_=*", (route) => { reads++; route.abort(); });
+  // The panel saves the first tap, and its answer is lost.
+  const held = await holdSets(page, async (route, nth) => {
+    if (nth) return route.continue();
+    await route.fetch();
+    await route.abort();
+  });
+  await morning.click();
+  await expect.poll(() => held.seen).toBe(1);
+  await between.click();
+  held.go();
+  // One read for the lost answer and one for the tap that waited.
+  await expect.poll(() => reads).toBe(2);
+  await expect(between).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("#toast")).toHaveText("Device did not respond. Try again.");
+  // Nor is a later tap: from the old rules it would turn Game day morning off again.
+  await between.click();
+  await expect.poll(() => reads).toBe(3);
+  await expect(between).toHaveAttribute("aria-checked", "true");
+  expect((await libPosts(request)).map((p) => p.q.r)).toEqual(["5"]);
+  // Once the list reads, the tap goes with what the panel has.
+  await page.unroute("**/gameday/library?_=*");
+  await between.click();
+  await expect.poll(async () => (await libPosts(request)).map((p) => p.q.r)).toEqual(["5", "4"]);
+  await expect(morning).toHaveAttribute("aria-checked", "true");
+  await expect(between).toHaveAttribute("aria-checked", "false");
+});
+
 test("a list that comes long after a lost answer still shows on the open sheet", async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "Coffee" }] });
   await page.clock.install();
@@ -738,8 +774,14 @@ test("On a date starts on the day of the tap, also when it is sent after midnigh
   expect((await libPosts(request))[1].q).toMatchObject({ m: "12", d: "24" });
 });
 
-test("a list asked for before a delete doesn't bring the picture back", async ({ page, request }) => {
+for (const partway of [false, true])
+test("a list asked for before a delete doesn't bring the picture back" + (partway ? ", nor when the delete fails partway" : ""), async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "Coffee" }, { n: "Tree" }] });
+  if (partway)  // the picture is gone, but the panel couldn't save its list
+    await page.route("**/gameday/library?delete=*", async (route) => {
+      await route.fetch();
+      await route.fulfill({ status: 500, json: { error: "The panel couldn't save its list of pictures. Try again.", deleted: 1, kept: 0 } });
+    });
   // Counts the held list once the page is through with it: json() has given it
   // to the page, and a task later the page has drawn it or thrown it away.
   await page.addInitScript(() => {

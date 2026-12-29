@@ -6037,8 +6037,8 @@ const libPost = async (query, body) => {
 const ms = body ? sendMs(body.size) : query.startsWith("delete=") ? SLOW_MS : ANSWER_MS;
 try {
 const r = await fetchIn("/gameday/library?" + query, body ? { method: "POST", headers: { "Content-Type": body.type }, body } : { method: "POST" }, withJson, ms);
-if (r.ok && !query.startsWith("play=")) libSaves++;
-return r.ok ? r.j : { error: r.j.error || "The panel answered " + r.status + "." };
+if ((r.ok || r.j.deleted) && !query.startsWith("play=")) libSaves++;
+return r.ok ? r.j : { error: r.j.error || "The panel answered " + r.status + ".", deleted: r.j.deleted || 0 };
 } catch (_) {
 if (!query.startsWith("play=")) libSaves++;
 return { error: NO_ANSWER, late: true };
@@ -6047,6 +6047,7 @@ return { error: NO_ANSWER, late: true };
 let libLine = Promise.resolve();
 let libSaves = 0;
 let libWaiting = [];
+const libUnsure = new Set();
 const libForget = (ids) => { libWaiting = libWaiting.filter((w) => !ids.includes(w.id)); };
 let libSync = () => {};  // draws the open sheet again
 const libSet = (id, change) =>
@@ -6060,6 +6061,7 @@ const r = await fetch("/gameday/library?_=" + Date.now(), { cache: "no-store" })
 const j = r.ok ? await r.json() : null;
 if (saves !== libSaves) return;
 L = j && j.present ? j : null;
+if (j) libUnsure.clear();
 libKnown = r.ok || r.status === 404;
 } catch (_) {
 if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
@@ -6196,19 +6198,28 @@ q("d").textContent = "";
 for (let i = 1; i <= days; i++) q("d").appendChild(new Option(i, i));
 q("d").value = String(Math.min(days, p.d || new Date().getDate()));
 };
+const read = () => libLoad().then(() => libSync());
+const readFor = () => Promise.race([read(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
 const save = (change) => {
 const mine = { id, change };
 libWaiting.push(mine);
 sync();
 libLine = libLine.catch(() => {}).then(async () => {
 if (!libWaiting.includes(mine)) return;
+if (libUnsure.has(id)) await readFor();
+if (!libWaiting.includes(mine)) return;
+if (libUnsure.has(id)) {
+libWaiting = libWaiting.filter((w) => w !== mine);
+libSync();
+toast(NO_ANSWER);
+return;
+}
 const c = change(latest());
 const why = await libSet(id, c);
 libSaves++;
 if (!why) Object.assign(latest(), withChange({}, c));
 if (libWaiting.includes(mine)) toast(why || "Saved");
-const read = () => libLoad().then(() => libSync());
-if (why === NO_ANSWER) await Promise.race([read(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
+if (why === NO_ANSWER) { libUnsure.add(id); await readFor(); }
 libWaiting = libWaiting.filter((w) => w !== mine);
 libSync();
 if (why !== NO_ANSWER) read();
@@ -6250,7 +6261,7 @@ toast(j.error || "Showing on the panel");
 q("del").onclick = async () => {
 if (!confirm("Delete " + it.n + " from the panel?")) return;
 const j = await libPost("delete=" + id);
-if (j.error && !j.late) { toast(j.error); return; }
+if (j.error && !j.late) { toast(j.error); if (j.deleted) libLoad(); return; }
 libForget([id]);
 toast(j.late ? LATE : "Deleted");
 q("n").value = it.n;

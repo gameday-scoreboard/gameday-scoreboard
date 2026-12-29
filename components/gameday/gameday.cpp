@@ -3219,7 +3219,7 @@ void GamedayComponent::take_fav_read_(int index, GameSnapshot &g, bool team_read
                   !(this->team_splits_() && this->team_taken_((uint8_t) e.team->league, e.game.event_id,
                                                               ::espn::ClaimRank::FAVORITE));
     if (index == this->fav_base_)
-      this->fav_base_since_ = tnow;  // on Alternate the final has a turn of its own, not what was left of the game's
+      this->fav_base_since_ = ::espn::fav_turn_after_read(this->fav_base_since_, true, tnow);
   }
   if (::espn::in_action(e.game, e.team->league))
     e.action_epoch = tnow;
@@ -3609,6 +3609,13 @@ void GamedayComponent::loop() {
         if (this->job_.need_scan)
           this->live_started_ms_ =
               ::espn::live_clock_after_failed_scan(this->live_started_ms_, this->live_fallback_, this->recap_on_);
+        // A look for the two or four games' list alone waits as one that failed
+        // (apply_job_), unless the board follows something else now.
+        if (this->job_.scan_look && this->job_.generation == this->generation_) {
+          SportPick::Games &games = this->sport_.games;
+          ::espn::games_look_over(false, this->gave_up_ms_, games.live_ms, games.look_ms);
+          games.own_first = true;
+        }
         // One of the list's tries, unless the board follows another team now.
         if (this->job_.need_upcoming && this->job_.generation == this->generation_)
           this->upcoming_ended_(true, this->gave_up_ms_);
@@ -5421,6 +5428,7 @@ void GamedayComponent::restart_board_(bool keep_cards, bool owner_pick) {
   if (this->live_mode_())
     this->sport_.games.feed.start_over();
   this->sport_.games.live_ms = this->sport_.games.look_ms = 0;
+  this->sport_.games.own_first = false;
   this->generation_++;  // a scan in flight read what the board followed before
   this->board_changed_(true);
   // Live games puts favorite #1's card up if the panel holds a fresh one;
@@ -6761,11 +6769,13 @@ void GamedayComponent::start_job_() {
         // Two or four games on the screen, picked from an old list or none.
         SportPick::Games &games = this->sport_.games;
         if (!j.need_scan && this->game_.valid && this->fail_run_.streak == 0 && this->games_spots_() > 1 &&
-            this->sport_board_() && ::espn::games_look_due(now, games.live_ms, games.look_ms)) {
+            this->sport_board_() && ::espn::games_look_due(now, games.live_ms, games.look_ms, games.own_first)) {
           games.look_ms = now == 0 ? 1 : now;
           j.scan_look = true;
           j.need_scan = true;
         }
+        if (!j.need_scan)
+          games.own_first = false;  // this job is the board's own read
       }
       // Dark, nobody is waiting for the first game: the whole scan says
       // whether the owner's is on (dark_scan_shows_team).
@@ -7799,10 +7809,10 @@ void GamedayComponent::apply_job_() {
              j.game.opp_abbr.c_str());
     // The favorite's game it was locked on, still so: without this the other
     // side's scores celebrate too, until the next look for a game.
-    if (this->take_over_()) {
-      this->live_fav_ = ::espn::live_fav_side(this->schedule_.league, j.game.team_id, this->fav_refs_());
-      this->take_scan_at_ = ::espn::take_over_rescan_back(this->live_fav_, this->take_scan_at_);
-    }
+    const ::espn::LiveBack back = ::espn::live_back(this->take_over_(), this->schedule_.league, j.game.team_id,
+                                                    this->fav_refs_(), {this->live_fav_, this->take_scan_at_});
+    this->live_fav_ = back.live_fav;
+    this->take_scan_at_ = back.scan_at;
   }
   if (!j.game_ok) {
     // A switch from the kept list whose new game couldn't be read: the board

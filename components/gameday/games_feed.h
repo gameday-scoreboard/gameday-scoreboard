@@ -68,6 +68,7 @@ struct GamesRead {
   uint32_t good_ms{0};     // the last read that worked, 0 for none
   uint32_t scored_ms{0};   // the last score seen, 0 for none
   uint32_t final_ms{0};    // when it was seen to end, 0 if it was over at its first read
+  uint8_t top_set{0};      // volleyball: the last set a read of it was in
   uint32_t left_ms{0};     // when Live games' list lost it while it was up (add_left), 0 for not
   std::array<CelebScoreHold::Held, 2> back;  // a score ESPN took back, by side, so its return isn't a new one
   char logo[2][160]{};     // the two logos' addresses, made at the first read
@@ -208,13 +209,21 @@ struct GamesFeed {
     // An older copy from ESPN (1-0, 0-0, 1-0) is not a second goal: before
     // gets the score that was there, as on the one game board. Another set's
     // points (or a final's sets) are no older copy: nothing is held across it.
+    // The next set starts at 0-0, whether or not a read showed it, but an older
+    // copy of the last set and then this one again is no new start.
     const bool new_set =
         spot.sport == Sport::VOLLEYBALL && before.state != TileState::PRE && spot.set != before.set;
+    const bool next_set = new_set && spot.state == TileState::LIVE && spot.set > r->top_set;
+    if (spot.sport == Sport::VOLLEYBALL && spot.state == TileState::LIVE && spot.set > r->top_set)
+      r->top_set = spot.set;
     for (int s = 0; s < 2; s++) {
       if (!fresh || new_set)
         r->back[s] = {};
-      if (new_set)
+      if (new_set) {
+        if (next_set)
+          before.side[s].score = 0;
         continue;
+      }
       before.side[s].score = (int16_t) r->back[s].read(before.side[s].score, spot.side[s].score, now);
     }
     r->spot = spot;
@@ -222,10 +231,10 @@ struct GamesFeed {
     r->spot.word = before.word;
     // A new volleyball set starts at 0, and a final has the sets: neither blinks
     // for the point before it.
-    if (spot.sport == Sport::VOLLEYBALL && before.hit >= 0 &&
-        spot.side[before.hit].score < before.side[before.hit].score)
+    if (next_set || (spot.sport == Sport::VOLLEYBALL && before.hit >= 0 &&
+                     spot.side[before.hit].score < before.side[before.hit].score))
       r->scored_ms = 0;
-    const int side = fresh && !new_set ? spot_scored(before, spot) : -1;
+    const int side = fresh && (!new_set || next_set) ? spot_scored(before, spot) : -1;
     if (side >= 0) {
       const int points = spot.side[side].score - before.side[side].score;
       const char *word = spot_score_word(spot.sport, points);

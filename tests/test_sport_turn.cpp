@@ -743,15 +743,23 @@ static void test_loss_and_a_sport() {
 static void test_final_and_what_is_due() {
   struct Case {
     SportUp up;
-    uint32_t final_ms, film_ms, done_ms, next_ms;
+    uint32_t final_ms, film_ms, done_ms;
+    int rotate_s;
+    uint32_t next_ms, card_ms;
   };
   // next_ms: the other favorite's game waits for the final's fifteen seconds
-  // too (kFinalFirstS), counted in whole seconds from second 29 and from 80
-  for (const Case &c : {Case{SportUp::NONE, 29500, 0, 39500, 44000}, Case{SportUp::UFC, 80000, 5000, 95000, 95500}}) {
+  // too (kFinalFirstS), counted in whole seconds from second 29 and from 80,
+  // and for the final's own turn, a whole Switch every from its read, or from
+  // second 85 when the sport's page was over it until then. card_ms: with a
+  // turn longer than those fifteen seconds the card doesn't wait for its end
+  for (const Case &c : {Case{SportUp::NONE, 29500, 0, 39500, 5, 44000, 44000},
+                        Case{SportUp::NONE, 29500, 0, 39500, 30, 59000, 44000},
+                        Case{SportUp::UFC, 80000, 5000, 95000, 5, 95500, 95500},
+                        Case{SportUp::UFC, 80000, 5000, 95000, 30, 115000, 95500}}) {
     WinRun r;
     FavRules rules;
     rules.alternate = true;
-    rules.rotate_s = 30;
+    rules.rotate_s = c.rotate_s;
     rules.release_s = 60;
     std::vector<FavGame> games(2);
     for (int i = 0; i < 2; i++) {
@@ -759,8 +767,12 @@ static void test_final_and_what_is_due() {
       games[i].state = GameState::IN;
       games[i].event = 11 + i;
     }
-    // The other game is due half a second after the final
-    const int64_t since = kNow + (c.final_ms + 500) / 1000 - 30;
+    // The other game was due half a second after the final
+    int64_t since = kNow + (c.final_ms + 500) / 1000 - c.rotate_s;
+    // The turn stands still while a sport is over the board (fav_turn_since_)
+    auto turn_so_far = [&](const SportTurn &t, uint32_t now) {
+      return turn_since<int64_t>(since, sport_hid_ms(t, now) / 1000, kNow + now / 1000);
+    };
     int shown = 0;
     uint32_t flip_ms = 0, card_ms = 0;
     bool card = false;
@@ -769,11 +781,12 @@ static void test_final_and_what_is_due() {
         CHECK(r.page() == c.up);
         games[0].state = GameState::POST;
         games[0].final_epoch = kNow + now / 1000;
+        since = fav_turn_after_read(since, true, kNow + now / 1000);
         r.wins.add_plain(11, r.t.up, false, now);
         CHECK(r.wins.keeps(11) && !r.wins.keeps(12));
       }
       if (now >= c.final_ms && flip_ms == 0 && !r.wins.keeps(11 + shown)) {
-        shown = pick_favorite(games, kNow + now / 1000, rules, 0, since, -1).index;
+        shown = pick_favorite(games, kNow + now / 1000, rules, 0, turn_so_far(r.t, now), -1).index;
         if (shown == 1)
           flip_ms = now;
       }
@@ -785,15 +798,19 @@ static void test_final_and_what_is_due() {
         card_ms = now;
       }
       r.wins.board_game(11 + shown);
+      const int64_t so_far = turn_so_far(r.t, now);
+      const bool hid = r.t.up != SportUp::NONE;
       r.tick(now, SportUp::UFC, true, now >= c.final_ms && now < c.final_ms + c.film_ms);
+      if (hid && r.t.up == SportUp::NONE)
+        since = so_far;  // sport_tick_
       if (now >= c.done_ms - 10000 && now < c.done_ms)
         CHECK(r.page() == SportUp::NONE);
     }
     // Only once the page's step has put up what comes next, and that step runs
     // after the picks here: a card before it would flash up in between
     CHECK(flip_ms == c.next_ms);
-    // The card isn't up for the seconds in between, to be cut off by that game
-    CHECK(card_ms == c.next_ms);
+    // With that game right after the final, no card for the seconds in between
+    CHECK(card_ms == c.card_ms);
   }
 
   // The owner picks another game: the last one's final has nothing left to show
