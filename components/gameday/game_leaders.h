@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "card_turns.h"
 #include "espn_parse.h"
 #include "line_score.h"
 #include "panel_text.h"
@@ -169,6 +170,13 @@ struct LeadersBook {
     e->tries++;
     e->tried_ms = now;
     e->order = ++this->order;
+  }
+
+  // The card's turn ended (event: card_event): at halftime it shows once.
+  void turn_taken(uint32_t event) {
+    for (Entry &e : this->games)
+      if (e.stage == LeadersStage::HALF && card_event(e.event_id) == event)
+        e.half_shown = true;
   }
 
   // The game is on the board from the other side than it was read for (two

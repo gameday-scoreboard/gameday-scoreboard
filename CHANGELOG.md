@@ -47,6 +47,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 ### 🐛 Fixes
 
 - ⛈️ A heavy thunderstorm says **Storms** with its picture on the **Weather** page and card, where the words were missing
+- 📊 Two or more of your teams' finals taking turns now show their **Game leaders** card and win chance chart too, not only the board and the line score
 
 ## v2026.12.2
 
