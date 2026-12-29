@@ -71,6 +71,10 @@ On Android, it has the device page's **Bottom line** too, under **Degrees**: **T
 On iPhone, **Weather** has **Bottom line** and **Weather look** too.
 :::
 
+:::note[Coming in the next app update]
+**Weather** ends with the device page's **Weather from**: **The usual sources**, **Pirate Weather** or **Tomorrow.io**. Pick one of the last two and paste the API key from your own free account into its box, then tap **Save**. After that the app shows only **Key saved**, with **Clear**, never the key. If the panel can't use your source, the line under the key says why, and the weather comes from the usual sources until it can (see [Use Pirate Weather or Tomorrow.io with your own key](/using/weather/#use-pirate-weather-or-tomorrowio-with-your-own-key)). It needs firmware newer than v2026.12.1.
+:::
+
 **Pictures** has the pictures on your panel, each with **Delete**, and **Add a picture**, which picks from your phone's photos. A photo is shrunk to fit the panel and a GIF up to 128 by 64 pixels goes as it is (see [Pictures](/using/pictures/)). It shows once the panel runs firmware with pictures.
 
 :::note[Coming in the next app update]
