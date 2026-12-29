@@ -58,6 +58,18 @@ inline size_t table_used(const uint8_t *table) {
   return n;
 }
 
+// True when the table's entries end in their MD5 entry. ESP-IDF's
+// esp_partition_table_verify() checks that MD5 only where there is one, so it
+// takes a table whose write stopped between two entries for a whole one.
+inline bool table_has_md5(const uint8_t *table) {
+  TableEntry e;
+  size_t n = 0;
+  while (table_entry(table, n, e))
+    n++;
+  const uint8_t *end = table + n * kTableEntry;
+  return n > 0 && (n + 1) * kTableEntry <= kTableBytes && end[0] == 0xEB && end[1] == 0xEB;
+}
+
 enum class MovePlan : uint8_t {
   WRITE,    // the firmware runs from the new map's first slot: write the table
   COPY,     // it runs from another slot: copy it to the first one, restart, then write

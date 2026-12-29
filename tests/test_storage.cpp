@@ -8,6 +8,7 @@
 // on the new map (12/14) and, for otadata, phy_init and nvs, from today's
 // release map: nvs has to stay exactly where every earlier build put it, or
 // an owner's settings are lost on the move.
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -554,6 +555,26 @@ static void move_plan() {
   // Six entries; the rest is 0xFF, which an erase leaves.
   check(table_used(to.data()) == 6 * kTableEntry, "the bytes a table uses");
   check(table_used(Table(kTableBytes, 0xFF).data()) == 0, "an erased table uses none");
+  // A write that stopped partway leaves a table with no MD5 entry, or none.
+  auto md5 = [](Table t) {
+    const size_t used = table_used(t.data());
+    std::memset(t.data() + used, 0xEB, 2);
+    std::memset(t.data() + used + 16, 0x11, 16);
+    return t;
+  };
+  check(table_has_md5(md5(now).data()), "the whole older table");
+  check(table_has_md5(md5(to).data()), "the whole new table");
+  check(!table_has_md5(Table(kTableBytes, 0xFF).data()), "an erased table isn't whole");
+  check(!table_has_md5(now.data()), "entries with no MD5 aren't whole");
+  for (size_t n = 1; n <= 6; n++) {
+    Table part = md5(to);
+    std::fill(part.begin() + n * kTableEntry, part.end(), 0xFF);
+    check(!table_has_md5(part.data()), "a write that stopped after " + std::to_string(n) + " entries");
+  }
+  Table full(kTableBytes, 0xFF);
+  for (size_t i = 0; i < kTableBytes / kTableEntry; i++)
+    put(full, i, 1, 0x40, 0x10000, 0x1000);
+  check(!table_has_md5(full.data()), "entries to the end leave no room for the MD5");
   // The count of tries is this build's own.
   const uint32_t build = 0xABCDEF12;
   check(move_tries(0, build) == 0, "no note: no tries yet");

@@ -72,7 +72,7 @@ bool moving();
 bool move_failed();
 // Keeps a move from beginning while its warning couldn't be seen or its
 // restart would be in the way. Held from the start until the first call with
-// false. A move that has begun carries on. Main loop only.
+// false. A move that has begun to write carries on. Main loop only.
 void hold_move(bool hold);
 
 }  // namespace esphome::storage_area

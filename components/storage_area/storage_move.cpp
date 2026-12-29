@@ -161,7 +161,7 @@ static bool start_is_good(const esp_partition_t *run) {
 }
 
 enum class InFlash : uint8_t {
-  TORN,    // no table a start would accept
+  TORN,    // none, or one written only in part
   OLD,     // a whole one, with its MD5, that isn't this build's
   MOVED,   // this build's
   UNREAD,  // couldn't look, so it may be any of these
@@ -178,9 +178,9 @@ static InFlash table_in_flash() {
     if (memcmp(now, g_table, kTableBytes) == 0) {
       r = InFlash::MOVED;
     } else {
-      r = esp_partition_table_verify(reinterpret_cast<const esp_partition_info_t *>(now), false, &entries) == ESP_OK
-              ? InFlash::OLD
-              : InFlash::TORN;
+      const auto *info = reinterpret_cast<const esp_partition_info_t *>(now);
+      r = table_has_md5(now) && esp_partition_table_verify(info, false, &entries) == ESP_OK ? InFlash::OLD
+                                                                                            : InFlash::TORN;
     }
   }
   alloc.deallocate(now, kTableBytes);
@@ -253,8 +253,7 @@ static void write_table() {
 void StorageComponent::on_shutdown() {
   if (g_state != State::TORN)
     return;
-  const InFlash now = table_in_flash();
-  if (now == InFlash::MOVED || now == InFlash::UNREAD)
+  if (table_in_flash() != InFlash::TORN)
     return;
   esp_err_t err = ESP_FAIL;
   uint32_t took = 0;
@@ -362,8 +361,13 @@ void StorageComponent::loop() {
         set_state(State::WARNING);
       return;
     case State::WARNING:
-      if (millis() - g_since >= WARNING_MS)
+      if (g_held) {
+        // Nothing is written yet. The warning starts over once it can.
+        g_lock.release();
+        set_state(State::WAITING);
+      } else if (millis() - g_since >= WARNING_MS) {
         begin();
+      }
       return;
     case State::COPYING:
       copy_some();
