@@ -191,10 +191,12 @@ inline std::string score_period(const GameSnapshot &g) {
 
 // How far the game was at this read, only for comparing two reads of one game:
 // the period with the clock's seconds gone, or baseball's half inning and
-// outs. A final is past them all.
-inline uint32_t game_point(const GameSnapshot &g) {
+// outs. A final is past them all. A read with no clock or outs is as early in
+// its period as it can be, or with `latest` as late, so it proves nothing.
+inline bool is_final(const GameSnapshot &g) { return g.state == GameState::POST && g.completed; }
+inline uint32_t game_point(const GameSnapshot &g, bool latest = false) {
   constexpr uint32_t kPart = 1u << 14;  // more than a period's seconds, or a half inning's outs
-  if (g.state == GameState::POST)
+  if (is_final(g))
     return UINT32_MAX;
   const uint32_t period = (uint32_t) std::clamp(g.period, 0, 1000) * kPart;
   if (g.sport == Sport::BASEBALL) {
@@ -205,12 +207,12 @@ inline uint32_t game_point(const GameSnapshot &g) {
       case 'E': half = 3; break;
       default: break;
     }
-    return period + half * 8 + (uint32_t) std::clamp<int>(g.mlb.outs, 0, 3);
+    return period + half * 8 + (uint32_t) (g.mlb.outs < 0 && latest ? 3 : std::clamp<int>(g.mlb.outs, 0, 3));
   }
   if (at_halftime(g))
     return period + kPart;
   const int left = clock_seconds(g.display_clock);
-  return left < 0 ? period : period + kPart - 1 - (uint32_t) std::min<int>(left, kPart - 1);
+  return left < 0 && !latest ? period : period + kPart - 1 - (uint32_t) std::clamp<int>(left, 0, kPart - 1);
 }
 
 }  // namespace detail
@@ -248,6 +250,8 @@ class ScoreLog {
       fresh->now->team_abbr = cur.team_abbr;
       fresh->now->team_score = cur.team_score;
       fresh->now->opp_score = cur.opp_score;
+      fresh->now->rise = detail::game_point(cur, true);
+      fresh->now->play = cur.play_id;
       fresh->last_read = cur.read_no;
       this->games_.push_back(std::move(fresh));
       return;
@@ -255,29 +259,33 @@ class ScoreLog {
     const bool new_read = cur.read_no == 0 || cur.read_no != g->last_read;
     g->last_read = cur.read_no;
     if (!lower_(*g->now, cur)) {
-      if (g->back != nullptr && scored_again_(*g, cur))
-        g->now = std::move(g->back);
+      if (g->back != nullptr) {
+        if (older_(*g->back, cur))
+          return;  // the score that came off, from before what was logged since
+        if (scored_again_(*g, cur))
+          g->now = std::move(g->back);
+      }
       g->back.reset();
       take_(*g->now, cur);
       return;
     }
-    const uint32_t at = detail::game_point(cur);
-    if (at < g->now->rise)
+    if (older_(*g->now, cur))
       return;  // from before the score: an old copy
-    const bool past = at > g->now->rise;
+    const bool final = detail::is_final(cur);
     if (new_read) {
       if (g->back == nullptr) {
         g->back_since = now_ms;
         g->back = std::make_unique<Board>(*g->now);
       }
       // Older than what was logged since the score came off
-      if (lower_(*g->back, cur) && at < g->back->rise)
+      if (lower_(*g->back, cur) && older_(*g->back, cur))
         return;
       take_(*g->back, cur);
-    } else if (cur.state != GameState::POST || !past) {
+    } else if (!final) {
       return;  // a redraw is no second read; a final needs none, it can't be an old copy
     }
-    if (g->back == nullptr || now_ms - g->back_since < kScoreBackHoldMs || !(past || cur.state == GameState::POST))
+    if (g->back == nullptr || now_ms - g->back_since < kScoreBackHoldMs ||
+        !(final || detail::game_point(cur) > g->now->rise))
       return;
     g->now = std::move(g->back);
   }
@@ -312,8 +320,7 @@ class ScoreLog {
     int16_t points{0};    // what this line put on the side's score, the try included
     bool try_due{false};  // football: a touchdown whose extra point or two-point try is still to come
     bool unsure{false};   // hockey: other isn't known for this goal, so the line has no score
-    int period{0};        // and the touchdown's period and clock, to tell when the try is past
-    std::string clock;
+    uint32_t at{0};       // and the touchdown's detail::game_point, to tell when the try is past
   };
   struct Board {
     std::string team_abbr;  // the side team_score is
@@ -353,13 +360,20 @@ class ScoreLog {
     return cur.team_score < team || cur.opp_score < opp;
   }
 
-  // The score is back where it was, by a play of its own: a touchdown taken
+  // From before the last score on this list. Football's play ids run in order,
+  // so the score's own play or a later one isn't, even with time put back.
+  static bool older_(const Board &g, const GameSnapshot &cur) {
+    return detail::game_point(cur) < g.rise &&
+           !(cur.sport == Sport::FOOTBALL && g.play > 0 && cur.play_id >= g.play);
+  }
+
+  // The score is back where it was, or past it, by a play of its own: a touchdown taken
   // off and another on the next snap. After an old copy the last play is the
   // one that was logged, or one that didn't score.
   static bool scored_again_(const Game &g, const GameSnapshot &cur) {
     const auto total = [](const auto &s) { return (int64_t) s.team_score + s.opp_score; };
     const int64_t up = total(cur) - total(*g.back);
-    return total(cur) == total(*g.now) && cur.play_id != 0 && cur.play_id != g.now->play && up > 0 &&
+    return total(cur) >= total(*g.now) && cur.play_id != 0 && cur.play_id != g.now->play && up > 0 &&
            up <= cur.play_value;
   }
 
@@ -387,11 +401,14 @@ class ScoreLog {
     // (a safety the read missed) are a score of their own.
     if (cur.sport == Sport::FOOTBALL && !g.entries.empty()) {
       Entry &last = g.entries.back();
-      if (last.try_due && (cur.period != last.period || cur.display_clock != last.clock))
-        last.try_due = false;
+      const uint32_t at = detail::game_point(cur);
+      if (last.try_due && at != last.at) {
+        last.try_due = cur.play_id != 0 && cur.play_id == g.play;  // still on the touchdown: its clock was put right
+        last.at = at;
+      }
     }
     if (cur.team_score > team_from || cur.opp_score > opp_from) {
-      g.rise = detail::game_point(cur);
+      g.rise = detail::game_point(cur, true);
       g.play = cur.play_id;
     }
     g.team_abbr = cur.team_abbr;
@@ -470,8 +487,7 @@ class ScoreLog {
                          : detail::football_two_point(cur, play_is_it) ? " 2-pt play"
                                                                        : " safety");
         e.try_due = points == 6;
-        e.period = cur.period;
-        e.clock = cur.display_clock;
+        e.at = detail::game_point(cur);
         clock = cur.display_clock;
         break;
       case Sport::BASEBALL:

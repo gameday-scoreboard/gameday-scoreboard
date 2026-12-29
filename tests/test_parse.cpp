@@ -14890,25 +14890,69 @@ static void test_score_log_back() {
     r.read(log_read(7, 0, 1, "7:05", "Kickoff", 0, 6), 40000 + kHold);
     CHECK_EQ(r.all(), run);
   }
-  for (bool old_copy : {false, true}) {  // Taken off at the 1 and run in again on the next snap, or an old copy
+  // A touchdown taken off and another on the next snap, each read with its play
+  // id: us, clock, type, points, who, id.
+  struct Play {
+    int us;
+    const char *clock, *type;
+    int value;
+    const char *who;
+    int64_t id;
+  };
+  auto plays = [](std::initializer_list<Play> list) {
     Reads r;
-    auto play = [&](int us, const char *clock, const char *type, int value, const char *who, int64_t id) {
-      GameSnapshot g = log_read(us, 0, 1, clock, type, value, 6, who, 1);
-      g.play_id = id;
+    for (const Play &p : list) {
+      GameSnapshot g = log_read(p.us, 0, 1, p.clock, p.type, p.value, 6, p.who, 1);
+      g.play_id = p.id;
       r.read(g, r.no * 30000);
-    };
-    play(0, "9:00", "Rush", 0, "", 1);
-    play(6, "8:50", "Rushing Touchdown", 6, "J. Williams", 2);
-    play(0, "8:50", "Rush", 0, "", old_copy ? 1 : 2);
-    if (old_copy)
-      play(6, "8:45", "Rushing Touchdown", 6, "J. Williams", 2);  // the same play, the clock put right
-    else
-      play(6, "8:45", "Rushing Touchdown", 6, "D. Prescott", 3);
-    play(7, "8:45", "Extra Point Good", 1, "B. Aubrey", 4);
-    if (!old_copy)
-      CHECK_EQ(r.all(), std::string("Q1 8:45 Prescott 1 yd run, DAL 7-0"));
-    else
-      CHECK(r.all().rfind("Q1 8:50 Williams 1 yd run, DAL ", 0) == 0);
+    }
+    return r.all();
+  };
+  const char *kTd = "Rushing Touchdown", *kXp = "Extra Point Good";
+  const Play before{0, "9:00", "Rush", 0, "", 1}, first{6, "8:50", kTd, 6, "J. Williams", 2};
+  const std::string again = "Q1 8:45 Prescott 1 yd run, DAL 7-0", kept = "Q1 8:50 Williams 1 yd run, DAL 7-0";
+  CHECK_EQ(plays({before, first, {0, "8:50", "Rush", 0, "", 2}, {6, "8:45", kTd, 6, "D. Prescott", 3},
+                  {7, "8:45", kXp, 1, "B. Aubrey", 4}}), again);
+  // With its extra point in the same read, and with time put back on the clock
+  CHECK_EQ(plays({before, first, {0, "8:50", "Rush", 0, "", 2}, {7, "8:45", kTd, 7, "D. Prescott", 3}}), again);
+  CHECK_EQ(plays({before, first, {0, "8:55", "Rush", 0, "", 2}, {6, "8:45", kTd, 6, "D. Prescott", 3},
+                  {7, "8:45", kXp, 1, "B. Aubrey", 4}}), again);
+  // An old copy, then the same touchdown with its clock put right
+  CHECK_EQ(plays({before, first, before, {6, "8:45", kTd, 6, "J. Williams", 2}, {7, "8:45", kXp, 1, "B. Aubrey", 4}}),
+           kept);
+  // An old copy of the first read's own score, then that score again
+  CHECK_EQ(plays({first, {0, "8:50", "Rush", 0, "", 1}, first}), std::string(""));
+  CHECK_EQ(plays({first, before, before, before, before, before, first}), std::string(""));
+  {  // An old copy of the touchdown that came off, after the field goal that replaced it
+    Reads r;
+    r.read(log_read(20, 17, 4, "9:54"), 0);
+    const GameSnapshot td = log_read(26, 17, 4, "8:50", "Rushing Touchdown", 6, 6, "J. Williams", 1);
+    r.read(td, 10000);
+    r.read(log_read(20, 17, 4, "8:50"), 40000);
+    r.read(log_read(23, 17, 4, "8:10", "Field Goal Good", 3, 6, "B. Aubrey", 22), 60000);
+    r.read(td, 70000);
+    r.read(log_read(23, 17, 4, "7:30"), 40000 + kHold);
+    CHECK_EQ(r.all(), std::string("Q4 8:10 Aubrey 22 yd FG, DAL 23-17"));
+  }
+  {  // A homer read with no outs, then old copies that have them
+    Reads r;
+    r.read(ball(0, 0, "Top", 1), 0);
+    r.read(ball(3, 0, "Top", -1, 3, 6, "N1 homered."), 10000);
+    for (uint32_t ms = 20000; ms < 200000; ms += 15000)
+      r.read(ball(0, 0, "Top", 1), ms);
+    CHECK_EQ(r.all(), homer);
+  }
+  for (bool completed : {true, false}) {  // First seen on a final and taken off there; a game stopped early waits
+    Reads r;
+    r.read(log_read(14, 7, 4, "0:10"), 0);
+    GameSnapshot fin = log_read(17, 7, 4, "0:00", "Field Goal Good", 3, 6, "B. Aubrey", 40);
+    fin.state = GameState::POST;
+    fin.completed = completed;
+    r.read(fin, 10000);
+    fin.team_score = 14;
+    r.read(fin, 20000);
+    r.redraw(25000, 20000 + kHold);
+    CHECK_EQ(r.log.lines("401").size(), (size_t) (completed ? 0 : 1));
   }
   {  // Taken off as the half ends, and as the game does: a final needs no second read
     Reads r;
