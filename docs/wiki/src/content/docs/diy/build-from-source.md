@@ -75,7 +75,7 @@ With the environment on, `python` and `pip` are its own on every system.
 Install the pinned version:
 
 ```sh
-pip install esphome==2026.12.2
+pip install esphome==2026.12.3
 ```
 
 ## Get the code
