@@ -15,8 +15,10 @@
 // the same line and columns. The day ahead look: the next 12 hours as a line
 // colored by how warm it is (weather_day.h), the weather now above it and a
 // small picture in the corner, the hours under the line in place of the
-// line of facts. With no forecast to draw, the page is a message, whatever
-// the look; with no hours ahead to draw, the day ahead is the sky.
+// line of facts. The posters look: a reading at a time, as big as fits
+// (weather_posters.h), which draws its own texts. With no forecast to draw, the page is
+// a message, whatever the look; with no hours ahead to draw, the day ahead is
+// the sky.
 //
 // Which fact is up (wx_line_facts, wx_line_turn) is kept apart from how it
 // is written (wx_fact_text), so a held line reads as its turn does. The
@@ -28,11 +30,14 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <new>
 
 #include "espn_parse.h"
+#include "psram.h"
 #include "weather.h"
 #include "weather_big.h"
 #include "weather_day.h"
+#include "weather_posters.h"
 #include "weather_sky.h"
 
 // Built for size, as weather_sky.h is.
@@ -108,6 +113,7 @@ struct WxPageView {
   int16_t day10[kWxDayHours + 1]{};
   uint8_t marks{0};
   WxDayMark mark[kWxDayMarks];
+  WxpData posters;  // the posters' readings
   // The line: on the ground under the sky, or under a message for a live
   // game. "" for none, and on the day ahead.
   WxFact fact{WxFact::HILO};
@@ -124,6 +130,7 @@ struct WxPageIn {
   bool fahrenheit{true};
   WxHold hold{WxHold::TURNS};  // the bottom line's setting
   WxLook look{WxLook::SKY};    // the look up now (wx_look_now)
+  int16_t press10_3h{kWxNoFact};  // the pressure's change (WxPressure)
   int16_t w{128}, h{64};  // the screen
   int32_t now_min{0};     // the panel's local time, minutes since 1970-01-01
   int64_t epoch{0};       // for the turns
@@ -533,6 +540,114 @@ inline bool wx_day_fill(WxPageView &v, const WxPageIn &in, const WxForecast &f, 
   return true;
 }
 
+// The heat with the damp in it, in the shade: Australia's Bureau of
+// Meteorology's estimate of the wet bulb globe temperature, C.
+inline float wx_heat(float t_c, float vapor_hpa) { return 0.567f * t_c + 0.393f * vapor_hpa + 3.94f; }
+inline float wx_vapor(float dew_c) { return 6.105f * expf(17.27f * dew_c / (237.7f + dew_c)); }
+
+// The moon's age as part of its round, 0 new and 0.5 full, from a new moon in
+// January 2000. Half a day off at most.
+inline float wx_moon_phase(int64_t epoch) {
+  constexpr int64_t kNew = 947182440, kRoundS = 2551443;
+  const int64_t s = (epoch - kNew) % kRoundS;
+  return (float) (s < 0 ? s + kRoundS : s) / (float) kRoundS;
+}
+
+// Night at now_min by the day's sunrise and sunset, which a forecast read
+// before one of them still has right; its own word without the two.
+inline bool wx_night_now(const WxForecast &f, int32_t now_min) {
+  const uint32_t day = (uint32_t) (now_min / 1440 - f.day0);
+  if (day >= kWxSunDays || f.sunrise[day] == kWxNoSun || f.sunset[day] == kWxNoSun)
+    return f.night;
+  const int32_t m = now_min % 1440, rise = f.sunrise[day], set = f.sunset[day];
+  // The last part turns it around for a sunset past midnight, in the early hours
+  return ((m < rise) == (m < set)) != (set < rise);
+}
+
+// The posters' readings: what the source gave, and what the panel works out
+// itself, the storms from the hours ahead, the heat and the moon.
+inline void wx_posters_fill(WxpData &d, const WxPageIn &in, const WxForecast &f, int32_t now_hour) {
+  const WxMore &m = f.more;
+  auto got = [&d](WxpKind k, int16_t v) {
+    if (v != kWxNoFact)
+      d.set(k);
+    return v != kWxNoFact;
+  };
+  d.metric = !in.fahrenheit;
+  d.night = wx_night_now(f, in.now_min);
+  d.code = f.code;
+  d.temp = (int16_t) wx_deg(f.t10, in.fahrenheit);
+  d.hi = (int16_t) wx_deg(f.today.hi10, in.fahrenheit);
+  d.lo = (int16_t) wx_deg(f.today.lo10, in.fahrenheit);
+  d.feels_known = f.feel10 != kWxNoFact;
+  if (d.feels_known)
+    d.feels = (int16_t) wx_deg(f.feel10, in.fahrenheit);
+  if (got(WxpKind::UV, m.uv10))
+    d.uv = m.uv10 / 10.0f;
+  if (got(WxpKind::GUST, m.gust10))
+    d.gust = m.gust10 / 16.09344f;
+  if (got(WxpKind::DEW, m.dew10)) {
+    d.dew = (int16_t) wx_deg(m.dew10, in.fahrenheit);
+    d.dew_f = m.dew10 / 10.0f;
+  }
+  if (got(WxpKind::VISIBILITY, m.sight))
+    d.visibility = m.sight / 160.9344f;
+  if (got(WxpKind::CLOUDS, m.clouds))
+    d.clouds = m.clouds;
+  if (got(WxpKind::PRESSURE, m.press10)) {
+    d.pressure = m.press10 / 338.639f;
+    d.trend_known = in.press10_3h != kWxNoFact;
+    if (d.trend_known)
+      d.trend = in.press10_3h / 338.639f;
+  }
+  if (got(WxpKind::RAIN, m.rain100))
+    d.rain = m.rain100 / 2540.0f;
+  if (m.snow10 != kWxNoFact)
+    d.snow = m.snow10 / 254.0f;
+  if (got(WxpKind::SNOW, m.depth))
+    d.depth = m.depth / 25.4f;
+  const float t_c = (f.t10 - 320) / 18.0f;
+  if (d.feels_known && (m.dew10 != kWxNoFact || f.humidity != kWxNoFact)) {
+    d.set(WxpKind::HEAT);
+    d.heat = wx_heat(t_c, m.dew10 != kWxNoFact ? wx_vapor((m.dew10 - 320) / 18.0f) : wx_vapor(t_c) * f.humidity / 100.0f);
+  }
+  if (in.epoch > 0) {
+    d.set(WxpKind::MOON);
+    d.moon = wx_moon_phase(in.epoch);
+  }
+  // The first hour forecast as storms, of the next few. A storm brings rain,
+  // so where rain is under 5% likely it isn't one to tell of
+  constexpr int kStormHours = 7;
+  d.hour = d.storm_hour = (uint8_t) (now_hour % 24);
+  int32_t h = now_hour;
+  for (int i = 0; i < kStormHours; i++, h = wx_hour_on(f, h, 1)) {
+    const WxHourly *w = wx_hour_at(f, h);
+    if (w == nullptr || w->code < 95 || w->code > 99 || (w->pop >= 0 && w->pop < 5))
+      continue;
+    if (!d.has(WxpKind::STORM))
+      d.storm_hour = (uint8_t) (h % 24);
+    d.set(WxpKind::STORM);
+    d.storm = std::max(d.storm, (float) w->pop);
+  }
+}
+
+// The posters' own memory, one for every page that draws them: only one is up
+// at a time. Made the first time, and again for another size of screen,
+// which only a host test has.
+inline WxpKeep &wx_posters_keep(int w, int h) {
+  static WxpKeep *keep = nullptr;
+  static int kw = 0, kh = 0;
+  if (keep == nullptr)
+    keep = new (psram_alloc(sizeof(WxpKeep))) WxpKeep();
+  if (kw != w || kh != h) {
+    psram_free(keep->old);
+    wxp_begin(*keep, psram_alloc(wxp_buffer_bytes(w, h)), w, h);
+    kw = w;
+    kh = h;
+  }
+  return *keep;
+}
+
 // The page for now.
 inline void wx_page_compose(const WxPageIn &in, const WxForecast &f, WxPageView &v) {
   v = WxPageView{};
@@ -581,6 +696,11 @@ inline void wx_page_compose(const WxPageIn &in, const WxForecast &f, WxPageView 
   // The day ahead has its hours under the line in place of the line of facts
   if (v.look == WxLook::DAY)
     return;
+  if (v.look == WxLook::POSTERS) {
+    wx_posters_fill(v.posters, in, f, now_hour);
+    snprintf(v.posters.words, sizeof(v.posters.words), "%s", v.words);
+    return;
+  }
 
   v.cols = wx_page_cols(in.w, in.h, v.look);
   if (v.cols > 0) {
@@ -834,6 +954,39 @@ inline void wx_day_page_draw(F1Frame &f, const WxPageView &v, uint32_t ms, WxsTe
   }
 }
 
+// How often the Weather page, and Flights with the weather up, draws: five
+// frames a second, and for the posters up to twenty, a third of the panel's
+// time at most. pages/weather.yaml and pages/flights.yaml ask every 50 ms.
+struct WxPace {
+  static constexpr uint32_t kSlowMs = 200, kFastMs = 50, kSlackMs = 10;
+  uint32_t at{0}, wait{0};
+  bool posters{false};  // wx_page_draw drew them
+
+  bool due(uint32_t ms) {
+    if (ms - this->at + kSlackMs < this->wait)
+      return false;
+    this->at = ms;
+    this->posters = false;
+    return true;
+  }
+  void drew(uint32_t ms) {
+    const uint32_t took = ms - this->at;
+    this->wait = !this->posters ? kSlowMs : std::max(kFastMs, took * 3);
+  }
+};
+
+// Set by firmware/pages/weather.yaml around a page change the panel makes
+// itself (After the game), so the page select's callback doesn't take it
+// for somebody picking Weather.
+struct WxPageFlags {
+  bool own_change{false};
+  WxPace pace;
+};
+inline WxPageFlags &wxp_flags() {
+  static WxPageFlags f;
+  return f;
+}
+
 // The page into the frame, `ms` after the page came up. The sky look: the
 // sky, the degree ring, and on a strip the shade behind the hour columns.
 // `out` gets the texts the page draws over it, in order. The mockup's
@@ -848,6 +1001,11 @@ inline void wx_page_draw(F1Frame &f, const WxPageView &v, uint32_t ms, WxsTexts 
   }
   if (v.look == WxLook::DAY) {
     wx_day_page_draw(f, v, ms, out);
+    return;
+  }
+  if (v.look == WxLook::POSTERS) {
+    wxp_flags().pace.posters = true;
+    wx_posters(f, wx_posters_keep(f.w, f.h), v.posters, ms);
     return;
   }
   wx_sky(f, v.icon, v.night, ms);
@@ -888,16 +1046,6 @@ inline void wx_page_draw(F1Frame &f, const WxPageView &v, uint32_t ms, WxsTexts 
   wxs_line(out, f, v);
 }
 
-// Set by firmware/pages/weather.yaml around a page change the panel makes
-// itself (After the game), so the page select's callback doesn't take it
-// for somebody picking Weather.
-struct WxPageFlags {
-  bool own_change{false};
-};
-inline WxPageFlags &wxp_flags() {
-  static WxPageFlags f;
-  return f;
-}
 
 }  // namespace espn
 

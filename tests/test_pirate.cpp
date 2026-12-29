@@ -281,7 +281,7 @@ static void test_height() {
 
 static void test_waits() {
   const std::string url = pirate_url(32.9546f, -97.015f);
-  CHECK(url == "https://api.pirateweather.net/forecast/panel/32.9546,-97.0150?units=us&exclude=minutely,alerts,flags");
+  CHECK(url == "https://api.pirateweather.net/forecast/panel/32.9546,-97.0150?units=us&version=2&exclude=minutely,alerts,flags");
 
   const uint32_t minute = 60 * 1000, t = 5000;
   WxOwnReads r;

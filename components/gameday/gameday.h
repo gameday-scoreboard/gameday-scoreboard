@@ -123,6 +123,7 @@
 #include "update_nudge.h"
 #include "nws.h"
 #include "pirate.h"
+#include "tomorrow_io.h"
 #include "weather.h"
 #include "sport_turn.h"
 #include "win_turn.h"
@@ -1886,6 +1887,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void wx_failed_(uint32_t at, int status, uint32_t retry_after_ms);
   bool wx_due_() const;      // a lookup, a forecast read or a station read is due now
   bool wx_wanted_() const;   // something shows the town's forecast, and it may be read now
+  bool wx_height_asked_{false};  // Open-Meteo answered for the town's height alone (weather_own.h)
+  bool wx_height_due_() const {
+    return ::espn::wx_height_due(this->wx_forecast_, this->fl_on_, this->fl_home_known_(), this->wx_height_asked_,
+                                 this->wx_waiting_());
+  }
   bool wx_shown_() const;    // the same, with the clock set or not
   bool wx_waiting_() const;  // a failed lookup or forecast read waits to try again
   bool wx_forecast_due_() const;
@@ -1895,6 +1901,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool wx_station_due_() const {
     return this->wx_forecast_.valid && this->wx_forecast_.own == 0 && this->wx_station_.due(millis());
   }
+  ::espn::WxPressure &wx_pressure_{psram_object<::espn::WxPressure>()};
   // The forecast to show: with the nearest station's report as the weather
   // now, when there is a fresh one.
   ::espn::WxForecast wx_now_() const;
@@ -1903,6 +1910,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // And, for the owner's source, for the key set now.
   bool wx_own_job_current_() const {
     return this->wx_job_current_() && this->wx_own_.saved.has_key() &&
+           this->job_.wx_own == this->wx_own_.saved.src &&
            strcmp(this->job_.wx_key, this->wx_own_.saved.key()) == 0;
   }
   void apply_station_job_();
@@ -2999,8 +3007,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // hour at the venue, 11 reads the owner's own source (pirate.h), on this
     // task so it never runs alongside an ESPN read.
     uint8_t need_wx{0};
+    bool wx_height{false};  // a forecast read (2) for the town's height alone (weather_own.h)
     std::string wx_url;
     char wx_key[::espn::kFlTextMax + 1]{};  // the owner's key for a read of their source
+    uint8_t wx_own{0};    // that source, a ::espn::WxSrc
     std::string wx_town;  // the town the lookup is for
     float wx_lat{0}, wx_lon{0};  // the place the forecast is for
     ::espn::WxPlace wx_place;

@@ -13,6 +13,7 @@
 #include "ufc_week.h"
 #include "nws.h"
 #include "pirate.h"
+#include "tomorrow_io.h"
 #include "weather.h"
 #include "weather_station.h"
 
@@ -484,6 +485,9 @@ bool parse_stations_from(ByteSource &input, float lat, float lon, int64_t now, W
 }
 bool parse_pirate_from(ByteSource &input, float lat, float lon, int64_t at, WxForecast &out, WxUtcOffset offset) {
   return parse_pirate(input, lat, lon, at, out, offset);
+}
+bool parse_tomorrow_from(ByteSource &input, float lat, float lon, int64_t at, WxForecast &out, WxUtcOffset offset) {
+  return parse_tomorrow(input, lat, lon, at, out, offset);
 }
 bool parse_nws_grid_from(ByteSource &input, NwsGrid &out) { return parse_nws_grid(input, out); }
 bool parse_nws_days_from(ByteSource &input, NwsDays &out) { return parse_nws_days(input, out); }

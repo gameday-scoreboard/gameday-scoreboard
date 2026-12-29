@@ -9,14 +9,14 @@ sidebar:
 
 ## Turning it on
 
-- **All the time:** add **Flights** to the list under **Choose what to show** on the [device page](/using/device-page/)'s Home tab and tap its picture to keep it up, or set **Select Page** to **Flights** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page, and gives way to your own games (see [When your team plays](#when-your-team-plays)). While it's up the panel reads only when your teams play next, not their scores.
+- **All the time:** add **Flights** to the list under **Choose what to show** on the [device page](/using/device-page/)'s Home tab and tap its picture to keep it up, or set **Select Page** to **Flights** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page, and gives way to your own games (see [When your team plays](#when-your-team-plays)). From the list, the panel keeps reading scores behind it. Picked in Home Assistant, it checks when your teams play next, and a live game once a minute.
 - **Between games:** set **After the final** to **Show flights** (under **Between games** on the Display tab). Once your game's final has been up a while, Flights goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [After the final](/using/brightness-and-clock/#after-the-final).
 
 ## Setting it up
 
 Flights uses the town you set for [Weather](/using/weather/) as home. If no town is set, the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
 
-Tap **Flights**' picture in the list on Home to keep it up, and Home sets the town right there: one the panel found by itself, or a box that asks for a ZIP code. **Flights settings** under it opens the rest. The same page is **Flights** on the device page's Display tab, under **The other screens**:
+Tap **Flights**' picture in the list on Home to keep it up. Home then shows the town the panel found by itself, or a box for your ZIP code or town. **Flights settings** under it opens the rest. The same page is **Flights** on the device page's Display tab, under **The other screens**:
 
 - **Within**: how far from home a plane can be: 5, 10, 15, 25 or 50 miles, or 10, 15, 25, 40 or 80 km when Weather uses Celsius. A new panel starts at 10 miles (15 km).
 - **Look**: how the panel draws the plane: **Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip**. See [What the panel shows](#what-the-panel-shows).
@@ -29,7 +29,7 @@ The status line says what the panel is doing, like **8 planes nearby, from adsb.
 
 ### When your team plays
 
-With **Games take over** on (it's on to start), a game of your own teams, the team the panel is set to or one of your favorites, takes the panel from Flights when its start is near: the scoreboard comes up at the **Turns on** time before the start (15 minutes to start), and Flights comes back once the final has been up a while. Another team's game never takes it. While your game has the panel, Home says **Your game has the panel** and which page comes back, with a button to go back to it now. With Flights in [your list](/using/rotation/), tap its picture there instead. A page you pick once the game is near or on stays up for that game. Turn **Games take over** off to keep Flights up through your games: it's under **Before and after a game** on the Teams tab, and **When your team plays** under **Choose what to show** on Home opens it.
+With **Games take over** on (it's on to start), one of your favorites' games takes the panel from Flights when its start is near: the scoreboard comes up at the **Turns on** time before the start (15 minutes to start), and Flights comes back once the final has been up a while. Another team's game never takes it. While your game has the panel, Home says **Your game has the panel** and which page comes back, with a button to go back to it now. With Flights in [your list](/using/rotation/), tap its picture there instead. A page you pick once the game is near or on stays up for that game. Turn **Games take over** off to keep Flights up through your games: it's under **Before and after a game** on the Teams tab, and **When your team plays** under **Choose what to show** on Home opens it.
 
 ## What the panel shows
 
@@ -38,7 +38,7 @@ The page is about one plane: the one highest in your sky, the easiest one to spo
 - **Radar**: a radar scope around home with north at the top, its outer ring at your **Within** distance and a line sweeping round it. Every plane nearby is on it where it really is, pointing the way it's flying: your plane in gold with a ring round it, the others in light blue, a plane with an emergency in red. Your plane's details are beside the scope, or under it on a single panel.
 - **Out the window**: your plane crossing the sky over a skyline, in the direction it's really flying and higher up the higher it is, with a contrail behind it and up to three other planes far off. The sky follows the time of day: blue by day, orange at sunset, dark with stars at night. A small plane is drawn with a propeller.
 - **Flight board**: an airport departure board for your plane. A bar in the airline's colors has its name, the route is big and gold, and the altitude and speed are big numbers.
-- **The trip**: the plane's route as a line from the airport it left to the one it's flying to, with the plane on the line as far along as it has flown: the part flown in gold, the rest in grey dots. Under it, where the plane is in its flight in light blue, like **Climbing out of DFW**, **Cruising**, **Descending** or **Landing at DAL in 6 min** (**In flight** when the plane sends neither its altitude nor its climb), then the time to go, like **ATL in 1h 52m** (or **From LAX** once it's landing), and the altitude. The time to go is at the plane's speed now, in a straight line. The trip needs the plane's route: for a plane with no known route it shows the Flight board's card instead.
+- **The trip**: the plane's route as a line from the airport it left to the one it's flying to, with the plane on the line as far along as it has flown: the part flown in gold, the rest in gray dots. Under it, where the plane is in its flight in light blue, like **Climbing out of DFW**, **Cruising**, **Descending** or **Landing at DAL in 6 min** (**In flight** when the plane sends neither its altitude nor its climb), then the time to go, like **ATL in 1h 52m** (or **From LAX** once it's landing), and the altitude. The time to go is at the plane's speed now, in a straight line. The trip needs the plane's route: for a plane with no known route it shows the Flight board's card instead.
 - **Take turns**: the looks one after another, 24 seconds each: Radar, Out the window and Flight board, and The trip too when the plane's route is known. A new panel starts here.
 
 On a 256x64 or 128x128 screen every look fills the whole screen. See [Bigger screen](/using/panel-sizes/#bigger-screen-256x64-and-128x128).
@@ -74,7 +74,7 @@ With **Rare planes** on **Take the panel**, a rare plane within your **Within** 
 
 It never takes over:
 
-- in **Live games**, a [playlist with a sport in it](/using/favorites/#sports-in-a-playlist) or a tournament row while you have a favorite team. Those follow whole leagues, so the panel can't tell when one of your teams plays. A golfer, driver or fighter alone isn't a favorite team. With no favorite team, planes take over there too.
+- in **Live games**, a [playlist with a sport in it](/using/playlists/#sports-in-a-playlist) or a tournament row while you have a favorite team. Those follow whole leagues, so the panel can't tell when one of your teams plays. A golfer, driver or fighter alone isn't a favorite team. With no favorite team, planes take over there too.
 - in **Favorite teams**, during a game of your own teams, from the **Turns on** time before the start (15 minutes to start) until the final has been up a while. Another team's live game doesn't hold it off.
 - in **Favorite teams**, until the panel has read every favorite's game, about a minute for each one after a restart, and on the day of a game whose start isn't set yet
 - while the driver, golfer or fighter you follow is on the Scoreboard. **Live games** goes by the sports you tapped, not by who you follow, so there they don't hold it off.
@@ -103,7 +103,7 @@ With **Show the Space Station passing over** on (it's on to start), the page sho
 - **Daytime**: the sky at your home is too light to see it.
 - **In shadow**: the Station is in the Earth's shadow, so it's dark.
 
-Along the bottom on two panels, the page says what the planes are doing, like **No planes within 10 mi**.
+On a screen two panels wide or bigger, the bottom line also says what the planes are doing, like **No planes within 10 mi**.
 
 ## Messages
 
@@ -135,6 +135,6 @@ The Space Station's position is read every 2 minutes while Flights is on screen,
 
 ## Your location
 
-The first time Flights is up for a town, the panel may read the town's forecast from [Open-Meteo](https://open-meteo.com) for its height above sea level, even with the Weather card off. It sends the town's location and the panel's time zone, and keeps the height it gets. With [Pirate Weather](/using/weather/#use-pirate-weather-with-your-own-key) set up, the height comes from there.
+The first time Flights is up for a town, the panel may read the town's forecast from [Open-Meteo](https://open-meteo.com) for its height above sea level, even with the Weather card off. It sends the town's location and the panel's time zone, and keeps the height it gets. With [Pirate Weather](/using/weather/#use-pirate-weather-or-tomorrowio-with-your-own-key) set up, the height comes from there.
 
 Each read to adsb.lol sends your home rounded to two decimal places, about a kilometer, and the **Within** distance, or 50 miles while the panel looks farther out. A route lookup sends only the plane's callsign. A read of the Space Station's position sends nothing about you: the panel works out where to look itself. Your receiver is read on your own network, so nothing about it leaves your home.

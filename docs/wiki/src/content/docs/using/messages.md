@@ -35,7 +35,7 @@ Use your panel's own name or address. Leaving `text` empty takes the banner down
 On the device page's Display tab, open **Message between games**, type your message and press **Save**. The Game Day app calls this the message card until its next update. Each line is its own entry, so a list of specials can go one per line. The card holds 200 characters, counted the same way as a banner, and **Save** asks you to shorten a longer one so its end is never cut off. Emoji, and anything that isn't text, like a stray byte from a file saved in an old encoding, are left out.
 
 :::note[Coming in the next app update]
-On Android, the app calls it **Message between games** too.
+The app calls it **Message between games** too.
 :::
 
 **Show it** sets how often the card takes the board between games:
@@ -55,7 +55,7 @@ The card makes way for the panel's own trouble line. When three reads from ESPN 
 
 **Clear** empties the text and the address, and the card stops.
 
-**Show between games** at the top of **Message between games** turns the card's turns off and on without clearing it, so your text or list is there when you turn it back on. While it's on, the **What takes turns** list on the [device page](/using/device-page/#what-takes-turns) names it under **Also taking turns**.
+**Show between games** at the top of **Message between games** turns the card's turns off and on without clearing it, so your text or list is there when you turn it back on. While it's on, the **What takes turns** list on the [device page](/using/device-page-display/#what-takes-turns) names it under **Also taking turns**.
 
 ### A list from a web address
 

@@ -25,7 +25,7 @@ Installing erases whatever firmware was on the board. The installer is for the W
 4. Click **Install Game Day Scoreboard** and pick the board's port when the browser asks.
 5. When the install finishes, click **Next**. The board restarts, and within about half a minute the same window asks for your Wi-Fi.
 
-There's one build for each board, whatever panels it drives. The Waveshare build starts laid out for one 128x64 panel and the MoonHub75 build for one 64x64 panel, so until you pick the size the picture can show twice or fill only part of the screen. Once the panel is on Wi-Fi, setup on its device page asks **Which panels does it drive?** first. See [Pick the panel size](/get-started/setup/#pick-the-panel-size).
+There's one build for each board, whatever panels it drives. The Waveshare build starts laid out for one 128x64 panel and the MoonHub75 build for one 64x64 panel, so until you pick the size the picture can show twice or fill only part of the screen. Once the panel is on Wi-Fi, setup on its device page asks **Which panels does it drive?** first. See [Pick the panel size](/get-started/setup-device-page/#pick-the-panel-size).
 
 ## If you skip the Wi-Fi dialog
 

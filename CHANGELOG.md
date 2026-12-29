@@ -37,11 +37,12 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-Give your panel an address of your own, like scoreboard.local, and a heavy thunderstorm says Storms on the panel again.
+Posters is a new Weather look, with one big reading at a time over a moving picture. You can give your panel an address of your own, like scoreboard.local, and a heavy thunderstorm says Storms on the panel again.
 
 ### ✨ New
 
 - 🔖 Open the device page at an address you pick, like `scoreboard.local`: type a name under **Your own address**, under **Name and address** on the Device tab. The address the panel came with still works, and the Game Day app keeps using it
+- 🪧 **Posters**, a new **Look** for the Weather page: the UV index, wind gusts, when storms start, today's rain, snow, the moon and more take turns, each as big as fits over a moving picture. Pick it under **Weather** on the Display tab
 
 ### 🐛 Fixes
 
@@ -82,7 +83,7 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - ⏪ Turn the panel on in the middle of a football game and it can play the scores you missed, one by one, before it goes back to the live board. Turn on **Play the scores you missed** under **What did I miss?** on the Display tab: it's off to start
 - 🛜 On a panel that lost its Wi-Fi, the **Game Day** hotspot's page asks only for that network's password and says why it's off. It stays open until the panel is **Back on** your network, or asks again if it **Couldn't join**
 - 🌤️ In the US, the Weather card's and Weather page's highs, lows and skies for each day, and the forecast for kickoff when ESPN has none, now come from the National Weather Service. Open-Meteo fills in if it doesn't answer, and still has every other country
-- 🔑 **Weather from**, under **Weather** on the Display tab, can be **Pirate Weather** with a key from a free account of your own. If it stops answering, the usual weather fills in and the page says why
+- 🔑 **Weather from**, under **Weather** on the Display tab, can be **Pirate Weather** or **Tomorrow.io**, with a key from a free account of your own. If it stops answering, the usual weather fills in and the page says why
 - 📈 At halftime and the final, football and basketball games take turns with a chart of the whole game's win chance, so a comeback is one picture. **Win chance** turns it off
 - 📐 **Panel size** on the device page offers **256x64** and **128x128** for a panel you built, with **Layout** (**One game, full screen** or **Game + other scores**), and **Serpentine** on 128x128 for a bottom panel mounted upside down
 - 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves while they're on: in **Favorite teams** for the driver, golfer or fighter you follow, and in **Live games** with their new chips beside the leagues. When more than one is on, a bout goes first, then a race, then a golf round. They take turns with a live game, each turn showing the race or the bout as it is now, and **Turn on for the game** turns the panel on for the ones you follow, with no team needed. If your team's game ends during their turn, the win, or the final score after a loss, takes the screen for 10 seconds. On a dimmed night, the ones you follow keep the panel at its normal brightness until they're over (for golf, on the PGA Tour only)

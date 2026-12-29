@@ -505,7 +505,7 @@ display: [
 ] },
 { name: "The other screens", rows: [
 { id: "clock", name: "Clock", icon: "clock", say: "How the time is drawn.", words: "look face nixie tubes wall dial flip cards ballpark sky digital date", cards: ["clkCtls"] },
-{ id: "weather", name: "Weather", icon: "cloud", say: "For your town.", words: "forecast temperature degrees town zip celsius rain location pirate key source", cards: ["wxCard", "wxpSet", "wxSrcCard"] },
+{ id: "weather", name: "Weather", icon: "cloud", say: "For your town.", words: "forecast temperature degrees town zip celsius rain location pirate tomorrow.io key source", cards: ["wxCard", "wxpSet", "wxSrcCard"] },
 { id: "flights", name: "Flights", icon: "plane", say: "The planes near your home.", words: "airplane ads-b receiver radar rare take the panel space station", cards: ["flCtls", "flCard"] },
 { id: "effects", name: "Effects", icon: "fx", say: "Moving patterns in place of the scoreboard.", words: "wled fire patterns palette playlist lights", cards: ["fxNow", "fxCard"] },
 { id: "board", name: "Smart board", icon: "board", say: "Four rows of text, often from Home Assistant.", words: "rows text home assistant", cards: ["sbCard"] },
@@ -1118,10 +1118,10 @@ document.body.innerHTML = `
 <h3>Weather from</h3>
 <div class="cbody">
 <div class="chips pgchips" id="wxSrcChips" role="group" aria-label="Weather from"></div>
-<p class="hint">Pirate Weather needs a key from a free account of your own.</p>
+<p class="hint">Pirate Weather and Tomorrow.io each need a key from a free account of your own.</p>
 <div id="wxKeyBox" hidden>
 <div id="wxKeyNew">
-<label class="fl" for="wxKey">Pirate Weather key<small><a href="https://pirateweather.net/" target="_blank" rel="noopener">Get a free key</a>. A new key can take 20 minutes to start working.</small></label>
+<label class="fl" for="wxKey"><span id="wxKeyName"></span> key<small><a id="wxKeyGet" target="_blank" rel="noopener">Get a free key</a>.<span id="wxKeySlow"> A new key can take 20 minutes to start working.</span></small></label>
 <input type="password" id="wxKey" class="field" maxlength="63" autocomplete="off" autocapitalize="off" spellcheck="false">
 <div class="actions"><button class="btn primary" id="wxKeySave">Save</button></div>
 </div>
@@ -3352,6 +3352,8 @@ const town = $("#town");
 const postTown = () => saveBoxes([town], { town: town.value.trim() });
 $("#townGo").onclick = postTown;
 town.onkeydown = (e) => { if (e.key === "Enter") postTown(); };
+const WX_OWN = { 1: ["Pirate Weather", "https://pirateweather.net/"], 2: ["Tomorrow.io", "https://www.tomorrow.io/weather-api/"] };
+const wxOwnName = () => (WX_OWN[S.wxsrc] || ["Your source"])[0];
 const wxKey = $("#wxKey");
 const postWxKey = () => {
 const v = wxKey.value.trim();
@@ -3370,9 +3372,9 @@ const w = S.wx || {};
 const st = w.own;
 if (st === undefined || st === 200) return "";
 const src = w.trouble ? undefined : w.src;  // whose forecast is up; with trouble, none is
-return (st === 401 || st === 403 ? "Pirate Weather didn't take the key." : st === 429 ? "This key's free calls are used up for now."
-: "Pirate Weather didn't answer.")
-+ (src === undefined ? " There's no forecast until a source answers." : src === "pirate" ? " The panel shows its last forecast until a source answers."
+return (st === 401 || st === 403 ? wxOwnName() + " didn't take the key." : st === 429 ? "This key's free calls are used up for now."
+: wxOwnName() + " didn't answer.")
++ (src === undefined ? " There's no forecast until a source answers." : src === "pirate" || src === "tomorrow" ? " The panel shows its last forecast until a source answers."
 : " The weather is from the usual sources until it works.") + " The panel keeps trying.";
 };
 const mins = (s) => Math.max(1, Math.round(s / 60));
@@ -3386,11 +3388,14 @@ wxSrcPick();
 $("#wxKeyBox").hidden = !S.wxsrc;
 $("#wxKeyNew").hidden = !!S.wxkey_set;
 $("#wxKeySet").hidden = !S.wxkey_set;
+$("#wxKeyName").textContent = wxOwnName();
+$("#wxKeyGet").href = (WX_OWN[S.wxsrc] || ["", ""])[1];
+$("#wxKeySlow").hidden = S.wxsrc !== 1;
 const own = S.wxsrc ? wxOwnText() : "";
 $("#wxOwn").hidden = !own;
 $("#wxOwn").textContent = own;
 $("#wxGoes").textContent = S.wxsrc && S.wxkey_set
-? "Your town's place on the map and your key go to Pirate Weather for the forecast. Open-Meteo finds the town, and the usual sources fill in when Pirate Weather can't be used."
+? `Your town's place on the map and your key go to ${wxOwnName()} for the forecast. Open-Meteo finds the town, and the usual sources fill in when ${wxOwnName()} can't be used.`
 : wxGoesUsual;
 const w = S.wx;
 const place = $("#wxPlace");
@@ -3410,6 +3415,8 @@ read.textContent = `Read ${ago(w.read_s)}: ${w.temp}°${w.unit || "F"}, ${w.cond
 if (w.held) read.textContent += " The next read waits for the game to end.";
 else if (w.trouble) read.textContent += " " + troubleLine(w.trouble);
 else if (w.read !== 200 && w.read !== -1) read.textContent += ` The last read failed${retry}.`;
+const credit = wxCredit(w);
+if (credit) read.append(" ", credit, ".");
 } else if (w.held) {
 read.textContent = "Not read yet: waiting for the game to end.";
 } else if (w.read !== -1 || w.trouble) {
@@ -3467,6 +3474,7 @@ const LOOK_PICS = {
 wx1: "data:image/png;base64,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",
 wx2: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAMFBMVEX////Nys3/vlqsts17sv+UobRSqv+DkaRqmd5zfZRSgb1ibYNBaZRKWXM5SGIAAADlFXK6AAAC4UlEQVR42sWXzW7aQBSFPzuRKouQuih7RsO+ZsE2EuoL5BWyqpfxNk/Asmx5jz5ApG4jFXXvyOqq6iIKhuK0ItwujI1tsDHQn1lYM2Pf43vOHN8ZG8JxzeRfA0yMIwHaYufGp7sCjJVI8Ys3FSsCzPqc3e2TkSGZUM4+9iGPkGYg8WViy3aAWX89eV8BULoKmfhcP+Ff5pdEg1kCqFgGswM06GEqWH5VwDLIqGBIJvNyCjNMFb+/yhuT1+VOjENXTZcA2E+lGvR1jsJF7QQSALMOBVvKPyaVp2DWTiBdRpWjoHr3ORMYUpbAKoNekYLu7VUPZnqDgk7cKCJCRdk6BXinihQeuNgjg7naWAVdu9LEz22hwHU9gFPg2mSTgvpePwPz71DITEhJPUwoKBMUhg0ysQF5Ug+ob3tSMGyILxiHUDCy1f5NgcIuAGVCfrewqRufUCjsV2sK00531UluTTt0Ol06GYBrtF0sw4mRLv1xAfvS7zZ9pn4387FUNEck1E6onVAk1E4y54QS96UI8Lkw1loccRxxQklCtEgoolcPFFcrAMhk3fTX/U8xb7/LJfgl23sA4xiFjGrTTgzW3X3AuIOgAND0x82MlEWQTd0+yNUWEUWL1iIioU7VEBHZ3Kx+NDjkfPBycuQha5lXf3wIQFb9YG+ARV79YD8NXk6An6/W8u0hpJkKsKCRcl/Ht1S88dUAaGxzMudfaEEQtioBFlVO5lGFikdVBdAod3L4lhbnVSIUjfwss+ywPZlIW9oTaZcUjI3iu6CwAuctCHda+WAnJ0Y62MkZgMOcnIh4Jb/kOSNk/WbIcU7edvr9kz9dkRfV1GDV5u9FRObp+CbXF5H3N/O4U2akkRd5WLgeEHmA5+F6kQvgAdYAdwcFa4CLNQCsQRQxHEYjboe1NXCHkccwEcCyAFywgCgColtGlb99ozSc9L0jvNUtsIbRrlUYeDHbuIflWq73H31Qo/0GXwEwRzCNTl0AAAAASUVORK5CYII=",
 wx3: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBMVEX////Nys3/vlqgq8CUkZRUmdAIsOIIquYIo+oAvtkAtuUAsuZndpBKWXMIUnkAanQAZXMAYXEAXXcAWXUAW2QAUm0AUlwATF8sR2QASGAARF4ARU4AQFYAPFUAPkYAN0wANUEANjgAMD8AMDEALDkAKDQAKSkAJC4AICoAISAAHCMAGB0AFCAAFBgAFBAAAAAaQTNXAAADJElEQVR42tWZDVvaMBCA0whPFQsioGN2fkzZUDaX///vltzl4/LRktpKt/ep12spvTeXgDzAxMiw/Et5wyHvKcC0A0Mg0Xfm/KgAjwXUszg+N3I7O4MAu1hAB6bbwp0FBl+KdoCTB+CQu71X3uELGAlBO8Cj23lD4na05HG/Ny31rUFCwLXS9JLTDsRTwIXtuWioHddPC9D6tgN0SOTOPGy4PyMiKTCZQIBdQsCrH60Bgb3wFhuc89eASC8/KSDrVhUEtSMCevUH9QdGDbwimB7QoX+mgOp8VSUMTiaA45/PIcAOZ6FFoCgKl/cVgKmfE2A1tL8VF7gVCZ/u4PDn2y0EtVNncgSsRdGrD6r+1mN+XACGrGNfAWmwjQRERgd02f4CH/h3bNYA9mEwgQq2j3we6F8YmMI2gsDUF6hGEwgOTycg/gGByl8NpxfQcz8dRaDSAsEaPJ3A1N9PRxMQYwmEi0+M/TLsJjCzwe5OLTDTQccRBQbvAMv5KDqTYBh+DUguFB1WQRslxtLluQKG3gKlsFuOAbtCMhyyMFXL7A4skatGkW7vFGWp2l+W+Wtgs7lWEAtvRi5gimadeiDKLotwg1xrrhzGQP7NLHkCZX4LjMDGiSyDWZE4gUvLUC/DW8R3cLMiIemSCFyWhkEEbmORlePaSZlTRKCZbIG6TipQlzWwStAicG5pFqh9pMEXjaku0xvD2mKdklJa7TzBEQGJEXAqjpsE60acynmjCntAYo/6ziFL26RVJqkms9VqoQkt2HfJg0ddNzpRqbuvGtShuTlOSS0WvgoIGJ6enh4a+BaiFFyWRhsSWZBaUNgLEGiESINHwBndW1CD5ubY1w29PAHLbrdrVbE8ZnCfwPmhDfuJvMTsWnm2oBDNzXGOlBEg/IiROpjsOvGcIBRibz6v7ewt0sZlafY5euyA6PqHtySvfdknQEv2HnE4/AK02gFTes5k/nUR5JFmNfYHeT8VvwPYf/Sz3XgC6icWAd9t49Z8oQ4513YSUBsG/Iq9UVSHjGu7TkGWgOvA4AKZbf2sKYAbkdHldGAUARz4ZDK8wGfyF/Co2Evee40OAAAAAElFTkSuQmCC",
+wx4: "data:image/png;base64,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",
 fl1: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBMVEX///9B4v/FwsX/sgCUkZR73v8An0IAlD4AiTkAgTkAdjEAbTEAbSkxWWoAYykAWSAAVSB7UABiRABBQEEjSFMAUCAATCAASCAASBgARBgAQBgAPBgoLBsAOBgANBgANBAAMBAALBAAKBAAJBAAJAgAIAgAHAggGAAAGAgAFAgAEAgAEAAADAAACAAABAAAAABjrC30AAAEeUlEQVR42s2Zi3aiMBCGg6JSba203j0q1prqWpv3f7vN/YKZEAW7y7EBgfJ//DMEM0Gk5vJe8//RfwywMEsFAGKLWSNzUbNb7FQt0ucgWJxvYPerF0CquGupjwyF5zsA0O0aNWwz3Qpg3SgR1sQA9LrdAfEAAAhBAFICMNoIBOj1RqPBwAvAEPwAIqhm7eaAtWEYAYBebzIZjV4hAA9CMAeM0aiUlEAIetMpAxjBABThDgDXCOdRsQGybDYVBMYC7HtCagP4kzDL5vNZ2QJMKgiaA8iyxWI+kwQ6DTGpIPAAEKR7JPvBK+0vd0RZtlwyAhGE1yCATdBYV/y0WioCboEL0AEzsSmAp9XKIVAWAACGoCGA/nq9NgSWBQKg0wEJmgLYGgJhgUxDLPU7nYcC9IvtdqMIeBC4BYVYfCHQBBQgJfwvTflGuZVHgwCDPpXZKhNkELpcmTlAD3bAJ4EBcBkh5GnTCIDdbscQNobgKRNZAOaAsgACSG8AeH7++OAIzARB0KdBsABeqA2ABe9CMHUCYe9RWyGAz/1eIWw4QX8us0AAjFlT+C3QAEzavetU7qkEGB4OB4EgTRgs6aMwKQFcExgArkjATEjDAMMjxvhw+FQIm2cWBUqgAMYCwE/QBMDpeDwyBGYDRRhu14xAWMAANurkAgTwPoY2RghgdP5zUgzUht2wYGFYzrkFFGBPKgDqdkST7+/v8/nEIBjDK3NhywmoBe7bsHgEwOzn53K5SAjKMDlQFzjBbFIBwAjqA4j+5IdhcIj5kdqwpwir5fQXAYjEuKwoxYkyUIQ1JSj9ICkeDCAkKAaFwIfddhkF0KILa9UWX/iGaW4CkG5cznhnja0CAOxjGqHv2QcBYGcpnG8UIHAU6xC0iJKxHWixthW2AHaA5GyJccDWVnFw5O8DyHPVVAIoZcvsW0Lgl2DKbdoT5pEAMuH0obuTUGrkGiD/zX7AAmD67TbtiB4O4I9BzvXb7SBA5LtA1CaiAYQKl2UhsAGgt2GpJuMMPqX27QC+HAAAzA2KMoxuDEC5QwsCaAt4DgT0TQiQfUE+TLZKIMKQ0G9CgCAnbySv0pc5YPuNNENkCK4BFMFbnmNYXwNIu62/qxBUAAAE1AHzeyAwLlD1Ty3mSUICJQEiXgsIH5cZgKIIjIxqVZ0RUP7jI8IvPTYkobFhA6NjoBD8pUfHJDQ6rlWPR97inxyKfkE1olJ94Lr21RAAiQPwdT+yMoxCfZDD5xBYo3FcoW/6AdnjI6tTLj+QwQgtHH1NgCv0dQjkB90PsLgKQSeyToi058QXgkgAh6AC4KpSev0OVDd/A4B1WREB3sbUimvNiCH/hV9UJsRUyxucNdOXHsMhWDx02k7f3RgA8M2YkCSBLu8eYOclVWGSCmNvDvjnjPhlxbWTRDWWamJoEnGmtRP5pgylAy+Rs2YGwEKxbzmxHEncHd5E5UIbAREzb2hpsztL3BCUeaRJJGLmdBw5c6rcl0oggLNKmpw7ThLTlBywHRc3T9ws+eez538BJuAQlClhGiEAAAAASUVORK5CYII=",
 fl2: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBMVEX////u6vZB4v/FwsWwwu60srSsvu6svtWgteiHoNeUkZRzkc1qicU5gb05fb0xebQxdbQxcbQpbawpaawpZawgYaQgXaQgWaQYVZwYUJwYTJQQSJRBQEEpPFoQRJQQQIsIPIsIOIsIOIMINIMIMHsILHsILHMIKHPNHCkICBAAJGoAIGoAIGIAHGIAGFoAAABUD0lEAAACiUlEQVR42u2Wi1bcIBBAZ0GbNl1ttVWrru9HTVub//+7BhgCww4hbkI4p8frhoRHmJuB5Ah/CwO731rNI/C6C5XmdQ5g1xvnCd8J/FmOimuE38thFi5ohF9LUm03LSvAAD8LA88cLx3Py8ALLGgATzzK4GkJ4JFHCbysHvMTE9AGq2HmEXhgWY3mYSJJgavh39VUBViv1587Pmk+Kj7s7d2v3sT9BOCOZTvIfk/YczcJuI3Cx98yu50G3IxChd5obmYGrsew7wSuZwYuR4DZv8wBXKTB+BdZgPMkJvx5JuBHYeBskOosN3A6iPk/8jQjcJKgOskLfC8MfFueRoMVOOYwQ5rjPJDJ4YgDBY5mIpiNVOGrAUOytQHGDQtmI1X4YsCQQY00EvwB0e6GGexmNScwp8PGP9Nac8hAhkfa+56GnZUIHDT+mdb6anPgIMMj7cF0/KzQFqYTAFAWugTXqhpMR2t7DbU56lpfhCX2vkUAglKHsxL02gjoMCYQU9ZzCNBMeCJRgTqPADgJ11fjn1sIv8VeDSHUIZyAXmssiQB4+6ENBFRo+tQ1tiQFVGz8dZdDGYBwGewmrOtehV+OZAaE0hCpJcgpILAMBFrz6uFL572AI15DX2NEBszzi7bAh0gIfHhhMlD+S/gu8L8ISNkdyUGMgJTq1hYLKcmMtKQXOqK7lczvT5kUaMNfP3a73Q3QV65o0Z/tNIURltwS+PZBBiSm1j25/zi63RQuDc7BqulsebKhgB/aLYS0k/RlYGDbpZtXBhsCnzkhIL3cBo8QWwLv8JegJWlyjd4SRAXsZgu2dWQTul1HN6EdF+xQ6xkR2OGNm/Gm9y9heQFRiA1STAATsCmegX93hiQ4I2p8FQAAAABJRU5ErkJggg==",
 fl3: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAIVBMVEX////u6vb/sgCsqrRB0kGUkZQAedViYWIpPFrFABgAAAD5QH4GAAACuUlEQVR42u2WsW7bQAyGvxiW6mrrK/gV+gIdunnRIg2eblKATAEyRKNGd/MUwJo4eZCWW7R1yFNdlbug6CDJlm3ZseshQVFCBHwnkkf+x5/yTcJ1MuLqAFYsYnObY3NysWKRo+Y5ViwgNheEHEas5+SsExLxfZuo9fyEv01kPQcsJFhsIl0JVi7K28cHH2xTAgm+IlddqDknS2iPVMAaRviNI0nzplsOS7J5vwZQm1uY54C1fi6A/0b+uVjbmitu3r0Prpab1ZUBxl/enwvXlnCm3esz349kkFJndZrS15Q6OzB9PpFBtqizuqeDdq/HMBgwH9zj5zkYZJPjOJTl7nrVBkhb15RFWgMpk26v730Y8JZVd41ZmpEtsowsg0V2NIf7TzvP4+09Y5ikk8miXgDQFTBJB0tZ7j4/+LXfSMcPX3Y/ptPpdLqFYQRkAyUfRPq86rXu7+3eeANg3Wp6LIcmwg9g/NCjc3FZ678sYfzt6+Vc6EPxcAUbX4DHa+i83Pe/GIMPOJE+wkw0igIghuBJUXTrQ4kJpNNeBqqQ5oNbCKoQtVnviwkK02m/hO64N+8zkHMwUK2W6OavzClxDRfi7nBVxAYwgIuGiwhMHBxk0NVsAlDSKDgHyG7WSkxQmMDE4NClptwpQQkENKq15w0k0KJVACXejEjv01lMo6EHYHdBUMUgiDGAUW+3jAn6thGuahpJ4u0NSkxh2vVMhwL9njAxgYk3QHqh29I5/gtW6/D/PPhAAVR7xz0+olBnB2iGw13RecilGbQMMQBxfFZTD2JwBxAEKjg5QUrttCs1UOJ26GzkcDINSEQ1IwJcpKuZi/QmwN7Bxgz6exBWHoBXhmjcwTUKp6F0ITNcWJYu0i6kghHGgOIp7lxMA8ZwgAoNFVHUpnMxG3XoqlCHQBm5Kiyjf4HOfwCdZh+yLYNNZgAAAABJRU5ErkJggg==",
@@ -3542,17 +3550,20 @@ g.fillText(page, 64, 32);
 }
 return pagePics[page];
 };
-const WX_LOOKS = [LOOK_PICS.wx1, LOOK_PICS.wx2, LOOK_PICS.wx3];
+const WX_LOOKS = [LOOK_PICS.wx1, LOOK_PICS.wx2, LOOK_PICS.wx3, LOOK_PICS.wx4];
 const FL_LOOKS = [LOOK_PICS.fl1, LOOK_PICS.fl2, LOOK_PICS.fl3, LOOK_PICS.fl4];
 const wxpLook = lookTiles($("#wxpLookChips"),
-[[1, "Sky", [WX_LOOKS[0]]], [2, "Big picture", [WX_LOOKS[1]]], [3, "Day ahead", [WX_LOOKS[2]]], [0, "Take turns", WX_LOOKS]],
+[[1, "Sky", [WX_LOOKS[0]]], [2, "Big picture", [WX_LOOKS[1]]], [3, "Day ahead", [WX_LOOKS[2]]], [4, "Posters", [WX_LOOKS[3]]], [0, "Take turns", WX_LOOKS]],
 () => S.wxlook || 0, (v) => setGD({ wxlook: v }));
 const wxpUnit = chipRow($("#wxpUnitChips"), [[0, "Auto"], [1, "°F"], [2, "°C"]],
 () => S.wxunit || 0, (v) => setGD({ wxunit: v }));
 const wxpLine = chipRow($("#wxpLineChips"), [[0, "Takes turns"], [1, "High and low"], [2, "Rain and wind"], [3, "Next hours"], [4, "Humidity"], [5, "Sunset"]],
 () => S.wxline || 0, (v) => setGD({ wxline: v }));
-const wxSrcPick = chipRow($("#wxSrcChips"), [[0, "The usual sources"], [1, "Pirate Weather"]],
-() => S.wxsrc || 0, (v) => setGD({ wxsrc: v }));
+const wxSrcPick = chipRow($("#wxSrcChips"), [[0, "The usual sources"], [1, "Pirate Weather"], [2, "Tomorrow.io"]],
+() => S.wxsrc || 0, (v) => {
+wxKey.value = "";  // one box for both: a key typed for one never goes to the other
+setGD({ wxsrc: v });
+});
 const flLookHome = lookTiles($("#flLookChips"),
 [[1, "Radar", [FL_LOOKS[0]]], [2, "Out the window", [FL_LOOKS[1]]], [3, "Flight board", [FL_LOOKS[2]]], [4, "The trip", [FL_LOOKS[3]]], [0, "Take turns", FL_LOOKS]],
 () => S.fllook || 0, (v) => setGD({ fllook: v }));
@@ -3596,6 +3607,14 @@ const wxFrom = (w) => w.src === "pirate" ? " Forecast from Pirate Weather."
 : w.src !== "open-meteo" ? ""
 : w.nws === undefined || w.nws === 200 || w.nws === 404 ? " Forecast from Open-Meteo."
 : " Forecast from Open-Meteo, since the National Weather Service didn't answer.";
+const wxCredit = (w) => {
+if (!w || w.src !== "tomorrow") return "";
+const a = el("a", null, "Powered by Tomorrow.io");
+a.href = "https://www.tomorrow.io/";
+a.target = "_blank";
+a.rel = "noopener";
+return a;
+};
 const wxAgo = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "1 min ago" : mins(s) + " min ago");
 const townLookText = () => {
 if (!S.town) return "waiting for your town";
@@ -3632,6 +3651,8 @@ if (words) {
 const span = status.querySelector("span");
 span.textContent = " · " + words;
 span.prepend(el("b", null, page));
+const credit = page === "Weather" ? wxCredit(S.wx) : "";
+if (credit) span.append(" · ", credit);
 }
 $("#takeRow").hidden = S.takeover === undefined;
 $("#takeRow small").textContent = rotOn()

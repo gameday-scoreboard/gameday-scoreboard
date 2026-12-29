@@ -1,15 +1,17 @@
 ---
 title: "Weather"
-description: "Your town's forecast between games or as a full Weather page with a moving sky, a big picture of the weather or the day ahead as a colored line, feels like, wind, humidity, the next hours, rain chance and sunset, and the forecast for kickoff on the next game's board, in °F or °C, from the nearest weather station, ESPN, the National Weather Service in the US, and Open-Meteo, or from Pirate Weather with your own free API key."
+description: "Show your town's weather and forecast between games or all day, in °F or °C, with a moving sky, rain chance, wind, sunset, and posters of the UV index, gusts and storms. Free sources are built in, or use your own free Pirate Weather or Tomorrow.io API key."
 sidebar:
   order: 12.6
 ---
 
-Between games the panel can show the weather where you live: the temperature now with an icon for the sky, today's high and low, and the next two days small underneath. For more, the [Weather page](#the-weather-page) fills the whole screen with the sky outside, moving, one big picture of the weather, or the next 12 hours as a line colored by how warm it gets, and the temperature, what it feels like, the chance of rain, the wind, the next hours and more. Before an outdoor game the next game's board also shows the forecast for kickoff at the stadium.
+Between games the panel can show the weather where you live: the temperature now, an icon for the sky, today's high and low, and the next two days. The [Weather page](#the-weather-page) fills the whole screen with a moving sky, a big picture of the weather, the next 12 hours as a line colored by how warm it gets, or one reading at a time as a poster. Before an outdoor game, the next game's board also shows the forecast for kickoff at the stadium.
+
+The weather is free and needs no account. If you'd rather have it from Pirate Weather or Tomorrow.io, the panel can use [your own API key](#use-pirate-weather-or-tomorrowio-with-your-own-key).
 
 ## Set your town
 
-On the [device page](/using/device-page/#the-other-screens)'s Display tab, open **Weather** under **The other screens**, type your town in **Town or ZIP code** and press **Look up**. That turns the forecast on between games too. If you turned its card off before and look up the same town, add it back under **What takes turns**. Any of these work:
+On the [device page](/using/device-page-display/#the-other-screens)'s Display tab, open **Weather** under **The other screens**, type your town in **Town or ZIP code** and press **Look up**. That turns the forecast on between games too. If you turned its card off before and look up the same town, add it back under **What takes turns**. Any of these work:
 
 - A US ZIP code, like `75019`
 - A town and state, like `Springfield, IL` or `Portland, Maine`, which picks the right one of several towns with the same name
@@ -42,11 +44,11 @@ Its settings, **Look**, **Degrees** and **Bottom line**, are under **Weather** o
 
 ### When your team plays
 
-With **Games take over** on (it's on to start), a game of your own teams, the team the panel is set to or one of your favorites, takes the panel from Weather when its start is near: the scoreboard comes up at the **Turns on** time before the start (15 minutes to start), and Weather comes back once the final has been up a while. Another team's game never takes it. While your game has the panel, Home says **Your game has the panel** and which page comes back, with a button to go back to it now. With Weather in [your list](/using/rotation/), tap its picture there instead. A page you pick once the game is near or on stays up for that game. Turn **Games take over** off to keep Weather up through your games: it's under **Before and after a game** on the Teams tab, and **When your team plays** under **Choose what to show** on Home opens it.
+With **Games take over** on (it's on to start), one of your favorites' games takes the panel from Weather when its start is near: the scoreboard comes up at the **Turns on** time before the start (15 minutes to start), and Weather comes back once the final has been up a while. Another team's game never takes it. While your game has the panel, Home says **Your game has the panel** and which page comes back, with a button to go back to it now. With Weather in [your list](/using/rotation/), tap its picture there instead. A page you pick once the game is near or on stays up for that game. Turn **Games take over** off to keep Weather up through your games: it's under **Before and after a game** on the Teams tab, and **When your team plays** under **Choose what to show** on Home opens it.
 
 ### What the page shows
 
-The whole screen is the sky as it is outside your window, moving: the sun and drifting clouds on a nice day, a deck of grey cloud, fog banks, falling rain or snow, or a storm with flashes of lightning. After dark the sky turns deep blue, and a clear night has the moon and twinkling stars. A strip of ground runs along the bottom, white with snow when it's snowing.
+The whole screen is the sky as it is outside your window, moving: the sun and drifting clouds on a nice day, a deck of gray cloud, fog banks, falling rain or snow, or a storm with flashes of lightning. After dark the sky turns deep blue, and a clear night has the moon and twinkling stars. A strip of ground runs along the bottom, white with snow when it's snowing.
 
 Over the sky, top left:
 
@@ -97,13 +99,31 @@ The change shows on the panel right away and stays through restarts and updates.
 | **Sky** | The sky outside filling the screen, as above. A new panel starts here. |
 | **Big picture** | One big drawing of the weather on black, with the same words beside it and the same line along the bottom |
 | **Day ahead** | The next 12 hours as a line across the screen, colored by how warm each hour is, with a small picture of the weather in the corner |
-| **Take turns** | A different look each time the page comes up: Sky, Big picture, Day ahead, then Sky again |
+| **Posters** | One reading at a time, as big as fits, over a moving picture of it: the UV index, wind gusts, storms, snow and more |
+| **Take turns** | A different look each time the page comes up: Sky, Big picture, Day ahead, Posters, then Sky again |
 
-The big picture is at the left of the screen (top middle on two rows of two): the sun with its rays slowly turning, the moon with stars twinkling round it on a clear night, the sun or the moon behind a cloud, grey clouds, a cloud over drifting fog, rain or snow falling from a cloud, or a purple storm cloud whose bolt flashes white. Beside it are the temperature, what it feels like, like **Feels 57°**, and the sky in words; on two rows of two they're under it, with **Feels like** over two lines. On a single 64x64 panel a temperature of 100 or more, or -10 or below, is in smaller numbers so it fits beside the picture.
+The big picture is at the left of the screen (top middle on two rows of two): the sun with its rays slowly turning, the moon with stars twinkling round it on a clear night, the sun or the moon behind a cloud, gray clouds, a cloud over drifting fog, rain or snow falling from a cloud, or a purple storm cloud whose bolt flashes white. Beside it are the temperature, what it feels like, like **Feels 57°**, and the sky in words; on two rows of two they're under it, with **Feels like** over two lines. On a single 64x64 panel a temperature of 100 or more, or -10 or below, is in smaller numbers so it fits beside the picture.
 
 **Day ahead** draws the next 12 hours as a hill: the line is high where it's warm and low where it's cool, and its color goes from violet in the deep cold through blue at freezing, green in the 50s and gold in the 60s to orange and red in the heat, so a warm afternoon and a cold evening show at a glance. A white mark at the left is now, and a white dot runs along the line to the last hour. Under the line are the hours, every 4 hours (every 2 on four panels in a row), and over it the temperature at each of them, like **73°** (a single 64x64 panel has room for the hours only). Above it are the temperature now, what it feels like and the sky in words, with a small picture of the weather in the top right corner (a single 64x64 panel leaves out the words). A day that hardly changes draws nearly flat. If the forecast is missing some hours, the line carries on across the gap from the hour before it to the hour after, and if it's missing the last ones, the line stops where the forecast does. With no hours ahead at all, the page shows the Sky look until the next read brings them.
 
 **Bottom line** works the same on Sky and Big picture, and so do the next hours on bigger screens. Day ahead has its hours under the line instead, so it shows no bottom line: no live score and no rain on the way. Pick **Sky** or **Big picture** to keep those on the page.
+
+**Posters** has no bottom line either. Each poster is up for 5 seconds, then the next one slides in. The weather now is one of them, and the others keep the temperature small in the corner. On three or four panels in a row, the weather now stays up on the left and the posters take turns beside it. A poster shows only when there is something to say:
+
+| Poster | When it shows |
+|---|---|
+| **Storms**: the hour they start, like **8 PM**, with **Now** if it's this hour | A storm is forecast in the next few hours, and rain is at least 5% likely in its hour |
+| **UV**: the index, from **Low** to **Extreme** | The sun is up and it isn't raining |
+| **Gusts** | 15 mph (24 km/h) or more |
+| **Rain**: today's total, with what is still to come | Any rain today, and no snow falling |
+| **Snow**: how deep it is, and how fast it's falling | Snow is falling or on the ground |
+| **Heat**: what it feels like, from **High** to **Extreme** | Heat and damp together are hard on the body, as the panel works out from the temperature and the dew point |
+| **Moon**: how much of it is lit tonight | At night |
+| **Pressure**: with an arrow up or down when it's rising or falling, or **Steady** (a single 64x64 panel and two rows of two say **Rising** and **Falling** too) | Always. The arrow and the word need 3 hours of readings, so they come back 3 hours after a restart |
+| **Dew point**: from **Dry** to **Oppressive** (**Soupy** where that doesn't fit) | Always |
+| **Visibility** and **Clouds** | Always |
+
+What matters now, like a storm on the way, strong sun or deep snow, goes first, and one of them comes back after every two others. A reading your weather source doesn't have gets no poster: Pirate Weather has no snow depth, and Tomorrow.io has it only in places. With Tomorrow.io, **Rain** is only what is still to come today, up to midnight.
 
 With **Take turns**, the page comes up in the next look each time it goes up: when somebody picks **Weather** under **Choose what to show**, when **After the final** puts it up, when the panel restarts on it, and when the screen comes back on after the night schedule or **Panel on** turned it off. It doesn't change looks while it's up.
 
@@ -111,7 +131,7 @@ The change shows on the panel right away and stays through restarts and updates.
 
 ### Bigger screens
 
-Four panels in a row (256x64) or two rows of two (128x128) keep six columns of the next 12 hours as well, two hours apart: the time, the temperature and the chance of rain, like **4PM**, **69°** and **20%**. Four in a row puts them to the right of the sky on a darker band (on black beside the big picture); two rows of two puts them on the ground under it (under the words with the big picture). With the columns always there, the line skips its next hours turn, unless you picked **Next hours**. **Day ahead** has no columns: its line stretches across the whole width instead.
+Four panels in a row (256x64) or two rows of two (128x128) keep six columns of the next 12 hours as well, two hours apart: the time, the temperature and the chance of rain, like **4PM**, **69°** and **20%**. Four in a row puts them to the right of the sky on a darker band (on black beside the big picture); two rows of two puts them on the ground under it (under the words with the big picture). With the columns always there, the line skips its next hours turn, unless you picked **Next hours**. **Day ahead** has no columns: its line stretches across the whole width instead. Three panels in a row (192x64) show three columns beside the **Big picture** look: 2, 4 and 6 hours from now.
 
 ### Messages
 
@@ -149,9 +169,11 @@ If a read fails, the panel tries again a little later, waiting longer each time 
 
 ## Where the weather now comes from
 
+This section and the next are about the usual sources, which a new panel uses. With [your own Pirate Weather or Tomorrow.io key](#use-pirate-weather-or-tomorrowio-with-your-own-key), the weather now and the forecast both come from that service.
+
 The temperature and the sky on the panel now are what the weather station nearest your town reports, not a forecast. The stations are at airports, all over the world, and their reports come from the [Aviation Weather Center](https://aviationweather.gov/) of the US National Weather Service, which needs no account or key.
 
-The panel picks the nearest station with a report less than 90 minutes old and a temperature in it. When that one is down or its last report is older, it takes the next nearest, looking up to about 70 miles (110 km) away. With no station that near, or when the Aviation Weather Center doesn't answer for that long, the weather now is Open-Meteo's estimate for your town. Everything ahead is always the forecast: the next hours, the chance of rain, the high and low, sunrise and sunset. If it's warmer or colder at the station than the forecast's high or low for today, the high or low moves to match. Humidity and wind are the forecast's too, and **Feels like** is the forecast's difference from the temperature, added to the station's.
+The panel picks the nearest station with a report less than 90 minutes old and a temperature in it. When that one is down or its last report is older, it takes the next nearest, looking up to about 70 miles (110 km) away. With no station that near, or when the Aviation Weather Center doesn't answer for that long, the weather now is Open-Meteo's estimate for your town. Everything ahead is always the forecast: the next hours, the chance of rain, the high and low, sunrise and sunset. If it's warmer or colder at the station than the forecast's high or low for today, the high or low moves to match. Humidity and wind are the forecast's too, and **Feels like** is the forecast's difference from the temperature, added to the station's. The dew point, how far you can see and gusts on the [Posters](#pick-a-look) are the station's when its report has them.
 
 A station a few miles away can have rain when your street is dry, or the other way round.
 
@@ -169,29 +191,35 @@ Neither one needs an account or key. Your town and the panel's time zone go to O
 
 To find its town when none is set, the panel asks [freeipapi.com](https://freeipapi.com/), a free service with no account or key, where its internet address is. The request carries the address it comes from and nothing else. It asks up to three times each time it starts, and stops for good once it has a town or you set or clear one.
 
-## Use Pirate Weather with your own key
+## Use Pirate Weather or Tomorrow.io with your own key
 
-The sources above need nothing from you, and a new panel uses them. If you'd rather have your weather from [Pirate Weather](https://pirateweather.net/), a forecast service that covers the whole world, the panel can read it with an API key from a free account of your own:
+The sources above need nothing from you, and a new panel uses them. If you'd rather have your weather from [Pirate Weather](https://pirateweather.net/) or [Tomorrow.io](https://www.tomorrow.io/weather-api/), forecast services that cover the whole world, the panel can read either one with an API key from a free account of your own:
 
-1. Sign up at [pirateweather.net](https://pirateweather.net/) and copy your API key.
-2. On the device page's Display tab, open **Weather** under **The other screens** and tap **Pirate Weather** under **Weather from**, at the bottom.
-3. Paste the key into **Pirate Weather key** and press **Save**.
+1. Sign up at [pirateweather.net](https://pirateweather.net/) or [tomorrow.io](https://www.tomorrow.io/weather-api/) and copy your API key.
+2. On the device page's Display tab, open **Weather** under **The other screens** and tap the one you signed up with under **Weather from**, at the bottom.
+3. Paste the key into the box that opens and press **Save**. The panel keeps a key for each, so you can switch between them.
 
-The weather now, the next hours, the chance of rain, the highs and lows, and sunrise and sunset then all come from Pirate Weather, and the line under your town says **Forecast from Pirate Weather**. The high is the day's and the low is that night's. It replaces the airport weather stations too: the usual sources check those for the weather right now about every 15 minutes, and Pirate Weather is read every 30, so rain that just started can take longer to show. Finding your town and the [forecast for kickoff](#the-forecast-for-kickoff) stay with the usual sources.
+What changes with your own key:
 
-If Pirate Weather can't be used, the panel goes back to the usual sources by itself, keeps trying, and says why under the key. When those don't answer either, as with the internet out, its last forecast stays up for up to 3 hours:
+- **All of your town's weather comes from that service**: the weather now, the next hours, the chance of rain, the highs and lows, and sunrise and sunset. The high is the day's and the low is that night's.
+- **The line under your town names it**: **Forecast from Pirate Weather**, or **Powered by Tomorrow.io**.
+- **It replaces the airport weather stations.** The usual sources check those about every 15 minutes, and your own source is read every 30, so rain that just started can take longer to show.
+
+Finding your town and the [forecast for kickoff](#the-forecast-for-kickoff) stay with the usual sources.
+
+If your source can't be used, the panel goes back to the usual sources by itself, keeps trying, and says why under the key. When those don't answer either, as with the internet out, its last forecast stays up for up to 3 hours:
 
 | What it says | What to do |
 |---|---|
-| **Pirate Weather didn't take the key** | A new key can take 20 minutes to start working. After that, press **Clear** and paste it in again. |
-| **This key's free calls are used up for now** | Wait for your account's next month, or use the key on fewer panels. |
-| **Pirate Weather didn't answer** | Nothing. The panel uses it again once it answers. |
+| The service **didn't take the key** | A new Pirate Weather key can take 20 minutes to start working. The panel tries the key again by itself, within the hour, or once your game is over if it follows a live one. To try right away, press **Clear** and paste it in again. |
+| **This key's free calls are used up for now** | Wait: Pirate Weather counts by the month, Tomorrow.io by the hour and the day. Or use the key on fewer panels. |
+| The service **didn't answer** | Nothing. The panel uses it again once it answers. |
 
-The panel reads it every 30 minutes, about 1,500 times a month. A free account has 10,000 calls a month, so up to six panels can share one key.
+The panel reads your source every 30 minutes, 48 times a day. A free Pirate Weather account has 10,000 calls a month, so up to six panels can share one key. Tomorrow.io lists 500 calls a day and 25 an hour for a free account, so up to ten can, less whatever else uses the key, such as Home Assistant.
 
-The key stays on the panel and goes only to Pirate Weather. The device page shows that one is saved, never the key itself, and it isn't in a settings backup or a problem report. **Clear** removes it, and so does a factory reset. Pirate Weather gets the key, your town's location and the panel's firmware version, and nothing else about you or the panel.
+A key stays on the panel and goes only to the service it is for. The device page shows that one is saved, never the key itself, and it isn't in a settings backup or a problem report. **Clear** removes the key for the source you have picked, and a factory reset removes both. The service gets the key, your town's location and the panel's firmware version, and nothing else about you or the panel.
 
-Tap **The usual sources** under **Weather from** to go back at any time. The key stays saved for the next time you pick Pirate Weather.
+Tap **The usual sources** under **Weather from** to go back at any time. Your keys stay saved for the next time.
 
 ## In a backup
 

@@ -8801,7 +8801,7 @@ void GamedayComponent::set_wx_src_(const PrefsWxSrc &p) {
   own.reads = ::espn::WxOwnReads{};
   if (was || own.saved.has_key())
     this->wx_reread_ = this->wx_forecast_.valid;
-  ESP_LOGI(TAG, "Weather: from %s, key %s", p.src == ::espn::kWxSrcPirate ? "Pirate Weather" : "the usual sources",
+  ESP_LOGI(TAG, "Weather: from %s, key %s", ::espn::wx_src_name(p.src),
            p.has_key() ? "set" : "not set");
   this->rebuild_state_(&this->last_fields_);
 }
@@ -8811,8 +8811,9 @@ void GamedayComponent::set_wx_src_(const PrefsWxSrc &p) {
 void GamedayComponent::wx_own_failed_(int status, uint32_t retry_after_ms, uint32_t now) {
   ::espn::WxOwnReads &r = this->wx_own_.reads;
   r.failed(status, retry_after_ms, now, random_uint32());
-  ESP_LOGW(TAG, "Weather: %u failed Pirate Weather read(s) in a row, HTTP %d, using the usual sources, next try in %us",
-           (unsigned) r.fail.streak, status, (unsigned) (r.backoff_ms / 1000));
+  ESP_LOGW(TAG, "Weather: %u failed %s read(s) in a row, HTTP %d, using the usual sources, next try in %us",
+           (unsigned) r.fail.streak, ::espn::wx_src_name(this->wx_own_.saved.src), status,
+           (unsigned) (r.backoff_ms / 1000));
   this->rebuild_state_(&this->last_fields_);
 }
 
@@ -8861,6 +8862,7 @@ void GamedayComponent::set_town(const std::string &town) {
   this->wx_.lat = this->wx_.lon = 0;
   this->wx_.on = t.empty() ? 0 : 1;
   this->wx_forecast_ = ::espn::WxForecast{};
+  this->wx_pressure_.clear();
   this->wx_station_ = ::espn::WxStationReads{};
   this->wx_lookup_status_ = -1;
   this->wx_status_ = -1;
@@ -8931,8 +8933,8 @@ bool GamedayComponent::wx_forecast_due_() const {
   if (!own && this->wx_waiting_())
     return false;
   const uint32_t now = millis();
-  return this->wx_reread_ || this->wx_read_ms_ == 0 || (own && this->wx_forecast_.own == 0) ||
-         now - this->wx_read_ms_ >= ::espn::kWxReadMs;
+  return this->wx_reread_ || this->wx_read_ms_ == 0 || this->wx_height_due_() ||
+         (own && this->wx_forecast_.own == 0) || now - this->wx_read_ms_ >= ::espn::kWxReadMs;
 }
 
 // Whether the Weather page is up on a lit screen: only then is the forecast
@@ -8982,6 +8984,7 @@ void GamedayComponent::weather_view(::espn::WxPageView &v, int w, int h) const {
   in.h = (int16_t) h;
   if (this->clock_set_() && this->time_ != nullptr) {
     const ESPTime t = this->time_->now();
+    in.press10_3h = this->wx_pressure_.trend(this->wx_forecast_);
     in.now_min = ::espn::wx_days_from_civil(t.year, t.month, t.day_of_month) * 1440 + t.hour * 60 + t.minute;
     in.epoch = (int64_t) t.timestamp;
   }
@@ -9080,15 +9083,20 @@ void GamedayComponent::start_wx_job_() {
     this->job_.wx_lon = this->wx_.lon;
     this->job_.wx_at = (int64_t) this->time_->timestamp_now();
     this->job_.wx_url = ::espn::stations_url(this->wx_.lat, this->wx_.lon, this->wx_station_.wide);
-  } else if (this->wx_own_ready_()) {
+  } else if (this->wx_own_ready_() && !this->wx_height_due_()) {
     this->job_.need_wx = 11;
     this->job_.wx_lat = this->wx_.lat;
     this->job_.wx_lon = this->wx_.lon;
     this->job_.wx_at = (int64_t) this->time_->timestamp_now();
     memcpy(this->job_.wx_key, this->wx_own_.saved.key(), sizeof(this->job_.wx_key));
-    this->job_.wx_url = ::espn::pirate_url(this->wx_.lat, this->wx_.lon);
+    this->job_.wx_own = this->wx_own_.saved.src;
+    this->job_.wx_url = this->job_.wx_own == ::espn::kWxSrcTomorrow
+                            ? ::espn::tomorrow_url(this->wx_.lat, this->wx_.lon)
+                            : ::espn::pirate_url(this->wx_.lat, this->wx_.lon);
   } else {
     this->job_.need_wx = 2;
+    // With the owner's source ready, this read is only ever for the height
+    this->job_.wx_height = this->wx_own_ready_();
     this->job_.wx_lat = this->wx_.lat;
     this->job_.wx_lon = this->wx_.lon;
     this->job_.wx_url =
@@ -9105,7 +9113,7 @@ void GamedayComponent::run_wx_job_() {
   const bool nws = j.need_wx >= 7 && !own;
   const char *const who = stations ? "the Aviation Weather Center"
                           : nws    ? "the National Weather Service"
-                          : own    ? "Pirate Weather"
+                          : own    ? ::espn::wx_src_name(j.wx_own)
                                    : "Open-Meteo";
   // The first two ask callers to say who they are
   std::vector<http_request::Header> headers = {{"User-Agent", stations || nws || own ? FL_USER_AGENT : USER_AGENT},
@@ -9142,7 +9150,9 @@ void GamedayComponent::run_wx_job_() {
   }
   ContainerReader reader(container, this->wx_bytes_);
   this->bound_read_(reader.pace());
-  bool ok = own ? ::espn::parse_pirate_from(reader, j.wx_lat, j.wx_lon, j.wx_at, j.wx_forecast, utc_offset_at)
+  bool ok = own && j.wx_own == ::espn::kWxSrcTomorrow
+                 ? ::espn::parse_tomorrow_from(reader, j.wx_lat, j.wx_lon, j.wx_at, j.wx_forecast, utc_offset_at)
+             : own ? ::espn::parse_pirate_from(reader, j.wx_lat, j.wx_lon, j.wx_at, j.wx_forecast, utc_offset_at)
              : j.need_wx == 1 || j.need_wx == 3 ? ::espn::parse_geocode_from(reader, j.wx_place)
              : j.need_wx == 5                ? ::espn::parse_where_from(reader, j.wx_place)
              : j.need_wx == 4                ? ::espn::parse_hour_from(reader, j.wx_hour)
@@ -9157,7 +9167,7 @@ void GamedayComponent::run_wx_job_() {
                                         "the kickoff hour", "where the panel is", "the stations' reports",
                                         "the forecast square", "the forecast days",
                                         "the venue's forecast square", "the kickoff hour",
-                                        "Pirate Weather's forecast"};
+                                        "the owner's source's forecast"};
     ESP_LOGW(TAG, "Weather: %s didn't parse after %u bytes", kWhat[j.need_wx < 12 ? j.need_wx : 0],
              (unsigned) reader.total());
     return;
@@ -9203,7 +9213,7 @@ void GamedayComponent::apply_wx_job_() {
     if (j.need_wx == 1) {
       this->wx_lookup_status_ = ::espn::wx_failed_status(j.wx_status);
       this->wx_lookup_due_ = true;  // tried again after the wait
-    } else {
+    } else if (!j.wx_height) {  // the forecast up is the owner's source's, and fine
       this->wx_status_ = ::espn::wx_failed_status(j.wx_status);
     }
     this->rebuild_state_(&this->last_fields_);
@@ -9233,11 +9243,21 @@ void GamedayComponent::apply_wx_job_() {
       this->fire_action_("walk");  // Where's home: the place, or that it wasn't found
     return;
   }
+  if (j.wx_height) {
+    // The owner's source keeps the forecast, also when Flights closed or the
+    // key changed during the read
+    this->wx_height_asked_ = true;
+    this->keep_home_(j.wx_forecast.elev_m);
+    this->rebuild_state_(&this->last_fields_);
+    return;
+  }
   this->wx_status_ = 200;
   this->wx_forecast_ = j.wx_forecast;
+  if (this->clock_set_() && this->time_ != nullptr)
+    this->wx_pressure_.add((int64_t) this->time_->timestamp_now(), this->wx_forecast_);
   this->wx_read_ms_ = now == 0 ? 1 : now;
   this->wx_reread_ = false;
-  // Pirate Weather's height only for a town that has none: its map and
+  // The owner's source's height only for a town that has none: its map and
   // Open-Meteo's can differ, and each change is a write to flash.
   if (this->wx_forecast_.own == 0 || !this->fl_home_known_())
     this->keep_home_(this->wx_forecast_.elev_m);
@@ -9288,7 +9308,7 @@ uint8_t GamedayComponent::nws_due_() {
   if (this->busy_ || this->wx_read_ms_ == 0 || this->wx_lookup_due_ || !this->wx_wanted_())
     return 0;
   if (this->wx_own_ready_())
-    return 0;  // Pirate Weather has the days too
+    return 0;  // the owner's source has the days too
   // A town looked up before the panel kept the country goes by the time zone;
   // the Weather Service answers 404 for one that isn't in the US.
   const std::string cc = this->wx_country_();
@@ -9478,7 +9498,7 @@ void GamedayComponent::weather_page_up() {
   this->wxp_turned_ = true;
   this->wx_page_.turn = (uint8_t) ((this->wx_page_.turn + 1) % ::espn::kWxLooks);
   this->wx_page_pref_.save(&this->wx_page_);
-  static const char *const kNames[::espn::kWxLooks] = {"sky", "big picture", "day ahead"};
+  static const char *const kNames[::espn::kWxLooks] = {"sky", "big picture", "day ahead", "posters"};
   ESP_LOGI(TAG, "Weather page: its turn for the %s look",
            kNames[(uint8_t) ::espn::wx_look_now(::espn::kWxLookTurns, this->wx_page_.turn) % ::espn::kWxLooks]);
 }
@@ -9487,7 +9507,7 @@ void GamedayComponent::set_wx_look(uint8_t pick) {
   if (pick >= ::espn::kWxLookPicks || pick + 1 == this->wx_page_.look)
     return;
   this->wx_page_.look = (uint8_t) (pick + 1);
-  static const char *const kLooks[::espn::kWxLookPicks] = {"take turns", "sky", "big picture", "day ahead"};
+  static const char *const kLooks[::espn::kWxLookPicks] = {"take turns", "sky", "big picture", "day ahead", "posters"};
   ESP_LOGI(TAG, "Weather page: look %s", kLooks[pick]);
   this->wx_page_pref_.save(&this->wx_page_);
   this->sync_prefs_();
@@ -9828,6 +9848,7 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
 // The last read was the old town's sky: forget it and read the new one's
 // now. A wait after a limit or a failure still runs.
 void GamedayComponent::fl_new_home_() {
+  this->wx_height_asked_ = false;
   this->fl_data_.far = false;
   this->fl_read_ms_ = 0;
   this->fl_rx_ms_ = 0;
@@ -11635,7 +11656,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // or lookup waits to try again, is how long until it does; held says a
   // game the panel follows is live, so the read waits for it to end. src is
   // whose days it shows, "nws" (the National Weather Service, nws.h),
-  // "open-meteo" or "pirate" (the owner's own source, pirate.h); nws, for a
+  // "open-meteo", or "pirate" or "tomorrow" (the owner's own, weather_own.h); nws, for a
   // town in the US once it was asked, is the Weather Service's last HTTP
   // status, and own the owner's source's, so a fallback says why.
   doc["town"] = (const char *) this->wx_.town;
@@ -11700,7 +11721,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
       wx["code"] = f.code;
       wx["cond"] = ::espn::wx_words(f.code, true);
       wx["night"] = f.night;
-      wx["src"] = f.own != 0 ? "pirate" : f.nws ? "nws" : "open-meteo";
+      wx["src"] = f.own != 0 ? ::espn::wx_src_key(f.own) : f.nws ? "nws" : "open-meteo";
       JsonArray days = wx["days"].to<JsonArray>();
       for (const auto &n : f.next) {
         JsonObject d = days.add<JsonObject>();

@@ -82,7 +82,7 @@ def coverage(app_js, set_keys, pages):
 
 WHAT = {"rows": "device page row", "keys": "/gameday/set key"}
 HOW = {
-    "rows": "Name it in bold on the page for its feature and on using/device-page.md",
+    "rows": "Name it in bold on the page for its feature and on its tab's page (using/device-page*.md)",
     "keys": "Name it on a page as `{name}` or {name}= in a command",
 }
 

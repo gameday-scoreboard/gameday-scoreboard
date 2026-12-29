@@ -12,7 +12,7 @@ When none of your teams is playing, the panel doesn't have to sit on a scoreboar
 **After the final**, under **Between games** on the device page's Display tab, picks a page the panel switches to once your game's final has been up a while. It stays there until a set time before your next game, then the scoreboard comes back by itself. The Game Day app calls it **After the game** until its next update. See [After the final](/using/brightness-and-clock/#after-the-final).
 
 :::note[Coming in the next app update]
-On Android, the app calls it **After the final** too.
+The app calls it **After the final** too.
 :::
 
 - [Flights](/using/flights/): the planes flying near your home, with the nearest one's airline, route, altitude and distance. No account needed.
@@ -27,7 +27,7 @@ If you picked [Flights](/using/flights/#when-your-team-plays) or [Weather](/usin
 
 ## Cards that take turns on the scoreboard
 
-On the scoreboard, the panel shows your teams' next games and takes turns with the cards you turn on under **What takes turns** on the device page's Display tab. See [What takes turns](/using/device-page/#what-takes-turns).
+On the scoreboard, the panel shows your teams' next games and takes turns with the cards you turn on under **What takes turns** on the device page's Display tab. See [What takes turns](/using/device-page-display/#what-takes-turns).
 
 - [Countdowns](/using/countdowns/): to your next game, and to a day you pick.
 - [Weather](/using/weather/): your town's forecast.
@@ -35,7 +35,7 @@ On the scoreboard, the panel shows your teams' next games and takes turns with t
 - [Your own messages](/using/messages/): a message that takes turns between games, or one over the board right now.
 - [News headlines](/using/news/), [Schedule and season recap](/using/schedule/), [College Top 25](/using/top-25/) and [Golf leaderboards](/using/golf/).
 
-After the College Football Playoff title game and the Super Bowl, the winner's [Champions card](/using/favorites/#the-champions-card) takes turns too, for two days.
+After the College Football Playoff title game and the Super Bowl, the winner's [Champions card](/using/playlists/#the-champions-card) takes turns too, for two days.
 
 Your own countdown, the weather and your message keep their turns while the clock or an effect is up, so the two mix. Pictures, news and the other cards wait while an effect is up.
 
