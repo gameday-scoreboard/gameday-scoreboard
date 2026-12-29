@@ -75,6 +75,8 @@ In all three looks the games take the left two thirds, drawn as on 128x64. The 6
 
 When there's no other game to list, and in **Live games**, the column shows the time, the day and the date.
 
+The column keeps up with your favorites' live games while **Score banner** or **Jump to the action** is on ([When a game is on](/using/favorites/#when-a-game-is-on)). With both off, a live game leaves the column after about three minutes, and one that just started can keep its start time there for up to an hour.
+
 ### Every field on 128x64
 
 A quarter of a 128x64 panel is too small for a field, so with three or four games on, **Every field** gives each one a plain line across the whole panel: the teams' letters on their colors at the ends, big scores, and the quarter and the clock in the middle. An arrow beside the quarter points to the team with the ball or at bat, and both turn red in the red zone or with a runner on second or third. A touchdown or a goal takes its game's line for a moment.
