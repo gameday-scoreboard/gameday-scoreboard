@@ -47,6 +47,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 ### 🐛 Fixes
 
 - ⛈️ A heavy thunderstorm says **Storms** with its picture on the **Weather** page and card, where the words were missing
+- 🌙 A dimmed night no longer stays bright for a race, a golf round or a bout when the panel can't get its scores
 
 ## v2026.12.2
 

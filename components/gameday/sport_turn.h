@@ -297,14 +297,41 @@ inline uint64_t ufc_due(const UfcCard &c, const UfcFollow &f, uint32_t held, int
   return b == nullptr ? 0 : b->id != 0 ? b->id : 1;
 }
 
-// Whether what a sport last read (valid) says what is on now. On a dark screen
-// the read that got it (ok_ms, 0 for none) has to be recent: the panel may
-// have stopped reading in the middle of a race days ago. The slowest reads
-// on the day are UFC's and golf's, every 30 minutes. Lit, a page coming up
-// clears ok_ms to read again and keeps what it has meanwhile.
+// Whether what a sport last read (valid) says what is on now. The read that
+// got it (ok_ms, 0 for none) has to be recent: the panel may have stopped
+// reading in the middle of a race days ago, or the reads fail and a race or
+// bout would stay on for ever. The slowest reads on the day are UFC's and
+// golf's, every 30 minutes. Lit, a page coming up clears ok_ms to read again
+// and keeps what it has meanwhile.
 constexpr uint32_t kSportFreshMs = 40 * 60 * 1000;
 inline bool sport_read_known(bool dark, bool valid, uint32_t ok_ms, uint32_t now) {
-  return valid && (!dark || (ok_ms != 0 && now - ok_ms <= kSportFreshMs));
+  return valid && (ok_ms == 0 ? !dark : now - ok_ms <= kSportFreshMs);
+}
+
+// What the tours read say about golf, one golf_look for each.
+struct GolfLook {
+  bool page{false};  // the Golf page goes up, to say it is trying again when the scores are old
+  bool on{false};    // a round is on, by a leaderboard that isn't old (kGolfOldSecs)
+  bool due{false};   // and a followed golfer is on the course in it
+  bool known{true};  // every tour was read lately enough to tell
+};
+// live: by the Golf chip, not the followed golfers. ok_ms and now_ms: as for
+// sport_read_known, for a dark screen. now: the clock.
+inline void golf_look(GolfLook &g, const GolfBoard &b, bool live, bool dark, uint32_t ok_ms, uint32_t now_ms,
+                      int64_t now) {
+  // One tour's old board doesn't hide another's
+  if (!b.valid || (dark && !sport_read_known(true, true, ok_ms, now_ms))) {
+    g.known = false;
+    return;
+  }
+  const bool mine = golf_on_for(b), on = live ? golf_round_on(b) : mine;
+  g.page = g.page || on;
+  if (now - b.read_epoch > kGolfOldSecs) {
+    g.known = false;
+    return;
+  }
+  g.on = g.on || on;
+  g.due = g.due || mine;
 }
 
 // One sport for After the game and Game-day wake. shown: the Scoreboard puts

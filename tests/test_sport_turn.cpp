@@ -1366,6 +1366,60 @@ static void test_wake_near() {
   CHECK(!sport_read_known(true, true, 0, 1000));
   CHECK(sport_read_known(false, true, 0, 1000));
   CHECK(!sport_read_known(false, false, 1000, 1000));
+  // Lit, reads that stopped are no longer known either
+  CHECK(sport_read_known(false, true, 1000, 1000 + kSportFreshMs));
+  CHECK(!sport_read_known(false, true, 1000, 1001 + kSportFreshMs));
+}
+
+// The reads stop on a lit panel with a followed golfer thru 9, or a followed
+// fighter's bout or driver's race on. An hour on for golf and 40 minutes for
+// the others, none of them brightens a dimmed night or holds an update.
+static void test_reads_stop() {
+  const uint32_t ms = 5000000;
+  for (bool live : {false, true}) {
+    GolfBoard b = golf_board(true, true, 9, GolfGone::NO);
+    b.read_epoch = kNow - 3600;
+    GolfLook g;
+    golf_look(g, b, live, false, ms, ms, kNow);
+    CHECK(g.page && g.on && g.due && g.known);
+    // A second later: the page stays, to say it is trying again
+    b.read_epoch--;
+    g = GolfLook{};
+    golf_look(g, b, live, false, ms, ms, kNow);
+    CHECK(g.page && !g.on && !g.due && !g.known);
+    // Another tour's fresh round counts
+    GolfBoard other = golf_board(true, true, 9, GolfGone::NO);
+    other.read_epoch = kNow - 300;
+    golf_look(g, other, live, false, ms, ms, kNow);
+    CHECK(g.on && g.due && !g.known);
+  }
+  // The chip with nobody followed: on, not due
+  GolfBoard b = golf_board(true, false, 9, GolfGone::NO);
+  b.read_epoch = kNow - 300;
+  GolfLook chip, pick, dark, none;
+  golf_look(chip, b, true, false, ms, ms, kNow);
+  CHECK(chip.page && chip.on && !chip.due);
+  golf_look(pick, b, false, false, ms, ms, kNow);
+  CHECK(!pick.page && !pick.on && !pick.due && pick.known);
+  // Dark, a tour read longer ago than 40 minutes tells nothing
+  golf_look(dark, golf_board(true, true, 9, GolfGone::NO), false, true, ms, ms + kSportFreshMs + 1, kNow);
+  CHECK(!dark.page && !dark.on && !dark.known);
+  golf_look(none, GolfBoard{}, false, false, 0, ms, kNow);
+  CHECK(!none.page && !none.on && !none.known);
+
+  UfcFollow f;
+  memset(&f, 0, sizeof f);
+  f.fighter[0].id = 21;
+  const UfcCard c = ufc_card(UfcState::LIVE, 21);
+  const F1Weekend w = weekend(F1Kind::RACE, F1State::IN, kNow - 6000);
+  for (uint32_t mins : {40, 41}) {
+    const bool known = sport_read_known(false, true, ms, ms + mins * 60000);
+    SportsOn s;
+    sport_note(s, kLiveUfc, true, known, ufc_on_for(c, f, 0), ufc_due(c, f, 0, kNow, 15), true);
+    sport_note(s, kLiveF1, true, known, f1_holds(w, kNow, true), f1_due(w, kNow, 15, true), true);
+    const uint8_t want = mins == 40 ? kLiveUfc | kLiveF1 : 0;
+    CHECK(s.on == want && s.mine == want && s.due == want && s.read == want);
+  }
 }
 
 // One look at the sports, then one at the wake, as sport_tick_ and wake_tick_
@@ -1836,6 +1890,7 @@ static void test_jump() {
 
 int main() {
   test_wake_near();
+  test_reads_stop();
   test_back_to_back();
   test_every_sport_and_page();
   test_turn_since();
