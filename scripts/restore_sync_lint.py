@@ -27,17 +27,28 @@ from pathlib import Path
 RESTORES = re.compile(r"^\s*(restore_value:\s*(yes|true|True)|restore_mode:\s*RESTORE\w*)\s*$")
 SYNC = re.compile(r"sync_soon\(\)|sync_pick\(\)|sync_prefs_?\(\)|global_preferences->sync\(\)")
 
-DELAY = re.compile(r"\bdelay:\s*(\d+(?:\.\d+)?)\s*(ms|s|min)\b")
-
-
-def outlasts_poll(script):
-    """The script waits 1 s or longer: past the poll that saves a restored global."""
-    ms = {"ms": 1, "s": 1000, "min": 60000}
-    return any(float(n) * ms[unit] >= 1000 for n, unit in DELAY.findall(script))
+DELAY = re.compile(r"^\s*(?:-\s+)?delay:\s*(\d+(?:\.\d+)?)\s*(ms|s|min)\b")
 
 
 def indent(s):
     return len(s) - len(s.lstrip(" "))
+
+
+def syncs_after_poll(script):
+    """A sync in the script comes after a wait of 1 s or longer: past the poll that saves a restored global.
+
+    Only a wait the sync always follows counts, so one inside an if: that ended before the sync doesn't.
+    """
+    ms = {"ms": 1, "s": 1000, "min": 60000}
+    waits = []  # indents of the long waits passed so far, in blocks still open
+    for ln in script:
+        waits = [w for w in waits if w <= indent(ln)]
+        if waits and SYNC.search(ln):
+            return True
+        m = DELAY.match(ln)
+        if m and float(m.group(1)) * ms[m.group(2)] >= 1000:
+            waits.append(indent(ln))
+    return False
 
 
 def item_block(lines, i):
@@ -101,10 +112,10 @@ def check(root):
                 base, e = indent(ln), i + 1
                 while e < len(lines) and (not lines[e].strip() or indent(lines[e]) > base):
                     e += 1
-                body = "\n".join(lines[i:e])
-                if sync.search(body):
+                body = [b for b in lines[i:e] if b.strip() and not b.lstrip().startswith(("#", "//"))]
+                if sync.search("\n".join(body)):
                     syncing_scripts.append(m.group(1))
-                    if outlasts_poll(body):
+                    if syncs_after_poll(body):
                         late_scripts.append(m.group(1))
 
     def or_started(pattern, scripts):
@@ -157,6 +168,32 @@ SELFTEST = {
                      "script:\n  - id: s1\n    then:\n      - delay: 500ms\n"
                      "      - lambda: 'id(gameday_ctl).sync_soon();'\n"
                      "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 1),
+    # The same, through a script that syncs first and waits afterwards: caught.
+    "sync_then_wait": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
+                       "script:\n  - id: s1\n    then:\n"
+                       "      - lambda: 'id(gameday_ctl).sync_soon();'\n"
+                       "      - delay: 1100ms\n"
+                       "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 1),
+    # The same, with the wait only in a comment: caught.
+    "commented_wait": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
+                       "script:\n  - id: s1\n    then:\n"
+                       "      # - delay: 2s\n"
+                       "      - lambda: 'id(gameday_ctl).sync_soon();'\n"
+                       "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 1),
+    # The same, with the wait in a branch that ends before the sync: caught.
+    "branch_wait": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
+                    "script:\n  - id: s1\n    then:\n"
+                    "      - if:\n          condition:\n            lambda: 'return x;'\n"
+                    "          then:\n            - delay: 2s\n"
+                    "      - lambda: 'id(gameday_ctl).sync_soon();'\n"
+                    "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 1),
+    # A wait before the branch that syncs: passes.
+    "wait_then_branch": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
+                         "script:\n  - id: s1\n    then:\n"
+                         "      - delay: 2s\n"
+                         "      - if:\n          condition:\n            lambda: 'return x;'\n"
+                         "          then:\n            - lambda: 'id(gameday_ctl).sync_soon();'\n"
+                         "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 0),
     # The same global, synced through a script that waits out the poll: passes.
     "good_global": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
                     "script:\n  - id: s1\n    then:\n      - delay: 1100ms\n"
