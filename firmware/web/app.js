@@ -4293,11 +4293,18 @@ const homeColleges = (state) => {
         b.onclick = fn;
         mv.appendChild(b);
       };
-      const swap = (j) => edit((all) => {
-        [all[i], all[j]] = [all[j], all[i]];
+      const swap = (j) => {
+        // The same screen in both rows: the panel sees only their times change and
+        // keeps the place that is up (rotation.h rot_moved_to).
+        const twins = rows[j].k === r.k;
+        // Only for the redraw inside edit, which runs its function again at the save.
         rotGoes = j;
-        return all;
-      }, (at) => (at === i ? j : at === j ? i : at));
+        edit((all) => {
+          [all[i], all[j]] = [all[j], all[i]];
+          return all;
+        }, (at) => (twins ? at : at === i ? j : at === j ? i : at));
+        rotGoes = null;
+      };
       mk("▲", "Move up", () => swap(i - 1), i === 0);
       mk("▼", "Move down", () => swap(i + 1), i === rows.length - 1);
       mk("✕", "Take out", () => edit((all) => all.filter((_, k) => k !== i), (at) => (at === i ? -1 : at > i ? at - 1 : at)), rows.length === 1);

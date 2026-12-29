@@ -10849,13 +10849,28 @@ test("the list: an arrow keeps the focus on the row it moved, also with the same
   await expect.poll(() => rotRows(page)).toBe("Clock/60* Clock/30 Weather/60 Effects/30");
   await expect(page.getByRole("button", { name: "Move up Clock, 2 of 4" })).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect.poll(() => rotRows(page)).toBe("Clock/30 Clock/60* Weather/60 Effects/30");
+  // Two Clocks trade places: to the panel only their times changed, so the same
+  // place stays up. Read once, before the panel's answer could put it right.
+  expect(await rotRows(page)).toBe("Clock/30* Clock/60 Weather/60 Effects/30");
   // At the top there is no further up
   await expect(page.getByRole("button", { name: "Move down Clock, 1 of 4" })).toBeFocused();
   await page.getByRole("button", { name: "Take out Effects" }).focus();
   await page.keyboard.press("Enter");
-  await expect.poll(() => rotRows(page)).toBe("Clock/30 Clock/60* Weather/60");
+  await expect.poll(() => rotRows(page)).toBe("Clock/30* Clock/60 Weather/60");
   await expect(page.getByRole("button", { name: "Take out Weather" })).toBeFocused();
+});
+
+test("the list: once an arrow's change is saved, taking out another row leaves the focus in that place", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=clock|60,weather|60,effects|30" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Move up Weather" }).focus();
+  await page.keyboard.press("Enter");
+  await expectSet(request, { rots: "Mine=weather|60,clock|60,effects|30" });
+  await expect.poll(() => rotRows(page)).toBe("Weather/60 Clock/60* Effects/30");
+  await page.getByRole("button", { name: "Take out Effects" }).focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => rotRows(page)).toBe("Weather/60 Clock/60*");
+  await expect(page.getByRole("button", { name: "Take out Clock" })).toBeFocused();
 });
 
 // Keep score posts to its own route, which answers with the game.
