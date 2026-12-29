@@ -5242,11 +5242,20 @@ if (((S.update_failed || "") !== fwFailed || !!S.update_important !== fwImportan
 renderUpdate(ents[byName["Firmware"]]);
 renderTrust();
 $("#ticker").textContent = S.status || "";
-$("#play").textContent = game && game.lp ? "Last play: " + game.lp : "";
+$("#play").textContent = game && game.lp && !playSaid(game, S.status) ? "Last play: " + game.lp : "";
 renderMsg();
 renderKeep();
 renderPics();
 renderEvents();
+};
+
+const playSaid = (g, line) => {
+const tidy = (s) => s.trim().replace(/\s+/g, " ").replace(/^, /, "").replace(/([^.]\.)\.$/, "$1");
+const play = tidy(g.lp);
+const says = [play];
+if (g.sport === 2 && /^team /i.test(play)) says.push(g.ta + play.slice(4), g.oa + play.slice(4));
+return (line || "").split(" | ").map(tidy).some((part) => says.some((p) => part === p ||
+(part.endsWith("...") && part !== "..." && p.startsWith(part.slice(0, -3)))));
 };
 
 const clock12 = (hhmm, full) => {
