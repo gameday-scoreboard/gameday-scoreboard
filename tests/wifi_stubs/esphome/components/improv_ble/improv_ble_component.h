@@ -13,6 +13,7 @@
 #include <string>
 
 #include "app_handover.h"
+#include "esp_wifi.h"
 #include "esphome/components/wifi/wifi_component.h"
 #include "lost_reason.h"
 #include "setup_network.h"
@@ -105,9 +106,13 @@ class ImprovBLEComponent {
     if (this->state_ == improv::STATE_PROVISIONING) {
       if (!wifi_list::on_sent_network(this->joined_since_, w->on_air.c_str(), this->connecting_.get_ssid().c_str()))
         return;
-      w->save_wifi_sta(this->connecting_.get_ssid().c_str(), this->connecting_.get_password().c_str());
-      if (this->on_saved_ != nullptr)
-        this->on_saved_();
+      wifi_config_t conf{};
+      if (esp_wifi_get_config(WIFI_IF_STA, &conf) != ESP_OK ||
+          wifi_list::on_sent_password(conf.sta.password, this->connecting_.get_password().c_str())) {
+        w->save_wifi_sta(this->connecting_.get_ssid().c_str(), this->connecting_.get_password().c_str());
+        if (this->on_saved_ != nullptr)
+          this->on_saved_();
+      }
     }
     this->state_ = improv::STATE_PROVISIONED;
   }
