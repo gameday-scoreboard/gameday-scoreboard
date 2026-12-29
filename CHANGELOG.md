@@ -47,6 +47,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 ### 🐛 Fixes
 
 - ⛈️ A heavy thunderstorm says **Storms** with its picture on the **Weather** page and card, where the words were missing
+- 🏈 Two or four games at once on a 192x64 screen fill the third panel, with your favorites' next games or the time and date, where it stayed dark
 
 ## v2026.12.2
 

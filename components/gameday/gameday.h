@@ -870,9 +870,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Once until the page goes down again (pages/weather.yaml's on_load).
   void weather_page_up();
   // The other scores list for a bigger screen's second area (other_scores.h):
-  // in Favorite teams, every favorite's game but the board's. Empty in the
+  // in Favorite teams, every favorite's game but the board's, or with
+  // `games` but the ones up on the two and four game screens. Empty in the
   // other modes. Main loop only.
-  void other_scores_view(::espn::OtherView &v) const;
+  void other_scores_view(::espn::OtherView &v, bool games = false) const;
   // After the game is Effects: the panel put the Effects page up itself,
   // between games, so the page's start doesn't count as somebody picking
   // it (no night skip, no lighting a dark panel). pages/effects.yaml.
