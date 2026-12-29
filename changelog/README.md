@@ -30,8 +30,9 @@ it, or the check says there is none yet, add it to your file:
 
 The files' summaries go one after the other, by file name, in 240 characters
 together. If yours doesn't fit, shorten it or take out one that is smaller
-news. A release that fixes something broken for owners starts with
-`Important:` (the top of CHANGELOG.md says what that does).
+news. A release that fixes something broken for owners has a summary that
+starts with `Important:`, which goes first (the top of CHANGELOG.md says what
+that word does).
 
 `python3 scripts/changelog_check.py --show` prints the next release's notes so
 far. `scripts/promote.py` moves the lines into CHANGELOG.md under the new

@@ -101,14 +101,15 @@ def bullets(body):
 
 def summaries(text, files):
     """([summary lines used], [paths whose summary has no room]). CHANGELOG.md's
-    own comes first, then the files' by name, while they fit in SUMMARY_MAX."""
+    own comes first, then the files' by name, while they fit in SUMMARY_MAX.
+    One with `Important:` goes before them all: panels read it as the first word."""
     own = next((l.strip() for l in sections(text).get("Unreleased", "").splitlines() if l.strip()), "")
-    used, left = [own] if own and not own.startswith(("#", "- ")) else [], []
-    for path in sorted(files):
-        for kind, words in parse(files[path])[0]:
-            if kind == "summary":
-                fits = len(" ".join([*used, words])) <= SUMMARY_MAX
-                (used if fits else left).append(words if fits else path)
+    found = [("CHANGELOG.md", own)] if own and not own.startswith(("#", "- ")) else []
+    found += [(p, words) for p in sorted(files) for kind, words in parse(files[p])[0] if kind == "summary"]
+    used, left = [], []
+    for path, words in sorted(found, key=lambda f: not f[1].startswith("Important:")):
+        fits = len(" ".join([*used, words])) <= SUMMARY_MAX
+        (used if fits else left).append(words if fits else path)
     return used, left
 
 
@@ -201,7 +202,8 @@ def check_against(base_text, text, need_change, tags=None):
         elif tags is not None and heading not in tags:
             pending_changed = pending_changed or head[heading] != body
         elif head[heading] != body:
-            problems.append(f"The released section `## {heading}` changed. A released section stays as it shipped: put the change in {FOLDER}/.")
+            problems.append(f"The released section `## {heading}` changed. A released section stays as it shipped: "
+                            f"put the change in {FOLDER}/.")
     if need_change and head.get("Unreleased", "") == base.get("Unreleased", "") and not pending_changed:
         problems.append(f"This PR changes the firmware but adds no line in {FOLDER}/.")
     return problems
@@ -289,6 +291,7 @@ def selftest_files(head, v1, good):
     long = f"- summary: {'x' * 230}.\n- new: ⛳ Golf\n"
     assert summaries(head + v1, {a: hockey, b: "- summary: Golf too.\n"}) == (["Big plays come to hockey.", "Golf too."], [])
     assert summaries(good, {b: long, c: "- summary: Golf too.\n"}) == (["Big plays come to hockey.", "Golf too."], [b])
+    assert summaries(good, {b: "- summary: Important: scores are back.\n"})[0][0] == "Important: scores are back."
     assert any("no summary" in p for p in check(head + v1, {a: "- new: ⛳ Golf\n"}))
     assert check(head + v1, {a: hockey}) == [] and check(good, {}) == [] and check(head + v1, {}) == []
     for bad in ("", "- ⛳ Golf\n", "- new: Golf\n", "- new:\n", "### ✨ New\n", "- fixes: ⛳ Golf\n", "* new: ⛳ Golf\n",
