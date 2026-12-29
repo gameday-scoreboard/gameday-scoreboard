@@ -2676,16 +2676,15 @@ uint32_t GamedayComponent::alt_flip_in_ms_() const {
 }
 
 // Another favorite's game takes the board within about two seconds, so the
-// cards don't step for what is left. The idle playlist's turn ends on the main
-// loop's next job, a second or two late; past three the card steps anyway.
+// cards don't step for what is left (favorites.h fav_dwell_ending).
 // Asked once a second, so no list is built.
 bool GamedayComponent::fav_turn_ending_() const {
   if (!this->favorites_mode_() || this->fav_shown_ < 0 || this->fav_.size() < 2 || this->time_ == nullptr)
     return false;
   if (this->fav_locked_)
     return this->alt_flip_in_ms_() <= 2000;
-  const int64_t left = this->fav_shown_since_ + ::espn::kCountdownTurnS - (int64_t) this->time_->timestamp_now();
-  return left <= 2 && left > -3;
+  return ::espn::fav_dwell_ending(this->fav_shown_since_, ::espn::kCountdownTurnS,
+                                  (int64_t) this->time_->timestamp_now());
 }
 
 // Favorite teams on Take turns, with the board's final in its first seconds and
@@ -4304,7 +4303,8 @@ const ::espn::GameLeaders *GamedayComponent::leaders_card_() const {
     ready &= ~::espn::board_bit(::espn::CARD_LEADERS);
   const ::espn::BoardCard card =
       turns.show(::espn::card_event(this->game_.event_id), this->game_.state == GameState::POST, ready,
-                 this->final_up(), this->fav_turn_ending_(), millis());
+                 this->final_up(), this->fav_turn_ending_(), this->countdown_shown_ != ::espn::CountdownCard::NONE,
+                 millis());
   if (turns.leaders != 0) {
     this->leaders_.turn_taken(turns.leaders);
     turns.leaders = 0;

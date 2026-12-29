@@ -401,6 +401,14 @@ inline uint32_t alternate_flip_in_ms(const FavRules &r, bool pinned_locked, bool
   return left >= (int64_t) (UINT32_MAX / 1000u) ? UINT32_MAX : (uint32_t) left * 1000u;
 }
 
+// The idle playlist's turn is in its last two seconds. It ends on the main
+// loop's next job, a second or two late, so it still counts until three
+// seconds past; by then no switch is coming.
+inline bool fav_dwell_ending(int64_t shown_since, int64_t dwell_s, int64_t now) {
+  const int64_t left = shown_since + dwell_s - now;
+  return left <= 2 && left > -3;
+}
+
 // How long a game counts as at its action after the last poll that saw it
 // there, so the touchdown that ends a red zone trip, or the run that clears
 // the bases, still shows before the board goes back.

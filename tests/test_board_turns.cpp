@@ -34,10 +34,10 @@ struct Board {
   uint32_t now;
   explicit Board(uint32_t start = 1000) : now(start) {}
   std::string run(uint32_t event, int s, uint8_t ready = kAll, bool final = true, bool plain = false,
-                  bool ending = false) {
+                  bool ending = false, bool covered = false) {
     std::string out;
     for (int i = 0; i < s; i++, now += 1000) {
-      const char c = (char) ('0' + t.show(event, final, ready, plain, ending, now));
+      const char c = (char) ('0' + t.show(event, final, ready, plain, ending, covered, now));
       if (out.empty() || out.back() != c)
         out += c;
     }
@@ -145,6 +145,23 @@ static void test_other_boards() {
   CHECK(i.run(0, 3, kAll, false) == "1");
   CHECK(i.run(8, 10) == "0");
   CHECK(i.run(7, 10) == "2");
+  // The weather covers the board for ten seconds: the card's time stops, so it
+  // has the rest of its turn after
+  Board j;
+  CHECK(j.run(7, 15) == "01");
+  CHECK(j.run(7, 10, kAll, true, false, false, true) == "1");
+  CHECK(j.run(7, 5) == "1");
+  CHECK(j.run(7, 1) == "2");
+  // A card up for a second before the weather comes up again next time, and
+  // one that had its time doesn't
+  Board k;
+  CHECK(k.run(7, 12) == "01");
+  CHECK(k.run(7, 10, kAll, true, false, false, true) == "1");
+  CHECK(k.run(8, 10) == "0");
+  CHECK(k.run(7, 10) == "1");
+  CHECK(k.run(7, 10, kAll, true, false, false, true) == "1");
+  CHECK(k.run(8, 10) == "1");
+  CHECK(k.run(7, 10) == "2");
   // More games than places: the ones that left first start over
   Board h;
   for (uint32_t n = 1; n <= 17; n++)
@@ -167,6 +184,14 @@ static void test_leaders_turn() {
   CHECK(c.t.up.card == CARD_LEADERS);
   c.run(8, 1, kAll, false);
   CHECK(c.t.leaders == 0);
+
+  // Nor after four: the game moves on, and the leaders come round again
+  Board d;
+  d.run(7, 24, kAll, false);
+  CHECK(d.t.up.card == CARD_LEADERS);
+  d.run(8, 1, kAll, false);
+  CHECK(d.t.leaders == 0);
+  CHECK(d.run(7, 1, kAll, false) == "3");
 
   static LeadersBook book;
   book.start("401910184", LeadersStage::HALF, 13, 1000);

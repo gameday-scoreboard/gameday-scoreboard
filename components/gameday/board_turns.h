@@ -22,6 +22,8 @@ constexpr uint32_t kCardTurnMs = 9500;
 // board. One seen for less comes up again. Under the shortest Switch every
 // (5 s, startup.h), whose turns lose a moment to the next board's draw.
 constexpr uint32_t kCardSeenMs = 3000;
+// The halftime leaders card comes up once, so it needs half its turn to count.
+constexpr uint32_t kLeadersSeenMs = kCardTurnMs / 2;
 
 // A game id as a number that is never 0 (FNV-1a), 0 for no id.
 inline uint32_t card_event(const std::string &id) {
@@ -44,15 +46,20 @@ struct BoardTurns {
   std::array<Game, 16> games;
   uint32_t order{0};
   Game up;              // the game on the board
-  uint32_t since{0};    // when its card came up, millis()
+  uint32_t since{0};    // when its card came up, millis(), later by any time it was covered
+  uint32_t asked{0};    // the last call, millis()
   uint32_t leaders{0};  // the game whose leaders card just had its turn, until the caller clears it
 
   // The card to show. ready: a board_bit for each card the game has. plain: a
   // loss or a tie has its plain board first. ending: another game is about to
   // take the board, so no new card comes up for its last moment. No event with
   // cards ready: the next game is being read and the last one is still drawn,
-  // so its card stays (a board drawn with no game has none ready).
-  BoardCard show(uint32_t event, bool final, uint8_t ready, bool plain, bool ending, uint32_t now) {
+  // so its card stays (a board drawn with no game has none ready). covered:
+  // the weather or a countdown is up over the game, so its card's time stops.
+  BoardCard show(uint32_t event, bool final, uint8_t ready, bool plain, bool ending, bool covered, uint32_t now) {
+    if (covered)
+      this->since += now - this->asked;
+    this->asked = now;
     if (event == 0 && (ready & ~board_bit(CARD_BOARD)) != 0)
       return this->up.card;
     if (event != this->up.event || final != this->up.final) {
@@ -89,10 +96,10 @@ struct BoardTurns {
   }
 
   bool ended_(uint32_t now) {
-    const bool seen = now - this->since >= kCardSeenMs;
-    if (seen && this->up.card == CARD_LEADERS)
+    const uint32_t shown = now - this->since;
+    if (shown >= kLeadersSeenMs && this->up.card == CARD_LEADERS)
       this->leaders = this->up.event;
-    return seen;
+    return shown >= kCardSeenMs;
   }
 
   // The game on the board makes way: keep its card, in its own place, a free
