@@ -166,19 +166,24 @@ static bool table_reads_back(const uint8_t *want, size_t n) {
   return true;
 }
 
-// True when the table in flash is a whole one, with its MD5, that a start
-// would accept. False too with no memory to look.
-static bool table_is_whole() {
+enum class InFlash : uint8_t {
+  TORN,   // no table a start would accept, or no way to look
+  OLD,    // a whole one, with its MD5, that isn't this build's
+  MOVED,  // this build's
+};
+
+static InFlash table_in_flash() {
   RAMAllocator<uint8_t> alloc;
   uint8_t *now = alloc.allocate(kTableBytes);
   if (now == nullptr)
-    return false;
+    return InFlash::TORN;
+  InFlash r = InFlash::TORN;
   int entries = 0;
-  const bool ok =
-      esp_flash_read(nullptr, now, ESP_PRIMARY_PARTITION_TABLE_OFFSET, kTableBytes) == ESP_OK &&
-      esp_partition_table_verify(reinterpret_cast<const esp_partition_info_t *>(now), false, &entries) == ESP_OK;
+  if (esp_flash_read(nullptr, now, ESP_PRIMARY_PARTITION_TABLE_OFFSET, kTableBytes) == ESP_OK &&
+      esp_partition_table_verify(reinterpret_cast<const esp_partition_info_t *>(now), false, &entries) == ESP_OK)
+    r = memcmp(now, g_table, kTableBytes) == 0 ? InFlash::MOVED : InFlash::OLD;
   alloc.deallocate(now, kTableBytes);
-  return ok;
+  return r;
 }
 
 static void write_table() {
@@ -205,18 +210,22 @@ static void write_table() {
     if (err == ESP_OK)
       err = esp_flash_write(nullptr, table, ESP_PRIMARY_PARTITION_TABLE_OFFSET, used);
     took = esp_timer_get_time() - start;
-    ok = err == ESP_OK && table_reads_back(table, used);
+    // What is in flash decides, not err: another erase of a table that did
+    // write would only risk it.
+    ok = table_reads_back(table, used);
   }
   esp_flash_set_dangerous_write_protection(esp_flash_default_chip, true);
-  if (!ok && table_is_whole()) {
+  const InFlash now = ok ? InFlash::MOVED : table_in_flash();
+  if (now == InFlash::OLD) {
     // The erase never happened, so the old map is still there.
     fail("writing the new flash map", err);
     return;
   }
-  if (!ok) {
+  if (now == InFlash::TORN) {
     // The panel runs on from its slot, and its next start would find no good
-    // table. No restart from here, only more tries, and the restart for lost
-    // Wi-Fi waits too (offline_restart.h).
+    // table. No restart from here, only more tries, and the restarts for lost
+    // Wi-Fi (offline_restart.h) and for setup left unfinished
+    // (gd_setup_window in gameday-common.yaml) wait too.
     ESP_LOGE(TAG, "The new flash map didn't write (%s). Don't unplug the panel; trying again", esp_err_to_name(err));
     set_state(State::TORN);
     return;

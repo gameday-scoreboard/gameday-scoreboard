@@ -753,6 +753,11 @@ script:
           then:
             - delay: 10s
             - lambda: |-
+                #ifdef USE_STORAGE_AREA
+                // Not while the flash map changes: if it didn't write, the
+                // next start would find none (storage_area/storage_move.cpp).
+                if (storage_area::moving()) return;
+                #endif
                 static saved_networks::SetupWindow window;
                 auto *imp = improv_ble::global_improv_component;
                 const bool app =
