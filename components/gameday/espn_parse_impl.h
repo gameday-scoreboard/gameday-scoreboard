@@ -759,7 +759,7 @@ bool parse_strip_day(TInput &input, uint8_t league, StripList &out
     g.kickoff = parse_iso8601_z(e["date"].as<const char *>());
     LiveGame live;  // where it stands, for its interest
     live.league = league;
-    live.period = (uint8_t) (e["status"]["period"] | 0);
+    live.period = (uint8_t) detail::game_period(e["status"]["period"]);
     live.clock_s = (int32_t) (e["status"]["clock"] | -1.0f);
     JsonObjectConst comp = e["competitions"][0];
     g.tbd = g.state == StripState::LATER && detail::time_tbd(comp);
@@ -2011,8 +2011,7 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
       return;
     LiveGame g;
     g.event_id = detail::str_or_empty(ev["id"]);
-    int period = ev["status"]["period"] | 0;
-    g.period = (uint8_t) (period < 0 ? 0 : period > 255 ? 255 : period);
+    g.period = (uint8_t) detail::game_period(ev["status"]["period"]);
     float clock = ev["status"]["clock"] | -1.0f;
     g.clock_s = clock >= 0 && clock <= 100000 ? (int32_t) clock : -1;  // NaN fails both
     for (JsonObjectConst c : ev["competitions"][0]["competitors"].as<JsonArrayConst>()) {
