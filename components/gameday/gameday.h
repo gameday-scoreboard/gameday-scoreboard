@@ -2340,6 +2340,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool sport_busy_(uint32_t now) const;  // the page up is playing something a switch waits for
   bool f1_follows_() const;    // F1 is followed in this mode
   bool ufc_follows_() const;   // UFC is followed in this mode
+  bool ufc_chip_() const;      // by the Live games chip, so every bout counts
   void sport_put_(::espn::SportUp was);  // the page of what is up now, after `was`
   // fav_base_since_ and live_started_ms_ less the time a sport hid the board (turn_since)
   int64_t fav_turn_since_(int64_t now_epoch) const;
@@ -3087,6 +3088,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t ufc_held{0};  // the bout to hold on the board, for ufc_pick (ufc_read_held)
     uint32_t ufc_have{0};  // the bout whose document the page has
     ::espn::UfcFollow ufc_follow{};  // what the owner follows, for ufc_pick
+    bool ufc_any{false};  // the UFC chip shows every bout, for ufc_pick (ufc_chip_)
     ::espn::UfcCard ufc_card;
     ::espn::UfcBoutInfo ufc_info;
     ::espn::UfcResult ufc_result;

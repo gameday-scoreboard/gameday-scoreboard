@@ -795,7 +795,7 @@ const homeColleges = (state) => {
       </div>
       <div class="card" id="ufcCard" hidden>
         <div class="cbody">
-          <div class="ctl"><label for="ufcCards">Fight cards<small>The bouts the UFC page shows on every card.</small></label><select id="ufcCards">
+          <div class="ctl"><label for="ufcCards">Fight cards<small>The bouts that can take over from your fighter's result in Favorite teams. The UFC chip in Live games shows every bout.</small></label><select id="ufcCards">
             <option value="main">Main event</option><option value="maincard">Main card</option><option value="all">Whole card</option><option value="off">Off</option>
           </select></div>
           <div class="sub">Fighters</div>
