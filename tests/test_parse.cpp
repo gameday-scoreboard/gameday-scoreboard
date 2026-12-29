@@ -4386,6 +4386,28 @@ static void test_soccer_finals() {
   og.soc.goals.back().name = "Hany";
   CHECK_EQ(soccer_situation(og), std::string("55' Hany OG"));
 
+  // A name that doesn't fit after the minute: the added time goes first, then
+  // the minute, and the name is cut only when it is too long by itself.
+  auto goal = [&](const char *clock, const char *name, size_t max = 12) {
+    GameSnapshot g = e;
+    g.soc.goals.back() = SoccerGoal();
+    g.soc.goals.back().clock = clock;
+    g.soc.goals.back().name = name;
+    return soccer_situation(g, max);
+  };
+  CHECK_EQ(goal("45'+3'", "Bellingham", 17), std::string("45'+3' Bellingham"));
+  CHECK_EQ(goal("45'+3'", "Bellingham", 16), std::string("45' Bellingham"));
+  CHECK_EQ(goal("45'+3'", "Bellingham", 14), std::string("45' Bellingham"));
+  CHECK_EQ(goal("45'+3'", "Bellingham", 13), std::string("Bellingham"));
+  CHECK_EQ(goal("45'+3'", "Bellingham"), std::string("Bellingham"));  // the panel's row
+  CHECK_EQ(goal("45'", "Bellingham"), std::string("Bellingham"));
+  CHECK_EQ(goal("45'+3'", "Lescano"), std::string("45' Lescano"));
+  CHECK_EQ(goal("90'+7'", "Alan Patrick"), std::string("90' Patrick"));
+  CHECK_EQ(goal("45'+3'", "Havertz"), std::string("45' Havertz"));
+  CHECK_EQ(goal("45'+3'", "Messi"), std::string("45'+3' Messi"));  // 12 characters fit
+  CHECK_EQ(goal("45'+3'", "Alexander-Arnold"), std::string("Alexander-Ar"));
+  CHECK_EQ(goal("45'+3'", ""), std::string("45'+3'"));  // ESPN names no scorer yet
+
   // Extra time while it is played (no recording yet: built from the final).
   GameSnapshot et = e;
   et.state = GameState::IN;

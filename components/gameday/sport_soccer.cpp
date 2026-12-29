@@ -331,20 +331,26 @@ std::string soccer_situation(const GameSnapshot &s, size_t max) {
   const SoccerGoal &g = s.soc.goals.back();
   std::string mark = g.own_goal ? " OG" : g.penalty ? " (P)" : "";
   std::string last = last_word(g.name);
-  // The name first, then the mark; a long name gives way to its last word.
   const std::string *names[] = {&g.name, &last};
-  for (int with_mark = 1; with_mark >= 0; with_mark--) {
-    for (const std::string *name : names) {
-      std::string t = g.clock;
-      if (!name->empty())
-        t += " " + *name;
-      if (with_mark)
-        t += mark;
-      if (t.size() <= max)
-        return t;
+  // "45'+3'" gives up its added time, then the whole minute, before a name is
+  // cut. Under each clock the name comes first, then the mark; a long name
+  // gives way to its last word.
+  const std::string clocks[] = {g.clock, g.clock.substr(0, g.clock.find('+')), ""};
+  for (const std::string &clock : clocks) {
+    for (int with_mark = 1; with_mark >= 0; with_mark--) {
+      for (const std::string *name : names) {
+        std::string t = clock;
+        if (!t.empty() && !name->empty())
+          t += " ";
+        t += *name;
+        if (with_mark)
+          t += mark;
+        if (!t.empty() && t.size() <= max)
+          return t;
+      }
     }
   }
-  return (g.clock + " " + last).substr(0, max);
+  return last.substr(0, max);
 }
 
 #if SOCCER_TWO_LEGS()
