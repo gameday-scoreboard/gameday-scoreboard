@@ -718,13 +718,23 @@ void ImprovBLEComponent::check_wifi_connection_() {
     // A network list still going out would land after the result below and
     // replace it on the characteristic.
     this->cancel_wifi_networks_();
+    // With the hotspot page's password, components/saved_networks saves the
+    // join. The app still hears that the panel is on the network it sent.
+    wifi_config_t conf{};
+    const bool app_joined = esp_wifi_get_config(WIFI_IF_STA, &conf) != ESP_OK ||
+                            wifi_list::on_sent_password(conf.sta.password, this->connecting_sta_.get_password().c_str());
+    if (app_joined) {
+      wifi::global_wifi_component->save_wifi_sta(this->connecting_sta_.get_ssid(),
+                                                 this->connecting_sta_.get_password());
+    } else {
+      ESP_LOGI(TAG, "Joined with another password than the app's; not saving the app's");
+    }
     // GAMEDAY: end
-    wifi::global_wifi_component->save_wifi_sta(this->connecting_sta_.get_ssid(), this->connecting_sta_.get_password());
     this->connecting_sta_ = {};
     this->restore_sta_ = {};  // GAMEDAY
     this->cancel_timeout("wifi-connect-timeout");
     // GAMEDAY: begin
-    if (this->on_saved_ != nullptr)
+    if (app_joined && this->on_saved_ != nullptr)
       this->on_saved_();
     // GAMEDAY: end
 
