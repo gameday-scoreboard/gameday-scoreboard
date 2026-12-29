@@ -5830,6 +5830,11 @@ std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::
       ESP_LOGI(TAG, "ESPN forwards %s", url.c_str());
       this->espn_answers_++;  // the forward itself
       this->espn_requests_++;
+      this->espn_conns_++;  // the new address's; a second forward isn't counted
+      // http_request asks this address again and follows it by itself, so from
+      // here every server has to be one the panel can verify: a sign-in network
+      // could have taken ESPN's place. unverified_ok puts the source back.
+      ::espn::source_here() = ::espn::Source::NONE;
     }
   }
   if (alone) {
