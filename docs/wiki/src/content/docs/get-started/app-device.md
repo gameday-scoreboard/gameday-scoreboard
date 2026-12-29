@@ -89,6 +89,10 @@ The pickers also offer your [effect playlists](/using/effects/#effect-playlists)
 **Device** also has **Smart home events** (**Game events** on iPhone): how long before your game starts the panel sends its heads-up, a web address on your network the events also go to, and **Send a test event**. See [Game events for your smart home](/using/game-events/).
 
 :::note[Coming in the next app update]
+On Android, once the panel's firmware can tell it, **Send a test event** says when Home Assistant isn't connected. The line under the web address says when the panel couldn't save the address or the heads-up, and when it was too low on memory to post the last event. After a failed save, press **Save** to try again.
+:::
+
+:::note[Coming in the next app update]
 On iPhone, once the panel's firmware can tell it, **Send a test event** says when Home Assistant isn't connected. The line under the web address says when the panel couldn't save the address or the heads-up, and when it was too low on memory to post the last event. After a failed save, tap **Save** to try again. To see these on the demo panel, tap **Break the demo's smart home events** in the menu under its name.
 :::
 
