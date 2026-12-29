@@ -34,7 +34,7 @@ The components in `components/` are:
 
 ## Install ESPHome
 
-Use the ESPHome version CI builds with. It's `ESPHOME_VERSION` at the top of `.github/workflows/build.yml`, currently 2026.12.2. It needs Python 3.12 or newer. The Python that comes with macOS is older, so on a Mac install one from [python.org](https://www.python.org/downloads/) or with Homebrew first, then open a new Terminal window. Debian and Ubuntu also need the `python3-venv` package.
+Use the ESPHome version CI builds with. It's `ESPHOME_VERSION` at the top of `.github/workflows/build.yml`. It needs Python 3.12 or newer. The Python that comes with macOS is older, so on a Mac install one from [python.org](https://www.python.org/downloads/) or with Homebrew first, then open a new Terminal window. Debian and Ubuntu also need the `python3-venv` package.
 
 Install ESPHome in a Python virtual environment. On macOS or Linux, check the version, then make the environment and turn it on:
 
