@@ -17,6 +17,10 @@ The list has up to 16 in it, and the same one can be in it more than once. Above
 
 The list plays on after a restart or a power cut.
 
+:::note[Coming in the next app update]
+The app for Android has the same list, under **Choose what to show** on its **Home** tab. See [Home in the app](/get-started/the-app/#home).
+:::
+
 ## Keep one up
 
 Tap a picture in the list, yours or a screen's, to put it on the panel and keep it there until you press play. It's how you show one picture all day, or check a new one without waiting for its turn. The pause button does the same for whatever is up now.
