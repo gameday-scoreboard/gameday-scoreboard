@@ -38,17 +38,18 @@ inline ArduinoJson::Allocator *json_allocator() {
   return a != nullptr ? a : ArduinoJson::detail::DefaultAllocator::instance();
 }
 
-// A text field, "" for none. Control characters become spaces: ArduinoJson
-// writes most of them unescaped, and one in /gameday/state makes the whole
-// document unreadable to the device page and the apps.
-__attribute__((noinline)) inline std::string str_or_empty(JsonVariantConst v) {
-  const char *s = v.as<const char *>();
+// Text with control characters as spaces, "" for none. ArduinoJson writes most
+// of them unescaped, and one in /gameday/state makes the whole document
+// unreadable to the device page and the apps.
+__attribute__((noinline)) inline std::string clean_text(const char *s) {
   std::string out(s != nullptr ? s : "");
   for (char &c : out)
     if ((unsigned char) c < 0x20 || c == 0x7F)
       c = ' ';
   return out;
 }
+
+inline std::string str_or_empty(JsonVariantConst v) { return clean_text(v.as<const char *>()); }
 
 // Text that starts with a team's abbreviation, as the boards write it. Four
 // letters fit beside a logo, so the few of ESPN's that are longer change:
