@@ -305,7 +305,7 @@ These still work so older apps keep working, but each has a newer way:
 
 | Action | What it does |
 | --- | --- |
-| `say` | Puts `text` over the board as a banner for `secs` seconds (10 if left out, up to 600). An empty `text` takes the banner down. See [Your own messages](/using/messages/#show-a-message-now). |
+| `say` | Puts `text` over the board as a banner for `secs` seconds (10 if left out, up to 600), or until a text that rolls has shown its last line, if that takes longer. An empty `text` takes the banner down. See [Your own messages](/using/messages/#show-a-message-now). |
 | `refresh` | Reads ESPN now, like **Refresh Now** in Home Assistant. |
 | `night_skip` | Turns the night schedule off for tonight, like **Turn on for tonight**. |
 | `night_resume` | Turns the night schedule back on tonight. |

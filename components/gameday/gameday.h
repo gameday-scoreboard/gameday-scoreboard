@@ -903,7 +903,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool rotation_moving() const;
   bool fx_held() const { return this->fx_state_ != nullptr && this->fx_state_->held; }
   void set_fx_held(bool on);
-  int say_secs() const { return this->say_secs_; }
+  // How long the banner stays up. The page says how long its text rolls when
+  // it goes up (firmware/pages/message.yaml).
+  void set_say_roll_ms(uint32_t ms) { this->say_roll_ms_ = ms; }
+  uint32_t say_hold_ms() const { return ::espn::say_hold_ms(this->say_secs_, this->say_roll_ms_); }
   // The banner's look: a playlist's color and icon (playlists.h ListColor,
   // ListIcon) while it shows that playlist's name, white and no icon for
   // anything else. say_icon() is 1 up, 0 none.
@@ -1192,12 +1195,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void msg_show_(const std::string &page);
   std::string say_text_;
   int say_secs_{::espn::kSayDefaultSecs};
+  uint32_t say_roll_ms_{0};  // one pass of a rolling text, 0 when it stands still
   // When the banner went up. say_text_ keeps its words after
   // firmware/pages/message.yaml takes it down, so this says whether it is
-  // still up (say_up_). say_on_ is false once its seconds have passed.
+  // still up (say_up_). say_on_ is false once its time (say_hold_ms) has passed.
   uint32_t say_ms_{0};
   bool say_on_{false};
-  bool say_up_(uint32_t now) { return ::espn::say_up(this->say_on_, now, this->say_ms_, this->say_secs_); }
+  bool say_up_(uint32_t now) { return ::espn::say_up(this->say_on_, now, this->say_ms_, this->say_hold_ms()); }
   uint8_t say_mark_{0};
   // The entries on hand, [msg_from_, msg_from_ + msg_n_), one per line:
   // the saved text, or one read's window of the list (PSRAM).
