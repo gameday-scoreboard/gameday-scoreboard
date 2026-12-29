@@ -78,6 +78,8 @@ TEST_PROGRAMS += build/test_png
 TEST_PROGRAMS += build/test_womens_hockey
 # The soccer leagues past MLS, the Premier League and the NWSL.
 TEST_PROGRAMS += build/test_soccer_leagues
+# The board's cards at halftime and the final, in turn (board_turns.h).
+TEST_PROGRAMS += build/test_board_turns
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
@@ -118,6 +120,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_trouble
 	./build/test_sport_turn
 	./build/test_win_chart
+	./build/test_board_turns
 	./build/test_flights
 	./build/test_flights_radar
 	./build/test_flights_sky
@@ -329,6 +332,11 @@ build/test_sport_turn: test_sport_turn.cpp $(PARSER_OBJS) $(wildcard ../componen
 build/test_win_chart: test_win_chart.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_win_chart.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The board's cards at halftime and the final, in turn (board_turns.h).
+build/test_board_turns: test_board_turns.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_board_turns.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # The owner's rotation: its text, its blob and the player (rotation.h).
 build/test_rotation: test_rotation.cpp $(wildcard ../components/gameday/*.h) ArduinoJson.h

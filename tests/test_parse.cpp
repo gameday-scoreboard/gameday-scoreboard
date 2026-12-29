@@ -3131,6 +3131,11 @@ static void test_favorites() {
   CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T), 300000u);
   CHECK_EQ(alternate_flip_in_ms(r, false, false, T, T + 300), UINT32_MAX);  // one game locked: it stays
   CHECK_EQ(alternate_flip_in_ms(r, true, true, T, T + 300), UINT32_MAX);    // the remote's pick holds
+  // The idle playlist's 10-second turn: its last two seconds, and up to three late
+  CHECK_EQ(fav_dwell_ending(T, 10, T + 7), false);
+  CHECK_EQ(fav_dwell_ending(T, 10, T + 8), true);
+  CHECK_EQ(fav_dwell_ending(T, 10, T + 12), true);
+  CHECK_EQ(fav_dwell_ending(T, 10, T + 13), false);
   r.alternate = false;
   CHECK_EQ(alternate_flip_in_ms(r, false, true, T, T + 300), UINT32_MAX);   // Stick: no flip
   r.alternate = true;

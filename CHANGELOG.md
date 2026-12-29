@@ -59,6 +59,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 - 🗂️ Delete a playlist with a whole sport in it while the panel is going round old finals, and your team's live game comes up right away. The finals used to stay
 - 📶 After **Reset Wi-Fi**, a network you save on the hotspot page while the panel is still trying one from the app is no longer dropped
 - 🎮 A playlist you add on the device page never takes over the remote button or the hours of one that went away at the same time
+- 📊 Two or more of your teams' finals taking turns now show their **Game leaders** card and win chance chart too, not only the board and the line score
 - 🔑 When the app and the panel's hotspot page give it different passwords for the same Wi-Fi, the panel keeps the one that worked. The app's typo could hold up the next start by a minute
 - 🏈 With **Last play** on, the device page's Home says the last play once when the live picture isn't up, where it said it twice
 - 🥊 With the **UFC** chip on in Live games, the panel shows the bout that's on, from the first prelim on, where it counted down to the main event all evening

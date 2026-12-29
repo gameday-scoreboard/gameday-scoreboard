@@ -2690,6 +2690,18 @@ uint32_t GamedayComponent::alt_flip_in_ms_() const {
   return ::espn::alternate_flip_in_ms(r, pinned, other, this->fav_base_since_, now);
 }
 
+// Another favorite's game takes the board within about two seconds, so the
+// cards don't step for what is left (favorites.h fav_dwell_ending).
+// Asked once a second, so no list is built.
+bool GamedayComponent::fav_turn_ending_() const {
+  if (!this->favorites_mode_() || this->fav_shown_ < 0 || this->fav_.size() < 2 || this->time_ == nullptr)
+    return false;
+  if (this->fav_locked_)
+    return this->alt_flip_in_ms_() <= 2000;
+  return ::espn::fav_dwell_ending(this->fav_shown_since_, ::espn::kCountdownTurnS,
+                                  (int64_t) this->time_->timestamp_now());
+}
+
 // Favorite teams on Take turns, with the board's final in its first seconds and
 // another favorite's game next (favorites.h). Asked by the cards' ticks, so no
 // list is built.
@@ -4311,8 +4323,6 @@ const ::espn::GameLeaders *GamedayComponent::leaders_card_() const {
   return st == ::espn::LeadersStage::FINAL || !this->leaders_.find(this->game_.event_id)->half_shown ? l : nullptr;
 }
 
-bool GamedayComponent::leaders_card_due() const { return this->leaders_card_() != nullptr; }
-
 ::espn::LeadersCardText GamedayComponent::leaders_card(int width_px) const {
   const ::espn::GameLeaders *l = this->leaders_card_();
   if (l == nullptr)
@@ -4321,10 +4331,21 @@ bool GamedayComponent::leaders_card_due() const { return this->leaders_card_() !
                                    this->leaders_.other_side(this->game_.event_id, this->game_.team_id));
 }
 
-void GamedayComponent::leaders_turn_taken() {
-  ::espn::LeadersBook::Entry *e = this->leaders_.find(this->game_.event_id);
-  if (e != nullptr && e->stage == ::espn::LeadersStage::HALF)
-    e->half_shown = true;
+::espn::BoardCard GamedayComponent::board_card(uint8_t ready) {
+  ::espn::BoardTurns &turns = this->board_turns_;
+  if (this->logo_held_)
+    return turns.up.card;  // game_ is the next game already, the board still the last one
+  if (!this->game_.event_id.empty() && this->leaders_card_() == nullptr)
+    ready &= ~::espn::board_bit(::espn::CARD_LEADERS);
+  const ::espn::BoardCard card =
+      turns.show(::espn::card_event(this->game_.event_id), this->game_.state == GameState::POST, ready,
+                 this->final_up(), this->fav_turn_ending_(), this->countdown_shown_ != ::espn::CountdownCard::NONE,
+                 millis());
+  if (turns.leaders != 0) {
+    this->leaders_.turn_taken(turns.leaders);
+    turns.leaders = 0;
+  }
+  return card;
 }
 
 ::espn::WinPlot GamedayComponent::win_chart(int w, int h) const {

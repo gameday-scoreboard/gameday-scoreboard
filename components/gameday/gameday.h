@@ -71,6 +71,7 @@
 #include "fx_playlists.h"
 #include "game_leaders.h"
 #include "story_rows.h"
+#include "board_turns.h"
 #include "boot_button.h"
 #include "guard.h"
 #include "ha_events.h"
@@ -660,9 +661,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The card for the board's game, laid out for width_px; font 0 when none is
   // due (pages/gameday-live.yaml draws it in turns with the line score).
   ::espn::LeadersCardText leaders_card(int width_px) const;
-  bool leaders_card_due() const;
-  // The card's turn ended: at halftime it shows once, for a whole turn.
-  void leaders_turn_taken();
+  // Which of the board's cards is up (board_turns.h). ready: a board_bit for each
+  // card pages/gameday-live.yaml has laid out for the game. It asks after each
+  // update and once a second.
+  ::espn::BoardCard board_card(uint8_t ready);
   // The win chance chart (win_chart.h) for the board's game, laid out w by
   // h: not ok when none is due, Win chance is off or the panel saw too
   // little of the game. pages/gameday-live.yaml draws it in turns with the
@@ -1968,6 +1970,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t strip_quiet_ms_() const;
   // Favorite teams on Alternate: ms to the next flip, UINT32_MAX for none.
   uint32_t alt_flip_in_ms_() const;
+  bool fav_turn_ending_() const;
   // The day read in flight was stopped for Alternate's flip (strip_stop), so
   // it waits kStripRetryMs. Main loop only: set in loop(), read when the job
   // is applied, cleared when a day read starts.
@@ -3935,6 +3938,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The board's games' leaders (game_leaders.h): each one's summary as read
   // at halftime or the final, and the tries for it.
   ::espn::LeadersBook &leaders_{psram_object<::espn::LeadersBook>()};
+  ::espn::BoardTurns &board_turns_{psram_object<::espn::BoardTurns>()};  // main loop only
   Schedule &schedule_{psram_object<Schedule>()};  // in PSRAM
   uint32_t schedule_fetched_ms_{0};
   // Soccer: the fallback team's reads per competition (as Job::comps), the cup
