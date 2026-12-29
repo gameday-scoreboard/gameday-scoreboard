@@ -406,6 +406,7 @@ script:
           };
           for (int i = 0; i < 4; i++) put(lines[i], text[i]);
           lv_obj_set_hidden(id(boot_bar), !bar);
+          ::espn::boot_fix_keep().drawn = ::espn::boot_drawn_key(id(boot_layout_side), busy);
 
   # The timing for states that take turns (espn::BootQrTurns in
   # components/gameday/startup.h): sets boot_qr_frame to 0 for the state's
@@ -495,6 +496,14 @@ script:
               name = nets.empty() ? w->get_sta().get_ssid().str() : nets.front().ssid;
             }
             return name;
+          };
+          // Only when the lines change: boot_set_lines takes copies of its
+          // strings, and setup, a sign-in page and an outage can last hours.
+          auto set_lines = [](const ::espn::BootLines &l, int layout) {
+            const char *const shown[4] = {lv_label_get_text(id(boot_la)), lv_label_get_text(id(boot_lb)),
+                                          lv_label_get_text(id(boot_lc)), lv_label_get_text(id(boot_ld))};
+            if (!::espn::boot_lines_drawn(shown, ::espn::boot_fix_keep().drawn, l, layout))
+              id(boot_set_lines).execute(l.line[0], l.line[1], l.line[2], l.line[3], l.busy);
           };
           if (w->is_connected()) {
             // On Wi-Fi: what this join shows, which screen, its turns and
@@ -605,7 +614,7 @@ script:
                                         : ::espn::on_wifi_lines(s, id(boot_qr_frame), wide, addr, "");
               const int layout = big ? ::espn::on_wifi_big(l, shape, s, id(boot_qr_frame), addr, net, t) : s.side;
               id(boot_view).execute(layout, l.qr ? ::espn::QR_CODE_LINK : ::espn::QR_CODE_NONE);
-              id(boot_set_lines).execute(l.line[0], l.line[1], l.line[2], l.line[3], l.busy);
+              set_lines(l, layout);
             }
             ::espn::boot_fix_keep().bar_still = 0;
             if (id(boot_ip_shown_ms) == 0) {
@@ -727,13 +736,7 @@ script:
                                : (l.side >= 0 ? l.side : s.side) ? 1
                                : l.lead ? 2 : 0;
             id(boot_view).execute(layout, l.qr ? l.code : ::espn::QR_CODE_NONE);
-            // A fix only when the lines change: boot_set_lines takes copies
-            // of its strings, and an outage can last hours.
-            if (!fix || strcmp(lv_label_get_text(id(boot_la)), l.line[0]) != 0 ||
-                strcmp(lv_label_get_text(id(boot_lb)), l.line[1]) != 0 ||
-                strcmp(lv_label_get_text(id(boot_lc)), l.line[2]) != 0 ||
-                strcmp(lv_label_get_text(id(boot_ld)), l.line[3]) != 0)
-              id(boot_set_lines).execute(l.line[0], l.line[1], l.line[2], l.line[3], l.busy);
+            set_lines(l, layout);
             // Step 3's 3 minutes, as a bar that shrinks.
             keep.bar_still = (uint8_t) (l.left + 1);
             if (l.left >= 0) {

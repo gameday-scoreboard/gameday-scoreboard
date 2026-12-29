@@ -337,6 +337,33 @@ static void test_plain_lines() {
   }
 }
 
+// boot_refresh runs twice a second and writes the lines only when this says
+// the screen doesn't show them yet.
+static void test_drawn() {
+  const BootLines l{{"Scan to set up", "or open the Game Day app", "", ""}, true, true};
+  const char *const same[4] = {"Scan to set up", "or open the Game Day app", "", ""};
+  const uint8_t key = boot_drawn_key(BOOT_SIDE, true);
+  check(boot_lines_drawn(same, key, l, BOOT_SIDE), "the same screen isn't written again");
+  check(!boot_lines_drawn(same, 0, l, BOOT_SIDE), "the first lines after a start are written");
+  check(!boot_lines_drawn(same, key, l, BOOT_FULL), "another layout is");
+  BootLines still = l;
+  still.busy = false;
+  check(!boot_lines_drawn(same, key, still, BOOT_SIDE), "a bar that stops moving is");
+  check(boot_lines_drawn(same, boot_drawn_key(BOOT_SIDE, false), still, BOOT_SIDE), "once");
+  for (int i = 0; i < 4; i++) {
+    BootLines other = l;
+    other.line[i] = "Unplug it to use";
+    check(!boot_lines_drawn(same, key, other, BOOT_SIDE), "a new line " + std::to_string(i + 1) + " is");
+  }
+  for (int a = BOOT_FULL; a <= BOOT_NAMES; a++) {
+    check(boot_drawn_key(a, false) != 0 && boot_drawn_key(a, true) != 0, "a drawn screen's key is never 0");
+    for (int b = BOOT_FULL; b <= BOOT_NAMES; b++)
+      check(boot_drawn_key(a, true) != boot_drawn_key(b, false) &&
+                (a == b || boot_drawn_key(a, true) != boot_drawn_key(b, true)),
+            "every layout has its own key");
+  }
+}
+
 int main() {
   test_shapes();
   test_setup();
@@ -345,6 +372,7 @@ int main() {
   test_long_names();
   test_on_wifi();
   test_plain_lines();
+  test_drawn();
   std::printf("test_boot_big: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
