@@ -104,7 +104,7 @@ On iPhone, the app's **Pictures** tab adds a video clip too. Tap **+** and pick 
 :::
 
 :::note[Coming in the next app update]
-On Android, the app's **Pictures** tab adds a video clip too. Tap **Add** and pick a video from your phone, and a **Video clip** screen opens with the same **Starts at**, **Length** and **Fill the screen**, plus a name. The phone makes the GIF the same way the device page does. If the video is upright and your panel is wide, a line under the preview says a video taken sideways fits better; you can still add it. Tap **Add to panel** to send it. A video that lives only in Google Photos has to download to the phone first: open it there once.
+On Android, the app's **Pictures** tab adds a video clip too. Tap **Add** and pick a video from your phone, and a **Video clip** screen opens with the same **Starts at**, **Length** and **Fill the screen**, plus a name. The phone makes the GIF the same way the device page does. If the video is upright and your panel is wide, a line under the preview says a video taken sideways fits better; you can still add it. Tap **Add to panel** to send it.
 :::
 
 ### When the library's pictures show

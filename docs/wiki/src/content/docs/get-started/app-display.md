@@ -86,11 +86,11 @@ On iPhone, the **Pictures** tab's **+** takes a video too. A video opens **Video
 :::
 
 :::note[Coming in the next app update]
-On Android, **Add** on the **Pictures** tab takes a video too, with the same **Video clip** screen: **Starts at**, **Length**, **Fill the screen** and a name under the GIF as the panel will show it. Tap **Add to panel** to send it. See [Add a video clip](/using/pictures/#add-a-video-clip).
+On Android, a panel with a [picture library](/using/pictures/#the-picture-library) gets a fifth tab too, **Pictures**, between **Teams** and **Display**: the library's pictures in tiles, **Add** to pick one from your phone's photos, which opens a fit screen for a photo and sends a GIF as it is, and **Select** to delete several. Tap a picture for **Show now**, **Edit fit** (a photo only), **When it plays**, **Rename** and **Delete picture**. **Edit fit** starts from the whole photo while the phone you added it from still has it, else from the picture on the panel. Once the library has a picture, **Pictures** under **Between games** on the **Display** tab hides. A panel without the library keeps four tabs and that Pictures page.
 :::
 
 :::note[Coming in the next app update]
-On Android, a panel with a [picture library](/using/pictures/#the-picture-library) gets a fifth tab too, **Pictures**, between **Teams** and **Display**: the library's pictures in tiles, **Add** to pick one from your phone's photos, which opens a fit screen for a photo and sends a GIF as it is, and **Select** to delete several. Tap a picture for **Show now**, **Edit fit** (a photo only), **When it plays**, **Rename** and **Delete picture**. **Edit fit** starts from the whole photo while the phone you added it from still has it, else from the picture on the panel. Once the library has a picture, **Pictures** under **Between games** on the **Display** tab hides. A panel without the library keeps four tabs and that Pictures page.
+On Android, **Add** on the **Pictures** tab takes a video too, with the same **Video clip** screen: **Starts at**, **Length**, **Fill the screen** and a name under the GIF as the panel will show it. Tap **Add to panel** to send it. See [Add a video clip](/using/pictures/#add-a-video-clip).
 :::
 
 :::note[Coming in the next app update]
