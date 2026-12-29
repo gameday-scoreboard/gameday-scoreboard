@@ -335,25 +335,67 @@ inline uint64_t ufc_due(const UfcCard &c, const UfcFollow &f, uint32_t held, int
 // on the day are UFC's and golf's, every 30 minutes. Lit, a page coming up
 // clears ok_ms to read again and keeps what it has meanwhile.
 constexpr uint32_t kSportFreshMs = 40 * 60 * 1000;
+inline bool sport_fresh(uint32_t ok_ms, uint32_t now) { return ok_ms != 0 && now - ok_ms <= kSportFreshMs; }
 inline bool sport_read_known(bool dark, bool valid, uint32_t ok_ms, uint32_t now) {
-  return valid && (!dark || (ok_ms != 0 && now - ok_ms <= kSportFreshMs));
+  return valid && (!dark || sport_fresh(ok_ms, now));
+}
+
+// The same for a race on a lit screen. Its live timing is read from another
+// address than the weekend: while that still says the session on now is under
+// way, the race counts with the weekend's reads failing.
+inline bool race_fresh(const F1Weekend &w, const F1Race &r, uint32_t week_ok_ms, uint32_t round_ok_ms, uint32_t now_ms,
+                       int64_t now) {
+  if (sport_fresh(week_ok_ms, now_ms))
+    return true;
+  const int s = f1_active(w, now);
+  return s >= 0 && r.state == F1State::IN && r.comp == w.s[s].comp && sport_fresh(round_ok_ms, now_ms);
+}
+
+// What the tours read say about golf, one golf_look for each.
+struct GolfLook {
+  bool on{false};     // a round is on
+  bool due{false};    // and a followed golfer is on the course in it
+  bool known{true};   // every tour was read lately enough to tell, on a dark screen
+  bool fresh{false};  // on, by a leaderboard that isn't old (kGolfOldSecs)
+  bool mine{false};   // due, by one that isn't
+};
+// live: by the Golf chip, not the followed golfers. ok_ms and now_ms: as for
+// sport_read_known. now: the clock.
+inline void golf_look(GolfLook &g, const GolfBoard &b, bool live, bool dark, uint32_t ok_ms, uint32_t now_ms,
+                      int64_t now) {
+  // One tour's old board doesn't hide another's
+  if (!sport_read_known(dark, b.valid, ok_ms, now_ms)) {
+    g.known = false;
+    return;
+  }
+  const bool due = golf_on_course(b), on = live ? golf_round_on(b) : golf_on_for(b);
+  const bool fresh = now - b.read_epoch <= kGolfOldSecs;
+  g.on = g.on || on;
+  g.due = g.due || due;
+  g.fresh = g.fresh || (on && fresh);
+  g.mine = g.mine || (due && fresh);
 }
 
 // One sport for After the game and Game-day wake. shown: the Scoreboard puts
 // it up at all, by a pick or a chip. known: sport_read_known. due: the id of
 // the session or bout, 0 for none due. Golf has no id to tell one golfer's
 // round from another's, so 1. mine: the one on has a driver, golfer or fighter
-// the owner follows, not only a chip.
+// the owner follows, not only a chip. fresh: by a read recent enough to keep a
+// dimmed night bright and an update waiting. After the game and the wake don't
+// ask: a panel they turned off over failing reads wouldn't come back for the
+// rest of the race.
 static_assert(kLiveSportsAll < (1u << kSportBits), "a new sport needs a place in SportsOn::event");
 inline void sport_note(SportsOn &s, uint8_t bit, bool shown, bool known, bool on, uint64_t due,
-                       bool mine) {
+                       bool mine, bool fresh = true) {
   if (!shown || known)
     s.read |= bit;
   if (!shown || !known)
     return;
   if (on)
     s.on |= bit;
-  if (on && mine)
+  if (on && !fresh)
+    s.old |= bit;
+  if (on && mine && fresh)
     s.mine |= bit;
   if (due == 0)
     return;
@@ -367,8 +409,8 @@ inline void sport_note(SportsOn &s, uint8_t bit, bool shown, bool known, bool on
 // the page is up. known: every tour's read is recent. One tour's round can
 // have the page up while another's reads fail, and that says nothing of the
 // other's golfer: the wake keeps that they were turned off by hand.
-inline void golf_note(SportsOn &s, bool shown, bool known, bool on, bool due, bool mine) {
-  sport_note(s, kLiveGolf, shown, known || on, on, due ? 1 : 0, mine);
+inline void golf_note(SportsOn &s, bool shown, bool known, bool on, bool due, bool mine, bool fresh = true) {
+  sport_note(s, kLiveGolf, shown, known || on, on, due ? 1 : 0, mine, fresh);
   if (shown && !known && !due)
     s.read &= (uint8_t) ~kLiveGolf;
 }
