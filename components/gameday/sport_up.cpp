@@ -261,13 +261,12 @@ void GamedayComponent::sport_tick_() {
       if ((slots & (1u << s)) != 0)
         ::espn::golf_look(golf, this->golf_->board[s], live, dark, this->golf_->read_ms[s], now, t);
     const uint32_t held = this->ufc_held_();
-    const bool ufc = this->ufc_follows_() && (live ? ::espn::ufc_any_on(this->ufc_.card, held)
-                                                   : ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held));
-    ::espn::sport_note(p.on, ::espn::kLiveUfc, this->ufc_follows_(),
+    const bool bout = ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held), ufc_shown = this->ufc_follows_();
+    const bool ufc = ufc_shown && (live ? ::espn::ufc_any_on(this->ufc_.card, held) : bout);
+    ::espn::sport_note(p.on, ::espn::kLiveUfc, ufc_shown,
                        ::espn::sport_read_known(dark, this->ufc_.card.valid, this->ufc_.ok_ms, now), ufc,
                        ::espn::ufc_due(this->ufc_.card, this->ufc_.follow, held, t, lead),
-                       ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held),
-                       ::espn::sport_fresh(this->ufc_.ok_ms, now));
+                       bout, ::espn::sport_fresh(this->ufc_.ok_ms, now));
 #if RACING_BOARDS()
     for (const BoardData &d : this->boards_.of)
       racing(d.series().chip, d, this->board_follows_(d), d.driver.id != 0);
