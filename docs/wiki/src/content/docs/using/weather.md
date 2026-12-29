@@ -112,7 +112,7 @@ The big picture is at the left of the screen (top middle on two rows of two): th
 
 | Poster | When it shows |
 |---|---|
-| **Storms**: the chance and the likeliest hour | A storm is forecast in the next few hours |
+| **Storms**: the hour they start, like **8 PM**, with **Now** if it's this hour | A storm is forecast in the next few hours, and rain is at least 5% likely in its hour |
 | **UV**: the index, from **Low** to **Extreme** | The sun is up and it isn't raining |
 | **Gusts** | 15 mph (24 km/h) or more |
 | **Rain**: today's total, with what is still to come | Any rain today, and no snow falling |
@@ -123,7 +123,7 @@ The big picture is at the left of the screen (top middle on two rows of two): th
 | **Dew point**: from **Dry** to **Oppressive** (**Soupy** where that doesn't fit) | Always |
 | **Visibility** and **Clouds** | Always |
 
-What matters now, like a storm on the way, strong sun or deep snow, goes first, and one of them comes back after every two others. A reading your weather source doesn't have gets no poster: Pirate Weather has no snow depth, and Tomorrow.io has it only in places. With Tomorrow.io, **Rain** can leave out what fell earlier today.
+What matters now, like a storm on the way, strong sun or deep snow, goes first, and one of them comes back after every two others. A reading your weather source doesn't have gets no poster: Pirate Weather has no snow depth, and Tomorrow.io has it only in places. With Tomorrow.io, **Rain** is only what is still to come today, up to midnight.
 
 With **Take turns**, the page comes up in the next look each time it goes up: when somebody picks **Weather** under **Choose what to show**, when **After the final** puts it up, when the panel restarts on it, and when the screen comes back on after the night schedule or **Panel on** turned it off. It doesn't change looks while it's up.
 

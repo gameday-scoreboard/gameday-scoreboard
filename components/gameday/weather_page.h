@@ -553,6 +553,17 @@ inline float wx_moon_phase(int64_t epoch) {
   return (float) (s < 0 ? s + kRoundS : s) / (float) kRoundS;
 }
 
+// Night at now_min by the day's sunrise and sunset, which a forecast read
+// before one of them still has right; its own word without the two.
+inline bool wx_night_now(const WxForecast &f, int32_t now_min) {
+  const uint32_t day = (uint32_t) (now_min / 1440 - f.day0);
+  if (day >= kWxSunDays || f.sunrise[day] == kWxNoSun || f.sunset[day] == kWxNoSun)
+    return f.night;
+  const int32_t m = now_min % 1440, rise = f.sunrise[day], set = f.sunset[day];
+  // The last part turns it around for a sunset past midnight, in the early hours
+  return ((m < rise) == (m < set)) != (set < rise);
+}
+
 // The posters' readings: what the source gave, and what the panel works out
 // itself, the storms from the hours ahead, the heat and the moon.
 inline void wx_posters_fill(WxpData &d, const WxPageIn &in, const WxForecast &f, int32_t now_hour) {
@@ -563,7 +574,7 @@ inline void wx_posters_fill(WxpData &d, const WxPageIn &in, const WxForecast &f,
     return v != kWxNoFact;
   };
   d.metric = !in.fahrenheit;
-  d.night = f.night;
+  d.night = wx_night_now(f, in.now_min);
   d.code = f.code;
   d.temp = (int16_t) wx_deg(f.t10, in.fahrenheit);
   d.hi = (int16_t) wx_deg(f.today.hi10, in.fahrenheit);
@@ -604,17 +615,19 @@ inline void wx_posters_fill(WxpData &d, const WxPageIn &in, const WxForecast &f,
     d.set(WxpKind::MOON);
     d.moon = wx_moon_phase(in.epoch);
   }
-  // The likeliest hour of those forecast as storms, of the next few
+  // The first hour forecast as storms, of the next few. A storm brings rain,
+  // so where rain is under 5% likely it isn't one to tell of
   constexpr int kStormHours = 7;
   d.hour = d.storm_hour = (uint8_t) (now_hour % 24);
   int32_t h = now_hour;
   for (int i = 0; i < kStormHours; i++, h = wx_hour_on(f, h, 1)) {
     const WxHourly *w = wx_hour_at(f, h);
-    if (w == nullptr || w->code < 95 || w->code > 99 || w->pop <= d.storm)
+    if (w == nullptr || w->code < 95 || w->code > 99 || (w->pop >= 0 && w->pop < 5))
       continue;
+    if (!d.has(WxpKind::STORM))
+      d.storm_hour = (uint8_t) (h % 24);
     d.set(WxpKind::STORM);
-    d.storm = w->pop;
-    d.storm_hour = (uint8_t) (h % 24);
+    d.storm = std::max(d.storm, (float) w->pop);
   }
 }
 

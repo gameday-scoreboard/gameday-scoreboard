@@ -131,24 +131,18 @@ bool parse_tomorrow(TInput &input, float lat, float lon, int64_t now_at, WxForec
   f.today.hi10 = std::max(f.today.hi10, f.t10);
   f.today.lo10 = std::min(f.today.lo10, f.t10);
 
-  // Today's rain. The day's own number isn't documented as a total, and could
-  // be its wettest hour, so the hours still to come are added up too and the
-  // larger is used: rain from earlier today may be missing. An hour's is what
-  // fell in the hour before it.
-  float rain = -1;
-  for (JsonObjectConst r : days)
-    if (wx_local_minutes(r["startTime"].as<const char *>()) / 1440 == f.day0)
-      rain = r["values"]["rainAccumulation"] | -1.0f;
+  // Today's rain is the hours still to come, up to midnight: the day's own
+  // number runs from 6 AM to 6 AM. Rain from earlier today is missing. An
+  // hour's is what fell in the hour before it, so the one that is over is out.
   float ahead = -1;
   for (JsonObjectConst r : hours) {
     const int64_t t = own_epoch(r["startTime"].as<const char *>());
     const float fell = r["values"]["rainAccumulation"] | -1.0f;
-    if (t > 0 && fell >= 0 && fell < 12.6f && (t + offset(t) - 1) / 86400 == f.day0)
+    if (t > at && fell >= 0 && fell < 12.6f && (t + offset(t) - 1) / 86400 == f.day0)
       ahead = std::max(ahead, 0.0f) + fell;
   }
-  rain = std::max(rain, ahead);
-  if (rain >= 0 && rain <= 12.6f)
-    f.more.rain100 = (int16_t) lroundf(rain * 2540);
+  if (ahead >= 0 && ahead <= 12.6f)
+    f.more.rain100 = (int16_t) lroundf(ahead * 2540);
 
   OwnHours to(f, offset, lat, lon);
   for (JsonObjectConst r : hours) {
