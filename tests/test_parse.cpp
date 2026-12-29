@@ -15471,7 +15471,10 @@ static void test_fav_action() {
   // A game the board didn't jump to keeps the plain minute.
   CHECK(action_holds(1000, 1059, 0, 90));
   CHECK(!action_holds(1000, 1060, 0, 90));
-  // So does the action once a read that waited has shown it, 70 s after the jump.
+  // The first read after a jump skips the delay too, so it changes nothing.
+  CHECK(action_holds(1002, 1121, 1000, 60));
+  CHECK(!action_holds(1002, 1122, 1000, 60));
+  // The plain minute is back once a read that waited has shown it, 70 s after the jump.
   CHECK(action_holds(1070, 1129, 1000, 60));
   CHECK(!action_holds(1070, 1130, 1000, 60));
   // A touchdown read 20 s after the jump is up 60 s later, at 80 s, with the
