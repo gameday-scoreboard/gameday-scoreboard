@@ -194,18 +194,18 @@ previews the site.
 - Commit messages are one plain sentence about what changed for the
   person watching the panel, like "Name each panel's hotspot after its
   suffix".
-- If owners will notice your change, add one bullet for it under
-  `## Unreleased` at the top of CHANGELOG.md, in the group it belongs to
-  (`### ⚠️ Heads up`, `### ✨ New` or `### 🐛 Fixes`): one short line
-  for the person who owns the panel, starting with an emoji, like
-  "- 🎵 Playlists: group your favorites and play just that group". The
+- If owners will notice your change, add one small file for it,
+  `changelog/<branch>.md` ([the format](changelog/README.md)): one short
+  line for the person who owns the panel, starting with its group
+  (`heads-up`, `new` or `fix`) and an emoji, like
+  "- new: 🎵 Playlists: group your favorites and play just that group". The
   detail belongs on the docs page. If your change belongs to a feature
-  that already has a line, update that line instead. The section starts
-  with a one-line summary of the release so far; write it if you add the
-  first bullet. CI checks the section's shape; when owners won't notice
+  that already has a line, update that line instead. The release also has
+  a short summary: add a `- summary: ...` line when your change is among its
+  biggest news, or when CI says there is none yet. When owners won't notice
   your change, say so in the PR description: `No changelog line: <why>`.
-  Leave the released sections and the version number alone; the
-  maintainers turn `## Unreleased` into the release when it goes out.
+  Leave CHANGELOG.md and the version number alone; the maintainers move
+  the lines there when a release goes out.
 
 ### Things we won't merge
 

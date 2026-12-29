@@ -14,7 +14,8 @@ on that runs that version:
      "changes": ["every changelog line", ...],       all of them
      "try": [{"do": "...", "see": "..."}, ...]}      all of them
 
-Only what the beta before didn't have is in it. The beta before is --before:
+The changelog is CHANGELOG.md with the lines in changelog/ put in
+(scripts/changelog_check.py). Only what the beta before didn't have is in it. The beta before is --before:
 beta only moves by merging dev, so it is the first parent of the new commit.
 "new" is the changelog's summary line, and empty when an earlier beta already
 had that summary: the page and the apps then show the first of "changes". "try" is the `- try:` lines in beta-tests/.
@@ -28,6 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import beta_tests  # noqa: E402
+import changelog_check  # noqa: E402
 
 SHORT = 3
 
@@ -42,14 +44,21 @@ def sentences(text):
     return [s for s in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])", text.strip()) if s]
 
 
-def newest(changelog):
-    """(summary, [lines]) of the changelog's first section."""
-    section = re.split(r"^## (?!#)", changelog, flags=re.M)[1:2]
-    rows = section[0].splitlines()[1:] if section else []
-    summary = next((r for r in rows if r.strip()), "")
-    if summary.startswith(("#", "- ")):
-        summary = ""
-    return plain(summary), [plain(r[2:]) for r in rows if r.startswith("- ")]
+def newest(changelog, old=()):
+    """(summary, [lines]) the changelog's top sections have and old, the beta before's lines, lacks.
+
+    Two sections when a line reached dev after the release prep: Unreleased, and the version under it."""
+    summary, lines = "", []
+    for section in re.split(r"^## (?!#)", changelog, flags=re.M)[1:]:
+        rows = section.splitlines()[1:]
+        fresh = [r for r in (plain(r[2:]) for r in rows if r.startswith("- ")) if r not in old]
+        if not fresh:
+            break
+        lines += fresh
+        lead = plain(next(r for r in rows if r.strip()))
+        if not summary and not lead.startswith(("#", "- ")) and lead not in old:
+            summary = lead
+    return summary, lines
 
 
 def split_try(text):
@@ -60,11 +69,8 @@ def split_try(text):
 
 def notes(version, now, before, tests):
     """The document, or None when the beta before had it all. now and before are changelogs."""
-    summary, lines = newest(now)
-    had = {plain(r[2:]) for r in before.splitlines() if r.startswith("- ")}
-    changes = [c for c in lines if c not in had]
-    old = {plain(r) for r in before.splitlines()}
-    new = sentences(summary) if summary and summary not in old else []
+    summary, changes = newest(now, {plain(r[2:] if r.startswith("- ") else r) for r in before.splitlines()})
+    new = sentences(summary)
     tries = [split_try(t["text"]) for t in tests if t["who"] == "try"]
     if not changes and not tries:
         return None
@@ -90,6 +96,11 @@ def selftest():
     # The release prep only renames Unreleased, which is nothing new.
     assert notes("x", now, now.replace("## v2026.12.2", "## Unreleased"), []) is None
     assert notes("x", now, now, tests)["new"] == []
+    # A line that reached dev after the prep is in a file, and the version's own lines still count.
+    late = changelog_check.fold(now, {"changelog/golf.md": "- new: ⛳ Golf\n"})
+    d = notes("x", late, before, [])
+    assert d["new"][0] == "See two games at once." and d["changes"] == ["⛳ Golf", "📺 Games on screen is new", "🌤️ Weather"], d
+    assert notes("x", late, now, [])["changes"] == ["⛳ Golf"]
     assert newest("# Changelog\n") == ("", []) and newest("## Unreleased\n\n### New\n\n- a\n") == ("", ["a"])
     print("beta_notes selftest ok")
 
@@ -108,7 +119,8 @@ def main():
     if not args.version:
         ap.error("which version?")
     before = args.before or args.ref + "^1"
-    now, old = (beta_tests.git("show", f"{r}:CHANGELOG.md") for r in (args.ref, before))
+    now, old = (changelog_check.fold(beta_tests.git("show", f"{r}:CHANGELOG.md"), changelog_check.files_at(r))
+                for r in (args.ref, before))
     doc = notes(args.version, now, old, beta_tests.unreleased(args.ref, before))
     if doc is None:
         print("Nothing new since the beta before, so no notes.")

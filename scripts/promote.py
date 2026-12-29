@@ -5,18 +5,20 @@
     python3 scripts/promote.py --dry-run    # say what it would do, change nothing
     python3 scripts/promote.py --selftest
 
-dev stays ready to release (the PR checks in docs-check.yml keep the
-CHANGELOG's Unreleased section in its released shape and keep "Coming in the
-next release" notes out of the docs), so naming the release is mechanical:
+dev stays ready to release (the PR checks in docs-check.yml keep the lines in
+changelog/ in their released shape and keep "Coming in the next release"
+notes out of the docs), so naming the release is mechanical:
 
-1. Check origin/dev: Unreleased has a summary line and bullets
+1. Check origin/dev: the unreleased changes have a summary line and bullets
    (scripts/changelog_check.py), no version that never shipped still has a
    section of its own, and no docs page has a next-release note.
 2. Work out the version the way a beta does (scripts/beta_version.py): the
    newest tag plus one, or YYYY.M.0 in a new month.
-3. Open "Release prep: vX.Y.Z" into dev, which renames `## Unreleased` to
-   `## vX.Y.Z`, sets `version` in firmware/gameday-common.yaml and deletes
-   the beta-tests files that already shipped, wait for its checks and merge it.
+3. Open "Release prep: vX.Y.Z" into dev, which moves the lines in changelog/,
+   and any under `## Unreleased`, to `## vX.Y.Z` in CHANGELOG.md, sets
+   `version` in firmware/gameday-common.yaml and deletes the changelog files
+   it moved and the beta-tests files that already shipped, wait for its checks
+   and merge it.
 4. Open "Promote dev to beta for vX.Y.Z", with what to test on the beta
    (scripts/beta_tests.py) in its description. The promotion is never merged
    here: it merges on the repo owner's go, once its checks are green.
@@ -62,7 +64,7 @@ def rename_unreleased(text, version):
     """CHANGELOG text with `## Unreleased` renamed to `## v<version>`."""
     new, n = re.subn(r"^## Unreleased[ \t]*$", f"## v{version}", text, count=1, flags=re.M)
     if n != 1:
-        raise SystemExit("CHANGELOG.md has no '## Unreleased' section to release.")
+        raise SystemExit("There's nothing in changelog/ or under '## Unreleased' to release.")
     return new
 
 
@@ -93,15 +95,17 @@ def left_behind(changelog, tags):
     return out
 
 
-def problems_on(changelog, note_hits, tags):
-    """What stops origin/dev from being released as it stands. tags: the release tags."""
-    problems = changelog_check.check_unreleased(changelog)
+def problems_on(raw, files, note_hits, tags):
+    """What stops origin/dev from being released as it stands: CHANGELOG.md, {path: text}
+    from changelog/, next-release notes in the docs. tags: the release tags."""
+    problems = changelog_check.check(raw, files)
+    changelog = changelog_check.fold(raw, files)
     for heading in left_behind(changelog, tags):
         problems.append(f"CHANGELOG.md still has '## {heading}', which was never released, so its lines would be in "
-                        "no release's notes. Fold them into '## Unreleased', the Heads up lines first.")
+                        "no release's notes. Move them into a file in changelog/ and take the section out.")
     body = changelog_check.sections(changelog).get("Unreleased", "")
     if not any(l.startswith("- ") for l in body.splitlines()):
-        problems.append("There's nothing under '## Unreleased' to release.")
+        problems.append("There's nothing in changelog/ or under '## Unreleased' to release.")
     for hit in note_hits:
         problems.append(f"A '{NOTE}' note is still in the docs: {hit}")
     return problems
@@ -135,10 +139,10 @@ def prep_body(version):
     """The release prep PR's description. It passes the PR checks in
     docs-check.yml: the no-docs line, the Not tested line and the no beta
     test line (scripts/pr_check.py)."""
-    return (f"Names the release on dev: `## Unreleased` becomes `## v{version}` in CHANGELOG.md "
+    return (f"Names the release on dev: the lines in changelog/ move to `## v{version}` in CHANGELOG.md "
             f"and `version` in {YAML} is `{version}`. Made by scripts/promote.py.\n\n"
             "No owner-visible change, no docs: the release's notes and docs went in with each change.\n\n"
-            "Not tested: nothing new, it only renames a heading and sets the version; "
+            "Not tested: nothing new, it only moves the release's lines and sets the version; "
             "each change was tested in its own PR.\n\n"
             "No beta test: each change brought its own.\n")
 
@@ -153,13 +157,15 @@ def prep(version, dry_run):
         run("git", "worktree", "add", "-B", branch, str(wt), DEV)
         try:
             cl = wt / "CHANGELOG.md"
-            cl.write_text(rename_unreleased(cl.read_text(encoding="utf-8"), version), encoding="utf-8", newline="\n")
+            lines = changelog_check.files_here(wt)
+            text = changelog_check.fold(cl.read_text(encoding="utf-8"), lines)
+            cl.write_text(rename_unreleased(text, version), encoding="utf-8", newline="\n")
             y = wt / YAML
             y.write_text(set_version(y.read_text(encoding="utf-8"), version), encoding="utf-8", newline="\n")
             run("git", "add", "CHANGELOG.md", YAML, cwd=wt)
-            shipped = beta_tests.shipped(DEV)
-            if shipped:
-                run("git", "rm", "-q", "--", *shipped, cwd=wt)
+            done = [*lines, *beta_tests.shipped(DEV)]
+            if done:
+                run("git", "rm", "-q", "--", *done, cwd=wt)
             run("git", "commit", "-m", f"Release prep: v{version}", cwd=wt)
             run("git", "push", "-u", "origin", branch, cwd=wt)
         finally:
@@ -199,7 +205,7 @@ def promote(version, prep_number, dry_run):
         if body:
             print("Its description " + ("would gain" if dry_run else "gained") + " the new lines to test.")
         return
-    changelog = show(DEV, "CHANGELOG.md")
+    changelog = changelog_check.fold(show(DEV, "CHANGELOG.md"), changelog_check.files_at(DEV))
     notes = section_text(changelog, f"v{version}")
     if dry_run and not notes:  # the prep that renames the heading hasn't run
         notes = section_text(changelog, "Unreleased")
@@ -230,17 +236,21 @@ def selftest():
     assert yaml_version(set_version(y, "2026.11.2")) == "2026.11.2"
     assert 'comment: "v${version}"' in set_version(y, "2026.11.2")
     tags = ["v2026.11.1", "v2026.11.0"]
-    assert problems_on(cl, [], tags) == []
-    assert any("nothing" in p for p in problems_on("# Changelog\n\n## Unreleased\n\n## v1.0.0\n", [], ["v1.0.0"]))
-    assert any(NOTE in p for p in problems_on(cl, ["docs/x.md:3"], tags))
+    assert problems_on(cl, {}, [], tags) == []
+    golf = {"changelog/golf.md": "- new: ⛳ Golf\n"}
+    assert problems_on(cl, golf, [], tags) == [] and problems_on(cl, {"changelog/golf.md": "Golf\n"}, [], tags)
+    moved = rename_unreleased(changelog_check.fold(cl, golf), "2026.11.2")
+    assert "## v2026.11.2\n\nS.\n\n### ✨ New\n\n- 🏒 x\n- ⛳ Golf\n\n## v2026.11.1" in moved, moved
+    assert any("nothing" in p for p in problems_on("# Changelog\n\n## Unreleased\n\n## v1.0.0\n", {}, [], ["v1.0.0"]))
+    assert any(NOTE in p for p in problems_on(cl, {}, ["docs/x.md:3"], tags))
     # v2026.11.2 went to beta and was never tagged: its section can't stay behind.
     beta = "## v2026.11.2\n\nB.\n\n### ⚠️ Heads up\n\n- 🔑 y\n\n"
-    behind = problems_on(cl.replace("## v2026.11.1", beta + "## v2026.11.1"), [], tags)
+    behind = problems_on(cl.replace("## v2026.11.1", beta + "## v2026.11.1"), {}, [], tags)
     assert len(behind) == 1 and "'## v2026.11.2'" in behind[0], behind
     folded = cl.replace("### ✨ New", "### ⚠️ Heads up\n\n- 🔑 y\n\n### ✨ New")
-    assert problems_on(folded, [], tags) == []
+    assert problems_on(folded, {}, [], tags) == []
     # Only sections above the newest release count: an old one nobody tagged is history.
-    assert problems_on(cl + "\n## v2026.10.9\n\nOlder.\n", [], tags) == []
+    assert problems_on(cl + "\n## v2026.10.9\n\nOlder.\n", {}, [], tags) == []
     assert section_text(out, "v2026.11.2").startswith("S.")
     # v2026.11.2 on beta and untagged, more under Unreleased since: the next is .3.
     assert past_untagged("2026.11.2", cl.replace("## v2026.11.1", "## v2026.11.2")) == "2026.11.3"
@@ -270,7 +280,8 @@ def main():
         global DEV
         DEV = args.dev_ref
     run("git", "fetch", "origin", "--tags", "--quiet")
-    changelog = show(DEV, "CHANGELOG.md")
+    raw, files = show(DEV, "CHANGELOG.md"), changelog_check.files_at(DEV)
+    changelog = changelog_check.fold(raw, files)
     yaml_v = yaml_version(show(DEV, YAML))
     tags = beta_version.remote_tags()
     now = datetime.datetime.now(zoneinfo.ZoneInfo("America/Chicago"))
@@ -282,13 +293,15 @@ def main():
     else:
         hits = subprocess.run(["git", "grep", "-n", NOTE, DEV, "--", "docs/wiki/src"],
                               cwd=ROOT, text=True, encoding="utf-8", capture_output=True).stdout.splitlines()
-        problems = problems_on(changelog, hits, tags)
+        problems = problems_on(raw, files, hits, tags)
         if problems:
             for p in problems:
                 print(f"error: {p}")
             print("Fix these on dev first; dev isn't ready to release.")
             return 1
         print(f"dev is ready to release as v{version}.")
+        for path in changelog_check.summaries(raw, files)[1]:
+            print(f"The summary line has no room for the one in {path}.")
         prep_number = prep(version, args.dry_run)
     promote(version, prep_number, args.dry_run)
     return 0
