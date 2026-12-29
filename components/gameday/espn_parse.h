@@ -915,7 +915,9 @@ std::string soccer_clock_text(const GameSnapshot &s);
 std::string soccer_final_text(const GameSnapshot &s);  // "Full time", "PSG win 4-3 on penalties"
 Splash soccer_splash(const GameSnapshot &prev, const GameSnapshot &cur, bool opponent_splashes, bool neutral);
 // The latest goal for the 128-wide situation row, at most `max` characters:
-// "52' Saka", "55' Hany OG", "52' Saka (P)". "" before the first goal.
+// "52' Saka", "55' Hany OG", "52' Saka (P)". A long name takes the added
+// time's room, then the minute's: "45' Lescano", "Bellingham". "" before the
+// first goal.
 std::string soccer_situation(const GameSnapshot &s, size_t max = 12);
 #if SOCCER_TWO_LEGS()
 // A second leg's total once it is on: "ATM 7-5 agg", "2-2 agg". "" in any other game.

@@ -279,6 +279,53 @@ static void test_scoreboard_live() {
   CHECK(!parse_scoreboard_str(json, "1", kBoise, x));
 }
 
+// Control characters in ESPN's texts are read as spaces, so the state the
+// device page reads is JSON (RFC 8259 allows none unescaped in a string).
+static void test_control_characters() {
+  JsonDocument ev;
+  CHECK(!deserializeJson(ev, slurp("fixtures/event_nfl_super_bowl.json")));
+  JsonObject comp = ev["competitions"][0];
+  comp["venue"]["fullName"] = "Ball\vArena";
+  comp["broadcasts"][0]["names"][0] = "FOX\x01Sports";
+  comp["notes"][0]["headline"] = "Super\x1f\x42owl\x0bLX";
+  comp["odds"][0]["details"] = "SEA\x7f-3\t";
+  ev["status"]["type"]["shortDetail"] = "Final\nMontr\xC3\xA9\x61l";
+  std::string json;
+  serializeJson(ev, json);
+
+  // As ESPN would send it, valid JSON: the ones ArduinoJson wrote raw, escaped
+  std::string sent;
+  int escaped = 0;
+  for (unsigned char c : json) {
+    if (c >= 0x20) {
+      sent += (char) c;
+      continue;
+    }
+    char u[8];
+    snprintf(u, sizeof(u), "\\u%04x", c);
+    sent += u;
+    escaped++;
+  }
+  CHECK_EQ(escaped, 4);
+  GameSnapshot s;
+  CHECK(parse_event_str(sent, Sport::FOOTBALL, 26, s, "401772988"));
+  CHECK_EQ(s.venue, std::string("Ball Arena"));
+  CHECK_EQ(s.tv, std::string("FOX Sports"));
+  CHECK_EQ(s.game_name, std::string("Super Bowl LX"));
+  CHECK_EQ(s.odds, std::string("SEA -3 "));
+  CHECK_EQ(s.short_detail, std::string("Final Montr\xC3\xA9\x61l"));  // letters past ASCII stay
+
+  JsonDocument state;
+  state["venue"] = s.venue;
+  state["tv"] = s.tv;
+  state["gn"] = s.game_name;
+  state["odds"] = s.odds;
+  state["detail"] = s.short_detail;
+  std::string out;
+  serializeJson(state, out);
+  CHECK(std::none_of(out.begin(), out.end(), [](unsigned char c) { return c < 0x20; }));
+}
+
 // The single-game document (event_url), recorded 2026-10-13 during FIU @ JXST.
 static void test_event_live() {
   std::string json = slurp("fixtures/event_ncaa_live.json");
@@ -4386,6 +4433,28 @@ static void test_soccer_finals() {
   og.soc.goals.back().name = "Hany";
   CHECK_EQ(soccer_situation(og), std::string("55' Hany OG"));
 
+  // A name that doesn't fit after the minute: the added time goes first, then
+  // the minute, and the name is cut only when it is too long by itself.
+  auto goal = [&](const char *clock, const char *name, size_t max = 12) {
+    GameSnapshot g = e;
+    g.soc.goals.back() = SoccerGoal();
+    g.soc.goals.back().clock = clock;
+    g.soc.goals.back().name = name;
+    return soccer_situation(g, max);
+  };
+  CHECK_EQ(goal("45'+3'", "Bellingham", 17), std::string("45'+3' Bellingham"));
+  CHECK_EQ(goal("45'+3'", "Bellingham", 16), std::string("45' Bellingham"));
+  CHECK_EQ(goal("45'+3'", "Bellingham", 14), std::string("45' Bellingham"));
+  CHECK_EQ(goal("45'+3'", "Bellingham", 13), std::string("Bellingham"));
+  CHECK_EQ(goal("45'+3'", "Bellingham"), std::string("Bellingham"));  // the panel's row
+  CHECK_EQ(goal("45'", "Bellingham"), std::string("Bellingham"));
+  CHECK_EQ(goal("45'+3'", "Lescano"), std::string("45' Lescano"));
+  CHECK_EQ(goal("90'+7'", "Alan Patrick"), std::string("90' Patrick"));
+  CHECK_EQ(goal("45'+3'", "Havertz"), std::string("45' Havertz"));
+  CHECK_EQ(goal("45'+3'", "Messi"), std::string("45'+3' Messi"));  // 12 characters fit
+  CHECK_EQ(goal("45'+3'", "Alexander-Arnold"), std::string("Alexander-Ar"));
+  CHECK_EQ(goal("45'+3'", ""), std::string("45'+3'"));  // ESPN names no scorer yet
+
   // Extra time while it is played (no recording yet: built from the final).
   GameSnapshot et = e;
   et.state = GameState::IN;
@@ -5528,6 +5597,8 @@ static void test_pregame_extras() {
   };
   CHECK_EQ(wx(R"({"temperature":76,"displayValue":"Cloudy","conditionId":"7"})"), std::string("76F Cloudy"));
   CHECK_EQ(wx(R"({"temperature":-4,"displayValue":"Snow","conditionId":"22"})"), std::string("-4F Snow"));
+  // The state sends the words, so a control character in them is a space
+  CHECK_EQ(wx(R"({"temperature":54,"displayValue":"Mostly\u000bclear","conditionId":"34"})"), std::string("54F Mostly clear"));
   CHECK_EQ(wx(R"({"temperature":71.6,"displayValue":"7","conditionId":"7"})"), std::string("72F"));
   CHECK_EQ(wx(R"({"temperature":"hot","displayValue":"Sunny"})"), std::string(""));
   CHECK_EQ(wx(R"({"displayValue":"Sunny"})"), std::string(""));
@@ -16687,6 +16758,7 @@ int main() {
   test_scoreboard_live();
   test_scoreboard_post();
   test_event_live();
+  test_control_characters();
   test_nfl_overtime();
   test_event_matches_scoreboard();
   test_scoreboard_pre_nfl();
