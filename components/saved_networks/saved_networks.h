@@ -322,6 +322,7 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // the live list held only the network a save or a setup put there.
   void note_joined_(const std::string &ssid, const std::string &password, bool narrowed);
   void pending_timeout_();
+  void drop_pending_();  // and its minute; main loop only
   void leave_(const std::string &ssid);  // main loop only
   void end_scan_();  // a scan of scan()'s is over; main loop only
   void forget_scan_later_();  // drop_scan_() SEEN_MS from now; main loop only

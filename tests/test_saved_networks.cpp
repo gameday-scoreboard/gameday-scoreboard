@@ -744,6 +744,32 @@ static void test_hotspot_try_kept_out_of_the_advert() {
   CHECK(!f.app.unsaved);
   CHECK(f.live_pw() == "Cabin:pw-cabin");
 
+  // Another network saved on the hotspot page 30 s into the minute a restart
+  // gives a typo: the new try gets its own whole minute, with the typo's
+  // saved network forgotten in between and with it still saved.
+  for (const bool forgotten : {true, false}) {
+    Panel n;
+    n.wifi.save_wifi_sta("Home", "pw-home");
+    n.boot();
+    n.join();
+    n.boot();
+    n.hotspot_save("Home", "typo");
+    n.boot();
+    CHECK(n.app.unsaved);
+    if (forgotten)
+      n.nets->forget("Home");
+    n.run(30000);
+    n.hotspot_save("Barn", "pw-barn");
+    n.run(SavedNetworks::PENDING_MS - 1);
+    CHECK(n.app.unsaved);
+    CHECK(n.live_pw() == "Barn:pw-barn");
+    CHECK(n.nets->hotspot_fix(false).state == wifi_list::TryState::JOINING);
+    n.run(1);
+    CHECK(!n.app.unsaved);
+    CHECK(n.live_pw() == (forgotten ? "Barn:pw-barn" : "Home:pw-home"));
+    CHECK(n.nets->hotspot_fix(false).state == wifi_list::TryState::FAILED);
+  }
+
   // Home is the only saved network and is forgotten while its typo is still
   // tried first: no saved network is left to hand back, so the typo stays
   // the one tried, and its try is over a minute later. It can still join.

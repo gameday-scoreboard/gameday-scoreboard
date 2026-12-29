@@ -261,9 +261,14 @@ void SavedNetworks::pending_timeout_() {
   // report (gameday/report.h), and a network forgotten since isn't scrubbed.
   ESP_LOGW(TAG, "A network set up since the last boot did not connect; back to the saved ones");
   ESP_LOGI(TAG, "The network set up was %s", this->spare_.pending.ssid);
-  this->spare_.pending = {};
+  this->drop_pending_();
   trying_unsaved(false);
   this->reapply();
+}
+
+void SavedNetworks::drop_pending_() {
+  this->spare_.pending = {};
+  this->cancel_timeout("pending");
 }
 
 bool SavedNetworks::apply_() {
@@ -463,10 +468,8 @@ void SavedNetworks::note_joined_(const std::string &ssid, const std::string &pas
   }
   // The pending network or password worked, so put_front() below stores it.
   if (this->spare_.pending.ssid[0] != '\0' && ssid == this->spare_.pending.ssid &&
-      password == this->spare_.pending.password) {
-    this->spare_.pending = {};
-    this->cancel_timeout("pending");
-  }
+      password == this->spare_.pending.password)
+    this->drop_pending_();
   // Joined, and no network that isn't saved is tried first any more: a
   // hotspot page network that joined is saved below. A pending one still
   // first in the live list (the panel joined a saved network in its
@@ -546,6 +549,9 @@ bool SavedNetworks::hotspot_save(const std::string &ssid, const std::string &pas
       if (this->try_.state != wifi_list::TryState::JOINING && !w->is_connected())
         this->try_.begin(ssid.c_str(), password.c_str());
     }
+    // It replaces the network a restart is trying first, whose minute would
+    // end this try too.
+    this->drop_pending_();
     trying_unsaved(true, ssid.c_str(), again);
     this->hotspot_during_app_ = app_provisioning();  // see app_gave_up_()
     if (this->slot_ != Slot::WRITTEN && this->count() == 0) {
@@ -897,8 +903,7 @@ AddResult SavedNetworks::add(const std::string &ssid, const std::string &passwor
     // The password typed in now replaces one from a setup that has not
     // connected yet.
     if (ssid == this->spare_.pending.ssid) {
-      this->spare_.pending = {};
-      this->cancel_timeout("pending");
+      this->drop_pending_();
       trying_unsaved(false);
     }
     this->save_();
@@ -1284,10 +1289,8 @@ Forgot SavedNetworks::forget(const std::string &ssid) {
     // The network a restart is trying first for a minute: that try ends, and
     // the networks left are tried at once. With none left it gets the rest of
     // its minute.
-    if (ssid == this->spare_.pending.ssid && this->count() > 0) {
-      this->spare_.pending = {};
-      this->cancel_timeout("pending");
-    }
+    if (ssid == this->spare_.pending.ssid && this->count() > 0)
+      this->drop_pending_();
     // Forgetting the network a failed switch is going back to ends that:
     // every network left is tried, and joining that one would save it again.
     bool ends_fallback = false;
