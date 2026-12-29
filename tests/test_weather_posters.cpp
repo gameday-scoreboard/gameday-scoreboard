@@ -167,7 +167,8 @@ static void test_pirate() {
 
 static void test_tomorrow() {
   // `late`: what the hour from 1 to 2 AM tomorrow and the day, 6 AM to 6 AM, say instead
-  auto reply = [](const char *extra, const char *late = nullptr) {
+  // `over`: what the hour from 11 AM to noon, which is now, says instead
+  auto reply = [](const char *extra, const char *late = nullptr, const char *over = nullptr) {
     std::string now = "{\"data\":{\"timelines\":[";
     const char *step[3] = {"current", "1h", "1d"};
     for (int t = 0; t < 3; t++) {
@@ -179,7 +180,9 @@ static void test_tomorrow() {
         now += std::string(i ? "," : "") + "{\"startTime\":\"" + at + "\",\"values\":{\"temperature\":74,"
                "\"weatherCode\":1000,\"temperatureMax\":80,\"temperatureMin\":60,\"weatherCodeMax\":1000,\"uvIndex\":6,"
                "\"windGust\":30,\"dewPoint\":68.5,\"visibility\":9.94,\"cloudCover\":15,\"pressureSeaLevel\":29.92" +
-               (late != nullptr && (t == 2 || (t == 1 && i == 14)) ? late : extra) + "}}";
+               (late != nullptr && (t == 2 || (t == 1 && i == 14)) ? late
+                : over != nullptr && t == 1 && i == 0               ? over
+                                                                    : extra) + "}}";
       }
       now += "]}";
     }
@@ -199,13 +202,16 @@ static void test_tomorrow() {
   CHECK_EQ(f.more.clouds, 15);
   CHECK_EQ(f.more.press10, 10132);
   CHECK(f.more.rain100 == kWxNoFact && f.more.depth == kWxNoFact && f.more.snow10 == kWxNoFact);
-  // Today's rain: the hours up to midnight, 12 to 24
+  // Today's rain: the 12 hours from noon to midnight
   CHECK(read(reply(",\"rainAccumulation\":0.1,\"snowIntensity\":0.5,\"snowDepth\":4"), f));
-  CHECK_EQ(f.more.rain100, 3302);
+  CHECK_EQ(f.more.rain100, 3048);
   CHECK_EQ(f.more.snow10, 127);
   CHECK_EQ(f.more.depth, 102);
   // Rain at 2 AM tomorrow, which the service has in today's total, isn't today's
   CHECK(read(reply(",\"rainAccumulation\":0", ",\"rainAccumulation\":0.5"), f));
+  CHECK_EQ(f.more.rain100, 0);
+  // Nor is a shower that ended by noon still to come
+  CHECK(read(reply(",\"rainAccumulation\":0", nullptr, ",\"rainAccumulation\":0.5"), f));
   CHECK_EQ(f.more.rain100, 0);
   // A dry day is known to be dry. Snow of an unknown depth has no poster
   CHECK(read(reply(",\"rainAccumulation\":0,\"snowIntensity\":0,\"snowDepth\":null"), f));
@@ -461,6 +467,13 @@ static void test_round() {
   d.snow = 0.2f;
   d.night = true;
   CHECK(!wxp_worth(d, WxpKind::RAIN) && wxp_worth(d, WxpKind::MOON));
+  // A source without the rate has only its word for snow: 71 to 77, and showers 85 and 86
+  d.snow = 0;
+  for (auto [code, rain] : {std::pair{61, true}, {71, false}, {73, false}, {77, false}, {80, true}, {85, false},
+                            {86, false}, {95, true}}) {
+    d.code = (uint8_t) code;
+    CHECK_EQ(wxp_worth(d, WxpKind::RAIN), rain);
+  }
   // All of them at once stay inside the round
   WxpData most = all_of(false);
   CHECK(wxp_round(most, true).n <= kWxpRoundMax);
@@ -682,6 +695,18 @@ static void test_least() {
   }
   d.gust = 15;
   CHECK(wxp_worth(d, WxpKind::GUST));
+  // A frame without a stride has rows as wide as it is: the same picture
+  for (const Size &size : kSizes) {
+    WxpData none;
+    none.temp = 71;
+    Screen s(size), t(size);
+    std::vector<uint16_t> tight((size_t) size.w * size.h);
+    t.f.px = tight.data();
+    t.f.stride = 0;
+    wx_posters(s.f, s.keep, none, 1000);
+    wx_posters(t.f, t.keep, none, 1000);
+    CHECK(tight == s.shot());
+  }
   // No reading worth a turn: the weather now once, over the whole of a wide screen
   for (const Size &size : {kSizes[2], kSizes[3]}) {
     WxpData none;

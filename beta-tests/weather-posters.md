@@ -3,4 +3,3 @@
 - try: With **Weather from** on **Pirate Weather** or **Tomorrow.io** and your own key, the forecast still comes in and the posters show the readings that source has.
 - bench: Posters on 192x64, 256x64 and 128x128: the page stays smooth, and the device page and a live game's scores stay as quick as with **Sky**.
 - bench: Tomorrow.io in a town with snow on the ground: whether **Snow** shows its depth.
-- try: On a rainy day, leave **Posters** up. **Rain** is what falls today and nothing from after midnight, and **Storms** shows the hour they start, only when storms are in the forecast.

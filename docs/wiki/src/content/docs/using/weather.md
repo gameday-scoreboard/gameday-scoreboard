@@ -110,7 +110,7 @@ The big picture is at the left of the screen (top middle on two rows of two): th
 
 | Poster | When it shows |
 |---|---|
-| **Storms**: the hour they start, like **8 PM**, with **Now** if it's this hour | A storm is forecast in the next few hours |
+| **Storms**: the hour they start, like **8 PM**, with **Now** if it's this hour | A storm is forecast in the next few hours, and rain is at least 5% likely in its hour |
 | **UV**: the index, from **Low** to **Extreme** | The sun is up and it isn't raining |
 | **Gusts** | 15 mph (24 km/h) or more |
 | **Rain**: today's total, with what is still to come | Any rain today, and no snow falling |

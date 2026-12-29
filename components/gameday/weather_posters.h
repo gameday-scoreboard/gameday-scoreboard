@@ -84,6 +84,9 @@ constexpr float kWxpGustStep = 0.05f / 1.609344f, kWxpRainStep = 0.005f / 25.4f,
 // How fast it is snowing, an hour, in the unit it is written in.
 inline float wxp_snow_rate(const WxpData &d) { return d.metric ? d.snow * 2.54f : d.snow; }
 
+// Snow by the sky's code, for a source without the rate.
+inline bool wxp_snows(uint8_t code) { return code / 10 == 7 || code == 85 || code == 86; }
+
 // A reading the source gave that is worth a turn now.
 inline bool wxp_worth(const WxpData &d, WxpKind k) {
   if (!d.has(k))
@@ -92,7 +95,7 @@ inline bool wxp_worth(const WxpData &d, WxpKind k) {
     case WxpKind::UV:
       return d.uv >= 0.5f && !d.night && d.code < kWxWetCode;
     case WxpKind::RAIN:
-      return d.rain >= 0.01f - kWxpRainStep && d.snow <= 0;
+      return d.rain >= 0.01f - kWxpRainStep && d.snow <= 0 && !wxp_snows(d.code);
     case WxpKind::SNOW:
       return d.depth > 0.2f || (d.snow > 0 && (d.depth > 0 || wxp_snow_rate(d) >= 0.05f));
     case WxpKind::HEAT:
@@ -1259,7 +1262,7 @@ inline F1Frame wxp_part(const F1Frame &f, int x, int w) {
   F1Frame p;
   p.w = w;
   p.h = f.h;
-  p.stride = f.stride > 0 ? f.stride : f.w;
+  p.stride = f.stride;
   p.px = f.px + x;
   return p;
 }
@@ -1311,6 +1314,8 @@ inline void wx_posters(F1Frame &frame, WxpKeep &k, const WxpData &d, uint32_t ms
   frame.nt = 0;
   if (frame.px == nullptr || k.old == nullptr || frame.w <= 0 || frame.h <= 0)
     return;
+  if (frame.stride <= 0)
+    frame.stride = frame.w;
   const int turn_w = wxp_turn_w(frame.w), left = frame.w - turn_w;
   F1Frame turn = wxp_part(frame, left, turn_w);
   wxp_turn(k, turn, d, ms, left == 0);

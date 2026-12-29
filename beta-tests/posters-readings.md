@@ -1,0 +1,3 @@
+- try: On a day with storms in the forecast, leave **Posters** up. **Storms** shows the hour they start, with **Now** once that hour is here.
+- try: On a rainy day, leave **Posters** up. **Rain** is all of today's rain and nothing from after midnight. With **Weather from** on **Tomorrow.io** it is only what is still to come today.
+- try: While it snows, **Rain** stays out of the **Posters**, with **Pirate Weather** too.

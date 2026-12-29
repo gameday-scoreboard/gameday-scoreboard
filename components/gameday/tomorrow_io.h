@@ -133,12 +133,12 @@ bool parse_tomorrow(TInput &input, float lat, float lon, int64_t now_at, WxForec
 
   // Today's rain is the hours still to come, up to midnight: the day's own
   // number runs from 6 AM to 6 AM. Rain from earlier today is missing. An
-  // hour's is what fell in the hour before it.
+  // hour's is what fell in the hour before it, so the one that is over is out.
   float ahead = -1;
   for (JsonObjectConst r : hours) {
     const int64_t t = own_epoch(r["startTime"].as<const char *>());
     const float fell = r["values"]["rainAccumulation"] | -1.0f;
-    if (t > 0 && fell >= 0 && fell < 12.6f && (t + offset(t) - 1) / 86400 == f.day0)
+    if (t > at && fell >= 0 && fell < 12.6f && (t + offset(t) - 1) / 86400 == f.day0)
       ahead = std::max(ahead, 0.0f) + fell;
   }
   if (ahead >= 0 && ahead <= 12.6f)
