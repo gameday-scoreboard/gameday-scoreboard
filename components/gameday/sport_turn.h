@@ -363,6 +363,16 @@ inline void sport_note(SportsOn &s, uint8_t bit, bool shown, bool known, bool on
       s.event[i] = due;
 }
 
+// sport_note for golf, whose followed golfers can be on several tours. on:
+// the page is up. known: every tour's read is recent. One tour's round can
+// have the page up while another's reads fail, and that says nothing of the
+// other's golfer: the wake keeps that they were turned off by hand.
+inline void golf_note(SportsOn &s, bool shown, bool known, bool on, bool due, bool mine) {
+  sport_note(s, kLiveGolf, shown, known || on, on, due ? 1 : 0, mine);
+  if (shown && !known && !due)
+    s.read &= (uint8_t) ~kLiveGolf;
+}
+
 // A switch waits while the page on the screen plays something it would cut
 // off (busy: a team's celebration, a golf film, an F1 moment, a bout's
 // result), but no longer than this from when it was due: the longest are an

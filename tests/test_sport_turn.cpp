@@ -1456,6 +1456,54 @@ static WakeStep look(uint8_t bit, uint64_t due, bool power_on, WakeState &s, Spo
   return wake_step(p, s, in);
 }
 
+// A golfer followed on each of two tours, the panel turned off by hand while
+// the PGA Tour's is on the course. That tour's reads fail for a while with the
+// LPGA's round still read: the panel stays off once they are back.
+static void test_golf_off_two_tours() {
+  WakePrefs p = wake_defaults();
+  p.on = 1;
+  WakeState s;
+  SportEvents seen;
+  const GolfBoard pga = golf_board(true, true, 5, GolfGone::NO);
+  GolfBoard lpga = golf_board(true, true, 0, GolfGone::NO);
+  lpga.league = League::LPGA;
+  lpga.rows[0].thru = 0;
+  const auto facts = [&](bool pga_read, const GolfBoard &other) {
+    SportsOn o;
+    o.look = true;
+    const bool due = pga_read && golf_on_course(pga);
+    golf_note(o, true, pga_read, due || golf_on_for(other), due, due);
+    return o;
+  };
+  const auto tick = [&](const SportsOn &o, bool power_on) {
+    WakeInputs in;
+    in.clock_valid = true;
+    in.now = kNow;
+    in.power_on = power_on;
+    in.sport = o;
+    wake_next_event(s, seen, in.sport);
+    return wake_step(p, s, in);
+  };
+  CHECK(tick(facts(true, lpga), true) == WakeStep::NONE);
+  wake_sport_off(p, s, seen, facts(true, lpga));
+  CHECK(tick(facts(true, lpga), false) == WakeStep::NONE);
+  const SportsOn stale = facts(false, lpga);
+  CHECK((stale.on & kLiveGolf) != 0);  // the LPGA's round still has the page
+  CHECK((stale.read & kLiveGolf) == 0 && (stale.due & kLiveGolf) == 0);
+  CHECK(tick(stale, false) == WakeStep::NONE);
+  CHECK(tick(facts(true, lpga), false) == WakeStep::NONE);
+  // Both read and nobody on the course: the next one out wakes the panel
+  SportsOn over;
+  over.look = true;
+  golf_note(over, true, true, false, false, false);
+  CHECK(tick(over, false) == WakeStep::NONE);
+  CHECK(tick(facts(true, lpga), false) == WakeStep::WAKE);
+  // No tour followed is known to be off, read or not
+  SportsOn none;
+  golf_note(none, false, false, false, false, false);
+  CHECK((none.read & kLiveGolf) != 0 && none.on == 0);
+}
+
 // Two that follow each other with no gap: a panel turned off by hand in the
 // first stays off for the rest of it and comes on for the second.
 static void test_back_to_back() {
@@ -1528,8 +1576,7 @@ static bool sport_facts(uint8_t bit, bool on, bool shown, bool picked, SportsOn 
     }
     case kLiveGolf: {
       const GolfBoard b = golf_board(on, picked, 5, GolfGone::NO);
-      sport_note(s, bit, shown, true, picked ? golf_on_for(b) : golf_round_on(b), golf_on_course(b),
-                 golf_on_course(b));
+      golf_note(s, shown, true, picked ? golf_on_for(b) : golf_round_on(b), golf_on_course(b), golf_on_course(b));
       return true;
     }
     case kLiveUfc: {
@@ -1923,6 +1970,7 @@ int main() {
   test_golf_tours();
   test_golf_lpga_cut();
   test_golf_no_holes_yet();
+  test_golf_off_two_tours();
   test_golf_brightens();
   test_ufc();
   test_live_chips();
