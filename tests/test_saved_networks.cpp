@@ -1177,6 +1177,102 @@ static void test_old_link_is_not_the_app_network() {
   CHECK(h.saved() == "Cabin,Home");
 }
 
+// The app sends Home with a typo in the password, and the right one is saved
+// on the hotspot page before the app's 30 seconds are up. The panel is on
+// Home, so the app's setup is over, but its password is not the one that
+// joined and is saved nowhere.
+static void test_app_typo_then_hotspot_password() {
+  // on_connect comes a pass of the loop after improv_ble's look as a rule; the
+  // other order ends the same.
+  for (const bool look_first : {true, false}) {
+    Panel p;
+    p.wifi.save_wifi_sta("Home", "pw-old");
+    p.boot();
+    p.join();
+    p.nets->add("Cabin", "pw-cabin");
+    p.run(100);
+    p.wifi.on_air.clear();  // the router's password changes
+    p.app.send("Home", "typo");
+    p.run(10000);
+    p.hotspot_save("Home", "pw-new");
+    p.wifi.radio = p.wifi.get_sta();
+    CHECK(p.wifi.radio.get_password().str() == "pw-new");
+    if (look_first) {
+      p.online();
+      p.app.check_connection();
+    }
+    p.land();
+    p.app.check_connection();
+    CHECK(p.app.get_improv_state() == improv::STATE_PROVISIONED);
+    CHECK(p.wifi.slot.get_ssid().str() == "Home");
+    CHECK(p.wifi.slot.get_password().str() == "pw-new");
+    CHECK(p.live_pw() == "Home:pw-new,Cabin:pw-cabin");
+    // The next start tries the right one first too.
+    p.boot();
+    CHECK(p.live_pw() == "Home:pw-new,Cabin:pw-cabin");
+  }
+
+  // The same on a new panel, where the hotspot page's network goes into the
+  // slot at the join.
+  Panel n;
+  n.boot();
+  n.app.send("Home", "typo");
+  n.run(10000);
+  n.hotspot_save("Home", "pw-home");
+  n.wifi.radio = n.wifi.get_sta();
+  n.online();
+  n.app.check_connection();
+  n.land();
+  CHECK(n.app.get_improv_state() == improv::STATE_PROVISIONED);
+  CHECK(n.wifi.slot.get_password().str() == "pw-home");
+  CHECK(n.live_pw() == "Home:pw-home");
+  n.boot();
+  CHECK(n.saved() == "Home");
+  CHECK(n.live_pw() == "Home:pw-home");
+
+  // The other way around: the app's is right, and its join lands after a typo
+  // is saved on the hotspot page. The app's is saved.
+  Panel a;
+  a.wifi.save_wifi_sta("Home", "pw-old");
+  a.boot();
+  a.join();
+  a.wifi.on_air.clear();
+  a.app.send("Home", "pw-new");
+  a.hotspot_save("Home", "typo");
+  CHECK(a.wifi.radio.get_password().str() == "pw-new");
+  a.online();
+  a.app.check_connection();
+  a.land();
+  CHECK(a.wifi.slot.get_password().str() == "pw-new");
+  CHECK(a.live_pw() == "Home:pw-new");
+
+  // The longest password, 64 characters, leaves the driver's copy with no
+  // terminator. It is the app's, and one that differs in its last character
+  // is not.
+  const std::string key(63, 'a');
+  for (const char last : {'a', 'b'}) {
+    Panel k;
+    k.boot();
+    k.app.send("Home", (key + 'a').c_str());
+    k.wifi.radio.set_password(key + last);
+    k.online();
+    k.app.check_connection();
+    CHECK(k.app.get_improv_state() == improv::STATE_PROVISIONED);
+    CHECK(k.wifi.slot.get_password().str() == (last == 'a' ? key + 'a' : ""));
+  }
+
+  // The driver can't say which password it used: the app's is saved, as
+  // nothing shows the join wasn't its own.
+  Panel d;
+  d.boot();
+  d.app.send("Home", "pw-home");
+  d.online();
+  get_config_fails = true;
+  d.app.check_connection();
+  get_config_fails = false;
+  CHECK(d.wifi.slot.get_password().str() == "pw-home");
+}
+
 // The app sends a network that doesn't join, and one saved on the hotspot
 // page meanwhile does. The app's 30 seconds then run out on a working panel,
 // which stays on the network it joined: in an outage, in setup after "Reset
@@ -2827,6 +2923,7 @@ int main() {
   test_app_setup_fails_after_reset();
   test_app_setup_fails_on_a_new_panel();
   test_old_link_is_not_the_app_network();
+  test_app_typo_then_hotspot_password();
   test_hotspot_join_outlives_the_app_setup();
   test_hotspot_save_needs_a_network();
   test_failed_switch_goes_home();

@@ -8,6 +8,7 @@
 // improv_ble (tests/wifi_stubs/) calls these too, so test_saved_networks runs
 // the decisions the panel does. Not part of upstream's improv_ble.
 
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 
@@ -24,6 +25,14 @@ template<typename Ap> Ap named_or(const Ap &ap, const Ap &other) { return ap.get
 // apart. on_air: the network it is on now. sent: the app's.
 inline bool on_sent_network(bool joined_since, const char *on_air, const char *sent) {
   return joined_since && strcmp(on_air, sent) == 0;
+}
+
+// Whether that join used the app's password. Not when the hotspot page saved
+// the same network meanwhile: the panel can be on it with the page's password,
+// and the app's, a typo, would replace the one that works. joined: the
+// driver's field, which has no terminator when it is full.
+template<size_t N> bool on_sent_password(const uint8_t (&joined)[N], const char *sent) {
+  return strncmp(reinterpret_cast<const char *>(joined), sent, N) == 0;
 }
 
 // Whether the panel got on another network while the app's was being tried:
