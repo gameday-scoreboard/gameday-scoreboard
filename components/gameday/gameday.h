@@ -3546,6 +3546,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ESPPreferenceObject update_mark_pref_;
   ::espn::UpdateMark update_mark_{};
   bool update_installing_{false};  // the update entity is installing, mark written
+  bool storage_move_said_{false};  // the screen says the storage area is being added
   // "Update ready" on the ticker (update_nudge.h), looked at with the above.
   ::espn::UpdateNudgeDay nudge_day_{};
   bool nudge_on_{false};         // the line is in the ticker

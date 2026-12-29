@@ -65,7 +65,7 @@ Because of that, **Factory Reset** deletes the pictures along with the settings.
 
 ## The picture library
 
-A Waveshare board installed over USB on the layout with an 11.5 MB storage area (see [Flash layout and storage](/diy/boards/#flash-layout-and-storage)) keeps a picture library, and there the device page has a **Pictures** tab, between **Teams** and **Display**. Once the library has a picture, **Pictures** on the Display tab opens this tab.
+A Waveshare board with the 11.5 MB storage area keeps a picture library (an older board adds the area by itself after an update, see [Flash layout and storage](/diy/boards/#flash-layout-and-storage)), and there the device page has a **Pictures** tab, between **Teams** and **Display**. Once the library has a picture, **Pictures** on the Display tab opens this tab.
 
 - **Up to 200 pictures**, each up to 1 MB. A GIF can be up to 128 by 64 pixels (64 by 64 on a single 64x64 panel) with up to 1,500 frames, so a long animation fits.
 - **Add**: tap **+ Add**, or **Add your first picture** on an empty library, or drop a file on the tab from your computer. A photo or other still picture (PNG, JPG or WebP) is shrunk to fit the panel and sent as a PNG; a GIF goes as it is, so make it the right size first; a video clip becomes a GIF (see [Add a video clip](#add-a-video-clip)). The picture takes its file's name.

@@ -29,11 +29,19 @@ The Waveshare build splits the 32 MB of flash into two 10 MB firmware slots, one
 | storage | 0x1410000 | 11.5 MB | Files features keep, in a folder each |
 | nvs | 0x1F90000 | 448 KB | Your settings and Wi-Fi networks |
 
-Installing over USB sets up this layout, from the [installer](/diy/install/) or a release's `gameday-scoreboard-v<version>-waveshare.factory.bin`. An update over Wi-Fi changes only the firmware, so a board installed before the storage area existed works without the features that need it.
+Installing over USB sets up this layout, from the [installer](/diy/install/) or a release's `gameday-scoreboard-v<version>-waveshare.factory.bin`.
+
+A Waveshare board from before the storage area existed moves to this layout by itself the first time it gets firmware that can do it, over Wi-Fi:
+
+1. About a minute after the update, the screen says **Adding picture storage. Keep me plugged in**.
+2. The board restarts once or twice over the next few minutes.
+3. The device page has a **Pictures** tab. Your settings and Wi-Fi networks stay as they were.
+
+Leave it plugged in until the message is gone and the board is back. If it loses power along the way, it nearly always carries on at the next start. For a fraction of a second near the end it can't: if the board stays dark after that, [install the firmware over USB](/diy/install/) without erasing it.
 
 Once it's in use, only a [factory reset](/using/buttons-and-resets/) erases the storage area. If the features that keep files disappear, restart the panel. If they stay gone, send **Report a problem** from the device page's Device tab first (see [Get help](/help/support/)). A factory reset gives you a fresh, empty storage area if the files in it were the problem.
 
-Settings sit at the same place in either layout, so a board moved from one to the other by USB without erasing keeps them. The MoonHub75 build keeps ESPHome's standard 16 MB layout and has no storage area.
+Settings sit at the same place in either layout, so a board moved from one to the other keeps them, over Wi-Fi or by USB without erasing. The MoonHub75 build keeps ESPHome's standard 16 MB layout and has no storage area.
 
 To put a button somewhere easier to reach, wire a momentary push button between pins 1 (IO45) and 3 (3V3) of the board's 4-pin GPIO socket, the small SH1.0 one. It works exactly like BOOT, and BOOT keeps working. The board already pulls IO45 down, so the button needs no resistor, and holding it while you plug the board in doesn't stop it from starting. Pin 2 (IO46) is left free.
 

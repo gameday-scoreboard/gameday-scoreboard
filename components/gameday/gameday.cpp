@@ -37,6 +37,9 @@ static_assert(::espn::kTimezonesParsedCount == ::espn::kTimezoneCount,
 #ifdef GAMEDAY_TZ_PARSED
 #include "esphome/components/time/posix_tz.h"
 #endif
+#ifdef USE_STORAGE_AREA
+#include "esphome/components/storage_area/storage.h"
+#endif
 #ifdef USE_UPDATE
 #include "esphome/components/update/update_entity.h"
 #include <esp_ota_ops.h>
@@ -3432,6 +3435,11 @@ void GamedayComponent::loop() {
   this->catchup_tick_();
   this->champ_tick_();
 #ifdef USE_STORAGE_AREA
+  // A panel moving to the flash map with the storage area (storage_move.cpp)
+  if (storage_area::moving() != this->storage_move_said_) {
+    this->storage_move_said_ = !this->storage_move_said_;
+    this->say(this->storage_move_said_ ? "Adding picture storage. Keep me plugged in" : "", ::espn::kSaySecsMax);
+  }
   if (this->library_playing_())
     this->library_tick_();  // media_card.cpp
   else
