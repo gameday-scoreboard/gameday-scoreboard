@@ -48,7 +48,8 @@ inline int race_mod(int a, int b) { return a - race_floordiv(a, b) * b; }
 
 // A 7x5 country flag with its top left at (x, y); nullptr is the grey box.
 // z draws it z times the size.
-inline void draw_race_flag(RaceCanvas &c, int x, int y, const Flag *f, int z = 1) {
+template<typename Canvas>
+inline void draw_race_flag(Canvas &c, int x, int y, const Flag *f, int z = 1) {
   for (int fy = 0; fy < kFlagH * z; fy++)
     for (int fx = 0; fx < kFlagW * z; fx++) {
       const FlagRgb &p = kFlagPalette[flag_pixel(f, fx / z, fy / z)];

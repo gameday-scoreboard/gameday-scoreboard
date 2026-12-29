@@ -676,6 +676,7 @@ static void test_broadcast_change() {
     const Pic lit = sq.at(6.0f);
     CHECK_EQ(lit.at(89, 24), ::golf::race_565(kGolfWhite));
     CHECK_EQ(lit.at(107, 54), red);
+    CHECK_EQ(lit.at(107, 114), ::golf::race_565(kGolfWhite));  // Penge, seventh before
     CHECK_EQ(sq.at(6.3f).at(89, 24), red);
     // A tie again: the row closes
     const GolfBoard again = table_board(700, {row(1, 1, true, HOJGAARD, "Hojgaard", "-14", "-6", 7),
@@ -805,6 +806,24 @@ static void test_broadcast_reads() {
     pg.next_turn();
     CHECK(pg.at(1.0f).px == back.px);
 
+    // The same film over the scorecard: the table that follows has the new
+    // leader on from the start. Another film there leaves the change to play.
+    for (bool leader : {true, false}) {
+      TablePage sc(square, tie);
+      sc.ps.scene = GolfScene::GOLFER;
+      GolfFilmCue g = q;
+      g.film = leader ? ::golf::Film::kNewLeader : ::golf::Film::kEagle;
+      g.at_ms = sc.in.now_ms;
+      golf_film_push(sc.ps, g);
+      sc.read(solo, 2.0f);
+      CHECK(sc.ps.film.film == g.film);
+      sc.at(9.1f);
+      CHECK(sc.ps.film.film == ::golf::Film::kCount);
+      CHECK(sc.ps.scene == GolfScene::BOARD);  // the only scene switched on here
+      CHECK_EQ(sc.at(1.0f).at(1, low) == gold, leader);
+      CHECK_EQ(sc.at(8.0f).at(1, low), gold);
+    }
+
     // Another event in a turn that plays a change: its rows are on at once
     TablePage ev(square, tie);
     ev.read(solo, 2.0f);
@@ -893,6 +912,26 @@ static void test_broadcast_words() {
     CHECK_EQ(p.at(89, 24), ::golf::race_565(score[0] == '+' ? kGolfTableOver : score[0] == 'E' ? kGolfTableLevel : kGolfTableUnder));
     CHECK(p.count_in(kGolfWhite, 89, 24, 126, 49) > 20);
     CHECK(reads8(p, 28, 40, "TODAY -3", kGolfWhite));
+  }
+  // A followed golfer alone in the lead: their edge at the left, the place beside it
+  {
+    const GolfBoard b = table_board(100, {row(1, 1, false, VALIMAKI, "Valimaki", "-9", "-3", 7, true)});
+    for (bool square : {true, false}) {
+      TablePage pg(square, b);
+      const Pic &p = pg.at(1.0f);
+      save(p, square ? "table_mine_square" : "table_mine_strip");
+      const int y = square ? 23 : 14, h = square ? 28 : 33;
+      CHECK_EQ(p.count_in(kGolferColours[0], 0, y, 1, y + h - 1), 2 * h);
+      CHECK_EQ(p.at(3, y + 1), ::golf::race_565(kGolfGold));
+    }
+  }
+  // Leaders tied who haven't teed off over a golfer who has: THR is there. A
+  // tour that sends no holes has none.
+  for (uint8_t thru : {5, 0}) {
+    const GolfBoard b = table_board(100, {row(1, 1, true, LI, "Li", "-9", "E", 0), row(2, 1, true, KOIVUN, "Koivun", "-9", "E", 0),
+                                          row(3, 3, false, PENGE, "Penge", "-7", "-2", thru)});
+    TablePage pg(true, b);
+    CHECK_EQ(pg.at(1.0f).count_in(kGolfTableGrey, 88, 24, 105, 31) > 0, thru > 0);
   }
   // Round over for the day, and the final after a playoff: no LIVE, and the
   // winner alone though the totals are level

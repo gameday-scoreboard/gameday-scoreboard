@@ -79,14 +79,6 @@ enum class GolfFont : uint8_t { F8, F12, F16, F24 };
 // own (kGolfWhite to kGolfBlue, kGolferColours, golf_score_rgb) are golf.h's.
 constexpr uint32_t kGolfUp = 0x3CDC5A, kGolfNumber = 0x464646, kGolfRule = 0x323232;
 
-// "-11", "E", "+4"
-inline void golf_par_text(char *out, size_t n, int to_par) {
-  if (to_par == 0)
-    snprintf(out, n, "E");
-  else
-    snprintf(out, n, "%+d", to_par);
-}
-
 inline int golf_cell_w(GolfFont f) {
   return f == GolfFont::F8 ? 5 : f == GolfFont::F12 ? 6 : f == GolfFont::F16 ? 10 : 12;
 }
@@ -1034,6 +1026,7 @@ inline void golf_spotlight(GolfCanvas &c, const GolfPageIn &in, const GolfPageSt
 // the read before while the change between them plays. A read that lands with
 // the table up waits, the old rows on, for the turn that plays it.
 inline void golf_broadcast(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &ps, float t) {
+  const bool old = (ps.change || ps.playing) && ps.nbefore > 0;
   auto table = [&](GolfTable &o, const GolfSeen *seen, const uint8_t *order, uint8_t n, uint16_t tied,
                    const char *word, bool live) {
     o.n = n < kGolfTableRows ? n : kGolfTableRows;
@@ -1054,12 +1047,13 @@ inline void golf_broadcast(GolfCanvas &c, const GolfPageIn &in, const GolfPageSt
       snprintf(r.today, sizeof(r.today), "%s", s.today);
       r.mine = golf_follow_rgb(in, s.id);
       r.flag = ::golf::find_flag(s.country);
+      for (uint8_t k = 0; old && k < ps.nbefore; k++)
+        r.changed = r.changed || (ps.before[k].id == s.id && ps.before[k].total != s.total);
     }
   };
   GolfTable now, was;
   table(now, ps.now, ps.order, ps.nnow, ps.ntop, ps.word, ps.live);
   // Another event or tour in a turn that was playing a change has no read before it
-  const bool old = (ps.change || ps.playing) && ps.nbefore > 0;
   if (old)
     table(was, ps.before, ps.order_before, ps.nbefore, ps.ntop_before, ps.word_before, ps.live_before);
   char event[sizeof(GolfBoard::event)];
@@ -2341,15 +2335,17 @@ inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &p
     golf_message(c, in.msg_title, in.msg_sub);
     return GolfScene::COUNT;
   }
-  const bool film = ps.film.film != ::golf::Film::kCount;
+  const ::golf::Film film = ps.film.film;
+  // The table's next turn has the new rows on when a film has told the change:
+  // any film over the table, and a new leader's over any scene. The old leader
+  // must not follow the film that crowned the new one.
+  if (golf_fills_screen(c.w, c.h) && film != ::golf::Film::kCount &&
+      (film == ::golf::Film::kNewLeader || ps.scene == GolfScene::BOARD))
+    ps.change = ps.playing = false;
   if (detail::golf_film_direct(ps, in)) {
     detail::golf_film(c, in, ps, (float) ((in.now_ms == 0 ? 1 : in.now_ms) - ps.film_ms) / 1000.0f);
     return ps.scene;
   }
-  // The table comes back from a film with the new rows on: the old leader
-  // must not follow the film that crowned the new one
-  if (film && ps.scene == GolfScene::BOARD && golf_fills_screen(c.w, c.h))
-    ps.change = ps.playing = false;
   detail::golf_direct(ps, in);
   const float t = (float) ((in.now_ms == 0 ? 1 : in.now_ms) - ps.since_ms) / 1000.0f;
   switch (ps.scene) {

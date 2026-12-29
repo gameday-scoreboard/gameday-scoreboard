@@ -66,6 +66,14 @@ constexpr int kGolfSlots = 3;
 // withdrawal or a disqualification; ESPN doesn't say which.
 enum class GolfGone : uint8_t { NO, CUT, LEFT };
 
+// "-11", "E", "+4"
+inline void golf_par_text(char *out, size_t n, int to_par) {
+  if (to_par == 0)
+    snprintf(out, n, "E");
+  else
+    snprintf(out, n, "%+d", to_par);
+}
+
 struct GolfRow {
   uint16_t pos{0};       // the document's order: 1 is the leader
   uint16_t place{0};     // the place shown: golfers on the same score share one; 0 before a score

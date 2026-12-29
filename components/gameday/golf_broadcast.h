@@ -19,6 +19,7 @@
 #include "golf_card_look.h"
 #include "golf_flags.h"
 #include "golf_race.h"
+#include "golf_race_draw.h"
 #include "pixel_font_big.h"
 
 namespace espn {
@@ -36,6 +37,7 @@ struct GolfTableRow {
   int16_t total{0};
   uint8_t thru{0};          // holes finished in the round; 0 for none, or a tour that doesn't say
   bool first{false};        // in first place, alone or tied
+  bool changed{false};      // the total isn't the read before's
   char place[5]{};          // "1", "T2"
   char name[16]{};          // the surname in capitals
   char today[6]{};          // the round's score, "" for none
@@ -119,13 +121,6 @@ inline GolfCardFont golf_table_event(char *s, int room, GolfCardFont big) {
   return small;
 }
 
-inline void golf_table_par(char (&out)[8], int total) {
-  if (total == 0)
-    snprintf(out, sizeof(out), "E");
-  else
-    snprintf(out, sizeof(out), "%+d", total);
-}
-
 inline void golf_table_shade(GolfCardCanvas &c, int x, int y, int w, int h, uint32_t top, uint32_t low) {
   for (int k = 0; k < h; k++)
     c.rect(x, y + k, w, 1, golf_card_mix(top, low, (float) k / (float) (h - 1)));
@@ -137,14 +132,6 @@ inline uint32_t golf_table_total_rgb(int total) {
   return total < 0 ? kGolfTableUnder : total > 0 ? kGolfTableOver : kGolfTableLevel;
 }
 
-inline void golf_table_flag(GolfCardCanvas &c, int x, int y, const ::golf::Flag *f) {
-  for (int fy = 0; fy < ::golf::kFlagH; fy++)
-    for (int fx = 0; fx < ::golf::kFlagW; fx++) {
-      const ::golf::FlagRgb &p = ::golf::kFlagPalette[::golf::flag_pixel(f, fx, fy)];
-      c.put(x + fx, y + fy, (uint32_t) p.r << 16 | (uint32_t) p.g << 8 | p.b);
-    }
-}
-
 // One golfer: place, flag, name, holes finished and total. gold: the row of a
 // golfer in the lead; lit: their total just changed, its colours swapped.
 inline void golf_table_line(GolfCardCanvas &c, int x, int y, int w, int h, const GolfTableRow &r, bool gold, bool alt,
@@ -154,10 +141,10 @@ inline void golf_table_line(GolfCardCanvas &c, int x, int y, int w, int h, const
     c.rect(x, y, 2, h, r.mine);
   c.rect(x + 3, y + 1, 15, h - 2, r.first ? kGolfGold : kGolfTableLevel);
   golf_table_text_c(c, x + 3, 15, y, h, r.place, r.first ? 0x000000 : kGolfWhite, GolfCardFont::F8);
-  golf_table_flag(c, x + 21, y + (h - ::golf::kFlagH) / 2, r.flag);
+  ::golf::draw_race_flag(c, x + 21, y + (h - ::golf::kFlagH) / 2, r.flag);
   const int sx = x + w - 21;
   char text[8];
-  golf_table_par(text, r.total);
+  golf_par_text(text, sizeof(text), r.total);
   const uint32_t total = golf_table_total_rgb(r.total);
   c.rect(sx, y + 1, 20, h - 2, lit ? kGolfWhite : total);
   golf_table_text_c(c, sx, 20, y, h, text, lit ? total : kGolfWhite, GolfCardFont::F8);
@@ -176,13 +163,16 @@ inline void golf_table_line(GolfCardCanvas &c, int x, int y, int w, int h, const
 // The taller row of a golfer alone in the lead
 inline void golf_table_lead(GolfCardCanvas &c, int x, int y, int w, int h, const GolfTableRow &r, bool lit) {
   golf_table_shade(c, x, y, w, h, kGolfTableGold, kGolfTableGoldLow);
-  c.rect(x + 1, y + 1, 13, h - 2, kGolfGold);
-  golf_table_text_c(c, x + 1, 13, y, h, r.place, 0x000000,
+  // A followed golfer's edge, as on the other rows, takes its 2 px off the place
+  const int edge = r.mine != 0 ? 2 : 0;
+  c.rect(x, y, edge, h, r.mine);
+  c.rect(x + 1 + edge, y + 1, 13 - edge, h - 2, kGolfGold);
+  golf_table_text_c(c, x + 1 + edge, 13 - edge, y, h, r.place, 0x000000,
                     r.place[1] == '\0' ? GolfCardFont::F16 : GolfCardFont::F8);
   const int sx = x + w - 39;
   char text[24];
   char par[8];
-  golf_table_par(par, r.total);
+  golf_par_text(par, sizeof(par), r.total);
   const uint32_t total = golf_table_total_rgb(r.total), ink = lit ? total : kGolfWhite;
   c.rect(sx, y + 1, 38, h - 2, lit ? kGolfWhite : total);
   int gx = sx + (38 - ((int) strlen(par) * 12 - 1)) / 2;
@@ -197,7 +187,7 @@ inline void golf_table_lead(GolfCardCanvas &c, int x, int y, int w, int h, const
   snprintf(name, sizeof(name), "%s", r.name);
   const GolfCardFont f = golf_table_name(name, w - 55, GolfCardFont::F16);
   golf_table_text(c, x + 16, y + 3, 10, name, kGolfGold, f);
-  golf_table_flag(c, x + 16, y + h - 10, r.flag);
+  ::golf::draw_race_flag(c, x + 16, y + h - 10, r.flag);
   if (r.thru >= golf::kHoles)
     snprintf(text, sizeof(text), "FINISHED");
   else if (r.thru > 0)
@@ -239,7 +229,7 @@ inline void golf_table_head(GolfCardCanvas &c, const char *name, const GolfTable
   snprintf(event, sizeof(event), "%s", name);
   if (t.full()) {
     char par[8];
-    golf_table_par(par, t.row[0].total);
+    golf_par_text(par, sizeof(par), t.row[0].total);
     snprintf(tied, sizeof(tied), "%u TIED AT %s", (unsigned) t.tied, par);
   }
   const int word_w = golf_table_text_w(t.word, GolfCardFont::F8);
@@ -260,7 +250,10 @@ inline void golf_table_head(GolfCardCanvas &c, const char *name, const GolfTable
     }
     golf_table_text(c, 4, 25, 6, "POS", kGolfTableGrey, GolfCardFont::F8);
     golf_table_text(c, 32, 25, 6, "PLAYER", kGolfTableGrey, GolfCardFont::F8);
-    if (t.row[0].thru > 0)
+    bool holes = false;  // the first to tee off are seldom the leaders
+    for (int i = 0; i < t.n; i++)
+      holes = holes || t.row[i].thru > 0;
+    if (holes)
       golf_table_text_r(c, 105, 25, 6, "THR", kGolfTableGrey, GolfCardFont::F8);
     golf_table_text_r(c, 125, 25, 6, "TOT", kGolfTableGrey, GolfCardFont::F8);
     return;
@@ -290,9 +283,7 @@ inline void golf_table_draw(GolfCardCanvas &c, const char *event, const GolfTabl
   const bool blink = u >= 1.0f && t < ::golf::kLitEnd && (int) (t * 4) % 2 == 0;
   auto draw = [&](const GolfTable &tb, int k, int cell, int x, int y, int w, int h) {
     const GolfTableRow &r = tb.row[k];
-    bool lit = false;
-    for (int j = 0; blink && j < was.n; j++)
-      lit = lit || (was.row[j].id == r.id && was.row[j].total != r.total);
+    const bool lit = blink && r.changed;
     if (cell == 0 && tb.solo())
       golf_table_lead(c, x, y, w, golf_table_cell(square, true, 0).h, r, lit);
     else
