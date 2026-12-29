@@ -12,7 +12,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
+#include "panel_text.h"
 #include "startup.h"
 
 namespace espn {
@@ -57,6 +59,12 @@ inline int boot_text_cols(const char *text, int *lines) {
     }
   }
   return best;
+}
+
+// A line as the panel draws it, since a network name can hold characters the
+// fonts lack. The square's longer lines are split with \n, which stays.
+inline std::string boot_text(BootShape shape, const std::string &text) {
+  return ::esphome::gameday::panel_text(text, shape == BootShape::CARD ? ' ' : '\n');
 }
 
 // The biggest font up to max that text fits w in; 8 when none does, and the

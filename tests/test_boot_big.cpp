@@ -61,11 +61,14 @@ static void measure(const std::string &s, int *cols, int *lines) {
 
 static Drawn draw(const Size &z, const BootLines &l, int layout, bool fits, const std::string &what) {
   Drawn d;
-  for (int i = 0; i < 4; i++)
-    d.line[i] = l.line[i];
+  const char *words[4];
+  for (int i = 0; i < 4; i++) {
+    d.line[i] = boot_text(z.shape, l.line[i]);
+    words[i] = d.line[i].c_str();
+  }
   d.qr = l.qr;
   // boot_refresh shows the bar moving, or still for the press's 3 minutes.
-  d.p = boot_plan(z.shape, z.w, layout, l.line, l.busy);
+  d.p = boot_plan(z.shape, z.w, layout, words, l.busy);
   d.bar = (l.busy || l.left >= 0) && d.p.bar.h != 0;
   const std::string at = std::string(z.name) + " " + what;
   check(!(l.left >= 0) || d.p.bar.h != 0, at + ": the press's bar has a place");

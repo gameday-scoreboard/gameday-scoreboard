@@ -784,7 +784,7 @@ build/test_boot_screen: test_boot_screen.cpp ../components/gameday/startup.h ../
 	$(CXX) $(CXXFLAGS) -I../components/saved_networks test_boot_screen.cpp -o $@ $(LDFLAGS)
 
 # The same screens' words and places on a screen bigger than 128x64.
-build/test_boot_big: test_boot_big.cpp ../components/gameday/boot_big.h ../components/gameday/startup.h ../components/gameday/typed_join.h
+build/test_boot_big: test_boot_big.cpp ../components/gameday/boot_big.h ../components/gameday/panel_text.h ../components/gameday/startup.h ../components/gameday/typed_join.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_boot_big.cpp -o $@ $(LDFLAGS)
 
