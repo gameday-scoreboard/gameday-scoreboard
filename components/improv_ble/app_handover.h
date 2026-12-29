@@ -58,25 +58,22 @@ struct GoBack {
 // hotspot page is being tried and isn't saved yet.
 template<typename HandBack, typename TryingUnsaved>
 GoBack go_back(bool setup_mode, bool had_network, HandBack &&hand_back, TryingUnsaved &&trying_unsaved) {
-  // The blank setup network is what keeps a panel in setup after "Reset
-  // Wi-Fi" (components/saved_networks): Bluetooth and the hotspot stay up, the
-  // app can send the name and password again, and gd_setup_window takes the
-  // panel back to its saved networks once the owner has gone. Not over a
-  // network typed on the hotspot page during this try, which is newer than the
-  // app's: hand_back() is true in setup only for that one.
-  if (setup_mode)
-    return {hand_back() ? LiveList::AS_IS : LiveList::SETUP, JoinNow::NOTHING};
   const bool was_unsaved = trying_unsaved();
   const bool handed_back = hand_back();
-  // A new panel, nothing to go back to: back to setup, with the setup network
-  // in memory as after "Reset Wi-Fi". Upstream's clear_sta() leaves no
-  // network, and ESPHome 2026.12.2 looks at a join only while it has one
-  // (WiFiComponent::loop(), has_sta()). On Wi-Fi that takes over 30 seconds to
-  // let the panel in, the radio then got on unnoticed: nothing was saved and
-  // the panel stayed in setup, on every try. Not over a network typed on the
-  // hotspot page during this try, which is in memory and nowhere else until it
-  // joins: hand_back() is true for that one.
-  if (!had_network)
+  // Back to setup, with the setup network in memory. After "Reset Wi-Fi" that
+  // is what keeps a panel in setup (components/saved_networks): Bluetooth and
+  // the hotspot stay up, the app can send the name and password again, and
+  // gd_setup_window takes the panel back to its saved networks once the owner
+  // has gone. A new panel, with nothing to go back to, gets it too: upstream's
+  // clear_sta() leaves no network, and ESPHome 2026.12.2 looks at a join only
+  // while it has one (WiFiComponent::loop(), has_sta()). On Wi-Fi that takes
+  // over 30 seconds to let the panel in, the radio then got on unnoticed:
+  // nothing was saved and the panel stayed in setup, on every try.
+  //
+  // Not over a network typed on the hotspot page during this try, which is
+  // newer than the app's and the one the owner waits for: hand_back() is true
+  // here for that one.
+  if (setup_mode || !had_network)
     return {handed_back ? LiveList::AS_IS : LiveList::SETUP, JoinNow::NOTHING};
   // Back to the network the panel had, which is still the one saved in flash.
   // Upstream clears the list here, which left a panel with a wrong password
