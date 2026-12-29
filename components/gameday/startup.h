@@ -532,8 +532,8 @@ struct BootLines {
 
 // Room for the fix's lines that write a name into the words.
 struct FixText {
-  char lead[48];     // "Can't find <network>" and the like: a network's name is up to 32 bytes
-  char tail[24];     // "the top button", "Press the BOOT button"
+  char lead[56];     // "Can't find <network>" and the like: a network's name is up to 32 bytes
+  char tail[40];     // "the top button", "New Wi-Fi? Press the BOOT button"
   char hotspot[24];  // "Game Day 2f6a70"
 };
 

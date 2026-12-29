@@ -46,6 +46,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 
 ### 🐛 Fixes
 
+- 🔳 The start-up and Wi-Fi setup screens fill 128x128, 192x64 and 256x64 screens, where they sat in the top left corner. The QR code on a 128x128 is half again as big
 - ⛈️ A heavy thunderstorm says **Storms** with its picture on the **Weather** page and card, where the words were missing
 
 ## v2026.12.2

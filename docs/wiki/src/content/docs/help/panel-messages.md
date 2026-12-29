@@ -22,7 +22,7 @@ Something else? Find the words you see in the tables below.
 
 ## While it starts and sets up
 
-These show on the start-up screen, under **GAME DAY**. On the 128x64 panel the QR code sits on the left half with the words beside it. On a single 64x64 panel the words and the QR code take turns.
+These show on the start-up screen, under **GAME DAY**. On the 128x64 panel the QR code sits on the left half with the words beside it. On a single 64x64 panel the words and the QR code take turns. A 128x128 screen shows a bigger QR code with the words under it, without **GAME DAY** or the moving bar, and 192x64 and 256x64 screens keep the code on the left with bigger words. A line that is split in two below can run together on those.
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
