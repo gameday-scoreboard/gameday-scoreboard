@@ -140,7 +140,7 @@ On iPhone, all of these come to the top of **Home** and under **Choose what to s
 :::note[Coming in the next app update]
 On iPhone, **Choose what to show** is [your own list](/using/rotation/), the same one as on the device page: the panel goes round your screens and pictures, each up for as long as you say. It needs firmware with the list; older firmware keeps the menu of pages.
 
-- **Add to your list** shows every picture and screen with its small picture. Tap one to add it. The list starts with the first one you add.
+- **Add to your list** shows every picture and screen with its small picture. Tap one to add it. The list starts playing when you add the first one, and it goes after the screen that is up now.
 - Under each name, pick how long it stays up. The arrows move it, and the X takes it out.
 - Tap a small picture to put it on the panel and keep it there until you press play.
 - The line at the top says what's up, how long it has left and what comes next.
