@@ -48,6 +48,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 
 - ⛳ Follow an LPGA golfer and the **Golf** page now comes up for the whole round while they're still in the tournament, where it never did. The same goes for the DP World Tour when ESPN says a round is being played
 - ⛈️ A heavy thunderstorm says **Storms** with its picture on the **Weather** page and card, where the words were missing
+- ⚽ A soccer scorer with a long name keeps the whole name on the latest goal row: the added minutes make room first, then the minute
 
 ## v2026.12.2
 
