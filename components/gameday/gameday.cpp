@@ -1143,11 +1143,12 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   bool was_active = this->prefs9_.active != 0;
   uint16_t active_mask = was_active ? this->prefs9_.mask[this->prefs9_.active - 1] : 0;
   std::vector<::espn::TeamRef> favs = this->fav_refs_all_();
-  std::vector<std::string> old_names, new_names;
+  std::vector<std::string> old_names;
+  std::vector<::espn::ListName> new_names;
   for (uint8_t n = 1; n <= this->prefs9_.count; n++)
     old_names.push_back(this->list_name_(n));
   for (size_t n = 0; n < std::min(lists.size(), (size_t) ::espn::kListMax); n++)
-    new_names.push_back(lists[n].name);
+    new_names.push_back(lists[n].posted);
   // A WizMote button set to a renamed playlist follows it to its new name.
   bool btn_moved = false;
   for (auto &b : this->prefs11_.btn) {
@@ -1838,13 +1839,12 @@ void GamedayComponent::set_fx_lists_(const std::string &text, bool restore) {
   ::espn::FxList before{};
   if (this->fx_player_.list >= 1 && this->fx_player_.list <= f.store.count)
     before = f.store.list[this->fx_player_.list - 1];
-  std::vector<std::string> old_names, new_names;
+  std::vector<std::string> old_names;
+  std::vector<::espn::ListName> new_names;
   for (uint8_t n = 0; n < f.store.count && n < ::espn::kFxListMax; n++)
     old_names.push_back(f.store.list[n].name);
-  ::espn::parse_fx_lists(text, ::espn::fx_names(), f.store);
+  ::espn::parse_fx_lists(text, ::espn::fx_names(), f.store, &new_names);
   f.pref.save(&f.store);
-  for (uint8_t n = 0; n < f.store.count && n < ::espn::kFxListMax; n++)
-    new_names.push_back(f.store.list[n].name);
   // A WizMote button set to a renamed effect playlist follows it, as one
   // set to a team playlist does (set_lists_).
   bool btn_moved = false;

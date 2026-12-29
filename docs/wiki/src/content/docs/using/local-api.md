@@ -137,6 +137,7 @@ A playlist in `lists` is a name of up to 16 bytes without `;` or `=` (16 plain l
 - `@lg:nfl`: a whole league, named as in `live`, one `@lg:` for each. A playlist with one plays like Live games over its leagues, and its own teams take over while their game is on.
 - `@c:blue`: its color, `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple` or `pink`.
 - `@i:star`: its icon, `star`, `heart`, `bolt`, `crown`, `flag` or `trophy`.
+- `@was:Football`: this playlist was called Football until now, so a remote button set to it follows it to its new name. `@was:` with nothing after it marks a playlist you just added. It goes last. The new name has to be one the panel doesn't have yet: a remote button doesn't follow a playlist to a name another one is using. Without `@was:`, the panel takes a new name in the place of one that's gone for a rename.
 
 A playlist sent without an option loses it, so send each one whole. `lists` in `/gameday/state` has the same playlists as JSON, with each team as its place in `favs`, counting from 0. Turn that back into the form above before you send it.
 
@@ -280,7 +281,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `hook` | An `http` address (not `https`) of up to 160 characters, or empty | The web address the game events are posted to. `hooksaved` in `/gameday/state` is `false` when the panel couldn't save it, or `pregame`, and a restart brings the old one back. See [Game events](/using/game-events/). |
 | `pregame` | Minutes, `0` to `120` | The heads-up event before the start. `0` sends none. |
 | `remote1`, `remote2`, `remote3`, `remote4` | `fav`, `all`, `none`, `live`, `scoreboard`, `clock`, `smartboard`, `keep`, `team:nfl:6`, `list:<name>`, `sport:<sport>` and more | What each WiZmote button does. Easiest to set on the device page; `remote` in `/gameday/state` shows each button's value. |
-| `fxlists` | Like `Party=Matrix\|Party\|128\|128\|15,@shuffle` | Your effect playlists, up to 4 of up to 8 effects each: a name, then each effect as effect, palette, speed, intensity and seconds split by `\|`, and `@shuffle` to shuffle. Playlists are split by `;`. |
+| `fxlists` | Like `Party=Matrix\|Party\|128\|128\|15,@shuffle` | Your effect playlists, up to 4 of up to 8 effects each: a name, then each effect as effect, palette, speed, intensity and seconds split by `\|`, and `@shuffle` to shuffle. Playlists are split by `;`. `@was:` at the end works as in `lists`. |
 | `fxlist` | `0` to `4` | Plays an effect playlist from the top, counting from 1. `0` stops it. |
 | `rots` | Like `My rotation=weather\|60,lib:12\|20,scoreboard\|60` | [Your rotation](/using/rotation/): a name, then up to 16 rows, each `scoreboard`, `clock`, `weather`, `flights`, `effects`, `smartboard`, `pic:` and the id of one of the four pictures (`pics` in the state) or `lib:` and the id of a picture in the library, with its seconds up, 5 to 3600. Empty clears it. |
 | `rot` | `1` or `0` | Turns the rotation on or off. With only `scoreboard` in it, it stays off and the Scoreboard goes up. |
