@@ -111,7 +111,7 @@ The picture isn't always live:
 - **The panel's screen is off** shows while **Panel on** is off or the night schedule has the screen dark.
 - Effects can't be copied, so the page names the one that's playing, like **Playing the Matrix effect**, and the next one as soon as an effect playlist moves on.
 
-Until the first picture arrives, the page draws the score itself: both logos, the score, the clock and the bottom line, with **UPCOMING**, **LIVE**, **FINAL** or **NO GAME** above it. The last play is in the bottom line, or under it with **Last play** off. A panel on older firmware that can't send its picture keeps that drawn score, and on other screens the page names what's up, like **Showing flights**. When the score may be old, its corner says why: **Waiting on ESPN** or **Can't get online**. With no game it says why, like **No live games right now** or **Waiting on ESPN**, in the panel's own words, and what to do under it. See [Panel messages](/help/panel-messages/).
+Until the first picture arrives, the page draws the score itself: both logos, the score, the clock and the bottom line, with **UPCOMING**, **LIVE**, **FINAL** or **NO GAME** above it. The last play shows under the bottom line whenever that line doesn't already have it, like with **Last play** off. A panel on older firmware that can't send its picture keeps that drawn score, and on other screens the page names what's up, like **Showing flights**. When the score may be old, its corner says why: **Waiting on ESPN** or **Can't get online**. With no game it says why, like **No live games right now** or **Waiting on ESPN**, in the panel's own words, and what to do under it. See [Panel messages](/help/panel-messages/).
 
 ### Under the picture
 

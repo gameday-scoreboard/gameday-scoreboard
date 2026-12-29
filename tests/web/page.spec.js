@@ -6605,6 +6605,9 @@ test("the board says the last play once", async ({ page, request }) => {
     await expect(page.locator("#ticker"), what).toHaveText(status);
     await expect(page.locator("#ticker"), what).toBeVisible();
     await expect(page.locator("#play"), what).toHaveText(shows ? "Last play: " + lp : "");
+    // On a phone the line wraps: cut short there, it would hide the only copy of the play.
+    await page.setViewportSize({ width: 360, height: 780 });
+    expect(await page.locator("#ticker").evaluate((el) => el.scrollWidth - el.clientWidth), what + ", cut off").toBeLessThanOrEqual(0);
   }
 });
 
