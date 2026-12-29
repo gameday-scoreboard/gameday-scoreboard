@@ -458,7 +458,9 @@ class HaTracker {
       was_opp = std::min<int>(same_side ? s->back_opp : s->back_team, cur.opp_score);
       if (rank(cur.state) < rank(s->state))
         s->state = cur.state;
-      s->period_done = std::min<int>(s->period_done, cur.period);
+      // A read with no period says nothing about the ones already reported.
+      if (cur.period > 0)
+        s->period_done = std::min<int>(s->period_done, cur.period);
     }
     s->back_since_set = false;  // the next step back waits its own 90 s
     s->back_real = false;

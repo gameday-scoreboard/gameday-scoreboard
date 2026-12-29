@@ -1410,10 +1410,10 @@ static void test_ha_wild_period() {
     CHECK(t.update(read(wild), c).empty());
     c.mono_ms = kHaStepBackHoldS * 1000;
     CHECK(t.update(read(wild), c).empty());
-    auto e = t.update(read(3), c);
-    CHECK(e.size() <= 2);
-    for (const auto &x : e)
-      CHECK(x.period >= 1);
+    CHECK(t.update(read(3), c).empty());  // the 1st and 2nd were said before it
+    auto e = t.update(read(4), c);
+    CHECK_EQ(kinds(e), std::string("period"));
+    CHECK_EQ(e[0].period, 3);
     // The first read of the game.
     HaTracker first;
     CHECK(first.update(read(wild), c).empty());
