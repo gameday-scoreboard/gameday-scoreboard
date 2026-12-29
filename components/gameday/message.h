@@ -371,4 +371,24 @@ inline MsgTurn msg_turn(bool on, bool between, bool shown, uint32_t since_ms, in
   return MsgTurn::NONE;
 }
 
+// Whether the card, on, keeps After the game's Flights, Weather or Smart board
+// down: on Whenever no game is on, with something to show. from and n are the
+// entries on hand; failed, the last read of the list didn't work. Past the
+// first entries a window can be empty for a moment, at the end of a file, with
+// the top about to be read again. A list that has never loaded doesn't count,
+// so the picked page is up in place of an empty board.
+inline bool msg_covers(int every, uint32_t from, uint32_t n, bool failed) {
+  return every == 0 && (n > 0 || (from > 0 && !failed));
+}
+
+// Whether a list that isn't on hand is read behind that page, where the card
+// has no turns to read it in: at once the first time, then kMsgRetryMs after a
+// failed read (fail_ms), or kMsgRefreshMs after one that found it empty
+// (list_ms). Both are how long ago, UINT32_MAX for never.
+inline bool msg_read_behind(int every, bool covers, uint32_t fail_ms, uint32_t list_ms) {
+  if (every != 0 || covers)
+    return false;
+  return fail_ms != UINT32_MAX ? fail_ms >= kMsgRetryMs : list_ms >= kMsgRefreshMs;
+}
+
 }  // namespace espn

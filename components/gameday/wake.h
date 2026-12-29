@@ -209,6 +209,7 @@ struct WakeInputs {
   bool away{false};    // any page picked, Weather too, or a mode that isn't about the owner's teams
   bool others{false};  // Live games on somebody else's game, where kick can miss the owner's
   bool keep{false};    // people keep score of a game of their own on the lit panel
+  bool message{false};  // a message card on Whenever no game is on has something to show (message.h, msg_covers)
   SportsOn sport;      // the races, golf rounds and bouts
 };
 
@@ -532,9 +533,10 @@ inline bool wake_clock(const WakePrefs &p, const WakeState &s, const WakeInputs 
   return p.after == (uint8_t) After::CLOCK && wake_page_between(p, s, in);
 }
 
-// After the game is Smart board and it is between games.
+// After the game is Smart board and it is between games, with no message card that
+// holds the board: it wins over the page.
 inline bool wake_smart(const WakePrefs &p, const WakeState &s, const WakeInputs &in) {
-  return p.after == (uint8_t) After::SMART && wake_page_between(p, s, in);
+  return p.after == (uint8_t) After::SMART && !in.message && wake_page_between(p, s, in);
 }
 
 // After the game is Effects and it is between games.
@@ -542,14 +544,16 @@ inline bool wake_effects(const WakePrefs &p, const WakeState &s, const WakeInput
   return p.after == (uint8_t) After::EFFECTS && wake_page_between(p, s, in);
 }
 
-// After the game is Flights and it is between games.
+// After the game is Flights and it is between games, with no message card that
+// holds the board: it wins over the page.
 inline bool wake_flights(const WakePrefs &p, const WakeState &s, const WakeInputs &in) {
-  return p.after == (uint8_t) After::FLIGHTS && wake_page_between(p, s, in);
+  return p.after == (uint8_t) After::FLIGHTS && !in.message && wake_page_between(p, s, in);
 }
 
-// After the game is Weather and it is between games.
+// After the game is Weather and it is between games, with no message card that
+// holds the board: it wins over the page.
 inline bool wake_weather(const WakePrefs &p, const WakeState &s, const WakeInputs &in) {
-  return p.after == (uint8_t) After::WEATHER && wake_page_between(p, s, in);
+  return p.after == (uint8_t) After::WEATHER && !in.message && wake_page_between(p, s, in);
 }
 
 // Games take over: a game of the owner's own teams (the panel's team, or a
@@ -775,8 +779,8 @@ inline const char *wake_word(bool asleep, bool clock, bool smart = false, bool e
 // takes the screen from it, and the effect comes back when it ends: the
 // panel off, the night schedule's screen-off, Wi-Fi lost or wanting a
 // sign-in, the board's trouble line (no internet, ESPN not answering), the
-// heat or power mark, a banner, and a turn of the message card or of the
-// countdown screen (the owner's own countdown, the weather).
+// heat or power mark, a banner, and a turn of the message card, a picture or
+// the countdown screen (the owner's own countdown, the weather).
 struct FxBetween {
   bool between{false};      // wake_effects, and not a Live games board on another game
   bool board_ready{false};  // the first scoreboard since the start is up
@@ -786,7 +790,7 @@ struct FxBetween {
   bool trouble{false};    // a Wi-Fi sign-in, no internet, ESPN misses
   bool mark{false};       // the heat or power mark
   bool banner{false};
-  bool card_turn{false};  // the message card or the countdown screen has the board
+  bool card_turn{false};  // the message card, a picture or the countdown screen has the board
 };
 
 inline bool fx_between_want(const FxBetween &f) {

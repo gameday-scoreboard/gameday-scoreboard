@@ -1538,6 +1538,8 @@ void GamedayComponent::set_fx_controls(select::Select *effect, select::Select *p
     if (this->fx_own_change_)
       return;
     if (!this->fx_yielding_)
+      this->sport_unhold_();
+    if (!this->fx_yielding_)
       this->rot_hand_pick_("a page was picked under Showing", this->fx_page_is_("Scoreboard"), true);
     this->fx_ours_ = false;
     if (this->fx_yielding_ || !this->wake_fx_ || this->wake_state_.held)
@@ -1651,7 +1653,7 @@ void GamedayComponent::fx_between_check_(uint32_t now) {
                                    ::espn::clock_late(this->clock_set_(), this->since_join_ms_()));
   in.mark = this->guard_mark() != 0;
   in.banner = this->say_up_(now) || this->night_bye_up();
-  in.card_turn = this->msg_shown_ ||
+  in.card_turn = this->msg_shown_ || this->pic_shown_ ||
                  this->countdown_card_((int64_t) this->time_->timestamp_now()) != ::espn::CountdownCard::NONE;
   const bool want = ::espn::fx_between_want(in);
   if (want == this->fx_want_)
@@ -2179,6 +2181,13 @@ void GamedayComponent::remote_number(uint8_t n) {
       a.kind != ::espn::RemoteKind::KEEP && !::espn::remote_is_page((uint8_t) a.kind) &&
       !(a.kind == ::espn::RemoteKind::LEAGUE || (a.kind == ::espn::RemoteKind::TEAM && a.solo)))
     this->clear_held_(false);
+  // A golfer's or a tour's button leaves the round up; a team's puts its game
+  // up alone.
+  const bool fav = a.kind == ::espn::RemoteKind::FAVORITE || a.kind == ::espn::RemoteKind::TEAM;
+  const uint8_t league = a.kind == ::espn::RemoteKind::LEAGUE ? a.league
+                         : fav                                ? this->fav_league_((uint8_t) (a.fav_slot - 1))
+                                                              : 0;
+  const bool golf = (fav || a.kind == ::espn::RemoteKind::LEAGUE) && ::espn::golf_slot((League) league) >= 0;
   switch (a.kind) {
     case ::espn::RemoteKind::NONE:
       ESP_LOGI(TAG, "Remote button %u: nothing", (unsigned) n);
@@ -2195,6 +2204,8 @@ void GamedayComponent::remote_number(uint8_t n) {
       ESP_LOGI(TAG, "Remote button %u: Showing %s", (unsigned) n,
                ::espn::remote_text(this->prefs11_.btn[n - 1]).c_str());
       this->remote_show_(a.kind, this->prefs11_.btn[n - 1]);
+      if (a.kind == ::espn::RemoteKind::SCOREBOARD)
+        this->sport_press_(false, 0);
       return;
     case ::espn::RemoteKind::FXLIST:
       // Showing goes to Effects and the playlist plays from its start, as
@@ -2262,6 +2273,7 @@ void GamedayComponent::remote_number(uint8_t n) {
       break;
   }
   this->remote_show_(::espn::RemoteKind::SCOREBOARD);
+  this->sport_press_(golf, fav && !a.solo && !golf ? (uint8_t) a.fav_slot : 0);
 }
 
 bool GamedayComponent::remote_does(uint8_t n) const {
@@ -4736,6 +4748,7 @@ void GamedayComponent::set_power(bool on) {
 }
 
 void GamedayComponent::wake_owner_pick_() {
+  this->sport_unhold_();
   if (!this->wake_loaded_ || !this->wake_state_.lit)
     return;
   ESP_LOGD(TAG, "Game-day wake: a new pick, so a game called off no longer turns the panel off");
@@ -4817,7 +4830,8 @@ int64_t GamedayComponent::owner_next_kick_(int64_t now, League *league) const {
 void GamedayComponent::wake_tick_() {
   if (!this->wake_loaded_)
     return;
-  const ::espn::WakeInputs in = this->wake_inputs_();
+  ::espn::WakeInputs in = this->wake_inputs_();
+  in.message = this->msg_covers_();
   const bool was_asleep = this->wake_state_.asleep;
   const bool night_had = this->night_light_.off;
   ::espn::wake_next_event(this->wake_state_, this->sport_.seen, in.sport);
@@ -10372,6 +10386,8 @@ void GamedayComponent::set_f1_(const PrefsF1 &p) {
   if (memcmp(&p, &this->f1_data_.prefs, sizeof(p)) == 0)
     return;
   const bool scenes = p.scenes != this->f1_data_.prefs.scenes;
+  if (strcmp(p.driver, this->f1_data_.prefs.driver) != 0)
+    this->sport_unhold_();
   this->f1_data_.prefs = p;
   char text[40];
   ::espn::f1_scenes_text(p.scenes, text, sizeof(text));
@@ -12340,21 +12356,26 @@ void GamedayComponent::msg_show_(const std::string &page) {
 
 // Not over a live game, the demo, a splash, a final's ten seconds (fifteen with
 // another favorite's game next), the panel's trouble line or the Game Day card.
-bool GamedayComponent::card_between_(uint32_t now, bool message) const {
-  return !this->gdcard_shown_ && this->board_between_(now, message);
+bool GamedayComponent::card_between_(uint32_t now, bool over_fx) const {
+  return !this->gdcard_shown_ && this->board_between_(now, over_fx);
 }
 
-bool GamedayComponent::board_between_(uint32_t now, bool message) const {
+bool GamedayComponent::board_between_(uint32_t now, bool over_fx) const {
   // Nobody sees a card on a dark screen or under another page.
   const ::espn::CardTurns turns =
       ::espn::card_turns(this->showing_, this->sport_page_(), this->fx_has_screen_(), this->keep_up());
-  if (this->standby_ || turns == ::espn::CardTurns::NONE || (turns == ::espn::CardTurns::MESSAGE && !message))
+  if (this->standby_ || turns == ::espn::CardTurns::NONE || (turns == ::espn::CardTurns::OVER_EFFECT && !over_fx))
     return false;
   const bool trouble = ::espn::msg_trouble(this->misses_, this->captive_,
                                            ::espn::clock_late(this->clock_set_(), this->since_join_ms_()));
   return !this->demo_playing_() && this->last_fields_.game_state != "IN" && !trouble && !this->sport_.wins.on &&
          !this->sport_.wins.plain_up() && !this->fav_final_then_game_() &&
          (this->splash_ms_ == 0 || now - this->splash_ms_ >= this->splash_hold_ms_);
+}
+
+bool GamedayComponent::msg_covers_() const {
+  return this->card_on(::espn::Card::MESSAGE) && this->card_ok_(::espn::Card::MESSAGE) &&
+         ::espn::msg_covers(this->msg_every_, this->msg_from_, this->msg_n_, this->msg_fail_ms_ != 0);
 }
 
 void GamedayComponent::msg_tick_() {
@@ -12370,6 +12391,15 @@ void GamedayComponent::msg_tick_() {
       (this->sport_page_() != ::espn::SportUp::NONE || this->keep_up())) {
     this->msg_since_ms_ = now;
     return;
+  }
+  // A list to put in place of After the game's page, read while the page is up
+  if (on && (this->wake_fl_ || this->wake_wxp_ || this->wake_smart_) && !this->msg_src_().empty() &&
+      !this->msg_read_due_ && !(this->busy_ && this->job_.need_msg) &&
+      ::espn::msg_read_behind(this->msg_every_, this->msg_covers_(),
+                              this->msg_fail_ms_ == 0 ? UINT32_MAX : now - this->msg_fail_ms_,
+                              this->msg_list_ms_ == 0 ? UINT32_MAX : now - this->msg_list_ms_)) {
+    this->msg_read_due_ = true;
+    this->msg_read_from_ = 0;
   }
   // Nor over the news, Top 25, picture or season card: the message waits for them to come down.
   const bool between = this->card_between_(now, true) && !this->news_shown_ &&
@@ -13913,7 +13943,7 @@ void GamedayComponent::picture_tick_() {
   }
   // Nor over the message or news card (or 10 s after either), the Top 25
   // card or the season card.
-  const bool between = this->card_between_(now) && !this->msg_shown_ &&
+  const bool between = this->card_between_(now, true) && !this->msg_shown_ &&
                        now - this->msg_since_ms_ >= ::espn::kMsgPageMs && !this->news_shown_ &&
                        now - this->news_since_ms_ >= ::espn::kMsgPageMs && !this->list_card_up_() &&
                        !this->season_shown_;
