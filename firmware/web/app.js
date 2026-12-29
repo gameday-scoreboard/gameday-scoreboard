@@ -6643,7 +6643,8 @@ const homeColleges = (state) => {
     const ms = body ? sendMs(body.size) : query.startsWith("delete=") ? SLOW_MS : ANSWER_MS;
     try {
       const r = await fetchIn("/gameday/library?" + query, body ? { method: "POST", headers: { "Content-Type": body.type }, body } : { method: "POST" }, withJson, ms);
-      if (r.ok && !query.startsWith("play=")) libSaves++;
+      // A delete that failed partway has taken some of them already.
+      if ((r.ok || r.j.deleted) && !query.startsWith("play=")) libSaves++;
       return r.ok ? r.j : { error: r.j.error || "The panel answered " + r.status + "." };
     } catch (_) {
       if (!query.startsWith("play=")) libSaves++;
@@ -6660,6 +6661,9 @@ const homeColleges = (state) => {
   // opened again still shows its own. Each gives what it changes in the
   // picture it is handed. A deleted picture's are dropped.
   let libWaiting = [];
+  // Pictures whose last change got no answer, until a list says what the panel
+  // has: a change worked out from the old rules could undo that one.
+  const libUnsure = new Set();
   const libForget = (ids) => { libWaiting = libWaiting.filter((w) => !ids.includes(w.id)); };
   let libSync = () => {};  // draws the open sheet again
   const libSet = (id, change) =>
@@ -6676,6 +6680,7 @@ const homeColleges = (state) => {
       // Asked before a change was in, so it may not have it: that change reads its own.
       if (saves !== libSaves) return;
       L = j && j.present ? j : null;
+      if (j) libUnsure.clear();
       libKnown = r.ok || r.status === 404;
     } catch (_) {
       if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
@@ -6826,6 +6831,10 @@ const homeColleges = (state) => {
       for (let i = 1; i <= days; i++) q("d").appendChild(new Option(i, i));
       q("d").value = String(Math.min(days, p.d || new Date().getDate()));
     };
+    const read = () => libLoad().then(() => libSync());
+    // The list, but no longer than an answer gets: a panel that has gone
+    // doesn't hold the changes in line, and a late list still shows.
+    const readFor = () => Promise.race([read(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
     // A change shows at the tap. The panel takes all the rules as one number,
     // so changes go one at a time, each worked out from what the panel kept
     // of the ones before: a second tap that beats the first one's answer
@@ -6837,6 +6846,14 @@ const homeColleges = (state) => {
       sync();
       libLine = libLine.catch(() => {}).then(async () => {
         if (!libWaiting.includes(mine)) return;
+        if (libUnsure.has(id)) await readFor();
+        if (!libWaiting.includes(mine)) return;
+        if (libUnsure.has(id)) {
+          libWaiting = libWaiting.filter((w) => w !== mine);
+          libSync();
+          toast(NO_ANSWER);
+          return;
+        }
         const c = change(latest());
         const why = await libSet(id, c);
         libSaves++;
@@ -6844,9 +6861,8 @@ const homeColleges = (state) => {
         // Nothing to say about a picture deleted meanwhile.
         if (libWaiting.includes(mine)) toast(why || "Saved");
         // With no answer the panel may have it all the same, so the next change
-        // waits for the list, though not for a panel that has gone.
-        const read = () => libLoad().then(() => libSync());
-        if (why === NO_ANSWER) await Promise.race([read(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
+        // waits for the list, and isn't sent without one.
+        if (why === NO_ANSWER) { libUnsure.add(id); await readFor(); }
         libWaiting = libWaiting.filter((w) => w !== mine);
         libSync();
         if (why !== NO_ANSWER) read();

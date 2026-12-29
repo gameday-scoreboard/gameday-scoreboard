@@ -113,7 +113,7 @@ Every 3 minutes between games, the next picture in the library takes the screen,
 
 #### When each picture plays
 
-Each picture has its own rules, set on its sheet under **When it plays**: tap the picture on the Pictures tab. The line under each tile says its rules, and **When they play** under the tiles lists every rule with its pictures, read only; each row's **Open** brings up the picture to change it. A picture can have more than one rule on.
+Each picture has its own rules, set on its sheet under **When it plays**: tap the picture on the Pictures tab. The line under each tile says its rules, and **When they play** under the tiles lists every rule with its pictures, read only; each row's **Open** brings up the picture to change it. A picture can have more than one rule on. If the panel doesn't answer a change, the page says **Try again**, and it reads what the panel has before it sends the next one.
 
 - **Between games**: the picture takes its turn with the others, every 3 minutes between games. A new picture starts with this on.
 - **Game day morning**: from 6 AM until noon by the panel's clock, on a day one of your [favorites](/using/favorites/) plays, the picture joins the turns of the pictures on **Between games**, until the game starts. A game with no start time yet counts on its own day, all morning. It counts with the panel on [Favorite teams](/using/modes/#favorite-teams), not in **Live games**. A game that starts before 6 AM or the next day doesn't make a game day morning.

@@ -2321,6 +2321,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
       ::espn::LiveList live;  // Live games: the games its last look found
       uint32_t live_ms{0};    // when, 0 for no look yet
       uint32_t look_ms{0};    // when a look for this list alone last started (games_look_due)
+      bool own_first{false};  // one was given up on: the board's own read goes before the next
       std::array<::espn::Spot, ::espn::kTilesMax> spots;  // the frame being drawn
       bool page{false};       // its page is the one put up
       uint32_t frame_ms{0};
@@ -3208,8 +3209,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
                           int64_t &watch_kickoff);
   // Each league's last such read. The scan's worker writes it; the main loop
   // reads it only while it applies that scan. A worker given up on can still
-  // be running then, as with job_: a wrong value mistimes one look.
-  std::array<::espn::LateDay, ::espn::kLeagueCount> late_day_{};
+  // be running then, as with job_: a wrong value mistimes one look. In PSRAM.
+  std::array<::espn::LateDay, ::espn::kLeagueCount> &late_day_{
+      psram_object<std::array<::espn::LateDay, ::espn::kLeagueCount>>()};
   // The mode the panel runs: the saved one, except that Favorites with none
   // set runs as Live games over every league (live_leagues_).
   // A sport playlist plays as Live games over its sports (sport_list_).

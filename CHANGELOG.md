@@ -67,6 +67,8 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 - ⚽ A soccer scorer with a long name keeps the whole name on the latest goal row: the added minutes make room first, then the minute
 - 🏈 Two or four games at once on a 192x64 screen fill the third panel, with your favorites' next games or the time and date, where it stayed dark
 - 📜 The scoring plays on the halftime and final ticker stay, with their names, when ESPN sends an old score for a while
+- 🏐 With two or four games on the panel, the first point of a new volleyball set blinks gold like every other point
+- 🗓️ On the **Pictures** tab, a tap no longer undoes a change you just made when the panel's answer got lost
 
 ## v2026.12.2
 
