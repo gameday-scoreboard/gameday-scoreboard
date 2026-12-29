@@ -198,9 +198,9 @@ bool SavedNetworks::reapply() {
 // the setup may have begun before (improv's restore_sta_ is then the switch's
 // target), until fallback_timeout_() hands the whole list over. False when
 // nothing was handed over (setup, nothing saved): improv puts back the
-// network the setup began on. With nothing saved, a network saved on the
-// hotspot page while the setup ran is the live list already and newer than
-// that one, so it stays (true).
+// network the setup began on, or the setup network. In both, a network saved
+// on the hotspot page while the app's try ran is the live list already and
+// newer than that one, so it stays (true).
 bool SavedNetworks::app_gave_up_() {
   auto *w = wifi::global_wifi_component;
   const bool hotspot = this->hotspot_during_app_;

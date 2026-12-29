@@ -61,9 +61,11 @@ GoBack go_back(bool setup_mode, bool had_network, HandBack &&hand_back, TryingUn
   // The blank setup network is what keeps a panel in setup after "Reset
   // Wi-Fi" (components/saved_networks): Bluetooth and the hotspot stay up, the
   // app can send the name and password again, and gd_setup_window takes the
-  // panel back to its saved networks once the owner has gone.
+  // panel back to its saved networks once the owner has gone. Not over a
+  // network typed on the hotspot page during this try, which is newer than the
+  // app's: hand_back() is true in setup only for that one.
   if (setup_mode)
-    return {LiveList::SETUP, JoinNow::NOTHING};
+    return {hand_back() ? LiveList::AS_IS : LiveList::SETUP, JoinNow::NOTHING};
   const bool was_unsaved = trying_unsaved();
   const bool handed_back = hand_back();
   // A new panel, nothing to go back to: back to setup, with the setup network

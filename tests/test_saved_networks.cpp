@@ -1076,6 +1076,39 @@ static void test_app_setup_fails_after_reset() {
   t.app.give_up();
   CHECK(t.live() == "IoT,Home");
   CHECK(t.wifi.radio.get_ssid().str() == "IoT");
+
+  // A network typed on the hotspot page while the app's try runs is newer
+  // than the app's, so that one stays: still in setup, with it to join.
+  Panel d;
+  d.reset_from_home();
+  d.app.send("Hotel", "pw-wrong");
+  d.run(20000);
+  d.hotspot_save("Cabin", "pw-cabin");
+  d.run(10000);
+  d.app.give_up();
+  CHECK(d.nets->in_setup());
+  CHECK(d.live_pw() == "Cabin:pw-cabin");
+  CHECK(d.wifi.radio.get_ssid().str() == "Hotel");  // told nothing since
+  CHECK(d.app.get_improv_state() == improv::STATE_AUTHORIZED);
+  d.join();
+  CHECK(!d.nets->in_setup());
+  CHECK(d.live_pw() == "Cabin:pw-cabin,Home:pw-home");
+
+  // It never joins, and the app sends another that fails too: the one typed
+  // is then from before that send, and gives way.
+  Panel e;
+  e.reset_from_home();
+  e.app.send("Hotel", "pw-wrong");
+  e.run(20000);
+  e.hotspot_save("Cabin", "typo");
+  e.run(10000);
+  e.app.give_up();
+  CHECK(e.live_pw() == "Cabin:typo");
+  e.app.send("Hotel", "pw-wrong");
+  e.run(30000);
+  e.app.give_up();
+  CHECK(e.nets->in_setup());
+  CHECK(e.wifi.live.size() == 1 && e.live().empty());
 }
 
 // A failed setup from the app on a new panel: the setup network, which counts
