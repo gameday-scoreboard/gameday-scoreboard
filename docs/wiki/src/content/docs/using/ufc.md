@@ -56,8 +56,6 @@ Before the first walkouts, and once the last result has been up a while, the Sco
 
 A canceled bout is skipped. A fighter who isn't named yet shows as **TBA**.
 
-With **Fight cards** off, a card without any of your fighters shows **No fighter you follow on this card**. If you follow nobody either, it shows **Fight cards is off in UFC settings**.
-
 ## What's on the board
 
 On a two-panel (128x64) board:
