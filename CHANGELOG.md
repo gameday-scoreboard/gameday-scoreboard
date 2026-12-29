@@ -39,8 +39,13 @@ through `update_important` in the panel's state.
 
 Posters is a new Weather look, with one big reading at a time over a moving picture. You can give your panel an address of your own, like scoreboard.local, and a heavy thunderstorm says Storms on the panel again.
 
+### ⚠️ Heads up
+
+- 🔌 A Waveshare panel without a **Pictures** tab adds the picture storage by itself about a minute after this update, once its screen is on, and restarts once or twice. Keep it plugged in while the screen says so. Your settings stay
+
 ### ✨ New
 
+- 🖼️ Waveshare panels updated over Wi-Fi get the **Pictures** tab, with room for a whole library of pictures and GIFs instead of 4
 - 🔖 Open the device page at an address you pick, like `scoreboard.local`: type a name under **Your own address**, under **Name and address** on the Device tab. The address the panel came with still works, and the Game Day app keeps using it
 - 🪧 **Posters**, a new **Look** for the Weather page: the UV index, wind gusts, when storms start, today's rain, snow, the moon and more take turns, each as big as fits over a moving picture. Pick it under **Weather** on the Display tab
 
