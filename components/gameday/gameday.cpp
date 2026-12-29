@@ -1212,6 +1212,16 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   // A sport playlist playing that gained or lost a sport or a team, or a
   // playlist that became one or stopped being one: it plays again.
   const ::espn::LeagueMask sport_now = this->sport_list_();
+  if (sport_was != 0 && sport_now == 0) {
+    // play_list_ asks what was playing, and by now that is no sport: it would
+    // leave Live games' finals turning over the favorites' games. So the board
+    // starts over here, with a dark panel left dark.
+    this->wake_owner_pick_();
+    this->board_ready_ = false;
+    this->board_pending_ms_ = millis() == 0 ? 1 : millis();
+    this->restart_board_(true, false);
+    return;
+  }
   if ((sport_was != 0 || sport_now != 0) &&
       (sport_was != sport_now || this->sport_list_teams_() != sport_teams_was || (active != 0) != was_active)) {
     this->set_active_list_(active, false);
