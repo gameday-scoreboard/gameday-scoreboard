@@ -1,0 +1,1 @@
+- bench: On a 192x64 screen with four live games up, the third panel's list changes when a favorite's game starts, ends or moves onto the screen.
