@@ -47,6 +47,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 ### 🐛 Fixes
 
 - ⛈️ A heavy thunderstorm says **Storms** with its picture on the **Weather** page and card, where the words were missing
+- 🥊 With the **UFC** chip on in Live games, the panel shows the bout that's on, from the first prelim on, where it counted down to the main event all evening
 
 ## v2026.12.2
 

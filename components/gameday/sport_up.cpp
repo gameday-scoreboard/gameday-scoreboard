@@ -113,8 +113,12 @@ bool GamedayComponent::f1_follows_() const {
   return this->sport_live_() ? (this->live_sports() & ::espn::kLiveF1) != 0 : this->f1_data_.prefs.driver[0] != '\0';
 }
 
+bool GamedayComponent::ufc_chip_() const {
+  return this->sport_live_() && (this->live_sports() & ::espn::kLiveUfc) != 0;
+}
+
 bool GamedayComponent::ufc_follows_() const {
-  return this->sport_live_() ? (this->live_sports() & ::espn::kLiveUfc) != 0 : this->ufc_.follow.fighter[0].id != 0;
+  return this->sport_live_() ? this->ufc_chip_() : this->ufc_.follow.fighter[0].id != 0;
 }
 
 // Dark, only a driver, golfer or fighter somebody picked wakes the panel, so a
