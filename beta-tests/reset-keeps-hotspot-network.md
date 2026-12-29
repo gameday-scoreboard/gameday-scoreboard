@@ -1,0 +1,1 @@
+- bench: After Reset Wi-Fi, send a wrong password from the app, then save the right network on the panel's hotspot page about 25 seconds later. The panel says Joining and that network's name, and ends up on it.
