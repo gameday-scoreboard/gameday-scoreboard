@@ -874,6 +874,45 @@ test("a video clip becomes a GIF at the panel's size, with a start, a length and
   await expect(page.getByRole("dialog", { name: "Picture" }).locator("[data-kind]")).toHaveText("GIF, " + shown + " frames");
 });
 
+test("an upright clip on a wide panel says a sideways one fits better, and can still be added", async ({ page, request }) => {
+  const sheet = page.getByRole("dialog", { name: "Video clip" });
+  const line = sheet.locator("[data-upright]");
+  const info = sheet.locator("[data-info]");
+  const show = async (state, file, size) => {
+    await reset(request, { present: true }, state);
+    await page.goto("/#pictures");
+    await page.reload();
+    await libShown(page);
+    await page.setInputFiles("#libFile", file);
+    await expect(info).toHaveText(new RegExp("^" + size + ", .* KB$"), { timeout: 20000 });
+  };
+  const upright = pic("clip_upright.webm", "video/webm");
+  // Stored sideways with a quarter turn, as a phone films upright.
+  const turned = pic("clip_turned.mp4", "video/mp4");
+  const wide = { panels: 2, rows: 1 };
+
+  await show(wide, clip(), "114 by 64");
+  await expect(line).toBeHidden();
+  // A square panel and a tall one.
+  await show({ panels: 1, rows: 1 }, upright, "36 by 64");
+  await expect(line).toBeHidden();
+  await show({ panels: 1, rows: 2 }, upright, "36 by 64");
+  await expect(line).toBeHidden();
+  await show(wide, upright, "36 by 64");
+  await expect(line).toBeVisible();
+  await show(wide, turned, "36 by 64");
+  await expect(line).toHaveText("This video is upright and your panel is wide, so only part of it shows, or it has black sides. A video taken sideways fits better.");
+  await expect(line).toBeVisible();
+
+  // Fill the screen crops it, and the line stays. Add still sends it.
+  await sheet.getByRole("switch", { name: "Fill the screen" }).click();
+  await expect(info).toHaveText(/^128 by 64, .* KB$/, { timeout: 20000 });
+  await expect(line).toBeVisible();
+  await sheet.getByRole("button", { name: "Add to panel" }).click();
+  await expect(sheet).toBeHidden();
+  expect((await libDoc(request)).items[0]).toMatchObject({ n: "clip_turned", w: 128, h: 64 });
+});
+
 test("Add right after moving the clip's start sends nothing until the new GIF is made", async ({ page, request }) => {
   // The slider's 300 ms wait, held until the test lets it go.
   await page.addInitScript(() => {

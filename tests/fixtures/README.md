@@ -94,6 +94,9 @@ so the LZW code size reaches 12 bits), `box_d2.gif` and `box_d3.gif` (a red
 box stepping 20 px right over four 128x64 frames cropped to what changed,
 disposal 2 and 3), `still.gif` (a yellow box on a transparent 40x30),
 `wide.gif` (129x64), `blue.png` (64x32) and `tall.png` (64x65).
+`clip_upright.webm` (90x160) and `clip_turned.mp4` (160x90 with a quarter
+turn, as a phone films upright) are 1 s of ffmpeg's `testsrc2`, made on
+2026-12-29.
 
 A bowl team's reads, college football 2026-12-13 to 12-18: Alabama (333, SEC,
 `groups=8`) against Cincinnati (Big 12) in the Gasparilla Bowl, 12/18 at
