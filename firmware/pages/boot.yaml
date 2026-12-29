@@ -668,7 +668,7 @@ script:
             } else if (cant_join) {
               name = s.cant_join == CantJoin::SWITCH ? id(gd_networks).switch_failed()
                      : s.cant_join == CantJoin::TYPED ? std::string(typed_join.ssid())
-                     : imp != nullptr                 ? imp->failed_ssid()
+                     : imp != nullptr                 ? std::string(imp->failed_ssid())
                                                       : std::string();
             } else if (joining) {
               // Named from the try's start, as get_sta() is blank while

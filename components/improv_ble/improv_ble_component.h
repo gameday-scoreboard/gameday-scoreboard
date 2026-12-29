@@ -108,9 +108,9 @@ class ImprovBLEComponent final : public Component,
   // GAMEDAY: also the network of a try of one not saved yet
   // (set_trying_unsaved()) once it failed, named from its start, so its
   // "didn't join" doesn't read a station list ESPHome blanks while it rescans.
-  const std::string &failed_ssid() const { return this->failed_ssid_; }
+  const char *failed_ssid() const { return this->unsaved_failed_ ? this->unsaved_ssid_ : this->failed_ssid_.c_str(); }
   // GAMEDAY: that network while its try goes on, else nullptr.
-  const char *unsaved_ssid() const { return this->lost_unsaved_.load() ? this->unsaved_ssid_.c_str() : nullptr; }
+  const char *unsaved_ssid() const { return this->lost_unsaved_.load() ? this->unsaved_ssid_ : nullptr; }
   uint32_t failed_ms() const { return this->failed_ms_; }
   // Bluetooth links open right now, as Bluedroid counts them; 0 while
   // Bluedroid is down. A phone's link can outlast its BLE server client by a
@@ -226,11 +226,10 @@ class ImprovBLEComponent final : public Component,
   bool authorizing_press_{false};    // see take_authorizing_press()
   bool handover_failed_{false};      // see handover_failed()
   bool advertising_paused_{false};   // see pause_advertising()
+  bool unsaved_failed_{false};       // failed_ssid() is unsaved_ssid_
+  char unsaved_ssid_[wifi::SSID_BUFFER_SIZE]{};  // see unsaved_ssid()
   uint32_t failed_ms_{0};            // see failed_ms()
   std::string failed_ssid_;          // see failed_ssid()
-#ifdef USE_GAMEDAY_SAVED_NETWORKS
-  std::string unsaved_ssid_;         // see unsaved_ssid()
-#endif
   std::function<bool()> restore_networks_;  // see set_restore_networks()
   void (*on_saved_)(){nullptr};      // see set_on_saved()
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
