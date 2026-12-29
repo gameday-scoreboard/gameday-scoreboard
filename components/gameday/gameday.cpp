@@ -3435,10 +3435,17 @@ void GamedayComponent::loop() {
   this->catchup_tick_();
   this->champ_tick_();
 #ifdef USE_STORAGE_AREA
-  // A panel moving to the flash map with the storage area (storage_move.cpp)
-  if (storage_area::moving() != this->storage_move_said_) {
-    this->storage_move_said_ = !this->storage_move_said_;
-    this->say(this->storage_move_said_ ? "Adding picture storage. Keep me plugged in" : "", ::espn::kSaySecsMax);
+  // A panel moving to the flash map with the storage area (storage_move.cpp).
+  // Said again if another banner took its place or its time ran out.
+  if (storage_area::moving()) {
+    if (!this->storage_move_said_ || this->say_ms_ != this->storage_move_ms_ || !this->say_up_(millis())) {
+      this->say("Adding picture storage. Keep me plugged in", ::espn::kSaySecsMax);
+      this->storage_move_said_ = true;
+      this->storage_move_ms_ = this->say_ms_;
+    }
+  } else if (this->storage_move_said_) {
+    this->storage_move_said_ = false;
+    this->say("", ::espn::kSaySecsMax);
   }
   if (this->library_playing_())
     this->library_tick_();  // media_card.cpp

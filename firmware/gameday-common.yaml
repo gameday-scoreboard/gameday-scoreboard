@@ -716,6 +716,9 @@ script:
                 wifi_sta_list_t hotspot{};
                 facts.hotspot = esp_wifi_ap_get_sta_list(&hotspot) == ESP_OK && hotspot.num > 0;
                 facts.playing = id(gameday_ctl).keep_playing();
+                #ifdef USE_STORAGE_AREA
+                facts.moving = storage_area::moving();
+                #endif
                 const espn::OfflineTick tick = espn::offline_tick(facts, id(gd_offline_seconds));
                 if (tick.step == espn::OfflineStep::SETUP_HOLD && id(gd_offline_seconds) > 0)
                   ESP_LOGI("wifi", "%s, holding the offline restart",

@@ -8,9 +8,7 @@ waveshare.yaml with firmware/partitions-waveshare.csv). A panel still on an
 older map runs the same build, and moves itself to this build's map
 (storage_move.cpp)."""
 
-import hashlib
 from pathlib import Path
-import struct
 
 import esphome.codegen as cg
 from esphome.components.esp32 import add_idf_component, add_idf_sdkconfig_option, require_vfs_dir
@@ -18,47 +16,13 @@ import esphome.config_validation as cv
 from esphome.const import CONF_ID
 from esphome.core import CORE
 
+from .table import table_from_csv
+
 CODEOWNERS = ["@bharvey88"]
 DEPENDENCIES = ["esp32", "ota"]
 
 storage_area_ns = cg.esphome_ns.namespace("storage_area")
 StorageComponent = storage_area_ns.class_("StorageComponent", cg.Component)
-
-# ESP-IDF's binary partition table (components/partition_table/gen_esp32part.py).
-TABLE_BYTES = 0xC00
-SUBTYPES = {
-    "app": {"ota_0": 0x10, "ota_1": 0x11},
-    "data": {"ota": 0x00, "phy": 0x01, "nvs": 0x02, "littlefs": 0x83},
-}
-
-
-def table_from_csv(text):
-    """The table ESP-IDF builds from this CSV, byte for byte: 32-byte entries,
-    their MD5, then 0xFF. Offsets have to be written out."""
-    out = b""
-    for line in text.splitlines():
-        line = line.split("#", 1)[0].strip()
-        if not line:
-            continue
-        cols = [c.strip() for c in line.split(",")]
-        try:
-            name, kind, subtype, offset, size = cols[:5]
-            out += struct.pack(
-                "<2sBBLL16sL",
-                b"\xaa\x50",
-                {"app": 0, "data": 1}[kind],
-                SUBTYPES[kind][subtype],
-                int(offset, 0),
-                int(size, 0),
-                name.encode(),
-                0,
-            )
-        except (KeyError, ValueError) as err:
-            raise cv.Invalid(f"storage_area can't read this partition line: {line}") from err
-    out += b"\xeb\xeb" + b"\xff" * 14 + hashlib.md5(out).digest()
-    if len(out) > TABLE_BYTES:
-        raise cv.Invalid("storage_area: the partition table has too many lines")
-    return out.ljust(TABLE_BYTES, b"\xff")
 
 
 CONFIG_SCHEMA = cv.Schema(
@@ -75,7 +39,10 @@ async def to_code(config):
     partitions = (CORE.config.get("esp32") or {}).get("partitions")
     if not isinstance(partitions, (str, Path)):
         raise cv.Invalid("storage_area needs esp32: partitions: to name a CSV file")
-    table = table_from_csv(Path(CORE.relative_config_path(partitions)).read_text(encoding="utf-8"))
+    try:
+        table = table_from_csv(Path(CORE.relative_config_path(partitions)).read_text(encoding="utf-8"))
+    except ValueError as err:
+        raise cv.Invalid(f"storage_area: {err}") from err
     values = ", ".join(str(b) for b in table)
     cg.add_global(cg.RawStatement(f"static const uint8_t STORAGE_AREA_TABLE[{len(table)}] = {{{values}}};"))
     cg.add(var.set_table(cg.RawExpression("STORAGE_AREA_TABLE")))

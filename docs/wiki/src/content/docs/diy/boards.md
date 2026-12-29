@@ -37,7 +37,7 @@ A Waveshare board from before the storage area existed moves to this layout by i
 2. The board restarts once or twice over the next few minutes.
 3. The device page has a **Pictures** tab. Your settings and Wi-Fi networks stay as they were.
 
-Leave it plugged in until the message is gone and the board is back. If it loses power along the way, it nearly always carries on at the next start. For a fraction of a second near the end it can't: if the board stays dark after that, [install the firmware over USB](/diy/install/) without erasing it.
+Leave it plugged in until the message is gone and the board is back. If it loses power along the way, it nearly always carries on at the next start. For a fraction of a second near the end it can't: if the board stays dark after that, [install the firmware over USB](/diy/install/). You may have to set up its Wi-Fi and settings again.
 
 Once it's in use, only a [factory reset](/using/buttons-and-resets/) erases the storage area. If the features that keep files disappear, restart the panel. If they stay gone, send **Report a problem** from the device page's Device tab first (see [Get help](/help/support/)). A factory reset gives you a fresh, empty storage area if the files in it were the problem.
 

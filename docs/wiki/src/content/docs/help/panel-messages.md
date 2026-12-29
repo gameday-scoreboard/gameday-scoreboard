@@ -196,6 +196,10 @@ If the whole panel lights red, green, blue and white in turn, then a white line 
 
 The panel shows no message of its own while it updates. It restarts when the update is done and comes back on its start-up screen, or stays off if it was off. The device page shows how the update is going. See [Updates](/using/updates/).
 
+| The panel says | What it means | What to do |
+| --- | --- | --- |
+| **Adding picture storage. Keep me plugged in** | An older Waveshare panel is making room for a [picture library](/using/pictures/#the-picture-library), about a minute after an update. It happens once. | Leave it plugged in for a few minutes. It restarts once or twice, and your settings stay. If it stays dark afterward, [contact support](/help/support/), or on a board you built, [install the firmware over USB](/diy/install/). |
+
 | The device page says | What it means |
 | --- | --- |
 | **Update available** and a version | A newer release is out. Press **Install** to install it. |

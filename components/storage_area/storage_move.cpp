@@ -63,12 +63,13 @@ enum class State : uint8_t {
   TORN,        // the table didn't write, and the next start would find none
   RESTARTING,
 };
+static constexpr uint32_t WAIT_MS = 1000;  // between looks at whether this start is good, a flash read each
 static constexpr uint32_t WARNING_MS = 10000;
 static constexpr uint32_t TORN_MS = 5000;  // between tries at writing it again
 
 // All main loop only.
 static State g_state = State::OFF;
-static uint32_t g_since = 0;              // when WARNING or TORN began, millis()
+static uint32_t g_since = 0;              // when the state began, or its last try, millis()
 static const uint8_t *g_table = nullptr;  // the map this build was made with
 static const esp_partition_t *g_from = nullptr;
 static const esp_partition_t *g_to = nullptr;
@@ -165,6 +166,21 @@ static bool table_reads_back(const uint8_t *want, size_t n) {
   return true;
 }
 
+// True when the table in flash is a whole one, with its MD5, that a start
+// would accept. False too with no memory to look.
+static bool table_is_whole() {
+  RAMAllocator<uint8_t> alloc;
+  uint8_t *now = alloc.allocate(kTableBytes);
+  if (now == nullptr)
+    return false;
+  int entries = 0;
+  const bool ok =
+      esp_flash_read(nullptr, now, ESP_PRIMARY_PARTITION_TABLE_OFFSET, kTableBytes) == ESP_OK &&
+      esp_partition_table_verify(reinterpret_cast<const esp_partition_info_t *>(now), false, &entries) == ESP_OK;
+  alloc.deallocate(now, kTableBytes);
+  return ok;
+}
+
 static void write_table() {
   // The part that isn't 0xFF, rounded up to a flash page, in internal RAM:
   // the flash driver would copy it there piece by piece otherwise.
@@ -192,9 +208,15 @@ static void write_table() {
     ok = err == ESP_OK && table_reads_back(table, used);
   }
   esp_flash_set_dangerous_write_protection(esp_flash_default_chip, true);
+  if (!ok && table_is_whole()) {
+    // The erase never happened, so the old map is still there.
+    fail("writing the new flash map", err);
+    return;
+  }
   if (!ok) {
     // The panel runs on from its slot, and its next start would find no good
-    // table. No restart from here, only more tries.
+    // table. No restart from here, only more tries, and the restart for lost
+    // Wi-Fi waits too (offline_restart.h).
     ESP_LOGE(TAG, "The new flash map didn't write (%s). Don't unplug the panel; trying again", esp_err_to_name(err));
     set_state(State::TORN);
     return;
@@ -298,6 +320,9 @@ void StorageComponent::loop() {
   switch (g_state) {
     case State::WAITING:
       // An update being installed goes first; its restart comes back here.
+      if (millis() - g_since < WAIT_MS)
+        return;
+      g_since = millis();
       if (start_is_good(esp_ota_get_running_partition()) && g_lock.try_acquire())
         set_state(State::WARNING);
       return;
