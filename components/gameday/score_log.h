@@ -280,7 +280,7 @@ class ScoreLog {
         g->back = std::make_unique<Board>(*g->now);
       }
       // Older than what was logged since the score came off
-      if (lower_(*g->back, cur) && older_(*g->back, cur))
+      if (older_(*g->back, cur))
         return;
       take_(*g->back, cur);
     } else if (!final) {

@@ -14997,6 +14997,12 @@ static void test_score_log_back() {
   // An old copy of the first read's own score, then that score again
   CHECK_EQ(plays({first, {0, "8:50", "Rush", 0, "", 1}, first}), std::string(""));
   CHECK_EQ(plays({first, before, before, before, before, before, first}), std::string(""));
+  // An old copy from before the extra point, after the field goal that replaced
+  // the touchdown, then a second field goal to the same score
+  CHECK_EQ(plays({before, first, {7, "8:50", kXp, 1, "B. Aubrey", 3}, {0, "8:50", "Rush", 0, "", 4},
+                  {3, "8:10", "Field Goal Good", 3, "B. Aubrey", 5}, first,
+                  {6, "7:10", "Field Goal Good", 3, "B. Aubrey", 6}, {6, "7:00", "Rush", 0, "", 7}}),
+           std::string("Q1 8:10 Aubrey 1 yd FG, DAL 3-0 | Q1 7:10 Aubrey 1 yd FG, DAL 6-0"));
   {  // An old copy of the touchdown that came off, after the field goal that replaced it
     Reads r;
     r.read(log_read(20, 17, 4, "9:54"), 0);
