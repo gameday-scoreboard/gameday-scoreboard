@@ -104,7 +104,7 @@ The iPhone app looks for the panel on your Wi-Fi when the Bluetooth connection d
 
 ## Without the app: use the panel's hotspot
 
-While it shows **Scan to set up**, the panel also starts its own Wi-Fi network, named **Game Day** plus six letters and numbers, like `Game Day 2f6a70`. Once the hotspot is up, the panel takes a turn showing **Join Wi-Fi / Game Day**, those six characters and **to set up**, so you know which network is yours. Two panels in one house each get their own name.
+While it shows **Scan to set up**, the panel also starts its own Wi-Fi network, named **Game Day** plus six letters and numbers, like `Game Day 2f6a70`. Once the hotspot is up, the panel takes a turn showing **Join Wi-Fi / Game Day**, those six characters and **to set up** (on a 192x64, 256x64 or 128x128 screen, the network's name over **Join its Wi-Fi to set up**), so you know which network is yours. Two panels in one house each get their own name.
 
 1. On any phone or laptop, join that network. A setup page opens.
 2. Pick your Wi-Fi network and enter the password.

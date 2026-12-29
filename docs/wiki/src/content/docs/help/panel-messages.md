@@ -28,7 +28,7 @@ These show on the start-up screen, under **GAME DAY**. On the 128x64 panel the Q
 | --- | --- | --- |
 | **Starting up** | The panel has power and is starting up. | Wait a few seconds. |
 | **Scan to set up or open the Game Day app**, with a QR code | The panel has no Wi-Fi network yet. | Set it up in the Game Day app, or scan the QR code. See [Set up your panel](/get-started/setup/). |
-| **Join Wi-Fi / Game Day / 2f6a70 / to set up** | The panel's own hotspot is up, named `Game Day 2f6a70`. | Join that network from any phone or laptop to set it up without the app. |
+| **Join Wi-Fi / Game Day / 2f6a70 / to set up** (**Game Day 2f6a70 / Join its Wi-Fi to set up** on a 192x64, 256x64 or 128x128 screen) | The panel's own hotspot is up, named `Game Day 2f6a70`. | Join that network from any phone or laptop to set it up without the app. |
 | **Connecting to** and a network name | The panel is joining a network it already knows. | Wait. |
 | **Joining** and a network name | The panel was given a network, in the app, on its hotspot page or over USB, and it's joining it. | Wait. If the name is wrong, pick again where you picked it. |
 | **Connected** and your network's name, with confetti | The panel just joined the Wi-Fi you gave it. Setup worked. | Nothing. It shows for about 4 seconds. |
