@@ -1,0 +1,1 @@
+- try: Turn on **Jump to the action** and set **Scores wait** to 60 seconds with two of your teams playing. When the panel jumps to the other game, a score right after still gets its celebration

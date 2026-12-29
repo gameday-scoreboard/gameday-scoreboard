@@ -2632,7 +2632,9 @@ std::vector<::espn::FavGame> GamedayComponent::fav_games_() const {
   g.horizon_s = ::espn::season_horizon(::espn::league_sport(e.team->league));
   g.countdown = this->countdown_on() && e.game.valid && e.game.state == GameState::PRE && !e.game.time_tbd &&
                 e.game.kickoff_epoch > 0;
-  g.action = e.action_epoch != 0 && now - e.action_epoch < ::espn::kActionHoldS;
+  const bool jumped = this->fav_shown_ >= 0 && this->fav_shown_ != this->fav_base_ &&
+                      &e == &this->fav_[this->fav_shown_];
+  g.action = ::espn::action_holds(e.action_epoch, now, jumped ? this->tv_delay() : 0);
   g.in_list = this->fav_in_list_(e.slot - 1);
   const uint64_t event = ::espn::event_number(e.game.event_id);
   g.event = event == 0 ? 0 : event << 8 | ::espn::club_group((uint8_t) e.team->league);

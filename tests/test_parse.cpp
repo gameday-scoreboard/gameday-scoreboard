@@ -15387,6 +15387,24 @@ static void test_fav_action() {
   CHECK_EQ(action_favorite(games, 0, 0), -1);  // a final is never the action
   CHECK_EQ(action_favorite({}, -1, -1), -1);
 
+  // How long the moment counts: a minute from the last read that saw it, plus
+  // the TV delay for the game the board jumped to.
+  CHECK(!action_holds(0, 1000, 0));
+  CHECK(!action_holds(0, 30, 90));  // never at its action, whatever the clock says
+  CHECK(action_holds(1000, 1059, 0));
+  CHECK(!action_holds(1000, 1060, 0));
+  CHECK(action_holds(1000, 1119, 60));
+  CHECK(!action_holds(1000, 1120, 60));
+  CHECK(action_holds(1000, 1149, 90));
+  CHECK(!action_holds(1000, 1150, 90));
+  // A touchdown read 20 s after the jump is up 60 s later, at 80 s: the board
+  // is still on that game then, and leaves at two minutes.
+  games = {g(false), g(false)};
+  games[1].action = action_holds(1000, 1080, 60);
+  CHECK_EQ(action_favorite(games, 0, 1), 1);
+  games[1].action = action_holds(1000, 1120, 60);
+  CHECK_EQ(action_favorite(games, 0, 1), -1);
+
   // The banner when another favorite scores: the favorite's score first.
   GameSnapshot a = live_snap(Sport::FOOTBALL, 3, "8:00", 14, 17);
   GameSnapshot a2 = a;

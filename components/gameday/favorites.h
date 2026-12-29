@@ -405,6 +405,13 @@ inline uint32_t alternate_flip_in_ms(const FavRules &r, bool pinned_locked, bool
 // there, so the touchdown that ends a red zone trip, or the run that clears
 // the bases, still shows before the board goes back.
 constexpr int64_t kActionHoldS = 60;
+// Whether a game last seen at its action at action_epoch (0 = never) still
+// counts as there. wait_s is the owner's TV delay for the game the board
+// jumped to, whose next read is up only that much later (tv_delay.h), and 0
+// for every other game: an old moment elsewhere is no reason to jump now.
+inline bool action_holds(int64_t action_epoch, int64_t now, int wait_s) {
+  return action_epoch != 0 && now - action_epoch < kActionHoldS + wait_s;
+}
 // How far behind a side can be for the last two minutes to count, in
 // points: one score in football, two possessions in basketball, a goal in
 // hockey and soccer, two in lacrosse, which has four times as many.

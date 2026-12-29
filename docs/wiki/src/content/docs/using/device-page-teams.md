@@ -52,7 +52,7 @@ On **On now**, a search lists the games there that match, then the other teams t
 
 | Setting | What it does |
 | --- | --- |
-| **The panel should** | **Stay with the higher team** in your list, or **Take turns** between them every **Switch every**, from 5 seconds to 30 minutes. A new panel takes turns. |
+| **The panel should** | **Stay with the higher team** in your list, or **Take turns** between them every **Switch every**, from 5 seconds to 30 minutes. With **Sync with my TV** on, [each turn gets longer](/using/modes/#sync-with-my-tv). A new panel takes turns. |
 | **Jump to the action** | Off to start. Moves the panel to another favorite's game at its big moment, then back. See [When a game is on](/using/favorites/#when-a-game-is-on). |
 | **Score banner** | On to start. Shows another favorite's score along the bottom for five seconds. |
 
