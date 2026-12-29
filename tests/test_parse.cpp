@@ -14988,6 +14988,9 @@ static void test_score_log_back() {
   CHECK_EQ(plays({before, first, {0, "8:50", "Rush", 0, "", 2}, {7, "8:45", kTd, 7, "D. Prescott", 3}}), again);
   CHECK_EQ(plays({before, first, {0, "8:55", "Rush", 0, "", 2}, {6, "8:45", kTd, 6, "D. Prescott", 3},
                   {7, "8:45", kXp, 1, "B. Aubrey", 4}}), again);
+  // The same with college football's negative play ids
+  CHECK_EQ(plays({before, {6, "8:50", kTd, 6, "J. Williams", -20}, {0, "8:55", "Rush", 0, "", -20},
+                  {6, "8:45", kTd, 6, "D. Prescott", -30}, {7, "8:45", kXp, 1, "B. Aubrey", -40}}), again);
   // An old copy, then the same touchdown with its clock put right
   CHECK_EQ(plays({before, first, before, {6, "8:45", kTd, 6, "J. Williams", 2}, {7, "8:45", kXp, 1, "B. Aubrey", 4}}),
            kept);

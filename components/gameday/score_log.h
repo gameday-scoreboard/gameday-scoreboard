@@ -11,6 +11,7 @@
 // ticker already lists the goals) keep no log. Pure, for the host tests.
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -242,8 +243,6 @@ class ScoreLog {
       // ended before the panel started) has no log to keep.
       if (cur.state != GameState::IN)
         return;
-      if (this->games_.size() >= kGames)
-        this->games_.erase(this->games_.begin());
       auto fresh = std::make_unique<Game>();
       fresh->event_id = cur.event_id;
       fresh->now = std::make_unique<Board>();
@@ -253,7 +252,8 @@ class ScoreLog {
       fresh->now->rise = detail::game_point(cur, true);
       fresh->now->play = cur.play_id;
       fresh->last_read = cur.read_no;
-      this->games_.push_back(std::move(fresh));
+      std::rotate(this->games_.begin(), this->games_.begin() + 1, this->games_.end());
+      this->games_.back() = std::move(fresh);
       return;
     }
     const bool new_read = cur.read_no == 0 || cur.read_no != g->last_read;
@@ -275,6 +275,8 @@ class ScoreLog {
     if (new_read) {
       if (g->back == nullptr) {
         g->back_since = now_ms;
+        // Allocated here, not kept from setup: a game rarely has a lower
+        // score, and this runs once for each one, not on every redraw.
         g->back = std::make_unique<Board>(*g->now);
       }
       // Older than what was logged since the score came off
@@ -295,7 +297,7 @@ class ScoreLog {
   std::vector<std::string> lines(const std::string &event_id) const {
     std::vector<std::string> out;
     for (const auto &g : this->games_) {
-      if (g->event_id != event_id)
+      if (g == nullptr || g->event_id != event_id)
         continue;
       for (const auto &e : g->now->entries) {
         out.push_back(e.what);
@@ -341,7 +343,7 @@ class ScoreLog {
 
   Game *find_(const std::string &event_id) {
     for (size_t i = 0; i < this->games_.size(); i++) {
-      if (this->games_[i]->event_id != event_id)
+      if (this->games_[i] == nullptr || this->games_[i]->event_id != event_id)
         continue;
       std::rotate(this->games_.begin() + i, this->games_.begin() + i + 1, this->games_.end());
       return this->games_.back().get();
@@ -360,11 +362,13 @@ class ScoreLog {
     return cur.team_score < team || cur.opp_score < opp;
   }
 
-  // From before the last score on this list. Football's play ids run in order,
-  // so the score's own play or a later one isn't, even with time put back.
+  // From before the last score on this list. The score's own play isn't, nor
+  // in football a later one, even with time put back: its play ids run in
+  // order, but for college's negative ones.
   static bool older_(const Board &g, const GameSnapshot &cur) {
     return detail::game_point(cur) < g.rise &&
-           !(cur.sport == Sport::FOOTBALL && g.play > 0 && cur.play_id >= g.play);
+           !(cur.sport == Sport::FOOTBALL && g.play != 0 &&
+             (cur.play_id == g.play || (g.play > 0 && cur.play_id > g.play)));
   }
 
   // The score is back where it was, or past it, by a play of its own: a touchdown taken
@@ -564,7 +568,7 @@ class ScoreLog {
       g.entries.erase(g.entries.begin());
   }
 
-  std::vector<std::unique_ptr<Game>> games_;  // followed least recently first
+  std::array<std::unique_ptr<Game>, kGames> games_;  // followed least recently first, null until used
 };
 
 // The halftime or final ticker with the headline (a final only) and the
