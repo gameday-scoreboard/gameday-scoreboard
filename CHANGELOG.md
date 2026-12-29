@@ -62,6 +62,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 - 🔑 When the app and the panel's hotspot page give it different passwords for the same Wi-Fi, the panel keeps the one that worked. The app's typo could hold up the next start by a minute
 - 🏈 With **Last play** on, the device page's Home says the last play once when the live picture isn't up, where it said it twice
 - 🥊 With the **UFC** chip on in Live games, the panel shows the bout that's on, from the first prelim on, where it counted down to the main event all evening
+- 🏈 **Jump to the action** with **Sync with my TV** on stays on the game long enough to show and celebrate a score that was still waiting
 - ⚽ A soccer scorer with a long name keeps the whole name on the latest goal row: the added minutes make room first, then the minute
 - 🏈 Two or four games at once on a 192x64 screen fill the third panel, with your favorites' next games or the time and date, where it stayed dark
 - 📜 The scoring plays on the halftime and final ticker stay, with their names, when ESPN sends an old score for a while
