@@ -87,7 +87,10 @@ inline esp_err_t esp_wifi_sta_get_ap_info(wifi_ap_record_t *ap) {
   strncpy(reinterpret_cast<char *>(ap->ssid), w->on_air.c_str(), sizeof(ap->ssid) - 1);
   return ESP_OK;
 }
+inline bool get_config_fails = false;
 inline esp_err_t esp_wifi_get_config(wifi_interface_t, wifi_config_t *conf) {
+  if (get_config_fails)
+    return ESP_FAIL;
   auto *w = esphome::wifi::global_wifi_component;
   memset(conf, 0, sizeof(*conf));
   const auto ssid = w->radio.get_ssid();

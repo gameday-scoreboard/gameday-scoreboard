@@ -60,7 +60,7 @@ If you forget the only saved network, the panel stays on it, and the device page
 
 ### If you mistype a password
 
-A typo can't lock the panel out. A network you save on the hotspot's page goes on the list only once the panel joins it, and a saved network keeps its old password until the new one works. The panel tries for up to a minute, less if the network turns the password down twice, then goes back to your saved networks. If it restarts before it joins, it tries the new one for a minute again first.
+A typo can't lock the panel out. A network you save on the hotspot's page goes on the list only once the panel joins it, and a saved network keeps its old password until the new one works. The panel tries for up to a minute, less if the network turns the password down twice, then goes back to your saved networks. If it restarts before it joins, it tries the new one for a minute again first. If the app and the hotspot's page give it different passwords for the same network, it keeps the one it joined with.
 
 ### When the list is full
 
