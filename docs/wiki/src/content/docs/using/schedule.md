@@ -11,7 +11,7 @@ Both cards are for your teams in **Favorite teams** mode in every league but MLB
 
 ## Turn them on or off
 
-Both are on to start. **Schedule** and **Season recap** are under **What takes turns** on the [device page](/using/device-page/#what-takes-turns)'s Display tab. Without a team outside MLB in the playlist that's playing, they're grey and say so.
+Both are on to start. **Schedule** and **Season recap** are under **What takes turns** on the [device page](/using/device-page-display/#what-takes-turns)'s Display tab. Without a team outside MLB in the playlist that's playing, they're grey and say so.
 
 ## What they show
 

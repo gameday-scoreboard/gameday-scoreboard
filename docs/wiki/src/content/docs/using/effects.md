@@ -64,7 +64,7 @@ The holiday's effect plays all day, from midnight to midnight on the panel's own
 
 ## Effect playlists
 
-An effect playlist is a list of effects the panel steps through on its own, each for as long as you choose, like a playlist in WLED: a few calm patterns for an evening, or fireworks, bursts and rain for a party. You can keep up to 4 effect playlists of up to 8 effects each. They are separate from the [team playlists](/using/favorites/) on the Teams tab, which is why everything about them says **Effect playlist** in full.
+An effect playlist is a list of effects the panel steps through on its own, each for as long as you choose, like a playlist in WLED: a few calm patterns for an evening, or fireworks, bursts and rain for a party. You can keep up to 4 effect playlists of up to 8 effects each. They are separate from the [team playlists](/using/playlists/) on the Teams tab, which is why everything about them says **Effect playlist** in full.
 
 To make one, open **Effects** on the device page's Display tab and find **Effect playlists**:
 

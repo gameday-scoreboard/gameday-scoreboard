@@ -21,7 +21,7 @@ In Favorite teams, your team has a row in the [Up next list](/using/device-page/
 - **The set and the sets won** are under them, like "Set 3  1-1": the third set, one set each, your team's sets first.
 - **Between sets** the numbers stay on the set that just ended, and the line under them says which, like "End 2  1-1", until the next set starts.
 
-On a 128-wide board the records under the logos step aside while a set is on, so the set row reads on its own, and come back between sets and at the final. **Team records** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
+On a 128-wide board the records under the logos step aside while a set is on, so the set row reads on its own, and come back between sets and at the final. **Team records** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page-display/#team-records).
 
 On a 128-wide board the row under that lists the **finished sets**, your team's points first, like "25-19 17-25". The ticker shows the tournament's name, and the TV channel when ESPN has one and **Odds, TV and win chance** is on. With neither, it shows both records.
 
@@ -31,7 +31,7 @@ ESPN doesn't send who is serving or the last play in volleyball, so the board an
 
 ## Set and match splashes
 
-A set your team wins splashes with "SET!" in your team's color. The other side's says their abbreviation, like "WIS SET", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab. Points don't splash.
+A set your team wins splashes with "SET!" in your team's color. The other side's says their abbreviation, like "WIS SET", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab. When two of your favorites play each other in Favorite teams, both teams' show either way. Points don't splash.
 
 When your team wins the match, a victory splash says your abbreviation and "WINS", with the sets under it.
 
@@ -41,10 +41,14 @@ In Home Assistant, the scores and the score events are the sets won. See [Game e
 
 ## The final
 
-The final shows the sets, like 3-1, and the ticker says "Final" with the records. In Favorite teams the final stays up for the **Stays after the final** time (see [Favorite teams](/using/favorites/#when-a-game-is-on)). When Live games shows your first favorite with nothing live, the final stays up for half an hour, then the panel looks up the team's next match.
+The final shows the sets, like 3-1, and the ticker says "Final" with the records. In Favorite teams the final stays up for the **Stays after the final** time (see [Favorite teams](/using/favorites/#when-a-game-is-on)). In Live games, when nothing is live and the panel shows your first favorite, the final stays up for half an hour, then the panel looks up the team's next match.
 
 At the final the board takes turns, 10 seconds each, with the line score: each team's points in every set, and the sets won under **S**. On a 64x64 panel the teams sit side by side under their abbreviations, with the sets down the left; a five-set match leaves out the **S** row, since the board it takes turns with says 3-2.
 
 With **Last play** on, the final's ticker also runs ESPN's headline for the match when it has one.
 
 A postponed or canceled match shows ESPN's word for it and gets no victory splash.
+
+## The NCAA tournament
+
+While the NCAA volleyball tournament is on, **Playing** on the device page's Home tab has a row for it. See [Tournament rows](/using/playlists/#tournament-rows-bowl-games-nfl-playoffs-and-ncaa-volleyball).

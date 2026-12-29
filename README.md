@@ -28,7 +28,7 @@ Every Game Day Scoreboard runs the firmware in this repo. Put it on your own boa
 | **LED panels** | One 64x64 HUB75 panel, a 128x64, or a bigger screen from up to four 64x64 |
 | **Power** | 5 V: 3 A for one 64x64 panel, 6 A for a 128x64 screen |
 
-1. **Wire it.** [Runs on your own panel](https://install.gameday-scoreboard.com/diy/) has the boards, the panels and the pins.
+1. **Wire it.** [Runs on your own panel](https://docs.gameday-scoreboard.com/diy/) has the boards, the panels and the pins.
 2. **Install it from your browser.** Plug the board in over USB and open the [installer](https://install.gameday-scoreboard.com/). The steps are under [Install](#install).
 3. **Make it yours.** [Build it from YAML](#build-it-yourself), and post your build in the [Discord](https://discord.gg/zvCpKDwKab).
 
@@ -38,7 +38,7 @@ Every Game Day Scoreboard runs the firmware in this repo. Put it on your own boa
 
 A standalone scoreboard for HUB75 LED matrix panels. Install it from your browser, join it to WiFi, pick your team on the panel's own web page, and it follows the game from ESPN by itself. Nothing else to run. It covers the NFL, college football, MLB, the NBA, the WNBA, men's and women's college basketball, women's college volleyball, the NHL, men's college hockey, MLS, the Premier League and the NWSL, the PGA Tour, LPGA and DP World Tour leaderboards in golf, Formula 1 weekends and UFC fight cards. Between games it can show the planes flying near you, the weather, a clock, light effects, your pictures or a message.
 
-Watch the [full demo](https://install.gameday-scoreboard.com/) on the installer page. The [docs](https://docs.gameday-scoreboard.com/) cover setup, every setting, each sport's board, troubleshooting and running the firmware on your own board.
+Install it from the [installer page](https://install.gameday-scoreboard.com/). The [docs](https://docs.gameday-scoreboard.com/) cover setup, every setting, each sport's board, troubleshooting and running the firmware on your own board.
 
 If you already use Home Assistant and want room lighting to celebrate too, [gameday-matrix](https://github.com/bharvey88/gameday-matrix) does the same thing through a blueprint.
 
@@ -55,7 +55,7 @@ If you already use Home Assistant and want room lighting to celebrate too, [game
 
 ## Hardware
 
-Building your own? [Runs on your own panel](https://install.gameday-scoreboard.com/diy/) lists the boards and panels it runs on, how to wire a bare ESP32-S3, and what differs from a Game Day Scoreboard.
+Building your own? [Runs on your own panel](https://docs.gameday-scoreboard.com/diy/) lists the boards and panels it runs on, how to wire a bare ESP32-S3, and what differs from a Game Day Scoreboard.
 
 - The [Waveshare ESP32-S3-RGB-Matrix](https://www.waveshare.com/esp32-s3-rgb-matrix.htm), the board in ready-made Game Day Scoreboards (build `gameday-waveshare.yaml`; no fuse or reverse-polarity protection, so check the power leads before you plug them in), or
 - An ESP32-S3 HUB75 controller on the [MoonHub75](https://github.com/MoonModules/Hardware/tree/main/MOONHUB75) pinout, with 16MB flash, octal PSRAM, and a button on GPIO0 (build `gameday.yaml`)
@@ -82,12 +82,11 @@ The device serves its own page: a live picture of the panel at the top of Home (
 | Setting | What it does |
 | --- | --- |
 | The Scoreboard follows | Favorite teams, or Live games: a game in progress picked at random from the leagues you choose, switching every minute unless you change Switch every (5 seconds to 30 minutes) |
-| Favorites | Up to 16 teams in your order, from all 32 NFL teams, every FBS college football team, every MLB, NBA, WNBA, NHL, MLS, Premier League and NWSL team and every Division I men's and women's college basketball, women's college volleyball and men's college hockey team, listed by sport and league, plus an "On now" tab; golfers on the PGA Tour, LPGA and DP World Tour join the same list, found by name |
+| Favorites | Up to 16 teams in your order, from all 32 NFL teams, every FBS college football team, every MLB, NBA, WNBA, NHL, MLS, Premier League and NWSL team and every Division I men's and women's college basketball, women's college volleyball and men's college hockey team, listed by sport and league, plus an "On now" tab; golfers on the PGA Tour, LPGA and DP World Tour join the same list, found by name. "Only today's games" keeps the playlist to the favorites playing today. The first four are the numbered buttons on a WiZmote remote until you set the buttons yourself |
 | Time zone | Follows the browser's zone unless you pick one by hand; used for kickoff times |
 | Line at the bottom: Down and distance, Count and at-bat, Match stats, Last play, "Odds, TV and win chance", Pre-game season leaders | Choose what scrolls along the bottom. One switch per sport for the game situation: down and distance in football, the count, outs, pitcher and batter in baseball, and goals, cards, possession and shots in soccer. Before kickoff in football, each team's passing leader, and during the game who is favored to win. The page shows only the ones for sports your panel follows |
 | Opponent scores too | Turn the opponent's scoring splashes off if you only want yours |
 | Big plays | On Full celebrations, each sport's big plays, like a pick-six, a grand slam, a dunk or a hat trick, get their own pixel-art scenes; turn it off to keep only the score and win splashes |
-| Favorites | Up to 16 teams in priority order. "Only today's games" keeps the playlist to the favorites playing today. The first four are the numbered buttons on a WizMote remote |
 | Remote | Pair a WizMote: tap Add a remote, then press any button on it within 30 seconds. ON/OFF, brightness and NIGHT buttons control the panel |
 | Panel size | 128x64 (one 128x64 panel, or two 64x64 side by side), 64x64 (one 64x64 panel), 192x64 (three 64x64 side by side), or 256x64 or 128x128 (two 128x64 or four 64x64). Changing it restarts the device |
 | Updates: Check for updates | The device checks this project's releases every 6 hours; an Install button appears on the page when a newer version exists and updates over WiFi |
@@ -98,7 +97,7 @@ The device serves its own page: a live picture of the panel at the top of Home (
 
 ## Home Assistant is optional
 
-The device runs on its own, but it is a normal ESPHome device. If Home Assistant is on the same network it will discover it with the controls worth automating: Mode, Playlist, the panel as a light (on, off and brightness), Scroll Speed, Select Page with Page Next and Page Previous, Game Status, Last Play, Firmware, Install Updates Automatically, Check for Updates, Refresh Now, Reboot, Reset Wi-Fi, Factory Reset, IP, ESPN Data and the WizMote entities (Auto-Discovery, MAC Address, Status and Clear WizMote Pairing). Favorites, timezone, ticker options, splashes and the panel count are set from the device page only. The API has no encryption key in the prebuilt binary; build from YAML if you want one.
+The device runs on its own, but it is a normal ESPHome device. If Home Assistant is on the same network, it discovers it, with controls for the screen, brightness, mode, playlist, effects, messages and TV delay, entities for the game on the board, and events for your automations. The [Home Assistant page](https://docs.gameday-scoreboard.com/using/home-assistant/) lists them all. Favorites, timezone, ticker options, celebrations and the panel size are set on the device page, in the app or through the [local API](https://docs.gameday-scoreboard.com/using/local-api/). The API has no encryption key in the prebuilt binary; build from YAML if you want one.
 
 Game Live, Team Score and Opponent Score follow the game in Game Status, and the panel fires an `esphome.gameday_score` event on every score in that game (`team`, `opponent`, `play`, `points`, `team_score`, `opponent_score`, `sport`, `my_team`) and `esphome.gameday_final` when it ends. Values arrive as text. To flash a light when your team scores a touchdown:
 
@@ -147,7 +146,7 @@ Each file names the build, picks the controller pin map from `firmware/controlle
 
 ## How it works
 
-The `gameday` component asks ESPN's public site API for the team's next event, then polls that game, from the day's scoreboard in football and from the game's own scoreboard entry in the other leagues: every 15 minutes while the game is far off, every minute inside the last hour, every 10 seconds during the game, showing ESPN's clock as it arrives, and every minute for half an hour after the final (ten minutes for baseball). After a failed read it waits longer before trying again. The JSON is streamed through a filter on the device so a scoreboard of several hundred kilobytes never has to fit in memory at once. Score deltas between polls decide the splashes, the same rules the blueprint uses. Logos are ESPN's dark-background PNGs (the plain one when a team has no dark version), decoded and shrunk to 32x32 on the ESP32.
+The `gameday` component asks ESPN's public site API for the team's next event, then polls that game, from the day's scoreboard in football and from the game's own scoreboard entry in the other leagues: every 15 minutes while the game is far off, every minute inside the last hour, every 10 seconds during the game, showing ESPN's clock as it arrives, and every minute for half an hour after the final (ten minutes for baseball). After a failed read it waits longer before trying again. The JSON is streamed through a filter on the device so a scoreboard of several hundred kilobytes never has to fit in memory at once. Score deltas between polls decide the splashes, the same rules the blueprint uses. Logos are ESPN's dark-background PNGs (the plain one when a team has no dark version), decoded and shrunk on the ESP32, to 32x32, or 64x64 on a 256x64 or 128x128 screen.
 
 The parser and game logic have host tests: `make -C tests` (needs g++). The device page has browser tests against a mock of the panel's web server: in `tests/web`, run `npm ci` and `npx playwright install chromium` once, then `npm test` (needs Node and Python 3). To refresh the team list at the start of a season, run `python scripts/build_teams.py` and commit the regenerated header.
 

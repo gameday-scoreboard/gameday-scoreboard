@@ -162,7 +162,7 @@ Back on the Scoreboard, the same game is up with the score current, usually in u
 
 ### The Clock page
 
-The Clock page shows the time, and in most looks the date, in the panel's timezone, the one under **Time zone** on the [device page](/using/device-page/#set-up)'s Device tab. Pick how it looks under **Look**: on the device page, **Clock** on the Display tab, or **Clock settings** under **Choose what to show** while the Clock is up:
+The Clock page shows the time, and in most looks the date, in the panel's timezone, the one under **Time zone** on the [device page](/using/device-page-device/#set-up)'s Device tab. Pick how it looks under **Look**: on the device page, **Clock** on the Display tab, or **Clock settings** under **Choose what to show** while the Clock is up:
 
 - **Digital:** the time in big white digits, like **7:05**, and one small line under it with the date and AM or PM, like **FRI DEC 5 PM**. Nothing on it moves. Turn off **Show date**, under the looks while Digital is picked, and the small line goes away and the numbers get as big as the screen allows. It starts on, and stays as you left it when you try another look.
 - **Nixie tubes:** orange digits glowing in glass tubes, like a clock from the 1960s. On the hour the tubes run through all ten digits. On 128x64 and 192x64 there's room for AM or PM but not the date.
@@ -188,7 +188,7 @@ Favorite teams follows the same rule as Live games' first favorite: the clock co
 
 On a single 64x64 panel the date goes under the time, and the next game goes in the ticker. See [Show: Favorite teams, Live games](/using/modes/).
 
-Two cards under **What takes turns** on the [device page](/using/device-page/#what-takes-turns) change when this clock shows. With **Clock** off, the next game's board stays up between seasons instead, and in Live games with nothing in the last week and no favorite to show, the board says there are no live games. With **Next game** off, the clock shows whenever the panel is waiting for a game, in season too, with the next game under the time. A game in progress or just over still takes the panel, and in Favorite teams so does one about to start. In Live games, Next game matters only while nothing is live and the board shows your first favorite; the other teams' games and the final scores aren't affected.
+Two cards under **What takes turns** on the [device page](/using/device-page-display/#what-takes-turns) change when this clock shows. With **Clock** off, the next game's board stays up between seasons instead, and in Live games with nothing in the last week and no favorite to show, the board says there are no live games. With **Next game** off, the clock shows whenever the panel is waiting for a game, in season too, with the next game under the time. A game in progress or just over still takes the panel, and in Favorite teams so does one about to start. In Live games, Next game matters only while nothing is live and the board shows your first favorite; the other teams' games and the final scores aren't affected.
 
 ## Heat and power protection
 
