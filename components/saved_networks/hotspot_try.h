@@ -43,20 +43,19 @@ struct HotspotTry {
 
   // The same password again after it failed: the owner is sure of it, and the
   // access point it was held to can be the one that's wrong, like an extender
-  // that still has the old password.
-  void begin(const char *ssid, const char *password) {
+  // that still has the old password. True when that is what was being tried.
+  bool begin(const char *ssid, const char *password) {
     const uint32_t now_typed = slot_hash(ssid, password);
-    const bool again = this->state == TryState::FAILED && this->typed == now_typed;
+    const bool same = this->typed == now_typed;
+    const bool again = same && this->state == TryState::FAILED;
+    const bool running = same && this->state == TryState::JOINING;
     *this = HotspotTry{};
     this->typed = now_typed;
     this->pinned = again ? TRY_ANYWHERE : 0;
     this->state = TryState::JOINING;
     copy_(this->net.ssid, ssid, SSID_SIZE);
     copy_(this->net.password, password, PASSWORD_SIZE);
-  }
-  // Whether that is what is being tried now.
-  bool joining(const char *ssid, const char *password) const {
-    return this->state == TryState::JOINING && this->typed == slot_hash(ssid, password);
+    return running;
   }
   void fail(uint32_t now) {
     if (this->state != TryState::JOINING)

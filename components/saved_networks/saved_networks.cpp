@@ -532,8 +532,7 @@ bool SavedNetworks::hotspot_save(const std::string &ssid, const std::string &pas
   bool again;
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
-    again = this->try_.joining(ssid.c_str(), password.c_str());
-    this->try_.begin(ssid.c_str(), password.c_str());
+    again = this->try_.begin(ssid.c_str(), password.c_str());
   }
   this->hotspot_use_.saved(millis());
   this->defer([this, ssid, password, again]() {
@@ -575,24 +574,12 @@ bool SavedNetworks::hotspot_save(const std::string &ssid, const std::string &pas
 // until then only the network typed is tried.
 void SavedNetworks::hotspot_timeout_() {
   auto *w = wifi::global_wifi_component;
-  if (w == nullptr || w->is_connected() || this->switching_) {
-    // On a network, or a switch has the live list now.
-    trying_unsaved(false);
-    {
-      std::lock_guard<std::mutex> lock(this->mutex_);
-      this->try_.fail(millis());
-    }
-    // Saved as the panel got back on: the network typed is still the only
-    // one in use, a typo as it may be.
-    if (w != nullptr && narrowed(w->get_sta()) && !this->switching_ && !app_provisioning())
-      this->reapply();
-    return;
-  }
-  if (app_provisioning()) {
+  // On a network, or a switch has the live list now.
+  const bool moved_on = w == nullptr || w->is_connected() || this->switching_;
+  if (!moved_on && app_provisioning()) {
     this->set_timeout("hotspot", 10000, [this]() { this->hotspot_timeout_(); });
     return;
   }
-  ESP_LOGW(TAG, "The network saved on the hotspot page did not connect; back to the saved networks");
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
     this->try_.fail(millis());
@@ -600,8 +587,16 @@ void SavedNetworks::hotspot_timeout_() {
   // With every saved network forgotten reapply() does nothing either, and
   // the network typed stays the only one tried. Its try is over all the same:
   // the panel says Didn't join, and a press opens the hotspot's step again.
-  if (!this->in_setup_)
+  if (moved_on || !this->in_setup_)
     trying_unsaved(false);
+  if (moved_on) {
+    // Saved as the panel got back on: the network typed is still the only
+    // one in use, a typo as it may be.
+    if (w != nullptr && narrowed(w->get_sta()) && !this->switching_ && !app_provisioning())
+      this->reapply();
+    return;
+  }
+  ESP_LOGW(TAG, "The network saved on the hotspot page did not connect; back to the saved networks");
   this->reapply();
   this->stop_own_try_();
 }
@@ -629,12 +624,6 @@ SavedNetworks::HotspotFix SavedNetworks::hotspot_fix(bool from_page) {
     if (from_page && out.state == wifi_list::TryState::JOINING)
       this->hotspot_use_.page(now);
     const char *ssid = out.state == wifi_list::TryState::NONE ? this->lost_name_(out.reason) : this->try_.net.ssid;
-    if (out.state == wifi_list::TryState::NONE && out.reason == wifi_list::LostReason::JOIN_FAILS) {
-      // Any saved network's joins can be the ones failing. One forgotten
-      // since says nothing about the rest.
-      if (this->saved_ssid_(this->join_failed_) == nullptr)
-        out.reason = wifi_list::LostReason::UNKNOWN;
-    }
     strncpy(out.ssid, ssid, sizeof(out.ssid) - 1);
   }
   if (tell)
@@ -650,11 +639,15 @@ const char *SavedNetworks::saved_ssid_(uint32_t hash) const {
   return nullptr;
 }
 
-const char *SavedNetworks::lost_name_(wifi_list::LostReason reason) const {
+const char *SavedNetworks::lost_name_(wifi_list::LostReason &reason) const {
   const char *name = nullptr;
-  if (reason == wifi_list::LostReason::JOIN_FAILS)
+  if (reason == wifi_list::LostReason::JOIN_FAILS) {
+    // Any saved network's joins can be the ones failing.
     name = this->saved_ssid_(this->join_failed_);
-  else if (reason == wifi_list::LostReason::UNKNOWN)
+    if (name == nullptr)
+      reason = wifi_list::LostReason::UNKNOWN;
+  }
+  if (reason == wifi_list::LostReason::UNKNOWN)
     name = this->saved_ssid_(this->lost_named_);
   if (name != nullptr)
     return name;
@@ -1289,9 +1282,9 @@ Forgot SavedNetworks::forget(const std::string &ssid) {
   ESP_LOGI(TAG, "Forgot %s%s", ssid.c_str(), leaves ? "; leaving it for the next saved network" : "");
   this->defer([this, rewrite_slot, leaves, ssid, last]() {
     // The network a restart is trying first for a minute: that try ends, and
-    // the networks left are tried at once.
-    const bool was_pending = ssid == this->spare_.pending.ssid;
-    if (was_pending) {
+    // the networks left are tried at once. With none left it gets the rest of
+    // its minute.
+    if (ssid == this->spare_.pending.ssid && this->count() > 0) {
       this->spare_.pending = {};
       this->cancel_timeout("pending");
     }
@@ -1338,11 +1331,6 @@ Forgot SavedNetworks::forget(const std::string &ssid) {
       wifi::global_wifi_component->save_wifi_sta(last.ssid, last.password);
     } else if (ends_fallback) {
       this->apply_();
-    } else if (was_pending) {
-      // apply_() ends the try. With no saved network left it does nothing,
-      // and the network still tried gets a hotspot save's minute.
-      if (!this->reapply() && this->count() == 0)
-        this->set_timeout("hotspot", PENDING_MS, [this]() { this->hotspot_timeout_(); });
     }
     this->save_();
     // A second for the HTTP reply to reach the page or the app first.

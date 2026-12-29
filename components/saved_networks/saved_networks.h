@@ -341,8 +341,9 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // The saved name with this fnv1_hash(), nullptr for none. Under mutex_.
   const char *saved_ssid_(uint32_t hash) const;
   // The saved network the screen, the app and the hotspot page name for this
-  // reason; blank with nothing saved. Under mutex_.
-  const char *lost_name_(wifi_list::LostReason reason) const;
+  // reason; blank with nothing saved. A network forgotten since its joins
+  // failed says nothing about the rest: UNKNOWN. Under mutex_.
+  const char *lost_name_(wifi_list::LostReason &reason) const;
   void hotspot_timeout_();
   void hotspot_try_again_();
   void end_hotspot_hold_();  // main loop only
