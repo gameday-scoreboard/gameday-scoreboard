@@ -406,10 +406,12 @@ inline uint32_t alternate_flip_in_ms(const FavRules &r, bool pinned_locked, bool
 // the bases, still shows before the board goes back.
 constexpr int64_t kActionHoldS = 60;
 // Whether a game last seen at its action at action_epoch (0 = never) still
-// counts as there. wait_s is the owner's TV delay for the game the board
-// jumped to, whose next read is up only that much later (tv_delay.h), and 0
-// for every other game: an old moment elsewhere is no reason to jump now.
-inline bool action_holds(int64_t action_epoch, int64_t now, int wait_s) {
+// counts as there. jumped_at is when the board jumped to it, 0 for every other
+// game. The read behind a jump skips the owner's TV delay (tv_delay.h) and the
+// next one waits it out, so the delay is added until a read that waited has
+// seen the action too.
+inline bool action_holds(int64_t action_epoch, int64_t now, int64_t jumped_at, int delay_s) {
+  const int wait_s = action_epoch <= jumped_at ? delay_s : 0;
   return action_epoch != 0 && now - action_epoch < kActionHoldS + wait_s;
 }
 // How far behind a side can be for the last two minutes to count, in

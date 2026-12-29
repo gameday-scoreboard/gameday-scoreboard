@@ -15459,21 +15459,29 @@ static void test_fav_action() {
   CHECK_EQ(action_favorite({}, -1, -1), -1);
 
   // How long the moment counts: a minute from the last read that saw it, plus
-  // the TV delay for the game the board jumped to.
-  CHECK(!action_holds(0, 1000, 0));
-  CHECK(!action_holds(0, 30, 90));  // never at its action, whatever the clock says
-  CHECK(action_holds(1000, 1059, 0));
-  CHECK(!action_holds(1000, 1060, 0));
-  CHECK(action_holds(1000, 1119, 60));
-  CHECK(!action_holds(1000, 1120, 60));
-  CHECK(action_holds(1000, 1149, 90));
-  CHECK(!action_holds(1000, 1150, 90));
-  // A touchdown read 20 s after the jump is up 60 s later, at 80 s: the board
-  // is still on that game then, and leaves at two minutes.
+  // the TV delay for the read that made the board jump.
+  CHECK(!action_holds(0, 1000, 0, 0));
+  CHECK(!action_holds(0, 30, 20, 90));  // never at its action, whatever the clock says
+  CHECK(action_holds(1000, 1059, 1000, 0));
+  CHECK(!action_holds(1000, 1060, 1000, 0));
+  CHECK(action_holds(1000, 1119, 1000, 60));
+  CHECK(!action_holds(1000, 1120, 1000, 60));
+  CHECK(action_holds(1000, 1149, 1000, 90));
+  CHECK(!action_holds(1000, 1150, 1000, 90));
+  // A game the board didn't jump to keeps the plain minute.
+  CHECK(action_holds(1000, 1059, 0, 90));
+  CHECK(!action_holds(1000, 1060, 0, 90));
+  // So does the action once a read that waited has shown it, 70 s after the jump.
+  CHECK(action_holds(1070, 1129, 1000, 60));
+  CHECK(!action_holds(1070, 1130, 1000, 60));
+  // A touchdown read 20 s after the jump is up 60 s later, at 80 s, with the
+  // board still on that game.
   games = {g(false), g(false)};
-  games[1].action = action_holds(1000, 1080, 60);
+  games[1].action = action_holds(1000, 1080, 1000, 60);
   CHECK_EQ(action_favorite(games, 0, 1), 1);
-  games[1].action = action_holds(1000, 1120, 60);
+  games[1].action = action_holds(1070, 1080, 1000, 60);
+  CHECK_EQ(action_favorite(games, 0, 1), 1);
+  games[1].action = action_holds(1070, 1130, 1000, 60);
   CHECK_EQ(action_favorite(games, 0, 1), -1);
 
   // The banner when another favorite scores: the favorite's score first.
