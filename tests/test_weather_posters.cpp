@@ -140,17 +140,24 @@ static void test_pirate() {
   const char *now = ",\"uvIndex\":3.4,\"windGust\":20,\"dewPoint\":51.2,\"visibility\":10,\"pressure\":1009.5,"
                     "\"cloudCover\":0.62";
   WxForecast f;
-  CHECK(read(pirate(now, ",\"precipType\":\"rain\",\"precipAccumulation\":0.5"), f));
+  const std::string wet = std::string(now) + ",\"currentDayLiquid\":0.3";
+  CHECK(read(pirate(wet.c_str(), ",\"liquidAccumulation\":0.2"), f));
   CHECK_EQ(f.more.uv10, 34);
   CHECK_EQ(f.more.gust10, 322);
   CHECK_EQ(f.more.dew10, 512);
   CHECK_EQ(f.more.sight, 1609);
   CHECK_EQ(f.more.clouds, 62);
   CHECK_EQ(f.more.press10, 10095);
-  CHECK_EQ(f.more.rain100, 1270);
-  // It has no snow on the ground, and a snowy day's inches are of snow
-  CHECK_EQ(f.more.depth, kWxNoFact);
-  CHECK(read(pirate(now, ",\"precipType\":\"snow\",\"precipAccumulation\":6"), f));
+  CHECK_EQ(f.more.rain100, 1270);  // half an inch: what fell and what is to come
+  CHECK_EQ(f.more.depth, kWxNoFact);  // it has no snow on the ground
+  // A wet morning and a dry afternoon
+  CHECK(read(pirate(wet.c_str(), ",\"liquidAccumulation\":0"), f));
+  CHECK_EQ(f.more.rain100, 762);
+  // Rain and snow: 0.2 inches of rain, and none of the 5 inches of snow
+  CHECK(read(pirate(now, ",\"precipType\":\"mixed\",\"precipAccumulation\":5.2,\"liquidAccumulation\":0.2,"
+                         "\"snowAccumulation\":5"), f));
+  CHECK_EQ(f.more.rain100, 508);
+  CHECK(read(pirate(now, ",\"precipType\":\"rain\",\"precipAccumulation\":0.5"), f));
   CHECK_EQ(f.more.rain100, kWxNoFact);
   // Its -999 is a reading it doesn't have
   CHECK(read(pirate(",\"uvIndex\":-999,\"windGust\":-999,\"dewPoint\":-999,\"visibility\":-999,\"pressure\":-999", ""), f));
@@ -159,7 +166,8 @@ static void test_pirate() {
 }
 
 static void test_tomorrow() {
-  auto reply = [](const char *extra) {
+  // `late`: what the hour from 1 to 2 AM tomorrow and the day, 6 AM to 6 AM, say instead
+  auto reply = [](const char *extra, const char *late = nullptr) {
     std::string now = "{\"data\":{\"timelines\":[";
     const char *step[3] = {"current", "1h", "1d"};
     for (int t = 0; t < 3; t++) {
@@ -171,7 +179,7 @@ static void test_tomorrow() {
         now += std::string(i ? "," : "") + "{\"startTime\":\"" + at + "\",\"values\":{\"temperature\":74,"
                "\"weatherCode\":1000,\"temperatureMax\":80,\"temperatureMin\":60,\"weatherCodeMax\":1000,\"uvIndex\":6,"
                "\"windGust\":30,\"dewPoint\":68.5,\"visibility\":9.94,\"cloudCover\":15,\"pressureSeaLevel\":29.92" +
-               extra + "}}";
+               (late != nullptr && (t == 2 || (t == 1 && i == 14)) ? late : extra) + "}}";
       }
       now += "]}";
     }
@@ -191,11 +199,14 @@ static void test_tomorrow() {
   CHECK_EQ(f.more.clouds, 15);
   CHECK_EQ(f.more.press10, 10132);
   CHECK(f.more.rain100 == kWxNoFact && f.more.depth == kWxNoFact && f.more.snow10 == kWxNoFact);
-  // Today's rain: the hours up to midnight, 12 to 24, where the day says less
+  // Today's rain: the hours up to midnight, 12 to 24
   CHECK(read(reply(",\"rainAccumulation\":0.1,\"snowIntensity\":0.5,\"snowDepth\":4"), f));
   CHECK_EQ(f.more.rain100, 3302);
   CHECK_EQ(f.more.snow10, 127);
   CHECK_EQ(f.more.depth, 102);
+  // Rain at 2 AM tomorrow, which the service has in today's total, isn't today's
+  CHECK(read(reply(",\"rainAccumulation\":0", ",\"rainAccumulation\":0.5"), f));
+  CHECK_EQ(f.more.rain100, 0);
   // A dry day is known to be dry. Snow of an unknown depth has no poster
   CHECK(read(reply(",\"rainAccumulation\":0,\"snowIntensity\":0,\"snowDepth\":null"), f));
   CHECK_EQ(f.more.rain100, 0);
@@ -237,21 +248,32 @@ static void test_pressure() {
   WxForecast f;
   const int64_t t0 = 1800000000;
   f.more.press10 = 10100;
-  CHECK_EQ(p.trend(t0, f), kWxNoFact);
-  for (int m = 0; m <= 180; m += 15, f.more.press10 -= 2)
+  CHECK_EQ(p.trend(f), kWxNoFact);
+  for (int m = 0; m <= 180; m += 15, f.more.press10 -= 2) {
     p.add(t0 + m * 60, f);
+    if (m <= 135)
+      CHECK_EQ(p.trend(f), kWxNoFact);  // 2 and a quarter hours of them say nothing yet
+  }
   f.more.press10 += 2;
-  CHECK_EQ(p.trend(t0 + 60 * 60, f), kWxNoFact);  // an hour of them says nothing yet
-  CHECK_EQ(p.trend(t0 + 180 * 60, f), -24);
+  CHECK_EQ(p.trend(f), -24);
+  // Reads failed for the 3 hours a forecast stays up after its last one: a
+  // single reading never comes to be its own reading from 3 hours ago
+  WxPressure once;
+  once.add(t0, f);
+  CHECK_EQ(once.trend(f), kWxNoFact);
+  WxForecast back = f;
+  back.more.press10 += 30;
+  once.add(t0 + 170 * 60, back);
+  CHECK_EQ(once.trend(back), 30);
   // Kept going: the ones past 3 hours make way
   for (int m = 195; m <= 600; m += 15)
     p.add(t0 + m * 60, f);
-  CHECK_EQ(p.trend(t0 + 600 * 60, f), 0);
+  CHECK_EQ(p.trend(f), 0);
   CHECK(p.n <= WxPressure::kKept);
   // Another source, or a clock set back, starts over
   WxForecast g = f;
   g.own = kWxSrcPirate;
-  CHECK_EQ(p.trend(t0 + 600 * 60, g), kWxNoFact);
+  CHECK_EQ(p.trend(g), kWxNoFact);
   p.add(t0 + 630 * 60, g);
   CHECK_EQ(p.n, 1);
   p.add(t0, g);
@@ -259,7 +281,7 @@ static void test_pressure() {
   // No reading, no clock
   g.more.press10 = kWxNoFact;
   p.add(t0 + 9999, g);
-  CHECK_EQ(p.trend(t0 + 3 * 3600, g), kWxNoFact);
+  CHECK_EQ(p.trend(g), kWxNoFact);
   p.clear();
   p.add(0, f);
   CHECK_EQ(p.n, 0);
@@ -289,9 +311,23 @@ static void test_fill() {
   wx_posters_fill(d, in, f, f.hour0);
   for (WxpKind k : kAll)
     CHECK_EQ(d.has(k), k == WxpKind::STORM || k == WxpKind::HEAT);
-  // The likeliest storm of the next hours, 7 in all, not the rain between
+  // The first storm of the next hours, 7 in all, as likely as the likeliest
   CHECK_EQ((int) d.storm, 50);
-  CHECK_EQ(d.storm_hour, 20);
+  CHECK_EQ(d.storm_hour, 14);
+  // Not one where it hardly rains, and one of unknown chance
+  WxForecast later = f;
+  later.hours[0].pop = 4;
+  later.hours[1].pop = 0;
+  later.hours[2].pop = -1;
+  WxpData l;
+  wx_posters_fill(l, in, later, f.hour0);
+  CHECK(l.has(WxpKind::STORM) && wxp_worth(l, WxpKind::STORM) && l.storm_hour == 16);
+  // Rain at 90% with no storm in it is no storm
+  for (WxHourly &h : later.hours)
+    h.code = 63, h.pop = 90;
+  WxpData rainy;
+  wx_posters_fill(rainy, in, later, f.hour0);
+  CHECK(!rainy.has(WxpKind::STORM));
   // 35 C at 60%: extreme, in the shade
   CHECK(d.heat > 32 && d.heat < 40);
   // The dew point goes before the humidity
@@ -306,6 +342,39 @@ static void test_fill() {
   wx_posters_fill(c, in, f, f.hour0);
   CHECK(c.metric && c.temp == 35 && c.dew == 10 && c.has(WxpKind::MOON));
   CHECK(fabsf(c.moon - 0.5f) < 0.001f);
+
+  // Day and night by the clock, under a forecast read at 6:50 AM, in the dark
+  WxForecast early = f;
+  early.night = true;
+  early.sunrise[0] = early.sunrise[1] = 7 * 60 + 10;
+  early.sunset[0] = early.sunset[1] = 17 * 60 + 30;
+  for (auto [hour, minute, night] : {std::tuple{6, 50, true}, {7, 9, true}, {7, 10, false}, {17, 29, false},
+                                     {17, 30, true}, {24, 5, true}, {31, 30, false}}) {
+    in.now_min = 20000 * 1440 + hour * 60 + minute;
+    WxpData s;
+    wx_posters_fill(s, in, early, f.hour0);
+    CHECK_EQ(s.night, night);
+    CHECK_EQ(wxp_worth(s, WxpKind::MOON), night);
+  }
+  // Without the two, the forecast's own word
+  early.sunset[0] = kWxNoSun;
+  in.now_min = 20000 * 1440 + 12 * 60;
+  WxpData own;
+  wx_posters_fill(own, in, early, f.hour0);
+  CHECK(own.night);
+
+  // Exactly the least that gets a turn, by way of the forecast's whole numbers
+  auto worth = [&](int16_t WxMore::*at, int16_t v, WxpKind k) {
+    WxForecast e = f;
+    e.more.*at = v;
+    WxpData q;
+    wx_posters_fill(q, in, e, f.hour0);
+    return wxp_worth(q, k);
+  };
+  CHECK(worth(&WxMore::gust10, 241, WxpKind::GUST));    // 15 mph is 24.14 km/h
+  CHECK(!worth(&WxMore::gust10, 240, WxpKind::GUST));   // 14.9
+  CHECK(worth(&WxMore::rain100, 25, WxpKind::RAIN));    // 0.01 inch is 0.254 mm
+  CHECK(!worth(&WxMore::rain100, 20, WxpKind::RAIN));   // 0.2 mm
 
   // Against full and new moons of 2026: Jan 3 10:03 and Dec 9 00:52 UTC
   CHECK(fabsf(wx_moon_phase(1767434580) - 0.5f) < 0.025f);
@@ -358,13 +427,15 @@ static void test_round() {
   CHECK_EQ(wxp_round(d, false).n, 0);
   // Quiet weather: only what is always worth a look
   for (WxpKind k : kAll)
-    d.set(k);
+    if (k != WxpKind::STORM)
+      d.set(k);
   d.visibility = 10;
   r = wxp_round(d, true);
   CHECK_EQ(r.n, 5);
   for (WxpKind k : {WxpKind::PRESSURE, WxpKind::DEW, WxpKind::VISIBILITY, WxpKind::CLOUDS})
     CHECK_EQ(times(r, (uint8_t) k), 1);
   // A storm on the way goes right after the weather now, and comes back
+  d.set(WxpKind::STORM);
   d.storm = 70;
   r = wxp_round(d, true);
   CHECK(r.at[0] == kWxpNow && r.at[1] == (uint8_t) WxpKind::STORM && times(r, (uint8_t) WxpKind::STORM) == 2);
@@ -389,23 +460,36 @@ static void test_words() {
   WxpData d = all_of(false);
   // A little snow isn't 0 inches, and none on the ground yet is
   for (auto [depth, metric, want] : {std::tuple{0.3f, false, "0.3"}, {0.3f, true, "0.8"}, {0.0f, false, "0"},
+                                     {0.04f, false, "0.1"}, {0.04f, true, "0.1"},
                                      {0.97f, false, "1"}, {38.0f, true, "97"}}) {
     d.depth = depth;
     d.metric = metric;
     CHECK(strcmp(wxp_say(d, WxpKind::SNOW, true).num, want) == 0);
   }
   d.metric = false;
+  // 0.4 mm an hour on a dusting: the poster, with no "0.0/HOUR" on it
+  WxpData dust;
+  dust.set(WxpKind::SNOW);
+  dust.depth = 0.04f;
+  dust.snow = 0.016f;
+  CHECK(wxp_worth(dust, WxpKind::SNOW) && wxp_say(dust, WxpKind::SNOW, true).word[0] == '\0');
+  dust.depth = 0;
+  CHECK(!wxp_worth(dust, WxpKind::SNOW));  // nothing it could say
+  dust.snow = 0.1f;
+  CHECK(wxp_worth(dust, WxpKind::SNOW) && strcmp(wxp_say(dust, WxpKind::SNOW, true).word, "0.1/HOUR") == 0);
   // A half goes the same way in the number and the word
   for (auto [uv, num, word] : {std::tuple{0.5f, "1", "LOW"}, {2.5f, "3", "MEDIUM"}, {10.5f, "11", "EXTREME"}}) {
     d.uv = uv;
     const WxpSay s = wxp_say(d, WxpKind::UV, true);
     CHECK(strcmp(s.num, num) == 0 && strcmp(s.word, word) == 0);
   }
-  CHECK(strcmp(wxp_say(d, WxpKind::STORM, true).word, "12 PM") == 0);
-  d.storm_hour = 0;
-  CHECK(strcmp(wxp_say(d, WxpKind::STORM, true).word, "12 AM") == 0);
-  d.storm_hour = d.hour;
-  CHECK(strcmp(wxp_say(d, WxpKind::STORM, true).word, "NOW") == 0);
+  // A storm is its hour, with no chance on it: what comes with it is the rain's
+  for (auto [hour, num, unit, word] : {std::tuple{12, "12", "PM", ""}, {0, "12", "AM", ""}, {20, "8", "PM", ""},
+                                       {13, "1", "PM", "NOW"}}) {
+    d.storm_hour = (uint8_t) hour;
+    const WxpSay s = wxp_say(d, WxpKind::STORM, true);
+    CHECK(strcmp(s.num, num) == 0 && strcmp(s.unit, unit) == 0 && strcmp(s.word, word) == 0);
+  }
   CHECK(strcmp(wxp_say(d, WxpKind::DEW, true).word, "OPPRESSIVE") == 0);
   CHECK(strcmp(wxp_say(d, WxpKind::RAIN, true).num, "12.55") == 0);
   CHECK(strcmp(wxp_say(d, WxpKind::PRESSURE, true).num, "30.12") == 0);
@@ -588,6 +672,23 @@ static void test_least() {
   }
   d.gust = 15;
   CHECK(wxp_worth(d, WxpKind::GUST));
+  // No reading worth a turn: the weather now once, over the whole of a wide screen
+  for (const Size &size : {kSizes[2], kSizes[3]}) {
+    WxpData none;
+    none.temp = 71;
+    Screen s(size);
+    for (uint32_t ms = 0; ms < 12000; ms += 500)
+      wx_posters(s.f, s.keep, none, ms);
+    CHECK(s.clean() && s.keep.showing == kWxpNow);
+    const int half = size.w - wxp_turn_w(size.w);
+    int left = 0, right = 0;
+    for (int y = 40; y < size.h; y++)
+      for (int x = 0; x < size.w; x++)
+        if (s.at(x, y) == f1_565(0xE0E0E0))
+          (x < std::max(half, 128) ? left : right)++;
+    CHECK(left > 20 && right == 0);
+    CHECK(s.at(half - 1, 20) != f1_565(0x05060C));
+  }
   // A day sky with no cloud in it has nothing that moves
   for (const Size &size : kSizes)
     for (int clouds : {0, 1, 50}) {

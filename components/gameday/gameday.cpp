@@ -8984,7 +8984,7 @@ void GamedayComponent::weather_view(::espn::WxPageView &v, int w, int h) const {
   in.h = (int16_t) h;
   if (this->clock_set_() && this->time_ != nullptr) {
     const ESPTime t = this->time_->now();
-    in.press10_3h = this->wx_pressure_.trend((int64_t) t.timestamp, this->wx_forecast_);
+    in.press10_3h = this->wx_pressure_.trend(this->wx_forecast_);
     in.now_min = ::espn::wx_days_from_civil(t.year, t.month, t.day_of_month) * 1440 + t.hour * 60 + t.minute;
     in.epoch = (int64_t) t.timestamp;
   }

@@ -569,6 +569,7 @@ struct WxPressure {
   static constexpr int64_t kEveryS = 25 * 60;
   int64_t at[kKept]{};
   int16_t p10[kKept]{};
+  int64_t last{0};  // when the forecast in use was read, kept or not
   uint8_t n{0};
   uint8_t own{0};
 
@@ -579,6 +580,7 @@ struct WxPressure {
     if (this->n > 0 && (f.own != this->own || now < this->at[this->n - 1]))
       this->n = 0;
     this->own = f.own;
+    this->last = now;
     if (this->n > 0 && now - this->at[this->n - 1] < kEveryS)
       return;
     if (this->n == kKept) {
@@ -591,16 +593,17 @@ struct WxPressure {
     this->at[this->n] = now;
     this->p10[this->n++] = f.more.press10;
   }
-  // Tenths of a hPa it has gone up since about 3 hours before `now`;
-  // kWxNoFact with no reading from then.
-  int16_t trend(int64_t now, const WxForecast &f) const {
+  // Tenths of a hPa it went up in about the 3 hours before the last reading;
+  // kWxNoFact with no reading from then. Reads that fail add nothing, so one
+  // old reading is never compared with itself.
+  int16_t trend(const WxForecast &f) const {
     constexpr int64_t kBack = 3 * 3600, kOff = 40 * 60;
     if (f.more.press10 == kWxNoFact || f.own != this->own)
       return kWxNoFact;
     int64_t best = kOff + 1;
     int16_t was = 0;
     for (size_t i = 0; i < this->n; i++) {
-      const int64_t off = now - this->at[i] - kBack, far = off < 0 ? -off : off;
+      const int64_t off = this->last - this->at[i] - kBack, far = off < 0 ? -off : off;
       if (far < best) {
         best = far;
         was = this->p10[i];

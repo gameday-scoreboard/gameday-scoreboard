@@ -57,7 +57,7 @@ struct WxpData {
   int16_t temp{0}, feels{0}, hi{0}, lo{0}, dew{0};
   float uv{0};
   float gust{0};        // mph
-  float storm{0};       // percent
+  float storm{0};       // percent, the chance of rain in a storm's hours: what is urgent, never shown
   float rain{0};        // inches, today
   float snow{0};        // inches an hour
   float depth{0};       // inches
@@ -77,6 +77,13 @@ struct WxpData {
 
 // ---- Whose turn it is --------------------------------------------------------
 
+// Half a step of the forecast's whole numbers (WxMore): 15 mph is kept as
+// 24.1 km/h, which is 14.98 mph.
+constexpr float kWxpGustStep = 0.05f / 1.609344f, kWxpRainStep = 0.005f / 25.4f, kWxpDepthStep = 0.5f / 25.4f;
+
+// How fast it is snowing, an hour, in the unit it is written in.
+inline float wxp_snow_rate(const WxpData &d) { return d.metric ? d.snow * 2.54f : d.snow; }
+
 // A reading the source gave that is worth a turn now.
 inline bool wxp_worth(const WxpData &d, WxpKind k) {
   if (!d.has(k))
@@ -84,18 +91,16 @@ inline bool wxp_worth(const WxpData &d, WxpKind k) {
   switch (k) {
     case WxpKind::UV:
       return d.uv >= 0.5f && !d.night && d.code < kWxWetCode;
-    case WxpKind::STORM:
-      return d.storm >= 5;
     case WxpKind::RAIN:
-      return d.rain >= 0.01f && d.snow <= 0;
+      return d.rain >= 0.01f - kWxpRainStep && d.snow <= 0;
     case WxpKind::SNOW:
-      return d.depth > 0.2f || d.snow > 0;
+      return d.depth > 0.2f || (d.snow > 0 && (d.depth > 0 || wxp_snow_rate(d) >= 0.05f));
     case WxpKind::HEAT:
       return d.heat >= 28;
     case WxpKind::MOON:
       return d.night;
     case WxpKind::GUST:
-      return d.gust >= 15;
+      return d.gust >= 15 - kWxpGustStep;
     default:
       return true;
   }
@@ -107,11 +112,11 @@ inline bool wxp_urgent(const WxpData &d, WxpKind k) {
     case WxpKind::STORM:
       return d.storm >= 40;
     case WxpKind::GUST:
-      return d.gust >= 40;
+      return d.gust >= 40 - kWxpGustStep;
     case WxpKind::UV:
       return d.uv >= 7.5f;
     case WxpKind::SNOW:
-      return d.snow > 0.3f || d.depth >= 3;
+      return d.snow > 0.3f || d.depth >= 3 - kWxpDepthStep;
     case WxpKind::HEAT:
       return d.heat >= 30;
     case WxpKind::VISIBILITY:
@@ -664,13 +669,11 @@ inline WxpSay wxp_say(const WxpData &d, WxpKind k, bool wide) {
       s.rgb = 0x4FE3C8;
       break;
     case WxpKind::STORM:
-      num("%.0f%%", d.storm);
+      // When, and no percent: no source gives the chance of a storm itself
+      snprintf(s.num, sizeof(s.num), "%d", d.storm_hour % 12 == 0 ? 12 : d.storm_hour % 12);
+      s.unit = d.storm_hour < 12 ? "AM" : "PM";
       name = "STORMS";
-      if (d.storm_hour == d.hour)
-        word = "NOW";
-      else
-        snprintf(s.word, sizeof(s.word), "%d %s", d.storm_hour % 12 == 0 ? 12 : d.storm_hour % 12,
-                 d.storm_hour < 12 ? "AM" : "PM");
+      word = d.storm_hour == d.hour ? "NOW" : "";
       s.rgb = 0xFFD63A;
       break;
     case WxpKind::RAIN: {
@@ -683,11 +686,12 @@ inline WxpSay wxp_say(const WxpData &d, WxpKind k, bool wide) {
     }
     case WxpKind::SNOW: {
       const float deep = m ? d.depth * 2.54f : d.depth;
-      num(deep >= 0.05f && deep < 0.95f ? "%.1f" : "%.0f", deep);
+      // A dusting is 0.1, not 0
+      num(deep > 0 && deep < 0.95f ? "%.1f" : "%.0f", deep > 0 ? std::max(deep, 0.1f) : 0);
       name = wide ? "DEEP" : m ? "CM DEEP" : "INCHES";
       s.unit = !wide ? "" : m ? "CM" : "IN";
-      if (d.snow > 0)
-        snprintf(s.word, sizeof(s.word), "%.1f/HOUR", (double) (m ? d.snow * 2.54f : d.snow));
+      if (wxp_snow_rate(d) >= 0.05f)
+        snprintf(s.word, sizeof(s.word), "%.1f/HOUR", (double) wxp_snow_rate(d));
       s.rgb = 0xDCEBFF;
       break;
     }
@@ -1313,6 +1317,11 @@ inline void wx_posters(F1Frame &frame, WxpKeep &k, const WxpData &d, uint32_t ms
   // Counted from the turn's start, so it is as smooth after a month as at
   // first, and not the same every time a poster comes up
   const uint32_t up = ms - k.since, art = up + k.turns * 7919u;
+  if (left > 0 && k.showing == kWxpNow) {  // no reading is worth a turn
+    WxpArt all(frame, k, d);
+    wxp_now(all, ms);
+    return;
+  }
   WxpArt a(turn, k, d);
   if (k.showing == kWxpNow)
     wxp_now(a, ms);

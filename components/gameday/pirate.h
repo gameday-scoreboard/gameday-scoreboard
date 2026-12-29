@@ -16,7 +16,7 @@ namespace espn {
 inline std::string pirate_url(float lat, float lon) {
   char buf[128];
   snprintf(buf, sizeof(buf),
-           "https://api.pirateweather.net/forecast/panel/%.4f,%.4f?units=us&exclude=minutely,alerts,flags", (double) lat,
+           "https://api.pirateweather.net/forecast/panel/%.4f,%.4f?units=us&version=2&exclude=minutely,alerts,flags", (double) lat,
            (double) lon);
   return buf;
 }
@@ -45,11 +45,11 @@ inline void fill_pirate_filter(JsonDocument &f) {
   keep(root, {"offset", "elevation"});
   keep(keep_in(root, "currently"),
        {"time", "icon", "cloudCover", "temperature", "apparentTemperature", "humidity", "windSpeed",
-        "uvIndex", "windGust", "dewPoint", "visibility", "pressure"});
+        "uvIndex", "windGust", "dewPoint", "visibility", "pressure", "currentDayLiquid"});
   keep(keep_each(keep_in(root, "hourly"), "data"), {"time", "icon", "cloudCover", "temperature", "precipProbability"});
   keep(keep_each(keep_in(root, "daily"), "data"),
        {"time", "icon", "cloudCover", "temperatureHigh", "temperatureLow", "sunriseTime", "sunsetTime",
-        "precipType", "precipAccumulation"});
+        "liquidAccumulation"});
 }
 
 inline uint8_t pirate_sky(JsonObjectConst o) { return pirate_code(o["icon"], o["cloudCover"] | -1.0f); }
@@ -125,9 +125,12 @@ bool parse_pirate(TInput &input, float lat, float lon, int64_t at, WxForecast &o
     }
     if (i == 0) {
       f.day0 = date;
-      // Of a snowy day it is the snow's depth, not the water in it
-      if (strcmp(r["precipType"] | "", "rain") == 0)
-        f.more.rain100 = wx_more(r["precipAccumulation"], 0, 12.6f, 2540);  // inches
+      // Today's is what is still to come, and the rain since midnight is with
+      // the reading now, both in inches. precipAccumulation has snow in it.
+      const float ahead = r["liquidAccumulation"] | -1.0f, fell = past == 0 ? cur["currentDayLiquid"] | -1.0f : -1.0f;
+      const float rain = std::max(ahead, 0.0f) + std::max(fell, 0.0f);
+      if ((ahead >= 0 || fell >= 0) && rain <= 12.6f)
+        f.more.rain100 = (int16_t) lroundf(rain * 2540);
     }
     d.code = detail::pirate_sky(r);
     d.wday = (uint8_t) ((date + 4) % 7);  // 1970-01-01 was a Thursday
