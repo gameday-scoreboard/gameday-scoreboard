@@ -1469,11 +1469,12 @@ static void test_wake_reads_stop() {
   WakeState s;
   SportEvents seen;
   bool power = false;
+  auto ms = [](int64_t t) { return 5000000 + (uint32_t) (t - kNow) * 1000; };
   auto minute = [&](int64_t now, int64_t read, bool live) {
     GolfBoard b = golf_board(live, true, 9, GolfGone::NO);
     b.read_epoch = read;
     GolfLook g;
-    golf_look(g, b, false, false, 1, 1, now);
+    golf_look(g, b, false, !power, ms(read), ms(now), now);
     WakeInputs in;
     in.clock_valid = true;
     in.now = now;
