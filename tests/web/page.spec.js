@@ -49,7 +49,8 @@ const playlistsPost = (p) => {
     + (l.only ? ",@only" : "") + ("today" in l ? (l.today ? ",@today:1" : ",@today:0") : "")
     + (l.color ? ",@c:" + l.color : "") + (l.icon ? ",@i:" + l.icon : "")
     + (l.lg || []).map((lg) => ",@lg:" + lg).join("");
-  const q = { lists: d.lists.map((l) => l.n + "=" + l.t.join(",") + opts(l) + (l.lg === undefined ? ",@lg" : "")).join(";") };
+  const q = { lists: d.lists.map((l) => l.n + "=" + l.t.join(",") + opts(l) + (l.lg === undefined ? ",@lg" : "")
+    + (l.was === undefined ? "" : ",@was:" + l.was)).join(";") };
   if (d.list !== undefined) q.list = String(d.list);
   return q;
 };
@@ -951,14 +952,14 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
   await expect(page.locator("#fxPickRow")).toBeHidden();
 
   await card.getByRole("button", { name: "New effect playlist" }).click();
-  await expect.poll(() => lastFx(request)).toEqual([{ n: "Effects 1", shuffle: false, fx: [] }]);
+  await expect.poll(() => lastFx(request)).toEqual([{ n: "Effects 1", shuffle: false, fx: [], was: "" }]);
   await expect(card.getByRole("textbox", { name: "Effect playlist name" })).toHaveValue("Effects 1");
   await expect(card.getByRole("button", { name: "Play Effects 1" })).toBeDisabled();
 
   // Renamed; a new effect starts as what the panel shows now, for 15 seconds.
   await card.getByRole("textbox", { name: "Effect playlist name" }).fill("Party");
   await card.getByRole("textbox", { name: "Effect playlist name" }).press("Enter");
-  await expect.poll(() => lastFx(request)).toEqual([{ n: "Party", shuffle: false, fx: [] }]);
+  await expect.poll(() => lastFx(request)).toEqual([{ n: "Party", shuffle: false, fx: [], was: "Effects 1" }]);
   await card.getByRole("button", { name: "Add an effect to Party" }).click();
   await expect.poll(() => lastFx(request)).toEqual([{ n: "Party", shuffle: false, fx: [{ e: "Matrix", p: "Default", s: 128, i: 128, w: 15 }] }]);
   await card.getByRole("button", { name: "Add an effect to Party" }).click();
@@ -1488,7 +1489,7 @@ test.describe("a playlist card behind another phone's change acts on the playlis
     await behind(page, request, left, ["Kids", "Weekend"]);
     // Set from script, so the focus never leaves the time box and the card stays behind.
     await list(page).nth(1).locator(".pname").evaluate((n) => { n.value = "Children"; n.dispatchEvent(new Event("change")); });
-    await expectLists(request, "Children=nfl:34,@d:0,@t:11:00-00:00;Weekend=ncaa:145");
+    await expectLists(request, "Children=nfl:34,@d:0,@t:11:00-00:00,@was:Kids;Weekend=ncaa:145");
   });
 
   test("Move down", async ({ page, request }) => {
