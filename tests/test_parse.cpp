@@ -292,13 +292,23 @@ static void test_control_characters() {
   ev["status"]["type"]["shortDetail"] = "Final\nMontr\xC3\xA9\x61l";
   std::string json;
   serializeJson(ev, json);
-  CHECK(json.find('\v') != std::string::npos);  // ArduinoJson writes it raw, and reads it back
 
-  // The same game as ESPN would send it, the character escaped
-  for (size_t at; (at = json.find('\v')) != std::string::npos;)
-    json.replace(at, 1, "\\u000b");
+  // As ESPN would send it, valid JSON: the ones ArduinoJson wrote raw, escaped
+  std::string sent;
+  int escaped = 0;
+  for (unsigned char c : json) {
+    if (c >= 0x20) {
+      sent += (char) c;
+      continue;
+    }
+    char u[8];
+    snprintf(u, sizeof(u), "\\u%04x", c);
+    sent += u;
+    escaped++;
+  }
+  CHECK_EQ(escaped, 4);
   GameSnapshot s;
-  CHECK(parse_event_str(json, Sport::FOOTBALL, 26, s, "401772988"));
+  CHECK(parse_event_str(sent, Sport::FOOTBALL, 26, s, "401772988"));
   CHECK_EQ(s.venue, std::string("Ball Arena"));
   CHECK_EQ(s.tv, std::string("FOX Sports"));
   CHECK_EQ(s.game_name, std::string("Super Bowl LX"));
