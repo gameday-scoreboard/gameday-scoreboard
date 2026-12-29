@@ -67,6 +67,8 @@ Because of that, **Factory Reset** deletes the pictures along with the settings.
 
 A Waveshare board with the 11.5 MB storage area keeps a picture library (an older board adds the area by itself after an update, see [Flash layout and storage](/diy/boards/#flash-layout-and-storage)), and there the device page has a **Pictures** tab, between **Teams** and **Display**. Once the library has a picture, **Pictures** on the Display tab opens this tab.
 
+If an older board already keeps some of the 4 pictures above, they stay and keep taking turns until you add the first picture to the library. After that only the library's pictures play, so add those files to it again if you want them.
+
 - **Up to 200 pictures**, each up to 1 MB. A GIF can be up to 128 by 64 pixels (64 by 64 on a single 64x64 panel) with up to 1,500 frames, so a long animation fits.
 - **Add**: tap **+ Add**, or **Add your first picture** on an empty library, or drop a file on the tab from your computer. A photo or other still picture (PNG, JPG or WebP) is shrunk to fit the panel and sent as a PNG; a GIF goes as it is, so make it the right size first; a video clip becomes a GIF (see [Add a video clip](#add-a-video-clip)). The picture takes its file's name.
 - **The space line** under the title says how much of the storage area your pictures use, like **3.2 MB of 11.5 MB used**. When the panel can't read the storage area's size, the line says so instead. A picture you delete gives its room back right away, even one the panel was just putting on the screen.
