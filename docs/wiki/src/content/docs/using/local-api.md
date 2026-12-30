@@ -137,7 +137,7 @@ A playlist in `lists` is a name of up to 16 bytes without `;` or `=` (16 plain l
 - `@lg:nfl`: a whole league, named as in `live`, one `@lg:` for each. A playlist with one plays like Live games over its leagues, and its own teams take over while their game is on.
 - `@c:blue`: its color, `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple` or `pink`.
 - `@i:star`: its icon, `star`, `heart`, `bolt`, `crown`, `flag` or `trophy`.
-- `@was:Football`: this playlist was called Football until now, so a remote button set to it follows it to its new name. `@was:` with nothing after it marks a playlist you just added. It goes last. The new name has to be one the panel doesn't have yet: a remote button doesn't follow a playlist to a name another one is using. Without `@was:`, the panel takes a new name in the place of one that's gone for a rename.
+- `@was:Football`: this playlist was called Football until now, so a remote button set to it follows it to its new name. `@was:` with nothing after it marks a playlist you just added. It goes last. The new name has to be one the panel doesn't have yet: a remote button doesn't follow a playlist to a name another one is using. It also stays put while the list still has a playlist by its old name. Without `@was:`, the panel takes a new name in the place of one that's gone for a rename, but only when you send as many playlists as it had.
 
 A playlist sent without an option loses it, so send each one whole. `lists` in `/gameday/state` has the same playlists as JSON, with each team as its place in `favs`, counting from 0. Turn that back into the form above before you send it.
 
