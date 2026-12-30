@@ -34,7 +34,7 @@ inline int lift_of(const Plane &p, int most) {
 // the sweep and a ring only beside one, which is most of the time a frame takes.
 inline void tilt_ground(F1Frame &f, const Tilt &t, uint32_t ms) {
   const float a = fl_rad((float) (ms % 4000) * 0.09f), sa = sinf(a), ca = cosf(a);
-  const float reach = 1.0f + 0.5f / t.ry, iy = 1 / t.ry, ix = 1 / t.rx;
+  const float reach = 1.0f + 0.5f / t.ry, iy = 1 / t.ry, ix = 1 / t.rx, near = 1.2f * iy;
   for (int y = std::max(0, t.cy - (int) t.ry - 1); y <= std::min(t.bottom, t.cy + (int) t.ry + 1); y++) {
     const float v = (y - t.cy) * iy, room = reach * reach - v * v;
     if (room < 0)
@@ -48,14 +48,15 @@ inline void tilt_ground(F1Frame &f, const Tilt &t, uint32_t ms) {
         const float k = 1 - atan2f(behind, along) * 0.7162f;
         c = mix(0, 0x0E5A66, k * k * 0.95f);
       }
-      for (int q = 1; q <= 3; q++) {
-        const float want = q / 3.0f, off = fabsf(dd - want * want);
-        if (off > 1.2f * iy)
+      static const float kRing[3] = {1 / 9.0f, 4 / 9.0f, 1};  // squared, at equal steps
+      for (int q = 0; q < 3; q++) {
+        const float off = fabsf(dd - kRing[q]);
+        if (off > near)
           continue;
         // half a pixel from the ring, along the gradient
         const float gx = u * ix, gy = v * iy;
-        if (off <= sqrtf(gx * gx + gy * gy))
-          c = mix(c, q == 3 ? 0x2C4460 : 0x1E3048, 0.85f);
+        if (off * off <= gx * gx + gy * gy)
+          c = mix(c, q == 2 ? 0x2C4460 : 0x1E3048, 0.85f);
       }
       if (c)
         f1_px(f, x, y, c);
@@ -68,6 +69,65 @@ struct TiltPlane {
   int gx, gy;
   float len;  // nose to tail; kTiltLight for a light
 };
+
+// icon() from flights_draw.h squashed to the tilt, the same nine samples a
+// pixel but in whole numbers, stepped along each row.
+// The dark edge and the plane are one pass.
+inline void tilt_icon(F1Frame &f, int cx, int cy, const Plane &p, uint32_t rgb, float len, uint32_t ms) {
+  if (!std::isfinite(p.track)) {
+    f1_disc(f, cx, cy, 1, rgb);
+    return;
+  }
+  constexpr int kArt = 48;
+  constexpr float kOne = 65536.0f;
+  const uint8_t kind = kind_of(p);
+  if (kind == SMALL)
+    len *= 0.95f;
+  if (heavy(p))
+    len *= 1.18f;
+  const uint8_t *L = kFtTopL + kind * kArt * kArt, *A = kFtTopA + kind * kArt * kArt;
+  const float a = fl_rad(p.track), c = cosf(a), s = sinf(a);
+  // Of the picture, for a pixel right and a pixel down: the plane's, then the dark edge's
+  int ux[2], uy[2], vx[2], vy[2];
+  for (int k = 0; k < 2; k++) {
+    const float inv = kOne * 46 / (k == 0 ? len : len + 2.5f);
+    ux[k] = (int) (c * inv), vx[k] = (int) (-s * inv);
+    uy[k] = (int) (s * inv / kTiltSquash), vy[k] = (int) (c * inv / kTiltSquash);
+  }
+  int ou[9], ov[9];  // the nine samples, a third of a pixel apart
+  for (int q = 0; q < 9; q++) {
+    ou[q] = ((q % 3 - 1) * ux[0] + (q / 3 - 1) * uy[0]) / 3;
+    ov[q] = ((q % 3 - 1) * vx[0] + (q / 3 - 1) * vy[0]) / 3;
+  }
+  const int half = kArt / 2 << 16, r = (int) (kArt * 0.52f * (len + 2.5f) / 46) + 1;
+  const int ry = (int) (r * kTiltSquash) + 1, far = (r + 1) * (r + 1);
+  auto inside = [](int u, int v) { return (uint32_t) u < (uint32_t) kArt << 16 && (uint32_t) v < (uint32_t) kArt << 16; };
+  for (int y = std::max(0, cy - ry); y <= std::min(f.h - 1, cy + ry); y++)
+    for (int x = std::max(0, cx - r); x <= std::min(f.w - 1, cx + r); x++) {
+      const int dx = x - cx, dy = y - cy;
+      if (dx * dx + dy * dy * 16 / 9 > far)
+        continue;
+      const int su = dx * ux[1] + dy * uy[1] + half, sv = dx * vx[1] + dy * vy[1] + half;
+      if (inside(su, sv) && A[(sv >> 16) * kArt + (su >> 16)] > 40)
+        blend(f, x, y, 0, 0.8f);
+      const int u0 = dx * ux[0] + dy * uy[0] + half, v0 = dx * vx[0] + dy * vy[0] + half;
+      int sum = 0, lum = 0;
+      for (int q = 0; q < 9; q++) {
+        const int u = u0 + ou[q], v = v0 + ov[q];
+        if (!inside(u, v))
+          continue;
+        const int i = (v >> 16) * kArt + (u >> 16);
+        if (A[i] == 0)
+          continue;
+        sum += A[i];
+        lum += L[i] * A[i] / 255;
+      }
+      if (sum >= 60)
+        blend(f, x, y, shade(rgb, lum * 255.0f / sum), sum / 2295.0f * 1.35f);
+    }
+  if (kind == HELI)
+    rotor(f, cx + s * len * 0.1f, cy - c * len * 0.1f * kTiltSquash, len * 0.46f, len * 0.46f * kTiltSquash, ms);
+}
 
 inline bool tilt_covers(const TiltPlane &a, const TiltPlane &b) {
   const float dx = a.x - b.x, dy = (a.y - b.y) / kTiltSquash, r = (a.len + b.len) * 0.43f;
@@ -157,7 +217,7 @@ inline void tilted_scene(F1Frame &f, const FlScene &s, const Tilt &t) {
     const uint32_t c = rgb_of(s, i);
     const int x = o[i].gx, y = (int) lroundf(o[i].y);
     if (o[i].len > kTiltLight) {
-      icon(f, x, y, s.sky->p[i], c, o[i].len, s.ms, kTiltSquash);
+      tilt_icon(f, x, y, s.sky->p[i], c, o[i].len, s.ms);
     } else {
       f1_disc(f, x, y, 1, c);
       f1_px(f, x, y, kFlWhite);
