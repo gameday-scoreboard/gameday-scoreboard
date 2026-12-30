@@ -1,0 +1,1 @@
+- fix: 🏆 When a golfer you follow is in a playoff, the **Golf** page comes up for it, where the panel stayed on the board until the winner was in

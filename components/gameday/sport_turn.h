@@ -72,12 +72,13 @@ inline bool f1_on_for(const F1Weekend &w, int64_t now, bool follows_driver) {
 // Golf: a round is being played and a golfer the owner follows is seen on the
 // course: started the round (thru 1 to 17) and not cut or out. This wakes the
 // panel and keeps a dimmed night bright, so on a tour that lists no holes
-// (golf_lists_holes) neither happens.
+// (golf_lists_holes) only a playoff does that.
 inline bool golf_on_course(const GolfBoard &b) {
   if (!b.valid || !b.round_live)
     return false;
+  // A playoff lists no holes on any tour: a golfer in it counts throughout
   for (const GolfRow &r : b.rows)
-    if (r.favorite && r.gone == GolfGone::NO && r.thru >= 1 && r.thru < 18)
+    if (r.favorite && r.gone == GolfGone::NO && (r.in_playoff || (r.thru >= 1 && r.thru < 18)))
       return true;
   return false;
 }
@@ -97,7 +98,7 @@ inline bool golf_lists_holes(const GolfBoard &b) {
 
 // Golf's page for a golfer the owner follows: while they are on the course,
 // or for the whole round where the tour lists no holes, since nothing says
-// when they finish. Not for a playoff there, which most of the field isn't in.
+// when they finish. A playoff there is only for the golfers in it.
 inline bool golf_on_for(const GolfBoard &b) {
   if (golf_on_course(b))
     return true;

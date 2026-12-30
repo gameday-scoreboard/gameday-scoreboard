@@ -1,0 +1,1 @@
+- fix: ⛳ On a 64x64 or 128x64 panel, a new leader on the **Golf** page's leaderboard is shown once. Scores that came in while it was up showed at once, went back to the old ones and then played the change
