@@ -49,6 +49,10 @@ static void words_fit(const F1Frame &f) {
 static void test_land() {
   using flt::is_land;
   using flt::vec;
+  for (float x = 1e-6f; x < 100; x *= 1.07f) CHECK(fabsf(flt::quick_sqrt(x) / sqrtf(x) - 1) < 1e-5f);
+  CHECK(flt::quick_sqrt(0) == 0 && flt::quick_sqrt(-1) == 0);
+  for (int d = -179; d < 180; d++) CHECK(fabsf(flt::quick_atan2(sinf(d * 0.0174533f), cosf(d * 0.0174533f)) - d) < 0.3f);
+  for (int i = -1000; i <= 1000; i++) CHECK(fabsf(flt::quick_lat(i / 1000.0f) - asinf(i / 1000.0f) * 57.29578f) < 0.02f);
   CHECK(is_land(vec(32.8f, -96.8f)));    // Dallas
   CHECK(is_land(vec(-25.0f, 134.0f)));   // Australia
   CHECK(is_land(vec(-85.0f, 10.0f)));    // Antarctica

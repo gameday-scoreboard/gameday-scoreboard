@@ -17,12 +17,29 @@ inline V3 vec(float la, float lo) { la = fl_rad(la); lo = fl_rad(lo); return {co
 inline float dot(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 inline V3 unit(V3 a) { const float k = 1 / sqrtf(std::max(1e-9f, dot(a, a))); return {a.x * k, a.y * k, a.z * k}; }
 inline V3 cross(V3 a, V3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+// Built for speed: the ball is thousands of these a frame.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC push_options
+#pragma GCC optimize("O2")
+#endif
+// One over the square root of x > 0, within a few millionths. The library's
+// square root and division are slow on the panel's chip, and so is a plain
+// memcpy, which its build makes a real call.
+inline float quick_rsqrt(float x) {
+  uint32_t i; __builtin_memcpy(&i, &x, 4); i = 0x5F375A86u - (i >> 1); float r; __builtin_memcpy(&r, &i, 4);
+  r *= 1.5f - 0.5f * x * r * r; return r * (1.5f - 0.5f * x * r * r);
+}
+inline float quick_sqrt(float x) { return x > 1e-12f ? x * quick_rsqrt(x) : 0; }
 inline float quick_atan2(float y, float x) {  // within a quarter of a degree, in degrees
-  const float a = fabsf(x), b = fabsf(y), hi = std::max(a, b), z = hi > 0 ? std::min(a, b) / hi : 0;
+  const float a = fabsf(x), b = fabsf(y), hi = std::max(a, b), k = hi > 1e-12f ? quick_rsqrt(hi) : 0, z = std::min(a, b) * k * k;
   float r = z * (45.0f + 15.64f * (1 - z)); if (b > a) r = 90 - r; if (x < 0) r = 180 - r; return y < 0 ? -r : r;
 }
+inline float quick_lat(float z) {  // asin without a division, within a hundredth of a degree
+  const float a = std::min(1.0f, fabsf(z)), d = quick_sqrt(1 - a) * (89.99613f + a * (-12.15326f + a * (4.25484f - a * 1.07311f)));
+  return z < 0 ? d - 90 : 90 - d;
+}
 inline bool is_land(V3 p) {
-  const float la = quick_atan2(p.z, sqrtf(p.x * p.x + p.y * p.y)), lo = quick_atan2(p.y, p.x);
+  const float la = quick_lat(p.z), lo = quick_atan2(p.y, p.x);
   const int r = std::min(359, std::max(0, (int) ((90 - la) * 2))), c = std::min(719, std::max(0, (int) ((lo + 180) * 2)));
   return kFtLand[r * 90 + (c >> 3)] >> (7 - (c & 7)) & 1;
 }
@@ -50,20 +67,20 @@ inline void globe_ball(Lit &l, const GlobeBox &b, const GlobeView &v, V3 sun) {
   auto what = [&](float X, float Y, float &Z) -> uint8_t {
     const float r2 = X * X + Y * Y; Z = 0;
     if (r2 > 1.0f) return r2 < 1.10f ? G_AIR : G_SPACE;
-    Z = sqrtf(1 - r2);
+    Z = quick_sqrt(1 - r2);
     const V3 g = {X * v.E.x + Y * v.U.x + Z * v.c.x, X * v.E.y + Y * v.U.y + Z * v.c.y, X * v.E.z + Y * v.U.z + Z * v.c.z};
     return !is_land(g) ? G_SEA : fabsf(g.z) > 0.927f ? G_ICE : G_LAND;
   };
   auto light = [&](uint8_t k, float X, float Y, float Z, float *sum) {
     static const uint8_t kRgb[5][3] = {{0, 0, 0}, {14, 50, 110}, {10, 60, 170}, {50, 190, 70}, {200, 215, 230}};
-    const float day = k <= G_AIR ? 1 : std::min(1.0f, std::max(0.16f, (X * sl.x + Y * sl.y + Z * sl.z) * 3 + 0.35f)) * (0.45f + 0.55f * Z);
+    const float day = k <= G_AIR ? 1 : std::min(1.0f, std::max(0.36f, (X * sl.x + Y * sl.y + Z * sl.z) * 3 + 0.35f)) * (0.45f + 0.55f * Z);
     for (int i = 0; i < 3; i++) sum[i] += kRgb[k][i] * day;
   };
   const float inv = 1 / v.R; const bool near = v.R > b.r * 1.1f;
   uint8_t rows[3][130]; float Z;  // what is at each pixel of the row above, this one and the one below
   auto read = [&](int y) {
-    uint8_t *r = rows[(y + 3) % 3];
-    for (int x = -1; x <= b.w; x++) r[x + 1] = what((x - b.cx) * inv, (b.cy - y) * inv, Z);
+    uint8_t *r = rows[(y + 3) % 3]; const float Y = (b.cy - y) * inv;
+    for (int x = -1; x <= b.w; x++) r[x + 1] = what((x - b.cx) * inv, Y, Z);
   };
   read(-1); read(0);
   for (int y = 0; y < b.h; y++) {
@@ -73,7 +90,7 @@ inline void globe_ball(Lit &l, const GlobeBox &b, const GlobeView &v, V3 sun) {
       const uint8_t k = me[x]; const float X = (x - b.cx) * inv, Y = (b.cy - y) * inv; float sum[3] = {0, 0, 0}, part = 1;
       if (k == up[x] && k == dn[x] && k == me[x - 1] && k == me[x + 1]) {
         if (k == G_SPACE) continue;
-        light(k, X, Y, k == G_AIR ? 0 : sqrtf(std::max(0.0f, 1 - X * X - Y * Y)), sum);
+        light(k, X, Y, k == G_AIR ? 0 : quick_sqrt(1 - X * X - Y * Y), sum);
       } else {
         part = 0.25f;
         for (int q = 0; q < 4; q++) {
@@ -82,11 +99,14 @@ inline void globe_ball(Lit &l, const GlobeBox &b, const GlobeView &v, V3 sun) {
         }
       }
       // Close in, the ball runs past the box: it fades out at the words
-      if (near) part *= std::min(1.0f, std::min(b.w < l.w ? (b.w - x) / 6.0f : 1.0f, b.h < l.h ? (b.h - y) / 6.0f : 1.0f));
+      if (near) part *= std::min(1.0f, std::min(b.w < l.w ? (b.w - x) * (1 / 6.0f) : 1.0f, b.h < l.h ? (b.h - y) * (1 / 6.0f) : 1.0f));
       if (sum[0] + sum[1] + sum[2] > 0) put(l, x, y, (uint32_t) (sum[0] * part) << 16 | (uint32_t) (sum[1] * part) << 8 | (uint32_t) (sum[2] * part));
     }
   }
 }
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC pop_options
+#endif
 
 // The words, the same five on every screen; an empty one is left out.
 struct GlobeWords { char way[24], type[24], a[20], b[20], brief[16]; bool route; };
