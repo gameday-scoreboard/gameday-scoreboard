@@ -98,7 +98,8 @@ people; this file is the short version.
   fails over 90% of the build's OTA slot, and needs the repo owner's
   approval when one PR adds more than 32 KB. Once the release is past its
   flash allowance, a PR needs approval for the flash it adds itself, and
-  that approval still holds after `dev` grows. Static internal RAM and heap have tight caps: going over fails,
+  that approval still holds after `dev` grows (the 32 KB rule takes the
+  exact figure). Static internal RAM and heap have tight caps: going over fails,
   and raising a cap in budget.json (with the reason in `about`) needs the
   owner's approval. JSON documents fail over `json_ceiling`, or over the
   read's own `json` cap where budget.json gives one, and when one grows

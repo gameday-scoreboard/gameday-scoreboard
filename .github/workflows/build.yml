@@ -365,7 +365,7 @@ jobs:
       # Two commits back: a pull request is checked out as its merge, whose
       # first parent is the dev it was built with. The event's own base.sha
       # can be hours older, and then dev's growth since counted as the pull
-      # request's (16,656 B on one that added 336 B, 2026-12-30).
+      # request's (16,992 B on one that added 576 B, 2026-12-30).
       - uses: actions/checkout@v7
         if: needs.changes.outputs.firmware == 'true'
         with:
@@ -388,14 +388,21 @@ jobs:
           # runs: a push that lands while dev builds cancels the older run,
           # sometimes before it uploaded its figures, or after only some of
           # them. A run counts only when it has every figure its commit's
-          # budget.json lists, so growth is never checked against half a base.
+          # budget.json lists, so growth is never checked against half a base,
+          # and only when it is no newer than the base commit: a later dev's
+          # own growth would hide the pull request's.
           runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$BASE_SHA&event=push&per_page=5" \
                    --jq '.workflow_runs[] | "\(.id) \(.head_sha)"' || true)
           runs="$runs
-          $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?branch=$BASE_REF&event=push&per_page=10" \
+          $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?branch=$BASE_REF&event=push&per_page=30" \
               --jq '.workflow_runs[] | "\(.id) \(.head_sha)"' || true)"
           while read -r id sha; do
             [ -n "$id" ] || continue
+            if [ "$sha" != "$BASE_SHA" ] &&
+               [ "$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$BASE_SHA" --jq .status)" != ahead ]; then
+              echo "Run $id ($sha) isn't older than ${BASE_SHA:0:7}, skipping it."
+              continue
+            fi
             rm -rf base
             gh run download "$id" -p 'sizes-*' -D base 2>/dev/null && [ -n "$(ls -A base 2>/dev/null)" ] || continue
             gh api -H "Accept: application/vnd.github.raw+json" \

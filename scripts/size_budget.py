@@ -32,9 +32,10 @@ context budget/owner-approval, state success, description exactly
 "approved static_ram=<B> heap=<B> flash=<B>" (bytes, 0 where not approved).
 An item passes when the largest approved figure covers it: static_ram and
 heap the cap raise, flash the growth. The flash figure to approve is the whole
-growth even when only part of it is past the allowance, and the check allows
-FLASH_JITTER over it, so a yes stays good when the base branch grows under
-the pull request. Approval never passes the 90% limit or a cap overrun.
+growth, the largest of any build, even when only part of it is past the
+allowance. Past the allowance the check allows FLASH_JITTER over that figure,
+so a yes stays good when the base branch grows under the pull request; the
+32 KB rule has no such slack. Approval never passes the 90% limit or a cap overrun.
 
     python3 scripts/size_budget.py firmware <build dir> <variant> <out.json>
         Flash, static internal RAM, the OTA slot and the ELF's section sizes
@@ -342,12 +343,14 @@ def check(budget: dict, sizes: dict, base: dict, base_label: str, absent_ok: fro
               "variants": {}, "host": {}}
 
     def need(kind, name, rule, amount, text, approve=None):
-        """approve is the figure to record when it isn't the amount itself."""
+        """approve is the figure an approval has to cover when it isn't the
+        amount itself."""
+        approve = amount if approve is None else approve
         given = approval["approved"][kind]
         slack = FLASH_JITTER if given and rule == "allowance" else 0
         needs.append({"figure": kind, "name": name, "rule": rule, "needs": amount,
-                      "approve": amount if approve is None else approve,
-                      "approved": given + slack >= amount, "text": text})
+                      "approve": approve,
+                      "approved": given + slack >= approve, "text": text})
 
     for group in ("firmware", "host"):
         limits = budget.get(group, {})
@@ -414,6 +417,9 @@ def check(budget: dict, sizes: dict, base: dict, base_label: str, absent_ok: fro
     report["needs_approval"] = needs
     report["approval"] = approval
     wanted = {k: max([n["approve"] for n in needs if n["figure"] == k], default=0) for k in APPROVAL_FIGURES}
+    if any(n["rule"] == "allowance" for n in needs):
+        # A build still under the allowance asks once dev takes it past.
+        wanted["flash"] = max([wanted["flash"]] + [v["flash"]["growth"] or 0 for v in report["variants"].values() if "flash" in v])
     report["approval_to_cover"] = {**wanted, "description": "approved " + " ".join(f"{k}={wanted[k]}" for k in APPROVAL_FIGURES)}
     report["ok"] = not errors and all(n["approved"] for n in needs)
     return report
@@ -779,6 +785,16 @@ def selftest() -> None:
     assert past(859_016, 858_736, yes(280))[0]
     assert past(859_016 + FLASH_JITTER, 858_736, yes(280))[0]
     assert not past(859_016 + FLASH_JITTER + 1, 858_736, yes(280))[0]
+    # A yes to 5,000 B doesn't cover 9,000 B because only 4,016 B are past.
+    assert past(850_016, 845_016, yes(5_000))[0] and not past(854_016, 845_016, yes(5_000))[0]
+    # The 32 KB rule takes the exact figure.
+    ok, _, r = past(900_000, 859_936, yes(40_000))
+    assert not ok and [(n["rule"], n["approved"]) for n in r["needs_approval"]] == [("allowance", True), ("pr_growth", False)]
+    # The figure to record covers a build that isn't past the line yet.
+    two = lambda a, b: {"firmware": {"a": {"flash": a}, "b": {"flash": b}}, "ota_slot": {"a": slot, "b": slot}}
+    two_bud = {"release": {"tag": "v1", "flash": {"a": 800_000, "b": 800_000}, "allowance_flash": 50_000}, "firmware": {"a": {}, "b": {}}}
+    r = check(two_bud, two(860_300, 842_000), two(860_000, 840_000), "dev", frozenset(), two_bud)
+    assert [(n["name"], n["needs"]) for n in r["needs_approval"]] == [("a", 300)] and r["approval_to_cover"]["flash"] == 2_000
     # The slack belongs to a flash yes; without one every byte asks.
     assert not past(850_016, 849_736, yes(0))[0] and not past(860_016, 860_000)[0]
 
