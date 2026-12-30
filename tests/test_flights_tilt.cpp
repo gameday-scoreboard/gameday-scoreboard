@@ -206,7 +206,39 @@ static void test_sweep() {
   }
 }
 
+// Nothing within the owner's distance: every size says so, and how far it looks.
+static void test_quiet() {
+  for (const Screen &k : kScreens)
+    for (const char *far : {"50 mi", "80 km"})
+      for (uint32_t ms : {0u, 5000u}) {
+        Scene sc;
+        scene(sc);
+        snprintf(sc.sky.p[0].call, sizeof(sc.sky.p[0].call), "SWA1555A");
+        sc.sky.p[0].dist_km = 70;
+        sc.sky.p[0].alt_ft = 41000;
+        sc.s.cpa = Cpa{};
+        sc.s.quiet = true;
+        sc.s.radius_km = 80.4672f;
+        sc.s.radius = far;
+        sc.s.metric = far[0] == '8';
+        sc.s.ms = ms;
+        F1Frame f = draw(k, sc.s);
+        CHECK(tidy(f, k));
+        const bool one_line = k.w <= 128 && k.h == 64;
+        if (one_line && ms == 0) {
+          CHECK(says(f, "SWA1555A"));
+          continue;
+        }
+        CHECK(text(f, "Quiet") != nullptr);
+        bool out = false;
+        for (uint8_t i = 0; i < f.nt; i++)
+          out = out || strstr(f.t[i].s, far) != nullptr;
+        CHECK(out);
+      }
+}
+
 int main() {
+  test_quiet();
   test_height();
   test_words();
   test_long_words();

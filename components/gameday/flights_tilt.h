@@ -189,13 +189,19 @@ inline void tilt_alt(F1Frame &f, int right, int y, const char *alt, const Plane 
 inline void tilt_small_words(F1Frame &f, const FlScene &s) {
   FlrWords w = flr_words(s);
   const Plane &p = s.sky->p[s.card];
-  char t[16];
+  char t[32];
   if (w.overhead)
     snprintf(t, sizeof(t), "%ds", w.secs);
   else
     snprintf(t, sizeof(t), "%ld%s", lroundf(s.metric ? p.dist_km : p.dist_km / kKmPerMi), s.metric ? "km" : "mi");
-  f1_text(f, 1, 47, w.label, p.emergency ? kFlRed : kFlGold);
-  if (1 + f1_text_w(w.label, F1Font::F8) + 3 + f1_text_w(t, F1Font::F8) <= 64)
+  const bool quiet = s.quiet && s.ms / kTiltTurnMs % 2;  // in turn with the call sign
+  if (quiet) {
+    snprintf(t, sizeof(t), "Quiet, %s", s.radius);
+    f1_text(f, 1, 47, t, kFlGrey);
+  } else {
+    f1_text(f, 1, 47, w.label, p.emergency ? kFlRed : kFlGold);
+  }
+  if (!quiet && 1 + f1_text_w(w.label, F1Font::F8) + 3 + f1_text_w(t, F1Font::F8) <= 64)
     f1_text(f, 64, 47, t, w.overhead ? kFlCyan : kFlLight, F1Font::F8, F1Align::RIGHT);
   flr_tight(w.alt);
   if (s.route != nullptr)
@@ -230,6 +236,11 @@ inline void tilt_line(F1Frame &f, const FlScene &s) {
     return;
   }
   char d[16], t[64];
+  if (s.quiet) {
+    snprintf(t, sizeof(t), "Quiet, %s out", s.radius);
+    f1_text(f, 128, 56, t, kFlGrey, F1Font::F8, F1Align::RIGHT);
+    return;
+  }
   dist_text(d, sizeof(d), p.dist_km, s.metric);
   flr_tight(d);
   flr_tight(w.speed);
@@ -250,6 +261,10 @@ inline void tilt_square_words(F1Frame &f, const FlScene &s) {
   f1_text(f, 1, 94, w.label, p.emergency ? kFlRed : kFlGold, F1Font::F16);
   const F1Font font = flr_fit(w.sub, 127 - 1 - f1_text_w(w.label, F1Font::F16) - 5, F1Font::F12);
   f1_text(f, 127, font == F1Font::F12 ? 97 : 100, w.sub, kFlWhite, font, F1Align::RIGHT);
+  if (s.quiet) {
+    snprintf(w.type, sizeof(w.type), "Quiet sky");
+    snprintf(w.speed, sizeof(w.speed), "%.11s out", s.radius);
+  }
   vr(f, 1, 114, p);
   f1_text(f, vrate_dir(p.vrate_fpm) ? 11 : 1, 112, w.alt, kFlWhite);
   const int room = 127 - 11 - f1_text_w(w.alt, F1Font::F8) - 5;
@@ -270,8 +285,12 @@ inline void tilt_card(F1Frame &f, const FlScene &s, int x) {
   f1_text(f, x, name == F1Font::F16 ? 0 : 2, w.label, p.emergency ? kFlRed : kFlGold, name);
   const F1Font sub = flr_fit(w.sub, room, f.w >= 256 ? F1Font::F16 : F1Font::F12);
   f1_text(f, x, sub == F1Font::F16 ? 16 : 18, w.sub, kFlWhite, sub);
-  if ((int) strlen(w.type) * 5 > room)
+  if (s.quiet) {
+    snprintf(w.type, sizeof(w.type), "%s %.11s", f.w >= 256 ? "Quiet sky," : "Quiet,", s.radius);
+    w.speed[0] = '\0';
+  } else if ((int) strlen(w.type) * 5 > room) {
     snprintf(w.type, sizeof(w.type), "%s", p.type);
+  }
   flr_small_text(f, x, 34, w.type, kFlLight);
   auto beside = [&]() { return x + (int) strlen(w.type) * 5 + 5 + f1_text_w(w.speed, F1Font::F8) <= f.w - 1; };
   if (!beside())

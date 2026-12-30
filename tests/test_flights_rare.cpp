@@ -15,7 +15,7 @@ constexpr uint16_t kRed565 = 0x9082, kGold565 = 0x82C0;  // 901010, 805800
 static int luma(uint32_t rgb) { return (299 * (rgb >> 16 & 255) + 587 * (rgb >> 8 & 255) + 114 * (rgb & 255)) / 1000; }
 static int luma565(uint16_t c) { return luma((c >> 11) << 19 | (c >> 5 & 63) << 10 | (c & 31) << 3); }
 
-static F1Frame draw(const Scene &sc, int w, int h, FlLook look = FlLook::SKY) {
+static F1Frame draw(const Scene &sc, int w, int h, FlLook look = FlLook::BOARD) {
   F1Frame f = frame(w, h);
   fl_draw_look(look, f, sc.s);
   return f;
@@ -88,7 +88,7 @@ static void test_military() {
   military(sc);
   CHECK(sc.s.rare == FlRare::MILITARY);
   for (const auto &z : kSizes) {
-    for (FlLook look : {FlLook::RADAR, FlLook::SKY, FlLook::BOARD}) {
+    for (FlLook look : {FlLook::SCOPE, FlLook::AROUND, FlLook::BOARD}) {
       F1Frame f = draw(sc, z[0], z[1], look);
       const bool square = z[1] > 64;
       const int band = square ? 14 : 10;
