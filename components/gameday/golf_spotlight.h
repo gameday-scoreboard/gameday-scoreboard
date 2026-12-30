@@ -56,7 +56,7 @@ inline void golf_spot_lane(GolfCardCanvas &c, const GolfSpotLayout &l, const Gol
                            float t, float k) {
   const int y = l.lane_top + (int) std::lround((slot - 1) * l.lane_h), ty = y + l.track_y;
   c.rect(0, y, c.w, l.lane_h, 0x000000);  // over a lane it is passing
-  const int shift = (int) (t * 4.0f);     // the stripes, as draw_race_lanes scrolls them
+  const int shift = (int) (t * 4.0f);     // the stripes, 4 px a second
   for (int x = l.track_x; x < l.track_end; x++) {
     const bool light = ::golf::race_mod(::golf::race_floordiv(x - shift, 5), 2) == 0;
     c.rect(x, ty, 1, l.track_h,

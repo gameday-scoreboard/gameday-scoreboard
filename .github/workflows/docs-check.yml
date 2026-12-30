@@ -11,9 +11,10 @@ name: Docs updated
 # plainly: a "Coming in the next release" note is refused. A phone app
 # feature that waits for an app update uses "Coming in the next app update".
 #
-# Changelog: a firmware change also adds its line under `## Unreleased` in
-# CHANGELOG.md, and the section stays in its released shape (a summary line,
-# the groups, an emoji on each bullet; scripts/changelog_check.py).
+# Changelog: a firmware change also adds its line in a file of its own under
+# changelog/ (the format is in changelog/README.md), so two PRs never edit the
+# same spot. The files together stay ready to release (a summary line, an
+# emoji on each line; scripts/changelog_check.py).
 #
 # A PR that changes nothing an owner or a DIY builder can see (a refactor, a
 # test, a build fix) says so on its own line in the PR description, which
@@ -83,9 +84,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Check the Unreleased section
+      - name: Check the unreleased changes
         env:
           BODY: ${{ github.event.pull_request.body }}
+          OPENED: ${{ github.event.pull_request.created_at }}
         run: python3 scripts/pr_check.py changelog --base HEAD^1 --base-name dev
 
   not-tested:

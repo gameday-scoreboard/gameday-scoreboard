@@ -220,6 +220,19 @@ inline size_t scrub_name(char *s, size_t len, const char *name) {
   return w;
 }
 
+// scrub_name() for each name in a list, the longest first: with "Home" taken out
+// before "Home' bssid=Loft", the second one's end would stay. each(f) calls
+// f(const char *) with every name, and is called once for each length.
+template<typename F> inline size_t scrub_names(char *s, size_t len, F each) {
+  for (size_t n = 32; n >= 3; n--) {  // an SSID is 32 bytes at most
+    each([&](const char *name) {
+      if (name != nullptr && strlen(name) == n)
+        len = scrub_name(s, len, name);
+    });
+  }
+  return len;
+}
+
 // Takes addresses and links out of s[0, len). Returns the new length.
 inline size_t scrub_patterns(char *s, size_t len) {
   using namespace report_detail;

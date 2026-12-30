@@ -17,10 +17,12 @@ constexpr uint32_t kFlRareRed = 0x901010, kFlRareGold = 0x805800;
 
 // Whether a rare card's banner is up: its first kFlRareBannerMs on the card
 // (card_ms), counted from when the page came up (on_ms) if it took the card
-// while another page showed.
+// while another page showed. It compares how long ago each was, not the two
+// times: on_ms can be months old, and past 24.8 days a signed difference
+// between them turns negative.
 inline bool fl_rare_banner_on(uint32_t now, uint32_t card_ms, uint32_t on_ms) {
-  const uint32_t start = (int32_t) (card_ms - on_ms) > 0 ? card_ms : on_ms;
-  return now - start < kFlRareBannerMs;
+  const uint32_t card = now - card_ms, up = now - on_ms;
+  return (card < up ? card : up) < kFlRareBannerMs;
 }
 
 // The banner's word for why the plane is rare: "MILITARY", "NOTABLE", or its
