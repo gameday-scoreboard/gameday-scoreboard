@@ -1,6 +1,10 @@
 // Host tests for the Flights page's All around you look
 // (components/gameday/flights_around.h) at every screen size.
 // Build with `make` in tests/.
+#include <fstream>
+#include <sstream>
+#include <string>
+
 #include "flights_around.h"
 #include "flights_looks.h"
 #include "flights_scene_fixture.h"
@@ -14,12 +18,13 @@ constexpr int64_t kMidnight = 1798610400, kNoon = kMidnight + 12 * 3600, kSunset
                   kLate = kMidnight + 22 * 3600;
 static const int kSizes[5][2] = {{64, 64}, {128, 64}, {192, 64}, {256, 64}, {128, 128}};
 
-static F1Frame draw(const int *z, Scene &sc, float mid, int64_t utc) {
+static F1Frame draw(const int *z, Scene &sc, float mid, int64_t utc, const ArPlace &place = {}) {
   sc.s.home_lat = kLat, sc.s.home_lon = kLon, sc.s.utc = utc;
   F1Frame f = frame(z[0], z[1]);
   ArView v;
   v.mid = mid;
   v.on = true;
+  v.place = place;
   around_at(f, sc.s, v);
   return f;
 }
@@ -39,17 +44,118 @@ static void test_light() {
   CHECK(ar_light(fl_sun(kLat, kLon, kSunset).up_deg).day < 0.8f);
 }
 
+static ArTown town_at(const F1Frame &f, float mid, int x, const ArPlace &place = {}) {
+  const float ppd = f.w / ar_fit(f).view;
+  return ar_town(place, (ar_left(mid, ppd, f.w / 2) + x) % (int) lroundf(360 * ppd), ppd, f.h >= 128);
+}
+// The most red in the sky low down in the middle of the screen.
+static int low_red(const F1Frame &f, float mid) {
+  int most = 0;
+  const int y = ar_fit(f).hz - 7;
+  for (int x = f.w / 2 - 16; x < f.w / 2 + 16; x++)
+    if (town_at(f, mid, x).up < 7) most = std::max(most, red(px(f, x, y)));
+  return most;
+}
+
 // At sunset the sky is red low in the west, where the sun is, and not in the east.
 static void test_sunset_side() {
   Scene sc;
   scene(sc);
   sc.sky.n = 1;
   for (const auto &z : kSizes) {
-    const int y = ar_fit(frame(z[0], z[1])).hz - 7, x = z[0] / 2;
-    const F1Frame w = draw(z, sc, 242, kSunset + 600);
-    const int west = red(px(w, x + 9, y));
-    const F1Frame e = draw(z, sc, 62, kSunset + 600);
-    CHECK(west > red(px(e, x + 9, y)) + 6);
+    const int west = low_red(draw(z, sc, 242, kSunset + 600), 242), east = low_red(draw(z, sc, 62, kSunset + 600), 62);
+    CHECK(east > 0 && west > east + 6);
+  }
+}
+
+static std::string g_map;
+static AreaMap area(const char *name) {
+  std::ifstream in(std::string("fixtures/area_map/") + name, std::ios::binary);
+  std::stringstream all;
+  all << in.rdbuf();
+  g_map = all.str();
+  AreaMap m;
+  CHECK(m.read((const uint8_t *) g_map.data(), g_map.size()));
+  return m;
+}
+static ArPlace place_of(const AreaMap *m, float lat, float lon) {
+  FlScene s;
+  s.map = m;
+  s.home_lat = lat, s.home_lon = lon;
+  ArPlace p;
+  ar_look_round(p, s);
+  return p;
+}
+// How many of 100 columns round the horizon are buildings.
+static int built(const ArPlace &p) {
+  int n = 0;
+  for (int c = 0; c < 270; c++) n += ar_town(p, c, 0.75f, false).shade != kArHill;
+  return n * 100 / 270;
+}
+
+// Hills in the country, buildings in the city, some of each at its edge, and
+// hills while there is no map or no home.
+static void test_place() {
+  CHECK(built(ArPlace{}) == 0);
+  CHECK(built(place_of(nullptr, kLat, kLon)) == 0);
+  const AreaMap bay = area("n380w1225.gdam");
+  CHECK(built(place_of(&bay, 38.07f, -122.74f)) < 8);   // Point Reyes
+  CHECK(built(place_of(&bay, 37.77f, -122.42f)) > 90);  // San Francisco
+  CHECK(built(place_of(&bay, NAN, NAN)) == 0);
+  const AreaMap dfw = area("n330w0970.gdam");
+  const ArPlace dallas = place_of(&dfw, kLat, kLon), decatur = place_of(&dfw, 33.23f, -97.24f);
+  CHECK(built(dallas) > 85);
+  CHECK(built(decatur) > 10 && built(decatur) < 60);
+  CHECK(ar_built(decatur, 90) > ar_built(decatur, 270));  // its town is east, open country west
+  CHECK(dallas.big > 0.9f);
+  // Worked out again for a new home or map, and gone with the map
+  FlScene s;
+  s.map = &dfw;
+  s.home_lat = kLat, s.home_lon = kLon;
+  ArPlace p;
+  ar_look_round(p, s);
+  CHECK(p.town[0] == dallas.town[0]);
+  s.home_lat = 33.23f, s.home_lon = -97.24f;
+  ar_look_round(p, s);
+  CHECK(p.town[0] == decatur.town[0]);
+  s.map = nullptr;
+  ar_look_round(p, s);
+  CHECK(built(p) == 0);
+}
+
+// The buildings: their shape the same as the view turns, windows lit after
+// dark and not at noon, and none lit in the hills.
+static void test_city() {
+  Scene sc;
+  scene(sc, 1);
+  sc.sky.p[0].alt_ft = 39000;
+  const AreaMap dfw = area("n330w0970.gdam");
+  const ArPlace dallas = place_of(&dfw, kLat, kLon);
+  for (const auto &z : kSizes) {
+    F1Frame f = frame(z[0], z[1]);
+    const int hz = ar_fit(f).hz;
+    int tall = 0;
+    for (int mid = 0; mid < 360; mid += 5)
+      for (int x = 0; x < f.w; x++) {
+        const ArTown t = town_at(f, mid, x, dallas);
+        tall = std::max(tall, (int) t.up);
+        CHECK(t.up < hz / 2);
+      }
+    CHECK(tall >= 9);
+    const float step = ar_fit(f).view / f.w;
+    for (int x = 1; x < f.w; x++) CHECK(town_at(f, 100 + step * 1.001f, x - 1, dallas).up == town_at(f, 100, x, dallas).up);
+    auto lit = [&](int64_t utc, const ArPlace &p) {
+      int n = 0;
+      for (int mid = 0; mid < 360; mid += 30) {
+        f = draw(z, sc, mid, utc, p);
+        for (int x = 0; x < f.w; x++)
+          for (int y = hz - town_at(f, mid, x, p).up + 1; y <= hz; y++) n += red(px(f, x, y)) > blue(px(f, x, y)) + 10;
+      }
+      return n;
+    };
+    CHECK(lit(kLate, dallas) > 40);
+    CHECK(lit(kNoon, dallas) == 0);
+    CHECK(lit(kLate, ArPlace{}) == 0);
   }
 }
 
@@ -274,6 +380,8 @@ static void test_side() {
 int main() {
   test_light();
   test_sunset_side();
+  test_place();
+  test_city();
   test_covers();
   test_stars();
   test_polaris();
