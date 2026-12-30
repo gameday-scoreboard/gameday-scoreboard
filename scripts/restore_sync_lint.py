@@ -28,7 +28,9 @@ RESTORES = re.compile(r"^\s*(restore_value:\s*(yes|true|True)|restore_mode:\s*RE
 SYNC = re.compile(r"sync_soon\(\)|sync_pick\(\)|sync_prefs_?\(\)|global_preferences->sync\(\)")
 
 DELAY = re.compile(r"^\s*(?:-\s+)?delay:\s*(\d+(?:\.\d+)?)\s*(ms|s|min)\b")
-COMMENT = re.compile(r"(^|\s)(#|//).*")  # YAML's or C++'s, to the end of the line
+PICK = re.compile(r"(\.|->)sync_pick\(\)")
+# Text that runs nothing: a string (not a lambda written in double quotes), a C++ comment, a YAML comment.
+NOT_CODE = re.compile(r'(?<!lambda: )"(?:\\.|[^"\\\n])*"|/\*.*?\*/|//[^\n]*|(?:^|(?<=\s))#[^\n]*', re.S)
 
 
 def indent(s):
@@ -36,23 +38,26 @@ def indent(s):
 
 
 def syncs_after_poll(script):
-    """A sync in the script lands 1 s or later: past the poll that saves a restored global.
+    """Every sync in the script lands 1 s or later: past the poll that saves a restored global.
 
     sync_pick() waits that long itself; any other sync needs a wait before it. Only a wait the sync always
     follows counts, so one inside an if: that ended before the sync, or in its other branch, doesn't.
     """
     ms = {"ms": 1, "s": 1000, "min": 60000}
+    found = False
     waits = []  # indents of the long waits passed so far, in blocks still open
     for ln in script:
         # At the wait's own indent, another "- " is the next step; a key (else:) starts another branch.
         step = ln.lstrip().startswith("- ")
         waits = [w for w in waits if w < indent(ln) or (step and w == indent(ln))]
-        if "sync_pick()" in ln or (waits and SYNC.search(ln)):
-            return True
+        if SYNC.search(ln):
+            if not waits and not PICK.search(ln):
+                return False
+            found = True
         m = DELAY.match(ln)
         if m and float(m.group(1)) * ms[m.group(2)] >= 1000:
             waits.append(indent(ln))
-    return False
+    return found
 
 
 def item_block(lines, i):
@@ -116,7 +121,7 @@ def check(root):
                 base, e = indent(ln), i + 1
                 while e < len(lines) and (not lines[e].strip() or indent(lines[e]) > base):
                     e += 1
-                body = [b for b in (COMMENT.sub("", ln) for ln in lines[i:e]) if b.strip()]
+                body = [b for b in NOT_CODE.sub("", "\n".join(lines[i:e])).split("\n") if b.strip()]
                 if sync.search("\n".join(body)):
                     syncing_scripts.append(m.group(1))
                     if syncs_after_poll(body):
@@ -210,6 +215,35 @@ SELFTEST = {
                     "script:\n  - id: s1\n    then:\n"
                     "      - lambda: 'id(gameday_ctl).sync_pick();'\n"
                     "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 0),
+    # sync_pick() only in a C++ comment: caught.
+    "pick_commented": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
+                       "script:\n  - id: s1\n    then:\n"
+                       "      - lambda: 'x = 1;/* id(gameday_ctl).sync_pick(); */// id(gameday_ctl).sync_pick();'\n"
+                       "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 1),
+    # sync_pick() only in a logged message: caught.
+    "pick_logged": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
+                    "script:\n  - id: s1\n    then:\n"
+                    "      - lambda: 'ESP_LOGD(\"t\", \"id(gameday_ctl).sync_pick()\");'\n"
+                    "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 1),
+    # One branch syncs late, the other too early: caught.
+    "mixed_branches": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
+                       "script:\n  - id: s1\n    then:\n"
+                       "      - if:\n          condition:\n            lambda: 'return x;'\n"
+                       "          then:\n            - lambda: 'id(gameday_ctl).sync_pick();'\n"
+                       "          else:\n            - lambda: 'id(gameday_ctl).sync_soon();'\n"
+                       "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 1),
+    # A comment marker inside a logged message hides nothing: passes.
+    "marker_in_string": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
+                         "script:\n  - id: s1\n    then:\n"
+                         "      - delay: 1100ms\n"
+                         "      - lambda: 'ESP_LOGD(\"t\", \"a # b // c\"); id(gameday_ctl).sync_soon();'\n"
+                         "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 0),
+    # A lambda written in double quotes is code: passes.
+    "double_quoted": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
+                      "script:\n  - id: s1\n    then:\n"
+                      "      - delay: 1100ms\n"
+                      "      - lambda: \"id(gameday_ctl).sync_soon();\"\n"
+                      "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 0),
     # A wait before the branch that syncs: passes.
     "wait_then_branch": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
                          "script:\n  - id: s1\n    then:\n"
