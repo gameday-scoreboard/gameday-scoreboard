@@ -5564,6 +5564,7 @@ test("a panel that couldn't add its picture storage says so, and what tries agai
 
   await reset(request, { storage_move: "update" });
   await page.reload();
+  await expect(page.locator("#noStore")).toBeVisible();
   await expect(page.locator("#noStoreText")).toContainText("It tries again after its next update.");
   await expect(page.locator("#noStoreText")).not.toContainText("Reboot");
 });
