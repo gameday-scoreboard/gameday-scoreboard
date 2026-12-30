@@ -74,6 +74,7 @@ script:
           ESP_LOGI("qc", "QC mode on%s, built as %ux%u", id(qc_from_flag) ? " (factory flag)" : "",
                    64u * id(gd_panels).built_cols(), 64u * id(gd_panels).built_rows());
           id(qc_active) = true;
+          id(gameday_ctl).set_qc_up(true);
           id(qc_since_ms) = millis();
           id(qc_button_ok) = false;
           id(qc_button_up) = false;
@@ -96,6 +97,7 @@ script:
           if (!id(qc_active)) return;
           ESP_LOGI("qc", "QC mode off");
           id(qc_active) = false;
+          id(gameday_ctl).set_qc_up(false);
           id(qc_from_flag) = false;
           lv_obj_set_hidden(id(qc_layer), true);
       - if:
