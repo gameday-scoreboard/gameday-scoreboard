@@ -1,0 +1,2 @@
+- try: Pick the Drift effect and leave it up overnight. In the morning it still fills the screen with dots, the same as when you picked it.
+- bench: Drift at its default speed on a panel that has been on for several days lights as many pixels as it does right after a restart.
