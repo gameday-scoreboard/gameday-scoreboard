@@ -197,6 +197,42 @@ static void test_quiet() {
   CHECK(blue(px(f, 64, 20)) < 14);
 }
 
+// A plane's name stays off the planes above it; the one the words are about
+// keeps its name.
+static void test_names() {
+  Scene sc;
+  scene(sc, 2);
+  sc.sky.p[1] = plane("JTL939", "B738", 6.0f, 60.0f, 90.0f, 3000, 200.0f, 0);
+  sc.sky.p[2] = plane("AAL1", "B738", 7.0f, 60.0f, 90.0f, 8000, 200.0f, 0);
+  F1Frame f = draw(kSizes[1], sc, 20, kNoon);
+  CHECK(text(f, "SWA1555") != nullptr && text(f, "JTL939") != nullptr);
+  sc.sky.n = 3;
+  f = draw(kSizes[1], sc, 20, kNoon);
+  CHECK(text(f, "SWA1555") != nullptr && text(f, "JTL939") == nullptr);
+}
+
+// The fast side view is the shared one, to within a step or two of colour.
+static void test_side() {
+  static uint16_t was[128 * 64];
+  for (int kind = 0; kind < 3; kind++)
+    for (float len : {12.0f, 17.3f, 29.0f, 37.7f})
+      for (int flip = 0; flip < 2; flip++)
+        for (float at : {60.0f, 60.6f, 3.0f, 126.0f}) {
+          F1Frame f = frame(128, 64);
+          for (int i = 0; i < 128 * 64; i++) g_px[i] = f1_565(0x204070);
+          side(f, at, 30.4f, kind, 0x38D860, len, flip);
+          memcpy(was, g_px, sizeof(was));
+          for (int i = 0; i < 128 * 64; i++) g_px[i] = f1_565(0x204070);
+          ar_side(f, at, 30.4f, kind, 0x38D860, len, flip);
+          int off = 0;
+          for (int i = 0; i < 128 * 64; i++)
+            off += abs(red(was[i]) - red(g_px[i])) > 2 || abs(blue(was[i]) - blue(g_px[i])) > 2;
+          if (off > 3)
+            printf("  kind %d len %.1f flip %d at %.1f: %d pixels off\n", kind, len, flip, at, off);
+          CHECK(off <= 3);
+        }
+}
+
 // The one call draws it at every size, not the first radar.
 static void test_every_size() {
   for (const auto &z : kSizes) {
@@ -214,6 +250,8 @@ int main() {
   test_turn();
   test_quiet();
   test_words();
+  test_side();
+  test_names();
   test_every_size();
   return done("test_flights_around");
 }

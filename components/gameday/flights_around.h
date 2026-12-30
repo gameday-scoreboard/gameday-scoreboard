@@ -112,6 +112,32 @@ inline int ar_hill(float az) {
   return (int) lroundf(2.6f + 1.2f * sinf(3 * a + 1) + 0.9f * sinf(7 * a + 2)) + (h % 5 == 0 ? 2 : h % 3 == 0 ? 1 : 0);
 }
 
+// side() of flights_draw.h in whole numbers, a few times as fast: this look has
+// every plane in the sky on a wide screen at once.
+inline void ar_side(F1Frame &f, float cx, float cy, uint8_t kind, uint32_t rgb, float len, bool flip) {
+  const uint8_t *L = kFtSideL + kind * 64 * 32, *A = kFtSideA + kind * 64 * 32; const float inv = 62 / len;
+  const int rx = (int) (33 / inv) + 1, ry = (int) (17 * 1.3f / inv) + 1, st = f.stride > 0 ? f.stride : f.w;
+  const int32_t du = (int32_t) (inv * 16384) * (flip ? -1 : 1), dv = (int32_t) (inv / 1.3f * 16384);  // a quarter of a pixel, in 65536ths
+  for (int y = std::max(0, (int) cy - ry); y <= std::min(f.h - 1, (int) cy + ry); y++)
+    for (int x = std::max(0, (int) cx - rx); x <= std::min(f.w - 1, (int) cx + rx); x++) {
+      const int32_t u0 = (int32_t) (((x - cx - 0.375f) * inv * (flip ? -1 : 1) + 32) * 65536), v0 = (int32_t) (((y - cy - 0.375f) * inv / 1.3f + 16) * 65536);
+      int a = 0, l = 0; int32_t v = v0;
+      for (int q = 0; q < 4; q++, v += dv) {
+        if ((uint32_t) v >= 32u << 16) continue;
+        const int row = (v >> 16) * 64; int32_t u = u0;
+        for (int c = 0; c < 4; c++, u += du) if ((uint32_t) u < 64u << 16) { const int i = row + (u >> 16); a += A[i]; l += L[i] * A[i]; }
+      }
+      if (a < 500) continue;
+      const int lum = l / a, k = std::min(256, a * 256 / 2914);  // 2914: 4080 / 1.4, so an edge is a little fuller
+      uint16_t &px = f.px[y * st + x]; const int was[3] = {px >> 8 & 0xF8, px >> 3 & 0xFC, px << 3 & 0xF8}; uint32_t out = 0;
+      for (int c = 0; c < 3; c++) {
+        const int t = rgb >> (16 - 8 * c) & 255, to = lum <= 128 ? t * lum / 128 : t + (255 - t) * (lum - 128) / 127;
+        out = out << 8 | (uint32_t) (was[c] + (to - was[c]) * k / 256);
+      }
+      px = f1_565(out);
+    }
+}
+
 inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
   const ArFit fit = ar_fit(f); const int hz = fit.hz, mx = f.w / 2, st = f.stride > 0 ? f.stride : f.w; const float ppd = f.w / fit.view;
   const float lat = s.home_lat, lon = s.home_lon;
@@ -127,20 +153,19 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
     const float az = fl_wrap360(v.mid + (x - mx) / ppd), c = std::max(0.0f, cosf(fl_rad(az - sun.az_deg)));
     warm[x] = li.glow * (0.15f + 0.85f * c * c); near[x] = ar_hill(az);
   }
-  const uint32_t land = mix(0x05070E, 0x0E2A12, li.day);
+  const uint16_t land = f1_565(mix(0x05070E, 0x0E2A12, li.day));
+  int glow[256]; for (int x = 0; x < f.w; x++) glow[x] = (int) (warm[x] * 256);
   for (int y = 0; y < f.h; y++) {
-    const float k = std::min(1.0f, (float) y / hz), k3 = k * k * k;
-    const float r = 4 + 14 * k + li.day * (6 + 42 * k), g = 7 + 20 * k + li.day * (28 + 66 * k), b = 26 + 44 * k + li.day * (66 + 46 * k);
+    uint16_t *row = f.px + y * st;
+    if (y > hz) { memset(row, 0, f.w * sizeof(*row)); continue; }
+    const float k = (float) y / hz;
+    const int r = 4 + 14 * k + li.day * (6 + 42 * k), g = 7 + 20 * k + li.day * (28 + 66 * k), b = 26 + 44 * k + li.day * (66 + 46 * k);
+    const int gr = (int) (190 * k * k * k), gg = gr * 62 / 190, gb = gr * 34 / 190; const uint16_t plain = f1_565(r << 16 | g << 8 | b);
     for (int x = 0; x < f.w; x++) {
-      uint16_t c = 0;
-      if (y <= hz) {
-        if (y > hz - near[x]) c = f1_565(land);
-        else {
-          const float w = k3 * warm[x];
-          c = f1_565((uint32_t) std::min(255.0f, r + 190 * w) << 16 | (uint32_t) std::min(255.0f, g + 62 * w) << 8 | (uint32_t) std::max(0.0f, b - 34 * w));
-        }
-      }
-      f.px[y * st + x] = c;
+      const int w = glow[x];
+      if (y > hz - near[x]) row[x] = land;
+      else if (w * gr < 256) row[x] = plain;
+      else row[x] = f1_565((uint32_t) std::min(255, r + (gr * w >> 8)) << 16 | (uint32_t) std::min(255, g + (gg * w >> 8)) << 8 | (uint32_t) std::max(0, b - (gb * w >> 8)));
     }
   }
   auto sky_px = [&](int x, int y, uint32_t rgb, float k) { if (x >= 0 && x < f.w && y >= 0 && y <= hz - near[x]) blend(f, x, y, rgb, k); };
@@ -178,7 +203,7 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
     if (x < -len || x > f.w + len) continue;
     const float sd = !std::isfinite(p.track) || sinf(fl_rad(p.track - p.brg_deg)) >= 0 ? 1 : -1;
     for (int q = 1; q < 12; q++) blend(f, lroundf(x - sd * (q + len / 2)), lroundf(y), 0xFFFFFF, 0.30f * (1 - q / 12.0f));
-    side(f, x, y, kd, rgb_of(s, k), len, sd < 0);
+    ar_side(f, x, y, kd, rgb_of(s, k), len, sd < 0);
     if (kd == HELI) rotor(f, x + sd * len * 0.18f, y - len * 0.17f, len * 0.42f, 0.4f, s.ms);
     if (s.ms % 1100 < 90) blend(f, lroundf(x), lroundf(y) + 1, 0xFFFFFF, 1);
   }
@@ -197,9 +222,9 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
       const char *w = plane_label(p); const int ww = f1_text_w(w, F1Font::F8), up = (int) ((i == s.card ? 16 : 13) * fit.grow);
       const int tx = std::min(f.w - 1 - ww, std::max(1, (int) lroundf(x) - ww / 2)), ty = y >= up ? lroundf(y) - up : lroundf(y) + (int) (6 * fit.grow);
       bool room = true; for (int q = 0; q < n; q++) room = room && (tx > box[q][0] + box[q][1] + 3 || box[q][0] > tx + ww + 3 || abs(ty - box[q][2]) > 8);
-      if (i != s.card) {  // nor over the card's plane
-        const Plane &c = sky.p[s.card]; const float cx = X(c.brg_deg), cy = Y(plane_elev_deg(c)), half = 15 * fit.grow;
-        room = room && (tx > cx + half || tx + ww < cx - half || ty > cy + half / 3 || ty + 8 < cy - half / 2);
+      if (t > 0) for (int q = 0; q < sky.n; q++) {  // nor over another plane
+        const float cx = X(sky.p[q].brg_deg), cy = Y(plane_elev_deg(sky.p[q])), half = (q == s.card ? 15 : 9) * fit.grow;
+        if (q != i) room = room && (tx > cx + half || tx + ww < cx - half || ty > cy + half / 3 || ty + 8 < cy - half / 2);
       }
       if (!room) continue;
       f1_text(f, tx, ty, w, rgb_of(s, i)); box[n][0] = tx, box[n][1] = ww, box[n++][2] = ty;
