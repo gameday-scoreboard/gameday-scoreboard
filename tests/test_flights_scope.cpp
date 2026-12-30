@@ -149,6 +149,16 @@ static void check_words() {
         const flt::Dial d = flt::dial_for(f);
         CHECK(f.nt < kF1Texts);
         CHECK(words_fit(f, k[1] == 128 ? nullptr : &d));
+        if (k[1] == 128) {  // the corners alone, without the names on the radar
+          fl_frame_clear(f);
+          if (sc.s.quiet)
+            flt::quiet_words(f, sc.s);
+          else if (closest)
+            flt::few(f, sc.s);
+          else
+            flt::full(f, sc.s);
+          CHECK(words_fit(f, &d));
+        }
         CHECK(text(f, plane_label(sc.sky.p[sc.s.card])) != nullptr);
       }
   }

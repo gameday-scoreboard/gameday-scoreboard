@@ -16,7 +16,7 @@ struct Dial {
   float big, len;  // nose to tail of the look's plane and of the others, with room to spare
 };
 inline Dial dial_for(const F1Frame &f) {
-  if (f.h == 128) return {64, 46, 45, 20, 13};
+  if (f.h == 128) return {64, 64, 58, 20, 13};  // leaves two lines of text in each corner
   if (f.w == 64) return {32, 22, 22, 13, 9};
   return {31, 32, 30, kBigIcon, kIcon};
 }
@@ -132,10 +132,17 @@ inline void draw_marks(F1Frame &f, const FlScene &s, const Dial &d, const Mark *
   icon(f, x, y, s.sky->p[s.card], s.sky->p[s.card].emergency ? kFlRed : kFlGold, m[s.card].len, s.ms);
 }
 
-// 128x128 only: the other planes' names, where there is room beside them.
-inline void names(F1Frame &f, const FlScene &s, const Dial &d, const Mark *m, int bottom) {
+inline bool listed(const F1Frame &f, const char *name) {
+  for (int i = 0; i < f.nt; i++) if (!strcmp(f.t[i].s, name)) return true;
+  return false;
+}
+// 128x128 only: the other planes' names, where there is room beside them. One
+// that is in a corner already isn't said twice.
+inline void names(F1Frame &f, const FlScene &s, const Dial &d, const Mark *m) {
   FlrTaken &taken = flr_taken();
   taken.add(d.cx - 1, d.cy - 1, d.cx + 1, d.cy + 1);
+  for (int i = 0; i < f.nt; i++)  // the corners
+    taken.add(f.t[i].x, f.t[i].y, f.t[i].x + f1_text_w(f.t[i].s, f.t[i].font) - 1, f.t[i].y + f1_cell_h(f.t[i].font) - 1);
   for (int i = 0; i < s.sky->n; i++) {
     if (m[i].len <= 0) continue;
     const int x = d.cx + (int) lroundf(m[i].x), y = d.cy + (int) lroundf(m[i].y), r = (int) (m[i].len / 2) + 1;
@@ -143,13 +150,13 @@ inline void names(F1Frame &f, const FlScene &s, const Dial &d, const Mark *m, in
   }
   for (int i = 0; i < s.sky->n; i++) {
     const Plane &p = s.sky->p[i];
-    if (i == s.card || m[i].len <= kDot || (p.call[0] == '\0' && p.reg[0] == '\0')) continue;
+    if (i == s.card || m[i].len <= kDot || listed(f, plane_label(p)) || (p.call[0] == '\0' && p.reg[0] == '\0')) continue;
     const char *name = plane_label(p);
     const int x = d.cx + (int) lroundf(m[i].x), y = d.cy + (int) lroundf(m[i].y), g = (int) (m[i].len / 2) + 3;
     const int w = f1_text_w(name, F1Font::F8);
     const int spot[4][2] = {{x + g, y - 4}, {x - g - w + 1, y - 4}, {x - w / 2, y + g}, {x - w / 2, y - g - 7}};
     for (const auto &q : spot)
-      if (flr_name(f, taken, q[0], q[1], bottom, name, p.emergency ? kFlRed : kFlGrey)) break;
+      if (flr_name(f, taken, q[0], q[1], f.h, name, p.emergency ? kFlRed : kFlGrey)) break;
   }
 }
 
@@ -175,6 +182,21 @@ inline void height_right(F1Frame &f, int right, int y, const Plane &p, const cha
   vr(f, right - f1_text_w(alt, F1Font::F8) - 10, y + 2, p);
 }
 
+// 128x128: two lines in a corner, 0 to 3 as they are read. `edge` is the line
+// on the screen's edge, with room for 10 letters beside the radar, and `in`
+// the one toward the middle, with room for 6.
+inline void corner(F1Frame &f, int k, const char *edge, uint32_t edge_rgb, const char *in, uint32_t in_rgb) {
+  const F1Align a = k % 2 ? F1Align::RIGHT : F1Align::LEFT; const int x = k % 2 ? 128 : 0;
+  f1_text(f, x, k < 2 ? 0 : 120, edge, edge_rgb, F1Font::F8, a);
+  f1_text(f, x, k < 2 ? 8 : 112, in, in_rgb, F1Font::F8, a);
+}
+// "9.2 mi WSW" as "9.2mi WSW"
+inline void where_corner(char *t, size_t n, const Plane &p, bool metric) {
+  where_text(t, n, p, metric);
+  char *gap = strchr(t, ' ');
+  if (gap != nullptr) memmove(gap, gap + 1, strlen(gap));
+}
+
 // ---- One plane in full -----------------------------------------------------
 
 inline void full(F1Frame &f, const FlScene &s) {
@@ -191,12 +213,16 @@ inline void full(F1Frame &f, const FlScene &s) {
     return;
   }
   if (f.h == 128) {
-    f1_text(f, 1, 94, w.label, card_rgb(p), F1Font::F16);
-    f1_text(f, 128, 97, w.sub, kFlWhite, flr_fit(w.sub, 122 - f1_text_w(w.label, F1Font::F16), F1Font::F12), F1Align::RIGHT);
-    flr_tight(w.alt); height(f, 1, 111, p, w.alt, kFlWhite);
-    if (w.type[0]) flr_small_text(f, 128 - 5 * (int) strlen(w.type), 111, w.type, kFlLight);
-    f1_text(f, 1, 120, w.where, w.last_rgb);
-    f1_text(f, 128, 120, w.speed, kFlLight, F1Font::F8, F1Align::RIGHT);
+    corner(f, 0, w.label, card_rgb(p), strlen(w.type) <= 6 ? w.type : p.type, kFlLight);
+    flr_tight(w.sub);
+    corner(f, 1, w.sub, kFlWhite, "", 0);
+    flr_tight(w.alt); flr_tight(w.speed);
+    corner(f, 2, "", 0, w.speed, kFlLight);
+    height(f, 0, 120, p, w.alt, kFlWhite);
+    char t[24];
+    if (w.overhead) snprintf(t, sizeof t, "Over %ds", w.secs);
+    else where_corner(t, sizeof t, p, s.metric);
+    corner(f, 3, t, w.last_rgb, "", 0);
     return;
   }
   f1_rect(f, 64, 1, 65, 62, tone(p));
@@ -235,7 +261,7 @@ inline void full(F1Frame &f, const FlScene &s) {
 
 // The look's plane first, then the rest, nearest first.
 inline void few(F1Frame &f, const FlScene &s) {
-  const int most = f.w == 64 ? 2 : 3;
+  const int most = f.w == 64 ? 2 : f.h == 128 ? 4 : 3;
   int i = s.card;
   for (int k = 0, next = 0; k < most && k < s.sky->n; k++) {
     if (k > 0) { if (next == s.card) next++; i = next++; }
@@ -250,12 +276,8 @@ inline void few(F1Frame &f, const FlScene &s) {
       f1_text(f, 2, y, label, name);
       f1_text(f, 64, y, d, kFlLight, F1Font::F8, F1Align::RIGHT);
     } else if (f.h == 128) {
-      const int y = 95 + 11 * k;
       near_text(d, sizeof d, p, s.metric, 30);
-      f1_rect(f, 0, y, 1, y + 7, bar);
-      f1_text(f, 4, y, label, name);
-      height(f, 49, y, p, a, kFlLight);
-      f1_text(f, 128, y, d, kFlGrey, F1Font::F8, F1Align::RIGHT);
+      corner(f, k, label, name, d, kFlLight);
     } else if (f.w == 128) {
       const int y = 1 + 22 * k;
       near_text(d, sizeof d, p, s.metric, 0);
@@ -298,11 +320,12 @@ inline void quiet_words(F1Frame &f, const FlScene &s) {
     f1_text(f, 1, 56, w.label, card_rgb(p));
     f1_text(f, 64, 56, t, kFlWhite, F1Font::F8, F1Align::RIGHT);
   } else if (f.h == 128) {
-    snprintf(t, sizeof t, "Quiet sky, out %s", s.radius);
-    f1_text(f, 1, 95, t, kFlGrey);
-    f1_text(f, 1, 105, w.label, card_rgb(p), F1Font::F12);
-    f1_text(f, 128, 107, where, kFlWhite, F1Font::F8, F1Align::RIGHT);
-    if (s.route != nullptr) f1_text(f, 1, 119, w.sub, kFlWhite);
+    snprintf(t, sizeof t, "%s", s.radius); flr_tight(t);
+    corner(f, 0, "Quiet sky", kFlGrey, t, kFlGrey);
+    corner(f, 1, w.label, card_rgb(p), "", 0);
+    where_corner(where, sizeof where, p, s.metric);
+    corner(f, 3, where, kFlWhite, "", 0);
+    if (s.route != nullptr) { snprintf(t, sizeof t, "%s", w.sub); flr_tight(t); corner(f, 2, t, kFlWhite, "", 0); }
   } else {
     const bool wide = f.w >= 192; const int x = wide ? 70 : 68;
     f1_rect(f, 64, 1, 65, 62, tone(p));
@@ -332,7 +355,7 @@ inline void radar_with(F1Frame &f, const FlScene &s, bool closest) {
   if (s.quiet) quiet_words(f, s);
   else if (closest) few(f, s);
   else full(f, s);
-  if (f.h == 128) names(f, s, d, m, 92);
+  if (f.h == 128) names(f, s, d, m);
   draw_marks(f, s, d, m);
 }
 inline void tidy(F1Frame &f, const FlScene &s) { radar_with(f, s, false); }
