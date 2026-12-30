@@ -9784,6 +9784,10 @@ const homeColleges = (state) => {
   // Soccer last.
   const PRO = Object.keys(LEAGUES).filter((lg) => !isCollege(lg) && !LEAGUES[lg].golf)
     .sort((a, b) => (sportOf(a) === "soccer") - (sportOf(b) === "soccer"));
+  // The leagues What you watch turns on by itself, the ones a panel with
+  // nothing picked reads (kNoTeamLeagues in set_request.h). Another is a tap
+  // under its sport: every league read makes the wait for a live game longer.
+  const FIRST_LEAGUES = ["nfl", "ncaa", "mlb", "mls", "epl", "nwsl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"];
   let wiz = null;          // the open walkthrough: {path, i, setup, applied, was, left, before, kind}
   let wizAutoSeen = false; // the first state read decided whether it opens by itself
   const cardOn = (id) => !!((S.cards || []).find((c) => c.id === id) || {}).on;
@@ -10428,7 +10432,7 @@ const homeColleges = (state) => {
           return b;
         };
         const kind = wizSeg("Pro sports, college sports, or both?", [["pro", "Pro"], ["college", "College"], ["both", "Both"]], w.kind, (v) => {
-          watch(v, kinds[v]);
+          watch(v, kinds[v].filter((lg) => FIRST_LEAGUES.includes(lg)));
         });
         // The rows are built again only for another kind, so an open one stays open.
         const draw = () => {

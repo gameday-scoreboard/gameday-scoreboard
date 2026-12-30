@@ -1553,14 +1553,15 @@ void test_live_leagues() {
   SCHECK(keys(live_leagues(golf, none)) == keys(no_team_leagues()), "a mask of only golf tours is every league");
 
   // scan_league_bits names the leagues scan_leagues lists, for every saved
-  // mode and every mask.
+  // mode and every mask, 16 bits at a time.
   for (int mode = 0; mode < kModeCount; mode++)
-    for (LeagueMask mask = 0; mask <= 0xFFFF; mask++) {
+    for (uint32_t at = 0; at < 4 * 0x10000; at++) {
+      const LeagueMask mask = (LeagueMask) (at & 0xFFFF) << (at >> 16) * 16;
       LeagueMask listed = 0;
       for (League l : scan_leagues((uint8_t) mode, live_mask_leagues(mask, none)))
         listed |= league_bit(l);
       if (scan_league_bits((uint8_t) mode, mask) != listed) {
-        SCHECK(false, "mode %d, mask %04llx: bits %04llx, listed %04llx", mode, (unsigned long long) mask,
+        SCHECK(false, "mode %d, mask %llx: bits %llx, listed %llx", mode, (unsigned long long) mask,
                (unsigned long long) scan_league_bits((uint8_t) mode, mask), (unsigned long long) listed);
         break;
       }

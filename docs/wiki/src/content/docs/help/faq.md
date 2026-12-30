@@ -29,7 +29,7 @@ To have a clock or an effect only between games, leave the panel on the **Scoreb
 
 ## Which leagues does it cover?
 
-The NFL, college football, MLB, the NBA, the WNBA, men's and women's college basketball, women's college volleyball, the NHL, men's college hockey, MLS, the Premier League, the NWSL, the PGA Tour, the LPGA, the DP World Tour, Formula 1 and UFC. See [Pick your team](/get-started/pick-your-team/) for which teams each one has.
+The NFL, college football, MLB, the NBA, the WNBA, men's and women's college basketball, women's college volleyball, the NHL, men's college hockey, MLS, the Premier League, the NWSL, La Liga, the Bundesliga, Serie A, Ligue 1, Liga MX, England's Championship, the Women's Super League, the PGA Tour, the LPGA, the DP World Tour, Formula 1 and UFC. See [Pick your team](/get-started/pick-your-team/) for which teams each one has.
 
 It doesn't cover high school or minor league teams, Division II, Division III or NAIA colleges, FCS football teams, cricket, or soccer leagues other than those three.
 

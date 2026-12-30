@@ -22,6 +22,9 @@
 //   old ones. The playlists themselves are written in between. A cut before
 //   them brings back one the edit dropped with its leagues 0 to 15, but
 //   without its own later ones. That loss is accepted.
+// Two playlists can share a name, and then nothing says which is which after
+// older firmware changed the list. Those lose their later leagues instead of
+// one getting the other's (league_prefs_shared).
 // Pure, no ESPHome includes, so the host tests cover it.
 #pragma once
 
@@ -71,6 +74,17 @@ inline int league_prefs_place(const LeaguePrefs &p, ListNames names, uint8_t cou
   return n;
 }
 
+// Whether another playlist of p, or of the ones now, has playlist n's name.
+inline bool league_prefs_shared(const LeaguePrefs &p, ListNames names, uint8_t count, uint8_t n) {
+  const uint32_t name = list_name_hash(names[n]);
+  int then = 0, now = 0;
+  for (uint8_t k = 0; k < p.count && k < kListMax; k++)
+    then += p.names[k] == name;
+  for (uint8_t k = 0; k < count && k < kListMax; k++)
+    now += list_name_hash(names[k]) == name;
+  return then > 1 || now > 1;
+}
+
 // The names playlists have now, for p.lists to belong to.
 inline void league_prefs_name(LeaguePrefs &p, ListNames names, uint8_t count) {
   p.count = count;
@@ -107,10 +121,18 @@ inline bool league_prefs_load(LeaguePrefs &p, uint16_t old_live, const uint16_t 
 
   const LeaguePrefs was = p;
   league_prefs_name(p, names, count);
+  const bool listed = was.count == p.count && memcmp(was.names, p.names, sizeof(p.names)) == 0;
   // A cut before the playlists themselves were written leaves the old copy theirs.
-  const bool reached = cut && was.count == p.count && memcmp(was.names, p.names, sizeof(p.names)) == 0;
+  const bool reached = cut && listed;
+  // Older firmware changed the playlists: another list of names, or other
+  // sports under the same ones, which two of one name trading places is too.
+  bool edited = !listed;
+  for (uint8_t n = 0; n < count && old_lists != nullptr && !reached; n++)
+    edited = edited || (was.lists[n] & kOldLeagues) != old_lists[n];
   for (uint8_t n = 0; n < kListMax; n++) {
-    const int k = n < count ? league_prefs_place(was, names, count, n) : -1;
+    int k = n < count ? league_prefs_place(was, names, count, n) : -1;
+    if (k >= 0 && edited && league_prefs_shared(was, names, count, n))
+      k = -1;
     p.lists[n] = k >= 0 ? was.lists[k] : 0;
     if (n < count && old_lists != nullptr && !reached)
       p.lists[n] = (p.lists[n] & ~kOldLeagues) | old_lists[n];

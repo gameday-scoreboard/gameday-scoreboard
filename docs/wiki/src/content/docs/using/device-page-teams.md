@@ -23,7 +23,7 @@ What's on the **Teams** tab of [the device page](/using/device-page/).
 | **Basketball** | NBA, WNBA, Men's college basketball, Women's college basketball |
 | **Baseball** | MLB |
 | **Hockey** | NHL, Men's college hockey |
-| **Soccer** | MLS, Premier League, NWSL |
+| **Soccer** | MLS, Premier League, NWSL, La Liga, Bundesliga, Serie A, Ligue 1, Liga MX, Championship, Women's Super League |
 | **Volleyball** | Women's college volleyball |
 | **Golf** | PGA Tour, LPGA, DP World Tour |
 

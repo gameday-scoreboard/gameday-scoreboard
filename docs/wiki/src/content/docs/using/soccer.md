@@ -1,15 +1,34 @@
 ---
-title: "Soccer: MLS, the Premier League and the NWSL"
-description: "What the panel shows for an MLS, Premier League or NWSL match: the minute and stoppage time, the latest goal, red cards and cup games."
+title: "Soccer: MLS, the Premier League, La Liga and more"
+description: "What the panel shows for an MLS, Premier League, NWSL, La Liga, Bundesliga, Serie A, Ligue 1, Liga MX, Championship or WSL match: the minute and stoppage time, the latest goal, red cards and cup games."
 sidebar:
   order: 9
 ---
 
-MLS, Premier League and NWSL matches share one board. To pick your club tap **Add a team** on the device page's Teams tab, then **Soccer**, then **MLS**, **Premier League** or **NWSL**: 30 MLS clubs, 20 Premier League clubs and 16 NWSL clubs. This page describes a 128x64 display and notes where a single 64x64 panel differs. See [Panel sizes and layouts](/using/panel-sizes/).
+Matches in all ten soccer leagues share one board. To pick your club tap **Add a team** on the device page's Teams tab, then **Soccer**, then its league:
+
+| League | Clubs |
+| --- | --- |
+| **MLS** | 30 |
+| **Premier League** | 20 |
+| **NWSL** | 16 |
+| **La Liga** (Spain) | 20 |
+| **Bundesliga** (Germany) | 18 |
+| **Serie A** (Italy) | 20 |
+| **Ligue 1** (France) | 18 |
+| **Liga MX** (Mexico) | 18 |
+| **Championship** (England's second division) | 24 |
+| **Women's Super League** (England) | 14 |
+
+A women's club is its own team: Arsenal in the **Women's Super League** shows the women's matches, and Arsenal in the **Premier League** the men's.
+
+This page describes a 128x64 display and notes where a single 64x64 panel differs. See [Panel sizes and layouts](/using/panel-sizes/).
 
 ## Cup games
 
-The panel follows your club into its cup competitions too: Premier League clubs into the Champions League, Europa League and Conference League, and MLS clubs into the CONCACAF Champions Cup. NWSL clubs show their league games. Whichever game comes first, league or cup, is the one on the board. A cup game's ticker names its stage, like "UEFA Champions League, League Phase".
+The panel follows your club into its cup competitions too: Premier League, La Liga, Bundesliga, Serie A and Ligue 1 clubs into the Champions League, Europa League and Conference League, MLS and Liga MX clubs into the CONCACAF Champions Cup, and Women's Super League clubs into the Women's Champions League. NWSL and Championship clubs show their league games. Whichever game comes first, league or cup, is the one on the board. A cup game's ticker names its stage, like "UEFA Champions League, League Phase".
+
+In the second match of a two-legged tie the ticker has the total over both, like "ATM lead 7-5 on aggregate". On a 128-wide board the total takes turns with the latest goal.
 
 ## Before the match
 
@@ -47,7 +66,7 @@ With **Match stats** on under **Line at the bottom** on the device page's Displa
 
 A goal fills the screen with a splash in the scoring club's color. Yours says "GOAL". The other side's says their abbreviation and "GOAL", like "LEE GOAL", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab. When two of your favorites play each other in Favorite teams, both clubs' show either way.
 
-At full time a win gets a victory splash with your abbreviation and "WINS". A draw gets no splash. When a shootout decides a game, winning the shootout counts as the win. That includes the second leg of a two-legged cup tie, where the score shown is that leg's alone: a 2-1 loss on the night that goes to penalties and is won there is your win, with the shootout in brackets, like "1-2 (4-3)".
+At full time a win gets a victory splash with your abbreviation and "WINS". A draw gets no splash. When a shootout decides a game, winning the shootout counts as the win. That includes the second leg of a two-legged tie, where the score shown is that leg's alone: a 2-1 loss on the night that goes to penalties and is won there is your win, with the shootout in brackets, like "1-2 (4-3)". A club that loses the second leg and goes through on the total has won too.
 
 With **Celebrations** on **Full**, your goal ripples the net: the board becomes the back of the goal, the strands roll outward from where the ball hit and sparks fly in your club's colors under "GOAL!", for 4.5 seconds. The win holds for 10 seconds with the final score under your abbreviation and confetti in your colors. The other side's goals are a dim 2-second flash. **Subtle** keeps every goal and the win to a quick flash in the club's color, 2.5 seconds for your club's; **Off** shows no splash at all.
 

@@ -26,15 +26,15 @@
 #define LEAGUE_LPGA() 1
 #define LEAGUE_EUR() 1
 
-#define LEAGUE_LALIGA() 0
-#define LEAGUE_BUNDESLIGA() 0
-#define LEAGUE_SERIEA() 0
-#define LEAGUE_LIGUE1() 0
-#define LEAGUE_LIGAMX() 0
+#define LEAGUE_LALIGA() 1
+#define LEAGUE_BUNDESLIGA() 1
+#define LEAGUE_SERIEA() 1
+#define LEAGUE_LIGUE1() 1
+#define LEAGUE_LIGAMX() 1
 #define LEAGUE_UCL() 0
 #define LEAGUE_UEL() 0
-#define LEAGUE_EFLC() 0
-#define LEAGUE_WSL() 0
+#define LEAGUE_EFLC() 1
+#define LEAGUE_WSL() 1
 #define LEAGUE_PWHL() 0
 #define LEAGUE_WCHK() 0
 #define LEAGUE_CBASE() 0

@@ -34,7 +34,7 @@ You control the panel from three places. The **Game Day app** sets it up and cha
 - [Baseball: MLB](/using/baseball/)
 - [Basketball: NBA, WNBA and college](/using/basketball/)
 - [Hockey: NHL and men's college](/using/hockey/)
-- [Soccer: MLS, the Premier League and the NWSL](/using/soccer/)
+- [Soccer: MLS, the Premier League, La Liga and more](/using/soccer/)
 - [Volleyball: women's college](/using/volleyball/)
 - [The ticker](/using/ticker/): the scrolling line along the bottom.
 - [Panel sizes and layouts](/using/panel-sizes/): from one 64x64 panel to 256x64 and 128x128, and what each layout shows.

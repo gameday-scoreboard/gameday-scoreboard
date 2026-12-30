@@ -440,6 +440,33 @@ static void test_step_back_lists() {
   }
 }
 
+// Two playlists of one name: after a change on older firmware neither gets
+// league 40 back, since it could be the other's. With no change both keep theirs.
+static void test_shared_name() {
+  Flash f = release_panel();
+  new_fw::set_lists(f, "Sunday=@lg:nfl,@lg:madeup;Sunday=@lg:nhl;Soccer=@lg:nwsl,@lg:madeup");
+  LeaguePrefs p = new_fw::boot(f);
+  CHECK(p.lists[0] == (NFL | L40) && p.lists[1] == NHL && p.lists[2] == (NWSL | L40));
+  check_settled(f);
+  struct { const char *lists; LeagueMask want[3]; } cases[] = {
+      {"Sunday=@lg:nhl;Soccer=@lg:nwsl", {NHL, NWSL | L40, 0}},                       // the first one deleted
+      {"Sunday=@lg:nhl;Sunday=@lg:nfl;Soccer=@lg:nwsl", {NHL, NFL, NWSL | L40}},       // traded places
+      {"Soccer=@lg:nwsl;Sunday=@lg:nhl;Sunday=@lg:nfl", {NWSL | L40, NHL, NFL}},       // moved
+  };
+  for (const auto &c : cases) {
+    Flash back = f;
+    old_fw::set_lists(back, c.lists);
+    p = new_fw::boot(back);
+    CHECK(p.lists[0] == c.want[0] && p.lists[1] == c.want[1] && p.lists[2] == c.want[2]);
+    check_settled(back);
+  }
+  // A change to Live games alone leaves the playlists as they were.
+  Flash live = f;
+  live.live7 = (uint16_t) MLB;
+  p = new_fw::boot(live);
+  CHECK(p.lists[0] == (NFL | L40) && p.lists[1] == NHL && p.lists[2] == (NWSL | L40));
+}
+
 // The new copy is written only for a league past 15, in any pick before or
 // after the change.
 static void test_mark() {
@@ -690,6 +717,7 @@ static void test_scan() {
   const std::vector<League> two = {League::NFL, League::MADEUP};
   CHECK(live_leagues(NFL | L40, {}) == two);
   CHECK(scan_leagues((uint8_t) Mode::LIVE, live_leagues(NFL | L40, {})) == two);
+  CHECK(scan_league_bits((uint8_t) Mode::LIVE, NFL | L40 | L41) == (NFL | L40));  // 41 has no row here
   CHECK(live_leagues(0, {V40}) == std::vector<League>{League::MADEUP});  // auto, a favorite's league
   CHECK(!live_every_league(L40, 0) && !live_every_league(0, L40));
   // The one with a game on is read first.
@@ -841,6 +869,7 @@ int main() {
   test_update();
   test_step_back_live();
   test_step_back_lists();
+  test_shared_name();
   test_mark();
   test_power_cuts();
   test_last_one_gone();

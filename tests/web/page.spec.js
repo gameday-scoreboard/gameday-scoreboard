@@ -10116,8 +10116,8 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   await expect(page.locator("#wizStep")).toHaveText("Make it yours · 2 of 7");
   await page.getByRole("radio", { name: "College" }).click();
   const colleges = (await gameLeagues(request)).filter((l) => l.college);
-  const college = colleges.map((l) => l.key);
-  expect(college).toEqual(expect.arrayContaining(["ncaa", "mcbb", "wcbb", "wcvb", "mchk"]));
+  const college = ["ncaa", "mcbb", "wcbb", "wcvb", "mchk"];
+  expect(colleges.map((l) => l.key)).toEqual(expect.arrayContaining(college));
   await expectSet(request, { live: college.join(",") });
   await page.locator(".wizlg .xbtn", { hasText: "Volleyball" }).click();
   await page.locator('.wizlg .chip[data-lg="wcvb"]').click();

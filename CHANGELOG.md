@@ -45,6 +45,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 
 ### ✨ New
 
+- ⚽ Seven more soccer leagues: La Liga, the Bundesliga, Serie A, Ligue 1, Liga MX, England's Championship and the Women's Super League. Pick a club under **Soccer** in **Add a team**, or turn a league on in **Live games**
 - 🖼️ Waveshare panels updated over Wi-Fi get the **Pictures** tab, with room for a whole library of pictures and GIFs instead of 4
 - 🔖 Open the device page at an address you pick, like `scoreboard.local`: type a name under **Your own address**, under **Name and address** on the Device tab. The address the panel came with still works, and the Game Day app keeps using it
 - 🪧 **Posters**, a new **Look** for the Weather page: the UV index, wind gusts, when storms start, today's rain, snow, the moon and more take turns, each as big as fits over a moving picture. Pick it under **Weather** on the Display tab

@@ -49,11 +49,13 @@ Lost the page? Hold the top button for about 1.5 seconds and the panel shows the
 | MLS | Every team |
 | Premier League (EPL) | Every team |
 | NWSL | Every team |
+| La Liga, Bundesliga, Serie A, Ligue 1, Liga MX | Every team |
+| England's Championship, Women's Super League (WSL) | Every team |
 | PGA Tour, LPGA, DP World Tour | Golfers, by name. They're pinned on their tour's leaderboard between games. See [Golf](/using/golf/) |
 | F1 | One driver, under **Follow** in **F1** on the Teams tab instead of in the team chooser. See [F1](/using/f1/) |
 | UFC | Fighters, by name, in **UFC** on the Teams tab instead of in the team chooser. Their bouts show on the UFC page. See [UFC](/using/ufc/#what-you-follow) |
 
-Soccer clubs are followed into their cup competitions too: Premier League clubs into the Champions League, Europa League and Conference League, and MLS clubs into the CONCACAF Champions Cup.
+Soccer clubs are followed into their cup competitions too: see [Cup games](/using/soccer/#cup-games).
 
 Each sport has its own board. See [Football](/using/football/), [Baseball](/using/baseball/), [Basketball](/using/basketball/), [Hockey](/using/hockey/), [Soccer](/using/soccer/) and [Volleyball](/using/volleyball/).
 

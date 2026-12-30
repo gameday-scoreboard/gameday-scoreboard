@@ -875,15 +875,17 @@ for (const planned of [false, true]) {
     await expect(sportRow(body, "Football").locator("small")).toHaveText(planned ? "NFL, College football" : /^NFL, College football/);
     if (planned) await expect(sportRow(body, "Lacrosse").locator("small")).toHaveText("Off");
 
-    // Pro: only its leagues, all on, no row for a sport with none.
+    // Pro: only its leagues, no row for a sport with none, and on are the ones
+    // a panel with nothing picked reads. Any other is a tap under its sport.
     await page.getByRole("radio", { name: "Pro", exact: true }).click();
     const pro = await listed(body);
     // serveBuild's made-up leagues all count as pro.
     if (!planned) expect(Object.keys(pro)).not.toContain("Volleyball");
     expect(pro.Basketball).toEqual(expect.arrayContaining(["NBA", "WNBA"]));
     expect(pro.Basketball).not.toContain("Men's college basketball");
-    await expect(body.locator('.chip[aria-pressed="false"]')).toHaveCount(0);
-    await expect.poll(async () => ((await sets(request)).pop().live || "").split(",").length).toBe(Object.values(pro).flat().length);
+    const proOn = ["epl", "mlb", "mls", "nba", "nfl", "nhl", "nwsl", "wnba"];
+    await expect.poll(async () => ((await sets(request)).pop().live || "").split(",").sort()).toEqual(proOn);
+    await expect.poll(() => body.locator('.chip[aria-pressed="true"]').evaluateAll((cs) => cs.map((c) => c.dataset.lg).sort())).toEqual(proOn);
 
     // Leaving one out: the row stays open with the focus on it, then names what's left.
     await openRow(body, "Basketball");

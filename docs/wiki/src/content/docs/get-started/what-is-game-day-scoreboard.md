@@ -27,7 +27,7 @@ Game Day Scoreboard is an LED display for your wall that shows your team's live 
 
 During a game it shows the score, the clock and the situation, like down and distance in football or the count and runners in baseball. When your team scores, the panel celebrates.
 
-It covers the NFL, college football, MLB, the NBA, the WNBA, men's and women's college basketball, women's college volleyball, the NHL, men's college hockey, MLS, the Premier League and the NWSL. It also has [golf leaderboards](/using/golf/), [F1 race weekends](/using/f1/) and [UFC fight cards](/using/ufc/). You can follow up to 16 [favorite teams](/using/favorites/).
+It covers the NFL, college football, MLB, the NBA, the WNBA, men's and women's college basketball, women's college volleyball, the NHL, men's college hockey, MLS, the Premier League, the NWSL and [seven more soccer leagues](/using/soccer/). It also has [golf leaderboards](/using/golf/), [F1 race weekends](/using/f1/) and [UFC fight cards](/using/ufc/). You can follow up to 16 [favorite teams](/using/favorites/).
 
 When nobody's playing, it can show [the planes near your home](/using/flights/), [the weather](/using/weather/), [light effects](/using/effects/), a clock, a countdown, [your own pictures](/using/pictures/) or [a message](/using/messages/).
 

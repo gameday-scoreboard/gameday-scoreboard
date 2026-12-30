@@ -34,7 +34,7 @@ Between seasons the board shows a clock instead of an empty scoreboard. See [Fav
 
 A new panel has no favorites. Until you add one, it shows live games as Live games would, and when nothing is on, the latest final scores and the games still to come (see [When nothing is live](#when-nothing-is-live)). Add your first favorite and the panel puts that team's game up right away, even while the final scores are turning. The ticker asks you to pick a team until you choose a mode or a favorite. The panel asks once, right after it joins Wi-Fi, and never covers the board to ask again. In Favorite teams with no favorites, the ticker starts with "Favorites: add teams in the app or on the page". See [Pick your team](/get-started/pick-your-team/).
 
-A panel with no favorites follows live games in every league it supports, not only football: NFL, college football, MLB, MLS, Premier League, NWSL, NBA, WNBA, men's and women's college basketball, NHL, men's college hockey and women's college volleyball. On a weeknight in October that means the hockey, basketball and baseball games that are on. Men's and women's college basketball come from the Top 25 games until you add a favorite, and once you add a college basketball team, or choose men's or women's college basketball in Live games, the panel follows every Division I game in that league. When nothing is live, the Later today games and the final scores cover every league too.
+A panel with no favorites follows live games in these leagues, not only football: NFL, college football, MLB, MLS, Premier League, NWSL, NBA, WNBA, men's and women's college basketball, NHL, men's college hockey and women's college volleyball. La Liga, the Bundesliga, Serie A, Ligue 1, Liga MX, England's Championship and the Women's Super League are followed once you turn them on in Live games or add one of their clubs. On a weeknight in October that means the hockey, basketball and baseball games that are on. Men's and women's college basketball come from the Top 25 games until you add a favorite, and once you add a college basketball team, or choose men's or women's college basketball in Live games, the panel follows every Division I game in that league. When nothing is live, the Later today games and the final scores cover the same leagues.
 
 ## Live games
 
@@ -78,7 +78,7 @@ With **Stay with the higher team**, the panel also checks every **Switch every**
 
 Until you pick any, Live games follows the leagues of your favorites, and the page says so. The first tap chooses by hand; **Back to automatic** goes back to following your favorites. At least one league stays on.
 
-With no favorites, or only golfers, it follows every league, as a new panel does, with men's and women's college basketball from the Top 25 games, so tapping Live games on a new panel keeps what it was showing. No league shows as a chip then. Tapping one under **More leagues** follows only that league; tap more to add them.
+With no favorites, or only golfers, it follows the leagues a new panel does, with men's and women's college basketball from the Top 25 games, so tapping Live games on a new panel keeps what it was showing. No league shows as a chip then. Tapping one under **More leagues** follows only that league; tap more to add them.
 
 #### F1, golf and UFC in Live games
 
