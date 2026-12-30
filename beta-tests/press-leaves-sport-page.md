@@ -1,0 +1,6 @@
+- try: With a WiZmote paired, press a button set to a team while F1, Golf or UFC is on the screen. The team comes up right away and the race, round or bout stays away.
+- try: After that press, pick the Scoreboard on the device page. The race, round or bout comes back.
+- try [effects]: With After the final on Show effects and a picture added, wait up to 3 minutes between games. The effect steps aside for the picture for 10 seconds, then comes back.
+- try: With After the final on Show flights, set a message to Whenever no game is on. The message takes the place of Flights, and the device page says so under After the final.
+- bench: With four games on the screen, press a button set to one of the teams. Its game is up alone, and a playlist's button brings the four back.
+- bench: Press a team's button during a bout with the UFC chip on in Live games. The rest of that night's card stays off the screen.
