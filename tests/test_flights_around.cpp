@@ -14,12 +14,13 @@ constexpr int64_t kMidnight = 1798610400, kNoon = kMidnight + 12 * 3600, kSunset
                   kLate = kMidnight + 22 * 3600;
 static const int kSizes[5][2] = {{64, 64}, {128, 64}, {192, 64}, {256, 64}, {128, 128}};
 
-static F1Frame draw(const int *z, const Scene &sc, float mid, int64_t utc) {
+static F1Frame draw(const int *z, Scene &sc, float mid, int64_t utc) {
+  sc.s.home_lat = kLat, sc.s.home_lon = kLon, sc.s.utc = utc;
   F1Frame f = frame(z[0], z[1]);
   ArView v;
   v.mid = mid;
   v.on = true;
-  around_at(f, sc.s, v, kLat, kLon, utc);
+  around_at(f, sc.s, v);
   return f;
 }
 static int red(uint16_t c) { return c >> 11; }
@@ -64,7 +65,8 @@ static void test_covers() {
         for (int i = 0; i < z[0] * z[1] + 64; i++) g_px[i] = 0xF81F;
         ArView v;
         v.mid = mid;
-        around_at(f, sc.s, v, kLat, kLon, utc);
+        sc.s.home_lat = kLat, sc.s.home_lon = kLon, sc.s.utc = utc;
+        around_at(f, sc.s, v);
         int old = 0;
         for (int i = 0; i < z[0] * z[1]; i++) old += g_px[i] == 0xF81F;
         CHECK(old == 0);
@@ -86,9 +88,10 @@ static void test_stars() {
   Scene sc;
   scene(sc);
   sc.sky.n = 1;
+  sc.sky.p[0].brg_deg = 180;  // behind the view, and so is the noon sun
   const int z[2] = {256, 64};
   auto stars = [&](int64_t utc) {
-    const F1Frame f = draw(z, sc, 180, utc);  // SWA1555, in the north, is out of the way
+    const F1Frame f = draw(z, sc, 0, utc);
     int n = 0;
     for (int y = 1; y < 30; y++)
       for (int x = 40; x < 216; x++) n += light(px(f, x, y)) > light(px(f, x - 1, y)) + 8;
@@ -150,19 +153,6 @@ static void test_turn() {
   CHECK(ar_slow(sc.sky) > 10 && ar_slow(sc.sky) <= kArFast);
 }
 
-// Home worked back from a plane is close enough for the sun.
-static void test_home() {
-  for (float brg = 0; brg < 360; brg += 30) {
-    Plane p;
-    p.lat = 47.0f + 0.7f * cosf(fl_rad(brg));
-    p.lon = -109.0f + 1.0f * sinf(fl_rad(brg));
-    plane_locate(p, 47.0f, -109.0f);
-    float lat, lon;
-    ar_home(p, lat, lon);
-    CHECK(fabsf(lat - 47.0f) < 0.05f && fabsf(lon + 109.0f) < 0.05f);
-  }
-}
-
 static void test_words() {
   Scene sc;
   scene(sc, 1);
@@ -183,6 +173,30 @@ static void test_words() {
   CHECK(text(f, "Look straight up") != nullptr);
 }
 
+// No home, no sun or stars, and nothing breaks. With no plane within the
+// distance the far ones come with how far off they are.
+static void test_quiet() {
+  Scene sc;
+  scene(sc, 1);
+  sc.sky.p[0].dist_km = 48.0f;
+  sc.s.quiet = true;
+  sc.s.radius = "50 mi";
+  sc.s.radius_km = 80.5f;
+  sc.s.look_ms = 3000;
+  for (const auto &z : kSizes) {
+    const F1Frame f = draw(z, sc, 0, kNoon);
+    CHECK(text(f, "Quiet sky") != nullptr);
+    CHECK(text(f, z[0] < 128 ? "30 mi" : "30mi") != nullptr);
+    CHECK(text(f, "1,875") == nullptr);
+  }
+  CHECK(fl_look_quiet(FlLook::AROUND));
+  F1Frame f = frame(128, 64);
+  ArView v;
+  sc.s.home_lat = NAN;
+  around_at(f, sc.s, v);
+  CHECK(blue(px(f, 64, 20)) < 14);
+}
+
 // The one call draws it at every size, not the first radar.
 static void test_every_size() {
   for (const auto &z : kSizes) {
@@ -198,7 +212,7 @@ int main() {
   test_stars();
   test_polaris();
   test_turn();
-  test_home();
+  test_quiet();
   test_words();
   test_every_size();
   return done("test_flights_around");

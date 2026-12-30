@@ -8,8 +8,6 @@
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
-#include <ctime>
-
 #include "flights_draw.h"
 #include "flights_sun.h"
 
@@ -114,15 +112,10 @@ inline int ar_hill(float az) {
   return (int) lroundf(2.6f + 1.2f * sinf(3 * a + 1) + 0.9f * sinf(7 * a + 2)) + (h % 5 == 0 ? 2 : h % 3 == 0 ? 1 : 0);
 }
 
-// Where home is, worked back from a plane's own place, direction and distance.
-inline void ar_home(const Plane &p, float &lat, float &lon) {
-  const float deg = p.dist_km / kFlKmPerDeg, b = fl_rad(p.brg_deg);
-  lat = p.lat - deg * cosf(b); lon = p.lon - deg * sinf(b) / std::max(0.01f, cosf(fl_rad((lat + p.lat) / 2)));
-}
-
-inline void around_at(F1Frame &f, const FlScene &s, const ArView &v, float lat, float lon, int64_t utc) {
+inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
   const ArFit fit = ar_fit(f); const int hz = fit.hz, mx = f.w / 2, st = f.stride > 0 ? f.stride : f.w; const float ppd = f.w / fit.view;
-  const bool clock = utc > kArClockSet; const FlSun sun = clock ? fl_sun(lat, lon, utc) : FlSun{-90, 0};
+  const float lat = s.home_lat, lon = s.home_lon;
+  const bool clock = s.utc > kArClockSet && std::isfinite(lat) && std::isfinite(lon); const FlSun sun = clock ? fl_sun(lat, lon, s.utc) : FlSun{-90, 0};
   const ArLight li = ar_light(sun.up_deg);
   auto X = [&](float az) { return mx + (fl_wrap360(az - v.mid + 180) - 180) * ppd; };
   // Square root, so the planes low down still separate; straight up is the top
@@ -152,7 +145,7 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v, float lat, 
   }
   auto sky_px = [&](int x, int y, uint32_t rgb, float k) { if (x >= 0 && x < f.w && y >= 0 && y <= hz - near[x]) blend(f, x, y, rgb, k); };
   if (clock && li.stars > 0) {
-    const double days = utc / 86400.0 - 10957.5;  // since noon, January 1, 2000
+    const double days = s.utc / 86400.0 - 10957.5;  // since noon, January 1, 2000
     const float lst = (float) fmod(280.46062 + 360.98564737 * days + lon, 360.0), sl = sinf(fl_rad(lat)), cl = cosf(fl_rad(lat));
     for (const ArStar &a : kArStars) {
       const float d = fl_rad(a.dec / 100.0f), h = fl_rad(lst - a.ra * (360.0f / 65536)), sd = sinf(d), cd = cosf(d), ch = cosf(h);
@@ -219,7 +212,12 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v, float lat, 
   if (p.ground) snprintf(t, sizeof t, "On the ground, %s", w8);
   else if (up >= 70) strcpy(t, "Look straight up");
   else snprintf(t, sizeof t, f.w < 128 ? "Look %s, %d\xC2\xB0" : "Look %s, %d\xC2\xB0 up", w8, up);
-  alt_text(alt, sizeof alt, p, s.metric);
+  if (s.quiet) {  // nothing within the owner's distance: how far off this one is matters more than its height
+    dist_text(alt, sizeof alt, p.dist_km, s.metric);
+    snprintf(rt, sizeof rt, "%s", s.radius);
+    char q[26]; snprintf(q, sizeof q, f.w < 128 ? "Quiet sky" : "Quiet sky, out %s", rt); f1_text(f, 1, 0, q, kFlGrey);
+    rt[0] = 0;
+  } else alt_text(alt, sizeof alt, p, s.metric);
   if (best == s.card && s.route != nullptr) snprintf(rt, sizeof rt, "%s > %s", s.route->from, s.route->to);
   if (f.w < 128) {
     f1_text(f, 1, 46, plane_label(p), rgb_of(s, best)); vr(f, 56, 48, p);
@@ -236,14 +234,13 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v, float lat, 
     if (f.w >= 256 && rt[0]) f1_text(f, 140, 56, p.type, kFlGrey);
   }
   const int y = f.h - 8; f1_text(f, 1, y, t, kFlCyan);
-  f1_text(f, f.w, y, alt, kFlWhite, F1Font::F8, F1Align::RIGHT); vr(f, f.w - f1_text_w(alt, F1Font::F8) - 9, y + 2, p);
+  f1_text(f, f.w, y, alt, kFlWhite, F1Font::F8, F1Align::RIGHT); if (!s.quiet) vr(f, f.w - f1_text_w(alt, F1Font::F8) - 9, y + 2, p);
 }
 
-inline void around(F1Frame &f, const FlScene &s, uint32_t) {
-  static ArView v;
+inline void around(F1Frame &f, const FlScene &s) {
+  static ArView v;  // carried from frame to frame: the speed depends on the planes
   ar_turn(v, s, s.look_ms);
-  float lat, lon; ar_home(s.sky->p[s.card], lat, lon);
-  around_at(f, s, v, lat, lon, (int64_t) time(nullptr));
+  around_at(f, s, v);
 }
 
 }  // namespace flt

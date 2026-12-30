@@ -45,7 +45,7 @@ inline void globe(F1Frame &f, const FlScene &s, uint32_t in_ms) {
   c = vec(asinf(c.z) / kFlRadPerDeg * 0.9f + (om < 0.7f ? asinf(c.z) / kFlRadPerDeg * 0.1f * e : 0), atan2f(c.y, c.x) / kFlRadPerDeg);
   const float R = 29 + (r ? std::min(46.0f, std::max(0.0f, 42 / std::max(0.05f, om) - 29)) : 0) * e * e;
   const V3 E = unit(cross({0, 0, 1}, c)), U = cross(c, E);
-  const time_t now = time(nullptr); struct tm u; gmtime_r(&now, &u);
+  const time_t now = s.utc; struct tm u; gmtime_r(&now, &u);
   const V3 sun = vec(-23.4f * cosf((u.tm_yday + 10) * 0.017202f), 180 - (u.tm_hour + u.tm_min / 60.0f) * 15);
   const V3 sl = {dot(sun, E), dot(sun, U), dot(sun, c)};
   for (int y = 0; y < FH; y++) for (int x = 0; x < 67; x++) {
