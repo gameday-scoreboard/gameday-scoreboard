@@ -37,10 +37,13 @@ struct FightSide {
   uint32_t held{0};      // the bout that just ended (ufc_still_held), 0 for none
   bool known{false};     // read, and not out of date (ufc_stale)
   bool settling{false};  // the held bout's result hasn't had its splash yet
+  bool raises{true};     // puts the page up on the Scoreboard by itself (fight_card_on)
+  uint32_t held_ms{0};   // when the held bout ended
 };
 
 // Whether the bout that just ended still has its result to show: its splash is
 // waiting or playing, or ESPN hasn't sent the result and there is time left.
+// s is the card's own last splash.
 inline bool fight_settling(uint32_t held, uint32_t held_ms, const UfcSplash &s, uint32_t now_ms) {
   return held != 0 && (s.bout == held ? ufc_splash_on(s, held, now_ms) : now_ms - held_ms < kFightResultMs);
 }
@@ -66,6 +69,8 @@ inline FightBout fight_bout(const FightSide &s, const UfcFollow &f) {
   return out;
 }
 
+constexpr int kFightHeld = 2;  // the rank of a bout that ended and has shown its result
+
 // How much a card wants the page when no live fight has it
 inline int fight_rank(const FightSide &s, const FightBout &x) {
   if (x.b == nullptr)
@@ -77,7 +82,7 @@ inline int fight_rank(const FightSide &s, const FightBout &x) {
   if (ufc_walking(x.b->state))
     return 3;
   if (s.held != 0 && x.b->id == s.held)
-    return 2;
+    return kFightHeld;
   // Its bout is a later one, but the card is under way
   return ufc_any_on(*s.card, s.held) ? 1 : 0;
 }
@@ -86,11 +91,19 @@ inline int fight_rank(const FightSide &s, const FightBout &x) {
 
 // Whether PFL has the page, rather than the UFC. pfl_up: it has it now.
 inline bool fight_pfl_up(bool pfl_up, const FightSide &ufc, const FightSide &pfl, const UfcFollow &f) {
+  // The page is up for one of them only: in Favorite teams, the one with the
+  // followed fighter, whatever is being fought on the other
+  const bool pfl_raises = pfl.known && pfl.raises;
+  if (pfl_raises != (ufc.known && ufc.raises))
+    return pfl_raises;
   const detail::FightBout u = detail::fight_bout(ufc, f), p = detail::fight_bout(pfl, f);
   const detail::FightBout &cur = pfl_up ? p : u, &other = pfl_up ? u : p;
   if ((cur.on || cur.settling) && (cur.mine || !other.on || !other.mine))
     return pfl_up;
-  return detail::fight_rank(pfl, p) > detail::fight_rank(ufc, u);
+  const int pr = detail::fight_rank(pfl, p), ur = detail::fight_rank(ufc, u);
+  if (pr == detail::kFightHeld && ur == pr)
+    return (int32_t) (pfl.held_ms - ufc.held_ms) > 0;  // the newer result
+  return pr > ur;
 }
 
 // Whether a card puts the page up on the Scoreboard. By the UFC chip in Live

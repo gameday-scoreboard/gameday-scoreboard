@@ -2268,10 +2268,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t held_ms{0};
     uint32_t shown{0};  // the card's bout for the board at the last read, to see one end
     F1Data::Fail fail;  // the wait after a failed read, as the F1 page's
-#if LEAGUE_PFL()
-    // The two records before the last bout of this card to end, for its splash
-    char red_before[::espn::kUfcRecordMax]{}, blue_before[::espn::kUfcRecordMax]{};
-#endif
+    ::espn::UfcSplash splash;  // the last splash played
   };
   struct UfcData : UfcFeed {  // the UFC's own card
     // What the owner follows (ufc_settings.h), in its own blob, and the
@@ -2282,7 +2279,6 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::UfcBoutInfo info;  // the bout on the board's title and place, once read
     ::espn::UfcTape tape[2];   // red's and blue's, read on fight day (ufc_week.h)
     ::espn::UfcResult result;  // how a bout ended, the last one read
-    ::espn::UfcSplash splash;  // and the last splash played
     ::espn::UfcMethods methods;  // how each bout read so far ended, for the side column
     PrefsUfc prefs{};
     ESPPreferenceObject pref;
@@ -2314,12 +2310,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
 #if LEAGUE_PFL()
   UfcFeed &ufc_feed_(bool pfl) { return pfl ? this->ufc_.pfl : this->ufc_; }
   UfcFeed &ufc_job_feed_() { return this->ufc_feed_(this->job_.ufc_pfl); }  // the card the job read
-  const UfcFeed &ufc_up_() const { return this->ufc_.pfl_up ? this->ufc_.pfl : this->ufc_; }  // the page's card
+  UfcFeed &ufc_up_() const { return this->ufc_.pfl_up ? this->ufc_.pfl : this->ufc_; }  // the page's card
   ::espn::FightSide fight_side_(bool pfl, uint32_t now) const;
   void fight_turn_(uint32_t now);  // which card has the page now
 #else
   UfcFeed &ufc_job_feed_() { return this->ufc_; }
-  const UfcFeed &ufc_up_() const { return this->ufc_; }
+  UfcFeed &ufc_up_() const { return this->ufc_; }
 #endif
   void load_ufc_();
   void ufc_tick_();   // from loop(): whether the page is up, and its frames

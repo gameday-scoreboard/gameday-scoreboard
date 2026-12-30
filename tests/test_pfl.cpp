@@ -242,6 +242,29 @@ static void test_turns() {
     }
   }
 
+  // Two results held: the newer one, and the UFC's when they ended together
+  const UfcCard ud = night(false, S::FINAL), pd = night(true, S::FINAL);
+  FightSide uh{&ud, 101, true, false, true, 1000}, ph{&pd, 201, true, false, true, 5000};
+  CHECK(fight_pfl_up(true, uh, ph, f) && fight_pfl_up(false, uh, ph, f));
+  uh.held_ms = 9000;
+  CHECK(!fight_pfl_up(true, uh, ph, f) && !fight_pfl_up(false, uh, ph, f));
+  ph.held_ms = 9000;
+  CHECK(!fight_pfl_up(true, uh, ph, f));
+  uh.held_ms = 0xFFFFFF00u;  // across the 49 day wrap of millis()
+  ph.held_ms = 500;
+  CHECK(fight_pfl_up(false, uh, ph, f));
+
+  // Favorite teams: the card without a followed fighter doesn't put the page
+  // up, so its live fight doesn't get it either
+  const UfcCard ul = night(false, S::LIVE), pw = night(true, S::WALKOUT, kMine);
+  const UfcFollow mine = follow(UfcCards::ALL, UfcCards::OFF, "7:Kim");
+  FightSide us{&ul, 0, true, false, fight_card_on(ul, mine, 0, false)};
+  FightSide ps{&pw, 0, true, false, fight_card_on(pw, mine, 0, false)};
+  CHECK(!us.raises && ps.raises);
+  CHECK(fight_pfl_up(false, us, ps, mine));
+  ps.raises = false;  // up for neither: as ever
+  CHECK(!fight_pfl_up(false, us, ps, mine));
+
   // A card out of date holds nothing, and neither does one that isn't followed
   const UfcCard u = night(false, S::LIVE), p = night(true, S::LIVE);
   CHECK(fight_pfl_up(false, FightSide{&u, 0, false, false}, FightSide{&p, 0, true, false}, f));
@@ -273,6 +296,11 @@ static void test_recorded_night() {
 
 static void test_settling() {
   UfcSplash s;
+  // Each card has its own splash: one that played stays played
+  UfcSplash ufc;
+  ufc.bout = 101;
+  ufc_splash_seen(ufc, 2000);
+  CHECK(!fight_settling(101, 1000, ufc, 30000));
   CHECK(!fight_settling(0, 0, s, 5000));
   CHECK(fight_settling(201, 1000, s, 60999));  // no result yet
   CHECK(!fight_settling(201, 1000, s, 61000));
