@@ -445,6 +445,100 @@ static void test_race_change() {
   CHECK(s.count_in(kGolfRed, 46, 31, 63, 42) > 15);
 }
 
+// A read that lands with the board up, on one panel and on 128 x 64: the
+// pictures for the rest of the turn are the ones a panel that never got the
+// read draws, the next turn plays the change, and the one after it doesn't.
+static void test_change_seen_once() {
+  const GolfBoard before = rsm_board(false, 100), after = rsm_board(true, 400);
+  std::vector<GolfExtra> ex = rsm_extra();
+  const uint8_t board = 1u << (uint8_t) GolfScene::BOARD;
+  for (int w : {128, 64})
+    for (const bool climb : {false, true}) {
+      const std::vector<GolfExtra> *extra = climb ? &ex : nullptr;
+      const uint32_t loop = climb ? 23000 : 15500;
+      for (uint32_t lands : {200u, 2000u, 4500u, 8000u, 9000u, 12000u}) {
+        GolfPageState ps, quiet;
+        Pic p(w, 64), q(w, 64);
+        GolfCanvas c = p.canvas(), qc = q.canvas();
+        GolfPageIn in = page_in(before, extra, 1000, board), qin = in;
+        golf_draw(c, in, ps);
+        golf_draw(qc, qin, quiet);
+        in.board = &after;
+        int frames = 0, same = 0;
+        for (uint32_t t = lands; t < loop; t += 100, frames++) {
+          in.now_ms = qin.now_ms = 1000 + t;
+          golf_draw(c, in, ps);
+          golf_draw(qc, qin, quiet);
+          // Movers today's bottom line is about the round, not the places
+          const int rows = t >= loop - 7000 ? 55 : 64;
+          same += std::equal(p.px.begin(), p.px.begin() + rows * w, q.px.begin());
+        }
+        CHECK(frames > 30);
+        CHECK_EQ(same, frames);
+        CHECK(!ps.playing);
+
+        // The next turn opens on the old leader, tied, and ends on the new one
+        // alone: gold in the strip past a "1" (x 27 on 128 wide, 21 on 64).
+        const int x0 = w == 128 ? 28 : 22, x1 = w == 128 ? 40 : 26, y0 = w == 128 ? 20 : 17, y1 = w == 128 ? 31 : 24;
+        const auto tied = [&](uint32_t ms) {
+          in.now_ms = ms;
+          golf_draw(c, in, ps);
+          return p.count_in(kGolfGold, x0, y0, x1, y1) > 5;
+        };
+        const uint32_t next = 1000 + loop;
+        CHECK(tied(next));
+        CHECK(ps.playing && !ps.change);
+        CHECK(tied(next + 3000));
+        CHECK(!tied(next + 8000));
+        for (uint32_t t = 0; t < 8500; t += 100)
+          CHECK(!tied(next + loop + t));
+        CHECK(!ps.playing);
+      }
+    }
+}
+
+// A film over the board has told the change: the scene comes back on the new
+// leader and stays there.
+static void test_change_after_film() {
+  const GolfBoard before = rsm_board(false, 100), after = rsm_board(true, 400);
+  for (int w : {128, 64}) {
+    GolfPageState ps;
+    Pic p(w, 64), fresh(w, 64);
+    GolfCanvas c = p.canvas(), fc = fresh.canvas();
+    GolfPageIn in = page_in(before, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD);
+    in.moments = true;
+    golf_draw(c, in, ps);
+    in.board = &after;
+    in.now_ms = 3000;
+    GolfFilmCue lead;
+    lead.film = ::golf::Film::kNewLeader;
+    lead.league = League::PGA;
+    lead.id = HOJGAARD;
+    lead.total = -14;
+    lead.at_ms = in.now_ms;
+    lead.dur = ::golf::film_duration(::golf::Film::kNewLeader);
+    golf_film_push(ps, lead);
+    golf_draw(c, in, ps);
+    CHECK(ps.film.film == ::golf::Film::kNewLeader);
+    // What a panel that starts on the new read draws
+    GolfPageState start;
+    GolfPageIn fin = page_in(after, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD);
+    golf_draw(fc, fin, start);
+    const uint32_t back = 3000 + (uint32_t) (lead.dur * 1000) + 10;
+    in.now_ms = back;
+    golf_draw(c, in, ps);
+    CHECK(ps.film.film == ::golf::Film::kCount);
+    for (uint32_t t = 0; t < 2 * 15500; t += 500) {
+      in.now_ms = back + t;
+      fin.now_ms = 1000 + t;
+      golf_draw(c, in, ps);
+      golf_draw(fc, fin, start);
+      if (t % 15500 < 8500)
+        CHECK(p.px == fresh.px);
+    }
+  }
+}
+
 // Three golfers and the read's round, for the Spotlight race
 static GolfBoard spot_board(int64_t epoch, std::vector<GolfRow> rows) {
   GolfBoard b = rsm_board(false, epoch);
@@ -3121,6 +3215,8 @@ int main(int argc, char **argv) {
   test_event_head();
   test_director();
   test_race_change();
+  test_change_seen_once();
+  test_change_after_film();
   test_spotlight_ties();
   test_flags_and_climb();
   test_movers();
