@@ -880,8 +880,10 @@ test("an upright clip on a wide panel says a sideways one fits better, and can s
   const info = sheet.locator("[data-info]");
   const show = async (state, file, size) => {
     await reset(request, { present: true }, state);
+    // One fresh load each time. Until the library answers, the page is on Home
+    // with no #pictures in its address, so a reload then would stay on Home.
+    await page.goto("about:blank");
     await page.goto("/#pictures");
-    await page.reload();
     await libShown(page);
     await page.setInputFiles("#libFile", file);
     await expect(info).toHaveText(new RegExp("^" + size + ", .* KB$"), { timeout: 20000 });
