@@ -63,7 +63,6 @@ inline bool fl_look_moves(FlLook look) {
 inline bool fl_look_fits(FlLook look, const F1Frame &f) {
   switch (look) {
     case FlLook::GLOBE:
-    case FlLook::AROUND:
       return f.w == 128 && f.h == 64;
     default:
       return true;
@@ -74,7 +73,7 @@ inline bool fl_look_fits(FlLook look, const F1Frame &f) {
 // (FlScene::quiet). The others leave it to fl_quiet's radar. Add a look here
 // once it says the sky is quiet.
 inline bool fl_look_quiet(FlLook look) {
-  return look == FlLook::SCOPE || look == FlLook::TILT || look == FlLook::RIDE;
+  return look == FlLook::SCOPE || look == FlLook::AROUND || look == FlLook::TILT || look == FlLook::RIDE;
 }
 
 inline void fl_draw_look(FlLook look, F1Frame &f, const FlScene &s) {
@@ -122,7 +121,7 @@ inline void fl_draw_look(FlLook look, F1Frame &f, const FlScene &s) {
       flt::globe(f, s, s.look_ms);
       break;
     case FlLook::AROUND:
-      flt::around(f, s, s.look_ms % 22000);
+      flt::around(f, s);
       break;
     case FlLook::COUNT:
       break;
