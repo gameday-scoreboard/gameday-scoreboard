@@ -289,6 +289,17 @@ static void test_parse_neutral() {
     CHECK_STR(lvgl_draws(game_text(*semo)).substr(0, 11), "SEMO @ LOU ");
 }
 
+// Men's college hockey, 12/5: Stonehill beat Yale 5-4. ESPN's day list spells
+// it "STONEHILL", which the ticker cut to "STONEHI".
+static void test_parse_long_name() {
+  StripList v;
+  CHECK(read_day("day_mchk_20261205.json", League::MCHK, v));
+  const StripGame *yale = find(v, "YALE");
+  CHECK(yale != nullptr && yale->home_score == 5 && yale->away_score == 4);
+  if (yale != nullptr)
+    CHECK_STR(yale->home, "STO");
+}
+
 #if LEAGUE_GLEAGUE()
 // The G League, 12/13: seven finals, two in overtime. One of them put back
 // in play by hand with ESPN's made-up overtime clock, which the strip drops.
@@ -1052,6 +1063,7 @@ int main() {
   test_games_at_once();
   test_games_followed();
   test_parse_neutral();
+  test_parse_long_name();
 #if LEAGUE_GLEAGUE()
   test_parse_no_clock();
 #endif
