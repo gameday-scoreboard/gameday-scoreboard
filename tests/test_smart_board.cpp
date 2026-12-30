@@ -3,10 +3,12 @@
 // Build with `make` in tests/.
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
 #include "favorites.h"
+#include "poll_timing.h"
 #include "showing.h"
 #include "smart_board.h"
 
@@ -461,6 +463,130 @@ static void test_board_read_due() {
   CHECK(board_read_due(late + 60000u, next));
 }
 
+// The board's reads over weeks away, by the rules loop(), showing_tick_(),
+// standby_tick_(), start_fav_job_() and start_job_() use, once a minute. Every
+// read works, and a team's next game is always days off. The order of the
+// checks is copied from there, so a change to it goes here too.
+enum class Play { FAVORITES, LIVE, LIVE_NO_TEAM };
+struct Away {
+  const char *page;
+  bool pinned;    // somebody picked it, not After the game
+  bool rotating;  // the owner's rotation has it up
+  bool dark;
+  bool wifi{true};
+};
+
+struct WeeksAway {
+  static constexpr uint32_t kMin = 60u * 1000u, kSix = 360u * kMin;
+  Play play;
+  uint32_t next{3000};  // the first read's time, as at boot
+  uint32_t read_ms[2]{}, scan_ms{0}, away_ms{0}, standby_ms{0}, tried_ms{0}, game_ms{0};
+  bool ready{false}, picked{false}, dark{false};
+
+  explicit WeeksAway(Play p) : play(p) {}
+
+  void start_over() {
+    this->read_ms[0] = this->read_ms[1] = this->scan_ms = 0;
+    this->ready = false;
+  }
+  // True when a read of the board's went out at `now`.
+  bool loop(uint32_t now, const Away &a) {
+    const Showing up = showing_now(a.page, false, a.pinned, a.pinned, a.pinned, a.rotating);
+    const bool watch = up == Showing::PICKED && strcmp(a.page, "Weather") == 0 && !a.dark;
+    const bool was_away = this->picked || this->dark;
+    if (a.dark && !this->dark)
+      this->standby_ms = now;
+    this->picked = up == Showing::PICKED;
+    this->dark = a.dark;
+    const bool away = this->picked || this->dark;
+    if (away && this->away_ms == 0)
+      this->away_ms = ms_stamp(now);
+    if (was_away && !away) {
+      const uint32_t gone = now - this->away_ms;
+      this->away_ms = 0;
+      if (up == Showing::BOARD && this->ready) {
+        if (!board_resumes(gone, false))
+          this->start_over();
+        this->next = now;
+      }
+    }
+    if (!board_read_due(now, this->next))
+      return false;
+    if (!a.wifi) {
+      this->next = now + 500;
+      return false;
+    }
+    if (away) {
+      const bool due = watch ? weather_watch_due(now, this->tried_ms, this->game_ms, false, kSix, false)
+                             : this->dark && standby_read_due(kSix, now - this->standby_ms, false);
+      if (!due)
+        return false;
+      this->standby_ms = this->tried_ms = now;
+    }
+    this->next = now + 1000;
+    if (this->play == Play::FAVORITES) {
+      for (uint32_t &r : this->read_ms) {
+        if (!fav_read_due(r == 0, r, now, kMin, kSix))
+          continue;
+        r = ms_stamp(now);
+        this->game_ms = r;
+        this->ready = true;
+        return true;
+      }
+      return false;
+    }
+    if (!live_rescan_due(now, this->scan_ms, this->play == Play::LIVE ? 2 * kMin : 180 * kMin, false))
+      return false;
+    this->scan_ms = this->game_ms = ms_stamp(now);
+    this->ready = true;
+    return true;
+  }
+};
+
+// Weeks on any page, dark or off Wi-Fi, in any mode, from a restart there or
+// put up later: back on the Scoreboard the panel reads within seconds. The
+// long waits end past where a signed compare turns over (24.8 days) and past
+// where millis() starts over (49.7), counted from a start near its end too.
+static void test_reads_after_weeks_away() {
+  const Away kAways[] = {
+      {"Clock", false, false, false},    {"Effects", false, false, false}, {"Smart board", true, false, false},
+      {"Flights", true, false, false},   {"Weather", true, false, false},  {"Smart board", false, false, false},
+      {"Flights", false, true, false},   {"Scoreboard", false, false, true}, {"Clock", false, false, true},
+      {"Scoreboard", false, false, false, false}, {"Clock", false, false, false, false},
+  };
+  const Away kBoard{"Scoreboard", false, false, false};
+  const uint64_t minute = 60u * 1000u, day = 24u * 60u * minute;
+  for (Play play : {Play::FAVORITES, Play::LIVE, Play::LIVE_NO_TEAM})
+    for (const Away &a : kAways)
+      for (bool restarted : {true, false})
+        for (uint64_t days : {1, 24, 25, 26, 40, 49, 50, 51, 60, 75, 100})
+          for (uint64_t from : {(uint64_t) 0, (uint64_t) 0xFFFFFFFFu - 10 * minute}) {
+            WeeksAway w(play);
+            uint64_t now = from;
+            w.next = (uint32_t) (from + 3000);
+            if (!restarted)
+              for (; now < from + 10 * minute; now += 1000)
+                w.loop((uint32_t) now, kBoard);
+            for (const uint64_t end = now + days * day + 7 * minute; now < end; now += 5 * minute)
+              w.loop((uint32_t) now, a);
+            bool read = false;
+            const uint64_t back = now;
+            // Up to 5 s, or a live scan's own two minutes when the page kept them going
+            const uint64_t wait = showing_now(a.page, false, a.pinned, a.pinned, a.pinned, a.rotating) == Showing::AUTO
+                                      ? 6 * 60 * minute : 5000;
+            for (; !read && now <= back + wait; now += 500)
+              read = w.loop((uint32_t) now, kBoard);
+            checks++;
+            if (!read) {
+              failures++;
+              printf("FAIL %s, %s%s%s, %s, back after %d days%s: no read\n", a.page, a.dark ? "dark, " : "",
+                     a.wifi ? "" : "no Wi-Fi, ", a.pinned ? "picked" : "up",
+                     play == Play::FAVORITES ? "Favorite teams" : play == Play::LIVE ? "Live games" : "Live games, no team",
+                     (int) days, restarted ? ", restarted there" : "");
+            }
+          }
+}
+
 int main() {
   test_plain_rows();
   test_leading_tag();
@@ -479,6 +605,7 @@ int main() {
   test_dark_scan();
   test_board_resumes();
   test_board_read_due();
+  test_reads_after_weeks_away();
   printf("%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }
