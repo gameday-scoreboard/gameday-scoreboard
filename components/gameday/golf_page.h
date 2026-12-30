@@ -739,18 +739,24 @@ inline uint32_t golf_follow_rgb(const GolfPageIn &in, uint32_t id) {
 // A row the race and the movers can draw: still in, with a score
 inline bool golf_drawable(const GolfRow &r) { return r.gone == GolfGone::NO && r.score[0] != '\0'; }
 
+// A golfer in the read before, kept in the race's order
+struct GolfStood {
+  uint32_t id;
+  int16_t total;
+};
+
 // The race's order: by total and place, and golfers level on both
 // by who has stood there longest, so a golfer keeps the leader's strip until
 // somebody passes them or their own score gets worse, however ESPN lists the
 // tie. The ones who just got there go after them: up from below first, then
 // down from above, then new to the board.
-inline void golf_order(GolfPageState &ps) {
+inline void golf_order(GolfPageState &ps, const GolfStood *stood, uint8_t nstood) {
   uint8_t came[kGolfRowsMax], rank[kGolfRowsMax];
   for (uint8_t i = 0; i < ps.nnow; i++) {
     came[i] = 3;
     rank[i] = i;
-    for (uint8_t k = 0; k < ps.nbefore; k++) {
-      const GolfSeen &w = ps.before[ps.order_before[k]];
+    for (uint8_t k = 0; k < nstood; k++) {
+      const GolfStood &w = stood[k];
       if (w.id != ps.now[i].id)
         continue;
       came[i] = ps.now[i].total == w.total ? 0 : ps.now[i].total < w.total ? 1 : 2;
@@ -773,9 +779,12 @@ inline void golf_order(GolfPageState &ps) {
   }
 }
 
-// Whether a read has the same golfers as `now`, on the same scores and places
+// Whether a read leaves the table as `now` has it: the same golfers on it, and
+// nobody on another score or place. A golfer under it may come or go, as one
+// does when a favorite is added or dropped.
 inline bool golf_same_scores(const GolfPageState &ps, const GolfBoard &b) {
-  uint8_t n = 0;
+  const uint8_t top = ps.nnow < kGolfTableRows ? ps.nnow : kGolfTableRows;
+  uint8_t n = 0, on = 0;
   uint16_t first = 0;
   for (const GolfRow &r : b.rows) {
     int total = 0;
@@ -783,13 +792,19 @@ inline bool golf_same_scores(const GolfPageState &ps, const GolfBoard &b) {
       continue;
     n++;
     first += r.place == 1 ? 1 : 0;
-    bool found = false;
-    for (uint8_t i = 0; i < ps.nnow && !found; i++)
-      found = ps.now[i].id == r.id && ps.now[i].total == total && ps.now[i].place == r.place;
-    if (!found)
-      return false;
+    uint8_t k = 0;
+    while (k < ps.nnow && ps.now[ps.order[k]].id != r.id)
+      k++;
+    if (k < ps.nnow) {
+      const GolfSeen &s = ps.now[ps.order[k]];
+      if (s.total != total || s.place != r.place)
+        return false;
+      on += k < top ? 1 : 0;
+    } else if (top < kGolfTableRows || total <= ps.now[ps.order[top - 1]].total) {
+      return false;  // new, and on the table
+    }
   }
-  return n == ps.nnow && ps.ntop == (b.lead_n > first ? b.lead_n : first);
+  return on == top && ps.ntop == (b.lead_n > first ? b.lead_n : first);
 }
 
 // Takes a new read into the state: the read before becomes `before`, and a
@@ -805,7 +820,13 @@ inline void golf_take_read(GolfPageState &ps, const GolfBoard &b) {
   // A second read while a change waits, or one with the same scores while it
   // plays (a favorites edit asks for one): the rows it starts from stay `before`
   const bool plays = same && ps.playing && !ps.change && golf_same_scores(ps, b);
-  if (!same || !(ps.change || plays)) {
+  const bool waits = same && ps.change;
+  // Who got to a score first goes by the last read, whatever `before` is kept
+  GolfStood stood[kGolfRowsMax];
+  uint8_t nstood = same ? ps.nnow : 0;
+  for (uint8_t i = 0; i < nstood; i++)
+    stood[i] = {ps.now[ps.order[i]].id, ps.now[ps.order[i]].total};
+  if (!waits && !plays) {
     memcpy(ps.before, ps.now, sizeof(ps.now));
     memcpy(ps.order_before, ps.order, sizeof(ps.order));
     ps.nbefore = same ? ps.nnow : 0;
@@ -842,7 +863,20 @@ inline void golf_take_read(GolfPageState &ps, const GolfBoard &b) {
     first += r.place == 1 ? 1 : 0;
   }
   ps.ntop = b.lead_n > first ? b.lead_n : first;
-  golf_order(ps);
+  // A read that takes a waiting change back takes its order back too
+  bool undone = waits && ps.nnow == ps.nbefore;
+  for (uint8_t i = 0; i < ps.nnow && undone; i++) {
+    uint8_t k = 0;
+    while (k < ps.nbefore && ps.before[k].id != ps.now[i].id)
+      k++;
+    undone = k < ps.nbefore && ps.before[k].total == ps.now[i].total && ps.before[k].place == ps.now[i].place;
+  }
+  if (undone) {
+    nstood = ps.nbefore;
+    for (uint8_t i = 0; i < nstood; i++)
+      stood[i] = {ps.before[ps.order_before[i]].id, ps.before[ps.order_before[i]].total};
+  }
+  golf_order(ps, stood, nstood);
   // A change: somebody else in one of the top places (a playoff's winner and
   // a withdrawal change no total), a tie for the lead that grows or shrinks,
   // or a new total

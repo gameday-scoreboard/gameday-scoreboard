@@ -221,6 +221,16 @@ static void names_over_words_tests() {
   // Each name overlaps the next, and none of them is whole in what the others leave
   const char *const chain[] = {"to Att", "Attic", "ic Loft", "Loft now"};
   check_eq(scrub("joined to Attic Loft now, ok", chain, 4), "joined <wifi>, ok", "names that overlap go as one");
+  // An address a name runs into, at its start, inside it and past its end, goes whole
+  const char *const mac[] = {"bssid=", "id=a"};
+  check_eq(scrub(line, mac, 2), "[W][wifi:1174]: Disconnected ssid='<wifi>' <wifi> reason='x'", "a name over an address's start");
+  const char *const inside[] = {"cc:dd"};
+  check_eq(scrub("bssid=aa:bb:cc:dd:ee:ff reason", inside, 1), "bssid=<wifi> reason", "a name inside an address");
+  const char *const past[] = {"ff rea"};
+  check_eq(scrub("bssid=aa:bb:cc:dd:ee:ff reason", past, 1), "bssid=<wifi>son", "a name past an address's end");
+  const char *const ip[] = {"IP 192", "168", "50 gate"};
+  check_eq(scrub("Connected, IP 192.168.1.50 gateway 192.168.1.1, 10.0.0.7", ip, 3),
+           "Connected, <wifi>way <wifi>, x.x.x.x", "names over IPv4 addresses");
   const char *const two[] = {"Attic", "Loft5"};
   check_eq(scrub("AtticLoft5 AtticAttic", two, 2), "********** **********", "names side by side");
   const char *const stand[] = {"Attic Loft", "wifi", "<wifi>"};

@@ -139,13 +139,9 @@ inline size_t mac_at(const char *s, size_t len) {
   return 17;
 }
 
-// Nothing that could be the middle of a number, word or address before s[at].
-inline bool starts_token(const char *s, size_t at) {
-  if (at == 0)
-    return true;
-  const char c = s[at - 1];
-  return !is_alnum(c) && c != '.' && c != ':';
-}
+// Whether a number, word or address can start after c.
+inline bool ends_token(char c) { return !is_alnum(c) && c != '.' && c != ':'; }
+inline bool starts_token(const char *s, size_t at) { return at == 0 || ends_token(s[at - 1]); }
 
 // ESPHome's Wi-Fi warnings name the network as ssid='...' (wifi_component's
 // "Disconnected ssid='%.*s' bssid=... reason='...'"), a network that may be
@@ -199,7 +195,8 @@ inline size_t put_name(char *out, size_t n) {
 // looked for in the text as it was logged, and names that overlap go as one, so
 // no name can hide another: not "Home" the start of "Home' bssid=Loft", nor a
 // network named like the log's own words ("Disconnected ssid='A") the name
-// after them.
+// after them. An address that a name overlaps goes with it: scrub_patterns()
+// wouldn't know what is left of it.
 // A name that runs into a link's "http://" stays: scrub_patterns() finds the
 // link by it, and takes it out whole. Right after ssid=' the name is a name
 // whatever it looks like, http://x included.
@@ -218,9 +215,17 @@ template<typename F> inline size_t scrub_names(char *s, size_t len, F each) {
   size_t w = 0, r = 0;
   size_t from = 0, to = 0;                   // the names being passed over, none when equal
   size_t ssid_from = SIZE_MAX, ssid_to = 0;  // the last ssid='...'
+  size_t addr_from = 0, addr_to = 0;         // the last address
+  char last = ' ';                           // the byte before r, as logged
   auto cover = [&](size_t end) {
-    if (from == to)
+    if (from == to) {
       from = to = r;
+      if (r < addr_to) {
+        w -= r - addr_from;  // copied as it was, so take it back
+        from = addr_from;
+        end = end > addr_to ? end : addr_to;
+      }
+    }
     if (end > to)
       to = end;
   };
@@ -228,6 +233,15 @@ template<typename F> inline size_t scrub_names(char *s, size_t len, F each) {
     if (from != to && r == to) {
       w += put_name(s + w, to - from);
       from = to;
+    }
+    if (ends_token(last)) {
+      const size_t mac = mac_at(s + r, len - r), addr = mac > 0 ? mac : ipv4_at(s + r, len - r);
+      if (addr > 0) {
+        addr_from = r;
+        addr_to = r + addr;
+        if (from != to)
+          cover(addr_to);
+      }
     }
     const bool in_ssid = r == ssid_from;
     if (in_ssid && ssid_to > r)
@@ -257,7 +271,9 @@ template<typename F> inline size_t scrub_names(char *s, size_t len, F each) {
     size_t step = scheme > 0 ? scheme : 1;
     if (from != to) {
       step = step < to - r ? step : to - r;
-    } else {
+    }
+    last = s[r + step - 1];
+    if (from == to) {
       memmove(s + w, s + r, step);
       w += step;
     }
