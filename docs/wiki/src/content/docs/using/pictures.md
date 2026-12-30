@@ -46,7 +46,8 @@ Every 3 minutes between games, the next picture takes the screen for 10 seconds.
 Your pictures work like your [message between games](/using/messages/#a-message-between-games):
 
 - They never cover a live game, a celebration, or the panel's own trouble messages, like **Can't get online**.
-- They wait while a golf round, a race, a bout or two or four games have the screen, while you're [keeping score](/using/keep-score/), and while a page or an effect from [After the final](/using/between-games/#a-page-that-takes-over-after-the-final) is up. The next picture in line, or one you just added, comes up once the board is back.
+- They wait while a golf round, a race, a bout or two or four games have the screen, while you're [keeping score](/using/keep-score/), and while [After the final](/using/between-games/#a-page-that-takes-over-after-the-final) has Flights, Weather or the Smart board up. The next picture in line, or one you just added, comes up once the board is back.
+- An [effect between games](/using/effects/#between-games) steps aside for each picture, then comes back.
 - They take turns with your message, the [news](/using/news/) and the [College Top 25](/using/top-25/): only one is on the screen at a time. A message on **Whenever no game is on** keeps the board, so the pictures wait. If you add one then, the device page says so; to give pictures a turn, change **Show it** under **Message between games** to a time, like **Every 2 minutes**.
 
 The Game Day app says so too: "Added, but the message card holds the board between games, so the picture won't come up." The app's next update says "your message" in place of "the message card". Once you change **Show it** to a time, the note changes back to "It's up next".
@@ -98,6 +99,8 @@ The panel can't play a video, so the device page turns a few seconds of one into
 - **Fill the screen**: off, all of the video shows, as big as fits, with black at the sides; a video filmed upright is a narrow strip. On, the middle of the video is cropped to the panel's whole shape.
 
 Under the preview, the sheet says the GIF's size in pixels, its length, frames and file size. Tap **Add to panel** to send it. Each change makes the GIF again, which takes about as long as the part of the video it uses. **Add to panel** waits for the new GIF, so what you send is always the part you picked last.
+
+A video taken sideways fits a wide panel better than an upright one. If yours is upright and your panel is wider than it is tall, a line under the preview says so; you can still add it.
 
 The GIF has 10 frames a second and up to 256 colors for the whole clip. A GIF can be up to 1 MB; if one comes out bigger, the sheet says so, and a shorter length fixes it. The device page reads the video with your browser, so it takes any video your browser can play. If it can't play one, the sheet says so: try another browser, or save the video as an MP4.
 
