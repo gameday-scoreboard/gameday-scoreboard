@@ -10497,6 +10497,32 @@ test("Where's home follows What you watch: no college row for pro, college first
   await expect(page.locator(".wizcol")).toHaveCount(0);
 });
 
+// The leagues a panel with nothing picked doesn't read: their clubs start
+// ticked only in a city with no other teams.
+test("Where's home ticks a club of a league that isn't on by itself only where the city has no others", async ({ page, request }) => {
+  const at = (place, lat, lon) => ({ ...NEW_PANEL, town: place.split(",")[0], wx: { place, lat, lon, lookup: 200, read: 200, read_s: 60 } });
+  const ticked = () => page.locator('.wizpro .wizlogo[aria-pressed="true"]').evaluateAll((bs) => bs.map((b) => b.dataset.key));
+  const cities = [["London, England", 51.51, -0.13, /^epl:/, 6], ["Barcelona, Spain", 41.39, 2.17, /^laliga:/, 2]];
+  for (const [place, lat, lon, league, count] of cities) {
+    for (const kind of ["", "Pro", "College"]) {
+      await reset(request, at(place, lat, lon));
+      await page.goto("/");
+      await page.reload();
+      await page.getByRole("button", { name: kind ? /^Make it yours/ : /^Quick start/ }).click();
+      await page.locator("#wizSkip").click();
+      if (kind) {
+        await page.getByRole("radio", { name: kind }).click();
+        await page.locator("#wizNext").click();
+      }
+      await expect(page.locator(".wizpro .sub")).toHaveText("Home teams, " + place.split(",")[0]);
+      const keys = await ticked();
+      const label = place + " " + (kind || "Quick start");
+      expect(keys.length, label).toBe(kind === "College" ? 0 : count);
+      expect(keys.every((k) => league.test(k)), label).toBe(true);
+    }
+  }
+});
+
 test("on firmware from before You're all set, the payoff plays a celebration for the first favorite, and none when Celebrations is off", async ({ page, request }) => {
   // That firmware answers walk=2 with 400: the page takes the setup screen
   // down (walk=0) and asks for the celebration, as before.

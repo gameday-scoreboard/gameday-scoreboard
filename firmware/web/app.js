@@ -10133,10 +10133,14 @@ const homeColleges = (state) => {
       const box = el("div", "wizpro");
       box.appendChild(el("div", "sub", "Home teams, " + metro.name));
       const row = el("div", "wizlogos");
-      // Ticked to start, except a team in a league What you watch left out.
+      // Ticked to start, except a team in a league What you watch left out. A
+      // league that isn't one of the first starts ticked only where the metro
+      // has no other teams, and not for College.
       if (!wiz.homeOff || wiz.homeFor !== metro.name + wiz.watch) {
         wiz.homeFor = metro.name + wiz.watch;
-        wiz.homeOff = pro.filter((k) => wiz.kind && !wiz.watch.includes(k.split(":")[0]));
+        const first = (k) => LEAGUES[k.split(":")[0]].first;
+        const onlyMore = wiz.kind !== "college" && !pro.some(first);
+        wiz.homeOff = pro.filter((k) => !(wiz.kind && wiz.watch.includes(k.split(":")[0])) && (first(k) ? wiz.kind : !onlyMore));
       }
       const add = el("button", "btn primary");
       add.id = "wizAddAll";

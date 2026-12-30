@@ -9087,7 +9087,9 @@ box.appendChild(el("div", "sub", "Home teams, " + metro.name));
 const row = el("div", "wizlogos");
 if (!wiz.homeOff || wiz.homeFor !== metro.name + wiz.watch) {
 wiz.homeFor = metro.name + wiz.watch;
-wiz.homeOff = pro.filter((k) => wiz.kind && !wiz.watch.includes(k.split(":")[0]));
+const first = (k) => LEAGUES[k.split(":")[0]].first;
+const onlyMore = wiz.kind !== "college" && !pro.some(first);
+wiz.homeOff = pro.filter((k) => !(wiz.kind && wiz.watch.includes(k.split(":")[0])) && (first(k) ? wiz.kind : !onlyMore));
 }
 const add = el("button", "btn primary");
 add.id = "wizAddAll";
