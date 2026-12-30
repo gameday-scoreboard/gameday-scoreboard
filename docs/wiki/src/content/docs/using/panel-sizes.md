@@ -52,7 +52,7 @@ A 192x64 screen is a 128x64 panel's worth with a 64 pixel column beside it. Most
 - **Celebrations**, **the cards that take turns between games** and the scoreboard's messages between games, like **Today's NFL scores**, take the left 128x64, and the column beside them keeps your other favorites' games, or the time and date when there are none.
 - **Pictures** sit in the middle of the screen, with black around them.
 - **UFC**: the 128x64 picture on the left, and three more bouts from the card in the column. See [UFC](/using/ufc/#on-a-192x64-screen).
-- **[Two or four games at once](/using/games-on-screen/)** keep the 128x64 picture on the left, with the column dark.
+- **[Two or four games at once](/using/games-on-screen/)** keep the 128x64 picture on the left, and the column has two more of your favorites' games, or the time, the day and the date.
 
 ### Bigger screen: 256x64 and 128x128
 

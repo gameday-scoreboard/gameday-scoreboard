@@ -71,6 +71,7 @@
 #include "fx_playlists.h"
 #include "game_leaders.h"
 #include "story_rows.h"
+#include "board_turns.h"
 #include "boot_button.h"
 #include "guard.h"
 #include "ha_events.h"
@@ -661,9 +662,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The card for the board's game, laid out for width_px; font 0 when none is
   // due (pages/gameday-live.yaml draws it in turns with the line score).
   ::espn::LeadersCardText leaders_card(int width_px) const;
-  bool leaders_card_due() const;
-  // The card's turn ended: at halftime it shows once, for a whole turn.
-  void leaders_turn_taken();
+  // Which of the board's cards is up (board_turns.h). ready: a board_bit for each
+  // card pages/gameday-live.yaml has laid out for the game. It asks after each
+  // update and once a second.
+  ::espn::BoardCard board_card(uint8_t ready);
   // The win chance chart (win_chart.h) for the board's game, laid out w by
   // h: not ok when none is due, Win chance is off or the panel saw too
   // little of the game. pages/gameday-live.yaml draws it in turns with the
@@ -871,9 +873,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Once until the page goes down again (pages/weather.yaml's on_load).
   void weather_page_up();
   // The other scores list for a bigger screen's second area (other_scores.h):
-  // in Favorite teams, every favorite's game but the board's. Empty in the
+  // in Favorite teams, every favorite's game but the board's, or with
+  // `games` but the ones up on the two and four game screens. Empty in the
   // other modes. Main loop only.
-  void other_scores_view(::espn::OtherView &v) const;
+  void other_scores_view(::espn::OtherView &v, bool games = false) const;
   // After the game is Effects: the panel put the Effects page up itself,
   // between games, so the page's start doesn't count as somebody picking
   // it (no night skip, no lighting a dark panel). pages/effects.yaml.
@@ -904,7 +907,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool rotation_moving() const;
   bool fx_held() const { return this->fx_state_ != nullptr && this->fx_state_->held; }
   void set_fx_held(bool on);
-  int say_secs() const { return this->say_secs_; }
+  // How long the banner stays up. The page says how long its text rolls when
+  // it goes up (firmware/pages/message.yaml).
+  void set_say_roll_ms(uint32_t ms) { this->say_roll_ms_ = ms; }
+  uint32_t say_hold_ms() const { return ::espn::say_hold_ms(this->say_secs_, this->say_roll_ms_); }
   // The banner's look: a playlist's color and icon (playlists.h ListColor,
   // ListIcon) while it shows that playlist's name, white and no icon for
   // anything else. say_icon() is 1 up, 0 none.
@@ -1193,12 +1199,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void msg_show_(const std::string &page);
   std::string say_text_;
   int say_secs_{::espn::kSayDefaultSecs};
+  uint32_t say_roll_ms_{0};  // one pass of a rolling text, 0 when it stands still
   // When the banner went up. say_text_ keeps its words after
   // firmware/pages/message.yaml takes it down, so this says whether it is
-  // still up (say_up_). say_on_ is false once its seconds have passed.
+  // still up (say_up_). say_on_ is false once its time (say_hold_ms) has passed.
   uint32_t say_ms_{0};
   bool say_on_{false};
-  bool say_up_(uint32_t now) { return ::espn::say_up(this->say_on_, now, this->say_ms_, this->say_secs_); }
+  bool say_up_(uint32_t now) { return ::espn::say_up(this->say_on_, now, this->say_ms_, this->say_hold_ms()); }
   uint8_t say_mark_{0};
   // The entries on hand, [msg_from_, msg_from_ + msg_n_), one per line:
   // the saved text, or one read's window of the list (PSRAM).
@@ -1968,6 +1975,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t strip_quiet_ms_() const;
   // Favorite teams on Alternate: ms to the next flip, UINT32_MAX for none.
   uint32_t alt_flip_in_ms_() const;
+  bool fav_turn_ending_() const;
   // The day read in flight was stopped for Alternate's flip (strip_stop), so
   // it waits kStripRetryMs. Main loop only: set in loop(), read when the job
   // is applied, cleared when a day read starts.
@@ -2304,6 +2312,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::SportTurn turn;
     uint32_t tick_ms{0};
     bool golf_on{false};  // Golf was on at the last look (golf_stays)
+    bool golf_mine{false};  // and kept a dimmed night bright (golf_brightens). Main loop only.
     void (*show)(uint8_t sport){nullptr};
     bool (*board_shown)(){nullptr};
     ::espn::PrefsLiveSports live{};  // the chips in Live games, saved
@@ -2317,6 +2326,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
       ::espn::LiveList live;  // Live games: the games its last look found
       uint32_t live_ms{0};    // when, 0 for no look yet
       uint32_t look_ms{0};    // when a look for this list alone last started (games_look_due)
+      bool own_first{false};  // one was given up on: the board's own read goes before the next
       std::array<::espn::Spot, ::espn::kTilesMax> spots;  // the frame being drawn
       bool page{false};       // its page is the one put up
       uint32_t frame_ms{0};
@@ -2339,6 +2349,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool sport_busy_(uint32_t now) const;  // the page up is playing something a switch waits for
   bool f1_follows_() const;    // F1 is followed in this mode
   bool ufc_follows_() const;   // UFC is followed in this mode
+  bool ufc_chip_() const;      // by the Live games chip, so every bout counts
   void sport_put_(::espn::SportUp was);  // the page of what is up now, after `was`
   // fav_base_since_ and live_started_ms_ less the time a sport hid the board (turn_since)
   int64_t fav_turn_since_(int64_t now_epoch) const;
@@ -3086,6 +3097,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t ufc_held{0};  // the bout to hold on the board, for ufc_pick (ufc_read_held)
     uint32_t ufc_have{0};  // the bout whose document the page has
     ::espn::UfcFollow ufc_follow{};  // what the owner follows, for ufc_pick
+    bool ufc_any{false};  // the UFC chip shows every bout, for ufc_pick (ufc_chip_)
     ::espn::UfcCard ufc_card;
     ::espn::UfcBoutInfo ufc_info;
     ::espn::UfcResult ufc_result;
@@ -3177,6 +3189,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void apply_cup_job_(uint32_t now);
   bool fetch_upcoming_(const ::espn::Team *team, std::vector<::espn::Upcoming> &out);
   bool fetch_game_(const ::espn::Team *team, const Schedule &schedule, GameSnapshot &out);
+  uint32_t reads_taken_{0};  // game reads that came through, for GameSnapshot::read_no; worker task only
   // The game summary for the board's game (game_leaders.h), into j.leaders.
   bool fetch_leaders_(Job &j);
   // A summary read is due: the board's game is at a stage the card reads at,
@@ -3201,8 +3214,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
                           int64_t &watch_kickoff);
   // Each league's last such read. The scan's worker writes it; the main loop
   // reads it only while it applies that scan. A worker given up on can still
-  // be running then, as with job_: a wrong value mistimes one look.
-  std::array<::espn::LateDay, ::espn::kLeagueCount> late_day_{};
+  // be running then, as with job_: a wrong value mistimes one look. In PSRAM.
+  std::array<::espn::LateDay, ::espn::kLeagueCount> &late_day_{
+      psram_object<std::array<::espn::LateDay, ::espn::kLeagueCount>>()};
   // The mode the panel runs: the saved one, except that Favorites with none
   // set runs as Live games over every league (live_leagues_).
   // A sport playlist plays as Live games over its sports (sport_list_).
@@ -3401,7 +3415,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   static void hook_task_fn_(void *arg);
   void hook_post_();  // on the hook task: one post
   // The board game's scores as they went by, for the halftime and final
-  // tickers (score_log.h): about 1 KB of internal RAM for two games.
+  // tickers (score_log.h). The lists are in PSRAM, their text in internal RAM: up to
+  // about 1 KB a game, and that again while ESPN has a lower score than the list.
   ::espn::ScoreLog score_log_;
   // The board game's win chance over game time, for the chart at halftime
   // and the final (win_chart.h): about 3 KB for four games, in PSRAM.
@@ -3931,6 +3946,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The board's games' leaders (game_leaders.h): each one's summary as read
   // at halftime or the final, and the tries for it.
   ::espn::LeadersBook &leaders_{psram_object<::espn::LeadersBook>()};
+  ::espn::BoardTurns &board_turns_{psram_object<::espn::BoardTurns>()};  // main loop only
   Schedule &schedule_{psram_object<Schedule>()};  // in PSRAM
   uint32_t schedule_fetched_ms_{0};
   // Soccer: the fallback team's reads per competition (as Job::comps), the cup

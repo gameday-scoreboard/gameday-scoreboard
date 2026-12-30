@@ -1,0 +1,3 @@
+- try [pictures]: On the Pictures tab, open a picture and tap two or three of its When it plays switches quickly. All of them stay as you set them, and still are after you reload the page.
+- try: With Games at once on Two games or Four games and Live games playing, leave the panel up for an hour of games. Every score on it keeps up, and in volleyball the first point of a new set blinks gold.
+- bench: Send a problem report from a panel that knows two networks where one name starts with the other. Neither name is in it.

@@ -17,7 +17,7 @@ endif
 # parsers read (fixtures/espn_fields.json, scripts/espn_fixture_trim.py).
 PYTHON ?= python3
 
-TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_college_diamond build/test_smart_board build/test_wake_day build/test_schedule_walk build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_flights_trip build/test_flights_rare build/test_flights_empty build/test_frame_bands build/test_weather_page build/test_nws build/test_pirate build/test_tomorrow_io build/test_weather_sky build/test_weather_big build/test_weather_posters build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_boot_button build/test_boot_screen build/test_offline_restart build/test_score_strip build/test_sport_turn build/test_win_chart build/test_panel_shape build/test_frame_rows build/test_frame_guard build/test_screen_answer build/test_board_text build/test_read_pace
+TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_college_diamond build/test_smart_board build/test_wake_day build/test_schedule_walk build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_flights_trip build/test_flights_rare build/test_flights_empty build/test_frame_bands build/test_weather_page build/test_nws build/test_pirate build/test_tomorrow_io build/test_weather_sky build/test_weather_big build/test_weather_posters build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_boot_button build/test_boot_screen build/test_boot_big build/test_offline_restart build/test_score_strip build/test_sport_turn build/test_win_chart build/test_panel_shape build/test_frame_rows build/test_frame_guard build/test_screen_answer build/test_board_text build/test_read_pace
 # The Clock's looks (clock_looks.h).
 TEST_PROGRAMS += build/test_clock_looks
 # The media library's store (media_store.cpp).
@@ -62,6 +62,8 @@ TEST_PROGRAMS += build/test_catchup
 TEST_PROGRAMS += build/test_own_address
 # The end of a reply on a kept ESPN connection (reply_end.h).
 TEST_PROGRAMS += build/test_reply_end
+# A read ESPN forwards to a new address (forwarded_read.h).
+TEST_PROGRAMS += build/test_forwarded_read
 # A server the panel can't verify (cert_trust.h).
 TEST_PROGRAMS += build/test_cert_trust
 # The weather now from airport weather stations (weather_station.h).
@@ -78,6 +80,8 @@ TEST_PROGRAMS += build/test_png
 TEST_PROGRAMS += build/test_womens_hockey
 # The soccer leagues past MLS, the Premier League and the NWSL.
 TEST_PROGRAMS += build/test_soccer_leagues
+# The board's cards at halftime and the final, in turn (board_turns.h).
+TEST_PROGRAMS += build/test_board_turns
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
@@ -118,6 +122,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_trouble
 	./build/test_sport_turn
 	./build/test_win_chart
+	./build/test_board_turns
 	./build/test_flights
 	./build/test_flights_radar
 	./build/test_flights_sky
@@ -149,6 +154,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_frame_guard
 	./build/test_read_pace
 	./build/test_reply_end
+	./build/test_forwarded_read
 	./build/test_cert_trust
 	./build/test_screen_answer
 	./build/test_panels_near
@@ -182,6 +188,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_typed_join
 	./build/test_boot_button
 	./build/test_boot_screen
+	./build/test_boot_big
 	./build/test_offline_restart
 	./build/test_many_leagues
 	./build/test_lacrosse
@@ -329,6 +336,11 @@ build/test_win_chart: test_win_chart.cpp $(PARSER_OBJS) $(wildcard ../components
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_win_chart.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
+# The board's cards at halftime and the final, in turn (board_turns.h).
+build/test_board_turns: test_board_turns.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_board_turns.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
 # The owner's rotation: its text, its blob and the player (rotation.h).
 build/test_rotation: test_rotation.cpp $(wildcard ../components/gameday/*.h) ArduinoJson.h
 	@mkdir -p build
@@ -341,7 +353,7 @@ build/test_keep_score: test_keep_score.cpp ../components/gameday/keep_score.h ..
 	$(CXX) $(CXXFLAGS) test_keep_score.cpp -o $@ $(LDFLAGS)
 
 # The Smart board's rows: color tags, layout and font (smart_board.h).
-build/test_smart_board: test_smart_board.cpp ../components/gameday/smart_board.h ../components/gameday/panel_text.h ../components/gameday/showing.h ../components/gameday/favorites.h
+build/test_smart_board: test_smart_board.cpp ../components/gameday/smart_board.h ../components/gameday/panel_text.h ../components/gameday/showing.h ../components/gameday/favorites.h ../components/gameday/poll_timing.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_smart_board.cpp -o $@ $(LDFLAGS)
 
@@ -595,6 +607,11 @@ build/test_reply_end: test_reply_end.cpp ../components/gameday/reply_end.h $(wil
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -Ireply_stubs test_reply_end.cpp -o $@ $(LDFLAGS)
 
+# On the same stand-in, given a status for each reply.
+build/test_forwarded_read: test_forwarded_read.cpp $(addprefix ../components/gameday/,forwarded_read.h reply_end.h cert_trust.h captive.h) $(wildcard reply_stubs/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -Ireply_stubs test_forwarded_read.cpp -o $@ $(LDFLAGS)
+
 # Which servers the panel reads from when it can't verify them (cert_trust.h).
 build/test_cert_trust: test_cert_trust.cpp ../components/gameday/cert_trust.h ../components/gameday/gameday.cpp ../components/gameday/logo_cache.cpp
 	@mkdir -p build
@@ -781,6 +798,11 @@ build/test_typed_join: test_typed_join.cpp ../components/gameday/typed_join.h
 build/test_boot_screen: test_boot_screen.cpp ../components/gameday/startup.h ../components/gameday/typed_join.h ../components/saved_networks/fix_step.h ../components/saved_networks/hotspot_use.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -I../components/saved_networks test_boot_screen.cpp -o $@ $(LDFLAGS)
+
+# The same screens' words and places on a screen bigger than 128x64.
+build/test_boot_big: test_boot_big.cpp ../components/gameday/boot_big.h ../components/gameday/panel_text.h ../components/gameday/startup.h ../components/gameday/typed_join.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_boot_big.cpp -o $@ $(LDFLAGS)
 
 # Holding the button: what letting go does at each hold time, and the hold
 # lighting a panel the night schedule has dark.
