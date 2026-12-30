@@ -255,6 +255,58 @@ test("a picture deleted without the answer arriving leaves the list", async ({ p
   await expect(page.locator("#libCount")).toHaveText("Yours (0)");
 });
 
+test("several pictures deleted without the answer arriving leave the list, though the first read after it fails", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "One" }, { n: "Two" }, { n: "Three" }] });
+  await page.clock.install();
+  await page.goto("/#pictures");
+  await expect(page.locator("#libCount")).toHaveText("Yours (3)");
+  await stopClock(page);
+  let gone = 0, reads = 0;
+  await page.route("**/gameday/library?delete=*", async (route) => { await route.fetch(); gone++; });  // and no answer
+  await page.route("**/gameday/library?_=*", (route) => (reads++ ? route.fallback() : route.abort()));
+  await page.locator("#libSelect").click();
+  await page.getByRole("checkbox", { name: /One/ }).click();
+  await page.getByRole("checkbox", { name: /Three/ }).click();
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#libDel").click();
+  await expect.poll(() => gone).toBe(1);
+  await page.clock.fastForward(31000);
+  await expect(page.locator("#toast")).toHaveText("The panel didn't answer. Check the list before you try again.");
+  await expect.poll(async () => { await page.clock.runFor(1000); return page.locator("#libCount").textContent(); }, { timeout: 20000 }).toBe("Yours (1)");
+  expect(reads).toBe(2);
+});
+
+test("the list is read again when the panel comes back, so a picture that got in as it dropped off shows", async ({ page, request }) => {
+  const isStream = (r) => new URL(r.url()).pathname === "/events";
+  const put = (library, fail) => request.post("/_reset", { data: { library, fail } });
+  await put({ present: true });
+  await page.goto("/#pictures");
+  await expect(page.locator("#libCount")).toHaveText("Yours (0)");
+  const ended = new Promise((ok) => {
+    for (const ev of ["requestfinished", "requestfailed"]) page.on(ev, (r) => isStream(r) && ok());
+  });
+  const kept = { present: true, items: [{ n: "Fireworks" }] };
+  await put(kept, ["events"]);
+  await ended;
+  await expect(page.locator("#libCount")).toHaveText("Yours (0)");
+  const back = page.waitForResponse((r) => isStream(r) && r.status() === 200);
+  await put(kept, []);
+  await back;
+  await expect(page.locator("#libCount")).toHaveText("Yours (1)");
+});
+
+test("a list the panel never answers for is asked for again after half a minute", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }] });
+  let reads = 0;
+  await page.route("**/gameday/library?_=*", (route) => { if (reads++) return route.fallback(); });
+  await page.clock.install();
+  await page.goto("/");
+  await expect.poll(() => reads).toBe(1);
+  await page.clock.fastForward(31000);
+  await expect.poll(async () => { await page.clock.runFor(1000); return reads; }).toBe(2);
+  await expect(page.locator('.tabbar [data-tab="pictures"]')).toBeVisible();
+});
+
 test("a file name with an emoji at the 31st character is cut after it, never through it", async ({ page, request }) => {
   await reset(request, { present: true });
   await page.goto("/#pictures");

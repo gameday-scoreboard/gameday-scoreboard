@@ -8014,7 +8014,8 @@ test("a picture the panel stops answering in the middle of says so, and the next
   await expect(page.locator("#picNote")).toHaveText(PIC_NEXT);
 });
 
-for (const cut of [false, true]) test("a restore the panel never answers says so" + (cut ? ", nor one cut off after its first line" : ""), async ({ page, request }) => {
+const RESTORE_LATE = "The panel didn't answer, so the backup may have been restored. Check the settings, or restore it again.";
+for (const cut of [false, true]) test("a restore the panel never answers says it may be in" + (cut ? ", and so does one cut off after its first line" : ""), async ({ page, request }) => {
   await reset(request);
   const doc = await (await request.get("/gameday/settings")).json();
   await hang(request, "/gameday/settings");
@@ -8039,7 +8040,65 @@ for (const cut of [false, true]) test("a restore the panel never answers says so
   await page.setInputFiles("#bkFile", { name: "den.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)) });
   await expect.poll(() => hung(request, "/gameday/settings")).toBe(1);
   await page.clock.fastForward(33000);
-  await expect(page.locator("#toast")).toHaveText("Device did not respond. Try again.");
+  await expect(page.locator("#bkNote")).toHaveText(RESTORE_LATE);
+});
+
+// The panel takes these posts and says 200, and the connection drops before
+// the body: route.fulfill can't, so the page's fetch does it.
+const dropBody = (page, path, times = 1) => page.addInitScript(([path, times]) => {
+  const real = window.fetch;
+  window.dropped = 0;
+  window.fetch = async (url, init) => {
+    const r = await real(url, init);
+    if (url !== path || !init || init.method !== "POST" || window.dropped >= times) return r;
+    window.dropped++;
+    return new Response(new ReadableStream({ start: (c) => c.error(new TypeError("network error")) }), { status: r.status });
+  };
+}, [path, times]);
+
+test("a restore whose answer drops after its 200 isn't called restored, and the page shows what the panel has", async ({ page, request }) => {
+  await reset(request);
+  const doc = await (await request.get("/gameday/settings")).json();
+  await dropBody(page, "/gameday/settings");
+  await page.goto("/");
+  await expect(page.locator('#modes button[data-mode="4"]')).toHaveAttribute("aria-pressed", "true");
+  await tab(page, "device");
+  await open(page, "device/backup");
+  await page.clock.install();
+  await stopClock(page);  // so no poll reads the state, only what the restore asks for
+  page.once("dialog", (d) => d.accept());
+  await page.setInputFiles("#bkFile", { name: "den.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ ...doc, mode: 5 })) });
+  await expect(page.locator("#bkNote")).toHaveText(RESTORE_LATE);
+  expect((await deviceState(request)).mode).toBe(5);
+  await page.clock.runFor(1000);
+  await expect(page.locator('#modes button[data-mode="5"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a playlist save whose answer drops after its 200 goes again, so what the panel left out is said", async ({ page, request }) => {
+  // The page is told of room for 17; the panel keeps 16.
+  const lists = Array.from({ length: 16 }, (_, i) => ({ n: "List " + (i + 1), f: [0] }));
+  await reset(request, { lists, listmax: 17 });
+  await dropBody(page, "/gameday/settings");
+  await page.goto("/");
+  await tab(page, "teams");
+  await open(page, "teams/playlists");
+  await page.locator("#listAdd").click();
+  await expect(page.locator("#toast")).toHaveText("The panel didn't keep the playlist Playlist 17");
+  expect(await page.evaluate(() => window.dropped)).toBe(1);
+  await expect(page.locator("#listCtls .plist")).toHaveCount(16);
+});
+
+test("Keep score: a tap whose answer drops after its 200 keeps the game up, with the panel's score", async ({ page, request }) => {
+  await reset(request, {});
+  await request.post("/gameday/keep", { form: { do: "start", game: "pingpong", left: "Sam", right: "Alex" } });
+  await dropBody(page, "/gameday/keep");
+  await page.goto("/#keep");
+  await expect(keeper(page)).toBeVisible();
+  await page.locator(".khalf").first().click();
+  await expect(page.locator("#toast")).toHaveText(/^Device did not respond/);
+  await expect(page.locator(".khalf b").first()).toHaveText("1");
+  await expect(keeper(page)).toBeVisible();
+  expect((await keepDoc(request)).sides[0].score).toBe(1);
 });
 
 // A Wi-Fi card post the panel takes (or, with lost, never gets) and the page never hears back about.
@@ -8136,6 +8195,26 @@ test("a network forgotten without the answer arriving leaves the list, and one n
   }
 });
 
+for (const [at, name] of [[0, "Home"], [1, "iPhone"]])
+  test(`a second Forget on ${name}, gone since a first one whose answer was lost, says it's forgotten`, async ({ page, request }) => {
+    const f = await netForm(page, request, [{ ssid: "Home", connected: true }, { ssid: "iPhone", connected: false }]);
+    page.on("dialog", (d) => d.accept());
+    const taken = await unheard(page, "**/gameday/wifi?forget=*");
+    await page.route("**/gameday/wifi?_=*", (route) => route.abort());  // the list isn't read either
+    await page.clock.install();
+    await f.rows.nth(at).locator("button").click();
+    await expect.poll(() => taken.length).toBe(1);
+    await page.clock.fastForward(ANSWER_MS);
+    await expect(page.locator("#toast")).toHaveText(LATE);
+    await expect(f.rows).toHaveCount(2);
+    // The panel answers again: 404, as it no longer has the network.
+    await page.unrouteAll();
+    await f.rows.nth(at).locator("button").click();
+    await expect(page.locator("#toast")).toHaveText("Forgot " + name);
+    await expect(f.rows).toHaveCount(1);
+    await expect(f.rows.nth(0).locator("label small")).toHaveText("Connected");
+  });
+
 for (const [lost, said] of [[false, "The panel is on Cabin now."], [true, "The panel can't switch to Cabin right now. It's still on Home."]])
   test("a switch the page never hears back about is looked up: " + said, async ({ page, request }) => {
     const f = await netForm(page, request);
@@ -8164,6 +8243,29 @@ test("a look for networks that never reached the panel doesn't say there are non
   await expect.poll(async () => { await page.clock.runFor(1500); return page.locator("#netScanMsg").textContent(); })
     .toBe("The panel didn't answer. Type the network's name below, or look again.");
 });
+
+for (const looking of [false, true])
+  test("Look again with no answer " + (looking ? "from a panel that is looking lists what it finds" : "says the list may be an earlier one"), async ({ page, request }) => {
+    await netForm(page, request);
+    await page.locator("#netAdd").click();
+    const picks = page.locator("#netNearby .netpick");
+    await expect(picks).toHaveCount(4);
+    const taken = await unheard(page, "**/gameday/wifi?scan=1", true);
+    let reads = 0;
+    await page.route("**/gameday/wifi?_=*", async (route) => {
+      const r = await route.fetch();
+      await route.fulfill({ response: r, json: { ...(await r.json()), scanning: looking && !reads++ } });
+    });
+    await page.clock.install();
+    await page.locator("#netRescan").click();
+    await expect.poll(() => taken.length).toBe(1);
+    await page.clock.fastForward(ANSWER_MS);
+    await expect.poll(async () => { await page.clock.runFor(1500); return page.locator("#netRescan").isEnabled(); }).toBe(true);
+    await expect(picks).toHaveCount(4);
+    const msg = page.locator("#netScanMsg");
+    if (looking) await expect(msg).toBeHidden();
+    else await expect(msg).toHaveText("The panel didn't answer, so this list may be from an earlier look. Look again, or type the network's name below.");
+  });
 
 for (const { name, open, tap, said } of [
   {

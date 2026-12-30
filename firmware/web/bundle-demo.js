@@ -1993,7 +1993,8 @@ clearTimeout(timer);
 };
 const SLOW_MS = 30000;
 const sendMs = (bytes) => SLOW_MS + bytes / 8;
-const withJson = async (r) => ({ ok: r.ok, status: r.status, j: await r.json().catch(() => ({})) });
+const jsonOf = (r) => r.json().catch((e) => { if (r.ok) throw e; return {}; });
+const withJson = async (r) => ({ ok: r.ok, status: r.status, j: await jsonOf(r) });
 const LATE = "The panel didn't answer. Check the list before you try again.";
 const whyNot = (e) => (e.name === "AbortError" ? "no answer" : e.message || "network");
 const post = async (id, action, params, attempt = 0) => {
@@ -2215,7 +2216,7 @@ const r = await fetchIn(url, opts, async (r) => ({
 ok: r.ok,
 status: r.status,
 no: r.status === 409 && (await r.json().catch(() => ({}))),
-skipped: r.ok && url === "/gameday/settings" ? (await r.json().catch(() => ({}))).skipped || [] : [],
+skipped: r.ok && url === "/gameday/settings" ? (await jsonOf(r)).skipped || [] : [],
 }));
 if (r.ok) savedAt = Date.now();
 if (r.skipped.length) {
@@ -5372,7 +5373,7 @@ keepChain = keepChain.then(async () => {
 let why;
 try {
 const r = await fetchIn("/gameday/keep", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: qs(typeof params === "function" ? params() : params) },
-async (a) => ({ ok: a.ok, status: a.status, body: await a.json().catch(() => ({})) }));
+async (a) => ({ ok: a.ok, status: a.status, body: await jsonOf(a) }));
 if (r.ok) { keepTaps++; keepTake(r.body, true); return true; }
 why = r.body.error || "The panel didn't take that (HTTP " + r.status + ")";
 } catch (e) {
@@ -6065,8 +6066,8 @@ r.ok ? "" : (await r.json().catch(() => ({}))).error || "The panel answered " + 
 const libLoad = async (tries = 0) => {
 const saves = libSaves;
 try {
-const r = await fetch("/gameday/library?_=" + Date.now(), { cache: "no-store" });
-const j = r.ok ? await r.json() : null;
+const { r, j } = await fetchIn("/gameday/library?_=" + Date.now(), { cache: "no-store" },
+async (r) => ({ r, j: r.ok ? await r.json() : null }), SLOW_MS);
 if (saves !== libSaves) return;
 L = j && j.present ? j : null;
 libKnown = r.ok || r.status === 404;
@@ -6159,8 +6160,8 @@ if (r.error) break;
 }
 libPick = null;
 libRender();
-libLoad();
-if (j.error) { toast(j.error); return; }
+libLoad(j.late ? 2 : 0);
+if (j.error) { toast(j.late ? LATE : j.error); return; }
 toast("Deleted " + plural(j.deleted ?? ids.length, "picture"));
 };
 const libLayer = (label, html, leave) => {
@@ -6895,7 +6896,8 @@ let r;
 try {
 r = await fetchIn("/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body }, withJson, sendMs(body.length));
 } catch (_) {
-toast("Device did not respond. Try again.");
+backupNote("The panel didn't answer, so the backup may have been restored. Check the settings, or restore it again.");
+scheduleState(APPLY_MS + 100);
 return;
 }
 const j = r.j;
@@ -8485,6 +8487,11 @@ b.disabled = true;
 try {
 const r = await fetchIn("/gameday/wifi?forget=" + encodeURIComponent(n.ssid), { method: "POST" }, withJson);
 const j = r.ok ? r.j : null;
+if (r.status === 404) {
+toast("Forgot " + n.ssid);
+if (n.connected && others.length) followMove(); else loadNetworks(2);
+return;
+}
 if (!j) toast("Could not forget " + n.ssid);
 else if (j.moving) {
 toast("Forgot " + n.ssid + ". Moving to " + (others.length > 1 ? "the next saved network" : next) + " now");
@@ -8623,12 +8630,14 @@ j = null;
 continue;
 }
 if (!j.scanning) break;
+asked = true;  // it's looking, so only its answer got lost
 }
 if (run !== scanRun) return;
 again.disabled = false;
 if (j) renderNetworks(j);
 if (!j || (!asked && !othersNear(j).length)) return scanMsg("The panel didn't answer. Type the network's name below, or look again.");
 renderNearby(j);
+if (!asked) scanMsg("The panel didn't answer, so this list may be from an earlier look. Look again, or type the network's name below.");
 };
 const openNetForm = (open) => {
 $("#netForm").hidden = !open;
@@ -10427,7 +10436,7 @@ es.onopen = () => {
 setConn(true);
 answered();
 if (Date.now() - stateLanded > 1000) fetchState();
-if (streamOpened) loadNetworks(2);
+if (streamOpened) { loadNetworks(2); libLoad(2); }
 streamOpened = true;
 };
 es.onerror = () => { setConn(false); fetchState(); };

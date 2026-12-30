@@ -1918,8 +1918,11 @@ const homeColleges = (state) => {
   // about 50 KB a second, so weak Wi-Fi has room to finish.
   const SLOW_MS = 30000;
   const sendMs = (bytes) => SLOW_MS + bytes / 8;
-  // For fetchIn's read: the answer with its JSON, {} when it has none.
-  const withJson = async (r) => ({ ok: r.ok, status: r.status, j: await r.json().catch(() => ({})) });
+  // An answer's JSON. A 200 whose body never arrives is no answer, so that
+  // throws; a refusal without one is {}.
+  const jsonOf = (r) => r.json().catch((e) => { if (r.ok) throw e; return {}; });
+  // For fetchIn's read: the answer with its JSON.
+  const withJson = async (r) => ({ ok: r.ok, status: r.status, j: await jsonOf(r) });
   // The panel takes one request at a time, so one the page gave up on may
   // still go through: the owner looks before doing it again.
   const LATE = "The panel didn't answer. Check the list before you try again.";
@@ -2195,7 +2198,7 @@ const homeColleges = (state) => {
         ok: r.ok,
         status: r.status,
         no: r.status === 409 && (await r.json().catch(() => ({}))),
-        skipped: r.ok && url === "/gameday/settings" ? (await r.json().catch(() => ({}))).skipped || [] : [],
+        skipped: r.ok && url === "/gameday/settings" ? (await jsonOf(r)).skipped || [] : [],
       }));
       if (r.ok) savedAt = Date.now();
       // False shows the panel's own values again and keeps a "saved" toast away.
@@ -5881,7 +5884,7 @@ const homeColleges = (state) => {
       let why;
       try {
         const r = await fetchIn("/gameday/keep", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: qs(typeof params === "function" ? params() : params) },
-          async (a) => ({ ok: a.ok, status: a.status, body: await a.json().catch(() => ({})) }));
+          async (a) => ({ ok: a.ok, status: a.status, body: await jsonOf(a) }));
         if (r.ok) { keepTaps++; keepTake(r.body, true); return true; }
         why = r.body.error || "The panel didn't take that (HTTP " + r.status + ")";
       } catch (e) {
@@ -6656,9 +6659,10 @@ const homeColleges = (state) => {
   const libLoad = async (tries = 0) => {
     const saves = libSaves;
     try {
-      const r = await fetch("/gameday/library?_=" + Date.now(), { cache: "no-store" });
-      // Firmware older than the library has no such route.
-      const j = r.ok ? await r.json() : null;
+      // Behind the tiles' files on the panel's one-at-a-time web server, so it
+      // gets the longer limit. Firmware older than the library has no such route.
+      const { r, j } = await fetchIn("/gameday/library?_=" + Date.now(), { cache: "no-store" },
+        async (r) => ({ r, j: r.ok ? await r.json() : null }), SLOW_MS);
       // Asked before a change was in, so it may not have it: that change reads its own.
       if (saves !== libSaves) return;
       L = j && j.present ? j : null;
@@ -6762,8 +6766,8 @@ const homeColleges = (state) => {
     libRender();
     // Some may have gone before a failed save: the list comes back from the
     // panel either way.
-    libLoad();
-    if (j.error) { toast(j.error); return; }
+    libLoad(j.late ? 2 : 0);
+    if (j.error) { toast(j.late ? LATE : j.error); return; }
     toast("Deleted " + plural(j.deleted ?? ids.length, "picture"));
   };
   // A sheet over the page; Escape, the backdrop or close() takes it down.
@@ -7622,7 +7626,9 @@ const homeColleges = (state) => {
     try {
       r = await fetchIn("/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body }, withJson, sendMs(body.length));
     } catch (_) {
-      toast("Device did not respond. Try again.");
+      // The panel takes the backup before it answers.
+      backupNote("The panel didn't answer, so the backup may have been restored. Check the settings, or restore it again.");
+      scheduleState(APPLY_MS + 100);
       return;
     }
     const j = r.j;
@@ -9437,6 +9443,12 @@ const homeColleges = (state) => {
         try {
           const r = await fetchIn("/gameday/wifi?forget=" + encodeURIComponent(n.ssid), { method: "POST" }, withJson);
           const j = r.ok ? r.j : null;
+          // Not on the panel's list: an earlier try took it off and its answer got lost.
+          if (r.status === 404) {
+            toast("Forgot " + n.ssid);
+            if (n.connected && others.length) followMove(); else loadNetworks(2);
+            return;
+          }
           if (!j) toast("Could not forget " + n.ssid);
           else if (j.moving) {
             toast("Forgot " + n.ssid + ". Moving to " + (others.length > 1 ? "the next saved network" : next) + " now");
@@ -9594,12 +9606,14 @@ const homeColleges = (state) => {
         continue;
       }
       if (!j.scanning) break;
+      asked = true;  // it's looking, so only its answer got lost
     }
     if (run !== scanRun) return;
     again.disabled = false;
     if (j) renderNetworks(j);
     if (!j || (!asked && !othersNear(j).length)) return scanMsg("The panel didn't answer. Type the network's name below, or look again.");
     renderNearby(j);
+    if (!asked) scanMsg("The panel didn't answer, so this list may be from an earlier look. Look again, or type the network's name below.");
   };
   const openNetForm = (open) => {
     $("#netForm").hidden = !open;
@@ -11600,13 +11614,14 @@ const homeColleges = (state) => {
       try { onState(JSON.parse(ev.data)); } catch (_) {}
     });
     // A stream that opens again follows a restart or a move to another
-    // network, either of which can change the saved networks list.
+    // network, either of which can change the saved networks list. A picture
+    // sent or deleted as the panel dropped off may be in or gone, too.
     es.onopen = () => {
       setConn(true);
       answered();
       // At page open the first read is usually still on its way.
       if (Date.now() - stateLanded > 1000) fetchState();
-      if (streamOpened) loadNetworks(2);
+      if (streamOpened) { loadNetworks(2); libLoad(2); }
       streamOpened = true;
     };
     // A dropped stream is often only a phone waking up; ask the panel before
