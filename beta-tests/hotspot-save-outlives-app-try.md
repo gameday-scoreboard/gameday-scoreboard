@@ -1,1 +1,1 @@
-- bench: With the panel's Wi-Fi out, send a wrong password from the app, then save the right network on the panel's hotspot page about 25 seconds later. The page says Joining, not Couldn't join, and the panel ends up on that network.
+- bench: Wi-Fi out: send a wrong password from the app, then save the right network on the hotspot page 25 seconds later. The page says Joining, not Couldn't join, and the panel joins it.
