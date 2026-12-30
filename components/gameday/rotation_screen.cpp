@@ -138,6 +138,8 @@ void GamedayComponent::set_rotations_(const std::string &text) {
 
 void GamedayComponent::set_rotation_(bool on) {
   RotState *r = this->rotation_;
+  if (r != nullptr && on)
+    this->sport_unhold_();
   if (r == nullptr || on == this->rotating())
     return;
   if (!on) {
@@ -221,6 +223,7 @@ void GamedayComponent::rot_show_now_(int place, const std::string &what, bool ke
     ESP_LOGI(TAG, "Show now: the screen is dark");
     return;
   }
+  this->sport_unhold_();
   const RotList &l = r->store.list[r->store.playing - 1];
   const uint8_t held = keep ? (uint8_t) (row + 1) : 0;
   if (r->store.held != held) {
