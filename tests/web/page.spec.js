@@ -7203,6 +7203,8 @@ test("the game events card saves the heads-up and the webhook, refuses https, an
   await expect(page.locator("#evPregame")).toHaveValue("15");
   await page.locator("#evPregame").selectOption("30");
   await expectSet(request, { pregame: "30" });
+  // Its message comes once the panel has the choice, and would replace the next one.
+  await expect(page.locator("#toast")).toHaveText("Heads-up 30 minutes before the start");
 
   await page.locator("#evHook").fill("https://example.com/hook");
   await page.locator("#evSave").click();
