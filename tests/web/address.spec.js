@@ -165,3 +165,48 @@ test("after the restart of a restored panel size, a taken address is said", asyn
   await expect(page.locator("#toast")).toHaveText("Something else on your Wi-Fi uses printer.local, so that address wasn't restored.");
   await expect(page.locator("#ownNote")).toContainText("Something else on your Wi-Fi already uses that name.");
 });
+
+test("a new address another page took away meanwhile isn't opened", async ({ page, request, baseURL }) => {
+  await reset(request, { addr: "den" }, ["addrcheck"]);
+  // Nothing on the network has the new name, as the panel never took it.
+  await page.route((url) => url.hostname === "garage.local", (route) => route.abort("namenotresolved"));
+  await openRow(page, at(baseURL, "den.local"), "name");
+  await page.locator("#ownAddr").fill("garage");
+  await page.locator("#ownSave").click();
+  await expect.poll(async () => (await state(request)).addr_try).toBe("garage");
+  await request.post("/gameday/set?addr=");
+  await host(page).toBe(NAME + ".local");
+  await expect(page.locator("#favAdd")).toBeEnabled();
+  expect((await state(request)).addr).toBe("");
+});
+
+test("a read refused during a restore's restart doesn't move the page early", async ({ page, request, baseURL }) => {
+  await reset(request, { addr: "den" });
+  await openRow(page, at(baseURL, "den.local"), "backup");
+  let refuse, asked;
+  const held = new Promise((r) => (refuse = r)), under = new Promise((r) => (asked = r));
+  await page.route("**/gameday/state?*", async (route) => {
+    asked();
+    await held;
+    await route.fulfill({ status: 403, body: "" });
+  }, { times: 1 });
+  await request.post("/_push?name=" + encodeURIComponent("Game Status"));
+  await under;
+  await restore(page, { addr: "", panels: 1 });
+  await expect(page.locator("#gone")).toContainText("Restarting with the restored panel size.");
+  // Any move to the original address: waitAtHome's carries what to check there.
+  const moved = page.waitForRequest((r) => r.isNavigationRequest() && new URL(r.url()).hostname === NAME + ".local");
+  refuse();
+  expect(new URL((await moved).url()).searchParams.get("want")).toContain('"panels":"1"');
+});
+
+test("after the restart of a restored panel size, an address that wasn't removed is said", async ({ page, request, baseURL }) => {
+  // The import is what puts the empty address with the size to check.
+  await reset(request, { addr: "den" });
+  await openRow(page, at(baseURL, "den.local"), "backup");
+  await restore(page, { addr: "", panels: 1 });
+  await expect(page.locator("#gone")).toContainText("Restarting");
+  await request.post("/gameday/set?addr=den");  // the flash still had it
+  await expect(page.locator("#toast")).toHaveText("The panel couldn't remove its own address. Try again under Name and address.", { timeout: 40000 });
+  await host(page).toBe(NAME + ".local");
+});

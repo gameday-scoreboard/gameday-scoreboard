@@ -36,6 +36,8 @@ static mdns_ip_addr_t addr_of(uint32_t ip) {
   a.addr.u_addr.ip4.addr = __builtin_bswap32(ip);
   return a;
 }
+
+static bool stop_answering(const char *name) { return mdns_delegate_hostname_remove(name) == ESP_OK; }
 #endif
 
 void GamedayComponent::own_address(char (&to)[::espn::kAddrMax + 1]) {
@@ -99,7 +101,7 @@ void GamedayComponent::use_addr_(const char *name) {
   OwnAddr &own = this->own_addr_;
 #ifdef USE_MDNS
   if (own.a.answering)
-    mdns_delegate_hostname_remove(own.a.saved);
+    ::espn::addr_drop(own.a, own.a.saved, stop_answering);
 #endif
   own.a.answering = false;
   own.a.saved_taken = false;
@@ -131,6 +133,8 @@ static bool answer_to(const char *name, uint32_t ip) {
 void GamedayComponent::addr_tick_() {
 #ifdef USE_MDNS
   OwnAddr &own = this->own_addr_;
+  if (!::espn::addr_drop_again(own.a, stop_answering))
+    return;
   const uint32_t now = millis();
   // panels_self_ writes it, on this loop. 0 until mDNS has started and the
   // panel is on a network.
@@ -139,7 +143,7 @@ void GamedayComponent::addr_tick_() {
     // Off the network, or on another one, where something else can have the
     // name: the panel stops answering to it and asks again.
     const bool answered = own.a.answering;
-    if (answered && mdns_delegate_hostname_remove(own.a.saved) != ESP_OK)
+    if (answered && !stop_answering(own.a.saved))
       return;  // no memory for it: tried again on the next loop
     ::espn::addr_left(own.a);
     own.ip = ip;
@@ -188,7 +192,7 @@ void GamedayComponent::addr_tick_() {
       own.a.wanted[0] = '\0';
       answers = own.a.answering = true;
     } else {
-      mdns_delegate_hostname_remove(own.a.wanted);
+      ::espn::addr_drop(own.a, own.a.wanted, stop_answering);
       own.a.unsaved = true;
     }
   }

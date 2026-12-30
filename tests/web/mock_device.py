@@ -105,7 +105,8 @@ screen shows and Serpentine: the request is answered and nothing changes;
 "nosave_restart" is the same save failing with the panel restarting anyway
 (4 seconds of no answers, then back as it was).
 "addrnosave" is one that can't save its own address, and "addrwait" one that
-saves it and never gets as far as answering to it.
+saves it and never gets as far as answering to it. "addrcheck" is one still
+checking a new address: the old one stays until another request comes.
 "nosave_hook" is the same for the game events' webhook and heads-up, which
 work until a restart ("hooksaved" false in the state), "late_hook" a webhook
 saved 600 ms after the panel answers, "lost_hook" one it answers for and
@@ -1267,6 +1268,9 @@ def addr_want(name):
         return
     if "addrwait" in FAIL and name:  # and one that never gets as far as answering to it
         STATE["addr"], STATE["addr_try"], STATE["addr_note"] = name, "", "checking"
+        return
+    if "addrcheck" in FAIL and name:
+        STATE["addr_try"], STATE["addr_note"] = name, "checking"
         return
     taken = name in ADDR_TAKEN
     STATE["addr_try"], STATE["addr_note"] = (name, "taken") if taken else ("", "")

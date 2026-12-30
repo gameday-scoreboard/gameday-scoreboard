@@ -62,11 +62,39 @@ struct OwnAddress {
   bool answering{false};        // the panel answers to saved
   bool unsaved{false};          // the flash didn't take the last change, so saved stands
   uint32_t taken_ms{0};         // when saved_taken was last found
+  // Names mDNS had no memory to stop answering to: tried again until it has.
+  // Two, as the panel answers to two at most, saved and wanted.
+  char leaving[2][kAddrMax + 1]{};
 };
 
 inline void addr_copy(char (&to)[kAddrMax + 1], const char *from) {
   strncpy(to, from, kAddrMax);
   to[kAddrMax] = '\0';
+}
+
+// Stops answering to name. remove(name) is false when mDNS had no memory for
+// it, and the name is kept for addr_drop_again.
+template<typename F> void addr_drop(OwnAddress &a, const char *name, F remove) {
+  if (remove(name))
+    return;
+  for (auto &left : a.leaving) {
+    if (left[0] == '\0' || strcmp(left, name) == 0) {
+      addr_copy(left, name);
+      return;
+    }
+  }
+}
+
+// Every loop, before anything is asked or answered to: a name that comes back
+// would otherwise be taken away again after it. True once none is left.
+template<typename F> bool addr_drop_again(OwnAddress &a, F remove) {
+  bool none = true;
+  for (auto &left : a.leaving) {
+    if (left[0] != '\0' && remove(left))
+      left[0] = '\0';
+    none = none && left[0] == '\0';
+  }
+  return none;
 }
 
 // What the device page and the apps are told, about wanted while there is

@@ -2118,7 +2118,7 @@ const r = await fetch("/gameday/state?_=" + left, { cache: "no-store", signal: c
 reached = true;
 answered();
 if (!connected && !restart && Date.now() - streamAt > 10000) connect();
-if (r.status === 403 && ownHere() && !ownBusy && !ownLeaving) {
+if (r.status === 403 && ownHere() && !stopped && !ownBusy && !ownLeaving) {
 stopped = true;
 location.replace(ownUrl(S.name) + "/" + location.hash);
 }
@@ -6708,11 +6708,18 @@ if (say && say.small) note.appendChild(el("small", "", say.small));
 const ownOutcome = async (name, here) => {
 const end = Date.now() + OWN_WAIT_MS;
 ownLeaving = here;
+let missed = 0;
 while (Date.now() < end) {
 await pause(700);
 try {
 const got = await fetchIn("/gameday/state?_=" + Date.now(), { cache: "no-store" }, async (r) => ({ status: r.status, doc: r.ok ? await r.json() : null }));
-if (here && got.status === 403) return "ok";
+if (here && got.status === 403) {
+if (!name) return "ok";
+try {
+await fetchIn(ownUrl(name) + "/gameday/state?_=" + Date.now(), { mode: "no-cors", cache: "no-store" }, undefined, 2500);
+return "ok";
+} catch (_) { if (++missed === 3) return ""; }
+}
 if (got.doc && ownDone(got.doc, name)) return "ok";
 if (got.doc && got.doc.addr_note === "unsaved") { ownLeaving = false; return "unsaved"; }
 if (got.doc && got.doc.addr_try === name && got.doc.addr_note === "taken") { ownLeaving = false; return "taken"; }
@@ -6785,6 +6792,8 @@ sessionStorage.removeItem(WANT_KEY);
 } catch (_) {}
 if (w && w.want && Date.now() - w.at < 10 * 60 * 1000 && !landedAs(w.want)(S))
 toast("The panel restarted without that change. Try again.");
+else if (w && w.want && w.want.addr === "" && S.addr && Date.now() - w.at < 10 * 60 * 1000)
+toast("The panel couldn't remove its own address. Try again under Name and address.");
 else if (w && w.want && w.want.addr && !ownDone(S, w.want.addr) && Date.now() - w.at < 10 * 60 * 1000)
 ownOutcome(w.want.addr, false).then((end) => {
 if (end === "taken") toast("Something else on your Wi-Fi uses " + w.want.addr + ".local, so that address wasn't restored.");
@@ -6914,7 +6923,7 @@ if (typeof doc.panels === "number" && took("panels")) want.panels = (doc.rows ||
 if (typeof doc.big === "string" && took("big")) want.big = doc.big;
 if (typeof doc.serpentine === "boolean" && took("serpentine")) want.serpentine = doc.serpentine;
 const size = want.panels !== undefined && (!S || want.panels !== shapeOf(S));
-if (moves && addr) want.addr = addr;
+if (moves) want.addr = addr;
 if (here) {
 waitAtHome(ownUrl(S.name), "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page opens again at " + S.name + ".local when the panel is back.", want);
 toBoard();

@@ -36,7 +36,7 @@ static void names() {
   for (const auto &c : kClean)
     check(addr_clean(c.typed) == c.name, std::string("cleaned: ") + c.typed);
 
-  for (const char *yes : {"scoreboard", "brandon-scoreboard", "a", "7", "den2", "2nd-floor", "a--b", "gameday",
+  for (const char *yes : {"scoreboard", "den-scoreboard", "a", "7", "den2", "2nd-floor", "a--b", "gameday",
                           "gameday-den", "gameday-2f6a7", "gameday-2f6a700", "gameday-2f6a7g",
                           "abcdefghijklmnopqrstuvwxyz01234"})  // 31
     check(addr_ok(yes), std::string("takes ") + yes);
@@ -181,12 +181,41 @@ static void trouble() {
   check(e.wanted[0] == '\0', "a kept name that is saved already, or no good, is dropped");
 }
 
+// mDNS has no memory to stop answering to a name.
+static void leaving() {
+  OwnAddress a;
+  int asked = 0;
+  std::string gone;
+  bool memory = false;
+  const auto remove = [&](const char *name) {
+    asked++;
+    if (memory)
+      gone += std::string(name) + " ";
+    return memory;
+  };
+  check(addr_drop_again(a, remove) && asked == 0, "nothing to drop with nothing left over");
+  addr_copy(a.saved, "den");
+  addr_drop(a, a.saved, remove);
+  a.saved[0] = '\0';  // as use_addr_ does
+  check(asked == 1 && !addr_drop_again(a, remove) && asked == 2, "a name that couldn't be dropped is tried again");
+  addr_drop(a, "den", remove);
+  addr_drop(a, "garage", remove);
+  check(!addr_drop_again(a, remove) && gone.empty(), "and so is a second one");
+  memory = true;
+  check(addr_drop_again(a, remove) && gone == "den garage ", "both go once there is memory, each once");
+  asked = 0;
+  check(addr_drop_again(a, remove) && asked == 0, "and aren't tried after that");
+  addr_drop(a, "den", remove);
+  check(asked == 1 && addr_drop_again(a, remove) && asked == 1, "one dropped at the first try isn't kept");
+}
+
 int main() {
   names();
   saving();
   removing();
   starting();
   trouble();
+  leaving();
   printf("own_address: %d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }
