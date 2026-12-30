@@ -937,8 +937,14 @@ const fxPosts = async (request) =>
     .filter((d) => d && Array.isArray(d.fxlists))
     .map((d) => d.fxlists);
 const lastFx = async (request) => (await fxPosts(request)).pop();
+// Speed and intensity are sliders that save when let go.
+const fxSlide = (card) => async (name, v) => {
+  const r = card.getByRole("slider", { name });
+  await r.fill(String(v));
+  await r.dispatchEvent("change");
+};
 
-test("effect playlists: made, edited, played, stopped by a hand pick, deleted", async ({ page, request }) => {
+test("effect playlists: made, renamed and edited", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
   await tab(page, "display");
@@ -969,12 +975,7 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
   await expect.poll(async () => (await lastFx(request))[0].fx[1]?.e).toBe("Drift");
   await card.getByRole("combobox", { name: "Palette 2 in Party" }).selectOption("Sunset");
   await expect.poll(async () => (await lastFx(request))[0].fx[1].p).toBe("Sunset");
-  // Speed and intensity are sliders that save when let go.
-  const slideTo = async (name, v) => {
-    const r = card.getByRole("slider", { name });
-    await r.fill(String(v));
-    await r.dispatchEvent("change");
-  };
+  const slideTo = fxSlide(card);
   await expect(card.getByRole("spinbutton")).toHaveCount(0);
   await slideTo("Speed 2 in Party", 200);
   await expect.poll(async () => (await lastFx(request))[0].fx[1].s).toBe(200);
@@ -992,6 +993,15 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
   const st = await deviceState(request);
   expect(st.fxlists).toEqual([{ n: "Party", shuffle: true, fx: [
     { e: "Drift", p: "Sunset", s: 200, i: 128, w: 60 }, { e: "Matrix", p: "Default", s: 128, i: 128, w: 15 }] }]);
+});
+
+test("effect playlists: played, edited while playing, stopped by a hand pick, deleted", async ({ page, request }) => {
+  await reset(request, { fxlists: [{ n: "Party", shuffle: true, fx: [
+    { e: "Drift", p: "Sunset", s: 200, i: 128, w: 60 }, { e: "Matrix", p: "Default", s: 128, i: 128, w: 15 }] }] });
+  await page.goto("/");
+  const card = page.locator("#fxCard");
+  await open(page, "display/effects");
+  const slideTo = fxSlide(card);
 
   // Play: the panel goes to Effects, and the page says which one plays.
   await card.getByRole("button", { name: "Play Party" }).click();
