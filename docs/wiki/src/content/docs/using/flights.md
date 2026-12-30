@@ -1,6 +1,6 @@
 ---
 title: "Flights"
-description: "The planes flying near your home on the panel as a radar scope, a view out the window or an airport flight board: callsign, airline, route, aircraft type, altitude, speed and distance, from free community flight data or your own ADS-B receiver."
+description: "The planes flying near your home on the panel as a radar scope, a night map, a globe, a view from beside the plane or an airport flight board: callsign, airline, route, aircraft type, altitude, speed and distance, from free community flight data or your own ADS-B receiver."
 sidebar:
   order: 13.6
 ---
@@ -19,7 +19,8 @@ Flights uses the town you set for [Weather](/using/weather/) as home. If no town
 Tap **Flights**' picture in the list on Home to keep it up. Home then shows the town the panel found by itself, or a box for your ZIP code or town. **Flights settings** under it opens the rest. The same page is **Flights** on the device page's Display tab, under **The other screens**:
 
 - **Within**: how far from home a plane can be: 5, 10, 15, 25 or 50 miles, or 10, 15, 25, 40 or 80 km when Weather uses Celsius. A new panel starts at 10 miles (15 km).
-- **Look**: how the panel draws the plane: **Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip**. See [What the panel shows](#what-the-panel-shows).
+- **Looks**: the ways the panel draws the plane. Tap each one on or off: one stays on screen, more take turns. See [What the panel shows](#what-the-panel-shows).
+- **Beside the radar**: **One plane** has your plane's details in full next to the Radar look. **Closest three** has a few lines each for the three planes nearest you. It's there while Radar is on.
 - **Rare planes** and **Which planes**: see [Rare planes](#rare-planes).
 - **When the sky is empty** and **Show the Space Station passing over**: what the panel shows with no plane near.
 - **ADS-B receiver** and **adsb.lol key**, under **Where the planes come from**: both optional, see [Faster updates](#faster-updates).
@@ -33,13 +34,18 @@ With **Games take over** on (it's on to start), one of your favorites' games tak
 
 ## What the panel shows
 
-The page is about one plane: the one highest in your sky, the easiest one to spot from where you are. A plane about to pass right overhead goes ahead of it, and a [rare plane](#rare-planes) goes ahead of both. The page stays on its plane until another is clearly higher, so it doesn't flip between two planes at about the same height. **Look** picks how the panel draws it:
+The page is about one plane: the one highest in your sky, the easiest one to spot from where you are. A plane about to pass right overhead goes ahead of it, and a [rare plane](#rare-planes) goes ahead of both. The page stays on its plane until another is clearly higher, so it doesn't flip between two planes at about the same height. Eight looks draw it. A new panel has all of them on and shows each for 24 seconds. Under **Looks**, tap off the ones you don't want:
 
-- **Radar**: a radar scope around home with north at the top, its outer ring at your **Within** distance and a line sweeping round it. Every plane nearby is on it where it really is, pointing the way it's flying: your plane in gold with a ring round it, the others in light blue, a plane with an emergency in red. Your plane's details are beside the scope, or under it on a single panel.
-- **Out the window**: your plane crossing the sky over a skyline, in the direction it's really flying and higher up the higher it is, with a contrail behind it and up to three other planes far off. The sky follows the time of day: blue by day, orange at sunset, dark with stars at night. A small plane is drawn with a propeller.
+- **Radar**: a radar scope around home with north at the top, its outer ring at your **Within** distance and a line sweeping round it. Every plane nearby is on it where it really is, drawn as a small plane pointing the way it's flying, with your plane in gold. **Beside the radar** picks what is next to it.
+- **Tilted radar**: the same radar seen at an angle, with every plane up at its height over the spot it's flying above.
+- **Ride along**: your plane from behind, with the ground going by under it.
+- **Night map**: the planes over a map of the roads, water and runways around your town.
+- **All around you**: the sky as you'd see it turning round on the spot, with each plane in the direction and at the height to look for it.
 - **Flight board**: an airport departure board for your plane. A bar in the airline's colors has its name, the route is big and gold, and the altitude and speed are big numbers.
 - **The trip**: the plane's route as a line from the airport it left to the one it's flying to, with the plane on the line as far along as it has flown: the part flown in gold, the rest in gray dots. Under it, where the plane is in its flight in light blue, like **Climbing out of DFW**, **Cruising**, **Descending** or **Landing at DAL in 6 min** (**In flight** when the plane sends neither its altitude nor its climb), then the time to go, like **ATL in 1h 52m** (or **From LAX** once it's landing), and the altitude. The time to go is at the plane's speed now, in a straight line. The trip needs the plane's route: for a plane with no known route it shows the Flight board's card instead.
-- **Take turns**: the looks one after another, 24 seconds each: Radar, Out the window and Flight board, and The trip too when the plane's route is known. A new panel starts here.
+- **Globe**: your plane's route across the Earth, with day and night where they are now. It needs the plane's route.
+
+The trip and Globe sit out their turn while your plane's route isn't known, unless they're the only looks you have on.
 
 On a 256x64 or 128x128 screen every look fills the whole screen. See [Bigger screen](/using/panel-sizes/#bigger-screen-256x64-and-128x128).
 
@@ -51,7 +57,7 @@ Each look shows as many of these as fit the panel:
 - the aircraft type, like **737-800**
 - the altitude above sea level and the ground speed, with an arrow on the Flight board when the plane is climbing or descending
 - on The trip, how far along its route the plane is and where it is in its flight
-- how far away it is and in which direction, like **2.4 mi SW**. **Out the window** says where to look instead: how many degrees up and which way, like **Look up 52° NE**, or **Low in the NE** for a plane near the horizon. A single panel shows the short form, **52° NE**, and so does a 128x128 screen when the words don't fit beside the altitude and speed. The degrees are from where you are: in a town well above sea level, like Denver, the panel takes the town's own height off the plane's altitude first. Until it has read that height it counts from sea level.
+- how far away it is and in which direction, like **2.4 mi SW**. **All around you** says where to look instead: which way and how many degrees up. The degrees are from where you are: in a town well above sea level, like Denver, the panel takes the town's own height off the plane's altitude first. Until it has read that height it counts from sea level.
 
 When a plane's heading and speed will bring it within about a mile and a quarter of home in the next three minutes, the panel counts down to it in light blue, like **Over in 40s** or just **40s**, depending on the look and the size of the panel.
 
