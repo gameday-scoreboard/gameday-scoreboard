@@ -73,9 +73,9 @@ inline FlTrip fl_trip(const Route &r, const Plane &p) {
     t.phase = FlPhase::CLIMB_OUT;
   else if (p.alt_ft == kAltUnknown)
     t.phase = FlPhase::FLYING;
-  // Just after takeoff the plane is still slow, and its speed would make a
-  // three hour flight read six.
-  if (low && t.phase == FlPhase::CLIMB_OUT)
+  // Low and not near where it lands, the plane is climbing out or coming down
+  // at a stop: still slow, and its speed would make a three hour flight read six.
+  if (low && !near_to)
     t.eta_s = NAN;
   return t;
 }

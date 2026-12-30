@@ -99,6 +99,8 @@ static void test_time_to_go() {
   // the same plane low on its way in keeps its time
   CHECK(std::isnan(fl_trip(r, at(0, 0.5f, 3100, 160, 1500)).eta_s));
   CHECK(std::isfinite(fl_trip(r, at(0, 0.5f, 10000, 300, 1500)).eta_s));
+  // Coming down at a stop far from the route's end reads no time either
+  CHECK(std::isnan(fl_trip(r, at(0, 5, 1500, 142, -700)).eta_s));
   // No speed, or taxiing: no time
   CHECK(std::isnan(fl_trip(r, at(0, 5, 35000, NAN, 0)).eta_s));
   CHECK(std::isnan(fl_trip(r, at(0, 5, 35000, 30, 0)).eta_s));
@@ -134,9 +136,9 @@ static void test_phase() {
        "ATL in 6m"},
       // Landing with no speed
       {9.5f, 3100, NAN, -800, false, FlPhase::LANDING, "Landing at ATL", "Landing", "From DFW", "To ATL"},
-      // Descending in the first half isn't landing anywhere: 1,000.76 km at 300 kt
-      // (555.6 km/h) is 108.1 min
-      {1, 9000, 300, -1200, false, FlPhase::DESCEND, "Descending", "Descending", "ATL in 1h 48m", "ATL in 1h48m"},
+      // Descending in the first half isn't landing anywhere, and low there is a stop
+      // on the way: no time, since the speed isn't the trip's
+      {1, 9000, 300, -1200, false, FlPhase::DESCEND, "Descending", "Descending", "To ATL", "To ATL"},
       // On the ground at each end
       {0.01f, 0, 12, 0, true, FlPhase::GROUND, "On the ground at DFW", "On ground", "To ATL", "To ATL"},
       {9.99f, 0, 12, 0, true, FlPhase::GROUND, "On the ground at ATL", "On ground", "From DFW", "At ATL"},
@@ -154,9 +156,10 @@ static void test_phase() {
       // at 550 ft a mile from DFW with no climb rate). 55.6 km at 278 kt is 6.48 min
       {9.5f, 550, 278, 0, false, FlPhase::LANDING, "Landing at ATL in 6 min", "Landing", "From DFW", "ATL in 6m"},
       {1, 3000, 250, 0, false, FlPhase::CLIMB_OUT, "Climbing out of DFW", "Climbing out", "To ATL", "To ATL"},
-      // 10,000 ft is no longer low, and low in the middle is just level
+      // 10,000 ft is no longer low, and low in the middle is just level,
+      // with no time
       {9.5f, 10000, 278, 0, false, FlPhase::CRUISE, "Cruising", "Cruising", "ATL in 6 min", "ATL in 6m"},
-      {5, 4000, 250, 0, false, FlPhase::CRUISE, "Cruising", "Cruising", "ATL in 1h 12m", "ATL in 1h12m"},
+      {5, 4000, 250, 0, false, FlPhase::CRUISE, "Cruising", "Cruising", "To ATL", "To ATL"},
   };
   for (const Case &c : cases) {
     Plane p = at(0, c.lon, c.alt, c.gs, c.vrate);

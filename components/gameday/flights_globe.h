@@ -120,9 +120,9 @@ inline GlobeWords globe_words(const FlScene &s, const Route *r, float left_km) {
     snprintf(w.way, sizeof w.way, "%s > %s", r->from, r->to);
     char n[16]; fl_grouped(n, sizeof n, lroundf(s.metric ? left_km : left_km / kKmPerMi));
     snprintf(w.a, sizeof w.a, "%s %s", n, s.metric ? "km" : "mi");
-    // Just off the ground a jet's speed would make an hour's trip read six, so
-    // it says the speed until the plane is up
-    if (p.alt_ft != kAltUnknown && p.alt_ft < kFlTripLowFt && fl_trip(*r, p).phase == FlPhase::CLIMB_OUT)
+    // Low and far from where it lands, a jet's speed would make an hour's trip
+    // read six (see fl_trip), so it says the speed
+    if (p.alt_ft != kAltUnknown && p.alt_ft < kFlTripLowFt && std::isnan(fl_trip(*r, p).eta_s))
       speed_text(w.b, sizeof w.b, p.gs_kt, s.metric);
     else if (std::isfinite(p.gs_kt) && p.gs_kt > 60) {
       const int m = std::max(1, (int) lroundf(left_km / (p.gs_kt * kKmPerNm) * 60));
