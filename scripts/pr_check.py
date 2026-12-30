@@ -266,7 +266,10 @@ def changelog(pr):
     now, was = cl.fold(raw, files), cl.fold(raw_was, files_was)
     line = NO_CHANGELOG.search(pr.body or "")
     owes = bool(pr.firmware) and not line and pr.body is not None
-    problems = cl.check(raw, files) + cl.check_against(was, now, owes, cl.release_tags())
+    # Lines dev already has can lack a summary, when one merged right after a release prep. Only a PR
+    # that changes the lines is told, so the others don't all go red.
+    problems = cl.check(raw, files) if (raw, files) != (raw_was, files_was) else []
+    problems += cl.check_against(was, now, owes, cl.release_tags())
     problems += [f"{p} is never read: put one .md file in {cl.FOLDER}/ itself, with a dash for a slash in the branch name."
                  for p in pr.files(cl.FOLDER) if p in pr.changed and p not in files and p != f"{cl.FOLDER}/README.md"]
     # One left out before this PR isn't its problem, unless it edits that file.
@@ -502,10 +505,10 @@ def selftest():
         ("changelog file out of shape", {**fw, "changelog/x.md": "- ⛳ Golf\n", **doc}, ok, {}, ["changelog"]),
         ("changelog file in a folder of its own", {**fw, "changelog/fix/x.md": note["changelog/espn-gzip.md"], **doc}, ok, {},
          ["changelog"]),
-        ("a summary with no room", {**fw, "changelog/x.md": f"- summary: {'x' * 239}\n- new: ⛳ Golf\n", **doc}, ok, {},
+        ("a summary with no room", {**fw, "changelog/x.md": f"- summary: {'x' * 238}.\n- new: ⛳ Golf\n", **doc}, ok, {},
          ["changelog"]),
         ("a summary that pushes out another's", {**fw, **doc,
-         "changelog/x.md": f"- summary: Important: {'x' * 225}\n- new: ⛳ Golf\n"}, ok, {}, ["changelog"]),
+         "changelog/x.md": f"- summary: Important: {'x' * 225}.\n- new: ⛳ Golf\n"}, ok, {}, ["changelog"]),
         ("a line moved out of CHANGELOG.md", {**fw, **doc, "CHANGELOG.md": log.replace("- 🏒 Hat tricks\n", ""),
          "changelog/x.md": "- new: 🏒 Hat tricks, and assists\n"}, ok, late, []),
         ("docs label", {**fw, **line}, ok, {"labels": ["docs: not needed"]}, []),
@@ -606,6 +609,17 @@ def selftest():
                     files = {p: text("show", f"{tree}:{p}") for p in (f"{cl.FOLDER}/{b}.md" for b in lines)}
                     both = cl.fold(text("show", f"{tree}:CHANGELOG.md"), files)
                     assert cl.check(log, files) == [] and "- 🏒 Hat tricks\n- 🏀 Dunks\n- ⛳ Golf\n" in both, both
+            # dev has a line and no summary: that's for the next PR with a line to fix, not for every PR.
+            git("checkout", "-q", "--detach", fork)
+            bare = commit({"CHANGELOG.md": log.replace("## Unreleased\n\nHockey.\n\n### ✨ New\n\n- 🏒 Hat tricks\n\n", ""), **note})
+            for files, fails in ((doc, False), ({"changelog/x.md": "- new: 🏀 Dunks\n"}, True),
+                                 ({"changelog/x.md": "- summary: Dunks are here.\n- new: 🏀 Dunks\n"}, False)):
+                git("checkout", "-q", "--detach", bare)
+                try:
+                    changelog(PR(bare, commit(files), "dev", "espn-gzip", body=""))
+                    assert not fails, files
+                except Bad as e:
+                    assert fails and "no summary line yet" in e.args[0], (files, e.args)
             # From a subfolder, the whole tree still counts.
             git("checkout", "-q", "--detach", fork)
             head = commit({"plans/x.md": "x\n"})

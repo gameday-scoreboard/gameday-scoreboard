@@ -22,7 +22,7 @@ underscores; put a dash for anything else. Each line is one change an owner will
   hasn't shipped.
 
 A release opens with a plain summary of its biggest news, one sentence or
-two. It is the update summary on the device page. When your change belongs in
+two, each with its full stop. It is the update summary on the device page. When your change belongs in
 it, or the check says there is none yet, add it to your file:
 
 ```

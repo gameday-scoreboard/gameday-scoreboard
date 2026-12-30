@@ -106,6 +106,8 @@ def problems_on(raw, files, note_hits, tags):
     body = changelog_check.sections(changelog).get("Unreleased", "")
     if not any(l.startswith("- ") for l in body.splitlines()):
         problems.append("There's nothing in changelog/ or under '## Unreleased' to release.")
+    for path in changelog_check.summaries(raw, files)[1]:
+        problems.append(f"The summary line has no room for the one in {path}. Shorten one, or take out one that's smaller news.")
     for hit in note_hits:
         problems.append(f"A '{NOTE}' note is still in the docs: {hit}")
     return problems
@@ -243,6 +245,9 @@ def selftest():
     assert "## v2026.11.2\n\nS.\n\n### ✨ New\n\n- 🏒 x\n- ⛳ Golf\n\n## v2026.11.1" in moved, moved
     assert any("nothing" in p for p in problems_on("# Changelog\n\n## Unreleased\n\n## v1.0.0\n", {}, [], ["v1.0.0"]))
     assert any(NOTE in p for p in problems_on(cl, {}, ["docs/x.md:3"], tags))
+    # Two PRs whose summaries fit alone and not together: the release waits for someone to pick.
+    two = {f"changelog/{n}.md": f"- summary: {n * 150}.\n- new: ⛳ Golf\n" for n in "ab"}
+    assert any("no room for the one in changelog/b.md" in p for p in problems_on(cl, two, [], tags))
     # v2026.11.2 went to beta and was never tagged: its section can't stay behind.
     beta = "## v2026.11.2\n\nB.\n\n### ⚠️ Heads up\n\n- 🔑 y\n\n"
     behind = problems_on(cl.replace("## v2026.11.1", beta + "## v2026.11.1"), {}, [], tags)
@@ -300,8 +305,6 @@ def main():
             print("Fix these on dev first; dev isn't ready to release.")
             return 1
         print(f"dev is ready to release as v{version}.")
-        for path in changelog_check.summaries(raw, files)[1]:
-            print(f"The summary line has no room for the one in {path}.")
         prep_number = prep(version, args.dry_run)
     promote(version, prep_number, args.dry_run)
     return 0

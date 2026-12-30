@@ -77,6 +77,8 @@ def parse(text):
             wrong.append(f"line {n} doesn't start with an emoji after '{kind}:'")
         if kind == "summary" and len(words) > SUMMARY_MAX:
             wrong.append(f"line {n}, the summary, is {len(words)} characters; keep it under {SUMMARY_MAX}")
+        if kind == "summary" and words[-1] not in ".!?":
+            wrong.append(f"line {n}, the summary, doesn't end in a full stop; the next file's goes right after it")
         rows.append((kind, words))
     if sum(kind == "summary" for kind, _ in rows) > 1:
         wrong.append("it has more than one summary line")
@@ -295,7 +297,7 @@ def selftest_files(head, v1, good):
     assert any("no summary" in p for p in check(head + v1, {a: "- new: ⛳ Golf\n"}))
     assert check(head + v1, {a: hockey}) == [] and check(good, {}) == [] and check(head + v1, {}) == []
     for bad in ("", "- ⛳ Golf\n", "- new: Golf\n", "- new:\n", "### ✨ New\n", "- fixes: ⛳ Golf\n", "* new: ⛳ Golf\n",
-                f"- summary: {'x' * 241}\n", "- summary: A.\n- summary: B.\n", "Golf\n"):
+                f"- summary: {'x' * 240}.\n", "- summary: Golf is here\n", "- summary: A.\n- summary: B.\n", "Golf\n"):
         assert check(good, {a: bad}), bad
     assert check(good.replace("- 🏒 Hat", "- Hat"), {a: "- new: ⛳ Golf\n"})
     assert FILE.match("changelog/power-cut-boot.md")
