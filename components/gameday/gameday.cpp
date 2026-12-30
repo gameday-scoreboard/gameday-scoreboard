@@ -9130,12 +9130,15 @@ void GamedayComponent::start_wx_job_() {
     this->job_.wx_url =
         ::espn::forecast_url(this->wx_.lat, this->wx_.lon, ::espn::kTimezones[this->prefs_.tz_index].iana);
   }
+  const uint32_t score_read_ms = this->next_fetch_ms_;
   this->start_worker_();
   if (this->busy_ || (this->job_.need_wx != 1 && this->job_.need_wx != 5))
     return;
   // No task could start, so the lookup is still owed, after a wait or every
   // loop would try again. No read went out: it isn't a failed one
-  // (wx_failed_), or one of the guess's three tries.
+  // (wx_failed_), or one of the guess's three tries. The scores keep their
+  // time: start_worker_ put them off a minute, and these tries come sooner.
+  this->next_fetch_ms_ = score_read_ms;
   if (this->job_.need_wx == 1)
     this->wx_lookup_due_ = true;
   else
