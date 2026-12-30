@@ -5146,6 +5146,16 @@ const homeColleges = (state) => {
   const waitText = (w) => (w < 60 ? w + " s" : w < 3600 ? w / 60 + " min" : w / 3600 + (w === 3600 ? " hour" : " hours"));
   const fxOptions = (name) => { const e = ents[byName[name]]; return (e && e.option) || []; };
   const fxMade = () => S && S.fxlists !== undefined;
+  // The panel sends its effect and palette names after the settings, so a card
+  // drawn before them has only the picked one in each dropdown. Adds the rest
+  // around it, in the panel's order, and keeps the pick.
+  const fxFill = (host) => host.querySelectorAll("select[data-names]").forEach((s) => {
+    const names = fxOptions(s.dataset.names);
+    if (s.options.length >= names.length) return;
+    const v = s.value, held = s.options[0] || null, at = names.indexOf(v);
+    names.forEach((o, k) => { if (k !== at) s.insertBefore(el("option", null, o), k < at ? held : null); });
+    s.value = v;
+  });
   let fxSig = "";
   const renderFxLists = () => {
     $("#fxCard").hidden = !fxMade();
@@ -5164,8 +5174,9 @@ const homeColleges = (state) => {
     const sig = JSON.stringify(fxLists()) + "|" + (S.fxlist || 0) + "|" + fxOptions("Effect").length + "|" +
       fxOptions("Effect Palette").length + "|" + JSON.stringify(remoteTargets()) + "|" + remotePaired;
     const host = $("#fxListCtls");
-    if (sig === fxSig || (document.activeElement && host.contains(document.activeElement) &&
-        document.activeElement.matches("input, select"))) return;
+    if (sig === fxSig) return;
+    if (document.activeElement && host.contains(document.activeElement) &&
+        document.activeElement.matches("input, select")) return fxFill(host);
     fxSig = sig;
     host.innerHTML = "";
     const ls = fxLists();
@@ -5262,8 +5273,9 @@ const homeColleges = (state) => {
         };
         const top = el("div", "fxrow");
         top.appendChild(el("span", "fxnum", String(j + 1)));
-        top.appendChild(sel("Effect", effects, e.e, (v) => set({ e: v })));
-        top.appendChild(sel("Palette", palettes, e.p, (v) => set({ p: v })));
+        const names = (s, entity) => { s.dataset.names = entity; return s; };
+        top.appendChild(names(sel("Effect", effects, e.e, (v) => set({ e: v })), "Effect"));
+        top.appendChild(names(sel("Palette", palettes, e.p, (v) => set({ p: v })), "Effect Palette"));
         r.appendChild(top);
         // Speed and intensity are sliders, as on the Home tab; a change saves
         // when the slider is let go.
@@ -10693,6 +10705,8 @@ const homeColleges = (state) => {
     if (name === "Select Page" || name === "Effect" || /^Smart board row [1-4]$/.test(name || "")) renderPage();
     // The Effects buttons' Change controls list these entities' options.
     if ((name === "Effect" || name === "Effect Palette") && S) renderRemote();
+    // So do the effect playlists' dropdowns.
+    if ((name === "Effect" || name === "Effect Palette") && e.option && S) renderFxLists();
     switch (name) {
       // Sent on every board update: re-read the state document. Its value is
       // Home Assistant's shorter line, so the ticker and last play come from there.

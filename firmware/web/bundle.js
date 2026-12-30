@@ -4730,6 +4730,13 @@ return at < 0 && fx.length === shown.length && fx[j] && fx[j].e === shown[j].e ?
 const waitText = (w) => (w < 60 ? w + " s" : w < 3600 ? w / 60 + " min" : w / 3600 + (w === 3600 ? " hour" : " hours"));
 const fxOptions = (name) => { const e = ents[byName[name]]; return (e && e.option) || []; };
 const fxMade = () => S && S.fxlists !== undefined;
+const fxFill = (host) => host.querySelectorAll("select[data-names]").forEach((s) => {
+const names = fxOptions(s.dataset.names);
+if (s.options.length >= names.length) return;
+const v = s.value, held = s.options[0] || null, at = names.indexOf(v);
+names.forEach((o, k) => { if (k !== at) s.insertBefore(el("option", null, o), k < at ? held : null); });
+s.value = v;
+});
 let fxSig = "";
 const renderFxLists = () => {
 $("#fxCard").hidden = !fxMade();
@@ -4745,8 +4752,9 @@ if (document.activeElement !== pick) pick.value = String(S.fxlist || 0);
 const sig = JSON.stringify(fxLists()) + "|" + (S.fxlist || 0) + "|" + fxOptions("Effect").length + "|" +
 fxOptions("Effect Palette").length + "|" + JSON.stringify(remoteTargets()) + "|" + remotePaired;
 const host = $("#fxListCtls");
-if (sig === fxSig || (document.activeElement && host.contains(document.activeElement) &&
-document.activeElement.matches("input, select"))) return;
+if (sig === fxSig) return;
+if (document.activeElement && host.contains(document.activeElement) &&
+document.activeElement.matches("input, select")) return fxFill(host);
 fxSig = sig;
 host.innerHTML = "";
 const ls = fxLists();
@@ -4836,8 +4844,9 @@ shown = shown.map((x, k) => (k === j ? Object.assign({}, x, patch) : x));
 };
 const top = el("div", "fxrow");
 top.appendChild(el("span", "fxnum", String(j + 1)));
-top.appendChild(sel("Effect", effects, e.e, (v) => set({ e: v })));
-top.appendChild(sel("Palette", palettes, e.p, (v) => set({ p: v })));
+const names = (s, entity) => { s.dataset.names = entity; return s; };
+top.appendChild(names(sel("Effect", effects, e.e, (v) => set({ e: v })), "Effect"));
+top.appendChild(names(sel("Palette", palettes, e.p, (v) => set({ p: v })), "Effect Palette"));
 r.appendChild(top);
 const slide = (label, key) => {
 const row = el("div", "fxrow fxslide");
@@ -9592,6 +9601,7 @@ if (def.onValue) def.onValue(ents[e.id].value);
 }
 if (name === "Select Page" || name === "Effect" || /^Smart board row [1-4]$/.test(name || "")) renderPage();
 if ((name === "Effect" || name === "Effect Palette") && S) renderRemote();
+if ((name === "Effect" || name === "Effect Palette") && e.option && S) renderFxLists();
 switch (name) {
 case "Game Status": if (!first) scheduleState(150, false); break;
 case "Effect playlist": if (!first && S && S.fxlists !== undefined) scheduleState(150, false); break;
