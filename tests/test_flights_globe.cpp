@@ -35,7 +35,14 @@ static void words_fit(const F1Frame &f) {
     const bool in = t.x >= 0 && t.x + w <= f.w + 1 && t.y >= 0 && t.y + h <= f.h;  // a letter's last column is blank
     if (!in) printf("%dx%d off the screen: '%s' at %d,%d\n", f.w, f.h, t.s, t.x, t.y);
     CHECK(in);
-    CHECK(t.x >= b.w || t.y >= b.h);
+    if (b.round) {  // clear of the circle at the word's nearest corner
+      const float dx = std::max(0.0f, std::max(t.x - b.cx, b.cx - (t.x + w - 2))), dy = std::max(0.0f, std::max(t.y - b.cy, b.cy - (t.y + 6)));
+      const bool clear = dx * dx + dy * dy > b.r * b.r;
+      if (!clear) printf("%dx%d on the globe: '%s' at %d,%d\n", f.w, f.h, t.s, t.x, t.y);
+      CHECK(clear);
+    } else {
+      CHECK(t.x >= b.w || t.y >= b.h);
+    }
     for (int j = 0; j < i; j++) {
       const F1Text &o = f.t[j];
       const int ow = (int) strlen(o.s) * (f1_cell_w(o.font) + o.space) - o.space, oh = f1_cell_h(o.font);
@@ -162,7 +169,11 @@ static void test_quiet() {
       CHECK(fl_look_quiet(FlLook::GLOBE));
       fl_draw_look(FlLook::GLOBE, f, sc.s);
       words_fit(f);
-      if (z[0] == 64) {
+      if (z[1] == 128) {
+        CHECK(text(f, "Quiet") != nullptr);
+        CHECK(text(f, "42mi") != nullptr);
+        CHECK(text(f, "NW") != nullptr);
+      } else if (z[0] == 64) {
         CHECK(text(f, "42mi") != nullptr);
       } else {
         CHECK(text(f, "Quiet sky") != nullptr);

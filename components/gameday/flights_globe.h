@@ -44,14 +44,15 @@ inline bool is_land(V3 p) {
   return kFtLand[r * 90 + (c >> 3)] >> (7 - (c & 7)) & 1;
 }
 // Where the globe goes on a screen: the box it is clipped to, from the top left,
-// its middle, and its radius when the whole of it shows.
-struct GlobeBox { int w, h; float cx, cy, r; };
+// its middle, and its radius when the whole of it shows. A round one keeps to
+// that circle close in too, so the corners stay free for the words.
+struct GlobeBox { int w, h; float cx, cy, r; bool round; };
 inline GlobeBox globe_box(int w, int h) {
-  if (h >= 128) return {128, 91, 63.5f, 45, 40};
-  if (w <= 64) return {64, 46, 31.5f, 22.5f, 20};
-  if (w >= 256) return {128, 64, 63.5f, 31.5f, 29};
-  if (w >= 192) return {96, 64, 47.5f, 31.5f, 29};
-  return {67, 64, 31, 31.5f, 29};
+  if (h >= 128) return {128, 128, 63.5f, 63.5f, 58, true};
+  if (w <= 64) return {64, 46, 31.5f, 22.5f, 20, false};
+  if (w >= 256) return {128, 64, 63.5f, 31.5f, 29, false};
+  if (w >= 192) return {96, 64, 47.5f, 31.5f, 29, false};
+  return {67, 64, 31, 31.5f, 29, false};
 }
 inline float lat_of(V3 a) { return asinf(std::min(1.0f, std::max(-1.0f, a.z))) / kFlRadPerDeg; }
 
@@ -64,9 +65,10 @@ inline GlobeView globe_view(V3 c, float R) { const V3 E = unit(cross({0, 0, 1}, 
 enum : uint8_t { G_SPACE, G_AIR, G_SEA, G_LAND, G_ICE };
 inline void globe_ball(Lit &l, const GlobeBox &b, const GlobeView &v, V3 sun) {
   const V3 sl = {dot(sun, v.E), dot(sun, v.U), dot(sun, v.c)};
+  const float edge = b.round && v.R > b.r ? b.r * b.r / (v.R * v.R) : 1.0f, air = edge * 1.10f;
   auto what = [&](float X, float Y, float &Z) -> uint8_t {
     const float r2 = X * X + Y * Y; Z = 0;
-    if (r2 > 1.0f) return r2 < 1.10f ? G_AIR : G_SPACE;
+    if (r2 > edge) return r2 < air ? G_AIR : G_SPACE;
     Z = quick_sqrt(1 - r2);
     const V3 g = {X * v.E.x + Y * v.U.x + Z * v.c.x, X * v.E.y + Y * v.U.y + Z * v.c.y, X * v.E.z + Y * v.U.z + Z * v.c.z};
     return !is_land(g) ? G_SEA : fabsf(g.z) > 0.927f ? G_ICE : G_LAND;
@@ -145,13 +147,20 @@ inline void globe_text(F1Frame &f, const FlScene &s, const GlobeBox &b, GlobeWor
     if (w.brief[0] && 1 + f1_text_w(label, F1Font::F8) + 3 + f1_text_w(w.brief, F1Font::F8) <= 64) f1_text(f, 64, 47, w.brief, last, F1Font::F8, F1Align::RIGHT);
     else if (!w.route) vr(f, 57, 49, p);
     f1_text(f, 1, 56, w.way, kFlWhite);
-  } else if (f.h == 128) {
-    f1_text(f, 1, 94, label, name, F1Font::F16);
-    const F1Font wf = flr_fit(w.way, 124 - f1_text_w(label, F1Font::F16), F1Font::F12);
-    f1_text(f, 127, wf == F1Font::F8 ? 99 : 97, w.way, kFlWhite, wf, F1Align::RIGHT);
-    f1_text(f, 1, 111, w.a, kFlWhite); f1_text(f, 1, 120, w.b, last);
-    char t[24]; f1_text(f, 127, 111, w.type, kFlLight, F1Font::F8, F1Align::RIGHT);
-    f1_text(f, 127, 120, w.route || s.quiet ? alt_text(t, sizeof t, p, s.metric) : where_text(t, sizeof t, p, s.metric), kFlLight, F1Font::F8, F1Align::RIGHT);
+  } else if (b.round) {
+    // Two words to a corner: eight letters fit in the outer row, five in the inner
+    auto corner = [&](bool right, bool low, const char *out, uint32_t c1, const char *in, uint32_t c2) {
+      const F1Align a = right ? F1Align::RIGHT : F1Align::LEFT; const int x = right ? 128 : 0;
+      f1_text(f, x, low ? 120 : 0, out, c1, F1Font::F8, a); f1_text(f, x, low ? 111 : 9, in, c2, F1Font::F8, a);
+    };
+    char way[24]; snprintf(way, sizeof way, "%s", w.way);  // "OKC >" over "DFW", "Heading" over "NW"
+    char *cut = strrchr(way, ' '); if (cut != nullptr) *cut++ = 0;
+    flr_tight(w.a); flr_tight(w.b); if (char *t = strstr(w.b, "left")) *t = 0;  // "43,000ft", "12h45m"
+    char off[8] = ""; if (s.quiet) if (char *t = strstr(w.a, compass8(p.brg_deg))) snprintf(off, sizeof off, "%s", t), *t = 0;
+    corner(false, false, label, name, p.type, kFlLight);
+    corner(true, false, way, kFlWhite, cut != nullptr ? cut : "", kFlWhite);
+    corner(false, true, w.a, kFlWhite, s.quiet ? "Quiet" : w.route ? "To go" : "", kFlGrey);
+    corner(true, true, w.b, last, off, kFlWhite);
   } else {
     const int x = b.w + (f.w == 128 ? 2 : 6), room = f.w - x; const bool big = f.w > 128;
     f1_text(f, x, big ? 0 : 2, label, name, big ? F1Font::F16 : F1Font::F12);
