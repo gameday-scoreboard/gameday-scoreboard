@@ -19,6 +19,8 @@ On the [device page](/using/device-page/)'s Home tab:
 
 The panel keeps the effect, speed and intensity through a restart, an update or a power cut. It saves them once they have stayed the same for 2 seconds, so a slider you drag is saved where you let go. **Reboot** and an update keep a change made just before them too; a power cut in those 2 seconds brings back the one before. The palette starts over on your team's colors. After a crash or a freeze the effect is **Matrix**, in case yours caused it; yours is back after the next normal restart, or when you pick it.
 
+**Drift** keeps its full pattern of dots even after weeks on the panel.
+
 Press play to go on with the rest of the list, or tap the picture of the **Scoreboard** (add it if it isn't in the list) to get the board back. **Brightness**, **Panel on** and the [night schedule](/using/brightness-and-clock/#night-schedule) work on an effect the same as on the board.
 
 In [Home Assistant](/using/home-assistant/), **Select Page** has the same **Effects** option, **Page Next** and **Page Previous** step through it, and **Effect**, **Effect Palette**, **Effect Speed** and **Effect Intensity** set the pattern, so an automation can put a pattern up for a party and the Scoreboard back at bedtime. In the [Game Day app](/get-started/the-app/), the same controls show once you pick the **Effects** page.
@@ -44,7 +46,7 @@ From then on, once your game's final has been up a while (30 minutes, 10 for bas
 - while [F1](/using/f1/), [Golf](/using/golf/#the-golf-page) or [UFC](/using/ufc/) comes up by itself for a race, a round or a bout. The effect comes back after it.
 - when you pick a team, a mode or your favorites, press a [remote](/using/remote/) button that follows something or picks a page, or pick another page under **Choose what to show**. The panel stays on what you picked, and the effect comes back after your next game's final.
 
-While it's between games, the effect steps aside for a few seconds, then comes back, for the cards you turned on under **What takes turns** that keep their turns: your own [countdown](/using/countdowns/), the [weather](/using/weather/) and your [message](/using/messages/). A message on **Whenever no game is on** keeps the board, so the effect doesn't come up. The countdown to your next game waits until the scoreboard is back.
+While it's between games, the effect steps aside for a few seconds, then comes back, for the cards you turned on under **What takes turns** that keep their turns: your own [countdown](/using/countdowns/), the [weather](/using/weather/), your [message](/using/messages/) and your [pictures](/using/pictures/), one every 3 minutes. News, the [College Top 25](/using/top-25/) and the other cards wait. A message on **Whenever no game is on** keeps the board, so the effect doesn't come up. The countdown to your next game waits until the scoreboard is back.
 
 Anything on the [list below](#what-the-panel-does-while-an-effect-runs) still takes the screen. After a banner, the night schedule's screen-off, **Panel on** off, the heat or power mark, or a Wi-Fi or internet problem, the effect comes back once it's over. Starting the effect by itself never turns night mode off or lights a panel that's off.
 
