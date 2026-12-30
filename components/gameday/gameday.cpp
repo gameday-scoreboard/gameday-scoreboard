@@ -3499,6 +3499,7 @@ void GamedayComponent::loop() {
   this->keep_tick_();
   this->fx_between_tick_();  // after the cards' ticks, so a card's turn takes the screen at once
   this->fl_tick_();
+  this->area_tick_();
   this->sport_tick_();
   this->f1_tick_(this->f1_data_, ::espn::SportUp::F1);
 #if RACING_BOARDS()
@@ -3599,6 +3600,8 @@ void GamedayComponent::loop() {
           this->season_entry_(this->job_.season_league, this->job_.season_id, true)->fail_ms = this->gave_up_ms_;
         if (this->job_.need_champ && this->champ_ != nullptr)
           this->champ_->fail_ms = this->gave_up_ms_;
+        if (this->job_.need_area)
+          this->area_failed_();
         if (this->job_.need_fl == 2) {
           this->fl_fail_ms_ = this->gave_up_ms_;
           this->fl_backoff_ms_ = this->fl_fail_.fail(false, 0, random_uint32());
@@ -3801,6 +3804,14 @@ void GamedayComponent::loop() {
   if (this->champ_ != nullptr && this->champ_->read_due && !paused && !side_wait && network::is_connected() &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     this->start_champ_job_();
+    return;
+  }
+  // The map of the owner's area, once a start: in the gaps between the
+  // board's polls, before the pages that draw it ask for their own reads.
+  if (this->area_due_() && network::is_connected() &&
+      ::espn::sport_read_may_start(paused, side_wait, this->strip_quiet_ms_()) &&
+      (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
+    this->start_area_job_();
     return;
   }
   // The Flights page's reads, only while it is up on a lit screen, one at a
@@ -5826,7 +5837,7 @@ void GamedayComponent::board_changed_(bool board_cleared) {
 
 ::espn::JobKind GamedayComponent::job_kind_() const {
   const Job &j = this->job_;
-  if (j.need_msg || j.need_top25 || j.need_strip || j.need_news || j.need_wx != 0 || j.need_fl != 0 ||
+  if (j.need_msg || j.need_top25 || j.need_strip || j.need_news || j.need_wx != 0 || j.need_fl != 0 || j.need_area ||
       j.need_f1 != 0 || j.need_ufc || j.need_games || j.need_clock || j.need_champ || j.need_catchup)
     return ::espn::JobKind::SIDE;
   if (j.need_season)
@@ -7235,6 +7246,10 @@ void GamedayComponent::run_job_() {
     this->run_wx_job_();
     return;
   }
+  if (j.need_area) {
+    this->run_area_job_();
+    return;
+  }
   if (j.need_fl != 0) {
     this->run_fl_job_();
     return;
@@ -7462,6 +7477,10 @@ void GamedayComponent::apply_job_() {
   }
   if (j.need_wx != 0) {
     this->apply_wx_job_();  // a forecast is the same whatever the board follows
+    return;
+  }
+  if (j.need_area) {
+    this->apply_area_job_();
     return;
   }
   if (j.need_fl != 0) {
@@ -10406,6 +10425,7 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
     s.side = this->fl_looks_.side;
     s.home_lat = this->wx_.lat;
     s.home_lon = this->wx_.lon;
+    s.map = this->area_map_();  // asked for every frame: a new town drops the old one
     s.ms = now - this->fl_on_ms_;
     if (this->clock_set_()) {
       const ESPTime t = this->time_->now();

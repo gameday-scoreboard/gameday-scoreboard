@@ -565,7 +565,7 @@ build/test_flights_tilt: test_flights_tilt.cpp flights_scene_fixture.h $(PARSER_
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_flights_tilt.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
-build/test_area_map: test_area_map.cpp ../components/gameday/area_map.h ../components/gameday/psram.h
+build/test_area_map: test_area_map.cpp ../components/gameday/area_map.h ../components/gameday/area_map_keep.h ../components/gameday/poll_timing.h ../components/gameday/psram.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_area_map.cpp -o $@ $(LDFLAGS)
 
