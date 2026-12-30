@@ -34,6 +34,8 @@ static const uint32_t LOST_SHOWS_MS = 10000;
 static_assert(wifi_list::USE_HOTSPOT_MS <= LOST_SHOWS_MS + espn::FIX_NO_PHONE_MS, "a press when the screen asks has its join code on time");
 static_assert(wifi_list::USE_HOTSPOT_MS >= espn::BOOT_GRACE_MS, "a press in a start never shows first setup");
 
+static uint32_t later(uint32_t a, uint32_t b) { return a > b ? a : b; }
+
 // The fix's step from the facts boot_refresh has, the way improv_ble's
 // fix_step() gathers them: a join is the app's, a typed network's or a
 // switch; a failed one is the app's or a switch's last failure, or a typed
@@ -45,10 +47,11 @@ struct Handover {
   bool unsaved = false;    // saved_networks still waits on it (60 s)
   wifi_list::HandTyped typed;
   uint32_t failed_ms = 0;  // its "didn't join" mark
-  std::string tried;       // named at the start (failed_ssid_)
-  void start(const std::string &ssid) {
+  std::string tried;       // named at the start (unsaved_ssid_)
+  // again: the name and password of the try still going (saved_networks).
+  void start(const std::string &ssid, bool again = false) {
     this->unsaved = true;
-    this->typed.start();
+    this->typed.start(again);
     this->tried = ssid;
   }
   // saved_networks gives up on it, off Wi-Fi.
@@ -59,7 +62,7 @@ struct Handover {
   }
   void note(TypedJoin::Show show, uint32_t typed_failed_ms) {
     if (this->typed.note(show == TypedJoin::Show::JOINING, typed_failed_ms))
-      this->failed_ms = typed_failed_ms;
+      this->failed_ms = later(this->failed_ms, typed_failed_ms);
   }
 };
 
@@ -71,7 +74,6 @@ struct Around {
   wifi_list::LostReason reason = wifi_list::LostReason::UNKNOWN;
 };
 
-static uint32_t later(uint32_t a, uint32_t b) { return a > b ? a : b; }
 
 static uint8_t step_of(const OffWifiFacts &f, const Around &a = Around{}, const Handover &h = Handover{}) {
   wifi_list::FixFacts x;
@@ -159,6 +161,8 @@ struct Panel {
 
   bool had_creds = false;
   bool join_fails = false;
+  std::string lost_name;     // boot_lost_name
+  uint32_t lost_picked = 0;  // boot_lost_picked
   TypedJoin typed_join;
   Handover handover;
   BootQrTurns turns;
@@ -167,12 +171,9 @@ struct Panel {
   uint32_t press_at = 0;
   void press_again() { this->press_at = this->now == 0 ? 1 : this->now; }
   // saved_networks gives up on the network handed over; improv_ble named
-  // it at the start. ESPHome's station list may be blank by now (a rescan),
+  // it at the start (failed_ssid()). ESPHome's station list may be blank by now (a rescan),
   // which handover_over_rescan() stands in for.
-  void handover_over() {
-    this->handover.over(this->now);
-    this->app_failed_ssid = this->handover.tried;
-  }
+  void handover_over() { this->handover.over(this->now); }
   void handover_over_rescan() {
     this->ssid = "";
     this->handover_over();
@@ -231,6 +232,7 @@ struct Panel {
     else if (cant_join)
       name = shot.s.cant_join == CantJoin::SWITCH  ? this->switch_failed_ssid
              : shot.s.cant_join == CantJoin::TYPED ? std::string(this->typed_join.ssid())
+             : this->handover.typed.named          ? this->handover.tried
                                                    : this->app_failed_ssid;
     else if (joining && this->provisioning && !this->app_ssid.empty())
       name = this->app_ssid;
@@ -241,12 +243,30 @@ struct Panel {
       name = this->suffix;
     else if (shot.s.what == OffWifi::SETUP)
       name = "";
+    else if (fix)
+      name = this->lost_network();
     else
       name = this->saved.empty() ? this->ssid : this->saved;
     this->name_ = name;
     shot.l = espn::off_wifi_lines(shot.s, shot.frame, this->wide, this->now, this->name_.c_str(), "top button",
                                   &this->text, this->suffix, this->hotspot_pw.c_str());
     return shot;
+  }
+
+  // The lost steps' name, kept between polls as boot_refresh keeps it.
+  // SavedNetworks::lost_network() has its own tests: here the saved one, or
+  // with none the one in memory, which is blank while ESPHome rescans.
+  const std::string &lost_network() {
+    const std::string &name = this->saved.empty() ? this->ssid : this->saved;
+    const uint32_t picked = name.empty() ? 0 : (uint32_t) std::hash<std::string>{}(name) | 1;
+    if (espn::boot_lost_renamed(this->lost_picked, picked))
+      this->lost_name = name;
+    return this->lost_name;
+  }
+  // A join, on which boot_refresh forgets that name.
+  void lost_over() {
+    this->lost_picked = 0;
+    this->lost_name.clear();
   }
 
   // Polls every 500 ms until `until`, and checks each poll with ok().
@@ -811,6 +831,134 @@ static void stories() {
     check(p.hold(p.now + 20000, [](const Shot &s) {
       return s.s.step == 7 && s.says("Didn't join Newnet", "Check the password", "on your phone", "");
     }), "again: and its own Didn't join when that minute is up");
+  }
+  {
+    // The same, 128 px, with the first try still going: the hotspot's Joining
+    // page is reloaded 20 s in, which saves the same name and password again.
+    // TypedJoin goes on counting from the first save and says failed at 30 s.
+    // The new try joins for its own minute, and Didn't join shows at its end.
+    Panel p;
+    p.wide = true;
+    p.has_sta = true;
+    p.ssid = p.saved = p.joined = "Home";
+    p.ever_connected = true;
+    p.ap_active = true;
+    p.now = 600000;
+    p.pressed = true;
+    p.hotspot_client = true;
+    check(p.hold(605000, [](const Shot &s) { return s.s.step == 4; }), "reload: step 4");
+    auto joining = [](const Shot &s) { return s.s.step == 5 && s.says("", "Joining Newnet", "", ""); };
+    auto didnt = [](const Shot &s) {
+      return s.s.step == 7 && s.says("Didn't join Newnet", "Check the password", "on your phone", "");
+    };
+    p.handover.start("Newnet");
+    p.ssid = "Newnet";
+    p.password = "wrong-one";
+    check(p.hold(p.now + 20000, joining), "reload: the first try joins");
+    p.handover.start("Newnet", true);
+    check(p.hold(p.now + 60000, joining), "reload: Joining for the whole minute of the second, no Didn't join from the first");
+    p.handover_over();
+    p.ssid = "Home";
+    p.password = "";
+    check(p.hold(p.now + 29500, didnt), "reload: Didn't join as the second try ends");
+    check(p.hold(p.now + 5000, [](const Shot &s) { return s.s.step == 7 || s.s.step == 4; }), "reload: for 30 s");
+    check(p.poll().s.step == 4, "reload: then step 4 again");
+    // Another password is a try like any other: Didn't join at 30 s.
+    p.handover.start("Newnet");
+    p.ssid = "Newnet";
+    p.password = "wrong-two";
+    check(p.hold(p.now + TypedJoin::FAILED_MS, joining), "reload: a new password joins for 30 s");
+    check(p.hold(p.now + 20000, didnt), "reload: and then says so, as before");
+  }
+  {
+    // The router refuses the password twice, which ends the reloaded try
+    // before its minute, 40 s after the first save. TypedJoin has said failed
+    // since 30 s and stops at 60 s; Didn't join goes on to 70 s, named.
+    Panel p;
+    p.wide = true;
+    p.has_sta = true;
+    p.ssid = p.saved = p.joined = "Home";
+    p.ever_connected = true;
+    p.ap_active = true;
+    p.now = 600000;
+    p.pressed = true;
+    p.hotspot_client = true;
+    p.had_creds = true;
+    p.app_failed_ssid = "Hotel";  // an earlier setup from the app
+    p.handover.start("Newnet");
+    p.ssid = "Newnet";
+    p.password = "wrong-one";
+    auto joining = [](const Shot &s) { return s.s.step == 5 && s.says("", "Joining Newnet", "", ""); };
+    check(p.hold(622000, joining), "refused: the first try joins");
+    p.handover.start("Newnet", true);
+    check(p.hold(640000, joining), "refused: and the reloaded one");
+    p.handover_over();
+    p.ssid = "Home";
+    p.password = "";
+    check(p.hold(669500, [](const Shot &s) {
+      return s.s.step == 7 && s.says("Didn't join Newnet", "Check the password", "on your phone", "");
+    }), "refused: Didn't join names the network for its whole 30 s");
+    check(p.hold(675000, [](const Shot &s) { return s.s.step == 7 || s.s.step == 4; }), "refused: then step 4");
+  }
+  {
+    // The only saved network was forgotten, then the router went off, 128 px,
+    // and the first poll lands while ESPHome rescans, with no name to read.
+    Panel p;
+    p.wide = true;
+    p.has_sta = true;
+    p.ssid = p.joined = "Home";
+    p.had_creds = true;
+    p.ever_connected = true;
+    p.reason = wifi_list::LostReason::NOT_SEEN;
+    p.now = 600000;
+    p.ssid = "";
+    check(p.poll().line(0) == "Can't find Wi-Fi", "forgotten: no name to read yet");
+    p.ssid = "Home";
+    check(p.hold(605000, [](const Shot &s) { return s.line(0) == "Can't find Home"; }), "forgotten: named on the next poll");
+    p.ssid = "";
+    check(p.hold(610000, [](const Shot &s) { return s.line(0) == "Can't find Home"; }),
+          "forgotten: and still named through the next rescan");
+
+    // A press, and a typo of that network on the hotspot page. Its try ends
+    // after 60 s, and a press then has the hotspot's name and password again.
+    p.ap_active = true;
+    p.pressed = true;
+    p.hotspot_client = true;
+    p.handover.start("Home");
+    p.ssid = "Home";
+    p.password = "typo";
+    check(p.hold(p.now + 60000, [](const Shot &s) { return s.s.step == 5 && s.line(1) == "Joining Home"; }),
+          "forgotten: Joining for the try's minute");
+    p.handover_over();
+    p.hotspot_client = false;
+    p.pressed = false;
+    check(p.hold(p.now + 29500, [](const Shot &s) { return s.s.step == 7 && s.line(0) == "Didn't join Home"; }),
+          "forgotten: then Didn't join");
+    p.now += 1000;
+    check(p.poll().s.step == 1, "forgotten: then press the top button");
+    p.pressed = true;
+    bool named = false, shown = false;
+    check(p.hold(p.now + 60000,
+                 [&](const Shot &s) {
+                   named |= s.line(1).find("2f6a70") != std::string::npos;
+                   for (int i = 0; i < 4; i++)
+                     shown |= s.line(i).find("K7MQ") != std::string::npos;
+                   return s.s.step == 3;
+                 }),
+          "forgotten: the hotspot's step for a minute after the press");
+    check(named && shown, "forgotten: the press shows the hotspot's name and password");
+
+    // Back on Wi-Fi, on another network, forgotten too. The next outage opens
+    // in a rescan: it doesn't name the network of the last one.
+    p.pressed = false;
+    p.lost_over();
+    p.joined = "Cabin";
+    p.now += 600000;
+    p.ssid = "";
+    check(p.poll().line(0) == "Can't find Wi-Fi", "forgotten: the next outage doesn't name the last one's network");
+    p.ssid = "Cabin";
+    p.now += 500;
+    check(p.poll().line(0) == "Can't find Cabin", "forgotten: and names its own on the next poll");
   }
   {
     // Password changed, 128 px, no app: after the press a phone on the

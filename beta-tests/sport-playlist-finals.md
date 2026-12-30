@@ -1,0 +1,1 @@
+- try: Make a playlist with only a sport in it that has no game on, and play it until old finals take turns. Delete it while one of your favorites is playing. Your team's game comes up and stays, with no old finals.

@@ -81,4 +81,4 @@ Every Division I team is in the team chooser: on the device page's Teams tab, ta
 - **Tournament overtime**, in a conference tournament or the NCAA tournament, goes on until someone scores, so later periods read "2OT", "3OT" and so on, and so does the line score's OT column.
 - **The row under the clock** and the ticker's last play stay empty: ESPN's college hockey data has no shots or plays. For the same reason there is no hat trick show and no **Game leaders** card.
 - **Splashes** are white, since ESPN gives college teams no colors here.
-- A long abbreviation from ESPN, like **STONEHILL**, shows as the short one from the team picker, **STO**, so it fits under the logo.
+- A long abbreviation from ESPN, like **STONEHILL**, shows as the short one from the team picker, **STO**, on the board, on the **Later today** and final cards, and in the ticker's other scores, so it fits under the logo.

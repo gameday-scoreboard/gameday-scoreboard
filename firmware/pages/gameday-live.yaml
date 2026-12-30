@@ -992,20 +992,10 @@ script:
           lv_obj_set_hidden(lbl, false);
       - lambda: |-
           // Halftime and the final: the line score takes turns with the board
-          // above the ticker, 10 s each (gd_card_turn, stepped by the interval
-          // below). The component lays it out for this width
+          // above the ticker (gd_card_show). The component lays it out for this width
           // (components/gameday/line_score.h); the Spleen fonts are monospaced,
           // so a character is 6 px in spleen_12 and 5 px in spleen_8.
           const int W = gameday::card_w();
-          // Another game on the board (Live games or two favorites taking
-          // turns) starts on its board, not on the card the last one was at.
-          // The leaders lambda below reads the turn too.
-          static std::string shown_game;
-          const std::string game = team_abbr + "/" + opponent_abbr;
-          if (game != shown_game) {
-            shown_game = game;
-            id(gd_card_turn) = 0;
-          }
           // Built only when the card can show: not under the clock card, and
           // only for a game under way or over.
           ::espn::LineScoreText ls;
@@ -1013,9 +1003,6 @@ script:
             ls = id(gameday_ctl).line_score(W);
           if (ls.font == 0) {
             id(gd_line_ready) = false;
-            if (id(gd_card_turn) == 1)
-              id(gd_card_turn) = 0;
-            lv_obj_set_hidden(id(tt_line), true);
             return;
           }
           id(gd_line_ready) = true;
@@ -1091,13 +1078,9 @@ script:
             lv_obj_set_pos(id(tt_line_title_lbl), 0, y0 + 3 * pitch + 1);
             lv_obj_set_hidden(id(tt_line_title_lbl), false);
           }
-          if (id(gd_card_turn) == 1)
-            lv_obj_set_hidden(id(tt_line), false);
-          else
-            lv_obj_set_hidden(id(tt_line), true);
       - lambda: |-
           // Halftime and the final: this game's leaders, a third card in the
-          // turns with the board and the line score (gd_card_turn 2). The
+          // turns with the board and the line score (gd_card_show). The
           // component lays it out for this width (components/gameday/
           // game_leaders.h): each side's logo at half size over its
           // abbreviation down the left and its lines to the right; a single
@@ -1106,9 +1089,6 @@ script:
           ::espn::LeadersCardText lc = id(gameday_ctl).leaders_card(W);
           if (lc.font == 0 || clock_card || (game_state != "IN" && game_state != "POST")) {
             id(gd_leaders_ready) = false;
-            if (id(gd_card_turn) == 2)
-              id(gd_card_turn) = 0;
-            lv_obj_set_hidden(id(tt_leaders), true);
             return;
           }
           id(gd_leaders_ready) = true;
@@ -1188,13 +1168,9 @@ script:
             lv_obj_set_pos(opp_body, 0, y1 + lc.pitch);
             lv_obj_set_width(opp_body, W);
           }
-          if (id(gd_card_turn) == 2)
-            lv_obj_set_hidden(id(tt_leaders), false);
-          else
-            lv_obj_set_hidden(id(tt_leaders), true);
       - lambda: |-
           // Halftime and the final: the whole game's win chance as one line,
-          // a fourth card in the turns (gd_card_turn 3). Our side's chance
+          // a fourth card in the turns (gd_card_show). Our side's chance
           // runs above the middle row in its color, the other side's below
           // in theirs, each with a dim fill back to the middle
           // (components/gameday/win_chart.h). The scores sit over it. The
@@ -1209,9 +1185,6 @@ script:
             wp = id(gameday_ctl).win_chart(W, H);
           if (!wp.ok) {
             id(gd_wpc_ready) = false;
-            if (id(gd_card_turn) == 3)
-              id(gd_card_turn) = 0;
-            lv_obj_set_hidden(id(tt_wpc), true);
             return;
           }
           id(gd_wpc_ready) = true;
@@ -1326,10 +1299,7 @@ script:
               prev = y;
             }
           }
-          if (id(gd_card_turn) == 3)
-            lv_obj_set_hidden(id(tt_wpc), false);
-          else
-            lv_obj_set_hidden(id(tt_wpc), true);
+      - script.execute: gd_card_show
       - if:
           condition:
             lambda: 'return !splash_text.empty();'
@@ -1381,6 +1351,29 @@ script:
             - script.execute:
                 id: tt_hide_splash
                 ms: !lambda 'return celeb_ms;'
+
+  # Halftime and the final: the board, the line score, the game leaders and the
+  # win chance chart take turns, skipping a card the game doesn't have. The
+  # component keeps the turns (components/gameday/board_turns.h).
+  - id: gd_card_show
+    then:
+      - lambda: |-
+          uint8_t ready = 0;
+          if (id(gd_line_ready))
+            ready |= ::espn::board_bit(::espn::CARD_LINE);
+          if (id(gd_leaders_ready))
+            ready |= ::espn::board_bit(::espn::CARD_LEADERS);
+          if (id(gd_wpc_ready))
+            ready |= ::espn::board_bit(::espn::CARD_CHART);
+          const ::espn::BoardCard card = id(gameday_ctl).board_card(ready);
+          // Only on a change: showing a card that is up already draws it again.
+          auto show = [](lv_obj_t *o, bool on) {
+            if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN) == on)
+              lv_obj_set_hidden(o, !on);
+          };
+          show(id(tt_line), card == ::espn::CARD_LINE);
+          show(id(tt_leaders), card == ::espn::CARD_LEADERS);
+          show(id(tt_wpc), card == ::espn::CARD_CHART);
 
   # The message card (components/gameday/message.h): a page of the owner's
   # entries, or nothing. The component decides when, between games, and
@@ -1793,6 +1786,7 @@ interval:
     then:
       - script.execute: gd_clock_tick
       - script.execute: gd_more_draw
+      - script.execute: gd_card_show
       # The situation row's next line when this one's time is up. Not while
       # the next game waits for its logos: its lines would go up under the
       # game still on the board.
@@ -1809,48 +1803,11 @@ interval:
           id(gd_row_turn) = (id(gd_row_turn) + 1) % r.n;
           id(gd_row_left) = r.line[id(gd_row_turn)].secs;
           id(gd_row_show).execute();
-  # The cards' turns on the board, 10 s each: the board (0), the line score
-  # (1), the game leaders (2) and the win chance chart (3), skipping a card
-  # that is not ready. The
-  # board always comes first, and the halftime leaders card has one turn,
-  # counted as it ends: until then the polls in its 10 s keep it laid out.
-  - interval: 10s
-    then:
-      - lambda: |-
-          if (!id(gd_line_ready) && !id(gd_leaders_ready) && !id(gd_wpc_ready))
-            return;
-          const int prev = id(gd_card_turn);
-          if (prev == 0 && id(gameday_ctl).final_up())
-            return;  // a loss or a tie: the plain board has its 10 s first
-          int next = prev;
-          for (int i = 0; i < 4; i++) {
-            next = (next + 1) % 4;
-            if (next == 0 || (next == 1 && id(gd_line_ready)) ||
-                (next == 2 && id(gd_leaders_ready) && id(gameday_ctl).leaders_card_due()) ||
-                (next == 3 && id(gd_wpc_ready)))
-              break;
-          }
-          id(gd_card_turn) = next;
-          if (next == 1)
-            lv_obj_set_hidden(id(tt_line), false);
-          else
-            lv_obj_set_hidden(id(tt_line), true);
-          if (next == 2) {
-            lv_obj_set_hidden(id(tt_leaders), false);
-          } else {
-            lv_obj_set_hidden(id(tt_leaders), true);
-            if (prev == 2)
-              id(gameday_ctl).leaders_turn_taken();
-          }
-          if (next == 3)
-            lv_obj_set_hidden(id(tt_wpc), false);
-          else
-            lv_obj_set_hidden(id(tt_wpc), true);
 
 globals:
   # The board has a line score (halftime or a final), the game leaders card
-  # (game_leaders.h), the win chance chart (win_chart.h), and whose turn it
-  # is: 0 the board, 1 the line score, 2 the leaders, 3 the chart.
+  # (game_leaders.h) and the win chance chart (win_chart.h) laid out for its
+  # game. gd_card_show puts them up in turn.
   - id: gd_line_ready
     type: bool
     restore_value: no
@@ -1863,10 +1820,6 @@ globals:
     type: bool
     restore_value: no
     initial_value: 'false'
-  - id: gd_card_turn
-    type: int
-    restore_value: no
-    initial_value: '0'
   # The situation row's text (gd_row_show): the line up now, its seconds
   # left, the last news it jumped for, and the room it has in pixels.
   - id: gd_row_turn

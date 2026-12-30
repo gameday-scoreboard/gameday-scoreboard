@@ -1,0 +1,6 @@
+- try: On a night, with Night mode on Dim, follow a golfer who is playing. The panel stays at its normal brightness while they're on the course and dims once their round is over.
+- try: On a 128x128 screen, follow an LPGA golfer during a round. The Golf page comes up as the big broadcast table, and a dimmed night stays dim.
+- try: With two of your teams' games over and taking turns, let a third favorite's game start. It has the board right away, and the finals no longer take turns.
+- try: On a 128x128 screen, go through Set up Wi-Fi again with a wrong password first. Every step fills the screen, and it says it didn't join after about a minute.
+- bench: Every read stopped for over an hour on a dimmed night with a golfer and a fighter followed: the panel dims, and is bright again once the reads are back.
+- bench: Two and four games at 192x64, then two finals taking turns at 128x64, on the same build.

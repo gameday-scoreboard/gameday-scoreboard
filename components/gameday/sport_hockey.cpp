@@ -119,11 +119,7 @@ static void scorer(const std::string &short_name, const std::string &text, char 
 // college hockey. The event alone says so, whichever way it was read.
 static bool college_uid(const char *uid) { return uid != nullptr && strstr(uid, "~l:91~") != nullptr; }
 
-// ESPN's college hockey events can spell a school out where its team list
-// has a short form ("STONEHILL", "STO" in the list, Dec 2026). Five letters
-// is the most the label under a logo holds, so a longer one takes the team
-// table's.
-static void college_abbr(uint32_t id, std::string &abbr) {
+void college_abbr(uint32_t id, std::string &abbr) {
   if (abbr.size() <= 5)
     return;
   for (const Team &t : kTeams)

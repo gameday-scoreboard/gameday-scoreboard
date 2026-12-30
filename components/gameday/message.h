@@ -49,12 +49,20 @@ inline int clamp_say_secs(int secs) {
   return secs <= 0 ? kSayDefaultSecs : secs > kSaySecsMax ? kSaySecsMax : secs;
 }
 
-// Whether the banner that went up at `at` (millis()) for secs seconds is
-// still up at now. Once they have passed, `on` goes false and stays so: the
+// How long the banner stays up in ms: the seconds asked for, or one pass of a
+// text that rolls (board_text.h; 0 stands still) when that takes longer, so
+// its last line is shown.
+inline uint32_t say_hold_ms(int secs, uint32_t roll_ms) {
+  const uint32_t ms = (uint32_t) secs * 1000u;
+  return roll_ms > ms ? roll_ms : ms;
+}
+
+// Whether the banner that went up at `at` (millis()) for hold_ms is still up
+// at now. Once that has passed, `on` goes false and stays so: the
 // sum alone would put it back up 49.7 days later, when millis() comes round
 // to `at` again.
-inline bool say_up(bool &on, uint32_t now, uint32_t at, int secs) {
-  if (on && now - at >= (uint32_t) secs * 1000u)
+inline bool say_up(bool &on, uint32_t now, uint32_t at, uint32_t hold_ms) {
+  if (on && now - at >= hold_ms)
     on = false;
   return on;
 }

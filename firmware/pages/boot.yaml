@@ -19,7 +19,10 @@
 # 42, an IP link 23 at most): LVGL encodes at error correction M, so 42 bytes is the most
 # that fits QR version 3, the largest that draws 2 px a module in 64 px. On
 # a 128 px chain the code sits on the left half and the lines move to the
-# right half, so the code never takes turns. On a single 64 px panel there
+# right half, so the code never takes turns. A 128x128 screen draws the code
+# 3 px a module with the words under it, and a longer strip keeps it at the
+# left with bigger words (components/gameday/boot_big.h, which places every
+# screen here on both). On a single 64 px panel there
 # is no room for both, so the code takes turns with the lines. See
 # boot_qr_box below for the sizing and boot_qr_cycle for the timing.
 #
@@ -176,7 +179,8 @@ globals:
     type: int
     initial_value: '0'
   # Which layout boot_layout last applied: 0 full width, 1 the QR-left,
-  # lines-right split of a 128 px chain, 2 the lead line big.
+  # lines-right split of a 128 px chain, 2 the lead line big. On a bigger
+  # screen, an espn::BootLayout (components/gameday/boot_big.h).
   - id: boot_layout_side
     type: int
     initial_value: '0'
@@ -193,8 +197,8 @@ globals:
   # The network the Lost Wi-Fi screen names, as gameday::panel_text gives
   # it, so the label's own text compares equal. boot_refresh sets it when
   # SavedNetworks::lost_network() gives another name than boot_lost_picked,
-  # its fnv1_hash(), so nothing is allocated on the other polls. Main loop
-  # only.
+  # its fnv1_hash(), so nothing is allocated on the other polls. A join
+  # clears both. Main loop only.
   - id: boot_lost_name
     type: std::string
     initial_value: ''
@@ -249,12 +253,15 @@ script:
   # 128 px chain, beside the QR, with the single panel fonts; 0 uses the
   # whole width with the second line big, and 2 the whole width with the
   # first line big (a Wi-Fi fix's screens, which lead with what happened).
-  # 64 px panels use the single panel fonts for all three.
+  # 64 px panels use the single panel fonts for all three. A screen bigger
+  # than 128x64 has its own (components/gameday/boot_big.h).
   - id: boot_layout
     parameters:
       layout: int
     then:
       - lambda: |-
+          // A bigger screen's places depend on the words (boot_set_lines).
+          if (gameday::boot_shape() != ::espn::BootShape::CARD) return;
           const int W = gameday::card_w();
           const bool col = layout == 1 && W >= 128;
           const bool wide = W >= 128 && !col;
@@ -298,7 +305,7 @@ script:
   # can be reached on, and the app anywhere else (off Wi-Fi, or a Wi-Fi that
   # wants a sign-in); 2 Lost Wi-Fi's link, which names the panel; 3 the code
   # that joins a phone to the panel's hotspot. It is encoded again only when
-  # the code changes.
+  # the code changes. On a 128x128 screen it is drawn bigger (boot_qr_fit).
   - id: boot_view
     parameters:
       layout: int
@@ -343,7 +350,8 @@ script:
               for (const char *p = url; *p != '\0'; p++)
                 h = (h ^ (uint8_t) *p) * 16777619u;
             }
-            if (h != shown) {
+            const bool resized = gameday::boot_qr_fit(id(boot_qr_box), id(boot_qr));
+            if (h != shown || resized) {
               shown = h;
               lv_qrcode_update(id(boot_qr), url, strlen(url));
             }
@@ -366,9 +374,24 @@ script:
       busy: bool
     then:
       - lambda: |-
-          auto put = [](lv_obj_t *l, const std::string &text) {
-            // A network name can hold characters the fonts lack (backlog #144).
-            const std::string t = gameday::panel_text(text);
+          const auto shape = gameday::boot_shape();
+          const std::string text[4] = {::espn::boot_text(shape, la), ::espn::boot_text(shape, lb),
+                                       ::espn::boot_text(shape, lc), ::espn::boot_text(shape, ld)};
+          lv_obj_t *const lines[4] = {id(boot_la), id(boot_lb), id(boot_lc), id(boot_ld)};
+          bool bar = busy;
+          if (shape != ::espn::BootShape::CARD) {
+            // The whole of a bigger screen, sized to these words.
+            const char *const words[4] = {text[0].c_str(), text[1].c_str(), text[2].c_str(), text[3].c_str()};
+            const auto plan = ::espn::boot_plan(shape, (int) lv_display_get_horizontal_resolution(lv_display_get_default()),
+                                                id(boot_layout_side), words, busy);
+            gameday::boot_apply({id(boot_title), id(boot_rule), id(boot_bar),
+                                 {lines[0], lines[1], lines[2], lines[3]},
+                                 id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(), id(spleen_16)->get_lv_font(),
+                                 id(spleen_24)->get_lv_font(), id(spleen_32)->get_lv_font()},
+                                plan);
+            bar = busy && plan.bar.h != 0;
+          }
+          auto put = [](lv_obj_t *l, const std::string &t) {
             const lv_font_t *font = lv_obj_get_style_text_font(l, LV_PART_MAIN);
             lv_point_t sz;
             lv_text_get_size(&sz, t.c_str(), font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
@@ -381,12 +404,9 @@ script:
             if (cur == nullptr || t != cur)
               lv_label_set_text(l, t.c_str());
           };
-          put(id(boot_la), la);
-          put(id(boot_lb), lb);
-          put(id(boot_lc), lc);
-          put(id(boot_ld), ld);
-          if (busy) lv_obj_set_hidden(id(boot_bar), false);
-          else lv_obj_set_hidden(id(boot_bar), true);
+          for (int i = 0; i < 4; i++) put(lines[i], text[i]);
+          lv_obj_set_hidden(id(boot_bar), !bar);
+          ::espn::boot_fix_keep().drawn = ::espn::boot_drawn_key(id(boot_layout_side), busy);
 
   # The timing for states that take turns (espn::BootQrTurns in
   # components/gameday/startup.h): sets boot_qr_frame to 0 for the state's
@@ -461,6 +481,10 @@ script:
           }
           if (have_creds && !provisioning && !typed) id(boot_had_creds) = true;
           const bool wide = gameday::card_w() >= 128;
+          // A screen bigger than 128x64 has words and places of its own
+          // (components/gameday/boot_big.h).
+          const auto shape = gameday::boot_shape();
+          const bool big = shape != ::espn::BootShape::CARD;
           // The network it is trying to join. wifi_ssid_to() stays blank until
           // the panel is on one, so name the saved network that worked last,
           // which is the one it tries first.
@@ -472,6 +496,14 @@ script:
               name = nets.empty() ? w->get_sta().get_ssid().str() : nets.front().ssid;
             }
             return name;
+          };
+          // Only when the lines change: boot_set_lines takes copies of its
+          // strings, and setup, a sign-in page and an outage can last hours.
+          auto set_lines = [](const ::espn::BootLines &l, int layout) {
+            const char *const shown[4] = {lv_label_get_text(id(boot_la)), lv_label_get_text(id(boot_lb)),
+                                          lv_label_get_text(id(boot_lc)), lv_label_get_text(id(boot_ld))};
+            if (!::espn::boot_lines_drawn(shown, ::espn::boot_fix_keep().drawn, l, layout))
+              id(boot_set_lines).execute(l.line[0], l.line[1], l.line[2], l.line[3], l.busy);
           };
           if (w->is_connected()) {
             // On Wi-Fi: what this join shows, which screen, its turns and
@@ -514,6 +546,9 @@ script:
               id(boot_was_setup) = false;
               id(boot_app_ssid).clear();
               id(boot_joined_ssid) = ssid;
+              // The next outage can open with no name to read yet.
+              id(boot_lost_picked) = 0;
+              id(boot_lost_name).clear();
               // Marked as shown only once it draws (below), so a join that
               // never gets to it (a sign-in page, a drop during the moment)
               // keeps it for the next.
@@ -577,11 +612,12 @@ script:
               char net[wifi::SSID_BUFFER_SIZE] = "";
               if (s.what == ::espn::OnWifi::BACK_ON)
                 w->wifi_ssid_to(net);
-              const ::espn::BootLines l = s.what == ::espn::OnWifi::BACK_ON
-                                              ? ::espn::back_on_lines(wide, net, t)
-                                              : ::espn::on_wifi_lines(s, id(boot_qr_frame), wide, addr, "");
-              id(boot_view).execute(s.side, l.qr ? ::espn::QR_CODE_LINK : ::espn::QR_CODE_NONE);
-              id(boot_set_lines).execute(l.line[0], l.line[1], l.line[2], l.line[3], l.busy);
+              ::espn::BootLines l = s.what == ::espn::OnWifi::BACK_ON
+                                        ? ::espn::back_on_lines(wide, net, t)
+                                        : ::espn::on_wifi_lines(s, id(boot_qr_frame), wide, addr, "");
+              const int layout = big ? ::espn::on_wifi_big(l, shape, s, id(boot_qr_frame), addr, net, t) : s.side;
+              id(boot_view).execute(layout, l.qr ? ::espn::QR_CODE_LINK : ::espn::QR_CODE_NONE);
+              set_lines(l, layout);
             }
             ::espn::boot_fix_keep().bar_still = 0;
             if (id(boot_ip_shown_ms) == 0) {
@@ -665,7 +701,7 @@ script:
             } else if (cant_join) {
               name = s.cant_join == CantJoin::SWITCH ? id(gd_networks).switch_failed()
                      : s.cant_join == CantJoin::TYPED ? std::string(typed_join.ssid())
-                     : imp != nullptr                 ? imp->failed_ssid()
+                     : imp != nullptr                 ? std::string(imp->failed_ssid())
                                                       : std::string();
             } else if (joining) {
               // Named from the try's start, as get_sta() is blank while
@@ -685,29 +721,23 @@ script:
             } else if (lost) {
               char ssid[wifi_list::SSID_SIZE];
               const uint32_t picked = id(gd_networks).lost_network(ssid);
-              if (picked != id(boot_lost_picked)) {
-                id(boot_lost_picked) = picked;
-                id(boot_lost_name) = gameday::panel_text(*ssid != '\0' ? std::string(ssid) : w->get_sta().get_ssid().str());
-              }
+              if (::espn::boot_lost_renamed(id(boot_lost_picked), picked))
+                id(boot_lost_name) = gameday::panel_text(std::string(ssid));
             } else if (s.what != OffWifi::SETUP) {
               name = network();
             }
             const std::string &app_name = App.get_name();
             ::espn::FixText t;
-            const ::espn::BootLines l =
-                ::espn::off_wifi_lines(s, frame, wide, f.now_ms, lost ? id(boot_lost_name).c_str() : name.c_str(),
-                                       "${setup_button}", &t, app_name.c_str() + app_name.rfind('-') + 1,
-                                       id(gd_networks).hotspot_password());
+            const char *const net = lost ? id(boot_lost_name).c_str() : name.c_str();
+            const char *const suffix = app_name.c_str() + app_name.rfind('-') + 1;
+            ::espn::BootLines l = ::espn::off_wifi_lines(s, frame, wide, f.now_ms, net, "${setup_button}", &t, suffix,
+                                                         id(gd_networks).hotspot_password());
             if (fix) keep.shown = true;
-            const int layout = (l.side >= 0 ? l.side : s.side) ? 1 : l.lead ? 2 : 0;
+            const int layout = big ? ::espn::off_wifi_big(l, shape, s, frame, net, "${setup_button}", t, suffix)
+                               : (l.side >= 0 ? l.side : s.side) ? 1
+                               : l.lead ? 2 : 0;
             id(boot_view).execute(layout, l.qr ? l.code : ::espn::QR_CODE_NONE);
-            // A fix only when the lines change: boot_set_lines takes copies
-            // of its strings, and an outage can last hours.
-            if (!fix || strcmp(lv_label_get_text(id(boot_la)), l.line[0]) != 0 ||
-                strcmp(lv_label_get_text(id(boot_lb)), l.line[1]) != 0 ||
-                strcmp(lv_label_get_text(id(boot_lc)), l.line[2]) != 0 ||
-                strcmp(lv_label_get_text(id(boot_ld)), l.line[3]) != 0)
-              id(boot_set_lines).execute(l.line[0], l.line[1], l.line[2], l.line[3], l.busy);
+            set_lines(l, layout);
             // Step 3's 3 minutes, as a bar that shrinks.
             keep.bar_still = (uint8_t) (l.left + 1);
             if (l.left >= 0) {
@@ -995,18 +1025,39 @@ script:
     then:
       - lambda: |-
           const int W = gameday::card_w();
-          // The words where a win's go (celebrate.h): Spleen 16 on 128,
-          // 12 on 64, with the name a line under them in Spleen 8.
-          const ::espn::CelebTextPlace place = ::espn::celeb_text_place(::espn::CelebKind::WIN, W, 64);
-          lv_obj_set_size(id(boot_joined), W, 64);
-          lv_obj_set_width(id(boot_joined_lbl), W);
-          lv_obj_set_width(id(boot_joined_net), W - 4);
-          lv_obj_set_style_text_font(id(boot_joined_lbl),
-                                     place.font == 16 ? id(spleen_16)->get_lv_font() : id(spleen_12)->get_lv_font(), 0);
-          lv_obj_set_y(id(boot_joined_lbl), place.y);
-          lv_obj_set_y(id(boot_joined_net), place.line2_y + 2);
           // A network name can hold characters the fonts lack.
-          lv_label_set_text(id(boot_joined_net), gameday::panel_text(ssid).c_str());
+          const std::string net = gameday::panel_text(ssid);
+          const auto shape = gameday::boot_shape();
+          if (shape != ::espn::BootShape::CARD) {
+            // The whole of a bigger screen (components/gameday/boot_big.h).
+            lv_display_t *d = lv_display_get_default();
+            const int w = (int) lv_display_get_horizontal_resolution(d), h = (int) lv_display_get_vertical_resolution(d);
+            const auto p = ::espn::boot_joined_plan(shape, w, net.c_str());
+            lv_obj_set_size(id(boot_joined), w, h);
+            gameday::boot_canvas_fit(id(boot_fx_canvas), w, h);
+            lv_obj_set_width(id(boot_joined_lbl), w);
+            lv_obj_set_width(id(boot_joined_net), w - 4);
+            lv_obj_set_style_text_font(id(boot_joined_lbl),
+                                       p.font == 32 ? id(spleen_32)->get_lv_font() : id(spleen_24)->get_lv_font(), 0);
+            lv_obj_set_style_text_font(id(boot_joined_net),
+                                       p.net_font == 16   ? id(spleen_16)->get_lv_font()
+                                       : p.net_font == 12 ? id(spleen_12)->get_lv_font()
+                                                          : id(spleen_8)->get_lv_font(), 0);
+            lv_obj_set_y(id(boot_joined_lbl), p.y);
+            lv_obj_set_y(id(boot_joined_net), p.net_y);
+          } else {
+            // The words where a win's go (celebrate.h): Spleen 16 on 128,
+            // 12 on 64, with the name a line under them in Spleen 8.
+            const ::espn::CelebTextPlace place = ::espn::celeb_text_place(::espn::CelebKind::WIN, W, 64);
+            lv_obj_set_size(id(boot_joined), W, 64);
+            lv_obj_set_width(id(boot_joined_lbl), W);
+            lv_obj_set_width(id(boot_joined_net), W - 4);
+            lv_obj_set_style_text_font(id(boot_joined_lbl),
+                                       place.font == 16 ? id(spleen_16)->get_lv_font() : id(spleen_12)->get_lv_font(), 0);
+            lv_obj_set_y(id(boot_joined_lbl), place.y);
+            lv_obj_set_y(id(boot_joined_net), place.line2_y + 2);
+          }
+          lv_label_set_text(id(boot_joined_net), net.c_str());
           ::espn::CelebPlan plan;
           plan.kind = ::espn::CelebKind::WIN;
           plan.color = 0xFFD000;
@@ -1294,8 +1345,9 @@ lvgl:
                       dark_color: 0x000000
                       text: "https://app.gameday-scoreboard.com/setup"
             # The joined moment (boot_joined_show), over everything else
-            # here. The canvas is a single PSRAM buffer at the widest
-            # layout; a single panel shows its left half.
+            # here. The canvas is a single 128x64 PSRAM buffer; a single
+            # panel shows its left half, and a screen bigger than that gets
+            # a buffer of its own size (boot_canvas_fit).
             - obj:
                 id: boot_joined
                 scrollbar_mode: "OFF"
@@ -1343,3 +1395,7 @@ esphome:
         - script.execute:
             id: boot_layout
             layout: 0
+        # A bigger screen's Starting up, sized to its words.
+        - lambda: |-
+            if (gameday::boot_shape() != ::espn::BootShape::CARD)
+              id(boot_set_lines).execute("", "Starting up", "", "", true);

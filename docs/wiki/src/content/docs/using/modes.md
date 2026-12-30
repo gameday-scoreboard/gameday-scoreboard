@@ -82,7 +82,7 @@ With no favorites, or only golfers, it follows every league, as a new panel does
 
 #### F1, golf and UFC in Live games
 
-**F1**, **Golf** and **UFC** are in the same list, under **Racing**, **Golf** and **Fighting**. With one on, the Scoreboard puts that sport's page up by itself, whoever is in it, and goes back to the live games after. It comes up during a race, a sprint or qualifying ([F1](/using/f1/)), a round on the Golf page's tours ([Golf](/using/golf/#the-golf-page)) or a bout ([UFC](/using/ufc/)).
+**F1**, **Golf** and **UFC** are in the same list, under **Racing**, **Golf** and **Fighting**. With one on, the Scoreboard puts that sport's page up by itself, whoever is in it, and goes back to the live games after. It comes up during a race, a sprint or qualifying ([F1](/using/f1/)), a round on the Golf page's tours ([Golf](/using/golf/#the-golf-page)) or a bout ([UFC](/using/ufc/)). UFC shows the bout that's on, from the first prelim to the main event, whatever **Fight cards** is set to.
 
 - With a live game on too, the two take turns, each for **Switch every** (at least 30 seconds). A switch waits up to 15 seconds for a celebration or a film to finish.
 - If a favorite of yours wins its game during the sport's turn, the win screen takes the whole screen for its 10 seconds, then the sport comes back. With **Celebrations** on **Off**, the final score shows instead, with no celebration.
