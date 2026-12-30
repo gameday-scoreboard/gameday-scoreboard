@@ -619,15 +619,17 @@ inline bool ufc_between(const UfcCard &c, const UfcBout &b) {
 // the next to fight, else before it the first with a fighter they follow,
 // else the last of them (the main event, before the card and once it is
 // over, unless Fight cards is off). -1 for a card with none.
-inline int ufc_pick(const UfcCard &c, uint32_t held, const UfcFollow &f) {
+// any: the UFC chip in Live games brings the page up for every bout
+// (ufc_any_on), so the one on, held or walking out counts whoever is in it.
+inline int ufc_pick(const UfcCard &c, uint32_t held, const UfcFollow &f, bool any = false) {
   for (uint8_t i = 0; i < c.n; i++)
-    if (ufc_on(c.bout[i].state) && ufc_follows(c, i, f))
+    if (ufc_on(c.bout[i].state) && (any || ufc_follows(c, i, f)))
       return i;
   const int h = ufc_find(c, held);
-  if (h >= 0 && c.bout[h].state == UfcState::FINAL && ufc_follows(c, h, f))
+  if (h >= 0 && c.bout[h].state == UfcState::FINAL && (any || ufc_follows(c, h, f)))
     return h;
   for (uint8_t i = 0; i < c.n; i++)
-    if (ufc_walking(c.bout[i].state) && ufc_follows(c, i, f))
+    if (ufc_walking(c.bout[i].state) && (any || ufc_follows(c, i, f)))
       return i;
   const bool underway = ufc_underway(c);
   for (uint8_t i = 0; i < c.n; i++)

@@ -799,11 +799,13 @@ void test_button_team_leaves_gaps() {
 }
 
 // Live games back after a restart looks for the favorites' next kickoff:
-// gameday.cpp can't run here, so this checks that the rule test_parse.cpp
-// covers is asked, once the favorite on the board is known.
+// test_parse.cpp covers the answer (live_back), and this that the panel takes
+// both halves of it: gameday.cpp can't run here.
 void test_back_after_restart_looks_for_kickoffs() {
   const std::string body = function_body(strip_comments(slurp(kSource)), "void GamedayComponent::apply_job_(");
-  SCHECK(std::regex_search(body, std::regex(R"(this->live_fav_ = ::espn::live_fav_side\([^;]*;\s*this->take_scan_at_ = ::espn::take_over_rescan_back\(this->live_fav_, this->take_scan_at_\);)")),
+  SCHECK(body.find("= ::espn::live_back(this->take_over_(), ") != std::string::npos &&
+             body.find("this->live_fav_ = back.live_fav;") != std::string::npos &&
+             body.find("this->take_scan_at_ = back.scan_at;") != std::string::npos,
          "%s: back on a favorite's game after a restart, apply_job_ doesn't look for a higher favorite's kickoff", kSource);
 }
 

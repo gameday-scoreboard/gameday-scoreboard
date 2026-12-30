@@ -63,7 +63,7 @@ void GamedayComponent::set_ufc_follow_(const ::espn::UfcFollow &follow) {
       f->held = f->shown = 0;
       continue;
     }
-    const int i = f->card.valid ? ::espn::ufc_pick(f->card, this->ufc_held_(*f), d.follow) : -1;
+    const int i = f->card.valid ? ::espn::ufc_pick(f->card, this->ufc_held_(*f), d.follow, this->ufc_any_(*f)) : -1;
     f->shown = i >= 0 ? f->card.bout[i].id : 0;
     if (f->shown != 0 && f->shown != d.info.bout)
       f->read_ms = 0;
@@ -92,9 +92,19 @@ uint32_t GamedayComponent::ufc_held_(const UfcFeed &d) const {
   return ::espn::ufc_still_held(d.card, d.held, d.held_ms, d.splash, millis()) ? d.held : 0;
 }
 
+// Whether every bout on the card counts, whoever is in it: by the UFC chip in
+// Live games
+bool GamedayComponent::ufc_any_(const UfcFeed &d) const {
+#if LEAGUE_PFL()
+  return ::espn::fight_any(&d == &this->ufc_.pfl, this->ufc_.follow, this->ufc_chip_());
+#else
+  return this->ufc_chip_();
+#endif
+}
+
 int GamedayComponent::ufc_pick_() const {
   const UfcFeed &d = this->ufc_up_();
-  return ::espn::ufc_pick(d.card, this->ufc_held_(d), this->ufc_.follow);
+  return ::espn::ufc_pick(d.card, this->ufc_held_(d), this->ufc_.follow, this->ufc_any_(d));
 }
 
 #if LEAGUE_PFL()
@@ -106,7 +116,10 @@ int GamedayComponent::ufc_pick_() const {
   s.held = this->ufc_held_(d);
   s.known = d.card.valid && !::espn::ufc_stale(d.fail.ms != 0, d.ok_ms, now, ::espn::ufc_every(d.card, tnow));
   s.settling = ::espn::fight_settling(s.held, d.held_ms, d.splash, now);
-  s.raises = s.known && ::espn::fight_card_on(d.card, this->ufc_.follow, s.held, this->sport_live_());
+  // By the card alone, as sport_tick_ counts it: reads that fail don't give
+  // the page to a card that wouldn't put it up
+  s.any = this->ufc_any_(d);
+  s.raises = d.card.valid && ::espn::fight_card_on(d.card, this->ufc_.follow, s.held, s.any);
   s.held_ms = d.held_ms;
   return s;
 }
@@ -256,6 +269,7 @@ void GamedayComponent::start_ufc_job_() {
   j.ufc_held = ::espn::ufc_read_held(f.card, f.shown, this->ufc_held_(f));
   j.ufc_have = this->ufc_.info.bout;
   j.ufc_follow = this->ufc_.follow;
+  j.ufc_any = this->ufc_any_(f);
   j.ufc_now = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
   f.no_clock = j.ufc_now == 0;
   j.ufc_tape[0] = this->ufc_.tape[0];
@@ -359,7 +373,7 @@ void GamedayComponent::apply_ufc_job_() {
   // The read picked its bout before this one held a bout that just ended, so
   // its details can be the next bout's: they don't replace the held bout's.
   // Its result can be another bout's the same way, after a follow change.
-  const int board = ::espn::ufc_pick(f.card, this->ufc_held_(f), d.follow);
+  const int board = ::espn::ufc_pick(f.card, this->ufc_held_(f), d.follow, this->ufc_any_(f));
   const uint32_t on_board = board >= 0 ? f.card.bout[board].id : 0;
   if (j.ufc_info_ok && ::espn::ufc_take_info(j.ufc_info.bout, d.info.bout, on_board))
     d.info = j.ufc_info;
@@ -407,9 +421,9 @@ void GamedayComponent::apply_ufc_job_() {
                f.card.bout[pick].red.name, f.card.bout[pick].blue.name,
                ::espn::ufc_state_key(f.card.bout[pick].state));
   }
-  // The followed fighters changed while this read ran, so it read the tape
-  // and details for a bout that may not be the board's: read again now
-  if (memcmp(&j.ufc_follow, &d.follow, sizeof(d.follow)) != 0) {
+  // The followed fighters or the chip changed while this read ran, so it read
+  // the tape and details for a bout that may not be the board's: read again now
+  if (memcmp(&j.ufc_follow, &d.follow, sizeof(d.follow)) != 0 || j.ufc_any != this->ufc_any_(f)) {
     f.read_ms = 0;
     ESP_LOGI(TAG, "UFC: the follow changed during the read, reading again");
   }

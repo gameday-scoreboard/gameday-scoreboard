@@ -291,9 +291,13 @@ inline uint32_t rotate_lead_ms(uint32_t due_at, uint32_t list_ms, int switch_s, 
 // to its game with no look at all. So with a list this old, or none, the
 // leagues are read for that list alone and the board keeps its game. list_ms
 // is when the list came in and look_ms when such a look last started or failed,
-// 0 for neither.
+// 0 for neither. own_first: such a look was given up on and the board hasn't
+// read its own game since. That read goes next, or looks that hang one after
+// another would leave the board's score where it was.
 constexpr uint32_t kGamesLookMs = 3u * 60 * 1000, kGamesLookRetryMs = 60u * 1000;
-inline bool games_look_due(uint32_t now, uint32_t list_ms, uint32_t look_ms) {
+inline bool games_look_due(uint32_t now, uint32_t list_ms, uint32_t look_ms, bool own_first) {
+  if (own_first)
+    return false;
   if (look_ms != 0 && now - look_ms < kGamesLookRetryMs)
     return false;
   return list_ms == 0 || now - list_ms >= kGamesLookMs;

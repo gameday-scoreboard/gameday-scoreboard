@@ -1687,16 +1687,40 @@ def list_opt_text(pl):
     return out
 
 
-def list_renamed(before, after, name):
-    """list_renamed() in components/gameday/playlists.h: the new name of a playlist renamed in place."""
-    if not name or len(before) != len(after) or name not in before:
+def was_text(e):
+    """settings_was(): a playlist's "was" as its '@was:' token."""
+    if e.get("was") is None:
         return ""
-    to = after[before.index(name)]
-    return "" if name in after or to in before else to
+    return ",@was:" + message_clean(e["was"].replace(";", "").replace("=", ""), LIMITS["kListNameMax"], False)
 
 
-def parse_lists(v):
-    """parse_lists() in components/gameday/playlists.h, with list_mask() against the favorites."""
+def list_take_was(body):
+    """list_take_was(): the '@was:' off the end of a playlist's text. (the rest, the name or None)."""
+    at = body.find("@was:")
+    if at < 0 or (at > 0 and body[at - 1] != ","):
+        return body, None
+    was = body[at + 5:].replace(";", "").replace("=", "")
+    return body[:at], message_clean(was, LIMITS["kListNameMax"], False)
+
+
+def list_renamed(before, after, name):
+    """list_renamed() in components/gameday/playlists.h: the new name of a playlist that was
+    renamed. after: (name, what it says it was called, None when it doesn't say)."""
+    if not name or name not in before or any(n == name for n, _was in after):
+        return ""
+    for n, was in after:
+        if was == name and n not in before:
+            return n
+    if len(before) != len(after):
+        return ""
+    to, was = after[before.index(name)]
+    says_no = was is not None and (not was or was == to or was in before)
+    return "" if says_no or to in before else to
+
+
+def parse_lists(v, posted):
+    """parse_lists() in components/gameday/playlists.h, with list_mask() against the favorites.
+    posted gets each one's name and '@was:'."""
     out = []
     for part in v.split(";") if v else []:
         if len(out) >= LIMITS["kListMax"]:
@@ -1705,6 +1729,8 @@ def parse_lists(v):
         name = message_clean(name.replace("=", ""), LIMITS["kListNameMax"], False)
         if not name:
             continue
+        refs, was = list_take_was(refs)
+        posted.append((name, was))
         teams, opt = [], {}
         for r in refs.split(",") if refs else []:
             if r.startswith("@"):
@@ -1734,7 +1760,7 @@ def fx_byte(v, dflt):
     return int(v) if re.fullmatch(r"\d{1,3}", v) and int(v) <= 255 else dflt
 
 
-def parse_fx_lists(v):
+def parse_fx_lists(v, posted):
     """parse_fx_lists() in components/gameday/fx_playlists.h, as the state document
     writes the result: an effect by name, its palette by name, w in seconds."""
     out = []
@@ -1746,6 +1772,8 @@ def parse_fx_lists(v):
         # "None" is kFxListStop, Home Assistant's stop choice.
         if not name or name == "None" or any(pl["n"] == name for pl in out):
             continue
+        body, was = list_take_was(body)
+        posted.append((name, was))
         pl = {"n": name, "shuffle": False, "fx": []}
         for tok in body.split(",") if body else []:
             if tok == "@shuffle":
@@ -2022,9 +2050,9 @@ def apply_set(kv):
             # set_lists_(): the playlist being played stays chosen by its name.
             active = STATE["lists"][STATE["list"] - 1]["n"] if STATE["list"] else ""
             old_names = [pl["n"] for pl in STATE["lists"]]
-            STATE["lists"] = parse_lists(v)
+            new_names = []
+            STATE["lists"] = parse_lists(v, new_names)
             # A WizMote button on a renamed playlist follows it (list_renamed()).
-            new_names = [pl["n"] for pl in STATE["lists"]]
             for b in STATE["remote"]:
                 if b["v"].startswith("list:"):
                     to = list_renamed(old_names, new_names, b["v"][5:])
@@ -2049,9 +2077,9 @@ def apply_set(kv):
             n = STATE.get("fxlist", 0)
             before = STATE["fxlists"][n - 1] if n else None
             old_names = [pl["n"] for pl in STATE["fxlists"]]
-            STATE["fxlists"] = parse_fx_lists(v)
+            new_names = []
+            STATE["fxlists"] = parse_fx_lists(v, new_names)
             # A WizMote button on a renamed effect playlist follows it (list_renamed()).
-            new_names = [pl["n"] for pl in STATE["fxlists"]]
             for b in STATE["remote"]:
                 if b["v"].startswith("fxlist:"):
                     to = list_renamed(old_names, new_names, b["v"][7:])
@@ -2649,10 +2677,12 @@ def import_settings(doc):
                             list_opt_token("@lg:" + k, opt)
                         else:
                             skipped.append(f"lists={name}:lg={k}")
+                if e.get("was") is not None and not isinstance(e["was"], str):
+                    return fail('lists was should be the playlist\'s name before, or "" for a new one.')
                 if not name or len(parts) == LIMITS["kListMax"]:
                     skipped.append("lists=" + name)
                     continue
-                parts.append(name + "=" + ",".join(refs) + list_opt_text({"n": name, "f": [], **opt}) + keep)
+                parts.append(name + "=" + ",".join(refs) + list_opt_text({"n": name, "f": [], **opt}) + keep + was_text(e))
             kv.append(("lists", ";".join(parts)))
             continue
         if k == "fxlists":
@@ -2689,7 +2719,9 @@ def import_settings(doc):
                     body.append(f"{e['e']}|{e.get('p', '')}|{sp}|{it}|{FX_WAITS[fx_wait_step(w)]}")
                 if pl.get("shuffle"):
                     body.append("@shuffle")
-                parts.append(name + "=" + ",".join(body))
+                if pl.get("was") is not None and not isinstance(pl["was"], str):
+                    return fail('fxlists was should be the playlist\'s name before, or "" for a new one.')
+                parts.append(name + "=" + ",".join(body) + was_text(pl))
             kv.append(("fxlists", ";".join(parts)))
             continue
         if k == "cards":

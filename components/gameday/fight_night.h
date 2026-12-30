@@ -8,7 +8,7 @@
 // The rule: one bout at a time, and a live fight leaves the page only for a
 // live fight with a fighter the owner follows, unless it has one itself. Then
 // comes a bout with a fighter they follow, a bout being fought, and the UFC
-// before PFL.
+// before PFL. Between two waits, the one with their fighter's bout.
 //
 // Pure, with no ESPHome includes, so the host tests compile it.
 #pragma once
@@ -37,8 +37,9 @@ struct FightSide {
   uint32_t held{0};      // the bout that just ended (ufc_still_held), 0 for none
   bool known{false};     // read, and not out of date (ufc_stale)
   bool settling{false};  // the held bout's result hasn't had its splash yet
-  bool raises{true};     // puts the page up on the Scoreboard by itself (fight_card_on)
+  bool raises{true};     // puts the page up on the Scoreboard by itself (fight_card_on), also with its reads failing
   uint32_t held_ms{0};   // when the held bout ended
+  bool any{false};       // every bout on it counts (fight_any)
 };
 
 // Whether the bout that just ended still has its result to show: its splash is
@@ -59,7 +60,7 @@ struct FightBout {
 
 inline FightBout fight_bout(const FightSide &s, const UfcFollow &f) {
   FightBout out;
-  const int i = s.known && s.card != nullptr && s.card->valid ? ufc_pick(*s.card, s.held, f) : -1;
+  const int i = s.known && s.card != nullptr && s.card->valid ? ufc_pick(*s.card, s.held, f, s.any) : -1;
   if (i < 0)
     return out;
   out.b = &s.card->bout[i];
@@ -93,9 +94,8 @@ inline int fight_rank(const FightSide &s, const FightBout &x) {
 inline bool fight_pfl_up(bool pfl_up, const FightSide &ufc, const FightSide &pfl, const UfcFollow &f) {
   // The page is up for one of them only: in Favorite teams, the one with the
   // followed fighter, whatever is being fought on the other
-  const bool pfl_raises = pfl.known && pfl.raises;
-  if (pfl_raises != (ufc.known && ufc.raises))
-    return pfl_raises;
+  if (pfl.raises != ufc.raises)
+    return pfl.raises;
   const detail::FightBout u = detail::fight_bout(ufc, f), p = detail::fight_bout(pfl, f);
   const detail::FightBout &cur = pfl_up ? p : u, &other = pfl_up ? u : p;
   if ((cur.on || cur.settling) && (cur.mine || !other.on || !other.mine))
@@ -103,17 +103,41 @@ inline bool fight_pfl_up(bool pfl_up, const FightSide &ufc, const FightSide &pfl
   const int pr = detail::fight_rank(pfl, p), ur = detail::fight_rank(ufc, u);
   if (pr == detail::kFightHeld && ur == pr)
     return (int32_t) (pfl.held_ms - ufc.held_ms) > 0;  // the newer result
+  if (pr == ur && p.mine != u.mine)
+    return p.mine;
   return pr > ur;
 }
 
-// Whether a card puts the page up on the Scoreboard. By the UFC chip in Live
-// games (chip) any bout does, on a card Fight cards takes in: the UFC's as
-// ever while PFL is off. Else a followed fighter's.
-inline bool fight_card_on(const UfcCard &c, const UfcFollow &f, uint32_t held, bool chip) {
-  if (!chip || (c.pfl && f.pfl == 0))
-    return ufc_on_for(c, f, held);
-  return ufc_any_on(c, held) && (f.pfl == 0 || ufc_pick(c, held, f) >= 0);
+// Whether every bout on a card counts, whoever is in it: by the UFC chip in
+// Live games (chip), on a card Fight cards takes in. The UFC's always does
+// while PFL is off.
+inline bool fight_any(bool pfl, const UfcFollow &f, bool chip) {
+  return chip && (pfl ? f.pfl != 0 : f.pfl == 0 || f.cards != (uint8_t) UfcCards::OFF);
 }
+
+// Whether a card puts the page up on the Scoreboard. any: fight_any. Else a
+// followed fighter's bout does.
+inline bool fight_card_on(const UfcCard &c, const UfcFollow &f, uint32_t held, bool any) {
+  return any ? ufc_any_on(c, held) : ufc_on_for(c, f, held);
+}
+
+// The bout Game-day wake is for, with one due on both cards. The wake takes a
+// new id for a new bout, so this gives the one that came due last, and keeps
+// it when that one ends before the other: the other is no news.
+struct FightDue {
+  uint64_t seen[2]{};  // each card's last (ufc_due)
+  uint64_t last{0};
+  // ufc and pfl: ufc_due of each card, 0 for none
+  uint64_t step(uint64_t ufc, uint64_t pfl) {
+    const uint64_t id[2] = {ufc, pfl};
+    if (ufc == 0 && pfl == 0)
+      return 0;
+    for (int i = 0; i < 2; i++)
+      if (id[i] != 0 && id[i] != this->seen[i])
+        this->last = this->seen[i] = id[i];
+    return this->last;
+  }
+};
 
 // Whether a card is read: one with bouts the owner can see. The UFC's always
 // is while PFL is off.

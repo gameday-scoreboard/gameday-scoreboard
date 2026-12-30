@@ -265,6 +265,38 @@ static void test_turns() {
   ps.raises = false;  // up for neither: as ever
   CHECK(!fight_pfl_up(false, us, ps, mine));
 
+  // PFL's reads fail while the followed fighter's bout is on: the page is up
+  // for it, so the UFC's fight still doesn't get it. The same the other way.
+  FightSide old = ps;
+  old.known = false;
+  old.raises = true;
+  CHECK(fight_pfl_up(true, us, old, mine) && fight_pfl_up(false, us, old, mine));
+  const UfcCard uw = night(false, S::WALKOUT, kMine), pl = night(true, S::LIVE);
+  CHECK(!fight_pfl_up(true, FightSide{&uw, 0, false, false, true}, FightSide{&pl, 0, true, false, false}, mine));
+
+  // Two main events to come, prelims on both: the followed fighter's first
+  UfcCard uq = night(false, S::LIVE), pq = night(true, S::LIVE);
+  const UfcFollow mains = follow(UfcCards::MAIN, UfcCards::MAIN, "7:Kim");
+  const FightSide uqs{&uq, 0, true, false}, pqs{&pq, 0, true, false};
+  CHECK(!fight_pfl_up(false, uqs, pqs, mains) && !fight_pfl_up(true, uqs, pqs, mains));
+  pq.bout[2].red.id = kMine;
+  CHECK(fight_pfl_up(false, uqs, pqs, mains) && fight_pfl_up(true, uqs, pqs, mains));
+  uq.bout[2].red.id = kMine;
+  CHECK(!fight_pfl_up(true, uqs, pqs, mains));
+
+  // The UFC chip in Live games: a prelim counts on a card Fight cards takes
+  // in, also with Fight cards on the main event
+  const UfcFollow both = follow(UfcCards::MAIN, UfcCards::MAIN);
+  const UfcCard uwait = night(false, S::SCHEDULED), u2 = night(false, S::LIVE), p2 = night(true, S::LIVE);
+  CHECK(fight_any(false, both, true) && fight_any(true, both, true));
+  CHECK(!fight_any(false, both, false) && !fight_any(true, both, false));
+  CHECK(!fight_any(true, follow(UfcCards::MAIN, UfcCards::OFF), true));
+  CHECK(fight_any(false, follow(UfcCards::OFF, UfcCards::OFF), true));
+  CHECK(!fight_any(false, follow(UfcCards::OFF, UfcCards::ALL), true));
+  CHECK(fight_card_on(p2, both, 0, true) && !fight_card_on(p2, both, 0, false) && !fight_card_on(uwait, both, 0, true));
+  FightSide un{&u2, 0, true, false, true, 0, true}, pn{&p2, 0, true, false, true, 0, true};
+  CHECK(!fight_pfl_up(false, un, pn, both) && fight_pfl_up(true, un, pn, both));
+
   // A card out of date holds nothing, and neither does one that isn't followed
   const UfcCard u = night(false, S::LIVE), p = night(true, S::LIVE);
   CHECK(fight_pfl_up(false, FightSide{&u, 0, false, false}, FightSide{&p, 0, true, false}, f));
@@ -279,6 +311,21 @@ static void test_turns() {
   later.bout[0].state = S::SCHEDULED;
   CHECK(fight_pfl_up(false, FightSide{&later, 0, true, false}, FightSide{&p, 0, true, false},
                      follow(UfcCards::MAIN, UfcCards::MAIN)));
+}
+
+// Game-day wake with a followed fighter due on both cards. A new id wakes a
+// panel they turned off; the same one doesn't.
+static void test_due() {
+  FightDue d;
+  CHECK(d.step(0, 0) == 0);
+  CHECK(d.step(101, 0) == 101);
+  CHECK(d.step(101, 201) == 201);  // PFL's came due during the UFC's
+  CHECK(d.step(101, 201) == 201);
+  CHECK(d.step(0, 201) == 201);  // the UFC's ended
+  CHECK(d.step(102, 201) == 102);  // the UFC's next one
+  CHECK(d.step(0, 201) == 102);  // and it ended: PFL's isn't new
+  CHECK(d.step(0, 202) == 202);
+  CHECK(d.step(0, 0) == 0);
 }
 
 // The recorded cards on one night, UFC 335's first bout in its break
@@ -313,20 +360,23 @@ static void test_settling() {
 }
 
 static void test_chip() {
+  auto up = [](const UfcCard &c, const UfcFollow &f, bool chip) {
+    return fight_card_on(c, f, 0, fight_any(c.pfl, f, chip));
+  };
   const UfcCard u = night(false, UfcState::LIVE), p = night(true, UfcState::LIVE);
   // The chip brings up PFL's bouts too once its Fight cards is on
-  CHECK(fight_card_on(p, follow(UfcCards::MAIN, UfcCards::ALL), 0, true));
-  CHECK(!fight_card_on(p, follow(UfcCards::MAIN, UfcCards::OFF), 0, true));
+  CHECK(up(p, follow(UfcCards::MAIN, UfcCards::ALL), true));
+  CHECK(!up(p, follow(UfcCards::MAIN, UfcCards::OFF), true));
   // and a followed fighter's with it off, by the chip or not
   const UfcCard mine = night(true, UfcState::LIVE, kMine);
-  CHECK(fight_card_on(mine, follow(UfcCards::MAIN, UfcCards::OFF, "7:Kim"), 0, true));
-  CHECK(fight_card_on(mine, follow(UfcCards::MAIN, UfcCards::OFF, "7:Kim"), 0, false));
+  CHECK(up(mine, follow(UfcCards::MAIN, UfcCards::OFF, "7:Kim"), true));
+  CHECK(up(mine, follow(UfcCards::MAIN, UfcCards::OFF, "7:Kim"), false));
   // With PFL off the UFC is as it was: any bout, Fight cards or not
   for (UfcCards x : {UfcCards::MAIN, UfcCards::MAIN_CARD, UfcCards::ALL, UfcCards::OFF})
-    CHECK(fight_card_on(u, follow(x, UfcCards::OFF), 0, true) == ufc_any_on(u, 0));
-  CHECK(!fight_card_on(u, follow(UfcCards::OFF, UfcCards::ALL), 0, true));
+    CHECK(up(u, follow(x, UfcCards::OFF), true) == ufc_any_on(u, 0));
+  CHECK(!up(u, follow(UfcCards::OFF, UfcCards::ALL), true));
   // Without the chip, only a followed fighter's bout
-  CHECK(!fight_card_on(p, follow(UfcCards::ALL, UfcCards::ALL), 0, false));
+  CHECK(!up(p, follow(UfcCards::ALL, UfcCards::ALL), false));
 }
 
 // ---- The board --------------------------------------------------------------
@@ -384,6 +434,7 @@ int main(int argc, char **argv) {
   test_setting();
   test_clock();
   test_turns();
+  test_due();
   test_recorded_night();
   test_settling();
   test_chip();

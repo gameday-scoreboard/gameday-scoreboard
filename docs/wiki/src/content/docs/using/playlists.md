@@ -23,6 +23,8 @@ A playlist with a sport in it plays like Live games over its sports:
 - **Only this list's games** and **Only today's games** don't apply to live games, so they're hidden for a playlist with a sport in it.
 - The bar on the Home tab says what it plays, like **Playing your Sunday playlist: live NFL games, and its teams while they play**.
 
+Delete the playlist while it plays, or take its last sport out, and the panel starts over: with the playlist's teams if it still has some, or with every favorite once it's gone. A team of yours that is playing comes up on the next read.
+
 Its schedule, color, icon and remote button work as with any playlist, and a settings backup carries its sports.
 
 The Game Day app shows a playlist's sports under its teams and lets you change them.

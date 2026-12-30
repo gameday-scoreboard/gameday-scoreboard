@@ -546,11 +546,12 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       std::string active = s.list > 0 ? s.lists[s.list - 1].first : "";
       std::vector<ListDef> defs = parse_lists(op.text, kFavMax);
       // A WizMote button on a renamed playlist follows it.
-      std::vector<std::string> old_names, new_names;
+      std::vector<std::string> old_names;
+      std::vector<ListName> new_names;
       for (const auto &l : s.lists)
         old_names.push_back(l.first);
       for (const auto &d : defs)
-        new_names.push_back(d.name);
+        new_names.push_back(d.posted);
       for (auto &b : s.remote) {
         if (b.kind != (uint8_t) RemoteKind::LIST)
           continue;
@@ -666,12 +667,11 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       FxList before{};
       if (s.player.list >= 1 && s.player.list <= s.fx.count)
         before = s.fx.list[s.player.list - 1];
-      std::vector<std::string> old_names, new_names;
+      std::vector<std::string> old_names;
+      std::vector<ListName> new_names;
       for (uint8_t n = 0; n < s.fx.count; n++)
         old_names.push_back(s.fx.list[n].name);
-      parse_fx_lists(op.text, fx_names(), s.fx);
-      for (uint8_t n = 0; n < s.fx.count; n++)
-        new_names.push_back(s.fx.list[n].name);
+      parse_fx_lists(op.text, fx_names(), s.fx, &new_names);
       // A WizMote button on a renamed effect playlist follows it.
       for (auto &b : s.remote) {
         if (b.kind != (uint8_t) RemoteKind::FXLIST)
@@ -1745,6 +1745,25 @@ void test_playlists() {
   SCHECK(list_renamed({"A", "B"}, {"A"}, "B").empty(), "a removed playlist is gone, not renamed");
   SCHECK(list_renamed({"A", "B"}, {"A", "B", "C"}, "B").empty(), "an added one renames nothing");
   SCHECK(list_renamed({"A", "B"}, {"B", "C"}, "A").empty(), "a name taken from another playlist is not a rename");
+  // A playlist that says what it was called ('@was:', ListName's second name)
+  const ListName fresh("D", ""), c_now_d("D", "C");
+  SCHECK(list_renamed({"A", "B", "C"}, {"A", "B", fresh}, "C").empty(), "a new playlist in a removed one's place");
+  SCHECK(list_place_after({"A", "B", "C"}, {"A", "B", fresh}, 3) == 0, "its schedule doesn't move to the new one");
+  SCHECK(list_renamed({"A", "B", "C"}, {"A", "B", c_now_d}, "C") == "D", "a rename that says so");
+  SCHECK(list_renamed({"A", "B", "C"}, {c_now_d, "A"}, "C") == "D", "moved, with another one removed");
+  SCHECK(list_place_after({"A", "B", "C"}, {c_now_d, "A"}, 3) == 1, "its schedule goes with it");
+  SCHECK(list_renamed({"A", "B", "C"}, {c_now_d, "A"}, "B").empty(), "the removed one is gone");
+  SCHECK(list_renamed({"B", "C"}, {c_now_d, "A"}, "B").empty(), "in B's place, but it says it was C");
+  SCHECK(list_renamed({"A", "C"}, {"A", "C", c_now_d}, "C").empty(), "still there under its own name");
+  SCHECK(list_renamed({"A", "C"}, {"A", ListName("E", "D")}, "C") == "E", "the rename to D before it never arrived");
+  SCHECK(list_renamed({"A", "C"}, {"A", ListName("E", "E")}, "C").empty(), "it says its name didn't change");
+  // Off the end of the text, a comma in the name and all
+  std::vector<ListDef> said = parse_lists("Late=nfl:6,@d:0,@was:Sun, nfl:21;New=@was:;Old=nfl:6;Bad=nfl:6@was:X", 16);
+  SCHECK(said.size() == 4 && said[0].posted.told && said[0].posted.was == "Sun, nfl:21" && said[0].teams.size() == 1 &&
+             said[0].opt.days == 1,
+         "@was: takes the rest of the playlist's text");
+  SCHECK(said[1].posted.told && said[1].posted.was.empty() && !said[2].posted.told && !said[3].posted.told,
+         "new, not said, and not a token of its own");
   // What a schedule put on, and what it goes back to
   SCHECK(list_place_after({"A", "B"}, {"A", "C"}, 2) == 2, "a renamed playlist keeps its place");
   SCHECK(list_place_after({"A", "B"}, {"C", "B"}, 1) == 1, "the first one renamed");
