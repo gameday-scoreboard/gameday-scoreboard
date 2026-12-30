@@ -27,11 +27,12 @@ Sibling repo: the iOS companion app at ~/development/gameday-scoreboard-ios (git
   command: `python3 scripts/promote.py` (`--dry-run` first). It checks
   dev, works out the version the way a beta does (the newest tag plus
   one, or `YYYY.M.0` in a new month), opens and merges a release prep PR
-  into `dev` that renames `## Unreleased` to that version and sets
+  into `dev` that moves the lines in `changelog/` into CHANGELOG.md under
+  that version and sets
   `version` in firmware/gameday-common.yaml, then opens the `dev` to
   `beta` PR. Nothing is written at promotion time: every PR into `dev`
-  leaves CHANGELOG.md and the docs in their released shape (see the
-  CHANGELOG rule in AGENTS.md). So shipping is one `beta` to `main` PR: its
+  leaves the changelog lines and the docs in their released shape (see the
+  `changelog/` rule in AGENTS.md). So shipping is one `beta` to `main` PR: its
   merge runs tag.yml, which tags `main`'s version and starts the release.
   Promotions to `beta` happen when the repo owner says so; `beta` to
   `main` only on the repo owner's "ship it". PRs into `dev` may
