@@ -48,7 +48,7 @@ Your teams and every other setting stay as they were, and so do the saved networ
 
 On a panel the [night schedule](/using/brightness-and-clock/#night-schedule) has dark, the setup screen stays lit until the panel joins a network. A panel that **After the final** turned off comes on for setup too, and stays on until **After the final** turns it off after another final.
 
-If the network name or password you type in the app is wrong, the panel stays in setup and the app asks for them again. Close the app instead and, a minute later, the panel goes back to the networks it already knows.
+If the network name or password you type in the app is wrong, the panel stays in setup and the app asks for them again. If you save a network on the panel's hotspot page while the panel is still trying the one from the app, the panel goes on to join the one you saved. Close the app instead and, a minute later, the panel goes back to the networks it already knows.
 
 ## Factory reset
 

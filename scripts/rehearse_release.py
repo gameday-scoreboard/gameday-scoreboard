@@ -25,6 +25,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import changelog_check
 import promote
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -254,11 +255,14 @@ class World:
                 if f and (ROOT / f).is_file():
                     (work / f).parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy(ROOT / f, work / f)
-            # A version not released yet has its notes under Unreleased. The release renames that heading.
+            # A version not released yet has its notes in changelog/ and under Unreleased. The release prep moves them.
             notes = work / "CHANGELOG.md"
             text = notes.read_text(encoding="utf-8")
             if not re.search(rf"^## {re.escape(self.tag)}$", text, re.M):
-                notes.write_text(promote.rename_unreleased(text, self.tag[1:]), encoding="utf-8")
+                lines = changelog_check.files_here(work)
+                notes.write_text(promote.rename_unreleased(changelog_check.fold(text, lines), self.tag[1:]), encoding="utf-8")
+                for f in lines:
+                    (work / f).unlink()
             if given.get("fetch-depth") == "0":
                 self.history(work)
         elif uses == "actions/upload-artifact":

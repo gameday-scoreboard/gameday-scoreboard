@@ -58,7 +58,7 @@ PIN = re.compile(r'^  ESPHOME_VERSION: "(.*)"$', re.M)
 FINAL = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 
 # A PR into dev that changes nothing else skips the firmware builds.
-DOCS_ONLY = re.compile(r"^(docs|beta-tests)/|^[^/]+\.md$")
+DOCS_ONLY = re.compile(r"^(docs|beta-tests|changelog)/|^[^/]+\.md$")
 
 
 def docs_only(changed, reads=""):
@@ -258,18 +258,36 @@ def docs(pr):
 def changelog(pr):
     pr.into_dev()
     cl, name = changelog_check, "CHANGELOG.md"
-    now, was = pr.read([name])[name], pr.read([name], ref=pr.base)[name]
+
+    def unreleased(ref):
+        return pr.read([name], ref=ref)[name], pr.read([p for p in pr.files(cl.FOLDER, ref=ref) if cl.FILE.match(p)], ref=ref)
+
+    (raw, files), (raw_was, files_was) = unreleased(pr.tree), unreleased(pr.base)
+    now, was = cl.fold(raw, files), cl.fold(raw_was, files_was)
     line = NO_CHANGELOG.search(pr.body or "")
     owes = bool(pr.firmware) and not line and pr.body is not None
-    problems = cl.check_unreleased(now) + cl.check_against(was, now, owes, cl.release_tags())
+    # Lines dev already has can lack a summary, when one merged right after a release prep. Only a PR
+    # that changes the lines is told, so the others don't all go red.
+    problems = cl.check(raw, files) if (raw, files) != (raw_was, files_was) else []
+    problems += cl.check_against(was, now, owes, cl.release_tags())
+    problems += [f"{p} is never read: put one .md file in {cl.FOLDER}/ itself, with a dash for a slash in the branch name."
+                 for p in pr.files(cl.FOLDER) if p in pr.changed and p not in files and p != f"{cl.FOLDER}/README.md"]
+    # One left out before this PR isn't its problem, unless it edits that file.
+    left_was = cl.summaries(raw_was, files_was)[1]
+    problems += [f"There's no room for the summary in {p}: with the ones before it, it's over {cl.SUMMARY_MAX} characters. "
+                 "Shorten one, or take out one that's smaller news."
+                 for p in cl.summaries(raw, files)[1] if p in pr.changed or p not in left_was]
+    here, there = (cl.bullets(cl.sections(t).get("Unreleased", "")) for t in (raw, raw_was))
+    if not cl.predates(pr.opened) and set(here) - set(there):
+        problems.append(f"This PR's line is in {name}, where it clashes with other PRs' lines. Move it to {cl.FOLDER}/.")
     if problems:
-        raise Bad(*problems, "Add or fold this PR's line under '## Unreleased' in CHANGELOG.md, in the shape its top "
-                  "note gives (a summary line, the groups, an emoji on each bullet). If owners won't notice it, add "
-                  "a line to the PR description: 'No changelog line: <why>'.")
+        raise Bad(*problems, f"This PR's line goes in {cl.FOLDER}/<branch>.md, like '- new: <emoji> <what changed>' "
+                  f"({cl.FOLDER}/README.md). If owners won't notice it, add a line to the PR description: "
+                  "'No changelog line: <why>'.")
     if pr.firmware and cl.check_against(was, now, True, cl.release_tags()):
-        pr.need_body("The section is in shape, with no line for this firmware change.")
+        pr.need_body("The changelog is in shape, with no line for this firmware change.")
         return f"The description says: {line.group(0).strip()}"
-    return "The Unreleased section is ready to release as it stands."
+    return "The unreleased changes are ready to release as they stand."
 
 
 def not_tested(pr):
@@ -424,7 +442,7 @@ def selftest():
         assert FINAL.fullmatch(v), v
     for v in ("2026.10.0b3", "2026.10.0-dev", "beta", "latest", ""):
         assert not FINAL.fullmatch(v), v
-    for f in ("docs/wiki/x.md", "docs/site/index.html", "beta-tests/x.md", "README.md", "CHANGELOG.md"):
+    for f in ("docs/wiki/x.md", "docs/site/index.html", "beta-tests/x.md", "changelog/x.md", "README.md", "CHANGELOG.md"):
         assert DOCS_ONLY.search(f), f
     for f in ("firmware/gameday.yaml", "components/gameday/x.h", WORKFLOW, "scripts/x.py", "firmware/README.md"):
         assert not DOCS_ONLY.search(f), f
@@ -465,6 +483,8 @@ def selftest():
     code = {"components/gameday/a.cpp": "int a = 1;\n"}
     fw = {**code, "beta-tests/espn-gzip.md": "- bench: Free memory holds steady through a night of games.\n"}
     line = {"CHANGELOG.md": log.replace("Hat tricks\n", "Hat tricks\n- ⛳ Golf\n")}
+    note = {"changelog/espn-gzip.md": "- new: ⛳ Golf\n"}
+    late = {"opened": "2027-01-09T08:00:00Z"}
     doc = {dc.PAGES + "/page.md": start[dc.PAGES + "/page.md"] + "More.\n"}
     ok = "- Not tested: the Waveshare board\n"
     none = ok + "No owner-visible change, no docs: a refactor\n"
@@ -478,6 +498,19 @@ def selftest():
         ("template lines left empty", fw, "- Not tested:\nNo changelog line: <why>\n", {},
          ["docs", "changelog", "not-tested"]),
         ("no changelog line", {**fw, **doc}, ok + "No changelog line: too small\n", {}, []),
+        ("line in its own file", {**fw, **note, **doc}, ok, late, []),
+        ("line in CHANGELOG.md, opened since the files", {**fw, **line, **doc}, ok, late, ["changelog"]),
+        ("no line, opened since the files", {**fw, **doc}, ok, late, ["changelog"]),
+        ("only a beta-tests file", {**fw, **doc}, ok, {}, ["changelog"]),
+        ("changelog file out of shape", {**fw, "changelog/x.md": "- ⛳ Golf\n", **doc}, ok, {}, ["changelog"]),
+        ("changelog file in a folder of its own", {**fw, "changelog/fix/x.md": note["changelog/espn-gzip.md"], **doc}, ok, {},
+         ["changelog"]),
+        ("a summary with no room", {**fw, "changelog/x.md": f"- summary: {'x' * 238}.\n- new: ⛳ Golf\n", **doc}, ok, {},
+         ["changelog"]),
+        ("a summary that pushes out another's", {**fw, **doc,
+         "changelog/x.md": f"- summary: Important: {'x' * 225}.\n- new: ⛳ Golf\n"}, ok, {}, ["changelog"]),
+        ("a line moved out of CHANGELOG.md", {**fw, **doc, "CHANGELOG.md": log.replace("- 🏒 Hat tricks\n", ""),
+         "changelog/x.md": "- new: 🏒 Hat tricks, and assists\n"}, ok, late, []),
         ("docs label", {**fw, **line}, ok, {"labels": ["docs: not needed"]}, []),
         ("opened before the Not tested rule", fw, none.replace(ok, ""), {"opened": "2026-11-20T08:00:00Z"}, []),
         ("no beta test", code, none, {}, ["beta-test"]),
@@ -547,7 +580,7 @@ def selftest():
             for what, files, body, args, want in cases:
                 git("checkout", "-q", "--detach", fork)
                 head = commit(files)
-                args = {"base_name": "dev", "head_name": "espn-gzip", **args}
+                args = {"base_name": "dev", "head_name": "espn-gzip", "opened": "2026-12-30T08:00:00Z", **args}
                 got = []
                 try:
                     pr = PR(base, head, body=body, **args)
@@ -561,6 +594,32 @@ def selftest():
                 except Bad:
                     got = ["conflict"]
                 assert got == want, (what, got, want)
+            # Two PRs that each add a line in a file merge clean, with both lines. In CHANGELOG.md they conflict.
+            cl, lines = changelog_check, {"golf": "⛳ Golf", "dunks": "🏀 Dunks"}
+            for own_files in (True, False):
+                heads = []
+                for branch, said in lines.items():
+                    git("checkout", "-q", "--detach", fork)
+                    heads.append(commit({f"{cl.FOLDER}/{branch}.md": f"- new: {said}\n"} if own_files else
+                                        {"CHANGELOG.md": log.replace("Hat tricks\n", f"Hat tricks\n- {said}\n")}))
+                merge = git("merge-tree", "--write-tree", *heads, check=False)
+                assert merge.returncode == (0 if own_files else 1), (own_files, merge.stdout)
+                if own_files:
+                    tree = merge.stdout.decode().split()[0]
+                    files = {p: text("show", f"{tree}:{p}") for p in (f"{cl.FOLDER}/{b}.md" for b in lines)}
+                    both = cl.fold(text("show", f"{tree}:CHANGELOG.md"), files)
+                    assert cl.check(log, files) == [] and "- 🏒 Hat tricks\n- 🏀 Dunks\n- ⛳ Golf\n" in both, both
+            # dev has a line and no summary: that's for the next PR with a line to fix, not for every PR.
+            git("checkout", "-q", "--detach", fork)
+            bare = commit({"CHANGELOG.md": log.replace("## Unreleased\n\nHockey.\n\n### ✨ New\n\n- 🏒 Hat tricks\n\n", ""), **note})
+            for files, fails in ((doc, False), ({"changelog/x.md": "- new: 🏀 Dunks\n"}, True),
+                                 ({"changelog/x.md": "- summary: Dunks are here.\n- new: 🏀 Dunks\n"}, False)):
+                git("checkout", "-q", "--detach", bare)
+                try:
+                    changelog(PR(bare, commit(files), "dev", "espn-gzip", body=""))
+                    assert not fails, files
+                except Bad as e:
+                    assert fails and "no summary line yet" in e.args[0], (files, e.args)
             # From a subfolder, the whole tree still counts.
             git("checkout", "-q", "--detach", fork)
             head = commit({"plans/x.md": "x\n"})

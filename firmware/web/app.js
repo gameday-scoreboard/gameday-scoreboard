@@ -786,7 +786,7 @@ const homeColleges = (state) => {
       <div class="card" id="golfpCard" hidden>
         <div class="cbody">
           <p class="hint">Pick the scenes the Golf page shows. One stays on screen; more take turns.</p>
-          <div class="ctl"><label>Leaderboard<small>The top six racing to the flag, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
+          <div class="ctl"><label>Leaderboard<small>Who leads and who's close behind, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
           <div class="ctl"><label>Your golfer<small>The first golfer you follow, while they are on the PGA Tour leaderboard: their place, score and today's round.</small></label><button class="sw" data-golfp="golfer" aria-label="Your golfer"></button></div>
           <div class="ctl"><label>Course map<small>All 18 holes, with every golfer on the board as a dot on the hole they're playing, while a round is on. On the courses the panel has a map of, it's the real course: map data © OpenStreetMap contributors.</small></label><button class="sw" data-golfp="course" aria-label="Course map"></button></div>
           <div class="ctl"><label>Hole cam<small>The last hole your golfer (or the leader) finished, replayed from above with their real score on it. ESPN sends the strokes, not the shots, so where each shot lands is drawn to fit.</small></label><button class="sw" data-golfp="holecam" aria-label="Hole cam"></button></div>
@@ -795,7 +795,7 @@ const homeColleges = (state) => {
       </div>
       <div class="card" id="ufcCard" hidden>
         <div class="cbody">
-          <div class="ctl"><label for="ufcCards">Fight cards<small>The bouts the UFC page shows on every card.</small></label><select id="ufcCards">
+          <div class="ctl"><label for="ufcCards">Fight cards<small>The bouts that can take over from your fighter's result in Favorite teams. The UFC chip in Live games shows every bout.</small></label><select id="ufcCards">
             <option value="main">Main event</option><option value="maincard">Main card</option><option value="all">Whole card</option><option value="off">Off</option>
           </select></div>
           <div class="sub">Fighters</div>
@@ -1996,7 +1996,7 @@ const homeColleges = (state) => {
     // Teams as places in favs, which is how the state document lists them.
     lists: (v, slots = favSlots) => v.split(";").filter(Boolean).map((p) => {
       const [n, refs] = p.split("=");
-      const keys = (refs || "").split(",");
+      const keys = listToks(refs);
       return Object.assign({ n, f: slots.map((k, i) => (k && keys.includes(k) ? i : -1)).filter((i) => i >= 0) }, listOpts(keys));
     }),
     list: Number,
@@ -2142,7 +2142,7 @@ const homeColleges = (state) => {
     // Effect playlists run to about 3 KB, so they go the same way, as
     // {"schema": 1, "fxlists": [{"n": "Party", "shuffle": true, "fx": [...]}]}.
     if (params.fxlists !== undefined) {
-      const doc = { schema: 1, fxlists: fxFromText(String(params.fxlists)) };
+      const doc = { schema: 1, fxlists: fxFromText(String(params.fxlists), true) };
       return ["/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc) }];
     }
     if (params.lists === undefined) {
@@ -2158,7 +2158,7 @@ const homeColleges = (state) => {
       schema: 1,
       lists: String(params.lists).split(";").filter(Boolean).map((p) => {
         const [n, refs] = p.split("=");
-        const toks = (refs || "").split(",").filter(Boolean);
+        const toks = listToks(refs);
         const o = listOpts(toks);
         const e = { n, t: toks.filter((t) => t[0] !== "@") };
         if (o.days) { e.days = o.days; if (o.start !== o.end) { e.start = o.start; e.end = o.end; } }
@@ -2168,7 +2168,7 @@ const homeColleges = (state) => {
         if (o.icon) e.icon = o.icon;
         // Always, [] for none: a playlist sent without lg keeps the sports it had.
         e.lg = o.lg;
-        return e;
+        return sayWas(e, toks);
       }),
     };
     if (params.list !== undefined) doc.list = Number(params.list);
@@ -4293,11 +4293,18 @@ const homeColleges = (state) => {
         b.onclick = fn;
         mv.appendChild(b);
       };
-      const swap = (j) => edit((all) => {
-        [all[i], all[j]] = [all[j], all[i]];
+      const swap = (j) => {
+        // The same screen in both rows: the panel sees only their times change and
+        // keeps the place that is up (rotation.h rot_moved_to).
+        const twins = rows[j].k === r.k;
+        // Only for the redraw inside edit, which runs its function again at the save.
         rotGoes = j;
-        return all;
-      }, (at) => (at === i ? j : at === j ? i : at));
+        edit((all) => {
+          [all[i], all[j]] = [all[j], all[i]];
+          return all;
+        }, (at) => (twins ? at : at === i ? j : at === j ? i : at));
+        rotGoes = null;
+      };
       mk("▲", "Move up", () => swap(i - 1), i === 0);
       mk("▼", "Move down", () => swap(i + 1), i === rows.length - 1);
       mk("✕", "Take out", () => edit((all) => all.filter((_, k) => k !== i), (at) => (at === i ? -1 : at > i ? at - 1 : at)), rows.length === 1);
@@ -4793,6 +4800,18 @@ const homeColleges = (state) => {
   // tokens among its teams: @d:06 the schedule's days (0 Sunday), @t:11:00-23:00
   // its hours, @only, @today:1 or @today:0, its look, @c:blue and @i:star, and
   // its sports, @lg:nfl. The state carries them as fields.
+  // A renamed playlist also says what it was called, @was:Football, and a new
+  // one says @was: alone, so the panel never takes one for the other
+  // (list_renamed). It goes last, as a name can hold a comma.
+  const listToks = (refs = "") => {
+    const at = refs.indexOf("@was:");
+    return (at < 0 ? refs : refs.slice(0, at)).split(",").concat(at < 0 ? [] : refs.slice(at)).filter(Boolean);
+  };
+  const sayWas = (e, toks) => {
+    const t = toks.find((x) => x.startsWith("@was:"));
+    return t === undefined ? e : Object.assign(e, { was: t.slice(5) });
+  };
+  const wasToken = (l) => ("was" in l ? ",@was:" + l.was : "");
   const listOpts = (toks) => {
     const o = { days: "", start: "00:00", end: "00:00", only: false };
     let color = "", icon = "";
@@ -4813,7 +4832,7 @@ const homeColleges = (state) => {
   const optTokens = (l) => (l.days ? ",@d:" + l.days + (l.start !== l.end ? ",@t:" + l.start + "-" + l.end : "") : "")
     + (l.only ? ",@only" : "") + ("today" in l ? (l.today ? ",@today:1" : ",@today:0") : "")
     + (l.color ? ",@c:" + l.color : "") + (l.icon ? ",@i:" + l.icon : "")
-    + (l.lg || []).map((lg) => ",@lg:" + lg).join("");
+    + (l.lg || []).map((lg) => ",@lg:" + lg).join("") + wasToken(l);
   const listsParam = (ls, slots) => ls.map((l) => l.n + "=" + l.f.map((i) => slots[i]).filter(Boolean).join(",") + optTokens(l)).join(";");
   // change(ls, slots, doc) gives the new playlists, or what setGD's change can.
   const postLists = (change) => setGD((doc) => {
@@ -4904,7 +4923,7 @@ const homeColleges = (state) => {
         const was = named;
         postLists((ls, slots, doc) => {
           if (ls.some((o) => o.n === n)) return "Another playlist has that name";
-          const next = listEdit(ls, i, was, () => ({ n }));
+          const next = listEdit(ls, i, was, () => ({ n, was }));
           // set_lists_ keeps the playing playlist by name, so a rename of it says again which one it is.
           const at = listAt(ls, i, was) + 1;
           return Array.isArray(next) && doc.list === at ? { lists: listsParam(next, slots), list: at } : next;
@@ -5098,7 +5117,7 @@ const homeColleges = (state) => {
   const listNew = (ls, word, rest) => {
     let n = ls.length + 1;
     while (ls.some((l) => l.n === word + n)) n++;
-    return ls.concat([Object.assign({ n: word + n }, rest)]);
+    return ls.concat([Object.assign({ n: word + n, was: "" }, rest)]);
   };
   $("#listAdd").onclick = () => postLists((ls, _, doc) =>
     (ls.length >= (doc.listmax || 16) ? LISTS_FULL : listNew(ls, "Playlist ", { f: [] })));
@@ -5113,12 +5132,13 @@ const homeColleges = (state) => {
   const fxWaits = () => (S && S.fxwaits) || [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 120, 300, 600, 900, 1800, 3600];
   const FX_WAIT_NEW = 15;  // fx_playlists.h kFxWaitDefault
   const fxListsText = (ls) => ls.map((l) => l.n + "=" + l.fx.map((e) => [e.e, e.p, e.s, e.i, e.w].join("|"))
-    .concat(l.shuffle ? ["@shuffle"] : []).join(",")).join(";");
-  function fxFromText(v) {
+    .concat(l.shuffle ? ["@shuffle"] : []).join(",") + wasToken(l)).join(";");
+  // post: for the panel, so with what a renamed or new one was called.
+  function fxFromText(v, post) {
     return v.split(";").filter(Boolean).map((p) => {
       const at = p.indexOf("=");
-      const toks = (at < 0 ? "" : p.slice(at + 1)).split(",").filter(Boolean);
-      return {
+      const toks = listToks(at < 0 ? "" : p.slice(at + 1));
+      const l = {
         n: at < 0 ? p : p.slice(0, at),
         shuffle: toks.includes("@shuffle"),
         fx: toks.filter((t) => t[0] !== "@").map((t) => {
@@ -5126,6 +5146,7 @@ const homeColleges = (state) => {
           return { e, p: pal || "", s: Number(s), i: Number(i), w: Number(w) };
         }),
       };
+      return post ? sayWas(l, toks) : l;
     });
   }
   const postFx = (change) => setGD((doc) => {
@@ -5191,7 +5212,7 @@ const homeColleges = (state) => {
         // Done typing: let the card redraw under its new name.
         name.blur();
         const was = named;
-        postFx((ls) => (ls.some((o) => o.n === n) ? "Another effect playlist has that name" : listEdit(ls, i, was, () => ({ n }))))
+        postFx((ls) => (ls.some((o) => o.n === n) ? "Another effect playlist has that name" : listEdit(ls, i, was, () => ({ n, was }))))
           .then((ok) => { if (!ok) named = was; });
         named = n;
       };
@@ -6333,7 +6354,7 @@ const homeColleges = (state) => {
     doAction("say", { text: panelText(text), secs }).then((ok) => {
       if (!ok) return;
       putUp("message", secs);
-      toast("Your message is up for " + secs + " s");
+      toast("Your message is up");
     });
   };
   $("#sayStop").onclick = () => doAction("say", { text: "" }).then((ok) => { if (ok) putUp("", 0); });
@@ -6629,7 +6650,8 @@ const homeColleges = (state) => {
     const ms = body ? sendMs(body.size) : query.startsWith("delete=") ? SLOW_MS : ANSWER_MS;
     try {
       const r = await fetchIn("/gameday/library?" + query, body ? { method: "POST", headers: { "Content-Type": body.type }, body } : { method: "POST" }, withJson, ms);
-      if (r.ok && !query.startsWith("play=")) libSaves++;
+      // A delete that failed partway has taken some of them already.
+      if ((r.ok || r.j.deleted) && !query.startsWith("play=")) libSaves++;
       return r.ok ? r.j : { error: r.j.error || "The panel answered " + r.status + "." };
     } catch (_) {
       if (!query.startsWith("play=")) libSaves++;
@@ -6646,6 +6668,9 @@ const homeColleges = (state) => {
   // opened again still shows its own. Each gives what it changes in the
   // picture it is handed. A deleted picture's are dropped.
   let libWaiting = [];
+  // Pictures whose last change got no answer, until a list says what the panel
+  // has: a change worked out from the old rules could undo that one.
+  const libUnsure = new Set();
   const libForget = (ids) => { libWaiting = libWaiting.filter((w) => !ids.includes(w.id)); };
   let libSync = () => {};  // draws the open sheet again
   const libSet = (id, change) =>
@@ -6662,6 +6687,7 @@ const homeColleges = (state) => {
       // Asked before a change was in, so it may not have it: that change reads its own.
       if (saves !== libSaves) return;
       L = j && j.present ? j : null;
+      if (j) libUnsure.clear();
       libKnown = r.ok || r.status === 404;
     } catch (_) {
       if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
@@ -6812,6 +6838,10 @@ const homeColleges = (state) => {
       for (let i = 1; i <= days; i++) q("d").appendChild(new Option(i, i));
       q("d").value = String(Math.min(days, p.d || new Date().getDate()));
     };
+    const read = () => libLoad().then(() => libSync());
+    // The list, but no longer than an answer gets: a panel that has gone
+    // doesn't hold the changes in line, and a late list still shows.
+    const readFor = () => Promise.race([read(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
     // A change shows at the tap. The panel takes all the rules as one number,
     // so changes go one at a time, each worked out from what the panel kept
     // of the ones before: a second tap that beats the first one's answer
@@ -6823,6 +6853,14 @@ const homeColleges = (state) => {
       sync();
       libLine = libLine.catch(() => {}).then(async () => {
         if (!libWaiting.includes(mine)) return;
+        if (libUnsure.has(id)) await readFor();
+        if (!libWaiting.includes(mine)) return;
+        if (libUnsure.has(id)) {
+          libWaiting = libWaiting.filter((w) => w !== mine);
+          libSync();
+          toast(NO_ANSWER);
+          return;
+        }
         const c = change(latest());
         const why = await libSet(id, c);
         libSaves++;
@@ -6830,9 +6868,8 @@ const homeColleges = (state) => {
         // Nothing to say about a picture deleted meanwhile.
         if (libWaiting.includes(mine)) toast(why || "Saved");
         // With no answer the panel may have it all the same, so the next change
-        // waits for the list, though not for a panel that has gone.
-        const read = () => libLoad().then(() => libSync());
-        if (why === NO_ANSWER) await Promise.race([read(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
+        // waits for the list, and isn't sent without one.
+        if (why === NO_ANSWER) { libUnsure.add(id); await readFor(); }
         libWaiting = libWaiting.filter((w) => w !== mine);
         libSync();
         if (why !== NO_ANSWER) read();
@@ -10115,7 +10152,7 @@ const homeColleges = (state) => {
           if (ls.some((l) => l.n === name)) return "You have a " + name + " playlist";
           if (ls.length >= (doc.listmax || 16)) return LISTS_FULL;
           const f = slots.map((k, i) => (k && k.split(":")[0] === lg && !doc.favs[i].btn ? i : -1)).filter((i) => i >= 0);
-          return ls.concat([{ n: name, f, lg: [lg] }]);
+          return ls.concat([{ n: name, was: "", f, lg: [lg] }]);
         }).then((ok) => { if (ok) toast("Made a " + name + " playlist"); });
       };
       chips.appendChild(b);

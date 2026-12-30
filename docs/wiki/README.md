@@ -62,7 +62,7 @@ Images go in `src/assets/` and are pulled in with a relative Markdown image link
 
 ## The changelog page
 
-`src/content/docs/changelog.md` is generated from the `CHANGELOG.md` at the repo root by `scripts/changelog.mjs`, which runs before every build. Do not edit the generated file and do not commit it (it is gitignored). Change `CHANGELOG.md` instead.
+`src/content/docs/changelog.md` is generated from the `CHANGELOG.md` at the repo root by `scripts/changelog.mjs`, which runs before every build. Do not edit the generated file and do not commit it (it is gitignored). A new line goes in a file in `changelog/` (its README has the format), and the release prep moves it into `CHANGELOG.md`.
 
 ## Publishing
 

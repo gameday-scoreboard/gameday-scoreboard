@@ -1,0 +1,1 @@
+- try: On a single 64x64 panel, fill the Show a message box, set Seconds on screen to 3 and press Show. The words roll up and stay until the last line has been shown. A short message still goes after 3 seconds.

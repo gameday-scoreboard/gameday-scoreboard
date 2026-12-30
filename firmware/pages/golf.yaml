@@ -12,7 +12,8 @@
 # the 128 x 128 square) the component gives it a picture the screen's size
 # in PSRAM the first time the page draws (golf_page.cpp).
 #
-# The Scoreboard puts it up while a golfer the owner follows is on the course (Favorite teams), or with the
+# The Scoreboard puts it up while a golfer the owner follows is on the course, or for the whole
+# round on a tour that lists no holes (Favorite teams), or with the
 # Golf chip in Live games (live_sports.h); Showing stays on Scoreboard
 # (components/gameday/sport_turn.h). The screens that tell the owner
 # something (Wi-Fi, a banner, the night schedule) are on LVGL's top layer
