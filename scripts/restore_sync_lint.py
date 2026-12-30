@@ -28,6 +28,7 @@ RESTORES = re.compile(r"^\s*(restore_value:\s*(yes|true|True)|restore_mode:\s*RE
 SYNC = re.compile(r"sync_soon\(\)|sync_pick\(\)|sync_prefs_?\(\)|global_preferences->sync\(\)")
 
 DELAY = re.compile(r"^\s*(?:-\s+)?delay:\s*(\d+(?:\.\d+)?)\s*(ms|s|min)\b")
+COMMENT = re.compile(r"(^|\s)(#|//).*")  # YAML's or C++'s, to the end of the line
 
 
 def indent(s):
@@ -35,15 +36,18 @@ def indent(s):
 
 
 def syncs_after_poll(script):
-    """A sync in the script comes after a wait of 1 s or longer: past the poll that saves a restored global.
+    """A sync in the script lands 1 s or later: past the poll that saves a restored global.
 
-    Only a wait the sync always follows counts, so one inside an if: that ended before the sync doesn't.
+    sync_pick() waits that long itself; any other sync needs a wait before it. Only a wait the sync always
+    follows counts, so one inside an if: that ended before the sync, or in its other branch, doesn't.
     """
     ms = {"ms": 1, "s": 1000, "min": 60000}
     waits = []  # indents of the long waits passed so far, in blocks still open
     for ln in script:
-        waits = [w for w in waits if w <= indent(ln)]
-        if waits and SYNC.search(ln):
+        # At the wait's own indent, another "- " is the next step; a key (else:) starts another branch.
+        step = ln.lstrip().startswith("- ")
+        waits = [w for w in waits if w < indent(ln) or (step and w == indent(ln))]
+        if "sync_pick()" in ln or (waits and SYNC.search(ln)):
             return True
         m = DELAY.match(ln)
         if m and float(m.group(1)) * ms[m.group(2)] >= 1000:
@@ -112,7 +116,7 @@ def check(root):
                 base, e = indent(ln), i + 1
                 while e < len(lines) and (not lines[e].strip() or indent(lines[e]) > base):
                     e += 1
-                body = [b for b in lines[i:e] if b.strip() and not b.lstrip().startswith(("#", "//"))]
+                body = [b for b in (COMMENT.sub("", ln) for ln in lines[i:e]) if b.strip()]
                 if sync.search("\n".join(body)):
                     syncing_scripts.append(m.group(1))
                     if syncs_after_poll(body):
@@ -187,6 +191,25 @@ SELFTEST = {
                     "          then:\n            - delay: 2s\n"
                     "      - lambda: 'id(gameday_ctl).sync_soon();'\n"
                     "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 1),
+    # The wait in then:, the sync in else:, in a list written at its key's own indent: caught.
+    "else_sync": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
+                  "script:\n  - id: s1\n    then:\n"
+                  "      - if:\n          condition:\n            lambda: 'return x;'\n"
+                  "          then:\n          - delay: 2s\n"
+                  "          else:\n          - lambda: 'id(gameday_ctl).sync_soon();'\n"
+                  "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 1),
+    # The sync before the wait, and one named in a comment after it: caught.
+    "trailing_comment": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
+                         "script:\n  - id: s1\n    then:\n"
+                         "      - lambda: 'id(gameday_ctl).sync_soon();'\n"
+                         "      - delay: 1100ms  # then sync_soon()\n"
+                         "      - lambda: 'x = 1;'  # not sync_soon()\n"
+                         "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 1),
+    # A script that calls sync_pick(), which waits by itself: passes.
+    "script_pick": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
+                    "script:\n  - id: s1\n    then:\n"
+                    "      - lambda: 'id(gameday_ctl).sync_pick();'\n"
+                    "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 0),
     # A wait before the branch that syncs: passes.
     "wait_then_branch": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
                          "script:\n  - id: s1\n    then:\n"
