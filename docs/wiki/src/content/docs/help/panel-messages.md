@@ -198,6 +198,7 @@ The panel shows no message of its own while it updates. It restarts when the upd
 | --- | --- | --- |
 | **Adding picture storage. Keep me plugged in** | An older Waveshare panel is making room for a [picture library](/using/pictures/#the-picture-library), about a minute after an update. It happens once. | Leave it plugged in for a few minutes. It restarts once or twice, and your settings stay. If it stays dark afterward, [contact support](/help/support/), or on a board you built, [install the firmware over USB](/diy/install/). |
 | **Picture storage not added. Restart me to try again** | Making room for the picture library stopped partway. The panel works as before. | Unplug it and plug it back in, or tap **Reboot** on the device page. It tries again about a minute later. If the message comes back, [contact support](/help/support/). |
+| **Picture storage not added. The next update tries again** | Making room for the picture library stopped partway, and this firmware has used all its tries. The panel works as before. | Nothing for now: a restart won't help, and the panel tries again after its next update. To have the library sooner, [contact support](/help/support/), or on a board you built, [install the firmware over USB](/diy/install/). |
 
 | The device page says | What it means |
 | --- | --- |
@@ -209,3 +210,4 @@ The panel shows no message of its own while it updates. It restarts when the upd
 | **Not checked yet** | The panel hasn't checked for updates since it started. It checks once its first scores and logos are in, within 2 minutes of starting, or tap **Check for updates**. |
 | **You're ahead of the latest release** | The panel runs a newer version than the latest release, like a beta. Nothing to install. |
 | **The update to** a version **didn't take and the panel went back to** another | The new version crashed as it started, so the panel went back to the one it had. It won't install that version on its own again. **Install** tries it once more. |
+| **Picture storage wasn't added** | Making room for the [picture library](/using/pictures/#the-picture-library) stopped partway. The panel works as before, without a Pictures tab. The notice says what tries again, a restart or the next update. After a restart it's gone while the panel tries again, and it comes back if that doesn't work. A **Pictures** tab means the storage was added. |
