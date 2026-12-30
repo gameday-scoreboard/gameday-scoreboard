@@ -1002,6 +1002,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool keep_playing() const {
     return ::espn::keep_in_play(this->keep_up(), this->keep_.running, millis() - this->keep_.changed_ms.load());
   }
+  // The factory check covers the screen, banners too (pages/qc.yaml). Main loop only.
+  void set_qc_up(bool up) { this->qc_up_ = up; }
   bool keep_remote(uint8_t button);
   void keep_busy(bool busy) { this->keep_.busy = busy; }
   // The controller the build is for (gameday-common.yaml, ${variant}):
@@ -1889,6 +1891,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t wx_fail_ms_{0};    // millis() of the last failed read or lookup, 0 = none since
   uint32_t wx_backoff_ms_{0}; // the wait that failure started (poll_timing.h, the weather's own run)
   ::espn::Backoff wx_fail_;
+  // A lookup no task could start for, and its wait (0 = none). Apart from
+  // wx_fail_ms_, which says the weather service didn't answer. Main loop only.
+  uint32_t wx_unstarted_ms_{0};
+  uint32_t wx_unstarted_wait_ms_{0};
   uint32_t wx_wait_s_() const;  // left on the weather's wait, 0 for none
   bool wx_fresh_() const;  // the forecast is new enough to show
   // A weather read or lookup failed at `at` (millis()): start the wait.
@@ -3569,6 +3575,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ESPPreferenceObject update_mark_pref_;
   ::espn::UpdateMark update_mark_{};
   bool update_installing_{false};  // the update entity is installing, mark written
+  bool qc_up_{false};              // set_qc_up()
   bool storage_move_said_{false};  // the screen says the storage area is being added
   uint32_t storage_move_ms_{0};    // say_ms_ of that banner
   // "Update ready" on the ticker (update_nudge.h), looked at with the above.

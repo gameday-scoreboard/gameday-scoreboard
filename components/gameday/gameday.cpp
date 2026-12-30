@@ -2333,6 +2333,18 @@ bool GamedayComponent::press_favorite(uint8_t slot) {
       this->game_ = this->fav_[i].game;
       this->post_since_ms_ = 0;
       this->emit_(this->fav_final_up_(this->fav_shown_since_));
+      if (this->game_.valid) {
+        // Pressed on a dark panel or over a picked page, this card is the board
+        // it comes back to. Left running, a long time away would start the
+        // board over (back_on_board_), and that drops the pin.
+        if (this->away_ms_ != 0) {
+          this->away_ms_ = 0;
+          this->ha_tracker_.clear();
+        }
+        // fav_choose_ sees this favorite up already, so it won't end the boot
+        // screen hold a mode or playlist change above began.
+        this->mark_board_ready_();
+      }
       this->end_backoff_wait_();
       this->schedule_next_(0);
       return true;
@@ -3480,12 +3492,16 @@ void GamedayComponent::loop() {
 #ifdef USE_STORAGE_AREA
   // A panel moving to the flash map with the storage area (storage_move.cpp).
   // Said again if another banner took its place or its time ran out. It waits
-  // for a lit screen, and for setup, a change of network or a game somebody
-  // keeps score of to end: it restarts the panel.
-  auto *move_nets = saved_networks::global_saved_networks;
-  storage_area::hold_move(this->screen_dark() || this->keep_playing() ||
-                          (move_nets != nullptr &&
-                           (move_nets->count() == 0 || move_nets->in_setup() || move_nets->switching())));
+  // for a lit screen with no factory check on it, and for setup, somebody
+  // fixing its Wi-Fi, a change of network or a game somebody keeps score of
+  // to end: it restarts the panel, and that gives the hotspot a new password.
+  if (storage_area::move_waiting()) {
+    auto *nets = saved_networks::global_saved_networks;
+    storage_area::hold_move(
+        this->screen_dark() || this->qc_up_ || this->keep_playing() ||
+        (nets != nullptr && (nets->count() == 0 || nets->in_setup() || nets->switching())) ||
+        saved_networks::at_setup().any());
+  }
   if (storage_area::moving()) {
     if (!this->storage_move_said_ || this->say_ms_ != this->storage_move_ms_ || !this->say_up_(millis())) {
       this->say("Adding picture storage. Keep me plugged in", ::espn::kSaySecsMax);
@@ -3494,10 +3510,16 @@ void GamedayComponent::loop() {
     }
   } else if (this->storage_move_said_) {
     this->storage_move_said_ = false;
-    if (storage_area::move_failed())
-      this->say("Picture storage not added. Restart me to try again", ::espn::kSaySecsMax);
-    else
+    const storage_area::MoveStopped stopped = storage_area::move_stopped();
+    if (stopped == storage_area::MoveStopped::NO) {
       this->say("", ::espn::kSaySecsMax);
+    } else {
+      this->say(stopped == storage_area::MoveStopped::NEXT_START
+                    ? "Picture storage not added. Restart me to try again"
+                    : "Picture storage not added. The next update tries again",
+                ::espn::kSaySecsMax);
+      this->rebuild_state_(&this->last_fields_);  // "storage_move", for the device page
+    }
   }
   if (this->library_playing_())
     this->library_tick_();  // media_card.cpp
@@ -8963,6 +8985,7 @@ void GamedayComponent::set_town(const std::string &town) {
       this->wx_lookup_status_ = -1;
       this->wx_lookup_due_ = true;
       this->wx_fail_ms_ = 0;
+      this->wx_unstarted_wait_ms_ = 0;
       this->rebuild_state_(&this->last_fields_);
     }
     return;
@@ -8981,6 +9004,7 @@ void GamedayComponent::set_town(const std::string &town) {
   this->wx_read_ms_ = 0;
   this->wx_fail_ms_ = 0;
   this->wx_fail_.clear();
+  this->wx_unstarted_wait_ms_ = 0;
   this->wx_lookup_due_ = !t.empty();
   ESP_LOGI(TAG, "Weather town: %s", t.empty() ? "(none)" : t.c_str());
   this->save_wx_();
@@ -8991,7 +9015,8 @@ bool GamedayComponent::wx_due_() const {
     return false;
   // The guess waits for the clock, like the ESPN reads: a first boot's
   // first minute often has neither.
-  if (((this->wx_where_due_ && this->clock_set_()) || this->wx_lookup_due_) && !this->wx_waiting_())
+  if (((this->wx_where_due_ && this->clock_set_()) || this->wx_lookup_due_) && !this->wx_waiting_() &&
+      millis() - this->wx_unstarted_ms_ >= this->wx_unstarted_wait_ms_)
     return true;
   return this->wx_wanted_() && (this->wx_forecast_due_() || this->wx_station_due_());
 }
@@ -9184,6 +9209,7 @@ bool GamedayComponent::wx_card_ready_() const {
 
 void GamedayComponent::start_wx_job_() {
   ::espn::reset_in_place(this->job_);
+  this->wx_unstarted_wait_ms_ = 0;
   this->job_.generation = this->generation_;
   if (this->wx_where_due_ && this->clock_set_()) {
     this->wx_where_due_ = false;
@@ -9219,7 +9245,23 @@ void GamedayComponent::start_wx_job_() {
     this->job_.wx_url =
         ::espn::forecast_url(this->wx_.lat, this->wx_.lon, ::espn::kTimezones[this->prefs_.tz_index].iana);
   }
+  const uint32_t score_read_ms = this->next_fetch_ms_;
   this->start_worker_();
+  if (this->busy_ || (this->job_.need_wx != 1 && this->job_.need_wx != 5))
+    return;
+  // No task could start, so the lookup is still owed, after a wait or every
+  // loop would try again. No read went out: it isn't a failed one
+  // (wx_failed_), or one of the guess's three tries. The scores keep their
+  // time: start_worker_ put them off a minute, and these tries come sooner.
+  this->next_fetch_ms_ = score_read_ms;
+  if (this->job_.need_wx == 1)
+    this->wx_lookup_due_ = true;
+  else
+    this->wx_where_due_ = true;
+  this->wx_unstarted_ms_ = millis();
+  this->wx_unstarted_wait_ms_ = ::espn::backoff_ms(1, false, 0, random_uint32());
+  ESP_LOGW(TAG, "Weather: the town lookup couldn't start, next try in %us",
+           (unsigned) (this->wx_unstarted_wait_ms_ / 1000));
 }
 
 // Worker task.
@@ -11750,6 +11792,12 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // Diagnostics); left out until it has since this start.
   if (this->nudge_day_.since > 0)
     doc["update_shown"] = this->nudge_day_.since;
+#endif
+#ifdef USE_STORAGE_AREA
+  // The picture storage couldn't be added over Wi-Fi (storage_move.cpp), and
+  // what tries again: "restart" or "update". Left out otherwise.
+  if (const auto stopped = storage_area::move_stopped(); stopped != storage_area::MoveStopped::NO)
+    doc["storage_move"] = stopped == storage_area::MoveStopped::NEXT_START ? "restart" : "update";
 #endif
   // The message card (message.h). msgread is the list's last read, left out
   // with no address or before the first: its HTTP status (0 for no answer, or
