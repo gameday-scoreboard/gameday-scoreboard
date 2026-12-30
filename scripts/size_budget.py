@@ -8,9 +8,16 @@ Flash (the OTA image):
     - Fails when an image is over 90% of its OTA slot. The slot size comes
       from the partition table inside the build's factory image, or from a
       variant's "ota_slot" in budget.json when there is no factory image.
-    - Needs the owner's approval when the image has grown more than the
-      release block's allowance_flash since the last release, or when one
-      pull request adds more than 32 KB to a variant against its base.
+    - Needs the owner's approval when one pull request adds more than 32 KB
+      to a variant against its base.
+    - Once the image has grown more than the release block's allowance_flash
+      since the last release, a pull request needs approval for the flash it
+      adds itself: its growth against its base, or for the one that crosses
+      the line, the part past it if that is less. One that adds none doesn't
+      ask, and neither does one that changes no file the image is built from
+      (--change-base): a build on another machine can measure a few bytes
+      apart on the same code. With no base figure it asks for the whole
+      amount past the allowance.
 Static internal RAM and other heap: absolute caps in budget.json. Going
 over a cap fails. Raising a static_ram or heap cap in a pull request needs
 the owner's approval.
@@ -24,8 +31,10 @@ The owner approves with a commit status on a commit of the pull request:
 context budget/owner-approval, state success, description exactly
 "approved static_ram=<B> heap=<B> flash=<B>" (bytes, 0 where not approved).
 An item passes when the largest approved figure covers it: static_ram and
-heap the cap raise, flash the growth for the 32 KB rule or the amount over
-the allowance. Approval never passes the 90% limit or a cap overrun.
+heap the cap raise, flash the growth. The flash figure to approve is the whole
+growth even when only part of it is past the allowance, and the check allows
+FLASH_JITTER over it, so a yes stays good when the base branch grows under
+the pull request. Approval never passes the 90% limit or a cap overrun.
 
     python3 scripts/size_budget.py firmware <build dir> <variant> <out.json>
         Flash, static internal RAM, the OTA slot and the ELF's section sizes
@@ -36,12 +45,15 @@ the allowance. Approval never passes the 90% limit or a cap overrun.
     python3 scripts/size_budget.py check <sizes dir> [--base <dir>] [--base-label <text>]
                                    [--base-budget <budget.json>] [--approvals <dir>]
                                    [--absent-ok <build,...>] [--report <out.json>]
+                                   [--change-base <commit>]
         Every *.json under the sizes dir against the budget. --base adds the
         growth rules against the base branch's figures, --base-budget the
         cap raise rules against the base branch's budget.json, --approvals a
         folder of the pull request's commit statuses (one JSON file per
         commit, newest first by file name). --absent-ok names builds that may
         have no figures, like the ones a pull request into dev skips.
+        --change-base is the base branch's commit in the checked-out merge;
+        the files that differ from it are the pull request's own.
     python3 scripts/size_budget.py complete <sizes dir> <budget.json>
         Whether the figures are a whole base: every build and read that
         budget lists, every metric. CI skips a base branch run that stopped
@@ -67,11 +79,14 @@ in for the IRAM code that shares that memory, so this is the same figure as
 ESPHome's "RAM:" line, and it is internal RAM the heap never gets.
 """
 
+import contextlib
+import io
 import json
 import math
 import os
 import re
 import struct
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -86,6 +101,17 @@ HEADROOM_MIN = 1024  # so a 20 B read is not over budget at its next 16-letter s
 OTA_SLOT_LIMIT = 0.90  # an image may fill at most this share of its OTA slot
 PR_FLASH_APPROVAL = 32768  # one change adding more flash than this needs approval
 DEFAULT_ALLOWANCE = 131072
+# What an approval past the allowance covers beyond its figure. The linker
+# packs the same change a little differently on each dev: 22 changes measured
+# on two devs, on both boards, moved by up to 608 B (CI runs to 2026-12-30).
+FLASH_JITTER = 1024
+
+# What an image is built from: these folders, less the budget file, and
+# build.yml's ESPHome version and build action.
+IMAGE_DIRS = ("firmware/", "components/")
+NOT_IMAGE = ("firmware/budget.json",)
+WORKFLOW = ".github/workflows/build.yml"
+BUILD_PIN = re.compile(r"^\s*(ESPHOME_VERSION:|(?:- )?uses: esphome/build-action@).*$", re.M)
 
 APPROVAL_CONTEXT = "budget/owner-approval"
 APPROVAL_RE = re.compile(r"approved static_ram=(\d+) heap=(\d+) flash=(\d+)")
@@ -223,6 +249,29 @@ def load_approvals(folder: Path) -> list:
     return [json.loads(f.read_text(encoding="utf-8")) for f in sorted(folder.glob("*.json"))]
 
 
+# ---------------------------------------------------------------- the change
+
+def changes_image(paths: list, pins_before: list, pins_now: list) -> bool:
+    """Whether a change to these files can change a firmware image."""
+    return pins_before != pins_now or any(p.startswith(IMAGE_DIRS) and p not in NOT_IMAGE for p in paths)
+
+
+def image_changed(base: str, top: Path) -> bool:
+    """changes_image for the checked-out commit against base. True when git
+    can't say, so a change is never let off by a failed read."""
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=top, capture_output=True, check=True).stdout.decode("utf-8", "replace")
+    try:
+        paths = [p for p in git("diff", "--name-only", "--no-renames", "-z", base, "HEAD").split("\0") if p]
+        before, now = ([m.group(0).strip() for m in BUILD_PIN.finditer(git("show", f"{ref}:{WORKFLOW}"))]
+                       for ref in (base, "HEAD"))
+    except (OSError, subprocess.CalledProcessError) as e:
+        why = getattr(e, "stderr", b"") or str(e).encode()
+        print(f"::warning::Can't list what this change touches, so its growth counts: {why.decode('utf-8', 'replace').strip()}")
+        return True
+    return changes_image(paths, before, now)
+
+
 # ---------------------------------------------------------------- checking
 
 def fmt(n) -> str:
@@ -274,12 +323,14 @@ def retag_errors(old_tag, new_tag, rel_flash, release_sizes) -> list:
 
 
 def check(budget: dict, sizes: dict, base: dict, base_label: str, absent_ok: frozenset = frozenset(),
-          base_budget: dict = None, approvals: list = None, release_sizes: dict = None) -> dict:
+          base_budget: dict = None, approvals: list = None, release_sizes: dict = None,
+          own_image: bool = True) -> dict:
     """The whole verdict as the report: errors (plain failures), needs_approval
     (with whether an approval covers each), and every figure. base_budget and
     approvals are given on a pull request into dev only. release_sizes are the
     figures CI measured on the release block's tag, fetched only when a pull
-    request changes the tag."""
+    request changes the tag. own_image is False for a change that touches no
+    file the image is built from."""
     errors, needs = [], []
     growth_cap = budget.get("max_growth", {})
     release = budget.get("release", {})
@@ -290,9 +341,13 @@ def check(budget: dict, sizes: dict, base: dict, base_label: str, absent_ok: fro
     report = {"base": base_label or None, "release": {"tag": release.get("tag"), "allowance_flash": allowance},
               "variants": {}, "host": {}}
 
-    def need(kind, name, rule, amount, text):
+    def need(kind, name, rule, amount, text, approve=None):
+        """approve is the figure to record when it isn't the amount itself."""
+        given = approval["approved"][kind]
+        slack = FLASH_JITTER if given and rule == "allowance" else 0
         needs.append({"figure": kind, "name": name, "rule": rule, "needs": amount,
-                      "approved": approval["approved"][kind] >= amount, "text": text})
+                      "approve": amount if approve is None else approve,
+                      "approved": given + slack >= amount, "text": text})
 
     for group in ("firmware", "host"):
         limits = budget.get(group, {})
@@ -335,7 +390,7 @@ def check(budget: dict, sizes: dict, base: dict, base_label: str, absent_ok: fro
                 entry[metric] = fig
             if group == "firmware":
                 entry.update(flash_rules(name, entry, limits[name], sizes, base, rel_flash, rel_tag,
-                                         allowance, base_budget is not None, errors, need))
+                                         allowance, base_budget is not None, own_image, errors, need))
                 report["variants"][name] = entry
             else:
                 report["host"][name] = entry
@@ -358,13 +413,13 @@ def check(budget: dict, sizes: dict, base: dict, base_label: str, absent_ok: fro
     report["errors"] = errors
     report["needs_approval"] = needs
     report["approval"] = approval
-    wanted = {k: max([n["needs"] for n in needs if n["figure"] == k], default=0) for k in APPROVAL_FIGURES}
+    wanted = {k: max([n["approve"] for n in needs if n["figure"] == k], default=0) for k in APPROVAL_FIGURES}
     report["approval_to_cover"] = {**wanted, "description": "approved " + " ".join(f"{k}={wanted[k]}" for k in APPROVAL_FIGURES)}
     report["ok"] = not errors and all(n["approved"] for n in needs)
     return report
 
 
-def flash_rules(name, entry, limits, sizes, base, rel_flash, rel_tag, allowance, is_pr, errors, need) -> dict:
+def flash_rules(name, entry, limits, sizes, base, rel_flash, rel_tag, allowance, is_pr, own_image, errors, need) -> dict:
     """The OTA slot limit, the release allowance and the 32 KB rule for one
     variant. Returns the report's ota_slot, release and section entries."""
     out = {}
@@ -388,11 +443,21 @@ def flash_rules(name, entry, limits, sizes, base, rel_flash, rel_tag, allowance,
             used = now - was_rel
             out["release"] = {"tag": rel_tag, "flash": was_rel, "used": used, "allowance": allowance,
                               "left": allowance - used}
-            grew = fl["growth"] is None or fl["growth"] > 0
-            if is_pr and used > allowance and grew:
-                need("flash", name, "allowance", used - allowance,
-                     f"{name} flash is {used:,} B over {rel_tag} ({was_rel:,} to {now:,} B), "
-                     f"{used - allowance:,} B past the {allowance:,} B allowance per release")
+            past, grew = used - allowance, fl["growth"]
+            if is_pr and past > 0 and own_image:
+                where = f"{past:,} B past the {allowance:,} B allowance per release"
+                if grew is None:
+                    need("flash", name, "allowance", past,
+                         f"{name} flash is {used:,} B over {rel_tag} ({was_rel:,} to {now:,} B), {where}; "
+                         f"there is no base figure to tell how much this change adds")
+                elif grew > past:
+                    need("flash", name, "allowance", past,
+                         f"{name} flash grew {grew:,} B in this change ({fl['base']:,} to {now:,} B), "
+                         f"which takes the release {where}", approve=grew)
+                elif grew > 0:
+                    need("flash", name, "allowance", grew,
+                         f"{name} flash grew {grew:,} B in this change ({fl['base']:,} to {now:,} B), "
+                         f"with the release {where}")
         if is_pr and fl["growth"] is not None and fl["growth"] > PR_FLASH_APPROVAL:
             need("flash", name, "pr_growth", fl["growth"],
                  f"{name} flash grew {fl['growth']:,} B in this change ({fl['base']:,} to {now:,} B), "
@@ -541,7 +606,8 @@ def run_check(args: list) -> int:
     release_dir = Path(arg(args, "--release-sizes")) if "--release-sizes" in args else None
     release_sizes = load_sizes(release_dir) if release_dir and release_dir.is_dir() and any(release_dir.iterdir()) else None
     report = check(budget, sizes, base, base_label or "the base branch", absent_ok,
-                   base_budget, load_approvals(approvals_dir), release_sizes)
+                   base_budget, load_approvals(approvals_dir), release_sizes,
+                   image_changed(arg(args, "--change-base"), BUDGET.parent.parent) if "--change-base" in args else True)
     report["base"] = base_label or None
     text = summary(report)
     if report_file:
@@ -676,17 +742,53 @@ def selftest() -> None:
     full = pr(now=sizes(900_001), was=sizes(899_000), appr=[{"sha": "c", "statuses": [st("approved static_ram=0 heap=0 flash=999999")]}])
     assert not full["ok"] and len(full["errors"]) == 1 and "90%" in full["errors"][0], full["errors"]
 
-    # The release allowance: over it needs approval of the amount over.
+    # The release allowance: under it nothing is asked. big_bud's line is at
+    # 850,000 B (800,000 at the release plus 50,000).
     within = pr(now=sizes(895_000), was=sizes(890_000))
     assert within["ok"] and within["variants"]["a"]["release"]["left"] == 5_000
     big_bud = {**budget, "release": {**budget["release"], "allowance_flash": 50_000}}
-    over = pr(bud=big_bud, now=sizes(860_000), was=sizes(855_000), base_bud=big_bud)
-    assert [(n["rule"], n["needs"]) for n in over["needs_approval"]] == [("allowance", 10_000)], over["needs_approval"]
-    assert not over["ok"] and over["approval_to_cover"]["description"] == "approved static_ram=0 heap=0 flash=10000"
-    assert pr(bud=big_bud, now=sizes(860_000), was=sizes(855_000), base_bud=big_bud,
-              appr=[{"sha": "c", "statuses": [st("approved static_ram=0 heap=0 flash=10000")]}])["ok"]
-    # A change that doesn't grow flash isn't held for dev being over already.
-    assert pr(bud=big_bud, now=sizes(860_000), was=sizes(860_000), base_bud=big_bud)["ok"]
+    yes = lambda flash: [{"sha": "c", "statuses": [st(f"approved static_ram=0 heap=0 flash={flash}")]}]
+
+    def past(now, was, appr=None, own=True):
+        r = check(big_bud, sizes(now), sizes(was) if was else {}, "dev", frozenset(), big_bud, appr, None, own)
+        return r["ok"], [(n["rule"], n["needs"], n["approve"]) for n in r["needs_approval"]], r
+
+    assert past(850_000, 849_000)[:2] == (True, [])
+    # Crossing it: 280 B of growth, 16 B of it past the line. The figure to
+    # record is the whole growth.
+    ok, asked, r = past(850_016, 849_736)
+    assert (ok, asked) == (False, [("allowance", 16, 280)]), asked
+    assert r["approval_to_cover"]["description"] == "approved static_ram=0 heap=0 flash=280"
+    assert "grew 280 B in this change" in r["needs_approval"][0]["text"] and "16 B past the 50,000 B" in r["needs_approval"][0]["text"]
+    # Past it with growth: the change's own bytes, however far past dev is.
+    ok, asked, r = past(860_000, 859_720)
+    assert (ok, asked) == (False, [("allowance", 280, 280)]), asked
+    assert "grew 280 B in this change (859,720 to 860,000 B), with the release 10,000 B past" in r["needs_approval"][0]["text"]
+    # Past it with none, or less than none.
+    assert past(860_000, 860_000)[:2] == (True, []) and past(859_000, 860_000)[:2] == (True, [])
+    # No base figure: the whole amount past the line, as nothing tells whose it is.
+    ok, asked, r = past(860_000, None)
+    assert (ok, asked) == (False, [("allowance", 10_000, 10_000)]) and "no base figure" in r["needs_approval"][0]["text"]
+    assert past(860_000, None, yes(10_000))[0]
+    # A change to no file the image is built from doesn't ask for the 96 B
+    # another machine's build measures over CI's.
+    assert past(860_096, 860_000, own=False)[:2] == (True, []) and not past(860_096, 860_000)[0]
+    # A yes to the change that crossed the line stays good after dev grows by
+    # 9,000 B, and after the same code lands a few bytes bigger there.
+    assert past(850_016, 849_736, yes(280))[0]
+    assert past(859_016, 858_736, yes(280))[0]
+    assert past(859_016 + FLASH_JITTER, 858_736, yes(280))[0]
+    assert not past(859_016 + FLASH_JITTER + 1, 858_736, yes(280))[0]
+    # The slack belongs to a flash yes; without one every byte asks.
+    assert not past(850_016, 849_736, yes(0))[0] and not past(860_016, 860_000)[0]
+
+    # What can change an image.
+    pins = ["ESPHOME_VERSION: \"2026.12.3\""]
+    assert not changes_image(["scripts/pr_check.py", ".github/workflows/build.yml", "firmware/budget.json", "docs/firmware/x.md"], pins, pins)
+    assert changes_image(["components/gameday/golf.h"], pins, pins) and changes_image(["firmware/gameday.yaml"], pins, pins)
+    assert changes_image([WORKFLOW], pins, ["ESPHOME_VERSION: \"2027.1.0\""])
+    build_yml = (BUDGET.parent.parent / WORKFLOW).read_text(encoding="utf-8")
+    assert {m.strip(" -").split(":")[0] for m in (x.group(0) for x in BUILD_PIN.finditer(build_yml))} == {"ESPHOME_VERSION", "uses"}, "build.yml's ESPHome version and build action moved; fix BUILD_PIN"
 
     # One change adding more than 32 KB.
     jump = pr(now=sizes(850_000), was=sizes(800_000))
@@ -782,6 +884,24 @@ def selftest() -> None:
     rb = release_baseline({"release": {}, "firmware": {"a": {"static_ram": 173431}}}, sizes(5), "v9", dev)
     assert rb["firmware"]["a"]["static_ram"] == 156816
     assert "no base section figures yet" in summary(pr(was=old))
+
+    with tempfile.TemporaryDirectory() as d:
+        run = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a],
+                                        cwd=d, check=True, capture_output=True)
+        run("init", "-q", "-b", "dev")
+        for path, text in ((WORKFLOW, "env:\n  ESPHOME_VERSION: \"1\"\n"), ("firmware/a.yaml", "1"), ("scripts/a.py", "1")):
+            Path(d, path).parent.mkdir(parents=True, exist_ok=True)
+            Path(d, path).write_text(text)
+        run("add", "-A")
+        run("commit", "-qm", "dev")
+        for path, text, want in (("scripts/a.py", "2", False), (WORKFLOW, "env:\n  ESPHOME_VERSION: \"1\"\n# more\n", False),
+                                 (WORKFLOW, "env:\n  ESPHOME_VERSION: \"2\"\n", True), ("firmware/a.yaml", "2", True)):
+            Path(d, path).write_text(text)
+            run("commit", "-qam", path)
+            assert image_changed("HEAD^", Path(d)) is want, (path, text)
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            assert image_changed("no-such-commit", Path(d)) is True
+        assert "its growth counts" in said.getvalue()
 
     with tempfile.TemporaryDirectory() as d:
         Path(d, "one").mkdir()

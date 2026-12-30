@@ -96,8 +96,9 @@ people; this file is the short version.
   read takes on the host (`make -C tests heap`, `tests/heap_budget.cpp`),
   against `firmware/budget.json` (its `about` text has the rules). Flash
   fails over 90% of the build's OTA slot, and needs the repo owner's
-  approval past the per-release allowance or when one PR adds more than
-  32 KB. Static internal RAM and heap have tight caps: going over fails,
+  approval when one PR adds more than 32 KB. Once the release is past its
+  flash allowance, a PR needs approval for the flash it adds itself, and
+  that approval still holds after `dev` grows. Static internal RAM and heap have tight caps: going over fails,
   and raising a cap in budget.json (with the reason in `about`) needs the
   owner's approval. JSON documents fail over `json_ceiling`, or over the
   read's own `json` cap where budget.json gives one, and when one grows
