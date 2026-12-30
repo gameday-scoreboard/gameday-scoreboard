@@ -195,6 +195,15 @@ static void test_golf_playoff() {
   std::string bare = on;
   CHECK(replace_all(bare, "\"-\",\"period\":5", "\"-\",\"period\":402") == 4);
   CHECK(golf_up_for(bare, League::PGA, ids) == "1111000");
+  // Tied for first without a line for it, while the others have theirs: out
+  std::string three = on;
+  const std::string line = "\"-\",\"period\":5";
+  three.replace(three.find(line), line.size(), "\"-\",\"period\":402");
+  CHECK(golf_up_for(three, League::PGA, ids) == "0111000");
+  // Round 4 still the current one, with a line for everybody
+  std::string early = on;
+  CHECK(replace_all(early, "\"status\":{\"period\":5", "\"status\":{\"period\":4") == 1);
+  CHECK(golf_up_for(early, League::PGA, ids) == "1111000");
   // Stopped for the night or for weather
   std::string stopped = on;
   CHECK(replace_all(stopped, "\"state\":\"in\"", "\"state\":\"post\"") > 0);
@@ -1491,6 +1500,19 @@ static void test_back_to_back() {
     CHECK(race() == WakeStep::NONE);
   }
   CHECK(f1_due(w, kNow, 120, false) == 0);
+
+  // A playoff after a round the panel was turned off in wakes it once a read
+  // has shown the round over. Straight after the round it's the same event.
+  for (const bool gap : {true, false}) {
+    s = WakeState{};
+    seen = SportEvents{};
+    CHECK(look(kLiveGolf, 1, false, s, seen) == WakeStep::WAKE);
+    CHECK(look(kLiveGolf, 1, false, s, seen) == WakeStep::NONE);
+    if (gap)
+      CHECK(look(kLiveGolf, 0, false, s, seen) == WakeStep::NONE);
+    CHECK(look(kLiveGolf, 1, false, s, seen) == (gap ? WakeStep::WAKE : WakeStep::NONE));
+    CHECK(look(kLiveGolf, 1, false, s, seen) == WakeStep::NONE);
+  }
 }
 
 // One sport's facts, on or over, as sport_up.cpp fills them in. shown: the
