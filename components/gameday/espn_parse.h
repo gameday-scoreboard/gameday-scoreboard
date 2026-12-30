@@ -200,6 +200,9 @@ constexpr int16_t kNoWeatherF = INT16_MIN;
 
 struct GameSnapshot {
   bool valid{false};
+  // Which read of ESPN this came from, 0 when not known. A redraw, or a copy
+  // held back by the owner's delay, keeps it.
+  uint32_t read_no{0};
   GameState state{GameState::NOT_FOUND};
   std::string event_id;
   int64_t kickoff_epoch{0};

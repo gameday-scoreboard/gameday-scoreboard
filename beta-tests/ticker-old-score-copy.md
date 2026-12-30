@@ -1,0 +1,2 @@
+- try [live-game]: Keep a football, baseball or hockey game on the board to the end, with Last play on. The final's ticker lists the scoring plays the panel saw, each once, with the players' names.
+- bench: ESPN's answer from before a score, sent again for a few minutes, leaves the scoring plays on the final's ticker as they were.

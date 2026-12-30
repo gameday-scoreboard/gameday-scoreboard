@@ -127,8 +127,9 @@ struct Panel {
   // what plays, a deleted playlist that played gives way to every favorite.
   void post_lists(const std::vector<std::string> &now, const std::vector<ListOpt> &now_opts) {
     const int was = active;
-    active = list_place_after(names, now, active);
-    sched = sched_after_lists(names, now, sched);
+    const std::vector<ListName> posted(now.begin(), now.end());
+    active = list_place_after(names, posted, active);
+    sched = sched_after_lists(names, posted, sched);
     names = now;
     opts = now_opts;
     if ((active != 0) != (was != 0))
