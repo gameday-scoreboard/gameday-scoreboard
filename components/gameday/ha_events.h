@@ -523,6 +523,8 @@ class HaTracker {
     }
     if (cur.state == GameState::IN && was_pre)
       s->period_done = std::max(0, ha_periods_over(cur));
+    if (cur.state == GameState::POST && was_pre)
+      s->period_done = -1;  // nobody saw it live, so should it resume, its old periods stay unsaid
     // ESPN also moves a suspended or canceled game to post, with completed
     // false. Only a completed game has a final.
     if (s->state == GameState::IN && cur.state == GameState::POST && cur.completed)
@@ -555,7 +557,7 @@ class HaTracker {
     GameState state{GameState::NOT_FOUND};
     int team_score{0}, opp_score{0};
     int period{0};
-    int period_done{0};  // the last period whose end has been reported, -1 when picked up live with no period
+    int period_done{0};  // the last period whose end has been reported, -1 until a live read says how many were over
     bool pregame_done{false};
     bool pregame_known{false};  // whether pregame_done has been settled by a read with the clock
     // Each side's score before its last rise, team_abbr's side first: what a
@@ -655,7 +657,10 @@ class HaTracker {
     s.opp_before = (int16_t) cur.opp_score;
     // Whatever already happened stays unreported: a period already over, a
     // reminder already due.
-    s.period_done = cur.state != GameState::IN ? 0 : cur.period > 0 ? ha_periods_over(cur) : -1;
+    // A game first seen over may be a suspended one that resumes.
+    s.period_done = cur.state == GameState::PRE ? 0 : -1;
+    if (cur.state == GameState::IN && cur.period > 0)
+      s.period_done = ha_periods_over(cur);
     s.pregame_done = s.pregame_known = cur.state != GameState::PRE;
     if (!s.pregame_known)
       pregame_decide_(s, cur, ctx);

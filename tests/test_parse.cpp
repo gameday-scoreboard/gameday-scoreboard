@@ -1442,6 +1442,46 @@ static void test_ha_wild_period() {
   CHECK(far.update(read(99), c).empty());
 }
 
+// A ball game suspended in the 5th and played on later: the four innings
+// before that were over when the panel first saw it, so none is an event.
+static void test_ha_suspended_resumes() {
+  auto inning = [](int period, Half half, GameState state) {
+    GameSnapshot g = live(3, 1, state);
+    g.sport = Sport::BASEBALL;
+    g.period = period;
+    g.mlb.half = half;
+    g.completed = false;
+    return g;
+  };
+  const GameSnapshot off = inning(5, Half::TOP, GameState::POST);
+  const GameSnapshot on = inning(5, Half::TOP, GameState::IN);
+  // First seen suspended, or before the start and then not until it was.
+  for (bool seen_before : {false, true}) {
+    HaTracker t;
+    if (seen_before) {
+      GameSnapshot pre = inning(0, Half::TOP, GameState::PRE);
+      pre.team_score = pre.opp_score = 0;
+      CHECK(t.update(pre, ha_ctx()).empty());
+    }
+    CHECK(t.update(off, ha_ctx()).empty());
+    CHECK(t.update(on, ha_ctx(3600)).empty());  // held as an old copy
+    CHECK(t.update(on, ha_ctx(3600 + kHaStepBackHoldS)).empty());
+    CHECK(t.update(inning(5, Half::BOTTOM, GameState::IN), ha_ctx(4000)).empty());
+    auto e = t.update(inning(5, Half::END, GameState::IN), ha_ctx(4300));
+    CHECK_EQ(kinds(e), std::string("period"));
+    CHECK_EQ(e.empty() ? 0 : e[0].period, 5);
+    CHECK(t.update(inning(6, Half::TOP, GameState::IN), ha_ctx(4400)).empty());
+  }
+  // Followed live up to the stop, the count carries on where it was.
+  HaTracker t;
+  t.update(inning(4, Half::END, GameState::IN), ha_ctx());
+  CHECK(t.update(off, ha_ctx(300)).empty());
+  CHECK(t.update(on, ha_ctx(3600)).empty());
+  auto e = t.update(inning(6, Half::TOP, GameState::IN), ha_ctx(3600 + kHaStepBackHoldS));
+  CHECK_EQ(kinds(e), std::string("period"));
+  CHECK_EQ(e.empty() ? 0 : e[0].period, 5);
+}
+
 // The scan for live games and the ticker rate a game with such a period like
 // one with none, not like overtime.
 static void test_wild_period_interest() {
@@ -17077,6 +17117,7 @@ int main() {
   test_ha_events_after_away();
   test_ha_game_events();
   test_ha_wild_period();
+  test_ha_suspended_resumes();
   test_wild_period_interest();
   test_ha_pregame();
   test_ha_events_stale();

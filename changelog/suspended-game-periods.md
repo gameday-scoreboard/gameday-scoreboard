@@ -1,0 +1,1 @@
+- fix: ⚾ A suspended game that plays on later no longer sends Home Assistant an end of inning or quarter event for each one that was already over
