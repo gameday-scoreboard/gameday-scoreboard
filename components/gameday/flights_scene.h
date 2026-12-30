@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // What a look of the Flights page draws from, and on. A look is one function
-// in its own file (flights_radar.h, flights_sky.h, flights_board.h,
-// flights_trip.h) that
-// turns the planes as they are now into a frame: pixels on a canvas and
+// in its own file (the list is in flights_looks.h) that turns the planes as they are now into a frame: pixels on a canvas and
 // lines of text on labels over it, in the panel's Spleen fonts. The frame is
 // the F1 page's (racing_page.h: F1Frame, f1_px, f1_line, f1_disc, f1_rect,
 // f1_box, f1_text), and covers the whole screen: 64x64, 128x64, 256x64 or
