@@ -18,10 +18,15 @@ constexpr int kNightZooms = sizeof(kNightZoom) / sizeof(kNightZoom[0]);
 constexpr int kNightEdge = 7;    // pixels the card's plane keeps from the edge
 constexpr int kNightCloser = 5;  // and this many more before the map zooms back in
 
-// The part of the screen the map gets; the words have the rest.
+// 128x128 has its words over the map, two short lines in each corner. The
+// room a corner takes:
+constexpr int kNightCornerW = 47, kNightCornerH = 18;
+
+// The part of the screen the map gets. The words have the rest, except on
+// 128x128, where the map has it all.
 inline void night_box(const F1Frame &f, int &w, int &h) {
   w = f.w == 256 ? 160 : f.w == 192 ? 118 : f.w;
-  h = f.h == 128 ? 92 : f.w == 64 ? 45 : f.w == 128 ? 55 : 64;
+  h = f.h == 128 ? 128 : f.w == 64 ? 45 : f.w == 128 ? 55 : 64;
 }
 
 // The step that shows a plane e, n kilometers from home; `was` is the step
@@ -29,7 +34,10 @@ inline void night_box(const F1Frame &f, int &w, int &h) {
 inline int night_zoom(float e, float n, int w, int h, int was) {
   for (int z = 0; z < kNightZooms - 1; z++) {
     const float keep = (float) (kNightEdge + (z < was ? kNightCloser : 0));
-    if (fabsf(e) / kNightZoom[z] <= w * 0.5f - keep && fabsf(n) / kNightZoom[z] <= h * 0.5f - keep)
+    const float x = fabsf(e) / kNightZoom[z], y = fabsf(n) / kNightZoom[z];
+    if (h == 128 && x > w * 0.5f - kNightCornerW - keep && y > h * 0.5f - kNightCornerH - keep)
+      continue;  // under a corner's words
+    if (x <= w * 0.5f - keep && y <= h * 0.5f - keep)
       return z;
   }
   return kNightZooms - 1;
@@ -105,9 +113,50 @@ inline void night_draw_ground(Lit &l, const AreaMap &m, const AreaView &v) {
   }
 }
 
-// The words: under the map, or beside it on a wide screen.
+// 128x128: who and what top left, the route top right, the height bottom left,
+// the speed and how far bottom right. The map goes dark behind each word.
+inline void night_corners(F1Frame &f, const FlScene &s) {
+  FlrWords w = flr_words(s);
+  const Plane &p = s.sky->p[s.card];
+  auto word = [&](const char *t, int x, int y, uint32_t rgb, bool right, int more = 0) {
+    const int len = (int) strlen(t) * 5 + more;
+    if (len == 0) return;
+    const int x0 = right ? x - len : x;
+    for (int v = y - 1; v <= y + 8; v++) for (int u = x0 - 2; u <= x0 + len + 1; u++) blend(f, u, v, 0, 0.8f);
+    flr_small_text(f, x0, y, t, rgb);
+  };
+  auto fits = [&](char *t, size_t n) { if (strlen(t) > 9) snprintf(t, n, "%s", p.type); };  // 45 pixels
+  fits(w.type, sizeof(w.type));
+  word(w.label, 1, 1, p.emergency ? kFlRed : kFlGold, false);
+  word(w.type, 1, 10, kFlLight, false);
+  char t[24];
+  if (s.route != nullptr) {
+    word(s.route->from, 127, 1, kFlWhite, true);
+    snprintf(t, sizeof(t), "> %s", s.route->to);
+    word(t, 127, 10, kFlWhite, true);
+  } else {
+    fits(w.sub, sizeof(w.sub));
+    word(w.sub, 127, 1, kFlWhite, true);
+  }
+  flr_tight(w.alt);
+  const int climb = vrate_dir(p.vrate_fpm) && w.alt[0] ? 10 : 0;
+  word(w.alt, 1, 119, kFlWhite, false, climb);
+  if (climb) vr(f, 1 + (int) strlen(w.alt) * 5 + 2, 121, p);
+  if (w.overhead) {
+    snprintf(t, sizeof(t), "in %d s", w.secs);
+    word("Overhead", 127, 110, kFlCyan, true);
+    word(t, 127, 119, kFlCyan, true);
+  } else {
+    flr_tight(w.speed);
+    word(w.speed, 127, 110, kFlLight, true);
+    word(w.where, 127, 119, w.last_rgb, true);
+  }
+}
+
+// The words: under the map, beside it on a wide screen, or in the corners.
 inline void night_words(F1Frame &f, const FlScene &s, int mw, int mh) {
   if (f.w == 128 && f.h == 64) { bar(f, s); return; }
+  if (f.h == 128) { night_corners(f, s); return; }
   const Plane &p = s.sky->p[s.card];
   const bool big = f.w == 256;
   FlrWords w = flr_words(s, big);
@@ -117,13 +166,6 @@ inline void night_words(F1Frame &f, const FlScene &s, int mw, int mh) {
     f1_text(f, 1, 46, w.label, kFlGold);
     vr(f, 56, 48, p);
     flr_small_text(f, 1, 55, w.sub, kFlWhite);
-  } else if (f.h == 128) {
-    f1_text(f, 1, 94, w.label, kFlGold, F1Font::F16);
-    f1_text(f, 127, 97, w.sub, kFlWhite, flr_fit(w.sub, 124 - f1_text_w(w.label, F1Font::F16), F1Font::F12), F1Align::RIGHT);
-    vr(f, 1, 114, p); flr_tight(w.alt); f1_text(f, vrate_dir(p.vrate_fpm) ? 11 : 1, 112, w.alt, kFlWhite);
-    f1_text(f, 127, 112, w.type, kFlLight, F1Font::F8, F1Align::RIGHT);
-    f1_text(f, 1, 120, w.where, w.last_rgb);
-    f1_text(f, 127, 120, w.speed, kFlLight, F1Font::F8, F1Align::RIGHT);
   } else {
     const int x = mw + 6, room = f.w - x;
     f1_rect(f, mw + 1, 1, mw + 2, 62, tone(p));
@@ -186,11 +228,12 @@ inline void night(F1Frame &f, const FlScene &s) {
   auto Y = [&](int i) { return mh * 0.5f - n[i] / km; };
   const float grow = f.w == 64 ? 0.85f : f.h == 128 ? 1.2f : 1.0f;
   // The nearest planes get a picture. One that would lie over another is a
-  // point of light.
+  // point of light, and so is one under a corner's words.
   bool drawn[kSkyMax] = {}; drawn[s.card] = true;
   for (int i = 0; i < s.sky->n; i++) {
     if (i == s.card) continue;
-    drawn[i] = true;
+    drawn[i] = !(mh == 128 && fabsf(X(i) - 64) > 60 - kNightCornerW && fabsf(Y(i) - 64) > 60 - kNightCornerH);
+    if (!drawn[i]) continue;
     for (int j = 0; j < s.sky->n; j++)
       if (j != i && (j == s.card || (j < i && drawn[j])) && hypotf(X(i) - X(j), Y(i) - Y(j)) < (j == s.card ? 11 : 9) * grow) { drawn[i] = false; break; }
   }
