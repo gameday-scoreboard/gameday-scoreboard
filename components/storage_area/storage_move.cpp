@@ -77,7 +77,8 @@ static size_t g_len = 0;
 static size_t g_done = 0;
 static uint8_t *g_buf = nullptr;
 static bool g_held = true;    // until the gameday component says the screen can carry the warning
-static bool g_failed = false;  // stopped by an error, until the next start
+static MoveStopped g_stopped = MoveStopped::NO;
+static MovePlan g_plan = MovePlan::REFUSED;  // the last one that wasn't refused
 static ota::UpdateLock g_lock;  // no update may start while the slots move
 
 // In the area's own NVS namespace (storage.cpp), beside its "mounted" note.
@@ -105,7 +106,8 @@ static bool save_note(uint32_t v) {
 }
 
 bool moving() { return g_state >= State::WARNING; }
-bool move_failed() { return g_failed; }
+MoveStopped move_stopped() { return g_stopped; }
+bool move_waiting() { return g_state == State::WAITING || g_state == State::WARNING; }
 void hold_move(bool hold) { g_held = hold; }
 
 static void set_state(State s) {
@@ -128,7 +130,8 @@ static void fail(const char *what, esp_err_t err) {
   ESP_LOGE(TAG, "Adding the storage area stopped: %s (%s)", what, esp_err_to_name(err));
   free_copy();
   g_lock.release();
-  g_failed = true;
+  g_stopped = move_may_try(load_note(), (uint32_t) App.get_build_time(), g_plan) ? MoveStopped::NEXT_START
+                                                                                : MoveStopped::NEXT_UPDATE;
   set_state(State::OFF);
 }
 
@@ -301,9 +304,12 @@ void StorageComponent::move_setup_() {
     ESP_LOGW(TAG, "This panel's flash map can't take a storage area over Wi-Fi, or couldn't be read");
     return;
   }
-  const uint8_t tries = move_tries(load_note(), (uint32_t) App.get_build_time());
-  if (tries >= move_limit(p)) {
-    ESP_LOGW(TAG, "Adding the storage area didn't work in %u tries; the next update tries again", tries);
+  g_plan = p;
+  const uint32_t note = load_note(), build = (uint32_t) App.get_build_time();
+  if (!move_may_try(note, build, p)) {
+    ESP_LOGW(TAG, "Adding the storage area didn't work in %u tries; the next update tries again",
+             move_tries(note, build));
+    g_stopped = MoveStopped::NEXT_UPDATE;
     return;
   }
   set_state(State::WAITING);
@@ -321,9 +327,10 @@ static void begin() {
   }
   const MovePlan p = plan(run);
   if (p == MovePlan::REFUSED) {
-    fail("this panel's flash map doesn't fit", ESP_ERR_NOT_SUPPORTED);
+    fail("this panel's flash map doesn't fit, or couldn't be read", ESP_ERR_NOT_SUPPORTED);
     return;
   }
+  g_plan = p;
   if (p == MovePlan::WRITE) {
     // A panel told to start its other slot next would find no firmware
     // there on the new map.

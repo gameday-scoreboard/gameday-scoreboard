@@ -705,16 +705,10 @@ script:
                 facts.has_network = w->has_sta();
                 facts.ever_connected = id(gd_ever_connected);
                 facts.switching = id(gd_networks).switching();
-                facts.app =
-                    (improv_ble::global_improv_component != nullptr &&
-                     improv_ble::global_improv_component->get_improv_state() ==
-                         improv::STATE_PROVISIONING) ||
-                    (esp32_ble_server::global_ble_server != nullptr &&
-                     esp32_ble_server::global_ble_server->get_connected_client_count() > 0);
-                facts.pressed = improv_ble::global_improv_component != nullptr &&
-                                improv_ble::global_improv_component->press_open(millis());
-                wifi_sta_list_t hotspot{};
-                facts.hotspot = esp_wifi_ap_get_sta_list(&hotspot) == ESP_OK && hotspot.num > 0;
+                const auto at = saved_networks::at_setup();
+                facts.app = at.app;
+                facts.pressed = at.pressed;
+                facts.hotspot = at.hotspot;
                 facts.playing = id(gameday_ctl).keep_playing();
                 #ifdef USE_STORAGE_AREA
                 facts.moving = storage_area::moving();

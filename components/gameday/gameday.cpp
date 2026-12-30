@@ -3437,12 +3437,16 @@ void GamedayComponent::loop() {
 #ifdef USE_STORAGE_AREA
   // A panel moving to the flash map with the storage area (storage_move.cpp).
   // Said again if another banner took its place or its time ran out. It waits
-  // for a lit screen, and for setup, a change of network or a game somebody
-  // keeps score of to end: it restarts the panel.
-  auto *move_nets = saved_networks::global_saved_networks;
-  storage_area::hold_move(this->screen_dark() || this->keep_playing() ||
-                          (move_nets != nullptr &&
-                           (move_nets->count() == 0 || move_nets->in_setup() || move_nets->switching())));
+  // for a lit screen with no factory check on it, and for setup, somebody
+  // fixing its Wi-Fi, a change of network or a game somebody keeps score of
+  // to end: it restarts the panel, and that gives the hotspot a new password.
+  if (storage_area::move_waiting()) {
+    auto *nets = saved_networks::global_saved_networks;
+    storage_area::hold_move(
+        this->screen_dark() || this->qc_up_ || this->keep_playing() ||
+        (nets != nullptr && (nets->count() == 0 || nets->in_setup() || nets->switching())) ||
+        saved_networks::at_setup().any());
+  }
   if (storage_area::moving()) {
     if (!this->storage_move_said_ || this->say_ms_ != this->storage_move_ms_ || !this->say_up_(millis())) {
       this->say("Adding picture storage. Keep me plugged in", ::espn::kSaySecsMax);
@@ -3451,10 +3455,16 @@ void GamedayComponent::loop() {
     }
   } else if (this->storage_move_said_) {
     this->storage_move_said_ = false;
-    if (storage_area::move_failed())
-      this->say("Picture storage not added. Restart me to try again", ::espn::kSaySecsMax);
-    else
+    const storage_area::MoveStopped stopped = storage_area::move_stopped();
+    if (stopped == storage_area::MoveStopped::NO) {
       this->say("", ::espn::kSaySecsMax);
+    } else {
+      this->say(stopped == storage_area::MoveStopped::NEXT_START
+                    ? "Picture storage not added. Restart me to try again"
+                    : "Picture storage not added. The next update tries again",
+                ::espn::kSaySecsMax);
+      this->rebuild_state_(&this->last_fields_);  // "storage_move", for the device page
+    }
   }
   if (this->library_playing_())
     this->library_tick_();  // media_card.cpp
@@ -11655,6 +11665,12 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // Diagnostics); left out until it has since this start.
   if (this->nudge_day_.since > 0)
     doc["update_shown"] = this->nudge_day_.since;
+#endif
+#ifdef USE_STORAGE_AREA
+  // The picture storage couldn't be added over Wi-Fi (storage_move.cpp), and
+  // what tries again: "restart" or "update". Left out otherwise.
+  if (const auto stopped = storage_area::move_stopped(); stopped != storage_area::MoveStopped::NO)
+    doc["storage_move"] = stopped == storage_area::MoveStopped::NEXT_START ? "restart" : "update";
 #endif
   // The message card (message.h). msgread is the list's last read, left out
   // with no address or before the first: its HTTP status (0 for no answer, or

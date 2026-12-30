@@ -200,6 +200,7 @@ The panel shows no message of its own while it updates. It restarts when the upd
 | --- | --- | --- |
 | **Adding picture storage. Keep me plugged in** | An older Waveshare panel is making room for a [picture library](/using/pictures/#the-picture-library), about a minute after an update. It happens once. | Leave it plugged in for a few minutes. It restarts once or twice, and your settings stay. If it stays dark afterward, [contact support](/help/support/), or on a board you built, [install the firmware over USB](/diy/install/). |
 | **Picture storage not added. Restart me to try again** | Making room for the picture library stopped partway. The panel works as before. | Unplug it and plug it back in, or tap **Reboot** on the device page. It tries again about a minute later. If the message comes back, [contact support](/help/support/). |
+| **Picture storage not added. The next update tries again** | Making room for the picture library stopped partway, and this firmware has used all its tries. The panel works as before. | Nothing for now: a restart won't help, and the panel tries again after its next update. To have the library sooner, [contact support](/help/support/), or on a board you built, [install the firmware over USB](/diy/install/). |
 
 | The device page says | What it means |
 | --- | --- |

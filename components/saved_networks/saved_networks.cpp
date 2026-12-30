@@ -29,6 +29,22 @@ static const char *const TAG = "saved_networks";
 // What start_setup() saves. Any other value, or none, is a normal boot.
 static constexpr uint32_t SETUP_PENDING = 0x53455455;
 
+AtSetup at_setup() {
+  AtSetup at{};
+#ifdef USE_IMPROV_BLE
+  auto *imp = improv_ble::global_improv_component;
+  auto *ble = esp32_ble_server::global_ble_server;
+  at.app = (imp != nullptr && imp->get_improv_state() == improv::STATE_PROVISIONING) ||
+           (ble != nullptr && ble->get_connected_client_count() > 0);
+  at.pressed = imp != nullptr && imp->press_open(millis());
+#endif
+#ifdef USE_ESP32
+  wifi_sta_list_t phones{};
+  at.hotspot = esp_wifi_ap_get_sta_list(&phones) == ESP_OK && phones.num > 0;
+#endif
+  return at;
+}
+
 SavedNetworks *global_saved_networks = nullptr;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 // The names only, for the log and dump_config. The device page streams the
