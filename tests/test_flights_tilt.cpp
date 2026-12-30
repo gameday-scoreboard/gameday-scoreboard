@@ -20,7 +20,7 @@ struct Screen {
 static const Screen kScreens[5] = {
     {64, 64, 32, 29, 31, 15, 13, 46, 64},      {128, 64, 64, 33, 62, 19, 17, 55, 128},
     {192, 64, 59, 41, 57, 20, 20, 64, 118},    {256, 64, 80, 41, 78, 20, 20, 64, 160},
-    {128, 128, 64, 60, 62, 28, 32, 93, 128},
+    {128, 128, 64, 75, 63, 44, 24, 128, 128},
 };
 
 static std::string slurp(const char *path) {
@@ -97,8 +97,11 @@ static void test_words() {
     F1Frame f = draw(k, sc.s);
     CHECK(tidy(f, k));
     CHECK(says(f, "SWA1555"));
-    CHECK(says(f, k.w == 64 ? "1.9k" : k.w == 128 && k.h == 64 ? "1,875ft" : "1,875 ft"));
-    CHECK(says(f, k.h == 64 && k.w <= 128 ? "DAL>HOU" : "DAL > HOU"));
+    CHECK(says(f, k.w == 64 ? "1.9k" : k.w == 128 ? "1,875ft" : "1,875 ft"));
+    if (k.h == 128)
+      CHECK(says(f, "DAL") && says(f, "> HOU") && says(f, "185mph"));
+    else
+      CHECK(says(f, k.w <= 128 ? "DAL>HOU" : "DAL > HOU"));
   }
   // 128x64 says the rest five seconds later, and the height again after that
   Scene sc;
@@ -169,6 +172,38 @@ static void test_no_overlap() {
       CHECK(o[card].len > flt::kTiltLight);
       CHECK(planes * 2 >= sky.n);  // most still look like planes
       CHECK(tidy(draw(k, s), k));
+    }
+}
+
+// 128x128: a plane at the edge of the radar, anywhere around it and at any
+// height, is clear of the words in the corners and over its foot.
+static void test_corners() {
+  const Screen &k = kScreens[4];
+  for (int deg = 0; deg < 360; deg += 3)
+    for (int c = 0; c < 24; c++) {
+      Scene sc;
+      scene(sc, 1);
+      Plane &p = sc.sky.p[0];
+      snprintf(p.call, sizeof(p.call), "SWA1555A");
+      p.brg_deg = (float) deg;
+      p.dist_km = 16;
+      p.alt_ft = c & 1 ? 41000 : c & 2 ? 100 : 5000;
+      if (c & 4)
+        sc.s.route = nullptr;
+      if (!(c & 8))
+        sc.s.cpa.secs = NAN;
+      sc.s.quiet = c & 16;
+      flt::TiltCorners words;
+      flt::tilt_corner_words(words, sc.s);
+      flt::TiltPlane o[kSkyMax];
+      flt::tilt_place(sc.s, {k.cx, k.cy, (float) k.rx, (float) k.ry, k.lift, 127, 1.35f, 128, 0.86f}, o, &words);
+      CHECK(o[0].y < o[0].gy);
+      const double r = o[0].len / 2, ry = r * 0.86;
+      for (int i = 0; i < words.n; i++) {
+        const flt::TiltWord &w = words.w[i];
+        CHECK(o[0].x + r < w.x0 || o[0].x - r > w.x1 || o[0].y + ry < w.y0 || o[0].y - ry > w.y1);
+      }
+      CHECK(tidy(draw(k, sc.s), k));
     }
 }
 
@@ -244,6 +279,7 @@ int main() {
   test_long_words();
   test_no_overlap();
   test_all_in_one_place();
+  test_corners();
   test_sweep();
   return done("test_flights_tilt");
 }

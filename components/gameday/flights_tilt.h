@@ -18,9 +18,28 @@ struct Tilt {
   int lift, bottom;
   float grow;
   int names;  // the other planes' call signs, kept left of this column; 0 for none
+  float squash = 0.75f;  // a plane's height for its width, seen from a little above the horizon
 };
 
-constexpr float kTiltSquash = 0.75f;  // a plane seen from a little above the horizon
+// 128x128's words, two short lines in each corner, and the pixels they take.
+struct TiltWord {
+  char s[24];
+  uint32_t rgb;
+  int x0, y0, x1, y1;
+};
+struct TiltCorners {
+  TiltWord w[8];
+  int n{0};
+  void add(const char *s, int x, int y, uint32_t rgb, bool right, int more = 0) {
+    if (s[0] == '\0')
+      return;
+    TiltWord &o = w[n++];
+    snprintf(o.s, sizeof(o.s), "%s", s);
+    const int len = (int) strlen(o.s) * 5;
+    o.rgb = rgb, o.x0 = right ? x - len : x, o.y0 = y, o.x1 = o.x0 + len - 1 + more, o.y1 = y + 7;
+  }
+};
+
 constexpr float kTiltLight = 3;       // a plane with no room is a light this wide
 constexpr uint32_t kTiltTurnMs = 5000;  // how long each half of the 128x64 line stays up
 
@@ -73,7 +92,7 @@ struct TiltPlane {
 // icon() from flights_draw.h squashed to the tilt, the same nine samples a
 // pixel but in whole numbers, stepped along each row.
 // The dark edge and the plane are one pass.
-inline void tilt_icon(F1Frame &f, int cx, int cy, const Plane &p, uint32_t rgb, float len, uint32_t ms) {
+inline void tilt_icon(F1Frame &f, int cx, int cy, const Plane &p, uint32_t rgb, float len, float squash, uint32_t ms) {
   if (!std::isfinite(p.track)) {
     f1_disc(f, cx, cy, 1, rgb);
     return;
@@ -92,20 +111,21 @@ inline void tilt_icon(F1Frame &f, int cx, int cy, const Plane &p, uint32_t rgb, 
   for (int k = 0; k < 2; k++) {
     const float inv = kOne * 46 / (k == 0 ? len : len + 2.5f);
     ux[k] = (int) (c * inv), vx[k] = (int) (-s * inv);
-    uy[k] = (int) (s * inv / kTiltSquash), vy[k] = (int) (c * inv / kTiltSquash);
+    uy[k] = (int) (s * inv / squash), vy[k] = (int) (c * inv / squash);
   }
   int ou[9], ov[9];  // the nine samples, a third of a pixel apart
   for (int q = 0; q < 9; q++) {
     ou[q] = ((q % 3 - 1) * ux[0] + (q / 3 - 1) * uy[0]) / 3;
     ov[q] = ((q % 3 - 1) * vx[0] + (q / 3 - 1) * vy[0]) / 3;
   }
+  const float round = 1 / (squash * squash);
   const int half = kArt / 2 << 16, r = (int) (kArt * 0.52f * (len + 2.5f) / 46) + 1;
-  const int ry = (int) (r * kTiltSquash) + 1, far = (r + 1) * (r + 1);
+  const int ry = (int) (r * squash) + 1, far = (r + 1) * (r + 1);
   auto inside = [](int u, int v) { return (uint32_t) u < (uint32_t) kArt << 16 && (uint32_t) v < (uint32_t) kArt << 16; };
   for (int y = std::max(0, cy - ry); y <= std::min(f.h - 1, cy + ry); y++)
     for (int x = std::max(0, cx - r); x <= std::min(f.w - 1, cx + r); x++) {
       const int dx = x - cx, dy = y - cy;
-      if (dx * dx + dy * dy * 16 / 9 > far)
+      if (dx * dx + (int) (dy * dy * round) > far)
         continue;
       const int su = dx * ux[1] + dy * uy[1] + half, sv = dx * vx[1] + dy * vy[1] + half;
       if (inside(su, sv) && A[(sv >> 16) * kArt + (su >> 16)] > 40)
@@ -126,16 +146,33 @@ inline void tilt_icon(F1Frame &f, int cx, int cy, const Plane &p, uint32_t rgb, 
         blend(f, x, y, shade(rgb, lum * 255.0f / sum), sum / 2295.0f * 1.35f);
     }
   if (kind == HELI)
-    rotor(f, cx + s * len * 0.1f, cy - c * len * 0.1f * kTiltSquash, len * 0.46f, len * 0.46f * kTiltSquash, ms);
+    rotor(f, cx + s * len * 0.1f, cy - c * len * 0.1f * squash, len * 0.46f, len * 0.46f * squash, ms);
 }
 
-inline bool tilt_covers(const TiltPlane &a, const TiltPlane &b) {
-  const float dx = a.x - b.x, dy = (a.y - b.y) / kTiltSquash, r = (a.len + b.len) * 0.43f;
+inline bool tilt_covers(const TiltPlane &a, const TiltPlane &b, float squash) {
+  const float dx = a.x - b.x, dy = (a.y - b.y) / squash, r = (a.len + b.len) * 0.43f;
   return dx * dx + dy * dy < r * r;
 }
 
+// A plane that would be on a corner's words stops short of them on its stem, or
+// goes a little farther up it.
+inline void tilt_clear(TiltPlane &o, const TiltCorners &words, const Tilt &t) {
+  const float r = o.len * 0.55f + 1, ry = r * t.squash;
+  float top = 0, low = 2.0f * t.cy;
+  for (int i = 0; i < words.n; i++) {
+    const TiltWord &w = words.w[i];
+    if (o.x + r < w.x0 || o.x - r > w.x1)
+      continue;
+    if (w.y0 < t.cy)
+      top = std::max(top, w.y1 + 1 + ry);
+    else
+      low = std::min(low, w.y0 - 1 - ry);
+  }
+  o.y = std::min(low, std::max(top, o.y));
+}
+
 // Where each plane is and how big it can be. The one the look is about keeps its size.
-inline void tilt_place(const FlScene &s, const Tilt &t, TiltPlane *o) {
+inline void tilt_place(const FlScene &s, const Tilt &t, TiltPlane *o, const TiltCorners *words = nullptr) {
   const int n = s.sky->n;
   const float full = kIcon * t.grow / 1.1f, less = std::max(7.0f, full * 0.65f);
   for (int i = 0; i < n; i++) {
@@ -144,12 +181,14 @@ inline void tilt_place(const FlScene &s, const Tilt &t, TiltPlane *o) {
     const float x = t.cx + d * (t.rx - 4) * sinf(b), y = t.cy - d * (t.ry - 1) * cosf(b);
     o[i] = {x, y - lift_of(p, t.lift), (int) lroundf(x), (int) lroundf(y),
             i == s.card ? (kBigIcon + 1) * t.grow / 1.1f : full};
+    if (words != nullptr)
+      tilt_clear(o[i], *words, t);
   }
   // All that touch go one size down together, so a line of planes on approach stays alike
   uint32_t touch = 0;
   for (int i = 0; i < n; i++)
     for (int j = 0; j < i; j++)
-      if (tilt_covers(o[i], o[j]))
+      if (tilt_covers(o[i], o[j], t.squash))
         touch |= 1u << i | 1u << j;
   for (int i = 0; i < n; i++)
     if (i != s.card && touch >> i & 1)
@@ -157,17 +196,21 @@ inline void tilt_place(const FlScene &s, const Tilt &t, TiltPlane *o) {
   // Then the farther of two that still do is a light
   for (int i = n - 1; i >= 0; i--)
     for (int j = 0; j < n && i != s.card && o[i].len > kTiltLight; j++)
-      if ((j < i || j == s.card) && tilt_covers(o[i], o[j]))
+      if ((j < i || j == s.card) && tilt_covers(o[i], o[j], t.squash))
         o[i].len = kTiltLight;
 }
 
-inline void tilt_names(F1Frame &f, const FlScene &s, const Tilt &t, const TiltPlane *o) {
+inline void tilt_names(F1Frame &f, const FlScene &s, const Tilt &t, const TiltPlane *o, const TiltCorners *words) {
   FlrTaken &taken = flr_taken();
   taken.add(t.cx - 1, t.cy - 1, t.cx + 1, t.cy + 1);
-  taken.add(t.names, 0, f.w, f.h);
+  if (words == nullptr)
+    taken.add(t.names, 0, f.w, f.h);
+  else
+    for (int i = 0; i < words->n; i++)
+      taken.add(words->w[i].x0, words->w[i].y0, words->w[i].x1, words->w[i].y1);
   for (int i = 0; i < s.sky->n; i++) {
     const int x = (int) lroundf(o[i].x), y = (int) lroundf(o[i].y), r = (int) (o[i].len / 2);
-    taken.add(x - r, y - (int) (r * kTiltSquash), x + r, y + (int) (r * kTiltSquash));
+    taken.add(x - r, y - (int) (r * t.squash), x + r, y + (int) (r * t.squash));
     taken.add(o[i].gx, y, o[i].gx, o[i].gy);
   }
   for (int i = 0; i < s.sky->n; i++) {
@@ -184,11 +227,16 @@ inline void tilt_names(F1Frame &f, const FlScene &s, const Tilt &t, const TiltPl
   }
 }
 
-inline void tilted_scene(F1Frame &f, const FlScene &s, const Tilt &t) {
+inline void tilted_scene(F1Frame &f, const FlScene &s, const Tilt &t, const TiltCorners *words = nullptr) {
   TiltPlane o[kSkyMax];
   tilt_ground(f, t, s.ms);
   home(f, t.cx, t.cy);
-  tilt_place(s, t, o);
+  for (int i = 0; words != nullptr && i < words->n; i++) {  // on black, so the rings don't run through them
+    const TiltWord &w = words->w[i];
+    f1_rect(f, w.x0 - 1, w.y0, w.x1 + 1, w.y1, 0);
+    flr_small_text(f, w.x0, w.y0, w.s, w.rgb);
+  }
+  tilt_place(s, t, o, words);
   int idx[kSkyMax];
   for (int i = 0; i < s.sky->n; i++)
     idx[i] = i;
@@ -211,13 +259,13 @@ inline void tilted_scene(F1Frame &f, const FlScene &s, const Tilt &t) {
             0.6f, t.bottom + 1);
   }
   if (t.names)
-    tilt_names(f, s, t, o);
+    tilt_names(f, s, t, o, words);
   for (int k = 0; k < s.sky->n; k++) {
     const int i = idx[k];
     const uint32_t c = rgb_of(s, i);
     const int x = o[i].gx, y = (int) lroundf(o[i].y);
     if (o[i].len > kTiltLight) {
-      tilt_icon(f, x, y, s.sky->p[i], c, o[i].len, s.ms);
+      tilt_icon(f, x, y, s.sky->p[i], c, o[i].len, t.squash, s.ms);
     } else {
       f1_disc(f, x, y, 1, c);
       f1_px(f, x, y, kFlWhite);
@@ -314,25 +362,55 @@ inline void tilt_line(F1Frame &f, const FlScene &s) {
   flr_small_text(f, 128 - (int) strlen(t) * 5, 56, t, kFlLight);
 }
 
-// 128x128: the bottom 34 rows.
-inline void tilt_square_words(F1Frame &f, const FlScene &s) {
+// 128x128: who and what top left, the route top right, the height bottom left,
+// the speed and how far bottom right.
+inline void tilt_corner_words(TiltCorners &o, const FlScene &s) {
   FlrWords w = flr_words(s);
   const Plane &p = s.sky->p[s.card];
-  f1_text(f, 1, 94, w.label, p.emergency ? kFlRed : kFlGold, F1Font::F16);
-  const F1Font font = flr_fit(w.sub, 127 - 1 - f1_text_w(w.label, F1Font::F16) - 5, F1Font::F12);
-  f1_text(f, 127, font == F1Font::F12 ? 97 : 100, w.sub, kFlWhite, font, F1Align::RIGHT);
-  if (s.quiet) {
+  auto fits = [&](char *t, size_t n) {
+    if (strlen(t) > 9)  // 45 pixels
+      snprintf(t, n, "%s", p.type);
+  };
+  o.add(w.label, 1, 1, p.emergency ? kFlRed : kFlGold, false);
+  if (s.quiet)
     snprintf(w.type, sizeof(w.type), "Quiet sky");
-    snprintf(w.speed, sizeof(w.speed), "%.11s out", s.radius);
+  fits(w.type, sizeof(w.type));
+  o.add(w.type, 1, 10, kFlLight, false);
+  char t[24];
+  if (s.route != nullptr) {
+    o.add(s.route->from, 127, 1, kFlWhite, true);
+    snprintf(t, sizeof(t), "> %s", s.route->to);
+    o.add(t, 127, 10, kFlWhite, true);
+  } else {
+    fits(w.sub, sizeof(w.sub));
+    o.add(w.sub, 127, 1, kFlWhite, true);
   }
-  vr(f, 1, 114, p);
-  f1_text(f, vrate_dir(p.vrate_fpm) ? 11 : 1, 112, w.alt, kFlWhite);
-  const int room = 127 - 11 - f1_text_w(w.alt, F1Font::F8) - 5;
-  if ((int) strlen(w.type) * 5 > room)
-    snprintf(w.type, sizeof(w.type), "%s", p.type);
-  flr_small_text(f, 127 - (int) strlen(w.type) * 5, 112, w.type, kFlLight);
-  f1_text(f, 1, 120, w.where, w.last_rgb);
-  f1_text(f, 127, 120, w.speed, kFlLight, F1Font::F8, F1Align::RIGHT);
+  flr_tight(w.alt);
+  o.add(w.alt, 1, 119, kFlWhite, false, vrate_dir(p.vrate_fpm) ? 10 : 0);
+  if (w.overhead) {
+    o.add("Overhead", 127, 110, kFlCyan, true);
+    snprintf(t, sizeof(t), "in %d s", w.secs);
+  } else {
+    if (s.quiet)
+      snprintf(w.speed, sizeof(w.speed), "%.11s out", s.radius);
+    else
+      flr_tight(w.speed);
+    o.add(w.speed, 127, 110, kFlLight, true);
+    where_text(t, sizeof(t), p, s.metric);
+  }
+  o.add(t, 127, 119, w.last_rgb, true);
+}
+
+inline void tilted_square(F1Frame &f, const FlScene &s) {
+  TiltCorners words;
+  tilt_corner_words(words, s);
+  tilted_scene(f, s, {64, 75, 63, 44, 24, 127, 1.35f, 128, 0.86f}, &words);
+  const Plane &p = s.sky->p[s.card];
+  char alt[16];
+  alt_text(alt, sizeof(alt), p, s.metric);
+  flr_tight(alt);
+  if (alt[0] != '\0')
+    vr(f, 1 + (int) strlen(alt) * 5 + 2, 121, p);
 }
 
 // 192x64 and 256x64: a card from column x to the right edge.
@@ -370,8 +448,7 @@ inline void tilted(F1Frame &f, const FlScene &s) {
     tilted_scene(f, s, {32, 29, 31, 15, 13, 45, 0.8f, 0});
     tilt_small_words(f, s);
   } else if (f.h == 128) {
-    tilted_scene(f, s, {64, 60, 62, 28, 32, 92, 1.35f, 128});
-    tilt_square_words(f, s);
+    tilted_square(f, s);
   } else if (f.w == 128) {
     tilted_scene(f, s, {64, 33, 62, 19, 17, 54, 1.1f, 0});
     tilt_line(f, s);
