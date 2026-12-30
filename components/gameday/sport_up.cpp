@@ -165,7 +165,7 @@ void GamedayComponent::sport_press_(bool golf, uint8_t fav) {
 void GamedayComponent::sport_unhold_() {
   if (!this->sport_.held.any())
     return;
-  ESP_LOGI(TAG, "Scoreboard: a new pick, so a sport the remote took down can come back");
+  ESP_LOGI(TAG, "Scoreboard: a new pick, so what the remote took down can come back");
   this->sport_.held = {};
 }
 
@@ -173,8 +173,10 @@ void GamedayComponent::sport_unhold_() {
 // and not one of two or four. It ends when the board moves on.
 bool GamedayComponent::press_alone_() {
   uint8_t &slot = this->sport_.held.alone;
-  if (slot != 0 && !(this->favorites_mode_() && this->fav_shown_ >= 0 &&
-                     (size_t) this->fav_shown_ < this->fav_.size() && this->fav_[this->fav_shown_].slot == slot))
+  // favorites_mode_, less its look for a team: one on the board is enough
+  if (slot != 0 && !(this->prefs2_.mode == (uint8_t) Mode::FAVORITES && this->sport_list_() == 0 &&
+                     this->fav_shown_ >= 0 && (size_t) this->fav_shown_ < this->fav_.size() &&
+                     this->fav_[this->fav_shown_].slot == slot))
     slot = 0;
   return slot != 0;
 }
@@ -315,19 +317,21 @@ void GamedayComponent::sport_tick_() {
       racing(d.series().chip, d.week, d.week_ok_ms, this->board_follows_(d), d.driver.id != 0);
 #endif
     // What a press took down is still on for After the game, which waits for it
-    const bool f1_free = !p.held.holds(
-        ::espn::kHeldF1, ::espn::f1_session_id(this->f1_data_.week, t, this->f1_follows_()), now);
+    const uint64_t f1_id = ::espn::f1_session_id(this->f1_data_.week, t, this->f1_follows_());
+    const bool f1_free = f1_id != 0 && !p.held.holds(::espn::kHeldF1, f1_id, now);
     ufc = ufc && !p.held.holds(::espn::kHeldUfc,
                                ::espn::ufc_held_id(this->ufc_.card, this->ufc_.follow, held, live), now);
     if (board) {
-      // A race the press took down cuts no film short
-      bool race = f1_free && ::espn::f1_holds(this->f1_data_.week, t, this->f1_follows_());
+      // The races noted as on above, less the ones the press took down: those
+      // cut no film short
+      const bool f1_race = f1_free && (p.on.on & ::espn::kLiveF1) != 0;
+      bool race = f1_race;
 #if RACING_BOARDS()
       for (uint8_t i = 0; i < ::espn::kBoards; i++) {
         const BoardData &d = this->boards_.of[i];
-        const bool shown = this->board_follows_(d);
-        race = race || (::espn::f1_holds(d.week, t, shown) &&
-                        !p.held.holds(::espn::kHeldBoards + i, ::espn::f1_session_id(d.week, t, shown), now));
+        race = race || ((p.on.on & d.series().chip) != 0 &&
+                        !p.held.holds(::espn::kHeldBoards + i,
+                                      ::espn::f1_session_id(d.week, t, this->board_follows_(d)), now));
       }
 #endif
       const bool film = !golf_free && golf_was_on && slots != 0 &&
@@ -339,8 +343,7 @@ void GamedayComponent::sport_tick_() {
       constexpr ::espn::SportUp next_race = ::espn::SportUp::NONE;
 #endif
       want = ::espn::sport_want(
-          p.turn.up, f1_free && ::espn::f1_wants(this->f1_data_.week, t, this->f1_follows_(), p.golf_on), p.golf_on,
-          ufc, next_race);
+          p.turn.up, p.golf_on ? f1_race : f1_free, p.golf_on, ufc, next_race);  // as f1_wants
     }
     // After the game waits for a round's last films too, and a followed
     // golfer's keep a dimmed night bright
