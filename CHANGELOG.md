@@ -64,7 +64,6 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 - ❄️ On a freezing day the **Weather** page says snow is on the way, like **Snow after 5 PM**, where it could say rain
 - 🌙 A dimmed night no longer stays bright for a race, a golf round or a bout when the panel can't get its scores
 - 🔑 When the app and the panel's hotspot page give it different passwords for the same Wi-Fi, the panel keeps the one that worked. The app's typo could hold up the next start by a minute
-- 🌈 An effect or palette list in **Effect playlists**, opened right after the device page loads, gets every choice. It could stay at the one already picked
 - 🏈 With **Last play** on, the device page's Home says the last play once when the live picture isn't up, where it said it twice
 - 🥊 With the **UFC** chip on in Live games, the panel shows the bout that's on, from the first prelim on, where it counted down to the main event all evening
 - 🏈 **Jump to the action** with **Sync with my TV** on stays on the game long enough to show and celebrate a score that was still waiting
