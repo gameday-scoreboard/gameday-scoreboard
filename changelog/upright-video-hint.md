@@ -1,0 +1,1 @@
+- new: 🎬 Pick an upright video for the **Pictures** tab on a wide panel, and the **Video clip** sheet says a video taken sideways fits better. You can still add it
