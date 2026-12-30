@@ -1,69 +1,249 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
-// All around you: the planes where you would look for them.
+// All around you: the planes where you would look for them, under the sky as
+// it is now. The view turns round the horizon, slowly where there are planes
+// and quickly where there are none, so one plane in an empty sky keeps most
+// of the turn. The sun, dusk and the stars are where they really are; the
+// hills are made up.
+// Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
+#include <ctime>
+
 #include "flights_draw.h"
+#include "flights_sun.h"
 
 namespace espn {
 namespace flt {
 
-inline void around(F1Frame &f, const FlScene &s, uint32_t in_ms) {
-  Lit &l = *lit(f); constexpr float view = 170, ppd = 128 / view; constexpr int hz = 46;
-  // Starts on the plane the page is about and goes round once a turn
-  static float from = 0; if (in_ms < 100 || in_ms > 2400000) from = s.sky->p[s.card].brg_deg;
-  const float mid = fl_wrap360(from - 40 + in_ms * 360.0f / 22000);
-  const bool dark = s.hour < 0 || s.hour >= 18 || s.hour < 7;
-  const float low = s.hour == 17 || s.hour == 18 ? 1.0f : 0.0f, dawn = s.hour == 7 || s.hour == 6 ? 1.0f : 0.0f;
-  for (int x = 0; x < FW; x++) {
-    const float az = mid + (x - 64) / ppd, west = std::max(0.0f, cosf(fl_rad(az - 245))) * low + std::max(0.0f, cosf(fl_rad(az - 115))) * dawn;
-    for (int y = 0; y <= hz; y++) {
-      const float k = (float) y / hz, k4 = k * k * k * k * west; const float d = dark ? 0 : 1;
-      put(l, x, y, (uint32_t) std::min(255.0f, 4 + 16 * k + 150 * k4 + d * (8 + 40 * k)) << 16 | (uint32_t) std::min(255.0f, 7 + 22 * k + 56 * k4 + d * (30 + 60 * k)) << 8 | (uint32_t) std::min(255.0f, 28 + 46 * k + d * (70 + 40 * k)));
+constexpr float kArTurnSecs = 22;  // once round the horizon
+constexpr float kArFast = 40;      // degrees a second with no plane in the middle
+constexpr int64_t kArClockSet = 1600000000;  // a clock before this (2020) isn't set yet
+
+// The stars of magnitude 3.0 and brighter, from the Yale Bright Star Catalogue
+// (5th edition, epoch 2000): right ascension in 65536ths of a turn,
+// declination in hundredths of a degree, magnitude in tenths above -1.5.
+struct ArStar { uint16_t ra; int16_t dec; uint8_t mag; };
+constexpr ArStar kArStars[] = {
+    {18439, -1672, 0}, {17474, -5270, 8}, {38942, 1918, 15}, {40031, -6084, 15}, {50833, 3878, 15},
+    {14413, 4600, 16}, {14315, -820, 16}, {20903, 522, 19}, {4447, -5724, 20}, {16164, 741, 20},
+    {38403, -6037, 21}, {54194, 887, 23}, {12557, 1651, 24}, {45029, -2643, 25}, {36645, -1116, 25},
+    {21177, 2803, 26}, {62698, -2962, 27}, {34940, -5969, 28}, {56499, 4528, 28}, {33979, -6310, 28},
+    {40032, -6084, 28}, {27688, 1197, 28}, {19052, -2897, 30}, {34186, -5711, 31}, {47951, -3710, 31},
+    {14797, 635, 31}, {14850, 2861, 32}, {25177, -6972, 32}, {15301, -120, 32}, {33979, -6310, 32},
+    {60449, -4696, 32}, {35227, 5596, 33}, {22279, -4734, 33}, {9299, 4986, 33}, {30207, 6175, 33},
+    {19497, -2639, 33}, {50252, -3438, 34}, {22870, -5951, 34}, {37662, 4931, 34}, {48120, -4300, 34},
+    {16363, 4495, 34}, {45905, -6903, 34}, {18100, 1640, 34}, {55781, -5674, 34}, {23880, -5471, 35},
+    {17417, -1796, 35}, {20689, 3189, 35}, {25831, -866, 35}, {5788, 2346, 35}, {43668, 2592, 35},
+    {6909, 8926, 35}, {51667, -2630, 35}, {1984, -1799, 35}, {15508, -194, 36}, {382, 2909, 36}, {3174, 3562, 36},
+    {15827, -967, 36}, {38533, -3637, 36}, {40537, 7416, 36}, {48011, 1256, 36}, {62017, -4688, 36},
+    {8564, 4096, 36}, {32270, 1457, 36}, {34657, -4896, 37}, {55625, 4026, 37}, {24940, -4343, 37},
+    {1844, 5654, 37}, {15110, -30, 37}, {42539, 2671, 37}, {48998, 5149, 37}, {22008, -4000, 38},
+    {25354, -5928, 38}, {5639, 4233, 38}, {418, 5915, 38}, {36588, 5493, 38}, {45974, -3429, 38},
+    {37314, -5347, 38}, {40138, -4739, 38}, {39845, -4216, 38}, {43706, -2262, 38}, {30121, 5638, 39},
+    {1196, -4231, 39}, {59355, 988, 39}, {48355, -3903, 39}, {62977, 2808, 39}, {46894, -1572, 39},
+    {32487, 5369, 39}, {58190, 6259, 39}, {20211, -2930, 40}, {56716, 3397, 40}, {2581, 6072, 40},
+    {63022, 1521, 40}, {25582, -5501, 40}, {8296, 409, 40}, {38026, -4729, 40}, {30679, 2052, 41},
+    {45382, -1057, 41}, {15143, -1782, 41}, {33487, -1754, 41}, {33148, -5072, 41}, {52002, -2988, 41},
+    {28216, 1984, 41}, {41734, -938, 41}, {16371, 3721, 41}, {43938, -1981, 41}, {5217, 2081, 41},
+    {15458, -3407, 41}, {34333, -2340, 42}, {42975, 643, 42}, {3906, 6024, 42}, {37987, 1840, 42},
+    {40893, -4313, 42}, {13516, 3317, 42}, {29435, -4942, 42}, {34460, -6914, 42}, {47821, -3730, 42},
+    {19895, -3710, 42}, {40277, 2707, 42}, {50108, -2983, 42}, {53988, 1061, 42}, {44344, -369, 42},
+    {44783, 6151, 42}, {36436, -3671, 42}, {40545, -1604, 42}, {29262, -6439, 43}, {15266, -591, 43},
+    {45066, 2149, 43}, {48400, 457, 43}, {42559, -4117, 43}, {14011, -509, 43}, {47806, 5230, 43},
+    {1172, -7725, 43}, {33457, -5875, 43}, {22189, -2430, 43}, {45570, 3160, 43}, {50425, -2542, 43},
+    {45324, -2822, 43}, {602, 1518, 43}, {35598, 1096, 43}, {14939, -2076, 43}, {10656, 3188, 44},
+    {43470, -6343, 44}, {47573, -5553, 44}, {5405, -6157, 44}, {60917, -6026, 44}, {10353, 2410, 44},
+    {53930, 4513, 44}, {59485, -1613, 44}, {17429, 2251, 44}, {20689, 3189, 44}, {10825, 4001, 44},
+    {41821, -6868, 44}, {43638, -2611, 44}, {44655, -2559, 44}, {52327, -2102, 44}, {20350, 829, 44},
+    {35318, 3832, 44}, {58780, -557, 44}, {8410, 5351, 44}, {18657, -5061, 44}, {62032, 3022, 44},
+    {10833, -1351, 44}, {34127, -1652, 44}, {47870, -4988, 44}, {60338, -32, 45}, {18383, 2513, 45},
+    {26663, 2377, 45}, {13743, 4382, 45}, {49416, -3042, 45}, {52129, 1386, 45}, {5896, 3499, 45},
+    {15367, 2114, 45}, {33229, -2262, 45}, {36360, -2317, 45},
+};
+
+// How each screen is laid out: degrees across it, the horizon's row, and how
+// big the planes are.
+struct ArFit { float view; int hz; float grow; };
+inline ArFit ar_fit(const F1Frame &f) {
+  if (f.w < 128) return {110, 36, 0.8f};
+  if (f.h >= 128) return {150, 92, 1.3f};
+  return {f.w >= 256 ? 290.0f : f.w >= 192 ? 230.0f : 170.0f, 46, 1};
+}
+
+// ---- Which way the view faces ----------------------------------------------
+
+struct ArView { float mid{0}; uint32_t ms{0}; bool on{false}; };
+
+inline float ar_apart(float a, float b) { return fabsf(fl_wrap360(a - b + 180) - 180); }
+// 1 with a plane in the middle of the view, 0 with none within 24 degrees
+inline float ar_near(const Sky &sky, float az) {
+  float d = 180;
+  for (int i = 0; i < sky.n; i++) d = std::min(d, ar_apart(sky.p[i].brg_deg, az));
+  return std::min(1.0f, std::max(0.0f, (24 - d) / 12));
+}
+// The speed past planes that makes a whole turn last kArTurnSecs.
+inline float ar_slow(const Sky &sky) {
+  float busy = 0;
+  for (int a = 0; a < 360; a += 5) busy += 5 * ar_near(sky, a);
+  return busy / (kArTurnSecs - (360 - busy) / kArFast);
+}
+// Starts a little before the card's plane, and again after a break.
+inline void ar_turn(ArView &v, const FlScene &s, uint32_t ms) {
+  if (!v.on || ms < v.ms || ms - v.ms > 2000) {
+    v.mid = fl_wrap360(s.sky->p[s.card].brg_deg - 10); v.on = true;
+  } else {
+    const float k = ar_near(*s.sky, v.mid), slow = ar_slow(*s.sky);
+    v.mid = fl_wrap360(v.mid + (kArFast + (slow - kArFast) * k) * (ms - v.ms) / 1000.0f);
+  }
+  v.ms = ms;
+}
+
+// ---- The sky ------------------------------------------------------------------
+
+inline float ar_step(float a, float b, float x) { const float t = std::min(1.0f, std::max(0.0f, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+// By the sun's height in degrees: how far into day, how strong the light along
+// the horizon is, and how many of the stars are out.
+struct ArLight { float day, glow, stars; };
+inline ArLight ar_light(float sun_up) {
+  return {ar_step(-9, 4, sun_up), ar_step(-15, -4, sun_up) * (1 - ar_step(1, 12, sun_up)), 1 - ar_step(-13, -6, sun_up)};
+}
+// The hills' height in pixels at a direction, and the trees on them.
+inline int ar_hill(float az) {
+  const float a = fl_rad(az); const uint32_t h = hash((int) (az * 1.25f), 9);
+  return (int) lroundf(2.6f + 1.2f * sinf(3 * a + 1) + 0.9f * sinf(7 * a + 2)) + (h % 5 == 0 ? 2 : h % 3 == 0 ? 1 : 0);
+}
+
+// Where home is, worked back from a plane's own place, direction and distance.
+inline void ar_home(const Plane &p, float &lat, float &lon) {
+  const float deg = p.dist_km / kFlKmPerDeg, b = fl_rad(p.brg_deg);
+  lat = p.lat - deg * cosf(b); lon = p.lon - deg * sinf(b) / std::max(0.01f, cosf(fl_rad((lat + p.lat) / 2)));
+}
+
+inline void around_at(F1Frame &f, const FlScene &s, const ArView &v, float lat, float lon, int64_t utc) {
+  const ArFit fit = ar_fit(f); const int hz = fit.hz, mx = f.w / 2, st = f.stride > 0 ? f.stride : f.w; const float ppd = f.w / fit.view;
+  const bool clock = utc > kArClockSet; const FlSun sun = clock ? fl_sun(lat, lon, utc) : FlSun{-90, 0};
+  const ArLight li = ar_light(sun.up_deg);
+  auto X = [&](float az) { return mx + (fl_wrap360(az - v.mid + 180) - 180) * ppd; };
+  // Square root, so the planes low down still separate; straight up is the top
+  auto Y = [&](float up) { return hz - 5 - sqrtf(std::min(90.0f, std::max(0.0f, up)) / 90) * (hz - 12); };
+
+  f.nt = 0;
+  int near[256]; float warm[256];
+  for (int x = 0; x < f.w; x++) {
+    const float az = fl_wrap360(v.mid + (x - mx) / ppd), c = std::max(0.0f, cosf(fl_rad(az - sun.az_deg)));
+    warm[x] = li.glow * (0.15f + 0.85f * c * c); near[x] = ar_hill(az);
+  }
+  const uint32_t land = mix(0x05070E, 0x0E2A12, li.day);
+  for (int y = 0; y < f.h; y++) {
+    const float k = std::min(1.0f, (float) y / hz), k3 = k * k * k;
+    const float r = 4 + 14 * k + li.day * (6 + 42 * k), g = 7 + 20 * k + li.day * (28 + 66 * k), b = 26 + 44 * k + li.day * (66 + 46 * k);
+    for (int x = 0; x < f.w; x++) {
+      uint16_t c = 0;
+      if (y <= hz) {
+        if (y > hz - near[x]) c = f1_565(land);
+        else {
+          const float w = k3 * warm[x];
+          c = f1_565((uint32_t) std::min(255.0f, r + 190 * w) << 16 | (uint32_t) std::min(255.0f, g + 62 * w) << 8 | (uint32_t) std::max(0.0f, b - 34 * w));
+        }
+      }
+      f.px[y * st + x] = c;
     }
-    for (int y = hz + 1; y < FH; y++) put(l, x, y, 0);
   }
-  auto X = [&](float b) { return 64 + (fl_wrap360(b - mid + 180) - 180) * ppd; };
-  if (dark) for (int i = 0; i < 150; i++) {
-    const uint32_t h = hash(i, 5); const int y = (h >> 12) % 46; add(l, X((h % 3600) / 10.0f), y, (50 + (h >> 20) % 150) * 0x10101, std::max(0.0f, 1 - y / 40.0f));
+  auto sky_px = [&](int x, int y, uint32_t rgb, float k) { if (x >= 0 && x < f.w && y >= 0 && y <= hz - near[x]) blend(f, x, y, rgb, k); };
+  if (clock && li.stars > 0) {
+    const double days = utc / 86400.0 - 10957.5;  // since noon, January 1, 2000
+    const float lst = (float) fmod(280.46062 + 360.98564737 * days + lon, 360.0), sl = sinf(fl_rad(lat)), cl = cosf(fl_rad(lat));
+    for (const ArStar &a : kArStars) {
+      const float d = fl_rad(a.dec / 100.0f), h = fl_rad(lst - a.ra * (360.0f / 65536)), sd = sinf(d), cd = cosf(d), ch = cosf(h);
+      const float up = sd * sl + cd * cl * ch; if (up < 0.02f) continue;
+      const int x = lroundf(X(atan2f(-cd * sinf(h), sd * cl - cd * sl * ch) / kFlRadPerDeg)); if (x < 0 || x >= f.w) continue;
+      const int y = lroundf(hz - 5 - sqrtf(asinf(std::min(1.0f, up)) / 1.5708f) * (hz - 6));
+      const float k = std::max(0.3f, 1 - a.mag / 60.0f) * li.stars * std::min(1.0f, up * 5);
+      sky_px(x, y, 0xF0F4FF, k);
+      if (a.mag < 20) for (int q = 0; q < 4; q++) sky_px(x + (q == 0) - (q == 1), y + (q == 2) - (q == 3), 0xC8D8FF, k * 0.28f);
+    }
   }
-  for (float b = 0; b < 360;) {  // roofs along the horizon, made up
-    const uint32_t h = hash((int) (b * 10), 9); const float w = 2 + (h % 30) / 10.0f; static const uint8_t tall[6] = {1, 2, 2, 3, 4, 6};
-    const int hh = tall[(h >> 8) % 6], x0 = lroundf(X(b)), x1 = lroundf(X(b) + w * ppd);
-    if (x0 > -8 && x0 < 136) { for (int x = x0; x <= x1; x++) for (int y = hz - hh; y <= hz; y++) put(l, x, y, 0x05070E); if (hh >= 4) add(l, x0 + 1, hz - hh + 1, 0xFFBE5A, 0.8f); }
-    b += w;
+  if (clock && sun.up_deg > -2) {
+    const float sx = X(sun.az_deg), sy = Y(sun.up_deg) + (sun.up_deg < 0 ? -sun.up_deg * 2 : 0), R = 3.2f * fit.grow;
+    for (int y = (int) (sy - R * 3); y <= sy + R * 3; y++) for (int x = (int) (sx - R * 3); x <= sx + R * 3; x++) {
+      const float d = hypotf(x - sx, y - sy); if (d > R * 3) continue;
+      const float halo = 1 - d / (R * 3); sky_px(x, y, d <= R ? 0xFFF0B0 : 0xFFC860, d <= R ? 1 : halo * halo * 0.7f);
+    }
   }
-  for (int b = 0; b < 360; b += 15) if (b % 90) for (int y = hz + 1; y <= hz + (b % 45 ? 1 : 3); y++) put(l, lroundf(X(b)), y, 0x5A6478);
-  int tx = -1, ty = 0, best = -1; float close = 1e9f;
-  for (int i = s.sky->n - 1; i >= -1; i--) {
+  for (int b = 0; b < 360; b += 15) if (b % 90) for (int y = hz + 2; y <= hz + (b % 45 ? 2 : 4); y++) f1_px(f, lroundf(X(b)), y, 0x5A6478);
+
+  // The planes, the far ones first and the card's last
+  const Sky &sky = *s.sky; int best = s.card; float close = 1e9f;
+  auto off = [&](int i) { return ar_apart(sky.p[i].brg_deg, v.mid) - (i == s.card ? 12 : 0); };
+  for (int i = 0; i < sky.n; i++) if (off(i) < close) close = off(i), best = i;
+  for (int i = sky.n - 1; i >= -1; i--) {
     const int k = i < 0 ? s.card : i; if (i == s.card) continue;
-    const Plane &p = s.sky->p[k]; const float x = X(p.brg_deg), y = std::max(8.0f, hz - 4 - sqrtf(std::max(0.0f, plane_elev_deg(p)) / 30) * 38);
-    const int L = k == s.card ? 5 : 3, sd = !std::isfinite(p.track) || sinf(fl_rad(p.track - p.brg_deg)) >= 0 ? 1 : -1;
-    if (x < -14 || x > 142) continue;
-    const float len = L == 5 ? 29 : 16;
-    for (int q = 1; q < 12; q++) add(l, x - sd * (q + len / 2), y, 0xFFFFFF, 0.30f * (1 - q / 12.0f));
-    const float off = fabsf(x - 64) - (k == s.card ? 30 : 0);
-    if (off < close && x > 22 && x < 106) { close = off; best = k; tx = lroundf(x); ty = lroundf(y); }
-  }
-  show(f, l); f.nt = 0;
-  for (int i = s.sky->n - 1; i >= -1; i--) {
-    const int k = i < 0 ? s.card : i; if (i == s.card) continue;
-    const Plane &p = s.sky->p[k]; const float x = X(p.brg_deg), y = std::max(8.0f, hz - 4 - sqrtf(std::max(0.0f, plane_elev_deg(p)) / 30) * 38);
-    if (x < -14 || x > 142) continue;
-    const float sd = !std::isfinite(p.track) || sinf(fl_rad(p.track - p.brg_deg)) >= 0 ? 1 : -1, len = (k == s.card ? 29 : 16) * (kind_of(p) == AIRLINER ? 1.0f : 0.85f); const uint8_t kd = kind_of(p);
+    const Plane &p = sky.p[k]; const uint8_t kd = kind_of(p); const float x = X(p.brg_deg), y = Y(plane_elev_deg(p));
+    const float gone = std::min(1.0f, p.dist_km / std::max(1.0f, s.radius_km));
+    const float len = (k == s.card ? 29 : 21 - 7 * gone) * fit.grow * (kd == AIRLINER ? 1.0f : 0.85f);
+    if (x < -len || x > f.w + len) continue;
+    const float sd = !std::isfinite(p.track) || sinf(fl_rad(p.track - p.brg_deg)) >= 0 ? 1 : -1;
+    for (int q = 1; q < 12; q++) blend(f, lroundf(x - sd * (q + len / 2)), lroundf(y), 0xFFFFFF, 0.30f * (1 - q / 12.0f));
     side(f, x, y, kd, rgb_of(s, k), len, sd < 0);
     if (kd == HELI) rotor(f, x + sd * len * 0.18f, y - len * 0.17f, len * 0.42f, 0.4f, s.ms);
     if (s.ms % 1100 < 90) blend(f, lroundf(x), lroundf(y) + 1, 0xFFFFFF, 1);
   }
   static const char *const kPt[4] = {"N", "E", "S", "W"};
-  for (int i = 0; i < 4; i++) { const int x = lroundf(X(i * 90.0f)) - 2; if (x > -5 && x < 128) f1_text(f, x, hz + 1, kPt[i], 0x78BEFF); }
-  if (best >= 0) {
-    const Plane &p = s.sky->p[best]; const char *w = plane_label(p); const int ww = f1_text_w(w, F1Font::F8);
-    f1_text(f, std::min(127 - ww, std::max(7, tx - ww / 2)), ty >= 18 ? ty - 16 : ty + 7, w, rgb_of(s, best));
-    char t[32]; snprintf(t, sizeof t, "Look %s, %ld\xC2\xB0 up", compass8(p.brg_deg), lroundf(std::max(0.0f, plane_elev_deg(p))));
-    f1_text(f, 1, 56, t, kFlCyan);
-    alt_text(t, sizeof t, p, s.metric); flr_tight(t); f1_text(f, 128, 56, t, kFlWhite, F1Font::F8, F1Align::RIGHT);
-  } else f1_text(f, 1, 56, "No planes this way", kFlGrey);
+  for (int i = 0; i < 4; i++) { const int x = lroundf(X(i * 90.0f)) - 2; if (x > -5 && x < f.w) f1_text(f, x, hz + 1, kPt[i], 0x78BEFF); }
+
+  // Names in the sky: the plane the words are about, and others with room
+  if (f.w >= 128) {
+    int box[4][3], n = 0; const int most = f.w / 64;
+    uint16_t done = 0;
+    for (int t = 0; t < sky.n && n < most; t++) {
+      int i = t == 0 ? best : -1; float d = 1e9f;
+      if (i < 0) for (int q = 0; q < sky.n; q++) if (!(done >> q & 1) && off(q) < d) d = off(q), i = q;
+      done |= 1 << i;
+      const Plane &p = sky.p[i]; const float x = X(p.brg_deg), y = Y(plane_elev_deg(p)); if (x < 4 || x > f.w - 4) continue;
+      const char *w = plane_label(p); const int ww = f1_text_w(w, F1Font::F8), up = (int) ((i == s.card ? 16 : 13) * fit.grow);
+      const int tx = std::min(f.w - 1 - ww, std::max(1, (int) lroundf(x) - ww / 2)), ty = y >= up ? lroundf(y) - up : lroundf(y) + (int) (6 * fit.grow);
+      bool room = true; for (int q = 0; q < n; q++) room = room && (tx > box[q][0] + box[q][1] + 3 || box[q][0] > tx + ww + 3 || abs(ty - box[q][2]) > 8);
+      if (i != s.card) {  // nor over the card's plane
+        const Plane &c = sky.p[s.card]; const float cx = X(c.brg_deg), cy = Y(plane_elev_deg(c)), half = 15 * fit.grow;
+        room = room && (tx > cx + half || tx + ww < cx - half || ty > cy + half / 3 || ty + 8 < cy - half / 2);
+      }
+      if (!room) continue;
+      f1_text(f, tx, ty, w, rgb_of(s, i)); box[n][0] = tx, box[n][1] = ww, box[n++][2] = ty;
+    }
+  }
+
+  // The words: where to look for it, even while the view is elsewhere
+  const Plane &p = sky.p[best]; const int up = lroundf(std::max(0.0f, plane_elev_deg(p))); char t[32], alt[32], rt[16] = "";
+  const char *w8 = compass8(p.brg_deg);
+  if (p.ground) snprintf(t, sizeof t, "On the ground, %s", w8);
+  else if (up >= 70) strcpy(t, "Look straight up");
+  else snprintf(t, sizeof t, f.w < 128 ? "Look %s, %d\xC2\xB0" : "Look %s, %d\xC2\xB0 up", w8, up);
+  alt_text(alt, sizeof alt, p, s.metric);
+  if (best == s.card && s.route != nullptr) snprintf(rt, sizeof rt, "%s > %s", s.route->from, s.route->to);
+  if (f.w < 128) {
+    f1_text(f, 1, 46, plane_label(p), rgb_of(s, best)); vr(f, 56, 48, p);
+    if (p.ground) snprintf(t, sizeof t, "On ground %s", w8); else if (up >= 70) strcpy(t, "Straight up");
+    const bool look = s.look_ms / 3000 % 2 == 0; f1_text(f, 1, 55, look ? t : alt, look ? kFlCyan : kFlWhite);
+    return;
+  }
+  flr_tight(alt);
+  if (f.h >= 128) {
+    f1_text(f, 1, 104, plane_label(p), rgb_of(s, best), F1Font::F12);
+    f1_text(f, 127, 104, rt[0] ? rt : p.type, kFlWhite, F1Font::F12, F1Align::RIGHT);
+  } else if (f.w >= 192) {
+    f1_text(f, 84, 56, rt[0] ? rt : p.type, kFlLight);
+    if (f.w >= 256 && rt[0]) f1_text(f, 140, 56, p.type, kFlGrey);
+  }
+  const int y = f.h - 8; f1_text(f, 1, y, t, kFlCyan);
+  f1_text(f, f.w, y, alt, kFlWhite, F1Font::F8, F1Align::RIGHT); vr(f, f.w - f1_text_w(alt, F1Font::F8) - 9, y + 2, p);
+}
+
+inline void around(F1Frame &f, const FlScene &s, uint32_t) {
+  static ArView v;
+  ar_turn(v, s, s.look_ms);
+  float lat, lon; ar_home(s.sky->p[s.card], lat, lon);
+  around_at(f, s, v, lat, lon, (int64_t) time(nullptr));
 }
 
 }  // namespace flt

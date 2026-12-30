@@ -47,7 +47,6 @@ inline bool fl_look_fits(FlLook look, const F1Frame &f) {
     case FlLook::RIDE:
     case FlLook::NIGHT:
     case FlLook::GLOBE:
-    case FlLook::AROUND:
       return f.w == 128 && f.h == 64;
     default:
       return true;

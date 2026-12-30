@@ -1,0 +1,205 @@
+// Host tests for the Flights page's All around you look
+// (components/gameday/flights_around.h) at every screen size.
+// Build with `make` in tests/.
+#include "flights_around.h"
+#include "flights_looks.h"
+#include "flights_scene_fixture.h"
+
+using namespace fltest;
+using namespace espn::flt;
+
+constexpr float kLat = 32.78f, kLon = -96.80f;  // the fixture's home, Dallas
+// Dallas on December 30, 2026 (CST, six hours behind): sunset is 5:29 PM
+constexpr int64_t kMidnight = 1798610400, kNoon = kMidnight + 12 * 3600, kSunset = kMidnight + 17 * 3600 + 29 * 60,
+                  kLate = kMidnight + 22 * 3600;
+static const int kSizes[5][2] = {{64, 64}, {128, 64}, {192, 64}, {256, 64}, {128, 128}};
+
+static F1Frame draw(const int *z, const Scene &sc, float mid, int64_t utc) {
+  F1Frame f = frame(z[0], z[1]);
+  ArView v;
+  v.mid = mid;
+  v.on = true;
+  around_at(f, sc.s, v, kLat, kLon, utc);
+  return f;
+}
+static int red(uint16_t c) { return c >> 11; }
+static int blue(uint16_t c) { return c & 31; }
+static int light(uint16_t c) { return red(c) + (c >> 6 & 31) + blue(c); }
+
+// The sky's light by the sun's height, not the hour.
+static void test_light() {
+  CHECK(ar_light(30).day == 1 && ar_light(30).glow == 0 && ar_light(30).stars == 0);
+  CHECK(ar_light(-0.8f).glow > 0.9f && ar_light(-0.8f).stars == 0);
+  CHECK(ar_light(-20).day == 0 && ar_light(-20).glow == 0 && ar_light(-20).stars == 1);
+  // 5:29 PM is still night in one season's sky and full day in another's:
+  // Dallas on June 21, 2026 (CDT, five hours behind)
+  constexpr int64_t kJune = 1782018000 + 17 * 3600 + 29 * 60;
+  CHECK(ar_light(fl_sun(kLat, kLon, kJune).up_deg).day == 1);
+  CHECK(ar_light(fl_sun(kLat, kLon, kSunset).up_deg).day < 0.8f);
+}
+
+// At sunset the sky is red low in the west, where the sun is, and not in the east.
+static void test_sunset_side() {
+  Scene sc;
+  scene(sc);
+  sc.sky.n = 1;
+  for (const auto &z : kSizes) {
+    const int y = ar_fit(frame(z[0], z[1])).hz - 7, x = z[0] / 2;
+    const F1Frame w = draw(z, sc, 242, kSunset + 600);
+    const int west = red(px(w, x + 9, y));
+    const F1Frame e = draw(z, sc, 62, kSunset + 600);
+    CHECK(west > red(px(e, x + 9, y)) + 6);
+  }
+}
+
+// Every pixel of the screen is this frame's, at every size and hour, and the
+// words fit on it.
+static void test_covers() {
+  Scene sc;
+  scene(sc);
+  for (const auto &z : kSizes)
+    for (int64_t utc : {(int64_t) 0, kNoon, kSunset, kLate})
+      for (int mid = 0; mid < 360; mid += 15) {
+        F1Frame f = frame(z[0], z[1]);
+        for (int i = 0; i < z[0] * z[1] + 64; i++) g_px[i] = 0xF81F;
+        ArView v;
+        v.mid = mid;
+        around_at(f, sc.s, v, kLat, kLon, utc);
+        int old = 0;
+        for (int i = 0; i < z[0] * z[1]; i++) old += g_px[i] == 0xF81F;
+        CHECK(old == 0);
+        for (int i = z[0] * z[1]; i < z[0] * z[1] + 64; i++) CHECK(g_px[i] == 0xF81F);
+        for (int i = 0; i < f.nt; i++) {
+          const F1Text &t = f.t[i];
+          const bool point = strlen(t.s) == 1;  // a compass letter may run off the edge
+          const bool in = point || (t.x >= 0 && t.x + f1_text_w(t.s, t.font) <= z[0]);
+          if (!in || t.y < 0 || t.y + f1_cell_h(t.font) > z[1])
+            printf("  \"%s\" at %d,%d on %dx%d\n", t.s, t.x, t.y, z[0], z[1]);
+          CHECK(in && t.y >= 0 && t.y + f1_cell_h(t.font) <= z[1]);
+        }
+      }
+}
+
+// Before the clock is set there is no telling the sun or the stars: a plain
+// night. At night with the clock set, the stars are out, and at noon none.
+static void test_stars() {
+  Scene sc;
+  scene(sc);
+  sc.sky.n = 1;
+  const int z[2] = {256, 64};
+  auto stars = [&](int64_t utc) {
+    const F1Frame f = draw(z, sc, 180, utc);  // SWA1555, in the north, is out of the way
+    int n = 0;
+    for (int y = 1; y < 30; y++)
+      for (int x = 40; x < 216; x++) n += light(px(f, x, y)) > light(px(f, x - 1, y)) + 8;
+    return n;
+  };
+  CHECK(stars(0) == 0);
+  CHECK(stars(kNoon) == 0);
+  CHECK(stars(kLate) > 15);
+}
+
+// Polaris stands in the north, as high as the home's latitude, all night.
+static void test_polaris() {
+  Scene sc;
+  scene(sc);
+  sc.sky.n = 1;
+  sc.sky.p[0].brg_deg = 180;
+  const int z[2] = {128, 128};
+  for (int64_t utc : {kLate, kLate + 4 * 3600}) {
+    const F1Frame f = draw(z, sc, 0, utc);
+    // sqrt(32.78 / 90) = 0.604 of the 86 rows over row 87: row 35
+    int best = 0;
+    for (int y = 33; y <= 37; y++)
+      for (int x = 62; x <= 66; x++) best = std::max(best, light(px(f, x, y)));
+    CHECK(best > light(px(f, 64, 45)) + 8);
+  }
+}
+
+static float turn(ArView &v, Scene &sc, int secs, float *shown) {
+  float gone = 0;
+  *shown = 0;
+  for (int ms = 0; ms <= secs * 1000; ms += 50) {
+    const float was = v.mid;
+    ar_turn(v, sc.s, ms);
+    if (ms > 0) gone += fl_wrap360(v.mid - was);
+    if (ar_apart(v.mid, sc.sky.p[0].brg_deg) < 24) *shown += 0.05f;
+  }
+  return gone;
+}
+
+// Once round takes about 22 s with one plane or many, and one plane alone
+// keeps more than half of it.
+static void test_turn() {
+  Scene sc;
+  scene(sc, 1);
+  ArView one, all;
+  float shown;
+  float gone = turn(one, sc, 22, &shown);
+  CHECK(gone > 300 && gone < 420);
+  CHECK(shown > 11);
+  scene(sc, 4);
+  gone = turn(all, sc, 22, &shown);
+  CHECK(gone > 290 && gone < 430);
+  // A break starts it again at the card's plane
+  ar_turn(all, sc.s, 60000);
+  CHECK(ar_apart(all.mid, 350) < 0.1f);
+  // Planes all the way round: never stopped, never faster than with none
+  for (int i = 0; i < 16; i++) sc.sky.p[i] = plane("AAL1", "B738", 5, i * 22.5f, 90, 9000, 300, 0);
+  sc.sky.n = 16;
+  CHECK(ar_slow(sc.sky) > 10 && ar_slow(sc.sky) <= kArFast);
+}
+
+// Home worked back from a plane is close enough for the sun.
+static void test_home() {
+  for (float brg = 0; brg < 360; brg += 30) {
+    Plane p;
+    p.lat = 47.0f + 0.7f * cosf(fl_rad(brg));
+    p.lon = -109.0f + 1.0f * sinf(fl_rad(brg));
+    plane_locate(p, 47.0f, -109.0f);
+    float lat, lon;
+    ar_home(p, lat, lon);
+    CHECK(fabsf(lat - 47.0f) < 0.05f && fabsf(lon + 109.0f) < 0.05f);
+  }
+}
+
+static void test_words() {
+  Scene sc;
+  scene(sc, 1);
+  // 1,875 ft at 2 km is 16 degrees up. Told while the view is the other way too
+  for (float mid : {0.0f, 180.0f}) {
+    F1Frame f = draw(kSizes[1], sc, mid, kNoon);
+    CHECK(text(f, "Look N, 16\xC2\xB0 up") != nullptr);
+    CHECK(text(f, "1,875ft") != nullptr);
+    CHECK((text(f, "SWA1555") != nullptr) == (mid == 0));
+  }
+  F1Frame f = draw(kSizes[0], sc, 180, kNoon);
+  CHECK(text(f, "SWA1555") && text(f, "Look N, 16\xC2\xB0"));
+  sc.s.look_ms = 3000;
+  f = draw(kSizes[0], sc, 180, kNoon);
+  CHECK(text(f, "1,875 ft") != nullptr);
+  sc.sky.p[0].alt_ft = 39000;
+  f = draw(kSizes[1], sc, 0, kNoon);
+  CHECK(text(f, "Look straight up") != nullptr);
+}
+
+// The one call draws it at every size, not the first radar.
+static void test_every_size() {
+  for (const auto &z : kSizes) {
+    F1Frame f = frame(z[0], z[1]);
+    CHECK(fl_look_fits(FlLook::AROUND, f));
+  }
+}
+
+int main() {
+  test_light();
+  test_sunset_side();
+  test_covers();
+  test_stars();
+  test_polaris();
+  test_turn();
+  test_home();
+  test_words();
+  test_every_size();
+  return done("test_flights_around");
+}
