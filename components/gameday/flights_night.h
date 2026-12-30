@@ -40,7 +40,7 @@ struct NightGround {
   const AreaMap *map{nullptr};
   AreaId area;
   uint32_t made{0};
-  float lat{0}, lon{0};
+  float lat{0}, lon{0}, radius{0};  // radius: for the rings with no map
   uint16_t px[kLitMost];
 };
 
@@ -152,7 +152,7 @@ inline void night(F1Frame &f, const FlScene &s) {
   const bool mapped = s.map != nullptr && s.map->ok() && std::isfinite(s.home_lat) && std::isfinite(s.home_lon);
   const AreaMap *m = mapped ? s.map : nullptr;
   const bool same = g->w == f.w && g->h == f.h && g->map == m &&
-                    (m == nullptr || (g->area == m->id() && g->made == m->made() && g->lat == s.home_lat && g->lon == s.home_lon));
+                    (m == nullptr ? g->radius == s.radius_km : (g->area == m->id() && g->made == m->made() && g->lat == s.home_lat && g->lon == s.home_lon));
   const int zoom = night_zoom(e[s.card], n[s.card], mw, mh, same ? g->zoom : -1);
   const float km = kNightZoom[zoom];
   AreaView v{0, 0, km, mw, mh};
@@ -168,7 +168,7 @@ inline void night(F1Frame &f, const FlScene &s) {
       }
     }
     for (int i = 0; i < f.w * f.h; i++) g->px[i] = f1_565((uint32_t) l.c[i][0] << 16 | (uint32_t) l.c[i][1] << 8 | l.c[i][2]);
-    g->w = f.w; g->h = f.h; g->zoom = zoom; g->map = m;
+    g->w = f.w; g->h = f.h; g->zoom = zoom; g->map = m; g->radius = s.radius_km;
     if (m != nullptr) g->area = m->id(), g->made = m->made(), g->lat = s.home_lat, g->lon = s.home_lon;
   }
   for (int i = 0; i < f.w * f.h; i++) {

@@ -157,6 +157,9 @@ static void test_again(const Map &dallas, const Map &bay) {
   sc.s.map = nullptr;
   const auto none = shot(128, 64);
   CHECK(none != a && none != b);
+  sc.s.radius_km = 40;  // the rings follow the owner's distance
+  CHECK(shot(128, 64) != none);
+  sc.s.radius_km = 16.09f;
   shot(64, 64);
   at(sc, dallas, 32.96f, -96.99f);
   CHECK(shot(128, 64) == a);
