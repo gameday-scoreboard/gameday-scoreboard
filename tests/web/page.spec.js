@@ -993,6 +993,8 @@ test("effect playlists: made, renamed and edited", async ({ page, request }) => 
   const st = await deviceState(request);
   expect(st.fxlists).toEqual([{ n: "Party", shuffle: true, fx: [
     { e: "Drift", p: "Sunset", s: 200, i: 128, w: 60 }, { e: "Matrix", p: "Default", s: 128, i: 128, w: 15 }] }]);
+  // With effects in it, it can be played.
+  await expect(card.getByRole("button", { name: "Play Party" })).toBeEnabled();
 });
 
 test("effect playlists: played, edited while playing, stopped by a hand pick, deleted", async ({ page, request }) => {
