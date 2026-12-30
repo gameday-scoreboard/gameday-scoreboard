@@ -180,7 +180,8 @@ inline void globe_text(F1Frame &f, const FlScene &s, const GlobeBox &b, GlobeWor
       const F1Align a = right ? F1Align::RIGHT : F1Align::LEFT; const int x = right ? 128 : 0;
       f1_text(f, x, low ? 120 : 0, out, c1, F1Font::F8, a); f1_text(f, x, low ? 111 : 9, in, c2, F1Font::F8, a);
     };
-    char way[24]; snprintf(way, sizeof way, "%s", w.way);  // "OKC >" over "DFW", "Heading" over "NW"
+    char way[24]; snprintf(way, sizeof way, "%s", w.way); if (w.route) flr_tight(way);  // "OKC>DFW"
+    if (strlen(way) > 8 || !w.route) snprintf(way, sizeof way, "%s", w.way);  // too long: "KOKC >" over "KDFW", and "Heading" over "NW"
     char *cut = strrchr(way, ' '); if (cut != nullptr) *cut++ = 0;
     flr_tight(w.a); flr_tight(w.b); if (char *t = strstr(w.b, "left")) *t = 0;  // "43,000ft", "12h45m"
     char off[8] = ""; if (s.quiet) if (char *t = strstr(w.a, compass8(p.brg_deg))) snprintf(off, sizeof off, "%s", t), *t = 0;

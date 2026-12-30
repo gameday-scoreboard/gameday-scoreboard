@@ -131,9 +131,9 @@ inline void night_corners(F1Frame &f, const FlScene &s) {
   word(w.type, 1, 10, kFlLight, false);
   char t[24];
   if (s.route != nullptr) {
-    word(s.route->from, 127, 1, kFlWhite, true);
-    snprintf(t, sizeof(t), "> %s", s.route->to);
-    word(t, 127, 10, kFlWhite, true);
+    const bool four = strlen(s.route->from) + strlen(s.route->to) > 6;  // four letter codes: no spaces
+    snprintf(t, sizeof(t), four ? "%s>%s" : "%s > %s", s.route->from, s.route->to);
+    word(t, 127, 1, kFlWhite, true);
   } else {
     fits(w.sub, sizeof(w.sub));
     word(w.sub, 127, 1, kFlWhite, true);

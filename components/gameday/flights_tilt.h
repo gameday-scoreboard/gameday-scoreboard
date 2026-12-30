@@ -21,7 +21,7 @@ struct Tilt {
   float squash = 0.75f;  // a plane's height for its width, seen from a little above the horizon
 };
 
-// 128x128's words, two short lines in each corner, and the pixels they take.
+// 128x128's words, a short line or two in each corner, and the pixels they take.
 struct TiltWord {
   char s[24];
   uint32_t rgb;
@@ -377,14 +377,9 @@ inline void tilt_corner_words(TiltCorners &o, const FlScene &s) {
   fits(w.type, sizeof(w.type));
   o.add(w.type, 1, 10, kFlLight, false);
   char t[24];
-  if (s.route != nullptr) {
-    o.add(s.route->from, 127, 1, kFlWhite, true);
-    snprintf(t, sizeof(t), "> %s", s.route->to);
-    o.add(t, 127, 10, kFlWhite, true);
-  } else {
+  if (s.route == nullptr)
     fits(w.sub, sizeof(w.sub));
-    o.add(w.sub, 127, 1, kFlWhite, true);
-  }
+  o.add(w.sub, 127, 1, kFlWhite, true);
   flr_tight(w.alt);
   o.add(w.alt, 1, 119, kFlWhite, false, vrate_dir(p.vrate_fpm) ? 10 : 0);
   if (w.overhead) {
