@@ -390,6 +390,46 @@ static void test_follow() {
   CHECK_EQ(ufc_pick(x, 0, kMain), 12);
 }
 
+// The UFC chip in Live games brings the page up for any bout, so the board
+// shows that bout, not the one Fight cards waits for. The same recorded card:
+// bout 1 is a prelim, 13 the main event.
+static void test_chip_shows_the_bout_on() {
+  const UfcFollow kMain = follow(UfcCards::MAIN), kMainCard = follow(UfcCards::MAIN_CARD),
+                  kOff = follow(UfcCards::OFF);
+  for (const char *name : {"card_live_r1.json", "card_break.json", "card_end.json", "card_walkout.json",
+                           "card_prefight.json"}) {
+    const UfcCard c = card(name);
+    CHECK_EQ(ufc_pick(c, 0, kMain, true), 1);
+    CHECK_EQ(ufc_pick(c, 0, kMainCard, true), 1);
+    CHECK_EQ(ufc_pick(c, 0, kOff, true), 1);
+    CHECK_EQ(ufc_pick(c, 0, follow(UfcCards::OFF, "4285679:Adesanya"), true), 1);
+    CHECK_EQ(ufc_pick(c, 0, kMain), 13);  // Favorite teams: still Fight cards'
+  }
+  // The night's first bout
+  UfcCard first = card("card_live_r1.json");
+  first.bout[1].state = UfcState::SCHEDULED;
+  first.bout[0].state = UfcState::LIVE;
+  CHECK_EQ(ufc_pick(first, 0, kMain, true), 0);
+
+  // The bout that just ended keeps the board through the next walkout, and
+  // its result is read; it gives way once the next bout is on
+  const UfcCard w = card("card_walkout.json");
+  CHECK_EQ(ufc_pick(w, w.bout[0].id, kMain, true), 0);
+  CHECK_EQ(ufc_result_for(w, ufc_pick(w, w.bout[0].id, kMain, true)), 0);
+  const UfcCard l = card("card_live_r1.json");
+  CHECK_EQ(ufc_pick(l, l.bout[0].id, kMain, true), 1);
+
+  // None on: the next one Fight cards or a followed fighter picks
+  UfcCard gap = l;
+  gap.bout[1].state = UfcState::FINAL;
+  CHECK_EQ(ufc_pick(gap, 0, kMain, true), 13);
+  CHECK_EQ(ufc_pick(gap, 0, kMainCard, true), 8);
+  CHECK_EQ(ufc_pick(gap, 0, kWhole, true), 2);
+  CHECK_EQ(ufc_pick(gap, 0, kOff, true), -1);
+  CHECK_EQ(ufc_pick(card("card_pre.json"), 0, kMain, true), 12);
+  CHECK_EQ(ufc_pick(UfcCard{}, 0, kMain, true), -1);
+}
+
 static void test_follow_settings() {
   CHECK_EQ(ufc_cards_from("main"), 0);
   CHECK_EQ(ufc_cards_from("maincard"), 1);
@@ -3117,6 +3157,7 @@ int main(int argc, char **argv) {
   test_words();
   test_cards();
   test_follow();
+  test_chip_shows_the_bout_on();
   test_follow_settings();
   test_failures();
   test_bouts();

@@ -910,6 +910,8 @@ struct LivePanel {
   uint32_t oldest{0};
   uint32_t fail_ms{0};  // how long a look at the leagues takes to fail, 0 for one that works
   uint32_t own_ms{0};   // when the board read its own game
+  bool hangs{false};    // a look's task hangs: given up on after 120 s, the next job a minute later (loop())
+  bool own_first{false};
 
   void read(uint32_t event) {
     if (event == this->own)
@@ -921,6 +923,13 @@ struct LivePanel {
     this->feed->read_ok(event, s, this->now);
   }
   void look() {
+    if (this->hangs) {
+      this->looks++;
+      const uint32_t gave_up = this->now + 120000;
+      this->busy = gave_up + 60000;
+      this->own_first = true;
+      return games_look_over(false, gave_up, this->list_ms, this->look_ms);
+    }
     if (this->fail_ms != 0) {
       this->looks++;
       this->busy = this->now + this->fail_ms;
@@ -949,6 +958,7 @@ struct LivePanel {
         this->look();
         this->next = this->busy;
       } else {
+        this->own_first = false;
         this->read(this->own);
         this->next = this->busy + rotate_wait_ms(10000, this->busy - this->started, this->switch_ms(), false, false,
                                                  this->best);
@@ -968,7 +978,7 @@ struct LivePanel {
     for (size_t p = 0; this->feed->up && p < this->feed->n; p++)
       this->oldest = std::max(this->oldest, this->now - this->feed->find(this->feed->place[p])->read_ms);
   }
-  bool looks_alone() const { return games_look_due(this->now, this->list_ms, this->look_ms); }
+  bool looks_alone() const { return games_look_due(this->now, this->list_ms, this->look_ms, this->own_first); }
   void run(uint32_t seconds) {
     for (uint32_t i = 0; i < seconds * 4; i++)
       this->tick();
@@ -989,7 +999,7 @@ static void test_live_games_at_once() {
   CHECK(p.listed == 6 && p.own == 1);
   CHECK(p.looks <= 3);
   // Leagues that can't be read are asked again after a minute, not each time
-  CHECK(!games_look_due(1030000, 0, 1000000) && games_look_due(1060000, 0, 1000000));
+  CHECK(!games_look_due(1030000, 0, 1000000, false) && games_look_due(1060000, 0, 1000000, false));
   // A look that takes over a minute to fail doesn't keep the board from its own game
   LivePanel slow{true, 60, 4};
   slow.break_at = slow.now + 120 * 60000;
@@ -1001,9 +1011,24 @@ static void test_live_games_at_once() {
     own_age = std::max(own_age, slow.now - slow.own_ms);
   }
   CHECK(slow.looks > 5 && own_age <= 85000);
+  // Looks that hang are given up on, and the board's own game is read after each
+  // one: 120 s to give up and a minute's wait, never two looks in a row
+  LivePanel stuck{true, 60, 4};
+  stuck.break_at = stuck.now + 120 * 60000;
+  stuck.hangs = true;
+  stuck.own_ms = stuck.now;
+  own_age = 0;
+  for (int i = 0; i < 3600 * 4; i++) {
+    const uint32_t looks = stuck.looks;
+    stuck.tick();
+    own_age = std::max(own_age, stuck.now - stuck.own_ms);
+    if (stuck.looks != looks)
+      CHECK(looks == 0 || stuck.now - stuck.own_ms <= 11000);
+  }
+  CHECK(stuck.looks > 5 && own_age <= 195000);
   // A panel that looks at every switch, a minute apart, never needs one
-  CHECK(!games_look_due(1060000, 1000000, 0) && games_look_due(1180000, 1000000, 0));
-  CHECK(!games_look_due(60000, UINT32_MAX - 60000 + 1, 0));  // the clock turned over
+  CHECK(!games_look_due(1060000, 1000000, 0, false) && games_look_due(1180000, 1000000, 0, false));
+  CHECK(!games_look_due(60000, UINT32_MAX - 60000 + 1, 0, false));  // the clock turned over
 
   // Switch every 5 s on a busy Sunday: the scores are still read in turn
   // (every 20 s, and a read or a look can be ahead of one), not only when the
