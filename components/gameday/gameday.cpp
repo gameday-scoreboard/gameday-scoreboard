@@ -9127,6 +9127,19 @@ void GamedayComponent::start_wx_job_() {
         ::espn::forecast_url(this->wx_.lat, this->wx_.lon, ::espn::kTimezones[this->prefs_.tz_index].iana);
   }
   this->start_worker_();
+  if (this->busy_ || (this->job_.need_wx != 1 && this->job_.need_wx != 5))
+    return;
+  // No task could start, so the lookup is still owed: after a failed read's
+  // wait, or every loop would try again. No read went out, so this says
+  // nothing of the internet (net_) and isn't one of the guess's three tries.
+  if (this->job_.need_wx == 1)
+    this->wx_lookup_due_ = true;
+  else
+    this->wx_where_due_ = true;
+  this->wx_fail_ms_ = ::espn::ms_stamp(millis());
+  this->wx_backoff_ms_ = this->wx_fail_.fail(false, 0, random_uint32());
+  ESP_LOGW(TAG, "Weather: the town lookup couldn't start, next try in %us", (unsigned) (this->wx_backoff_ms_ / 1000));
+  this->rebuild_state_(&this->last_fields_);
 }
 
 // Worker task.
