@@ -11,6 +11,8 @@
 #include <cstdint>
 #include <string>
 
+#include "sport_turn.h"
+
 namespace espn {
 
 enum BoardCard : uint8_t { CARD_BOARD, CARD_LINE, CARD_LEADERS, CARD_CHART, CARD_COUNT };
@@ -35,6 +37,20 @@ inline uint32_t card_event(const std::string &id) {
   return h == 0 ? 1 : h;
 }
 
+// What may be over the board, for the turns' covered.
+struct BoardOver {
+  Showing showing{Showing::BOARD};  // the page under Showing
+  SportUp page{SportUp::NONE};      // a sport's page, or two or four games
+  bool dark{false};                 // the light is off, by hand or for the night
+  bool keep{false};                 // Keep score
+  bool overlay{false};              // drawn over every page: setup, a preview, Show now, a rare plane
+  bool card{false};                 // a countdown, the weather or a card between games
+};
+
+inline bool board_covered(const BoardOver &o) {
+  return !board_page_up(o.showing, o.page) || o.dark || o.keep || o.overlay || o.card;
+}
+
 struct BoardTurns {
   struct Game {
     uint32_t event{0};  // card_event, 0 for a free place
@@ -55,7 +71,7 @@ struct BoardTurns {
   // take the board, so no new card comes up for its last moment. No event with
   // cards ready: the next game is being read and the last one is still drawn,
   // so its card stays (a board drawn with no game has none ready). covered:
-  // the weather or a countdown is up over the game, so its card's time stops.
+  // nobody can see the board (board_covered), so its card's time stops.
   BoardCard show(uint32_t event, bool final, uint8_t ready, bool plain, bool ending, bool covered, uint32_t now) {
     if (covered)
       this->since += now - this->asked;

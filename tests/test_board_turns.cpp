@@ -206,11 +206,51 @@ static void test_leaders_turn() {
   CHECK(card_event("401910184") != card_event("401910175"));
 }
 
+// The board at halftime, its line score up for five seconds, then something
+// over it for a minute: the leaders card waits, and has its one turn after.
+static void test_halftime_covered() {
+  BoardOver none;
+  CHECK(!board_covered(none));
+
+  BoardOver by[16];
+  int n = 0;
+  by[n++].showing = Showing::PICKED;  // the Clock page
+  by[n++].showing = Showing::AUTO;
+  for (SportUp s : {SportUp::F1, SportUp::GOLF, SportUp::UFC, SportUp::GAMES, SportUp::NASCAR, SportUp::INDYCAR})
+    by[n++].page = s;
+  by[n++].dark = true;
+  by[n++].keep = true;
+  by[n++].overlay = true;
+  by[n++].card = true;
+  CHECK(n == 12);
+  for (int i = 0; i < n; i++) {
+    Board b;
+    CHECK(b.run(7, 15, kAll, false) == "01");
+    CHECK(b.run(7, 60, kAll, false, false, false, board_covered(by[i])) == "1");
+    CHECK(b.t.leaders == 0);
+    CHECK(b.run(7, 5, kAll, false, false, false, board_covered(none)) == "1");
+    CHECK(b.run(7, 10, kAll, false) == "2");
+    CHECK(b.t.leaders == 0);
+    CHECK(b.run(7, 1, kAll, false) == "3");
+    CHECK(b.t.leaders == 7);
+
+    // Covered two seconds into the leaders card: the other eight come after
+    Board c;
+    CHECK(c.run(7, 22, kAll, false) == "012");
+    CHECK(c.run(7, 60, kAll, false, false, false, board_covered(by[i])) == "2");
+    CHECK(c.t.leaders == 0);
+    CHECK(c.run(7, 8, kAll, false) == "2");
+    CHECK(c.run(7, 1, kAll, false) == "3");
+    CHECK(c.t.leaders == 7);
+  }
+}
+
 int main() {
   test_one_game();
   test_two_finals();
   test_other_boards();
   test_leaders_turn();
+  test_halftime_covered();
   printf("%d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
