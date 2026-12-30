@@ -235,7 +235,7 @@ wifi_list::HandedBack SavedNetworks::app_gave_up_() {
     typed.set_password(this->try_.net.password);
   }
   w->set_sta(typed);
-  return wifi_list::HandedBack::TYPED;
+  return wifi_list::HandedBack::NETWORKS;
 }
 #endif
 

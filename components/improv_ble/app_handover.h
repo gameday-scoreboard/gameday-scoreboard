@@ -62,8 +62,8 @@ struct GoBack {
 // What saved_networks did with the live list when the limit was up.
 enum class HandedBack : uint8_t {
   NOTHING,   // left it alone: in setup, or nothing saved
-  NETWORKS,  // put the saved networks back in it
-  TYPED,     // kept the network typed on the hotspot page, which goes on being tried
+  NETWORKS,  // put back what the app's replaced: the saved networks, or one typed before it on a new panel
+  TYPED,     // kept the network typed on the hotspot page during the app's try, which goes on being tried
 };
 
 // The limit is up and the panel isn't on another network. setup_mode: this is

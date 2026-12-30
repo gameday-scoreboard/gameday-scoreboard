@@ -2231,6 +2231,17 @@ static void test_new_panel_hotspot_save_during_the_apps_try() {
   CHECK(r.saved() == "Cabin");
   CHECK(r.wifi.slot.get_ssid().str() == "Cabin");
 
+  // The same with the typed one still selected when the app sent: joined at
+  // once, not when ESPHome is done with the app's.
+  Panel k;
+  k.boot();
+  k.hotspot_save("Cabin", "pw-cabin");
+  k.app.send("Hotel", "pw-wrong");
+  k.run(30000);
+  k.app.give_up();
+  CHECK(k.live_pw() == "Cabin:pw-cabin");
+  CHECK(k.wifi.radio.get_ssid().str() == "Cabin");
+
   // Its minute was up before the app sent: setup again, as on any new panel.
   Panel u;
   u.boot();
