@@ -1,0 +1,1 @@
+- bench [espn-down]: On a dimmed night with a followed golfer on the course, block ESPN. An hour later the panel goes to the night brightness, and goes back up once ESPN answers

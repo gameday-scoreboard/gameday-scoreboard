@@ -313,6 +313,46 @@ static void test_first_point_of_a_set() {
   CHECK(g.hit_ms >= kGamesBlinkMs);
 }
 
+// A set won 25-0 and the next one's first point between two reads: the point
+// blinks though no read had 0-0. ESPN's old copy of the first set, and the
+// second one again after it, still don't.
+static void test_first_point_unseen_start() {
+  for (int side : {0, 1}) {
+    Sunday s;
+    s.run(2);
+    Spot v = Sunday::spot(s.at(102));
+    v.sport = Sport::VOLLEYBALL;
+    std::array<Spot, kTilesMax> spots{};
+    auto read = [&](int set, int winner, int other) {
+      s.now += 5000;
+      v.set = (uint8_t) set;
+      v.side[side].score = (int16_t) winner;
+      v.side[1 - side].score = (int16_t) other;
+      s.feed->read_ok(102, v, s.now);
+      s.feed->board(spots, s.now + 1000);
+      for (const Spot &g : spots)
+        if (g.event == 102)
+          return g;
+      return Spot{};
+    };
+    read(1, 24, 0);
+    Spot g = read(1, 25, 0);
+    CHECK(g.hit == side && g.hit_ms == 1000);
+    g = read(2, 1, 0);
+    CHECK(g.hit == side && g.hit_ms == 1000 && g.word[0] == '\0');
+    // Five seconds on, inside the point's blink: the old copy's 25 isn't gold
+    g = read(1, 25, 0);
+    CHECK(g.event == 102 && g.hit_ms >= kGamesBlinkMs);
+    g = read(2, 1, 0);
+    CHECK(g.event == 102 && g.hit_ms >= kGamesBlinkMs);
+    g = read(2, 1, 1);
+    CHECK(g.hit == 1 - side && g.hit_ms == 1000);
+    // No point yet in the third set: the last one's doesn't blink there
+    g = read(3, 0, 0);
+    CHECK(g.event == 102 && g.hit_ms >= kGamesBlinkMs);
+  }
+}
+
 // A league comes off the favorites while the games to take its places can't
 // be read: its game leaves at once, and the ones still followed stay.
 static void test_unfollowed() {
@@ -881,6 +921,7 @@ int main() {
   test_old_score();
   test_new_set();
   test_first_point_of_a_set();
+  test_first_point_unseen_start();
   test_unfollowed();
   test_replaced();
   test_outage();

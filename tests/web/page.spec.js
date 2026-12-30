@@ -49,7 +49,8 @@ const playlistsPost = (p) => {
     + (l.only ? ",@only" : "") + ("today" in l ? (l.today ? ",@today:1" : ",@today:0") : "")
     + (l.color ? ",@c:" + l.color : "") + (l.icon ? ",@i:" + l.icon : "")
     + (l.lg || []).map((lg) => ",@lg:" + lg).join("");
-  const q = { lists: d.lists.map((l) => l.n + "=" + l.t.join(",") + opts(l) + (l.lg === undefined ? ",@lg" : "")).join(";") };
+  const q = { lists: d.lists.map((l) => l.n + "=" + l.t.join(",") + opts(l) + (l.lg === undefined ? ",@lg" : "")
+    + (l.was === undefined ? "" : ",@was:" + l.was)).join(";") };
   if (d.list !== undefined) q.list = String(d.list);
   return q;
 };
@@ -937,8 +938,14 @@ const fxPosts = async (request) =>
     .filter((d) => d && Array.isArray(d.fxlists))
     .map((d) => d.fxlists);
 const lastFx = async (request) => (await fxPosts(request)).pop();
+// Speed and intensity are sliders that save when let go.
+const fxSlide = (card) => async (name, v) => {
+  const r = card.getByRole("slider", { name });
+  await r.fill(String(v));
+  await r.dispatchEvent("change");
+};
 
-test("effect playlists: made, edited, played, stopped by a hand pick, deleted", async ({ page, request }) => {
+test("effect playlists: made, renamed and edited", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
   await tab(page, "display");
@@ -951,14 +958,14 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
   await expect(page.locator("#fxPickRow")).toBeHidden();
 
   await card.getByRole("button", { name: "New effect playlist" }).click();
-  await expect.poll(() => lastFx(request)).toEqual([{ n: "Effects 1", shuffle: false, fx: [] }]);
+  await expect.poll(() => lastFx(request)).toEqual([{ n: "Effects 1", shuffle: false, fx: [], was: "" }]);
   await expect(card.getByRole("textbox", { name: "Effect playlist name" })).toHaveValue("Effects 1");
   await expect(card.getByRole("button", { name: "Play Effects 1" })).toBeDisabled();
 
   // Renamed; a new effect starts as what the panel shows now, for 15 seconds.
   await card.getByRole("textbox", { name: "Effect playlist name" }).fill("Party");
   await card.getByRole("textbox", { name: "Effect playlist name" }).press("Enter");
-  await expect.poll(() => lastFx(request)).toEqual([{ n: "Party", shuffle: false, fx: [] }]);
+  await expect.poll(() => lastFx(request)).toEqual([{ n: "Party", shuffle: false, fx: [], was: "Effects 1" }]);
   await card.getByRole("button", { name: "Add an effect to Party" }).click();
   await expect.poll(() => lastFx(request)).toEqual([{ n: "Party", shuffle: false, fx: [{ e: "Matrix", p: "Default", s: 128, i: 128, w: 15 }] }]);
   await card.getByRole("button", { name: "Add an effect to Party" }).click();
@@ -969,12 +976,7 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
   await expect.poll(async () => (await lastFx(request))[0].fx[1]?.e).toBe("Drift");
   await card.getByRole("combobox", { name: "Palette 2 in Party" }).selectOption("Sunset");
   await expect.poll(async () => (await lastFx(request))[0].fx[1].p).toBe("Sunset");
-  // Speed and intensity are sliders that save when let go.
-  const slideTo = async (name, v) => {
-    const r = card.getByRole("slider", { name });
-    await r.fill(String(v));
-    await r.dispatchEvent("change");
-  };
+  const slideTo = fxSlide(card);
   await expect(card.getByRole("spinbutton")).toHaveCount(0);
   await slideTo("Speed 2 in Party", 200);
   await expect.poll(async () => (await lastFx(request))[0].fx[1].s).toBe(200);
@@ -992,6 +994,17 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
   const st = await deviceState(request);
   expect(st.fxlists).toEqual([{ n: "Party", shuffle: true, fx: [
     { e: "Drift", p: "Sunset", s: 200, i: 128, w: 60 }, { e: "Matrix", p: "Default", s: 128, i: 128, w: 15 }] }]);
+  // With effects in it, it can be played.
+  await expect(card.getByRole("button", { name: "Play Party" })).toBeEnabled();
+});
+
+test("effect playlists: played, edited while playing, stopped by a hand pick, deleted", async ({ page, request }) => {
+  await reset(request, { fxlists: [{ n: "Party", shuffle: true, fx: [
+    { e: "Drift", p: "Sunset", s: 200, i: 128, w: 60 }, { e: "Matrix", p: "Default", s: 128, i: 128, w: 15 }] }] });
+  await page.goto("/");
+  const card = page.locator("#fxCard");
+  await open(page, "display/effects");
+  const slideTo = fxSlide(card);
 
   // Play: the panel goes to Effects, and the page says which one plays.
   await card.getByRole("button", { name: "Play Party" }).click();
@@ -1009,7 +1022,7 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
   // Editing it while it plays keeps its place: another effect's change leaves
   // Drift up, and a change to Drift itself goes up at once.
   await slideTo("Intensity 2 in Party", 40);
-  await expect.poll(async () => (await lastFx(request))[0].fx[1].i).toBe(40);
+  await expect.poll(async () => (await lastFx(request))?.[0].fx[1].i).toBe(40);
   await slideTo("Speed 1 in Party", 90);
   await expect.poll(async () => (await lastFx(request))[0].fx[0].s).toBe(90);
   expect((await deviceState(request)).fxlist).toBe(1);
@@ -1320,7 +1333,7 @@ test("playlists post every playlist on new, teams, rename, move and remove", asy
   await open(page, "teams/playlists");
   await expect(page.locator("#listCtls")).toHaveText("No playlists yet.");
   await page.locator("#listAdd").click();
-  await expectSet(request, { lists: "Playlist 1=" });
+  await expectSet(request, { lists: "Playlist 1=,@was:" });
   const box = page.locator("#listCtls .plist");
   await expect(box).toHaveCount(1);
   await expect(box.nth(0).locator(".pbtn")).toHaveCount(0);  // buttons are set in the Remote card now
@@ -1330,12 +1343,12 @@ test("playlists post every playlist on new, teams, rename, move and remove", asy
   await expect(box.nth(0).locator(".pteams .chip.on")).toHaveText(["HOU"]);
   await box.nth(0).locator(".pname").fill("Texans; and=more");
   await box.nth(0).locator(".pname").press("Enter");
-  await expectSet(request, { lists: "Texans andmore=nfl:34" });
+  await expectSet(request, { lists: "Texans andmore=nfl:34,@was:Playlist 1" });
   // The next tap on a team keeps the new name.
   await box.nth(0).locator(".pteams .chip", { hasText: "MISS" }).click();
   await expectLists(request, "Texans andmore=nfl:34,ncaa:145");
   await page.locator("#listAdd").click();
-  await expectSet(request, { lists: "Texans andmore=nfl:34,ncaa:145;Playlist 2=" });
+  await expectSet(request, { lists: "Texans andmore=nfl:34,ncaa:145;Playlist 2=,@was:" });
   await expect(box).toHaveCount(2);
   await box.nth(0).getByRole("button", { name: "Move down Texans andmore" }).click();
   await expectSet(request, { lists: "Playlist 2=;Texans andmore=nfl:34,ncaa:145" });
@@ -1374,10 +1387,10 @@ test("a playlist renamed back to its first name is sent", async ({ page, request
   await open(page, "teams/playlists");
   await name.fill("Football");
   await name.press("Enter");
-  await expectLists(request, "Football=nfl:6");
+  await expectLists(request, "Football=nfl:6,@was:Sundays");
   await name.fill("Sundays");
   await name.press("Enter");
-  await expectLists(request, "Sundays=nfl:6");
+  await expectLists(request, "Sundays=nfl:6,@was:Football");
 });
 
 // The panel leaves emoji out of every name (message.h message_clean), so the
@@ -1402,7 +1415,7 @@ test("a playlist renamed with emoji: alone it's refused, beside words the words 
   // 16 letters, the most the panel keeps: the emoji take none of the room.
   await name.nth(1).fill("🏀🏀 Winter 🏀 hoops 2026 🏀");
   await name.nth(1).press("Enter");
-  await expectLists(request, "Football=nfl:6;Winter hoops 202=nfl:34");
+  await expectLists(request, "Football=nfl:6;Winter hoops 202=nfl:34,@was:Hoops");
   await expect.poll(async () => (await deviceState(request)).lists.map((l) => l.n)).toEqual(["Football", "Winter hoops 202"]);
 });
 
@@ -1488,7 +1501,7 @@ test.describe("a playlist card behind another phone's change acts on the playlis
     await behind(page, request, left, ["Kids", "Weekend"]);
     // Set from script, so the focus never leaves the time box and the card stays behind.
     await list(page).nth(1).locator(".pname").evaluate((n) => { n.value = "Children"; n.dispatchEvent(new Event("change")); });
-    await expectLists(request, "Children=nfl:34,@d:0,@t:11:00-00:00;Weekend=ncaa:145");
+    await expectLists(request, "Children=nfl:34,@d:0,@t:11:00-00:00,@was:Kids;Weekend=ncaa:145");
   });
 
   test("Move down", async ({ page, request }) => {
@@ -1650,7 +1663,7 @@ test("a playlist's options survive a rename and a reorder, and the bar says when
   await expect(page.locator("#favList")).toHaveValue("1");
   await box.nth(0).locator(".pname").fill("Sunday ball");
   await box.nth(0).locator(".pname").press("Enter");
-  await expectSet(request, { lists: "Sunday ball=nfl:34,@d:0,@t:11:00-23:00,@only,@today:0;A=nfl:6", list: "1" });
+  await expectSet(request, { lists: "Sunday ball=nfl:34,@d:0,@t:11:00-23:00,@only,@today:0,@was:Sundays;A=nfl:6", list: "1" });
 });
 
 test("the Remote card sets each button: a favorite, a sport, a playlist, all, Live games or nothing, and marks the favorite it lands on", async ({ page, request }) => {
@@ -1716,7 +1729,7 @@ test("the Remote card sets each button: a favorite, a sport, a playlist, all, Li
   await tab(page, "teams");
   await open(page, "teams/playlists");
   await page.locator("#listAdd").click();
-  await expectSet(request, { lists: "Sundays=nfl:6;Playlist 2=" });
+  await expectSet(request, { lists: "Sundays=nfl:6;Playlist 2=,@was:" });
   const st = await deviceState(request);
   expect(st.remote.map((r) => r.v)).toEqual(["team:ncaa:251", "sport:football", "list:Sundays", "none"]);
 });
@@ -2010,11 +2023,38 @@ test("a remote button set to a playlist follows it through a rename", async ({ p
   await open(page, "teams/playlists");
   await name.fill("Game day");
   await name.press("Enter");
-  await expectSet(request, { lists: "Game day=nfl:6;Texans=nfl:34" });
+  await expectSet(request, { lists: "Game day=nfl:6,@was:Sundays;Texans=nfl:34" });
   await expect.poll(async () => (await deviceState(request)).remote[0]).toEqual({ v: "list:Game day", gone: false });
   await tab(page, "device");
   await open(page, "device/remote");
   await expect(page.locator("#remoteBtns .rbtn").nth(0).locator("select")).toHaveValue("list:Game day");
+});
+
+// The panel is told which playlist a new name was, comma and all, so it never
+// takes one added for one renamed.
+test("a renamed playlist says what it was called, and a new one that it's new", async ({ page, request }) => {
+  await reset(request, {
+    lists: [{ n: "Sun, late", f: [0] }, { n: "Hoops", f: [1] }],
+    remote: [{ v: "list:Sun, late" }, { v: "list:Hoops" }, { v: "fav" }, { v: "fav" }],
+  });
+  const posts = [];
+  await page.route("**/gameday/settings", async (route) => {
+    posts.push(JSON.parse(route.request().postData()).lists);
+    await route.continue();
+  });
+  await page.goto("/");
+  await open(page, "teams/playlists");
+  const name = page.locator("#listCtls .pname").nth(0);
+  await name.fill("Football");
+  await name.press("Enter");
+  const button = async (n) => (await deviceState(request)).remote[n];
+  await expect.poll(() => button(0)).toEqual({ v: "list:Football", gone: false });
+  expect(posts[0].map((l) => [l.n, l.was])).toEqual([["Football", "Sun, late"], ["Hoops", undefined]]);
+  expect(posts[0][0].t).toEqual(["nfl:6"]);
+  await page.locator("#listAdd").click();
+  await expect.poll(() => posts.length).toBe(2);
+  expect(posts[1].map((l) => [l.n, l.was])).toEqual([["Football", undefined], ["Hoops", undefined], ["Playlist 3", ""]]);
+  await expect.poll(async () => (await deviceState(request)).lists.map((l) => l.n)).toEqual(["Football", "Hoops", "Playlist 3"]);
 });
 
 // A restored backup or fav1=none leaves an empty slot ahead of the teams;
@@ -2049,7 +2089,7 @@ test("all 16 playlists with every favorite save", async ({ page, request }) => {
   await expect(page.locator("#listCtls .plist")).toHaveCount(15);
   await page.locator("#listAdd").click();
   const want = Array.from({ length: 15 }, (_, i) => "Playlist " + (i + 1) + "=" + keys).join(";") + ";Playlist 16=";
-  await expectSet(request, { lists: want });
+  await expectSet(request, { lists: want + ",@was:" });
   await page.locator("#listCtls .plist").nth(15).locator(".pteams .chip").first().click();
   await expectSet(request, { lists: want + "nfl:1" });
   await expect(page.locator("#toast")).not.toContainText("did not respond");
@@ -2062,7 +2102,7 @@ test("a playlist needs no favorites: sports alone", async ({ page, request }) =>
   await open(page, "teams/playlists");
   await expect(page.locator("#listCtls")).toHaveText("No playlists yet.");
   await page.locator("#listAdd").click();
-  await expectSet(request, { lists: "Playlist 1=" });
+  await expectSet(request, { lists: "Playlist 1=,@was:" });
   const box = page.locator("#listCtls .plist").nth(0);
   await expect(box.locator(".pteams .chip")).toHaveCount(0);
   const sports = box.getByRole("group", { name: "Sports in Playlist 1" });
@@ -2403,7 +2443,7 @@ test("nothing is saved before the page has read the panel's settings, and no fav
   await page.locator('#tiles [data-key="nfl:12"]').click();
   await expect.poll(() => sets(request)).toHaveLength(2);
   const [list, fav] = await sets(request);
-  expect(list).toEqual({ lists: "Football=nfl:6;Kids=mlb:13,nba:6;Playlist 3=" });
+  expect(list).toEqual({ lists: "Football=nfl:6;Kids=mlb:13,nba:6;Playlist 3=,@was:" });
   expect(fav).toEqual({ favs: "nfl:6,mlb:13,nba:6,nhl:9,nfl:12" });
   // Read by now, a mode button is saved and says its name.
   await page.locator("#close").click();
@@ -6219,7 +6259,7 @@ test("a banner the box takes reaches the panel, without its emoji", async ({ pag
   await expect(page.locator("#sayLeft")).toHaveText("0 left");
   await page.locator("#sayGo").click();
   await expect.poll(() => actions(request)).toContainEqual({ do: "say", text: full, secs: "10" });
-  await expect(page.locator("#toast")).toHaveText("Your message is up for 10 s");
+  await expect(page.locator("#toast")).toHaveText("Your message is up");
   expect((await deviceState(request)).say).toBe(full);
 });
 
@@ -8174,7 +8214,7 @@ for (const { name, open, tap, said } of [
       await page.locator("#sayText").fill("Pizza's here!");
     },
     tap: "#sayGo",
-    said: "Your message is up for 10 s",
+    said: "Your message is up",
   },
   {
     name: "the FCC information",
@@ -10467,7 +10507,7 @@ test("Where's home offers the city's pro teams in one tap, in-season leagues fir
 
   // A starter playlist per league picked: that league's live games, its teams taking over.
   await page.locator('#wizHome .chip[data-lg="nfl"]').click();
-  await expectSet(request, { lists: "NFL=nfl:6,@lg:nfl" });
+  await expectSet(request, { lists: "NFL=nfl:6,@lg:nfl,@was:" });
   await expect(page.locator('#wizHome .chip[data-lg="nfl"]')).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -10901,14 +10941,34 @@ test("the list: an arrow keeps the focus on the row it moved, also with the same
   await page.keyboard.press("Enter");
   await expect.poll(() => rotRows(page)).toBe("Clock/60* Clock/30 Weather/60 Effects/30");
   await expect(page.getByRole("button", { name: "Move up Clock, 2 of 4" })).toBeFocused();
+  // Two Clocks trade places: to the panel only their times changed, so the same
+  // place stays up. The panel's answer waits, or it could put a wrong guess right.
+  let go;
+  const held = new Promise((r) => { go = r; });
+  await page.route(/\/gameday\/state/, async (r) => { await held; await r.fallback(); });
   await page.keyboard.press("Enter");
-  await expect.poll(() => rotRows(page)).toBe("Clock/30 Clock/60* Weather/60 Effects/30");
+  expect(await rotRows(page)).toBe("Clock/30* Clock/60 Weather/60 Effects/30");
+  go();
+  await expectSet(request, { rots: "Mine=clock|30,clock|60,weather|60,effects|30" });
   // At the top there is no further up
   await expect(page.getByRole("button", { name: "Move down Clock, 1 of 4" })).toBeFocused();
   await page.getByRole("button", { name: "Take out Effects" }).focus();
   await page.keyboard.press("Enter");
-  await expect.poll(() => rotRows(page)).toBe("Clock/30 Clock/60* Weather/60");
+  await expect.poll(() => rotRows(page)).toBe("Clock/30* Clock/60 Weather/60");
   await expect(page.getByRole("button", { name: "Take out Weather" })).toBeFocused();
+});
+
+test("the list: once an arrow's change is saved, taking out another row leaves the focus in that place", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=clock|60,weather|60,effects|30" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Move up Weather" }).focus();
+  await page.keyboard.press("Enter");
+  await expectSet(request, { rots: "Mine=weather|60,clock|60,effects|30" });
+  await expect.poll(() => rotRows(page)).toBe("Weather/60 Clock/60* Effects/30");
+  await page.getByRole("button", { name: "Take out Effects" }).focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => rotRows(page)).toBe("Weather/60 Clock/60*");
+  await expect(page.getByRole("button", { name: "Take out Clock" })).toBeFocused();
 });
 
 // Keep score posts to its own route, which answers with the game.

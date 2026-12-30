@@ -673,6 +673,7 @@ void ImprovBLEComponent::on_wifi_connect_timeout_() {
         return false;
 #endif
       });
+  this->typed_.app_failed();
   if (back.live == wifi_list::LiveList::BEFORE) {
     w->set_sta(this->restore_sta_);
   } else if (back.live == wifi_list::LiveList::SETUP) {
@@ -1062,7 +1063,7 @@ bool ImprovBLEComponent::lost_note_(wifi_list::LostEvent e) {
   return true;
 }
 
-void ImprovBLEComponent::set_trying_unsaved(bool trying, const char *ssid) {
+void ImprovBLEComponent::set_trying_unsaved(bool trying, const char *ssid, bool again) {
   // Nothing to end: a join ended it already, or nothing was tried.
   if (!trying && !this->lost_unsaved_.load())
     return;
@@ -1071,7 +1072,7 @@ void ImprovBLEComponent::set_trying_unsaved(bool trying, const char *ssid) {
     this->lost_quiet_until_ = std::max<uint32_t>(millis() + wifi_list::HANDOVER_QUIET_MS, 1);
   bool marks = false;
   if (trying)
-    this->typed_.start();
+    this->typed_.start(again);
   else
     marks = this->typed_.over();
   // Over with the panel still off Wi-Fi: the network typed didn't join.
@@ -1081,13 +1082,14 @@ void ImprovBLEComponent::set_trying_unsaved(bool trying, const char *ssid) {
   // Didn't join names the network from the try's start (a saved name typed
   // with a new password on the hotspot page is no TypedJoin of the
   // screen's): get_sta() is blank while ESPHome rescans between attempts,
-  // and after the restart's pending try may be another saved network.
+  // and after the restart's pending try may be another saved network. A setup
+  // from the app can have failed on yet another one since the start.
   if (marks && wifi::global_wifi_component != nullptr && !wifi::global_wifi_component->is_connected()) {
     this->fix_mark_ms_ = std::max<uint32_t>(millis(), 1);
     this->fix_mark_failed_ = true;
   }
   if (trying && ssid != nullptr)
-    this->failed_ssid_ = ssid;
+    strncpy(this->unsaved_ssid_, ssid, sizeof(this->unsaved_ssid_) - 1);
   this->lost_unsaved_ = trying;
   this->lost_event_(wifi_list::LostEvent::START_OVER);
   this->check_lost_reason_();
