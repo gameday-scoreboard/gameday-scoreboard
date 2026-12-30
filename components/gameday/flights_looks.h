@@ -27,18 +27,22 @@ static_assert(sizeof(kFlTurns) / sizeof(kFlTurns[0]) == kFlLooks, "every look ne
 // Looks about the plane's route, which sit out their turn while it isn't known.
 constexpr uint8_t kFlRouteLooks = fl_look_bit(FlLook::TRIP) | fl_look_bit(FlLook::GLOBE);
 
-// The picked looks that take turns now. Picked alone, the route's looks stay.
-inline uint8_t fl_looks_live(uint8_t looks, bool route) {
+// The picked looks that take turns now: the route's need the plane's route and
+// the night map the area map. With none left, the picks stay as they are.
+inline uint8_t fl_looks_live(uint8_t looks, bool route, bool map) {
   if (looks == 0)
     looks = kFlAllLooks;
-  const uint8_t rest = (uint8_t) (looks & ~kFlRouteLooks);
-  return route || rest == 0 ? looks : rest;
+  uint8_t out = route ? 0 : kFlRouteLooks;
+  if (!map)
+    out |= fl_look_bit(FlLook::NIGHT);
+  const uint8_t rest = (uint8_t) (looks & ~out);
+  return rest == 0 ? looks : rest;
 }
 
 // The look whose turn it is. looks: the owner's picks (fl_looks_from). ms is
 // since the page came up, as FlScene's is.
-inline FlLook fl_look_now(uint8_t looks, uint32_t ms, bool route) {
-  const uint8_t live = fl_looks_live(looks, route);
+inline FlLook fl_look_now(uint8_t looks, uint32_t ms, bool route, bool map) {
+  const uint8_t live = fl_looks_live(looks, route, map);
   uint8_t n = 0;
   for (FlLook l : kFlTurns)
     n += (live & fl_look_bit(l)) != 0;
@@ -59,7 +63,6 @@ inline bool fl_look_moves(FlLook look) {
 inline bool fl_look_fits(FlLook look, const F1Frame &f) {
   switch (look) {
     case FlLook::RIDE:
-    case FlLook::NIGHT:
     case FlLook::GLOBE:
     case FlLook::AROUND:
       return f.w == 128 && f.h == 64;
@@ -71,7 +74,7 @@ inline bool fl_look_fits(FlLook look, const F1Frame &f) {
 // Looks that show the planes farther out themselves when the sky is quiet
 // (FlScene::quiet). The others leave it to fl_quiet's radar. Add a look here
 // once it says the sky is quiet.
-inline bool fl_look_quiet(FlLook look) { return look == FlLook::SCOPE; }
+inline bool fl_look_quiet(FlLook look) { return look == FlLook::SCOPE || look == FlLook::TILT; }
 
 inline void fl_draw_look(FlLook look, F1Frame &f, const FlScene &s) {
   if (s.sky == nullptr || s.card >= s.sky->n)
@@ -127,9 +130,10 @@ inline void fl_draw_look(FlLook look, F1Frame &f, const FlScene &s) {
 
 // The page's one call: the look for now, told how long it has been up.
 inline FlLook fl_draw_turn(uint8_t looks, F1Frame &f, FlScene &s) {
-  const FlLook look = fl_look_now(looks, s.ms, s.route != nullptr);
+  const bool route = s.route != nullptr, map = s.map != nullptr;
+  const FlLook look = fl_look_now(looks, s.ms, route, map);
   // One look alone never starts over
-  s.look_ms = fl_looks_live(looks, s.route != nullptr) == fl_look_bit(look) ? s.ms : s.ms % kFlLookTurnMs;
+  s.look_ms = fl_looks_live(looks, route, map) == fl_look_bit(look) ? s.ms : s.ms % kFlLookTurnMs;
   fl_draw_look(look, f, s);
   return look;
 }
