@@ -9089,6 +9089,34 @@ test("golf page: scene switches post the scenes in the panel's order and keep on
   await expect(sw("Course map")).toHaveAttribute("aria-checked", "true");
 });
 
+test("golf page: Look shows the screen's own until one is picked", async ({ page, request }) => {
+  // Nobody has picked: 128x64 starts on Spotlight, 128x128 and 256x64 on Broadcast
+  for (const [panels, rows, start, other, value] of [[2, 1, "Spotlight", "Broadcast", 2], [2, 2, "Broadcast", "Spotlight", 1], [4, 1, "Broadcast", "Spotlight", 1]]) {
+    await reset(request, { panels, rows, golflook: 0 });
+    await page.goto("/");
+    await tab(page, "teams");
+    await open(page, "teams/golf");
+    const looks = page.locator("#golfLookChips .looktile");
+    await expect(looks).toHaveText(["Spotlight", "Broadcast"]);
+    await expect(page.locator("#golfLookChips .looktile.on")).toHaveText(start);
+    await looks.filter({ hasText: other }).click();
+    await expectSet(request, { golflook: String(value) });
+    await expect.poll(async () => (await deviceState(request)).golflook).toBe(value);
+    await expect(page.locator("#golfLookChips .looktile.on")).toHaveText(other);
+    await expect(page.locator("#golfLookHint")).toHaveText(
+      other === "Broadcast" ? "A table like a golf broadcast's." : "The leader stands out and the rest race for the pin.");
+  }
+});
+
+test("golf page: no Look on firmware without it", async ({ page, request }) => {
+  await reset(request, { golflook: null });
+  await page.goto("/");
+  await tab(page, "teams");
+  await open(page, "teams/golf");
+  await expect(page.locator("#golfpCard").getByRole("switch", { name: "Leaderboard", exact: true })).toBeVisible();
+  await expect(page.locator("#golfLookRow")).toBeHidden();
+});
+
 // f1 as the firmware sends it, with what a test changes.
 const f1Doc = (o) => Object.assign({ on: false, gp: "", session: "", lap: 0, cars: 0, read_s: -1, over: false, fails: 0, scene: "", drivers: [] }, o);
 

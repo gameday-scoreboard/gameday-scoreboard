@@ -6,7 +6,7 @@
 // the pin as its golfer is strokes behind. When scores change between two
 // reads, a new leader rolls up into the strip and the old one drops into a
 // lane, on golf_race.h's clock. golf_page.h says who stands where; nothing
-// here decides that, so another look can draw the same rows.
+// here decides that. The bigger screens are golf_spotlight_big.h's.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -50,13 +50,12 @@ inline bool golf_spot_lit(float t) {
   return t > ::golf::kChangeStart && t < ::golf::kLitEnd && (int) (t * 4) % 2 == 0;
 }
 
-// One lane at `slot` (1 or 2, between them and past them while the change
-// plays); lead is the best total at this moment.
-inline void golf_spot_lane(GolfCardCanvas &c, const GolfSpotLayout &l, const GolfSpotRow &r, float slot, float lead,
-                           float t, float k) {
-  const int y = l.lane_top + (int) std::lround((slot - 1) * l.lane_h), ty = y + l.track_y;
-  c.rect(0, y, c.w, l.lane_h, 0x000000);  // over a lane it is passing
-  const int shift = (int) (t * 4.0f);     // the stripes, 4 px a second
+// A lane's mowed grass from ty down with its pin, and the ball as far from it
+// as its golfer is `behind`: waiting at the lane's start when they're further
+// back than the lane is long. moving: a new total is on its way.
+inline void golf_spot_track(GolfCardCanvas &c, const GolfSpotLayout &l, int ty, int slot_was, float behind, bool moving,
+                            float t) {
+  const int shift = (int) (t * 4.0f);  // the stripes, 4 px a second
   for (int x = l.track_x; x < l.track_end; x++) {
     const bool light = ::golf::race_mod(::golf::race_floordiv(x - shift, 5), 2) == 0;
     c.rect(x, ty, 1, l.track_h,
@@ -67,21 +66,27 @@ inline void golf_spot_lane(GolfCardCanvas &c, const GolfSpotLayout &l, const Gol
   c.rect(pole, ty, 1, l.track_h - 1, ::golf::kRacePole);
   for (int i = 0; i < 3 && c.w >= 128; i++)
     c.rect(pole + 1 + i, ty + ((i + (int) (t * 6.0f)) % 4 >= 2 ? 1 : 0), 1, 3, ::golf::kRaceFlag);
-  // The ball, waiting at the lane's start when its golfer is further back
-  // than the lane is long
-  const bool moved = r.was.to_par != r.now.to_par, worse = r.now.to_par > r.was.to_par;
-  const float total = ::golf::lerp(r.was.to_par, r.now.to_par, k);
-  const float behind = total > lead ? total - lead : 0.0f;
   const float arrive =
-      ::golf::clamp01((t - ::golf::kArriveStart - (r.slot_was - 1) * ::golf::kArriveStagger) / ::golf::kArriveLen);
+      ::golf::clamp01((t - ::golf::kArriveStart - (slot_was - 1) * ::golf::kArriveStagger) / ::golf::kArriveLen);
   const float at = ::golf::lerp(l.track_x, l.cup - behind * l.step, ::golf::ease_out(arrive));
   const int x = at > l.track_x ? (int) at : l.track_x, by = ty + (l.track_h - l.ball + 1) / 2;
-  if (arrive < 1.0f || (k > 0.0f && k < 1.0f && moved)) {
+  if (arrive < 1.0f || moving) {
     static constexpr uint32_t kTrail[4] = {0x9A9A9A, 0x707070, 0x4C4C4C, 0x303030};
     for (int j = 1; j <= 4 && x - j * l.ball >= l.track_x; j++)
       c.put(x - j * l.ball, by + l.ball - 1, kTrail[j - 1]);
   }
   c.rect(x, by, l.ball, l.ball, ::golf::kRaceBall);
+}
+
+// One lane at `slot` (1 or 2, between them and past them while the change
+// plays); lead is the best total at this moment.
+inline void golf_spot_lane(GolfCardCanvas &c, const GolfSpotLayout &l, const GolfSpotRow &r, float slot, float lead,
+                           float t, float k) {
+  const int y = l.lane_top + (int) std::lround((slot - 1) * l.lane_h), ty = y + l.track_y;
+  c.rect(0, y, c.w, l.lane_h, 0x000000);  // over a lane it is passing
+  const bool moved = r.was.to_par != r.now.to_par, worse = r.now.to_par > r.was.to_par;
+  const float total = ::golf::lerp(r.was.to_par, r.now.to_par, k);
+  golf_spot_track(c, l, ty, r.slot_was, total > lead ? total - lead : 0.0f, k > 0.0f && k < 1.0f && moved, t);
   const bool lit = moved && golf_spot_lit(t);
   const GolfCardRow &n = k < 0.5f ? r.was : r.now;
   golf_card_text(c, 0, y + l.text_y, n.text.name, lit && !worse ? kGolfGold : n.text.name_rgb, GolfCardFont::F12);

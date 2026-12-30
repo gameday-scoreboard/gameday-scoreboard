@@ -58,7 +58,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "after",   "holidayfx", "takeover", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
                                      "rots", "rot", "rotgo", "rothold",
-                                     "f1scenes", "f1moments", "f1driver", "f1look", "celebnow", "golfscenes", "walk",
+                                     "f1scenes", "f1moments", "f1driver", "f1look", "celebnow", "golfscenes", "golflook", "walk",
                                      "golfmoments", "hometeams", "offer", "big", "scores", "catchup", "serpentine",
                                      "ufccards", "ufcfighters", "teamword", "teamup", "teamask",
                                      "tv_delay", "tv_sync", "tv_pick", "tv_reject",
@@ -691,6 +691,7 @@ enum class SetKind : uint8_t {
   CELEB_NOW,    // team: play its score celebration now (celeb_now.h); league 0 for the panel's own
   GOLF_SCENES,  // mask, the golf page's scenes picked (golf_settings.h golf_scenes_from); at least one
   WALK,         // value, a phone's setup walkthrough opened (1), ended (0) or reached You're all set (2): walk.h
+  GOLF_LOOK,    // value, the golf leaderboard's look: 0 the owner hasn't picked, 1 Spotlight, 2 Broadcast (golf_settings.h GolfPageLook)
   GOLF_MOMENTS,  // on, the golf page's moments (aces, eagles, new leaders, the playoff)
   HOMETEAMS,     // value, the home teams setup's Add all offers, 0 to 99, for its Where's home screen: walk.h
   OFFER,         // teams, the home teams Use my location offers, for Where's home's logos; none takes them off
@@ -1037,6 +1038,10 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.kind = SetKind::GOLF_SCENES;
     op.mask = golf_scenes_from(v.c_str());
     return op.mask != 0;
+  }
+  if (k == "golflook") {
+    op.kind = SetKind::GOLF_LOOK;
+    return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kGolfLookPicks;
   }
   if (k == "ufccards") {
     // "main", "maincard", "all" or "off"; a choice this firmware doesn't have is refused.

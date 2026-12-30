@@ -245,6 +245,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `f1driver` | A driver's code, two or three letters, like `NOR`, or empty | **Follow** on the F1 page. |
 | `f1look` | `0` takes turns, `1` big track, `2` timing tower | **Look** on the F1 page on a 256x64 or 128x128 screen. |
 | `golfscenes` | Any of `board`, `golfer`, `course`, `holecam` | The Golf page's scenes, at least one. |
+| `golflook` | `0` not picked, `1` Spotlight, `2` Broadcast | **Look** in Golf. Not picked, it follows the panel size: `golfpage.look` in the state is the one on screen. |
 | `golfmoments` | `1` or `0` | **Moments** on the Golf page. |
 | `ufccards` | `main`, `maincard`, `all` or `off` | **Fight cards**: main event, main card, whole card or off. |
 | `ufcfighters` | Like `4285679:Israel Adesanya`, or empty | **Fighters** the UFC page follows, ESPN's number and a name, up to 8, split by commas. |
