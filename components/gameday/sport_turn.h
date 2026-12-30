@@ -76,8 +76,9 @@ inline bool f1_on_for(const F1Weekend &w, int64_t now, bool follows_driver) {
 inline bool golf_on_for(const GolfBoard &b) {
   if (!b.valid || !b.round_live)
     return false;
+  // A playoff lists no holes on any tour: a golfer in it counts throughout
   for (const GolfRow &r : b.rows)
-    if (r.favorite && r.gone == GolfGone::NO && r.thru >= 1 && r.thru < 18)
+    if (r.favorite && r.gone == GolfGone::NO && (r.in_playoff || (r.thru >= 1 && r.thru < 18)))
       return true;
   return false;
 }

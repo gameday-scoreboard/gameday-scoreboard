@@ -1,0 +1,2 @@
+- try: Follow a golfer who gets into a playoff, in Favorite teams. The Golf page comes back within about five minutes, opens with the golfers walking onto the tee, and ends with the winner.
+- bench: Night mode on Dim, a playoff with a followed golfer in it. The panel is at its normal brightness until the playoff is over.

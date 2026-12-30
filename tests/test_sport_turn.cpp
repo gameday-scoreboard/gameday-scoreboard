@@ -157,6 +157,59 @@ static void test_golf_tours() {
   }
 }
 
+// The page's answer for each of ids followed alone, "1" for up.
+static std::string golf_up_for(const std::string &json, League league, const std::vector<uint32_t> &ids) {
+  std::string up;
+  for (const uint32_t id : ids) {
+    GolfBoard b;
+    std::string doc = json;
+    CHECK(parse_golf(doc, league, &id, 1, b));
+    bool found = false;
+    for (const GolfRow &r : b.rows)
+      found = found || (r.favorite && r.id == id);
+    CHECK(found);
+    up += golf_on_for(b) ? '1' : '0';
+  }
+  return up;
+}
+
+static int replace_all(std::string &s, const std::string &from, const std::string &to) {
+  int n = 0;
+  for (size_t at = s.find(from); at != std::string::npos; at = s.find(from, at + to.size()), n++)
+    s.replace(at, from.size(), to);
+  return n;
+}
+
+// A playoff brings the page up for a followed golfer who is in it. The RSM
+// Classic's, recorded while it was played: Li, Penge, Greyserman and
+// Thorbjornsen, tied at -16. Not for Koivun (5th), Dumont de Chassart (8th) or
+// Koepka, who isn't in the top ten.
+static void test_golf_playoff() {
+  const std::vector<uint32_t> ids = {9221, 4585549, 11101, 4425904, 5215013, 5076011, 6798};
+  const std::string on = slurp("fixtures/scoreboard_pga_20261123_playoff.json");
+  CHECK(golf_up_for(on, League::PGA, ids) == "1111000");
+  // Before it, with round 4 complete, and after Penge has won it
+  CHECK(golf_up_for(slurp("fixtures/scoreboard_pga_20261123_r4_done.json"), League::PGA, ids) == "0000000");
+  CHECK(golf_up_for(slurp("fixtures/scoreboard_pga_20261123_final.json"), League::PGA, ids) == "0000000");
+  // No line for the playoff's round: the golfers tied for first
+  std::string bare = on;
+  CHECK(replace_all(bare, "\"-\",\"period\":5", "\"-\",\"period\":402") == 4);
+  CHECK(golf_up_for(bare, League::PGA, ids) == "1111000");
+  // Stopped for the night or for weather
+  std::string stopped = on;
+  CHECK(replace_all(stopped, "\"state\":\"in\"", "\"state\":\"post\"") > 0);
+  CHECK(golf_up_for(stopped, League::PGA, ids) == "0000000");
+
+  // The DP World Tour lists no holes in any round. The Omega European
+  // Masters' final, wound back to its playoff: Lawrence and Casey at -18, not
+  // Hall, third at -17.
+  std::string eur = slurp("fixtures/scoreboard_eur_20260906_final.json");
+  CHECK(golf_up_for(eur, League::EUR, {9240, 72, 4589438}) == "000");
+  CHECK(replace_all(eur, "\"state\":\"post\"", "\"state\":\"in\"") > 0);
+  CHECK(replace_all(eur, "\"Complete\"", "\"Playoff - In Progress\"") == 1);
+  CHECK(golf_up_for(eur, League::EUR, {9240, 72, 4589438}) == "110");
+}
+
 static UfcCard ufc_card(UfcState state, uint32_t red) {
   UfcCard c;
   c.valid = true;
@@ -1848,6 +1901,7 @@ int main() {
   test_f1();
   test_golf();
   test_golf_tours();
+  test_golf_playoff();
   test_ufc();
   test_live_chips();
   test_by_chips();

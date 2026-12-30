@@ -1401,6 +1401,7 @@ class GolfRead {
         r.thru = line->thru;
       }
       r.gone = this->gone_(ev, p.played);
+      r.in_playoff = this->in_playoff_(ev, r, line != nullptr);
       // A playoff leaves its golfers on one score: the winner is listed
       // first, and the rest share second.
       if (b.state == GolfState::POST && r.place == 1 && ev.lead_n > 1) {
@@ -1489,6 +1490,19 @@ class GolfRead {
         return k == 3 && ev.unplayed3 >= kGolfRoundMin ? GolfGone::CUT : GolfGone::LEFT;
     }
     return GolfGone::NO;
+  }
+
+  // Whether a golfer is in the playoff being played. ESPN gives only them a
+  // line for its round. Without those lines, or with the last full round still
+  // the current one, it's the golfers tied for first.
+  static bool in_playoff_(const GolfEvent &ev, const GolfRow &r, bool has_line) {
+    const GolfBoard &b = ev.b;
+    if (!b.playoff || !b.round_live)
+      return false;
+    const uint16_t lines = b.round <= kGolfLines ? ev.played[b.round] : 0;
+    if (lines > 0 && lines < kGolfRoundMin)
+      return has_line;
+    return r.place == 1 && r.tied;
   }
 
   JsonDocument all_;      // the filter that keeps everything

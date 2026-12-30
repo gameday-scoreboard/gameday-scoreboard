@@ -51,6 +51,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 
 ### 🐛 Fixes
 
+- 🏆 When a golfer you follow is in a playoff, the **Golf** page comes up for it, where the panel stayed on the board until the winner was in
 - ⛈️ A heavy thunderstorm says **Storms** with its picture on the **Weather** page and card, where the words were missing
 - 🔑 When the app and the panel's hotspot page give it different passwords for the same Wi-Fi, the panel keeps the one that worked. The app's typo could hold up the next start by a minute
 - 🏈 With **Last play** on, the device page's Home says the last play once when the live picture isn't up, where it said it twice
