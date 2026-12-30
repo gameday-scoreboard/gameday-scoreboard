@@ -108,11 +108,11 @@ DEFAULT_ALLOWANCE = 131072
 FLASH_JITTER = 1024
 
 # What an image is built from: these folders, less the budget file, and
-# build.yml's ESPHome version and build action.
+# build.yml's ESPHome version, build action, and the YAML it builds per board.
 IMAGE_DIRS = ("firmware/", "components/")
 NOT_IMAGE = ("firmware/budget.json",)
 WORKFLOW = ".github/workflows/build.yml"
-BUILD_PIN = re.compile(r"^\s*(ESPHOME_VERSION:|(?:- )?uses: esphome/build-action@).*$", re.M)
+BUILD_PIN = re.compile(r"^\s*(ESPHOME_VERSION:|(?:- )?uses: esphome/build-action@|yaml-file:|version: \$\{\{|[\w-]+\) f=firmware/).*$", re.M)
 
 APPROVAL_CONTEXT = "budget/owner-approval"
 APPROVAL_RE = re.compile(r"approved static_ram=(\d+) heap=(\d+) flash=(\d+)")
@@ -804,7 +804,11 @@ def selftest() -> None:
     assert changes_image(["components/gameday/golf.h"], pins, pins) and changes_image(["firmware/gameday.yaml"], pins, pins)
     assert changes_image([WORKFLOW], pins, ["ESPHOME_VERSION: \"2027.1.0\""])
     build_yml = (BUDGET.parent.parent / WORKFLOW).read_text(encoding="utf-8")
-    assert {m.strip(" -").split(":")[0] for m in (x.group(0) for x in BUILD_PIN.finditer(build_yml))} == {"ESPHOME_VERSION", "uses"}, "build.yml's ESPHome version and build action moved; fix BUILD_PIN"
+    release = build_yml[build_yml.index("\n  build:\n"):build_yml.index("\n  budget:\n")]
+    found = [m.group(0).split("#")[0].strip() for m in BUILD_PIN.finditer(release)]
+    assert len(found) == 5 and found[0].startswith("moonhub75) f=firmware/") and found[1].startswith("waveshare) f=firmware/") \
+        and found[2].startswith("uses: esphome/build-action@") and found[3].startswith("yaml-file:") and found[4].startswith("version:") \
+        and BUILD_PIN.search(build_yml).group(0).startswith("  ESPHOME_VERSION:"), f"build.yml's build inputs moved; fix BUILD_PIN: {found}"
 
     # One change adding more than 32 KB.
     jump = pr(now=sizes(850_000), was=sizes(800_000))
@@ -911,7 +915,8 @@ def selftest() -> None:
         run("add", "-A")
         run("commit", "-qm", "dev")
         for path, text, want in (("scripts/a.py", "2", False), (WORKFLOW, "env:\n  ESPHOME_VERSION: \"1\"\n# more\n", False),
-                                 (WORKFLOW, "env:\n  ESPHOME_VERSION: \"2\"\n", True), ("firmware/a.yaml", "2", True)):
+                                 (WORKFLOW, "env:\n  ESPHOME_VERSION: \"2\"\n", True),
+                                 (WORKFLOW, "env:\n  ESPHOME_VERSION: \"2\"\n  waveshare) f=firmware/b.yaml ;;\n", True), ("firmware/a.yaml", "2", True)):
             Path(d, path).write_text(text)
             run("commit", "-qam", path)
             assert image_changed("HEAD^", Path(d)) is want, (path, text)
