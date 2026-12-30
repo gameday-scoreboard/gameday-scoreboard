@@ -1,0 +1,1 @@
+- fix: 🔘 In **Live games**, a favorite's button on the WiZmote puts its card up right away when the panel already has it, instead of up to 10 seconds of **Loading scores**. The countdown and weather cards take their turns after it, and the day changes at midnight

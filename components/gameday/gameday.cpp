@@ -2323,10 +2323,18 @@ bool GamedayComponent::press_favorite(uint8_t slot) {
       this->game_ = this->fav_[i].game;
       this->post_since_ms_ = 0;
       this->emit_(this->fav_final_up_(this->fav_shown_since_));
-      // fav_choose_ sees this favorite up already, so it won't end the boot
-      // screen hold a mode or playlist change above began.
-      if (this->game_.valid)
+      if (this->game_.valid) {
+        // Pressed on a dark panel or over a picked page, this card is the board
+        // it comes back to. Left running, a long time away would start the
+        // board over (back_on_board_), and that drops the pin.
+        if (this->away_ms_ != 0) {
+          this->away_ms_ = 0;
+          this->ha_tracker_.clear();
+        }
+        // fav_choose_ sees this favorite up already, so it won't end the boot
+        // screen hold a mode or playlist change above began.
         this->mark_board_ready_();
+      }
       this->end_backoff_wait_();
       this->schedule_next_(0);
       return true;
