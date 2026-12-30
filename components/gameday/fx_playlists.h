@@ -23,6 +23,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "playlists.h"
 
@@ -151,7 +152,9 @@ inline bool parse_fx_entry(const std::string &text, const FxNames &names, FxEntr
 // lists two the same. "" clears them all. A playlist with no effects is kept, so one can be
 // made and then filled. Written straight into st, so the panel parses into
 // its PSRAM copy without a second one on the loop task's stack.
-inline void parse_fx_lists(const std::string &v, const FxNames &names, FxStore &st) {
+// posted, when given, gets each one's name with its '@was:' (playlists.h).
+inline void parse_fx_lists(const std::string &v, const FxNames &names, FxStore &st,
+                           std::vector<ListName> *posted = nullptr) {
   memset(&st, 0, sizeof(st));
   st.version = kFxStoreVersion;
   size_t start = 0;
@@ -169,6 +172,9 @@ inline void parse_fx_lists(const std::string &v, const FxNames &names, FxStore &
     FxList &l = st.list[st.count++];
     detail::fx_copy(l.name, kListNameMax, name);
     std::string body = eq == std::string::npos ? "" : part.substr(eq + 1);
+    const ListName said = list_take_was(name, body);
+    if (posted != nullptr)
+      posted->push_back(said);
     size_t p = 0;
     while (p < body.size()) {
       std::string tok = detail::fx_field(body, p, ',');
