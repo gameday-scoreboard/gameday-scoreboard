@@ -7059,27 +7059,35 @@ const homeColleges = (state) => {
     v.addEventListener("seeked", done);
     v.currentTime = t;
   });
-  // Calls grab() for the frame on screen at each of n times a tenth of a
-  // second apart from `from`, and resolves when done or when stop() turns
-  // true. Plays the clip and takes frames as they show, which costs the
-  // clip's own length; a seek per frame decodes from the last key frame
-  // every time (about half a second a frame for a 1080p clip in Chrome), so
-  // it is only for a browser that can't say when a frame shows, or a play
-  // that stalls.
-  const clipFrames = async (v, from, n, grab, stop) => {
+  // Calls grab() for each of n times a tenth of a second apart from `from`,
+  // with the picture for that time drawn by draw(), and resolves when done or
+  // when stop() turns true. A frame stands for the times up to half a step
+  // before and after it; in a longer gap, as a screen recording has while
+  // nothing moves, the frame before it stays up. Plays the clip and takes
+  // frames as they show, which costs the clip's own length; a seek per frame
+  // decodes from the last key frame every time (about half a second a frame for
+  // a 1080p clip in Chrome), so it is only for a browser that can't say when a
+  // frame shows, or a play that stalls.
+  const clipFrames = async (v, from, n, draw, grab, stop) => {
     await clipSeek(v, from);
+    draw();
     let i = 0;
     if (v.requestVideoFrameCallback) {
       await new Promise((ok) => {
-        let quiet = 0;
-        const end = () => { clearInterval(watch); v.pause(); ok(); };
+        let quiet = 0, over = false;
+        const end = () => { over = true; clearInterval(watch); v.pause(); ok(); };
         // Played muted, a phone may still refuse; then no frame comes.
         const watch = setInterval(() => { if (++quiet > 3) end(); }, 1000);
         const shown = (_, meta) => {
+          // The seeks below show frames too, after a play that stalled.
+          if (over) return;
           quiet = 0;
           if (stop()) { end(); return; }
-          // This frame stands for every time up to halfway to the next one.
-          while (i < n && meta.mediaTime + 0.5 / CLIP_FPS >= from + i / CLIP_FPS) { grab(i / n); i++; }
+          // The frame before is still the one drawn. Every frame is drawn, grabbed
+          // or not, since a gap may follow it.
+          for (; i < n && from + i / CLIP_FPS < meta.mediaTime - 0.5 / CLIP_FPS; i++) grab(i / n);
+          draw();
+          for (; i < n && from + i / CLIP_FPS <= meta.mediaTime + 0.5 / CLIP_FPS; i++) grab(i / n);
           if (i >= n || v.ended) end();
           else v.requestVideoFrameCallback(shown);
         };
@@ -7089,7 +7097,7 @@ const homeColleges = (state) => {
     }
     for (; i < n && !stop() && from + i / CLIP_FPS < v.duration; i++) {
       await clipSeek(v, from + i / CLIP_FPS);
-      if (!stop()) grab(i / n);
+      if (!stop()) { draw(); grab(i / n); }
     }
   };
   // The clip sheet: where the clip starts, how long it runs and whether it
@@ -7168,8 +7176,9 @@ const homeColleges = (state) => {
       const g = c.getContext("2d", { willReadFrequently: true });
       g.imageSmoothingQuality = "high";
       const frames = [];
-      await clipFrames(v, from, Math.max(1, Math.round(Math.min(secs, dur || secs) * CLIP_FPS)), (done) => {
+      await clipFrames(v, from, Math.max(1, Math.round(Math.min(secs, dur || secs) * CLIP_FPS)), () => {
         g.drawImage(v, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, w, h);
+      }, (done) => {
         frames.push(g.getImageData(0, 0, w, h).data);
         info("Making the GIF... " + Math.round(done * 100) + "%");
       }, () => mine !== turn);

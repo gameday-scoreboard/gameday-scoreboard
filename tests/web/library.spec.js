@@ -874,6 +874,50 @@ test("a video clip becomes a GIF at the panel's size, with a start, a length and
   await expect(page.getByRole("dialog", { name: "Picture" }).locator("[data-kind]")).toHaveText("GIF, " + shown + " frames");
 });
 
+// The clip sheet's GIF as one letter for each tenth of a second: r, g or b, its strongest color.
+const gifTenths = (sheet) => sheet.locator("[data-gif]").evaluate(async (img) => {
+  const gif = new ImageDecoder({ type: "image/gif", data: await (await fetch(img.src)).arrayBuffer() });
+  await gif.tracks.ready;
+  let out = "";
+  for (let i = 0; i < gif.tracks.selectedTrack.frameCount; i++) {
+    const { image } = await gif.decode({ frameIndex: i });
+    const g = new OffscreenCanvas(1, 1).getContext("2d");
+    g.drawImage(image, 0, 0, 1, 1);
+    const px = [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    out += "rgb"[px.indexOf(Math.max(...px))].repeat(Math.round(image.duration / 100000));
+  }
+  return out;
+});
+
+test("a video with long gaps between its frames keeps each picture up until the next one", async ({ page, request }) => {
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await libShown(page);
+  // Three frames, as a screen recording has them: red at 0 s, green at 2 s, blue at 5 s.
+  await page.setInputFiles("#libFile", pic("gaps.webm", "video/webm"));
+  const sheet = page.getByRole("dialog", { name: "Video clip" });
+  const info = sheet.locator("[data-info]");
+  await expect(info).toHaveText(/ 3 s, 2 frames, \d+ KB$/);
+  expect(await gifTenths(sheet)).toBe("r".repeat(20) + "g".repeat(10));
+  // From 1.0 s, where the red one is up but has no time of its own.
+  await sheet.locator("[data-start]").fill("1");
+  await expect(sheet.locator("[data-at]")).toHaveText(/^1\.0 s of /);
+  await expect(info).toHaveText(/ 3 s, 2 frames, \d+ KB$/);
+  expect(await gifTenths(sheet)).toBe("r".repeat(10) + "g".repeat(20));
+});
+
+test("a video frame between two of the GIF's times is the one a gap after it keeps", async ({ page, request }) => {
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await libShown(page);
+  // Red at 0 s, green at 1.16 s, blue at 1.24 s, green at 3.5 s: green takes 1.2 s, and blue is up from then on.
+  await page.setInputFiles("#libFile", pic("gap-after-two.webm", "video/webm"));
+  const sheet = page.getByRole("dialog", { name: "Video clip" });
+  await expect(sheet.locator("[data-info]")).toHaveText(/ 3 s, \d+ frames, \d+ KB$/);
+  // A slow browser can skip the green one, so 1.2 s may be blue.
+  expect(await gifTenths(sheet)).toMatch(/^r{12}[gb]b{17}$/);
+});
+
 test("Add right after moving the clip's start sends nothing until the new GIF is made", async ({ page, request }) => {
   // The slider's 300 ms wait, held until the test lets it go.
   await page.addInitScript(() => {

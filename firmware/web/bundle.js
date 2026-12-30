@@ -6415,18 +6415,22 @@ const wait = setTimeout(done, 3000);
 v.addEventListener("seeked", done);
 v.currentTime = t;
 });
-const clipFrames = async (v, from, n, grab, stop) => {
+const clipFrames = async (v, from, n, draw, grab, stop) => {
 await clipSeek(v, from);
+draw();
 let i = 0;
 if (v.requestVideoFrameCallback) {
 await new Promise((ok) => {
-let quiet = 0;
-const end = () => { clearInterval(watch); v.pause(); ok(); };
+let quiet = 0, over = false;
+const end = () => { over = true; clearInterval(watch); v.pause(); ok(); };
 const watch = setInterval(() => { if (++quiet > 3) end(); }, 1000);
 const shown = (_, meta) => {
+if (over) return;
 quiet = 0;
 if (stop()) { end(); return; }
-while (i < n && meta.mediaTime + 0.5 / CLIP_FPS >= from + i / CLIP_FPS) { grab(i / n); i++; }
+for (; i < n && from + i / CLIP_FPS < meta.mediaTime - 0.5 / CLIP_FPS; i++) grab(i / n);
+draw();
+for (; i < n && from + i / CLIP_FPS <= meta.mediaTime + 0.5 / CLIP_FPS; i++) grab(i / n);
 if (i >= n || v.ended) end();
 else v.requestVideoFrameCallback(shown);
 };
@@ -6436,7 +6440,7 @@ v.play().catch(end);
 }
 for (; i < n && !stop() && from + i / CLIP_FPS < v.duration; i++) {
 await clipSeek(v, from + i / CLIP_FPS);
-if (!stop()) grab(i / n);
+if (!stop()) { draw(); grab(i / n); }
 }
 };
 const clipSheet = async (file, name) => {
@@ -6505,8 +6509,9 @@ c.height = h;
 const g = c.getContext("2d", { willReadFrequently: true });
 g.imageSmoothingQuality = "high";
 const frames = [];
-await clipFrames(v, from, Math.max(1, Math.round(Math.min(secs, dur || secs) * CLIP_FPS)), (done) => {
+await clipFrames(v, from, Math.max(1, Math.round(Math.min(secs, dur || secs) * CLIP_FPS)), () => {
 g.drawImage(v, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, w, h);
+}, (done) => {
 frames.push(g.getImageData(0, 0, w, h).data);
 info("Making the GIF... " + Math.round(done * 100) + "%");
 }, () => mine !== turn);
