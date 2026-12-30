@@ -2978,13 +2978,18 @@ def selftest():
     STATE["live"] = fixture_state["live"]
     LIVE_LIST[0] = []
     entity("Game Day Scoreboard 2f6a70")["brightness"], entity("Scroll Speed")["value"] = want["brightness"], str(want["speed"])
-    have = settings_doc()
+
+    def exported():
+        # Without a key only a build with PFL on has: the apps' fixture leaves it out
+        return {k: v for k, v in settings_doc().items() if k != "pflcards"}
+
+    have = exported()
     if have != want or list(have) != list(want):
         bad += 1
         print("FAIL the export of fixtures/api/state.json isn't fixtures/api/settings.json:\n  "
               + json.dumps(have) + "\n  " + json.dumps(want))
     code, reply = import_settings(want)
-    if code != 200 or reply["skipped"] or settings_doc() != want:
+    if code != 200 or reply["skipped"] or exported() != want:
         bad += 1
         print(f"FAIL the settings fixture didn't come back whole: {code} {json.dumps(reply)}")
     for doc in ({"schema": 1, "mode": "4"}, {"schema": 2}, {"schema": 1, "brightness": 40, "speed": "5"}):
