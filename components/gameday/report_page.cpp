@@ -116,8 +116,10 @@ void GamedayComponent::handle_report_(AsyncWebServerRequest *request) {
   size_t n = crash->copy_log(log, crash_report::LOG_SIZE, &dropped);
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
   if (auto *nets = saved_networks::global_saved_networks) {
-    nets->each_saved([&](const char *ssid) { n = ::espn::scrub_name(log, n, ssid); });
-    nets->each_nearby([&](const saved_networks::Nearby &x) { n = ::espn::scrub_name(log, n, x.ssid); });
+    n = ::espn::scrub_names(log, n, [&](auto scrub) {
+      nets->each_saved(scrub);
+      nets->each_nearby([&](const saved_networks::Nearby &x) { scrub(x.ssid); });
+    });
   }
 #endif
   n = ::espn::scrub_patterns(log, n);

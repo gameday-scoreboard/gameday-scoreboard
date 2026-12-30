@@ -52,7 +52,7 @@ On **On now**, a search lists the games there that match, then the other teams t
 
 | Setting | What it does |
 | --- | --- |
-| **The panel should** | **Stay with the higher team** in your list, or **Take turns** between them every **Switch every**, from 5 seconds to 30 minutes. A new panel takes turns. |
+| **The panel should** | **Stay with the higher team** in your list, or **Take turns** between them every **Switch every**, from 5 seconds to 30 minutes. With **Sync with my TV** on, [each turn gets longer](/using/modes/#sync-with-my-tv). A new panel takes turns. |
 | **Jump to the action** | Off to start. Moves the panel to another favorite's game at its big moment, then back. See [When a game is on](/using/favorites/#when-a-game-is-on). |
 | **Score banner** | On to start. Shows another favorite's score along the bottom for five seconds. |
 
@@ -73,7 +73,7 @@ The sports with a page of their own:
 
 - **F1**: a switch for each scene on the F1 page (**Track map**, **Gap ribbon**, **Battle cam**, **Your driver**), **Moments**, and **Follow** for the driver Your driver shows, with a line saying what it's reading. On a 256x64 or 128x128 screen, **Look** takes the place of the scene switches: **Take turns**, **Big track** or **Timing tower**, during races and sprints. See [F1](/using/f1/#on-a-256x64-or-128x128-screen).
 - **Golf**: a switch for each scene on the Golf page, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, then **Moments** for the short films. See [Golf](/using/golf/#the-golf-page).
-- **UFC**: **Fight cards** for how much of each card the UFC page shows (**Main event**, **Main card**, **Whole card** or **Off**), and **Fighters** to follow by name, with a line saying what the page is doing. See [UFC](/using/ufc/#what-you-follow).
+- **UFC**: **Fight cards** for the bouts that can follow your fighter's in Favorite teams (**Main event**, **Main card**, **Whole card** or **Off**), and **Fighters** to follow by name, with a line saying what the page is doing. See [UFC](/using/ufc/#what-you-follow).
 
 ## Link scoreboards
 

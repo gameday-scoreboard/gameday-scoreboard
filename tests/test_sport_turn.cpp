@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <fstream>
 #include <random>
 #include <sstream>
@@ -129,16 +130,17 @@ static std::string slurp(const char *path) {
 }
 
 // Recorded documents, each with a golfer who has a score in the round and is
-// still in the tournament. Only the PGA Tour's lists the holes played, so only
-// its golfer brings the page up and brightens a dimmed night, as
-// using/brightness-and-clock.md says. The LPGA's and the DP World Tour's were
-// recorded after play ended for the day, so the round is set live by hand.
+// still in the tournament. Each brings the page up (using/golf.md). Only the
+// PGA Tour's lists the holes played, so only its golfer wakes the panel and
+// brightens a dimmed night, as using/brightness-and-clock.md says. The LPGA's
+// and the DP World Tour's were recorded after play ended for the day, so the
+// round is set live by hand.
 static void test_golf_tours() {
   const struct {
     const char *path;
     League league;
     uint32_t id;
-    bool on;
+    bool holes;
   } tours[] = {
       {"fixtures/scoreboard_pga_20261106.json", League::PGA, 5077389, true},
       {"fixtures/scoreboard_lpga_20261106.json", League::LPGA, 10484, false},
@@ -148,13 +150,85 @@ static void test_golf_tours() {
     GolfBoard b;
     std::string json = slurp(t.path);
     CHECK(parse_golf(json, t.league, &t.id, 1, b));
-    b.round_live = true;
+    if (!t.holes) {
+      CHECK(!b.round_live && !golf_on_for(b));  // between rounds, as recorded
+      b.round_live = true;
+    }
     bool found = false;
     for (const GolfRow &r : b.rows)
       found = found || (r.favorite && r.id == t.id && r.gone == GolfGone::NO && r.today[0] != '\0');
     CHECK(found);
-    CHECK(golf_on_for(b) == t.on);
+    CHECK(golf_lists_holes(b) == t.holes);
+    CHECK(golf_on_for(b));
+    CHECK(golf_on_course(b) == t.holes);
+    // The same round with them cut or out, not followed, or in a playoff
+    // that may not be theirs
+    for (int off = 0; off < 4; off++) {
+      GolfBoard c = b;
+      for (GolfRow &r : c.rows) {
+        if (off == 0 && r.favorite)
+          r.gone = GolfGone::CUT;
+        if (off == 1 && r.favorite)
+          r.gone = GolfGone::LEFT;
+        if (off == 2)
+          r.favorite = false;
+      }
+      c.playoff = off == 3;
+      CHECK(golf_on_for(c) == (off == 3 && t.holes));
+      CHECK(golf_on_course(c) == (off == 3 && t.holes));
+    }
   }
+}
+
+// The FM Championship's recorded last round, wound back to being played: the
+// page for the leader, not for a golfer 13 over who missed the cut.
+static void test_golf_lpga_cut() {
+  std::string json = slurp("fixtures/scoreboard_lpga_20260830_final.json");
+  const std::string over = "\"state\":\"post\"";
+  int n = 0;
+  for (size_t at = json.find(over); at != std::string::npos; at = json.find(over, at), n++)
+    json.replace(at, over.size(), "\"state\":\"in\"");
+  CHECK(n > 0);
+  for (const uint32_t id : {4592235u, 5406111u}) {
+    GolfBoard b;
+    CHECK(parse_golf(json, League::LPGA, &id, 1, b));
+    CHECK(b.round_live && b.round == 4);
+    const bool leads = id == 4592235u;
+    bool found = false;
+    for (const GolfRow &r : b.rows)
+      found = found || (r.favorite && r.id == id && r.gone == (leads ? GolfGone::NO : GolfGone::CUT));
+    CHECK(found);
+    CHECK(golf_on_for(b) == leads);
+    CHECK(!golf_on_course(b));
+  }
+}
+
+// The PGA Tour before anybody has finished a hole of round 1 lists none
+// either, and still waits for the followed golfer's first. An LPGA document
+// that starts to list holes goes by them.
+static void test_golf_no_holes_yet() {
+  GolfBoard b = golf_board(true, true, 0, GolfGone::NO);
+  b.rows[0].thru = 0;
+  CHECK(golf_lists_holes(b) && !golf_on_for(b));
+  b.league = League::LPGA;
+  CHECK(!golf_lists_holes(b) && golf_on_for(b) && !golf_on_course(b));
+  b.rows[0].thru = 3;
+  CHECK(golf_lists_holes(b) && !golf_on_for(b));
+  b.rows[1].thru = 1;
+  CHECK(golf_on_for(b) && golf_on_course(b));
+  b.rows[1].thru = 18;
+  CHECK(!golf_on_for(b));
+}
+
+// A dimmed night: bright while a golfer is seen on the course and for the
+// films after their 18th, never for a round that lists no holes or its films.
+static void test_golf_brightens() {
+  CHECK(golf_brightens(true, false, false));
+  CHECK(golf_brightens(true, true, true));
+  CHECK(golf_brightens(false, true, true));
+  CHECK(!golf_brightens(false, true, false));
+  CHECK(!golf_brightens(false, false, true));
+  CHECK(!golf_brightens(false, false, false));
 }
 
 static UfcCard ufc_card(UfcState state, uint32_t red) {
@@ -743,15 +817,26 @@ static void test_loss_and_a_sport() {
 static void test_final_and_what_is_due() {
   struct Case {
     SportUp up;
-    uint32_t final_ms, film_ms, done_ms, next_ms;
+    uint32_t final_ms, film_ms, done_ms;
+    int rotate_s;
+    uint32_t next_ms, card_ms;
   };
   // next_ms: the other favorite's game waits for the final's fifteen seconds
-  // too (kFinalFirstS), counted in whole seconds from second 29 and from 80
-  for (const Case &c : {Case{SportUp::NONE, 29500, 0, 39500, 44000}, Case{SportUp::UFC, 80000, 5000, 95000, 95500}}) {
+  // too (kFinalFirstS), counted in whole seconds from second 29, and for the
+  // final's own turn, a whole Switch every from its read. In the sport's turn
+  // the final plays over the sport's page, which has the screen for its whole
+  // minute, to 120: the final's turn on the board starts then, and ends with
+  // After the final (60 s from its read) when that comes first. card_ms: once
+  // the fifteen seconds are over and the board is up, though the final's turn
+  // may have longer to go
+  for (const Case &c : {Case{SportUp::NONE, 29500, 0, 39500, 5, 44000, 44000},
+                        Case{SportUp::NONE, 29500, 0, 39500, 30, 59000, 44000},
+                        Case{SportUp::UFC, 80000, 5000, 95000, 5, 125000, 120500},
+                        Case{SportUp::UFC, 80000, 5000, 95000, 30, 140000, 120500}}) {
     WinRun r;
     FavRules rules;
     rules.alternate = true;
-    rules.rotate_s = 30;
+    rules.rotate_s = c.rotate_s;
     rules.release_s = 60;
     std::vector<FavGame> games(2);
     for (int i = 0; i < 2; i++) {
@@ -759,12 +844,17 @@ static void test_final_and_what_is_due() {
       games[i].state = GameState::IN;
       games[i].event = 11 + i;
     }
-    // The other game is due half a second after the final
-    const int64_t since = kNow + (c.final_ms + 500) / 1000 - 30;
+    // The other game was due half a second after the final
+    int64_t since = kNow + (c.final_ms + 500) / 1000 - c.rotate_s;
+    // The turn stands still while a sport is over the board (fav_turn_since_)
+    auto turn_so_far = [&](const SportTurn &t, uint32_t now) {
+      return turn_since<int64_t>(since, sport_hid_ms(t, now) / 1000, kNow + now / 1000);
+    };
     int shown = 0;
     uint32_t flip_ms = 0, card_ms = 0;
     bool card = false;
     for (uint32_t now = 0; now <= c.next_ms + 5000; now += kTick) {
+      const GameState was = games[0].state;
       if (now == c.final_ms) {
         CHECK(r.page() == c.up);
         games[0].state = GameState::POST;
@@ -772,12 +862,16 @@ static void test_final_and_what_is_due() {
         r.wins.add_plain(11, r.t.up, false, now);
         CHECK(r.wins.keeps(11) && !r.wins.keeps(12));
       }
+      // Read on every step: only the read that sees the end moves the turn
+      since = fav_turn_after_read(since, games[0].state == GameState::POST && was != GameState::POST,
+                                  kNow + now / 1000);
       if (now >= c.final_ms && flip_ms == 0 && !r.wins.keeps(11 + shown)) {
-        shown = pick_favorite(games, kNow + now / 1000, rules, 0, since, -1).index;
+        shown = pick_favorite(games, kNow + now / 1000, rules, 0, turn_so_far(r.t, now), -1).index;
         if (shown == 1)
           flip_ms = now;
       }
-      const bool between = now >= c.final_ms && !r.wins.on && !r.wins.plain_up() &&
+      const bool cards = card_turns(Showing::BOARD, r.page(), false) == CardTurns::ALL;
+      const bool between = now >= c.final_ms && cards && !r.wins.on && !r.wins.plain_up() &&
                            !(shown == 0 && fav_final_then_game(games[0], fav_locked(games[1], kNow + now / 1000, rules),
                                                                kNow + now / 1000, rules));
       if (msg_turn(true, between, card, now, 0, kMsgPageMs) == MsgTurn::SHOW && card_ms == 0) {
@@ -785,15 +879,19 @@ static void test_final_and_what_is_due() {
         card_ms = now;
       }
       r.wins.board_game(11 + shown);
+      const int64_t so_far = turn_so_far(r.t, now);
+      const bool hid = r.t.up != SportUp::NONE;
       r.tick(now, SportUp::UFC, true, now >= c.final_ms && now < c.final_ms + c.film_ms);
+      if (hid && r.t.up == SportUp::NONE)
+        since = so_far;  // sport_tick_
       if (now >= c.done_ms - 10000 && now < c.done_ms)
         CHECK(r.page() == SportUp::NONE);
     }
     // Only once the page's step has put up what comes next, and that step runs
     // after the picks here: a card before it would flash up in between
     CHECK(flip_ms == c.next_ms);
-    // The card isn't up for the seconds in between, to be cut off by that game
-    CHECK(card_ms == c.next_ms);
+    // With that game right after the final, no card for the seconds in between
+    CHECK(card_ms == c.card_ms);
   }
 
   // The owner picks another game: the last one's final has nothing left to show
@@ -1368,6 +1466,147 @@ static void test_wake_near() {
   CHECK(!sport_read_known(false, false, 1000, 1000));
 }
 
+// What a lit panel's dimmed night and automatic update make of it.
+static void check_lit(const SportsOn &s, bool bright, bool waits) {
+  WakeFacts f;
+  f.clock_valid = true;
+  f.now = kNow;
+  f.minute = 60;
+  f.sport = s;
+  NightPrefs n{};
+  n.on = 1;
+  n.start = 0;
+  n.end = 1439;
+  CHECK((night_now(n, f, false) == Night::GAME) == bright);
+  CHECK(update_waits(f) == waits);
+}
+
+// The reads stop on a lit panel with a followed golfer thru 9, or a followed
+// fighter's bout or driver's race on. An hour on for golf and 40 minutes for
+// the others, none of them brightens a dimmed night or holds an update.
+static void test_reads_stop() {
+  const uint32_t ms = 5000000;
+  auto note = [](const GolfLook &g) {
+    SportsOn s;
+    golf_note(s, true, g.known, g.on, g.due, g.mine, g.fresh);
+    return s;
+  };
+  for (bool live : {false, true}) {
+    GolfBoard b = golf_board(true, true, 9, GolfGone::NO);
+    b.read_epoch = kNow - kGolfOldSecs;
+    GolfLook g;
+    golf_look(g, b, live, false, ms, ms, kNow);
+    CHECK(g.on && g.due && g.known);
+    check_lit(note(g), true, true);
+    // A second later: still up and due, for the page and the wake
+    b.read_epoch--;
+    g = GolfLook{};
+    golf_look(g, b, live, false, ms, ms, kNow);
+    CHECK(g.on && g.due && g.known);
+    check_lit(note(g), false, false);
+    // Another tour's fresh round counts, and with nobody followed in it only
+    // for the update
+    GolfBoard other = golf_board(true, false, 9, GolfGone::NO);
+    other.read_epoch = kNow - 300;
+    golf_look(g, other, live, false, ms, ms, kNow);
+    check_lit(note(g), false, live);
+    other = golf_board(true, true, 9, GolfGone::NO);
+    other.read_epoch = kNow - 300;
+    golf_look(g, other, live, false, ms, ms, kNow);
+    check_lit(note(g), true, true);
+  }
+  // A tour that lists no holes has the page up without brightening the night,
+  // and holds an update only while its leaderboard isn't old
+  GolfBoard lpga = golf_board(true, true, 0, GolfGone::NO);
+  lpga.league = League::LPGA;
+  lpga.rows[0].thru = 0;
+  for (bool fresh : {true, false}) {
+    lpga.read_epoch = kNow - kGolfOldSecs - (fresh ? 0 : 1);
+    GolfLook g;
+    golf_look(g, lpga, false, false, ms, ms, kNow);
+    CHECK(g.on && !g.due && !g.mine && g.fresh == fresh);
+    check_lit(note(g), false, fresh);
+  }
+  // Dark, a tour read longer ago than 40 minutes tells nothing
+  GolfLook dark, none;
+  golf_look(dark, golf_board(true, true, 9, GolfGone::NO), false, true, ms, ms + kSportFreshMs + 1, kNow);
+  CHECK(!dark.on && !dark.due && !dark.known);
+  golf_look(none, GolfBoard{}, false, false, 0, ms, kNow);
+  CHECK(!none.on && !none.known);
+
+  UfcFollow f;
+  memset(&f, 0, sizeof f);
+  f.fighter[0].id = 21;
+  const UfcCard c = ufc_card(UfcState::LIVE, 21);
+  F1Weekend w = weekend(F1Kind::RACE, F1State::IN, kNow - 6000);
+  auto race = std::make_unique<F1Race>();
+  auto racing = [&](uint32_t now, uint32_t round_ok) {
+    SportsOn s;
+    sport_note(s, kLiveF1, true, sport_read_known(false, true, ms, now), f1_holds(w, kNow, true),
+               f1_due(w, kNow, 15, true), true, race_fresh(w, *race, ms, round_ok, now, kNow));
+    return s;
+  };
+  for (uint32_t mins : {40, 41}) {
+    const uint32_t now = ms + mins * 60000;
+    SportsOn s;
+    sport_note(s, kLiveUfc, true, sport_read_known(false, true, ms, now), ufc_on_for(c, f, 0),
+               ufc_due(c, f, 0, kNow, 15), true, sport_fresh(ms, now));
+    check_lit(s, mins == 40, mins == 40);
+    check_lit(racing(now, 0), mins == 40, mins == 40);
+  }
+  // Only the weekend's reads fail: the live timing keeps the race on, while it
+  // is this race's, under way and read lately itself
+  const uint32_t later = ms + 90 * 60000;
+  race->comp = 1;
+  race->state = F1State::IN;
+  check_lit(racing(later, later - 5000), true, true);
+  check_lit(racing(later, later - kSportFreshMs - 1), false, false);
+  race->state = F1State::POST;
+  check_lit(racing(later, later - 5000), false, false);
+  race->state = F1State::IN;
+  race->comp = 2;
+  check_lit(racing(later, later - 5000), false, false);
+}
+
+// A panel the wake lit for a followed golfer, with After the game on Turn off:
+// it stays on through 70 minutes of failing reads and after them, and goes off
+// once a read says the round is over.
+static void test_wake_reads_stop() {
+  WakePrefs p = wake_defaults();
+  p.on = 1;
+  p.after = (uint8_t) After::OFF;
+  WakeState s;
+  SportEvents seen;
+  bool power = false;
+  auto ms = [](int64_t t) { return 5000000 + (uint32_t) (t - kNow) * 1000; };
+  auto minute = [&](int64_t now, int64_t read, bool live) {
+    GolfBoard b = golf_board(live, true, 9, GolfGone::NO);
+    b.read_epoch = read;
+    GolfLook g;
+    golf_look(g, b, false, !power, ms(read), ms(now), now);
+    WakeInputs in;
+    in.clock_valid = true;
+    in.now = now;
+    in.power_on = power;
+    in.sport.look = true;
+    sport_note(in.sport, kLiveGolf, true, g.known || g.on, g.on, g.due ? 1 : 0, g.mine, g.fresh);
+    wake_next_event(s, seen, in.sport);
+    const WakeStep step = wake_step(p, s, in);
+    if (step != WakeStep::NONE)
+      power = step == WakeStep::WAKE;
+    return step;
+  };
+  CHECK(minute(kNow, kNow, true) == WakeStep::WAKE);
+  for (int m = 1; m <= 70; m++)
+    CHECK(minute(kNow + m * 60, kNow, true) == WakeStep::NONE && power);
+  for (int m = 71; m <= 80; m++)
+    CHECK(minute(kNow + m * 60, kNow + m * 60, true) == WakeStep::NONE && power);
+  int off = 0;
+  for (int m = 81; m <= 100; m++)
+    off += minute(kNow + m * 60, kNow + m * 60, false) == WakeStep::SLEEP;
+  CHECK(off == 1 && !power);
+}
+
 // One look at the sports, then one at the wake, as sport_tick_ and wake_tick_
 // run them.
 static WakeStep look(uint8_t bit, uint64_t due, bool power_on, WakeState &s, SportEvents &seen) {
@@ -1381,6 +1620,54 @@ static WakeStep look(uint8_t bit, uint64_t due, bool power_on, WakeState &s, Spo
   sport_note(in.sport, bit, true, true, due != 0, due, true);
   wake_next_event(s, seen, in.sport);
   return wake_step(p, s, in);
+}
+
+// A golfer followed on each of two tours, the panel turned off by hand while
+// the PGA Tour's is on the course. That tour's reads fail for a while with the
+// LPGA's round still read: the panel stays off once they are back.
+static void test_golf_off_two_tours() {
+  WakePrefs p = wake_defaults();
+  p.on = 1;
+  WakeState s;
+  SportEvents seen;
+  const GolfBoard pga = golf_board(true, true, 5, GolfGone::NO);
+  GolfBoard lpga = golf_board(true, true, 0, GolfGone::NO);
+  lpga.league = League::LPGA;
+  lpga.rows[0].thru = 0;
+  const auto facts = [&](bool pga_read, const GolfBoard &other) {
+    SportsOn o;
+    o.look = true;
+    const bool due = pga_read && golf_on_course(pga);
+    golf_note(o, true, pga_read, due || golf_on_for(other), due, due);
+    return o;
+  };
+  const auto tick = [&](const SportsOn &o, bool power_on) {
+    WakeInputs in;
+    in.clock_valid = true;
+    in.now = kNow;
+    in.power_on = power_on;
+    in.sport = o;
+    wake_next_event(s, seen, in.sport);
+    return wake_step(p, s, in);
+  };
+  CHECK(tick(facts(true, lpga), true) == WakeStep::NONE);
+  wake_sport_off(p, s, seen, facts(true, lpga));
+  CHECK(tick(facts(true, lpga), false) == WakeStep::NONE);
+  const SportsOn stale = facts(false, lpga);
+  CHECK((stale.on & kLiveGolf) != 0);  // the LPGA's round still has the page
+  CHECK((stale.read & kLiveGolf) == 0 && (stale.due & kLiveGolf) == 0);
+  CHECK(tick(stale, false) == WakeStep::NONE);
+  CHECK(tick(facts(true, lpga), false) == WakeStep::NONE);
+  // Both read and nobody on the course: the next one out wakes the panel
+  SportsOn over;
+  over.look = true;
+  golf_note(over, true, true, false, false, false);
+  CHECK(tick(over, false) == WakeStep::NONE);
+  CHECK(tick(facts(true, lpga), false) == WakeStep::WAKE);
+  // No tour followed is known to be off, read or not
+  SportsOn none;
+  golf_note(none, false, false, false, false, false);
+  CHECK((none.read & kLiveGolf) != 0 && none.on == 0);
 }
 
 // Two that follow each other with no gap: a panel turned off by hand in the
@@ -1455,8 +1742,7 @@ static bool sport_facts(uint8_t bit, bool on, bool shown, bool picked, SportsOn 
     }
     case kLiveGolf: {
       const GolfBoard b = golf_board(on, picked, 5, GolfGone::NO);
-      sport_note(s, bit, shown, true, picked ? golf_on_for(b) : golf_round_on(b), golf_on_for(b),
-                 golf_on_for(b));
+      golf_note(s, shown, true, picked ? golf_on_for(b) : golf_round_on(b), golf_on_course(b), golf_on_course(b));
       return true;
     }
     case kLiveUfc: {
@@ -1967,6 +2253,8 @@ static void test_jump() {
 
 int main() {
   test_wake_near();
+  test_reads_stop();
+  test_wake_reads_stop();
   test_back_to_back();
   test_every_sport_and_page();
   test_turn_since();
@@ -1979,6 +2267,10 @@ int main() {
   test_f1();
   test_golf();
   test_golf_tours();
+  test_golf_lpga_cut();
+  test_golf_no_holes_yet();
+  test_golf_off_two_tours();
+  test_golf_brightens();
   test_ufc();
   test_live_chips();
   test_by_chips();

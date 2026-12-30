@@ -293,12 +293,12 @@ std::string team_logo_url(League league, uint32_t espn_id, const char *abbr) {
                     (scoreboard ? "/500/scoreboard/" : "/500/") + file + ".png").c_str());
 }
 
-// What a hockey league's own rules and colors add to a game built from the
-// day's list, which has no event to read them from (hockey_from_event).
-static void hockey_snapshot([[maybe_unused]] League league, [[maybe_unused]] GameSnapshot &g) {
-#if LEAGUE_PWHL() || LEAGUE_WCHK()
+// What a hockey league's own rules, colors and short names add to a game built
+// from the day's list, which has no event to read them from (hockey_from_event).
+static void hockey_snapshot(League league, GameSnapshot &g) {
   if (g.sport != Sport::HOCKEY)
     return;
+#if LEAGUE_PWHL() || LEAGUE_WCHK()
   fill_hockey_color(league, g.team_id, g.team_color);
   fill_hockey_color(league, g.opp_id, g.opp_color);
 #endif
@@ -306,6 +306,10 @@ static void hockey_snapshot([[maybe_unused]] League league, [[maybe_unused]] Gam
   g.nhl.pwhl = league == League::PWHL;
 #endif
   g.nhl.college = college_hockey(league);
+  if (g.nhl.college) {
+    detail::college_abbr(g.team_id, g.team_abbr);
+    detail::college_abbr(g.opp_id, g.opp_abbr);
+  }
 }
 
 GameSnapshot final_snapshot(const Final &f) {

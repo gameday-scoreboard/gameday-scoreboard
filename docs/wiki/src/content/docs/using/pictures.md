@@ -106,6 +106,10 @@ The GIF has 10 frames a second and up to 256 colors for the whole clip. A GIF ca
 On iPhone, the app's **Pictures** tab adds a video clip too. Tap **+** and pick a video from your photos, and a **Video clip** screen opens with the same **Starts at**, **Length** and **Fill the screen**, plus a name. The phone makes the GIF the same way the device page does, so a clip comes out the same from either. Tap **Add to panel** to send it. A Live Photo goes as a photo.
 :::
 
+:::note[Coming in the next app update]
+On Android, the app's **Pictures** tab adds a video clip too. Tap **Add** and pick a video from your phone, and a **Video clip** screen opens with the same **Starts at**, **Length** and **Fill the screen**, plus a name. The phone makes the GIF the same way the device page does. If the video is upright and your panel is wide, a line under the preview says a video taken sideways fits better; you can still add it. Tap **Add to panel** to send it.
+:::
+
 ### When the library's pictures show
 
 Every 3 minutes between games, the next picture in the library takes the screen, in the order you added them, round and round, skipping any whose rules don't have it playing now (see [When each picture plays](#when-each-picture-plays)). Each stays up for 10 seconds, and an animated GIF plays whole passes until those are up, a minute at most. They follow the same rules as the [picture card](#when-it-shows): never over a live game, a celebration or a trouble message, and one card at a time with your message, the news and the College Top 25.
@@ -114,7 +118,7 @@ Every 3 minutes between games, the next picture in the library takes the screen,
 
 #### When each picture plays
 
-Each picture has its own rules, set on its sheet under **When it plays**: tap the picture on the Pictures tab. The line under each tile says its rules, and **When they play** under the tiles lists every rule with its pictures, read only; each row's **Open** brings up the picture to change it. A picture can have more than one rule on.
+Each picture has its own rules, set on its sheet under **When it plays**: tap the picture on the Pictures tab. The line under each tile says its rules, and **When they play** under the tiles lists every rule with its pictures, read only; each row's **Open** brings up the picture to change it. A picture can have more than one rule on. If the panel doesn't answer a change, the page says **Try again**, and it reads what the panel has before it sends the next one.
 
 - **Between games**: the picture takes its turn with the others, every 3 minutes between games. A new picture starts with this on.
 - **Game day morning**: from 6 AM until noon by the panel's clock, on a day one of your [favorites](/using/favorites/) plays, the picture joins the turns of the pictures on **Between games**, until the game starts. A game with no start time yet counts on its own day, all morning. It counts with the panel on [Favorite teams](/using/modes/#favorite-teams), not in **Live games**. A game that starts before 6 AM or the next day doesn't make a game day morning.

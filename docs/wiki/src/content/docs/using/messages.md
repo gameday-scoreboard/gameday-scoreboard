@@ -16,11 +16,11 @@ The panel draws letters, numbers, punctuation and accented letters like Ã© and Ã
 
 ## Show a message now
 
-On the device page's Home tab, tap **Show a message** under **Do something now**. Type your words, set **Seconds on screen** (10 unless you change it, up to 600), and press **Show**. **Take down** clears it early. A banner holds 200 characters, where an accented letter counts as two and a curly quote as three, and emoji are left out. The box counts down the last 50, and **Show** asks you to shorten one that is too long.
+On the device page's Home tab, tap **Show a message** under **Do something now**. Type your words, set **Seconds on screen** (10 unless you change it, up to 600), and press **Show**. **Take down** clears it early. A message too long for the screen rolls up, and stays until its last line has been shown, even when that takes longer than the seconds you set. A banner holds 200 characters, where an accented letter counts as two and a curly quote as three, and emoji are left out. The box counts down the last 50, and **Show** asks you to shorten one that is too long.
 
 A banner covers everything, the clock page included, but it doesn't turn the panel on: if the panel is off, nobody sees it. It is never saved, so a restart clears it.
 
-From Home Assistant, set the panel's **Message** text entity, which shows the banner for 10 seconds, or call the **show_message** action with the text and the seconds. See [Home Assistant](/using/home-assistant/#messages).
+From Home Assistant, set the panel's **Message** text entity, which shows the banner for 10 seconds (longer when a long text needs it), or call the **show_message** action with the text and the seconds. See [Home Assistant](/using/home-assistant/#messages).
 
 Anything else on your network can show one too, with a web request to the panel:
 

@@ -186,7 +186,8 @@ struct SportsOn {
   bool look{false};  // sports are looked for now: never on a picked page, nor dark with Wake off or for the night
   uint8_t on{0};     // on now, so After the game waits for it
   uint8_t due{0};    // with a driver, golfer or fighter the owner follows, on or about to start: wakes the panel
-  uint8_t mine{0};   // on, with one of them: a dimmed night goes to the normal brightness for it
+  uint8_t mine{0};   // on, with one of them, by a recent read: a dimmed night goes to the normal brightness for it
+  uint8_t old{0};    // on, but the last read is too old to hold an automatic update for it
   uint8_t read{0};   // read lately enough to know that it is not on
   uint64_t event[kSportBits]{};  // for each bit of due, ESPN's id of that session or bout; 1 for golf
 };
@@ -265,10 +266,10 @@ inline bool followed_live(const WakeFacts &f) {
 
 // What the automatic update waits for: a game the panel follows, a game
 // somebody keeps score of on it, or a race, golf round or bout on a lit
-// Scoreboard. Those three only ever show there, so none counts while the
+// Scoreboard, unless its reads stopped. Those three only ever show there, so none counts while the
 // owner's list has no turn for it.
 inline bool update_waits(const WakeFacts &f) {
-  return f.keep || (f.sport.on != 0 && !f.standby && !f.off_board) || followed_live(f);
+  return f.keep || ((f.sport.on & ~f.sport.old) != 0 && !f.standby && !f.off_board) || followed_live(f);
 }
 
 // Whether a game of a favorite is in progress, for owner_live_night and

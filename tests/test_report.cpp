@@ -186,6 +186,29 @@ static std::string scrub(std::string s, const char *const *names = nullptr, size
   return s;
 }
 
+// Two networks where one name starts with the other, listed either way round.
+static void names_in_names_tests() {
+  const char *const names[] = {"Home", "Home' bssid=Loft"};
+  const char *const line = "Disconnected ssid='Home' bssid=Loft' bssid=aa:bb:cc:dd:ee:ff reason='x', then Home";
+  for (int first : {0, 1}) {
+    std::string s = line;
+    size_t n = espn::scrub_names(&s[0], s.size(), [&](auto scrub) {
+      scrub(names[first]);
+      scrub(names[1 - first]);
+    });
+    n = espn::scrub_patterns(&s[0], n);
+    s.resize(n);
+    check_eq(s, "Disconnected ssid='<wifi>' bssid=<mac> reason='x', then ****", "the longer name goes whole");
+  }
+  // The longest name there is, and one too short to look for
+  std::string longest(32, 'n'), s = "on " + longest + " ab";
+  s.resize(espn::scrub_names(&s[0], s.size(), [&](auto scrub) {
+    scrub("ab");
+    scrub(longest.c_str());
+  }));
+  check_eq(s, "on <wifi> ab", "a 32 character name");
+}
+
 static void scrub_tests() {
   // ESPHome's Wi-Fi lines at INFO, written out the way 2026.11 logs them.
   const char *names[] = {"Maple Street 5G", "abc", "ab"};
@@ -391,6 +414,7 @@ int main() {
   ring_tests();
   keep_tests();
   scrub_tests();
+  names_in_names_tests();
   failed_join_tests();
   repeat_tests();
   repeat_busy_tests();
