@@ -450,8 +450,10 @@ class HaTracker {
         s->back_opp = back_base_(cur, s->opp_score, s->opp_before, opp_now);
         s->back_done = -1;
       }
+      // An old copy from before the stop can come first. The periods before
+      // the one the game stopped in were over then too.
       if (s->back_done < 0 && cur.state == GameState::IN && cur.period > 0)
-        s->back_done = ha_periods_over(cur);
+        s->back_done = std::max(ha_periods_over(cur), s->period - 1);
       if (ctx.mono_ms - s->back_since < kHaStepBackHoldS * 1000)
         return out;
       // Real: this read is compared with the first one that went back, not

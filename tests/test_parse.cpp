@@ -1491,6 +1491,17 @@ static void test_ha_suspended_resumes() {
     CHECK_EQ(kinds(e), std::string("period"));
     CHECK_EQ(e.empty() ? 0 : e[0].period, 5);
   }
+  // An old copy from before the stop comes first: its innings were over too.
+  {
+    HaTracker t;
+    CHECK(t.update(off, ha_ctx()).empty());
+    CHECK(t.update(inning(4, Half::TOP, GameState::IN), ha_ctx(3600)).empty());
+    CHECK(t.update(on, ha_ctx(3610)).empty());
+    CHECK(t.update(on, ha_ctx(3600 + kHaStepBackHoldS)).empty());
+    auto e = t.update(inning(5, Half::END, GameState::IN), ha_ctx(3900));
+    CHECK_EQ(kinds(e), std::string("period"));
+    CHECK_EQ(e.empty() ? 0 : e[0].period, 5);
+  }
   // Followed live up to the stop, the count carries on where it was.
   HaTracker t;
   t.update(inning(4, Half::END, GameState::IN), ha_ctx());
