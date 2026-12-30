@@ -333,6 +333,10 @@ void load(Settings &s, JsonObjectConst o) {
     s.golfmoments = o["golfmoments"].as<bool>();
   if (o["ufccards"].is<const char *>())
     s.ufc.cards = (uint8_t) ufc_cards_from(o["ufccards"].as<const char *>());
+#if LEAGUE_PFL()
+  if (o["pflcards"].is<const char *>())
+    pfl_cards_set(s.ufc, (uint8_t) ufc_cards_from(o["pflcards"].as<const char *>()));
+#endif
   if (o["ufcfighters"].is<const char *>())
     ufc_fighters_from(o["ufcfighters"].as<const char *>(), s.ufc);
   if (o["golfscenes"].is<const char *>())
@@ -781,6 +785,9 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
 #if LEAGUE_INDYCAR()
     case SetKind::INDYCAR_DRIVER: board_driver_from(op.text, s.racer[board_at(SportUp::INDYCAR)]); break;
 #endif
+#if LEAGUE_PFL()
+    case SetKind::PFL_CARDS: pfl_cards_set(s.ufc, (uint8_t) op.value); break;
+#endif
     case SetKind::GOLF_SCENES: s.golfscenes = op.mask; break;
     case SetKind::GOLF_MOMENTS: s.golfmoments = op.on; break;
     case SetKind::UFC_CARDS: s.ufc.cards = (uint8_t) op.value; break;
@@ -1026,6 +1033,9 @@ void state_doc(const Settings &s, JsonDocument &doc) {
     ufc_fighters_text(s.ufc, fighters, sizeof(fighters));
     doc["ufccards"] = ufc_cards_key(s.ufc.cards);
     doc["ufcfighters"] = fighters;
+#if LEAGUE_PFL()
+    doc["pflcards"] = ufc_cards_key(pfl_cards(s.ufc));
+#endif
   }
   doc["night"] = s.night.on != 0;
   doc["nightstart"] = night_time_text(s.night.start);
@@ -1046,6 +1056,8 @@ bool case_on(JsonObjectConst c) {
     return LEAGUE_NASCAR();
   if (league == "INDYCAR")
     return LEAGUE_INDYCAR();
+  if (league == "PFL")
+    return LEAGUE_PFL();
   SCHECK(league.empty(), "%s: no such league as %s", c["name"] | "?", league.c_str());
   return true;
 }

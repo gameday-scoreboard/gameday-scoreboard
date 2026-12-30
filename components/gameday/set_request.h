@@ -68,6 +68,9 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
 #if LEAGUE_INDYCAR()
                                      "indycardriver",
 #endif
+#if LEAGUE_PFL()
+                                     "pflcards",
+#endif
                                     };
 
 // Set keys that do something once rather than hold a setting, so the
@@ -708,6 +711,9 @@ enum class SetKind : uint8_t {
 #if LEAGUE_INDYCAR()
   INDYCAR_DRIVER,  // and IndyCar's
 #endif
+#if LEAGUE_PFL()
+  PFL_CARDS,  // value, UFC_CARDS for PFL's fight cards, which start off
+#endif
 };
 
 struct TeamRef {
@@ -1064,6 +1070,13 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.text = v;
     BoardDriver d;
     return board_driver_from(v, d);
+  }
+#endif
+#if LEAGUE_PFL()
+  if (k == "pflcards") {
+    op.kind = SetKind::PFL_CARDS;
+    op.value = ufc_cards_from(v);
+    return op.value >= 0;
   }
 #endif
   if (k == "f1driver") {

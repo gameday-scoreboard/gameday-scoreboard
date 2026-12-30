@@ -421,6 +421,7 @@ INITIAL = {
     # The UFC page (ufc.h): what the owner follows (ufc_settings.h), and ufc,
     # what it is doing, rebuilt by state_doc() while it is up.
     "ufccards": "main", "ufcfighters": "",
+    **({"pflcards": "off"} if switches()["PFL"] else {}),
     "ufc": {"on": False, "card": "", "bouts": 0, "red": "", "blue": "", "state": "", "round": 0, "clock": 0,
             "title": False, "ahead": 0, "read_s": -1, "fails": 0},
     # night.h: the schedule, and what it is doing now ("", "dim", "off", "game", "skipped")
@@ -2253,9 +2254,9 @@ def apply_set(kv):
                 STATE["f1scenes"] = ",".join(w for w in F1_SCENES if w in words)
         elif k == "golfmoments":
             STATE["golfmoments"] = v == "1"
-        elif k == "ufccards":
+        elif k in ("ufccards", "pflcards"):
             if v in UFC_CARDS:
-                STATE["ufccards"] = v
+                STATE[k] = v
         elif k == "ufcfighters":
             fighters = ufc_fighters(v)
             if fighters is not None:
@@ -2759,7 +2760,7 @@ def import_settings(doc):
             elif (k == "tz" and timezone_index(v) < 0) or (k == "msgurl" and not msg_url_ok(v)) or (
                     k == "hook" and not hook_url_ok(v)) or (k == "sport" and v != "none" and v not in SPORT_KEYS) or (
                     k == "after" and v not in AFTER) or (k == "records" and v not in RECORDS) or (k == "teamup" and v not in TEAM_UP) or (k == "big" and v not in BIG) or (
-                    k == "ufccards" and v not in UFC_CARDS) or (
+                    k in ("ufccards", "pflcards") and v not in UFC_CARDS) or (
                     re.fullmatch(r"remote[1-4]", k) and remote_parse(v) is None):
                 skipped.append(f"{k}={v}")
             elif k == "rots":

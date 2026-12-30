@@ -3597,8 +3597,8 @@ void GamedayComponent::loop() {
         if (this->job_.need_ufc) {
           // The device page reads fails and read_s from the cached state
           this->ufc_fail_(this->gave_up_ms_, false, 0);
-          ESP_LOGW(TAG, "UFC: read given up, %u in a row, next in %us", (unsigned) this->ufc_.fail.b.streak,
-                   (unsigned) (this->ufc_.fail.backoff_ms / 1000));
+          ESP_LOGW(TAG, "UFC: read given up, %u in a row, next in %us", (unsigned) this->ufc_job_feed_().fail.b.streak,
+                   (unsigned) (this->ufc_job_feed_().fail.backoff_ms / 1000));
           this->rebuild_state_(&this->last_fields_);
         }
         if (this->job_.need_wx == 11) {
@@ -10662,7 +10662,16 @@ void GamedayComponent::run_ufc_job_() {
   };
   char url[160];
   ::espn::ufc_url(url, sizeof(url), 0, 0);
+#if LEAGUE_PFL()
+  if (j.ufc_pfl)
+    ::espn::ufc_url_pfl(url);
+#endif
   j.ufc_ok = one(url, &j.ufc_http, [&j](::espn::ByteSource &s) { return ::espn::parse_ufc_card_from(s, j.ufc_card); });
+#if LEAGUE_PFL()
+  j.ufc_card.pfl = j.ufc_pfl;
+  if (j.ufc_card_only)
+    return;
+#endif
   if (!j.ufc_ok || this->job_moot_)
     return;
   const int pick = ::espn::ufc_pick(j.ufc_card, j.ufc_held, j.ufc_follow);
@@ -10689,6 +10698,10 @@ void GamedayComponent::run_ufc_job_() {
   if (ended >= 0) {
     const uint32_t id = j.ufc_card.bout[ended].id;
     ::espn::ufc_result_url(url, sizeof(url), j.ufc_card.event, id);
+#if LEAGUE_PFL()
+    if (j.ufc_pfl)
+      ::espn::ufc_url_pfl(url);
+#endif
     j.ufc_result_ok =
         detail(url, [&j, id](::espn::ByteSource &s) { return ::espn::parse_ufc_result_from(s, id, j.ufc_result); });
     if (this->job_moot_ || ::espn::is_throttle_status(j.ufc_info_http))
@@ -10696,6 +10709,10 @@ void GamedayComponent::run_ufc_job_() {
   }
   if (b.id != j.ufc_have) {
     ::espn::ufc_url(url, sizeof(url), j.ufc_card.event, b.id);
+#if LEAGUE_PFL()
+    if (j.ufc_pfl)
+      ::espn::ufc_url_pfl(url);
+#endif
     j.ufc_info_ok =
         detail(url, [&j, &b](::espn::ByteSource &s) { return ::espn::parse_ufc_bout_from(s, b.id, j.ufc_info); });
     if (::espn::is_throttle_status(j.ufc_info_http))
@@ -11876,11 +11893,14 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // once the card is under way. read_s: seconds since the last read that
   // worked, -1 for none. fails: failed reads in a row.
   {
-    const UfcData &d = this->ufc_;
-    doc["ufccards"] = ::espn::ufc_cards_key(d.follow.cards);
-    doc["ufcfighters"] = (const char *) d.fighters;
+    const UfcFeed &d = this->ufc_up_();
+    doc["ufccards"] = ::espn::ufc_cards_key(this->ufc_.follow.cards);
+    doc["ufcfighters"] = (const char *) this->ufc_.fighters;
+#if LEAGUE_PFL()
+    doc["pflcards"] = ::espn::ufc_cards_key(::espn::pfl_cards(this->ufc_.follow));  // PFL's Fight cards, the same words
+#endif
     JsonObject u = doc["ufc"].to<JsonObject>();
-    u["on"] = d.on;
+    u["on"] = this->ufc_.on;
     u["card"] = d.card.valid ? (const char *) d.card.name : "";
     u["bouts"] = d.card.valid ? d.card.n : 0;
     const int pick = d.card.valid ? this->ufc_pick_() : -1;
@@ -11890,7 +11910,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     u["state"] = b != nullptr ? ::espn::ufc_state_key(b->state) : "";
     u["round"] = b != nullptr ? b->round : 0;
     u["clock"] = b != nullptr ? ::espn::ufc_clock_left(*b, d.ok_ms, millis()) : 0;
-    u["title"] = b != nullptr && d.info.bout == b->id && d.info.title;
+    u["title"] = b != nullptr && this->ufc_.info.bout == b->id && this->ufc_.info.title;
     u["ahead"] = b != nullptr ? ::espn::ufc_ahead(d.card, pick) : 0;
     u["read_s"] = d.ok_ms != 0 ? (int32_t) ((millis() - d.ok_ms) / 1000) : -1;
     u["fails"] = d.fail.b.streak;
@@ -12191,7 +12211,7 @@ void GamedayComponent::ages_json_(PsString &out) const {
   const uint32_t wx_ms = this->wx_read_ms_;
   const uint32_t fl_ms = this->fl_read_ms_;
   const uint32_t f1_ms = this->f1_data_.round_ok_ms;
-  const uint32_t ufc_ms = this->ufc_.ok_ms;
+  const uint32_t ufc_ms = this->ufc_up_().ok_ms;
 #if RACING_BOARDS()
   uint32_t board_ms[::espn::kBoards], moved_ms[::espn::kBoards];
   for (uint8_t i = 0; i < ::espn::kBoards; i++) {
@@ -15383,6 +15403,11 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
       case ::espn::SetKind::UFC_FIGHTERS:
         ::espn::ufc_fighters_from(op.text, ufc);
         break;
+#if LEAGUE_PFL()
+      case ::espn::SetKind::PFL_CARDS:
+        ::espn::pfl_cards_set(ufc, (uint8_t) op.value);
+        break;
+#endif
 #if LEAGUE_NASCAR()
       case ::espn::SetKind::NASCAR_DRIVER:
         ::espn::board_driver_from(op.text, racer[::espn::board_at(::espn::SportUp::NASCAR)]);

@@ -1,0 +1,374 @@
+// Host tests for PFL on the UFC page (components/gameday/fight_night.h): its
+// documents recorded at PFL Lyon (12/19/2026) through the UFC's readers, its
+// Fight cards setting, a round whose clock ESPN left standing, the board
+// without a weight class, and which of two cards has the page on one night.
+// Empty while the league is off (league_switches.h).
+//   ./build/test_pfl --frames DIR    also writes the frames as PPM pictures
+//
+// Expected values come from the recordings read with Python's json module
+// (fixtures/pfl/README.md), and the turns from the rule as the owner is told it.
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "fight_night.h"
+
+#if LEAGUE_PFL()
+
+#include "set_request.h"
+#include "settings_doc.h"
+#include "ufc_page.h"
+
+using namespace espn;
+
+static int failures = 0;
+static int checks = 0;
+
+#define CHECK(cond)                                          \
+  do {                                                       \
+    checks++;                                                \
+    if (!(cond)) {                                           \
+      failures++;                                            \
+      printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+    }                                                        \
+  } while (0)
+
+#define CHECK_STR(a, b)                                                                                   \
+  do {                                                                                                    \
+    checks++;                                                                                             \
+    const std::string va = (a), vb = (b);                                                                 \
+    if (va != vb) {                                                                                       \
+      failures++;                                                                                         \
+      printf("FAIL %s:%d: %s: '%s' != '%s'\n", __FILE__, __LINE__, #a, va.c_str(), vb.c_str());           \
+    }                                                                                                     \
+  } while (0)
+
+static std::string slurp(const std::string &path) {
+  std::ifstream f(path, std::ios::binary);
+  std::stringstream ss;
+  ss << f.rdbuf();
+  return ss.str();
+}
+
+static UfcCard card(const char *file, bool pfl) {
+  std::string doc = slurp(std::string("fixtures/") + file);
+  UfcCard c;
+  CHECK(parse_ufc_card(doc, c));
+  c.pfl = pfl;
+  return c;
+}
+
+static UfcFollow follow(UfcCards ufc, UfcCards pfl, const char *fighters = "") {
+  UfcFollow f{};
+  f.cards = (uint8_t) ufc;
+  pfl_cards_set(f, (uint8_t) pfl);
+  CHECK(ufc_fighters_from(fighters, f));
+  return f;
+}
+
+static void test_urls() {
+  char url[160];
+  ufc_url(url, sizeof(url), 0, 0);
+  ufc_url_pfl(url);
+  CHECK(strstr(url, "mma/pfl/scoreboard") != nullptr);
+  ufc_url(url, sizeof(url), 600061422, 401914116);
+  ufc_url_pfl(url);
+  CHECK(strstr(url, "mma/leagues/pfl/events/600061422/competitions/401914116") != nullptr);
+  ufc_result_url(url, sizeof(url), 600061422, 401914116);
+  ufc_url_pfl(url);
+  CHECK(strstr(url, "mma/leagues/pfl/events/600061422/competitions/401914116/status") != nullptr);
+  CHECK(strstr(url, "ufc") == nullptr);
+}
+
+static void test_card() {
+  const UfcCard c = card("pfl/card_no_weight.json", true);
+  CHECK(c.event == 600061422 && c.n == 14 && c.dropped == 0);
+  CHECK_STR(c.name, "PFL LYON: LAPILUS VS. MCKEE");
+  const int i = ufc_find(c, 401935637);
+  CHECK(i == 5);
+  const UfcBout &b = c.bout[i];
+  CHECK(b.state == UfcState::LIVE && b.round == 1 && b.rounds == 3 && b.clock_s == 180);
+  CHECK_STR(b.weight, "");
+  // ESPN listed Pereira first; the corners go by its order
+  CHECK_STR(b.red.name, "PARTIDA");
+  CHECK_STR(b.blue.name, "PEREIRA");
+  CHECK_STR(b.red.record, "11-0");
+  CHECK_STR(b.blue.country, "uru");
+  CHECK(b.play[0] == 0);
+  // The main event is five rounds, and the 20:00Z bouts are the main card
+  CHECK(ufc_main(c) == 13 && c.bout[13].rounds == 5);
+  const UfcFollow f = follow(UfcCards::ALL, UfcCards::MAIN_CARD);
+  for (int k = 0; k < 14; k++)
+    CHECK(ufc_follows(c, k, f) == (k >= 9));
+  CHECK(card("pfl/card_walkout.json", true).bout[8].state == UfcState::WALKOUT);
+  const UfcCard done = card("pfl/card_done.json", true);
+  for (int k = 0; k < done.n; k++)
+    CHECK(done.bout[k].state == UfcState::FINAL && done.bout[k].red.winner != done.bout[k].blue.winner);
+}
+
+// Bout 9's knockout became "TKO - Injury", which has no description
+static void test_result() {
+  const UfcCard done = card("pfl/card_done.json", true);
+  const UfcBout &b = done.bout[8];
+  CHECK(b.id == 401914116 && b.round == 2 && b.clock_s == 126);
+  auto read = [&b](const char *file) {
+    std::string doc = slurp(std::string("fixtures/pfl/") + file);
+    UfcResult r;
+    CHECK(parse_ufc_result(doc, b.id, r) && r.method == UfcMethod::KO);
+    return r;
+  };
+  UfcResult r = read("status_ko.json");
+  CHECK_STR(r.how, "GROUND AND POUND");
+  CHECK(ufc_finish_time_in(b, &r));
+  r = read("status_tko_injury_early.json");
+  CHECK_STR(r.how, "");
+  CHECK(!ufc_finish_time_in(b, &r));
+  r = read("status_tko_injury.json");
+  CHECK_STR(r.how, "INJURY");
+  CHECK(ufc_finish_time_in(b, &r));
+}
+
+static void test_setting() {
+  // A panel that never saved it has PFL off, whatever it does with the UFC
+  UfcFollow old{};
+  ufc_follow_check(old);
+  CHECK(pfl_cards(old) == (uint8_t) UfcCards::OFF);
+  CHECK(!fight_card_read(true, old) && fight_card_read(false, old));
+  for (UfcCards x : {UfcCards::MAIN, UfcCards::MAIN_CARD, UfcCards::ALL, UfcCards::OFF})
+    CHECK(pfl_cards(follow(UfcCards::OFF, x)) == (uint8_t) x);
+  old.pfl = 9;
+  ufc_follow_check(old);
+  CHECK(pfl_cards(old) == (uint8_t) UfcCards::OFF);
+  // A fighter followed is looked for on both; with the UFC off and PFL on,
+  // only PFL's card is read
+  CHECK(fight_card_read(true, follow(UfcCards::MAIN, UfcCards::OFF, "7:Kim")));
+  CHECK(!fight_card_read(false, follow(UfcCards::OFF, UfcCards::ALL)));
+  CHECK(fight_card_read(false, follow(UfcCards::OFF, UfcCards::ALL, "7:Kim")));
+
+  SetOp op;
+  CHECK(parse_set("pflcards", "maincard", op, 8) && op.kind == SetKind::PFL_CARDS && op.value == 1);
+  CHECK(!parse_set("pflcards", "title", op, 8) && !parse_set("pflcards", "", op, 8));
+  CHECK(setting_type("pflcards") == SettingType::TEXT);
+}
+
+static void test_clock() {
+  UfcCard c = card("pfl/card_clock_stands.json", true);
+  ufc_clock_from(c, UfcCard{}, 1000);
+  UfcBout &b = c.bout[9];
+  CHECK(b.state == UfcState::LIVE && b.clock_s == 255);
+  // The reads go on working, and 260 s later the clock has run out here
+  CHECK(ufc_clock_left(b, 241000, 251000) == 5);
+  CHECK(ufc_clock_left(b, 261000, 261000) == 0);
+  char big[12];
+  ufc_big_text(big, sizeof(big), b, 5, nullptr);
+  CHECK_STR(big, "0:05");
+  ufc_big_text(big, sizeof(big), b, kUfcNoClock, nullptr);
+  CHECK_STR(big, "");
+}
+
+// ---- Two cards on one night -------------------------------------------------
+
+constexpr uint32_t kMine = 7;
+
+// A card of three bouts: one final, `state` with the fighter `red` in it, and
+// one to come.
+static UfcCard night(bool pfl, UfcState state, uint32_t red = 1) {
+  UfcCard c;
+  c.valid = true;
+  c.pfl = pfl;
+  c.event = pfl ? 2 : 1;
+  c.n = 3;
+  for (uint8_t i = 0; i < 3; i++) {
+    c.bout[i].id = c.event * 100 + i;
+    c.bout[i].start = 1000;
+    c.bout[i].red.id = 10 + i;
+    c.bout[i].blue.id = 20 + i;
+  }
+  c.bout[0].state = UfcState::FINAL;
+  c.bout[1].state = state;
+  c.bout[1].red.id = red;
+  return c;
+}
+
+struct Night {
+  const char *what;
+  bool pfl_up;
+  UfcState ufc;
+  bool ufc_mine;
+  UfcState pfl;
+  bool pfl_mine;
+  bool want;  // PFL has the page after it
+  int settling{0};  // the bout on that card is over with its result to show: 1 the UFC's, 2 PFL's
+};
+
+static void test_turns() {
+  using S = UfcState;
+  const Night nights[] = {
+      {"a live UFC fight stays while PFL's starts", false, S::LIVE, false, S::LIVE, false, false},
+      {"a live PFL fight stays while the UFC's starts", true, S::LIVE, false, S::LIVE, false, true},
+      {"and in its break", true, S::LIVE, false, S::BREAK, false, true},
+      {"and until ESPN has the result", true, S::LIVE, false, S::END, false, true},
+      {"your fighter starts on PFL", false, S::LIVE, false, S::LIVE, true, true},
+      {"your fighter starts on the UFC", true, S::LIVE, true, S::LIVE, false, false},
+      {"your fighter's walkout doesn't interrupt", false, S::LIVE, false, S::WALKOUT, true, false},
+      {"nor on the UFC", true, S::INTRO, true, S::LIVE, false, true},
+      {"yours on both: the UFC's was up", false, S::LIVE, true, S::LIVE, true, false},
+      {"yours on both: PFL's was up", true, S::LIVE, true, S::LIVE, true, true},
+      {"no fight on, yours walks out for PFL", false, S::WALKOUT, false, S::WALKOUT, true, true},
+      {"yours walks out before a fight with nobody of yours", false, S::WALKOUT, true, S::LIVE, false, false},
+      {"a fight before a walkout", false, S::WALKOUT, false, S::LIVE, false, true},
+      {"a fight before a wait", false, S::SCHEDULED, false, S::LIVE, false, true},
+      {"two walkouts: the UFC", true, S::WALKOUT, false, S::WALKOUT, false, false},
+      {"two waits: the UFC", true, S::SCHEDULED, false, S::SCHEDULED, false, false},
+      {"a result plays before the other fight", true, S::LIVE, false, S::FINAL, false, true, 2},
+      {"but not before your fighter's", true, S::LIVE, true, S::FINAL, false, false, 2},
+      {"your fighter's result plays before your other fighter's fight", true, S::LIVE, true, S::FINAL, true, true, 2},
+      {"and once it has, the fight", true, S::LIVE, false, S::FINAL, false, false},
+      {"your fighter's result on the other card", false, S::SCHEDULED, false, S::FINAL, true, true, 2},
+  };
+  const UfcFollow f = follow(UfcCards::ALL, UfcCards::ALL, "7:Kim");
+  for (const Night &n : nights) {
+    const UfcCard u = night(false, n.ufc, n.ufc_mine ? kMine : 1), p = night(true, n.pfl, n.pfl_mine ? kMine : 2);
+    FightSide us{&u, n.ufc == S::FINAL ? 101u : 0u, true, n.settling == 1};
+    FightSide ps{&p, n.pfl == S::FINAL ? 201u : 0u, true, n.settling == 2};
+    checks++;
+    if (fight_pfl_up(n.pfl_up, us, ps, f) != n.want) {
+      failures++;
+      printf("FAIL %s: %s has the page\n", n.what, n.want ? "the UFC" : "PFL");
+    }
+  }
+
+  // A card out of date holds nothing, and neither does one that isn't followed
+  const UfcCard u = night(false, S::LIVE), p = night(true, S::LIVE);
+  CHECK(fight_pfl_up(false, FightSide{&u, 0, false, false}, FightSide{&p, 0, true, false}, f));
+  CHECK(!fight_pfl_up(true, FightSide{&u, 0, true, false}, FightSide{&p, 0, true, false},
+                      follow(UfcCards::ALL, UfcCards::OFF)));
+  CHECK(fight_pfl_up(false, FightSide{&u, 0, true, false}, FightSide{&p, 0, true, false},
+                     follow(UfcCards::OFF, UfcCards::ALL)));
+  CHECK(!fight_pfl_up(false, FightSide{}, FightSide{}, f));
+  // With Fight cards on the main event alone, a prelim being fought on either
+  // card comes before the other's card days away
+  UfcCard later = night(false, S::SCHEDULED);
+  later.bout[0].state = S::SCHEDULED;
+  CHECK(fight_pfl_up(false, FightSide{&later, 0, true, false}, FightSide{&p, 0, true, false},
+                     follow(UfcCards::MAIN, UfcCards::MAIN)));
+}
+
+// The recorded cards on one night, UFC 335's first bout in its break
+static void test_recorded_night() {
+  const UfcCard u = card("ufc/card_335_end_r1.json", false), p = card("pfl/card_no_weight.json", true);
+  const FightSide us{&u, 0, true, false}, ps{&p, 0, true, false};
+  UfcFollow f = follow(UfcCards::ALL, UfcCards::ALL);
+  CHECK(!fight_pfl_up(false, us, ps, f));
+  CHECK(fight_pfl_up(true, us, ps, f));
+  // Luciano Pereira, in the PFL bout being fought
+  const std::string who = std::to_string(p.bout[5].blue.id) + ":Luciano Pereira";
+  f = follow(UfcCards::ALL, UfcCards::OFF, who.c_str());
+  CHECK(fight_pfl_up(false, us, ps, f));
+}
+
+static void test_settling() {
+  UfcSplash s;
+  CHECK(!fight_settling(0, 0, s, 5000));
+  CHECK(fight_settling(201, 1000, s, 60999));  // no result yet
+  CHECK(!fight_settling(201, 1000, s, 61000));
+  s.bout = 201;
+  s.waiting = true;
+  CHECK(fight_settling(201, 1000, s, 90000));  // its splash waits for the page
+  ufc_splash_seen(s, 90000);
+  CHECK(fight_settling(201, 1000, s, 99999));  // and plays for 10 s
+  CHECK(!fight_settling(201, 1000, s, 100000));
+}
+
+static void test_chip() {
+  const UfcCard u = night(false, UfcState::LIVE), p = night(true, UfcState::LIVE);
+  // The chip brings up PFL's bouts too once its Fight cards is on
+  CHECK(fight_card_on(p, follow(UfcCards::MAIN, UfcCards::ALL), 0, true));
+  CHECK(!fight_card_on(p, follow(UfcCards::MAIN, UfcCards::OFF), 0, true));
+  // and a followed fighter's with it off, by the chip or not
+  const UfcCard mine = night(true, UfcState::LIVE, kMine);
+  CHECK(fight_card_on(mine, follow(UfcCards::MAIN, UfcCards::OFF, "7:Kim"), 0, true));
+  CHECK(fight_card_on(mine, follow(UfcCards::MAIN, UfcCards::OFF, "7:Kim"), 0, false));
+  // With PFL off the UFC is as it was: any bout, Fight cards or not
+  for (UfcCards x : {UfcCards::MAIN, UfcCards::MAIN_CARD, UfcCards::ALL, UfcCards::OFF})
+    CHECK(fight_card_on(u, follow(x, UfcCards::OFF), 0, true) == ufc_any_on(u, 0));
+  CHECK(!fight_card_on(u, follow(UfcCards::OFF, UfcCards::ALL), 0, true));
+  // Without the chip, only a followed fighter's bout
+  CHECK(!fight_card_on(p, follow(UfcCards::ALL, UfcCards::ALL), 0, false));
+}
+
+// ---- The board --------------------------------------------------------------
+
+static const char *g_frames = nullptr;
+
+struct Frame {
+  std::vector<uint16_t> px;
+  UfcCanvas c;
+  Frame(int w, int h) : px((size_t) w * h, 0) { c = UfcCanvas{px.data(), w, h, 0}; }
+  void save(const std::string &name) const {
+    if (g_frames == nullptr)
+      return;
+    std::ofstream f(std::string(g_frames) + "/" + name + ".ppm", std::ios::binary);
+    f << "P6\n" << this->c.w << " " << this->c.h << "\n255\n";
+    for (uint16_t p : this->px)
+      f << (char) ((p >> 11) << 3) << (char) (((p >> 5) & 0x3F) << 2) << (char) ((p & 0x1F) << 3);
+  }
+};
+
+static void test_board() {
+  const UfcCard c = card("pfl/card_no_weight.json", true);
+  const int sizes[][2] = {{64, 64}, {128, 64}, {128, 128}, {256, 64}};
+  for (const auto &s : sizes) {
+    for (bool faces : {false, true}) {
+      UfcPageIn in;
+      in.card = &c;
+      in.bout = 5;
+      in.faces = faces;
+      in.clock_s = 180;
+      Frame timed(s[0], s[1]), bare(s[0], s[1]);
+      ufc_draw(timed.c, in);
+      in.clock_s = kUfcNoClock;
+      ufc_draw(bare.c, in);
+      const std::string name = std::string(faces ? "faces-" : "flags-") + std::to_string(s[0]) + "x" + std::to_string(s[1]);
+      timed.save(name);
+      bare.save(name + "-noclock");
+      // The clock is all that goes: nothing new is lit
+      int gone = 0, added = 0;
+      for (size_t i = 0; i < timed.px.size(); i++) {
+        gone += timed.px[i] != 0 && bare.px[i] == 0;
+        added += timed.px[i] != bare.px[i] && bare.px[i] != 0;
+      }
+      CHECK(gone > 20 && added == 0);
+    }
+  }
+}
+
+int main(int argc, char **argv) {
+  if (argc == 3 && strcmp(argv[1], "--frames") == 0)
+    g_frames = argv[2];
+  test_urls();
+  test_card();
+  test_result();
+  test_setting();
+  test_clock();
+  test_turns();
+  test_recorded_night();
+  test_settling();
+  test_chip();
+  test_board();
+  printf("test_pfl: %d checks, %d failures\n", checks, failures);
+  return failures != 0;
+}
+
+#else
+
+int main() {
+  printf("test_pfl: PFL is off in this build\n");
+  return 0;
+}
+
+#endif  // LEAGUE_PFL()

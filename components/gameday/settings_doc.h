@@ -90,6 +90,9 @@ inline SettingType setting_type(const char *k) {
 #if LEAGUE_INDYCAR()
                                       "indycardriver",
 #endif
+#if LEAGUE_PFL()
+                                      "pflcards",
+#endif
                                      };
   static const char *const kList[] = {"favs", "live"};
   for (const char *b : kBool)
@@ -169,6 +172,9 @@ inline void settings_from_state(JsonObjectConst s, LeagueMask live_mask, int bri
 #endif
 #if LEAGUE_INDYCAR()
                                       "indycardriver",
+#endif
+#if LEAGUE_PFL()
+                                      "pflcards",
 #endif
                                      };
   for (const char *k : kKeys) {
@@ -513,6 +519,9 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
             (k == "after" && after_parse(text) < 0) || (k == "records" && records_live_parse(text) < 0) ||
             (k == "teamup" && team_up_parse(text) < 0) ||
             (k == "big" && panel_shape::big_parse(text.c_str()) < 0) ||
+#if LEAGUE_PFL()
+            (k == "pflcards" && ufc_cards_from(text) < 0) ||
+#endif
             (k == "ufccards" && ufc_cards_from(text) < 0)) {
           out.skipped.push_back(k + "=" + text);
           continue;

@@ -267,13 +267,35 @@ void GamedayComponent::sport_tick_() {
       golf_due = golf_due || ::espn::golf_on_for(b);
       golf = golf || (live ? ::espn::golf_round_on(b) : ::espn::golf_on_for(b));
     }
-    const uint32_t held = this->ufc_held_();
+#if LEAGUE_PFL()
+    // Either card brings the page up; which one has it is fight_turn_'s
+    const ::espn::UfcFollow &follow = this->ufc_.follow;
+    bool ufc = false, all_known = true, mine = false;
+    uint64_t due = 0;
+    for (const bool pfl : {false, true}) {
+      const UfcFeed &d = this->ufc_feed_(pfl);
+      if (!::espn::fight_card_read(pfl, follow))
+        continue;
+      if (!::espn::sport_read_known(dark, d.card.valid, d.ok_ms, now)) {
+        all_known = false;
+        continue;
+      }
+      const uint32_t held = this->ufc_held_(d);
+      ufc = ufc || (this->ufc_follows_() && ::espn::fight_card_on(d.card, follow, held, live));
+      mine = mine || ::espn::ufc_on_for(d.card, follow, held);
+      if (due == 0)
+        due = ::espn::ufc_due(d.card, follow, held, t, lead);
+    }
+    ::espn::sport_note(p.on, ::espn::kLiveUfc, this->ufc_follows_(), all_known || ufc || due != 0, ufc, due, mine);
+#else
+    const uint32_t held = this->ufc_held_(this->ufc_);
     const bool ufc = this->ufc_follows_() && (live ? ::espn::ufc_any_on(this->ufc_.card, held)
                                                    : ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held));
     ::espn::sport_note(p.on, ::espn::kLiveUfc, this->ufc_follows_(),
                        ::espn::sport_read_known(dark, this->ufc_.card.valid, this->ufc_.ok_ms, now), ufc,
                        ::espn::ufc_due(this->ufc_.card, this->ufc_.follow, held, t, lead),
                        ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held));
+#endif
 #if RACING_BOARDS()
     for (const BoardData &d : this->boards_.of)
       racing(d.series().chip, d.week, d.week_ok_ms, this->board_follows_(d), d.driver.id != 0);
