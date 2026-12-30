@@ -198,9 +198,9 @@ static void landing(TripScene &t) {
   t.sc.s.route = &t.r;
 }
 
-static F1Frame draw(const TripScene &t, int w, int h, uint8_t pick = 4) {
+static F1Frame draw(const TripScene &t, int w, int h, uint8_t looks = fl_look_bit(FlLook::TRIP)) {
   F1Frame f = frame(w, h);
-  fl_draw_look(fl_look_now(pick, 0, t.sc.s.route != nullptr), f, t.sc.s);
+  fl_draw_look(fl_look_now(looks, 0, t.sc.s.route != nullptr), f, t.sc.s);
   return f;
 }
 
@@ -355,7 +355,7 @@ static void test_no_route() {
   climbing(t);
   t.sc.s.route = nullptr;
   F1Frame f = frame(128, 64);
-  fl_draw_look(fl_look_now(4, 0, false), f, t.sc.s);
+  fl_draw_look(fl_look_now(fl_look_bit(FlLook::TRIP), 0, false), f, t.sc.s);
   F1Frame g = frame(128, 64);
   // frame() clears the one buffer both share, so compare the texts
   fl_board(g, t.sc.s);
