@@ -24,15 +24,12 @@ constexpr uint32_t kFlLookTurnMs = 24000;
 constexpr FlLook kFlTurns[] = {FlLook::SCOPE, FlLook::TILT, FlLook::BOARD, FlLook::RIDE,
                                FlLook::NIGHT, FlLook::AROUND, FlLook::TRIP, FlLook::GLOBE};
 static_assert(sizeof(kFlTurns) / sizeof(kFlTurns[0]) == kFlLooks, "every look needs its turn");
-// Looks about the plane's route, which sit out their turn while it isn't known.
-constexpr uint8_t kFlRouteLooks = fl_look_bit(FlLook::TRIP) | fl_look_bit(FlLook::GLOBE);
-
-// The picked looks that take turns now: the route's need the plane's route and
+// The picked looks that take turns now: the trip needs the plane's route and
 // the night map the area map. With none left, the picks stay as they are.
 inline uint8_t fl_looks_live(uint8_t looks, bool route, bool map) {
   if (looks == 0)
     looks = kFlAllLooks;
-  uint8_t out = route ? 0 : kFlRouteLooks;
+  uint8_t out = route ? 0 : fl_look_bit(FlLook::TRIP);
   if (!map)
     out |= fl_look_bit(FlLook::NIGHT);
   const uint8_t rest = (uint8_t) (looks & ~out);
@@ -58,22 +55,10 @@ inline bool fl_look_moves(FlLook look) {
   return look == FlLook::RIDE || look == FlLook::NIGHT || look == FlLook::GLOBE || look == FlLook::AROUND;
 }
 
-// A look still drawn for one 128x64 screen only shows the first radar on the
-// other sizes. Take a look out of here once it covers them.
-inline bool fl_look_fits(FlLook look, const F1Frame &f) {
-  switch (look) {
-    case FlLook::GLOBE:
-      return f.w == 128 && f.h == 64;
-    default:
-      return true;
-  }
-}
-
 // Looks that show the planes farther out themselves when the sky is quiet
-// (FlScene::quiet). The others leave it to fl_quiet's radar. Add a look here
-// once it says the sky is quiet.
+// (FlScene::quiet). The others leave it to fl_quiet's radar.
 inline bool fl_look_quiet(FlLook look) {
-  return look == FlLook::SCOPE || look == FlLook::AROUND || look == FlLook::TILT || look == FlLook::RIDE;
+  return look != FlLook::BOARD && look != FlLook::TRIP && look != FlLook::NIGHT;
 }
 
 inline void fl_draw_look(FlLook look, F1Frame &f, const FlScene &s) {
@@ -83,12 +68,12 @@ inline void fl_draw_look(FlLook look, F1Frame &f, const FlScene &s) {
     fl_rare(f, s);  // a rare plane's banner takes the place of any look
     return;
   }
-  if (s.quiet && !(fl_look_quiet(look) && fl_look_fits(look, f))) {
+  if (s.quiet && !fl_look_quiet(look)) {
     fl_quiet(f, s, s.radius);
     return;
   }
-  if (!fl_look_fits(look, f) || (fl_look_moves(look) && flt::lit(f) == nullptr)) {
-    fl_radar(f, s);
+  if (fl_look_moves(look) && flt::lit(f) == nullptr) {
+    fl_board(f, s);  // no memory for the look's canvas; the board needs none
     return;
   }
   switch (look) {

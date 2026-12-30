@@ -42,10 +42,10 @@ The page is about one plane: the one highest in your sky, the easiest one to spo
 - **Night map**: the planes over a map of the roads, water and runways around your town.
 - **All around you**: the sky as you'd see it turning round on the spot, with each plane in the direction and at the height to look for it.
 - **Flight board**: an airport departure board for your plane. A bar in the airline's colors has its name, the route is big and gold, and the altitude and speed are big numbers.
-- **The trip**: the plane's route as a line from the airport it left to the one it's flying to, with the plane on the line as far along as it has flown: the part flown in gold, the rest in gray dots. Under it, where the plane is in its flight in light blue, like **Climbing out of DFW**, **Cruising**, **Descending** or **Landing at DAL in 6 min** (**In flight** when the plane sends neither its altitude nor its climb), then the time to go, like **ATL in 1h 52m** (or **From LAX** once it's landing), and the altitude. The time to go is at the plane's speed now, in a straight line. The trip needs the plane's route: for a plane with no known route it shows the Flight board's card instead.
-- **Globe**: your plane's route across the Earth, with day and night where they are now. It needs the plane's route.
+- **The trip**: the plane's route as a line from the airport it left to the one it's flying to, with the plane on the line as far along as it has flown: the part flown in gold, the rest in gray dots. Under it, where the plane is in its flight in light blue, like **Climbing out of DFW**, **Cruising**, **Descending** or **Landing at DAL in 6 min** (**In flight** when the plane sends neither its altitude nor its climb), then the time to go, like **ATL in 1h 52m** (or **From LAX** once it's landing), and the altitude. The time to go is at the plane's speed now, in a straight line, so it waits until a plane that just took off is above 10,000 feet. The trip needs the plane's route: for a plane with no known route it shows the Flight board's card instead.
+- **Globe**: your plane's route across the Earth, with day and night where they are now. For a plane with no known route it shows where the plane is and which way it's flying.
 
-The trip and Globe sit out their turn while your plane's route isn't known, unless they're the only looks you have on.
+The trip sits out its turn while your plane's route isn't known, and Night map while the panel has no map of your area, unless it's the only look you have on.
 
 On a 256x64 or 128x128 screen every look fills the whole screen. See [Bigger screen](/using/panel-sizes/#bigger-screen-256x64-and-128x128).
 

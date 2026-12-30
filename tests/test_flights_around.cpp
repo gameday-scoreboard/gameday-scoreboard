@@ -271,14 +271,6 @@ static void test_side() {
         }
 }
 
-// The one call draws it at every size, not the first radar.
-static void test_every_size() {
-  for (const auto &z : kSizes) {
-    F1Frame f = frame(z[0], z[1]);
-    CHECK(fl_look_fits(FlLook::AROUND, f));
-  }
-}
-
 int main() {
   test_light();
   test_sunset_side();
@@ -291,6 +283,5 @@ int main() {
   test_side();
   test_names();
   test_corners();
-  test_every_size();
   return done("test_flights_around");
 }

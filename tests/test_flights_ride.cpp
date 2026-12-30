@@ -88,7 +88,6 @@ int main() {
   for (auto &size : kSizes) {
     F1Frame f = frame(size[0], size[1]);
     const flt::RideLay a = flt::ride_lay(f.w, f.h);
-    CHECK(fl_look_fits(FlLook::RIDE, f));
     float bright[3];
     int i = 0;
     sc.s.map = &map;

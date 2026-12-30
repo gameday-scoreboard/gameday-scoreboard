@@ -95,6 +95,10 @@ static void test_time_to_go() {
   CHECK(strcmp(fl_eta_text(out, sizeof(out), 36000.0f, true), "10h") == 0);
   CHECK(strcmp(fl_eta_text(out, sizeof(out), 7.0f, false), "1 min") == 0);
   CHECK(strcmp(fl_eta_text(out, sizeof(out), 0.0f, true), "1m") == 0);
+  // Just off the runway the speed is still low: no time until 10,000 ft, and
+  // the same plane low on its way in keeps its time
+  CHECK(std::isnan(fl_trip(r, at(0, 0.5f, 3100, 160, 1500)).eta_s));
+  CHECK(std::isfinite(fl_trip(r, at(0, 0.5f, 10000, 300, 1500)).eta_s));
   // No speed, or taxiing: no time
   CHECK(std::isnan(fl_trip(r, at(0, 5, 35000, NAN, 0)).eta_s));
   CHECK(std::isnan(fl_trip(r, at(0, 5, 35000, 30, 0)).eta_s));
@@ -149,8 +153,7 @@ static void test_phase() {
       // Level but low near an end: on approach or departure (seen on a panel: an A319
       // at 550 ft a mile from DFW with no climb rate). 55.6 km at 278 kt is 6.48 min
       {9.5f, 550, 278, 0, false, FlPhase::LANDING, "Landing at ATL in 6 min", "Landing", "From DFW", "ATL in 6m"},
-      {1, 3000, 250, 0, false, FlPhase::CLIMB_OUT, "Climbing out of DFW", "Climbing out", "ATL in 2h 10m",
-       "ATL in 2h10m"},
+      {1, 3000, 250, 0, false, FlPhase::CLIMB_OUT, "Climbing out of DFW", "Climbing out", "To ATL", "To ATL"},
       // 10,000 ft is no longer low, and low in the middle is just level
       {9.5f, 10000, 278, 0, false, FlPhase::CRUISE, "Cruising", "Cruising", "ATL in 6 min", "ATL in 6m"},
       {5, 4000, 250, 0, false, FlPhase::CRUISE, "Cruising", "Cruising", "ATL in 1h 12m", "ATL in 1h12m"},
