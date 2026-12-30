@@ -172,12 +172,15 @@ class ClockRead : public ReadFor {
 // As it stands now. From any task. A clock that is set, from whatever source,
 // ends the word about the refused read.
 Unverified unverified_now(bool clock_set);
+// Whether this task's last handshake went ahead with a server nobody vouches for.
+bool handshake_unverified();
 // The owner asked for a new look for an update: forget how the last one went.
 // The panel's own looks don't: one that never reaches the server says nothing
 // about it.
 void forget_update_refusal();
 #else
 inline Unverified unverified_now(bool) { return {}; }
+inline bool handshake_unverified() { return false; }
 inline void forget_update_refusal() {}
 #endif
 

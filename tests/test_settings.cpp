@@ -728,6 +728,11 @@ void test_fx_playlists() {
   refused(R"({"schema":1,"fxlists":[{"n":"Party","fx":[{"e":"Matrix","s":"fast"}]}]})", "speed as text");
   refused(R"({"schema":1,"fxlists":[{"n":"Party","fx":[{"e":"Matrix","i":300}]}]})", "intensity past 255");
   refused(R"({"schema":1,"fxlists":[{"n":"Party","shuffle":1}]})", "shuffle as a number");
+  in = import(R"({"schema":1,"fxlists":[{"n":"Disco","shuffle":true,"fx":[{"e":"Matrix"}],"was":"Party"},{"n":"New","was":""}]})");
+  fx = find(in, SetKind::FX_LISTS);
+  SCHECK(fx != nullptr && fx->text == "Disco=Matrix||128|128|15,@shuffle,@was:Party;New=,@was:", "was came back as %s",
+         fx != nullptr ? fx->text.c_str() : "nothing");
+  refused(R"({"schema":1,"fxlists":[{"n":"Party","was":1}]})", "was as a number");
   // Which one plays isn't a setting (set_key_once): a document naming one
   // plays nothing and lists it as left out.
   in = import(R"({"schema":1,"fxlist":2})");
@@ -927,6 +932,12 @@ void test_playlists() {
          "no lg keeps the playlist's sports: %s", lists != nullptr ? lists->text.c_str() : "nothing");
   refused(R"({"schema":1,"lists":[{"n":"A","t":[],"lg":"nfl"}]})", "lg as text");
   refused(R"({"schema":1,"lists":[{"n":"A","t":[],"lg":[2]}]})", "a league as a number");
+  // What a renamed playlist was called, and a new one's "" (playlists.h ListName).
+  in = import(R"({"schema":1,"lists":[{"n":"Sundays","t":["nfl:6"],"lg":[],"was":"Sun, late"},{"n":"New","t":[],"was":""},{"n":"Old","t":[],"lg":[]}]})");
+  lists = find(in, SetKind::LISTS);
+  SCHECK(lists != nullptr && lists->text == "Sundays=nfl:6,@was:Sun, late;New=,@lg,@was:;Old=",
+         "was came back as %s", lists != nullptr ? lists->text.c_str() : "nothing");
+  refused(R"({"schema":1,"lists":[{"n":"A","t":[],"was":1}]})", "was as a number");
   // The export writes only what is set, so a backup from firmware without
   // the options reads the same (settings_from_state).
   JsonDocument state, exported;

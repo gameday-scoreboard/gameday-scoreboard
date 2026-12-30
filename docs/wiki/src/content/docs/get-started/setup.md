@@ -13,7 +13,7 @@ Want the steps on paper? [Download the setup guide (PDF)](/setup-guide.pdf). It'
 
 Connect the power supply that came with the panel. The panel lights up with **GAME DAY** across the top and **Starting up** under it.
 
-A panel that isn't on Wi-Fi yet then shows **Scan to set up** and a QR code. On the 128x64 panel the QR code sits on the left half and the words **Scan to / set up / or open the / Game Day app** sit beside it. On a single 64x64 panel there is no room for both, so the words and the QR code take turns: about 5 seconds of words, then 8 seconds of QR code.
+A panel that isn't on Wi-Fi yet then shows **Scan to set up** and a QR code. On the 128x64 panel the QR code sits on the left half and the words **Scan to / set up / or open the / Game Day app** sit beside it. On a single 64x64 panel there is no room for both, so the words and the QR code take turns: about 5 seconds of words, then 8 seconds of QR code. If you built a bigger screen, see [how setup looks on it](/diy/panels/#bigger-screens-256x64-and-128x128).
 
 The QR code opens `https://app.gameday-scoreboard.com/setup`. On an iPhone, point the Camera at it: it opens the Game Day app if you have it, or the setup page in your browser if you don't.
 
@@ -104,7 +104,7 @@ The iPhone app looks for the panel on your Wi-Fi when the Bluetooth connection d
 
 ## Without the app: use the panel's hotspot
 
-While it shows **Scan to set up**, the panel also starts its own Wi-Fi network, named **Game Day** plus six letters and numbers, like `Game Day 2f6a70`. Once the hotspot is up, the panel takes a turn showing **Join Wi-Fi / Game Day**, those six characters and **to set up**, so you know which network is yours. Two panels in one house each get their own name.
+While it shows **Scan to set up**, the panel also starts its own Wi-Fi network, named **Game Day** plus six letters and numbers, like `Game Day 2f6a70`. Once the hotspot is up, the panel takes a turn showing **Join Wi-Fi / Game Day**, those six characters and **to set up** (on a 192x64, 256x64 or 128x128 screen, the network's name over **Join its Wi-Fi to set up**), so you know which network is yours. Two panels in one house each get their own name.
 
 1. On any phone or laptop, join that network. A setup page opens.
 2. Pick your Wi-Fi network and enter the password.

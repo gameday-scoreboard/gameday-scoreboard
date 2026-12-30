@@ -1,0 +1,3 @@
+- try [playlists]: Set a remote button to a playlist, then rename that playlist on the device page. The button still plays it
+- try: Rename a playlist that has **Plays on** hours, during those hours. The panel keeps playing it
+- bench: with a phone app from before this change, renaming a playlist in place still keeps its remote button and its hours

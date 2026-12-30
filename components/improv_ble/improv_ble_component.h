@@ -105,12 +105,12 @@ class ImprovBLEComponent final : public Component,
   bool handover_failed() const { return this->handover_failed_; }
   // The network the last failed handover tried, and millis() when it failed
   // (0 for none). The setup screen says so for a while (pages/boot.yaml).
-  // GAMEDAY: also the network of the latest try of one not saved yet
-  // (set_trying_unsaved()), named from its start, so its "didn't join"
-  // doesn't read a station list ESPHome blanks while it rescans.
-  const std::string &failed_ssid() const { return this->failed_ssid_; }
+  // GAMEDAY: also the network of a try of one not saved yet
+  // (set_trying_unsaved()) once it failed, named from its start, so its
+  // "didn't join" doesn't read a station list ESPHome blanks while it rescans.
+  const char *failed_ssid() const { return this->typed_.named ? this->unsaved_ssid_ : this->failed_ssid_.c_str(); }
   // GAMEDAY: that network while its try goes on, else nullptr.
-  const char *unsaved_ssid() const { return this->lost_unsaved_.load() ? this->failed_ssid_.c_str() : nullptr; }
+  const char *unsaved_ssid() const { return this->lost_unsaved_.load() ? this->unsaved_ssid_ : nullptr; }
   uint32_t failed_ms() const { return this->failed_ms_; }
   // Bluetooth links open right now, as Bluedroid counts them; 0 while
   // Bluedroid is down. A phone's link can outlast its BLE server client by a
@@ -151,7 +151,8 @@ class ImprovBLEComponent final : public Component,
   // about the saved networks only. From components/saved_networks, on the
   // main loop, which ends it once that network is out of the live list or
   // saved. ssid names the network a try starts on (nullptr to end one).
-  void set_trying_unsaved(bool trying, const char *ssid = nullptr);
+  // again: with the same name and password as the try still going.
+  void set_trying_unsaved(bool trying, const char *ssid = nullptr, bool again = false);
   // A network typed by hand (the hotspot page, or sent over USB) is being
   // joined, or millis() when its join failed (0 for none), as the start-up
   // screen works it out (components/gameday/typed_join.h). Main loop only.
@@ -225,6 +226,7 @@ class ImprovBLEComponent final : public Component,
   bool authorizing_press_{false};    // see take_authorizing_press()
   bool handover_failed_{false};      // see handover_failed()
   bool advertising_paused_{false};   // see pause_advertising()
+  char unsaved_ssid_[wifi::SSID_BUFFER_SIZE]{};  // see unsaved_ssid()
   uint32_t failed_ms_{0};            // see failed_ms()
   std::string failed_ssid_;          // see failed_ssid()
   std::function<bool()> restore_networks_;  // see set_restore_networks()

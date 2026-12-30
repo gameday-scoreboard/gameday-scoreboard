@@ -70,7 +70,7 @@ The line on the ground shows one thing at a time and moves on to the next every 
 4. The humidity, like **Humidity 48%**.
 5. The next sunset, like **Sunset 5:22 PM**, or the sunrise when that comes first. On a single 64x64 panel a sunrise from 10 AM on, as in Alaska in winter, is **Rise 10:15** so it fits.
 
-When rain, snow or storms have a 50% chance or more in the next 12 hours, the chance of rain's turn says when they start instead, in color, like **Storms after 4 PM** or **Rain now**, and the wind gets a turn of its own. While a game of your team or a favorite is live, every other turn is its score and clock, like **DAL 21 PHI 17  4:12 - 3rd** (**DAL 21-17** on a single 64x64 panel); two live games take those turns in turn. The rest of the line keeps coming up either way, so on a rainy game day you still see the high and low and the next hours.
+When rain, snow or storms have a 50% chance or more in the next 12 hours, the chance of rain's turn says when they start instead, in color, like **Storms after 4 PM** or **Rain now**, and the wind gets a turn of its own. When it's 32°F (0°C) or colder and the forecast gives a chance but doesn't say which kind, the line says **Snow**. While a game of your team or a favorite is live, every other turn is its score and clock, like **DAL 21 PHI 17  4:12 - 3rd** (**DAL 21-17** on a single 64x64 panel); two live games take those turns in turn. The rest of the line keeps coming up either way, so on a rainy game day you still see the high and low and the next hours.
 
 The wind is in mph when the page shows °F and in km/h with °C. A turn the forecast has nothing for is skipped.
 
