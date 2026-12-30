@@ -375,15 +375,16 @@ script:
     then:
       - lambda: |-
           const auto shape = gameday::boot_shape();
-          const std::string text[4] = {::espn::boot_text(shape, la), ::espn::boot_text(shape, lb),
-                                       ::espn::boot_text(shape, lc), ::espn::boot_text(shape, ld)};
+          const int layout = id(boot_layout_side);
+          const std::string text[4] = {::espn::boot_text(shape, layout, 0, la), ::espn::boot_text(shape, layout, 1, lb),
+                                       ::espn::boot_text(shape, layout, 2, lc), ::espn::boot_text(shape, layout, 3, ld)};
           lv_obj_t *const lines[4] = {id(boot_la), id(boot_lb), id(boot_lc), id(boot_ld)};
           bool bar = busy;
           if (shape != ::espn::BootShape::CARD) {
             // The whole of a bigger screen, sized to these words.
             const char *const words[4] = {text[0].c_str(), text[1].c_str(), text[2].c_str(), text[3].c_str()};
             const auto plan = ::espn::boot_plan(shape, (int) lv_display_get_horizontal_resolution(lv_display_get_default()),
-                                                id(boot_layout_side), words, busy);
+                                                layout, words, busy);
             gameday::boot_apply({id(boot_title), id(boot_rule), id(boot_bar),
                                  {lines[0], lines[1], lines[2], lines[3]},
                                  id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(), id(spleen_16)->get_lv_font(),

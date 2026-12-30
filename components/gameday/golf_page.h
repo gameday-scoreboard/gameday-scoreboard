@@ -771,8 +771,9 @@ inline void golf_order(GolfPageState &ps) {
 }
 
 // Takes a new read into the state: the read before becomes `before`, and a
-// change in anybody's total waits for the race's next turn. A new event or
-// tour starts over.
+// change in anybody's total waits for the race's next turn. A read that moves
+// nobody (a favorites edit asks for one) leaves a change that waits or plays as
+// it is. A new event or tour starts over.
 inline void golf_take_read(GolfPageState &ps, const GolfBoard &b) {
   if (b.read_epoch == ps.read_epoch && (int) b.league == ps.league)
     return;
@@ -780,6 +781,20 @@ inline void golf_take_read(GolfPageState &ps, const GolfBoard &b) {
   ps.read_epoch = b.read_epoch;
   ps.league = (int) b.league;
   snprintf(ps.event, sizeof(ps.event), "%s", b.event);
+  // What that change plays from, put back below if this read moves nobody
+  const bool waits = ps.change;
+  const bool pending = same && (ps.change || ps.playing) && ps.nbefore > 0;
+  GolfSeen held[kGolfRowsMax];
+  uint8_t held_order[kGolfRowsMax];
+  char held_word[sizeof(ps.word_before)];
+  const uint8_t held_n = ps.nbefore;
+  const uint16_t held_top = ps.ntop_before;
+  const bool held_live = ps.live_before;
+  if (pending) {
+    memcpy(held, ps.before, sizeof(held));
+    memcpy(held_order, ps.order_before, sizeof(held_order));
+    memcpy(held_word, ps.word_before, sizeof(held_word));
+  }
   memcpy(ps.before, ps.now, sizeof(ps.now));
   memcpy(ps.order_before, ps.order, sizeof(ps.order));
   ps.nbefore = same ? ps.nnow : 0;
@@ -829,6 +844,15 @@ inline void golf_take_read(GolfPageState &ps, const GolfBoard &b) {
       if (ps.before[k].id == ps.now[i].id && ps.before[k].total != ps.now[i].total)
         moved = true;
   ps.change = moved;
+  if (moved || !pending)
+    return;
+  memcpy(ps.before, held, sizeof(held));
+  memcpy(ps.order_before, held_order, sizeof(held_order));
+  memcpy(ps.word_before, held_word, sizeof(held_word));
+  ps.nbefore = held_n;
+  ps.ntop_before = held_top;
+  ps.live_before = held_live;
+  ps.change = waits;
 }
 
 // The climb chart needs the top five's places after rounds 1 to 3, so it

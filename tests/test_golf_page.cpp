@@ -693,6 +693,34 @@ static void test_broadcast_change() {
     CHECK_EQ(sq.at(8.0f).lit(0, 81, 127, 127), 0);  // three golfers, nobody under them
   }
   {
+    // Another read with the same scores, before the turn that plays the change
+    // or in the middle of it (a favorites edit asks for one): every frame is
+    // the one the page draws without it.
+    GolfBoard repeat = solo;
+    repeat.read_epoch = 500;
+    for (bool square : {true, false})
+      for (float lands : {5.0f, 3.85f}) {
+        const bool waiting = lands == 5.0f;
+        TablePage once(square, tie), twice(square, tie);
+        once.read(solo, 3.0f);
+        twice.read(solo, 3.0f);
+        if (waiting)
+          CHECK(twice.read(repeat, lands).px == once.at(lands).px);
+        once.next_turn();
+        twice.next_turn();
+        for (float t : {1.0f, 3.6f, 3.85f, 4.1f, 6.0f, 6.3f, 8.0f}) {
+          const Pic want = once.at(t);
+          if (!waiting && t == lands)
+            twice.read(repeat, t);
+          CHECK(twice.at(t).px == want.px);
+        }
+        once.next_turn();
+        twice.next_turn();
+        CHECK(twice.at(3.85f).px == once.at(3.85f).px);  // played once, not again
+        CHECK(twice.at(3.85f).px == twice.at(8.0f).px);
+      }
+  }
+  {
     TablePage st(false, tie);
     const Pic even = st.at(1.0f);
     save(even, "table_tie_strip");

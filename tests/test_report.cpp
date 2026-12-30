@@ -177,9 +177,10 @@ static void keep_tests() {
 }
 
 static std::string scrub(std::string s, const char *const *names = nullptr, size_t n_names = 0) {
-  size_t n = s.size();
-  for (size_t i = 0; i < n_names; i++)
-    n = espn::scrub_name(&s[0], n, names[i]);
+  size_t n = espn::scrub_names(&s[0], s.size(), [&](auto name) {
+    for (size_t i = 0; i < n_names; i++)
+      name(names[i]);
+  });
   n = espn::scrub_patterns(&s[0], n);
   check(n <= s.size(), "scrub never grows text");
   s.resize(n);
@@ -207,6 +208,23 @@ static void names_in_names_tests() {
     scrub(longest.c_str());
   }));
   check_eq(s, "on <wifi> ab", "a 32 character name");
+}
+
+// A network nearby named like the log's own words, over the name after them:
+// both are looked for in the line as it was logged.
+static void names_over_words_tests() {
+  const char *const line = "[W][wifi:1174]: Disconnected ssid='Attic Loft' bssid=aa:bb:cc:dd:ee:ff reason='x'";
+  const char *const near[] = {"Disconnected ssid='A"};
+  check_eq(scrub(line, near, 1), "[W][wifi:1174]: <wifi>' bssid=<mac> reason='x'", "over the marker, the name on no list");
+  const char *const saved[] = {"Attic Loft", "Disconnected ssid='A"};
+  check_eq(scrub(line, saved, 2), "[W][wifi:1174]: <wifi>' bssid=<mac> reason='x'", "over the marker, the name saved");
+  // Each name overlaps the next, and none of them is whole in what the others leave
+  const char *const chain[] = {"to Att", "Attic", "ic Loft", "Loft now"};
+  check_eq(scrub("joined to Attic Loft now, ok", chain, 4), "joined <wifi>, ok", "names that overlap go as one");
+  const char *const two[] = {"Attic", "Loft5"};
+  check_eq(scrub("AtticLoft5 AtticAttic", two, 2), "********** **********", "names side by side");
+  const char *const stand[] = {"Attic Loft", "wifi", "<wifi>"};
+  check_eq(scrub("on Attic Loft", stand, 3), "on <wifi>", "a name like what stands for one");
 }
 
 static void scrub_tests() {
@@ -415,6 +433,7 @@ int main() {
   keep_tests();
   scrub_tests();
   names_in_names_tests();
+  names_over_words_tests();
   failed_join_tests();
   repeat_tests();
   repeat_busy_tests();
