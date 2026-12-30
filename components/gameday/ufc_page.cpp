@@ -76,7 +76,7 @@ uint32_t GamedayComponent::ufc_held_() const {
 }
 
 int GamedayComponent::ufc_pick_() const {
-  return ::espn::ufc_pick(this->ufc_.card, this->ufc_held_(), this->ufc_.follow);
+  return ::espn::ufc_pick(this->ufc_.card, this->ufc_held_(), this->ufc_.follow, this->ufc_chip_());
 }
 
 // The page is playing a bout's result or a knockdown, or is about to
@@ -170,6 +170,7 @@ void GamedayComponent::start_ufc_job_() {
   j.ufc_held = ::espn::ufc_read_held(this->ufc_.card, this->ufc_.shown, this->ufc_held_());
   j.ufc_have = this->ufc_.info.bout;
   j.ufc_follow = this->ufc_.follow;
+  j.ufc_any = this->ufc_chip_();
   j.ufc_now = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
   this->ufc_.no_clock = j.ufc_now == 0;
   j.ufc_tape[0] = this->ufc_.tape[0];
@@ -305,9 +306,9 @@ void GamedayComponent::apply_ufc_job_() {
       ESP_LOGI(TAG, "UFC: on the board, %s vs %s, %s", d.card.bout[pick].red.name, d.card.bout[pick].blue.name,
                ::espn::ufc_state_key(d.card.bout[pick].state));
   }
-  // The followed fighters changed while this read ran, so it read the tape
-  // and details for a bout that may not be the board's: read again now
-  if (memcmp(&j.ufc_follow, &d.follow, sizeof(d.follow)) != 0) {
+  // The followed fighters or the chip changed while this read ran, so it read
+  // the tape and details for a bout that may not be the board's: read again now
+  if (memcmp(&j.ufc_follow, &d.follow, sizeof(d.follow)) != 0 || j.ufc_any != this->ufc_chip_()) {
     d.read_ms = 0;
     ESP_LOGI(TAG, "UFC: the follow changed during the read, reading again");
   }

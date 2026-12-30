@@ -48,14 +48,31 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 - 🖼️ Waveshare panels updated over Wi-Fi get the **Pictures** tab, with room for a whole library of pictures and GIFs instead of 4
 - 🔖 Open the device page at an address you pick, like `scoreboard.local`: type a name under **Your own address**, under **Name and address** on the Device tab. The address the panel came with still works, and the Game Day app keeps using it
 - 🪧 **Posters**, a new **Look** for the Weather page: the UV index, wind gusts, when storms start, today's rain, snow, the moon and more take turns, each as big as fits over a moving picture. Pick it under **Weather** on the Display tab
+- ⛳ On a 128x128 or 256x64 screen, the **Golf** page's leaderboard looks like the one on a golf broadcast: a table with the round, each golfer's place, flag, holes played and total, and a tall gold row for whoever leads alone
 
 ### 🐛 Fixes
 
+- 🔳 The start-up and Wi-Fi setup screens fill 128x128, 192x64 and 256x64 screens, where they sat in the top left corner. The QR code on a 128x128 is half again as big
+- ⛳ Follow an LPGA golfer and the **Golf** page now comes up for the whole round while they're still in the tournament, where it never did. The same goes for the DP World Tour when ESPN says a round is being played
+- 🛜 A panel that lost its Wi-Fi no longer stays on **Joining** for good after a wrong password on its **Game Day** hotspot page with every saved network forgotten, and that page asks about the same network the panel names
+- 💬 A long message sent with **Show a message** stays up until its last line has been shown
 - ⛈️ A heavy thunderstorm says **Storms** with its picture on the **Weather** page and card, where the words were missing
 - 📍 A town the panel couldn't start looking up, short on memory at that moment, is tried again by itself. **Weather** and **Flights** waited for it until you typed the town again or restarted the panel
+- 🗂️ Delete a playlist with a whole sport in it while the panel is going round old finals, and your team's live game comes up right away. The finals used to stay
+- 📶 After **Reset Wi-Fi**, a network you save on the hotspot page while the panel is still trying one from the app is no longer dropped
+- 🎮 A playlist you add on the device page never takes over the remote button or the hours of one that went away at the same time
+- 📊 Two or more of your teams' finals taking turns now show their **Game leaders** card and win chance chart too, not only the board and the line score
+- ❄️ On a freezing day the **Weather** page says snow is on the way, like **Snow after 5 PM**, where it could say rain
+- 🌙 A dimmed night no longer stays bright for a race, a golf round or a bout when the panel can't get its scores
 - 🔑 When the app and the panel's hotspot page give it different passwords for the same Wi-Fi, the panel keeps the one that worked. The app's typo could hold up the next start by a minute
 - 🏈 With **Last play** on, the device page's Home says the last play once when the live picture isn't up, where it said it twice
+- 🥊 With the **UFC** chip on in Live games, the panel shows the bout that's on, from the first prelim on, where it counted down to the main event all evening
+- 🏈 **Jump to the action** with **Sync with my TV** on stays on the game long enough to show and celebrate a score that was still waiting
 - ⚽ A soccer scorer with a long name keeps the whole name on the latest goal row: the added minutes make room first, then the minute
+- 🏈 Two or four games at once on a 192x64 screen fill the third panel, with your favorites' next games or the time and date, where it stayed dark
+- 📜 The scoring plays on the halftime and final ticker stay, with their names, when ESPN sends an old score for a while
+- 🏐 With two or four games on the panel, the first point of a new volleyball set blinks gold like every other point
+- 🗓️ On the **Pictures** tab, a tap no longer undoes a change you just made when the panel's answer got lost
 
 ## v2026.12.2
 
