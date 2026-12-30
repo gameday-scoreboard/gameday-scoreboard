@@ -7163,6 +7163,9 @@ test("the game events card saves the heads-up and the webhook, refuses https, an
   await expect(page.locator("#evPregame")).toHaveValue("15");
   await page.locator("#evPregame").selectOption("30");
   await expectSet(request, { pregame: "30" });
+  // Said once the panel is read back: wait for it, or it can land on top of
+  // the next message
+  await expect(page.locator("#toast")).toHaveText("Heads-up 30 minutes before the start");
 
   await page.locator("#evHook").fill("https://example.com/hook");
   await page.locator("#evSave").click();
@@ -7170,6 +7173,7 @@ test("the game events card saves the heads-up and the webhook, refuses https, an
   await page.locator("#evHook").fill("http://192.168.1.20:1880/gameday");
   await page.locator("#evSave").click();
   await expectSet(request, { hook: "http://192.168.1.20:1880/gameday" });
+  await expect(page.locator("#toast")).toHaveText("Events go to that address too");
   await expect(page.locator("#evHookRead")).toHaveText("Nothing posted yet. The next event goes there.");
 
   await page.locator("#evTest").click();
