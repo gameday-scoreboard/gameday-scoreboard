@@ -60,13 +60,14 @@ constexpr ArStar kArStars[] = {
     {15367, 2114, 45}, {33229, -2262, 45}, {36360, -2317, 45},
 };
 
-// How each screen is laid out: degrees across it, the horizon's row, and how
-// big the planes are.
-struct ArFit { float view; int hz; float grow; };
+// How each screen is laid out: degrees across it, the horizon's row, the row
+// for straight up, and how big the planes are. 128x128 has its words in the
+// four corners, over the scene.
+struct ArFit { float view; int hz, top; float grow; };
 inline ArFit ar_fit(const F1Frame &f) {
-  if (f.w < 128) return {110, 36, 0.8f};
-  if (f.h >= 128) return {150, 92, 1.3f};
-  return {f.w >= 256 ? 290.0f : f.w >= 192 ? 230.0f : 170.0f, 46, 1};
+  if (f.w < 128) return {110, 36, 7, 0.8f};
+  if (f.h >= 128) return {150, 108, 23, 1.3f};
+  return {f.w >= 256 ? 290.0f : f.w >= 192 ? 230.0f : 170.0f, 46, 7, 1};
 }
 
 // ---- Which way the view faces ----------------------------------------------
@@ -144,8 +145,8 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
   const bool clock = s.utc > kArClockSet && std::isfinite(lat) && std::isfinite(lon); const FlSun sun = clock ? fl_sun(lat, lon, s.utc) : FlSun{-90, 0};
   const ArLight li = ar_light(sun.up_deg);
   auto X = [&](float az) { return mx + (fl_wrap360(az - v.mid + 180) - 180) * ppd; };
-  // Square root, so the planes low down still separate; straight up is the top
-  auto Y = [&](float up) { return hz - 5 - sqrtf(std::min(90.0f, std::max(0.0f, up)) / 90) * (hz - 12); };
+  // Square root, so the planes low down still separate
+  auto Y = [&](float up) { return hz - 5 - sqrtf(std::min(90.0f, std::max(0.0f, up)) / 90) * (hz - 5 - fit.top); };
 
   f.nt = 0;
   int near[256]; float warm[256];
@@ -157,7 +158,7 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
   int glow[256]; for (int x = 0; x < f.w; x++) glow[x] = (int) (warm[x] * 256);
   for (int y = 0; y < f.h; y++) {
     uint16_t *row = f.px + y * st;
-    if (y > hz) { memset(row, 0, f.w * sizeof(*row)); continue; }
+    if (y > hz) { std::fill(row, row + f.w, f.h >= 128 ? land : (uint16_t) 0); continue; }
     const float k = (float) y / hz;
     const int r = 4 + 14 * k + li.day * (6 + 42 * k), g = 7 + 20 * k + li.day * (28 + 66 * k), b = 26 + 44 * k + li.day * (66 + 46 * k);
     const int gr = (int) (190 * k * k * k), gg = gr * 62 / 190, gb = gr * 34 / 190; const uint16_t plain = f1_565(r << 16 | g << 8 | b);
@@ -213,6 +214,7 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
   // Names in the sky: the plane the words are about, and others with room
   if (f.w >= 128) {
     int box[4][3], n = 0; const int most = f.w / 64;
+    const int over = f.h < 128 ? 0 : s.quiet ? 22 : 13;  // below the words at the top
     uint16_t done = 0;
     for (int t = 0; t < sky.n && n < most; t++) {
       int i = t == 0 ? best : -1; float d = 1e9f;
@@ -220,7 +222,7 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
       done |= 1 << i;
       const Plane &p = sky.p[i]; const float x = X(p.brg_deg), y = Y(plane_elev_deg(p)); if (x < 4 || x > f.w - 4) continue;
       const char *w = plane_label(p); const int ww = f1_text_w(w, F1Font::F8), up = (int) ((i == s.card ? 16 : 13) * fit.grow);
-      const int tx = std::min(f.w - 1 - ww, std::max(1, (int) lroundf(x) - ww / 2)), ty = y >= up ? lroundf(y) - up : lroundf(y) + (int) (6 * fit.grow);
+      const int tx = std::min(f.w - 1 - ww, std::max(1, (int) lroundf(x) - ww / 2)), ty = y - up >= over ? lroundf(y) - up : lroundf(y) + (int) (6 * fit.grow);
       bool room = true; for (int q = 0; q < n; q++) room = room && (tx > box[q][0] + box[q][1] + 3 || box[q][0] > tx + ww + 3 || abs(ty - box[q][2]) > 8);
       if (t > 0) for (int q = 0; q < sky.n; q++) {  // nor over another plane
         const float cx = X(sky.p[q].brg_deg), cy = Y(plane_elev_deg(sky.p[q])), half = (q == s.card ? 15 : 9) * fit.grow;
@@ -240,7 +242,7 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
   if (s.quiet) {  // nothing within the owner's distance: how far off this one is matters more than its height
     dist_text(alt, sizeof alt, p.dist_km, s.metric);
     snprintf(rt, sizeof rt, "%s", s.radius);
-    char q[26]; snprintf(q, sizeof q, f.w < 128 ? "Quiet sky" : "Quiet sky, out %s", rt); f1_text(f, 1, 0, q, kFlGrey);
+    char q[26]; snprintf(q, sizeof q, f.w < 128 ? "Quiet sky" : "Quiet sky, out %s", rt); f1_text(f, 1, f.h >= 128 ? 13 : 0, q, f.h >= 128 ? kFlLight : kFlGrey);
     rt[0] = 0;
   } else alt_text(alt, sizeof alt, p, s.metric);
   if (best == s.card && s.route != nullptr) snprintf(rt, sizeof rt, "%s > %s", s.route->from, s.route->to);
@@ -252,8 +254,8 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
   }
   flr_tight(alt);
   if (f.h >= 128) {
-    f1_text(f, 1, 104, plane_label(p), rgb_of(s, best), F1Font::F12);
-    f1_text(f, 127, 104, rt[0] ? rt : p.type, kFlWhite, F1Font::F12, F1Align::RIGHT);
+    f1_text(f, 1, 0, plane_label(p), rgb_of(s, best), F1Font::F12);
+    f1_text(f, 128, 0, rt[0] ? rt : p.type, kFlWhite, F1Font::F12, F1Align::RIGHT);
   } else if (f.w >= 192) {
     f1_text(f, 84, 56, rt[0] ? rt : p.type, kFlLight);
     if (f.w >= 256 && rt[0]) f1_text(f, 140, 56, p.type, kFlGrey);

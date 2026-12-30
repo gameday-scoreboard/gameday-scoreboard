@@ -111,11 +111,11 @@ static void test_polaris() {
   const int z[2] = {128, 128};
   for (int64_t utc : {kLate, kLate + 4 * 3600}) {
     const F1Frame f = draw(z, sc, 0, utc);
-    // sqrt(32.78 / 90) = 0.604 of the 86 rows over row 87: row 35
+    // sqrt(32.78 / 90) = 0.604 of the 102 rows over row 103: row 41
     int best = 0;
-    for (int y = 33; y <= 37; y++)
+    for (int y = 39; y <= 43; y++)
       for (int x = 62; x <= 66; x++) best = std::max(best, light(px(f, x, y)));
-    CHECK(best > light(px(f, 64, 45)) + 8);
+    CHECK(best > light(px(f, 64, 51)) + 8);
   }
 }
 
@@ -211,6 +211,44 @@ static void test_names() {
   CHECK(text(f, "SWA1555") != nullptr && text(f, "JTL939") == nullptr);
 }
 
+// 128x128 has its words in the four corners, over the scene, and no plane's
+// name runs into them however high the plane is.
+static void test_corners() {
+  Scene sc;
+  scene(sc);
+  Route rt;
+  rt.found = true;
+  strcpy(rt.from, "OKC");
+  strcpy(rt.to, "DFW");
+  for (int quiet = 0; quiet < 2; quiet++)
+    for (int alt = 500; alt < 42000; alt += 1500)
+      for (int mid = 0; mid < 360; mid += 15) {
+        sc.s.quiet = quiet;
+        sc.s.route = &rt;
+        sc.s.radius = "50 mi";
+        for (int i = 0; i < sc.sky.n; i++) sc.sky.p[i].alt_ft = alt + i * 700;
+        const F1Frame f = draw(kSizes[4], sc, mid, kNoon);
+        int corner[4] = {};
+        for (int i = 0; i < f.nt; i++) {
+          const F1Text &a = f.t[i];
+          const int w = f1_text_w(a.s, a.font), h = a.font == F1Font::F12 ? 12 : 8;
+          corner[0] += a.x <= 1 && a.y == 0;
+          corner[1] += a.x + w >= 127 && a.y == 0;
+          corner[2] += a.x <= 1 && a.y == 120;
+          corner[3] += a.x + w >= 127 && a.y == 120;
+          for (int j = 0; j < i; j++) {
+            const F1Text &b = f.t[j];
+            CHECK(a.x >= b.x + f1_text_w(b.s, b.font) || b.x >= a.x + w || a.y >= b.y + (b.font == F1Font::F12 ? 12 : 8) ||
+                  b.y >= a.y + h);
+          }
+        }
+        for (int c : corner) CHECK(c == 1);
+      }
+  // The ground goes down to the last row
+  const F1Frame f = draw(kSizes[4], sc, 0, kNoon);
+  CHECK(px(f, 90, 127) != 0 && px(f, 90, 127) == px(f, 90, 112));
+}
+
 // The fast side view is the shared one, to within a step or two of colour.
 static void test_side() {
   static uint16_t was[128 * 64];
@@ -252,6 +290,7 @@ int main() {
   test_words();
   test_side();
   test_names();
+  test_corners();
   test_every_size();
   return done("test_flights_around");
 }
