@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "games_column.h"
 #include "games_field.h"
 
 using namespace espn;
@@ -802,7 +803,72 @@ static void test_narrow_row_words() {
     }
 }
 
+// Three in a row: the two modules on the left draw as a 128x64 screen does,
+// and the third has the next two games, or the time and date.
+static void test_column() {
+  CHECK(games_column(192, 64));
+  for (const Size &z : kSizes)
+    CHECK(!games_column(z.w, z.h));
+  CHECK(!games_column(64, 64));
+
+  OtherView games{}, none{};
+  games.n = 3;  // more than fit: the third isn't drawn
+  for (size_t i = 0; i < 3; i++) {
+    OtherRow &r = games.rows[i];
+    // The longest each line gets
+    snprintf(r.away, sizeof(r.away), "MMMM 188");
+    snprintf(r.home, sizeof(r.home), "WWWWW 88");
+    snprintf(r.status, sizeof(r.status), "Wed 12:30P");
+    r.away_rgb = 0xFF0000, r.home_rgb = 0x0000FF, r.status_rgb = i == 2 ? 0x00FF00 : 0xFFFFFF;
+  }
+  OtherClock clock;
+  struct tm now {};
+  now.tm_hour = 12, now.tm_min = 59, now.tm_mon = 8, now.tm_mday = 30, now.tm_wday = 3;
+  other_clock(clock, now, true);
+
+  Spot s[kTilesMax] = {spot(1, 0xE00000, 0x0000E0), spot(2, 0xE00000, 0x0000E0), spot(3, 0xE00000, 0x0000E0),
+                       spot(4, 0xE00000, 0x0000E0)};
+  for (int n = 2; n <= 4; n += 2)
+    for (int look = 0; look < 3; look++)
+      for (int k = 0; k < 3; k++) {
+        GamesIn in;
+        in.spot = s;
+        in.n = (uint8_t) n;
+        Screen two(128, 64), three(192, 64);
+        GamesCanvas c = two.canvas();
+        kLooks[look](c, in);
+        c = three.canvas();
+        c.w = 128;
+        kLooks[look](c, in);
+        c.w = 192;
+        games_column_draw(c.tile(128, 0, 64, 64), k == 0 ? games : none, k == 2 ? nullptr : &clock);
+        CHECK(three.margin_clean() && three.all_painted());
+        bool same = true;
+        int lit = 0, edge = 0;
+        for (int y = 0; y < 64; y++) {
+          for (int x = 0; x < 128; x++)
+            same = same && three.at(x, y) == two.at(x, y);
+          for (int x = 128; x < 192; x++)
+            lit += three.at(x, y) != 0 ? 1 : 0;
+          // Clear of the picture beside it, and of the screen's end
+          for (int x : {128, 129, 190, 191})
+            edge += three.at(x, y) != 0 ? 1 : 0;
+        }
+        CHECK(same);
+        CHECK(edge == 0);
+        CHECK(k == 2 ? lit == 0 : lit > 150);
+        if (k != 0)
+          continue;
+        for (int i = 0; i < 2; i++) {
+          CHECK(three.mostly(0, 128, 2 + 32 * i, 64, 8) > 50);
+          CHECK(three.mostly(2, 128, 12 + 32 * i, 64, 8) > 50);
+        }
+        CHECK(three.mostly(1, 128, 0, 64, 64) == 0);
+      }
+}
+
 int main() {
+  test_column();
   test_every_board();
   test_bold_digits();
   test_letters_whole();

@@ -664,6 +664,31 @@ static void test_off_board() {
   CHECK(!rot_off_board(none, p, 1));
   p.up = p.now = true;
   CHECK(rot_off_board(none, p, 1));
+
+  // Its only picture is gone: the Scoreboard is up in its place, with the
+  // picture kept up too, until the picture can go up again
+  for (uint8_t keep : {0, 1}) {
+    Panel a("A=lib:3|20");
+    a.in.keep = keep;
+    CHECK(rot_off_board(a.l(), a.p, keep));  // turned on, nothing up yet
+    a.run(5);
+    CHECK(a.on == 0 && rot_off_board(a.l(), a.p, keep));
+    a.in.can = 0;
+    a.in.lost = true;
+    a.run(1);
+    CHECK(a.on == -1 && a.moves == 2);
+    CHECK(!rot_off_board(a.l(), a.p, keep));
+    a.run(600);
+    CHECK(!rot_off_board(a.l(), a.p, keep));
+    a.in.can = 1;
+    a.run(1);
+    CHECK(a.on == 0 && rot_off_board(a.l(), a.p, keep));
+  }
+  // The row up is taken out: it is on the screen until the next step
+  Panel c("A=clock|30,weather|30");
+  c.run(35);
+  c.edit("A=clock|30");
+  CHECK(c.p.left && rot_off_board(c.l(), c.p, 0));
 }
 
 int main() {
