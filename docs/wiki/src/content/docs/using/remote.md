@@ -66,7 +66,7 @@ During the [night schedule](/using/brightness-and-clock/)'s hours the remote can
 Buttons 1 to 4 are the first four teams in your favorites list, in order. While the remote is paired, the device page marks them **remote button 1** to **4** under **Favorites** on the Teams tab. Each button also turns on a panel that is off, unless its slot is empty.
 
 - In **Favorite teams**, a button jumps to that favorite. If its game is on, the panel stays on it; otherwise its card shows for a moment and the panel carries on through your favorites.
-- In **Live games**, a button switches the panel to Favorite teams and jumps to that favorite. A button set to **Live games** (below) switches it back.
+- In **Live games**, a button switches the panel to Favorite teams and jumps to that favorite. Its card comes up right away when the panel already has that team's game; **Loading scores** shows first when it has to read it. A button set to **Live games** (below) switches it back.
 - A button for an empty slot does nothing: a panel that is off stays off, and [night mode](/using/brightness-and-clock/#night-schedule) stays on.
 
 To change what a button does, reorder your favorites on the device page or in the app. See [Favorite teams](/using/favorites/).
