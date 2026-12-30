@@ -150,6 +150,19 @@ static void test_route() {
   for (int i = 0; i < f.nt; i++) left |= strstr(f.t[i].s, " min left") != nullptr;
   CHECK(left);
 
+  // Just off the ground the time left would be hours too long: the speed instead
+  std::swap(sc.route.from_lat, sc.route.to_lat), std::swap(sc.route.from_lon, sc.route.to_lon);
+  Plane &p = sc.sky.p[0];
+  p.gs_kt = 143, p.vrate_fpm = 1500;
+  for (int alt : {3000, 24000}) {
+    p.alt_ft = alt;
+    flt::globe(f, sc.s, kThere);
+    left = false;
+    for (int i = 0; i < f.nt; i++) left |= strstr(f.t[i].s, " left") != nullptr;
+    CHECK(left == (alt > 10000));
+    CHECK((text(f, "165 mph") != nullptr) == (alt < 10000));
+  }
+
   // The ends missing: as if there were no route
   sc.route.to_lon = NAN;
   flt::globe(f, sc.s, kThere);
