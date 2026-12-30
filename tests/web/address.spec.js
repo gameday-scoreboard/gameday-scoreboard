@@ -130,6 +130,7 @@ test("a backup that takes away the address the page is open at moves the page", 
 // address: something else has it.
 for (const [what, fail, addr, says] of [
   ["panel size", ["nosave"], "garage", "The panel restarted without that change. Try again."],
+  ["panel size or the empty address", ["nosave", "addrnosave"], "", "The panel restarted without that change, and couldn't remove its own address. Try again."],
   ["address", [], "printer", "Something else on your Wi-Fi uses printer.local, so that address wasn't restored."],
 ])
   test("a restore from the owner's address says at the original one that the " + what + " didn't come back", async ({ page, request, baseURL }) => {
@@ -166,10 +167,16 @@ test("after the restart of a restored panel size, a taken address is said", asyn
   await expect(page.locator("#ownNote")).toContainText("Something else on your Wi-Fi already uses that name.");
 });
 
-test("a new address another page took away meanwhile isn't opened", async ({ page, request, baseURL }) => {
+// What the new name finds: nothing, the panel by a lookup the browser kept
+// (it refuses that name), another panel, or a device of another kind.
+for (const [what, answer] of [
+  ["nothing has", (route) => route.abort("namenotresolved")],
+  ["the panel refuses", null],
+  ["another panel has", (route) => route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: { me: { name: "gameday-abc123" }, panels: [] } })],
+  ["another device has", (route) => route.fulfill({ status: 404, body: "" })],
+]) test("a new address another page took away meanwhile isn't opened: one " + what, async ({ page, request, baseURL }) => {
   await reset(request, { addr: "den" }, ["addrcheck"]);
-  // Nothing on the network has the new name, as the panel never took it.
-  await page.route((url) => url.hostname === "garage.local", (route) => route.abort("namenotresolved"));
+  if (answer) await page.route((url) => url.hostname === "garage.local", answer);
   await openRow(page, at(baseURL, "den.local"), "name");
   await page.locator("#ownAddr").fill("garage");
   await page.locator("#ownSave").click();
@@ -197,6 +204,29 @@ test("a read refused during a restore's restart doesn't move the page early", as
   // Any move to the original address: waitAtHome's carries what to check there.
   const moved = page.waitForRequest((r) => r.isNavigationRequest() && new URL(r.url()).hostname === NAME + ".local");
   refuse();
+  expect(new URL((await moved).url()).searchParams.get("want")).toContain('"panels":"1"');
+});
+
+test("a read refused before the restore's own answer is in doesn't move the page early", async ({ page, request, baseURL }) => {
+  await reset(request, { addr: "den" });
+  await openRow(page, at(baseURL, "den.local"), "backup");
+  let answer, taken;
+  const held = new Promise((r) => (answer = r)), applied = new Promise((r) => (taken = r));
+  await page.route("**/gameday/settings", async (route) => {
+    // Sent from here, where den.local isn't known: to the mock itself, as no other site's page.
+    const response = await route.fetch({ url: baseURL + "/gameday/settings", headers: { "content-type": "application/json" } });
+    taken();
+    await held;
+    await route.fulfill({ response });
+  });
+  // Any move to the original address: waitAtHome's carries what to check there.
+  const moved = page.waitForRequest((r) => r.isNavigationRequest() && new URL(r.url()).hostname === NAME + ".local");
+  await restore(page, { addr: "", panels: 1 });
+  await applied;
+  const refused = page.waitForResponse((r) => r.url().includes("/gameday/state") && r.status() === 403);
+  await request.post("/_push?name=" + encodeURIComponent("Game Status"));
+  await refused;
+  answer();
   expect(new URL((await moved).url()).searchParams.get("want")).toContain('"panels":"1"');
 });
 
