@@ -1,1 +1,1 @@
-- try: With a WiZmote paired and **Countdown to the next game** on under **What takes turns**, set Playing to Live games while no game is on. Wait until the board shows your first favorite's next game, one that is hours away or more, then press button 1. Its card comes up right away with no Loading scores, and within a minute the countdown takes a turn.
+- try: With a WiZmote paired and no game on, set Playing to Live games. When your first favorite's next game shows, press button 1. The card comes up with no Loading scores, and the countdown (if on) follows within a minute.
