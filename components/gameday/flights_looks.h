@@ -42,8 +42,6 @@ inline bool fl_look_moves(FlLook look) {
 // other sizes. Take a look out of here once it covers them.
 inline bool fl_look_fits(FlLook look, const F1Frame &f) {
   switch (look) {
-    case FlLook::SCOPE:
-    case FlLook::NEAREST:
     case FlLook::RIDE:
     case FlLook::NIGHT:
     case FlLook::GLOBE:
