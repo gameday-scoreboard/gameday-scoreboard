@@ -785,6 +785,7 @@ static void test_broadcast_big_tie() {
   nine.lead_n = 9;
   espn::detail::golf_take_read(ps, nine);
   CHECK(ps.change);
+  ps.change = false;  // its turn played it
   std::swap(nine.rows[0], nine.rows[4]);
   nine.read_epoch = 300;
   espn::detail::golf_take_read(ps, nine);
@@ -898,7 +899,12 @@ static void test_broadcast_reads() {
   b.rows[2].gone = GolfGone::LEFT;
   espn::detail::golf_take_read(ps, b);
   CHECK(ps.change);
+  // The same rows again: the change still waits, and once played doesn't come back
   b.read_epoch = 300;
+  espn::detail::golf_take_read(ps, b);
+  CHECK(ps.change);
+  ps.change = false;
+  b.read_epoch = 400;
   espn::detail::golf_take_read(ps, b);
   CHECK(!ps.change);
 }

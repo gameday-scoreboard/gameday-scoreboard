@@ -785,8 +785,8 @@ inline void golf_take_read(GolfPageState &ps, const GolfBoard &b) {
   const bool waits = ps.change;
   const bool pending = same && (ps.change || ps.playing) && ps.nbefore > 0;
   GolfSeen held[kGolfRowsMax];
-  uint8_t held_order[kGolfRowsMax];
-  char held_word[sizeof(ps.word_before)];
+  uint8_t held_order[kGolfRowsMax]{};
+  char held_word[sizeof(ps.word_before)]{};
   const uint8_t held_n = ps.nbefore;
   const uint16_t held_top = ps.ntop_before;
   const bool held_live = ps.live_before;
