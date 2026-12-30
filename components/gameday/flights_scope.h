@@ -215,7 +215,7 @@ inline void full(F1Frame &f, const FlScene &s) {
   const int x = 70, right = f.w - 1, room = right - x;
   if (w.overhead && f.w < 256) snprintf(w.where, sizeof w.where, "Over in %ds", w.secs);
   f1_text(f, x, 0, w.label, card_rgb(p), F1Font::F16);
-  const int after = x + f1_text_w(w.label, F1Font::F16), pic = f.w == 256 ? 56 : 40;
+  const int after = x + f1_text_w(w.label, F1Font::F16), pic = f.w == 256 ? 46 : 40;
   const F1Font sub = flr_fit(w.sub, room - pic - 4, F1Font::F16);
   f1_text(f, x, 17, w.sub, kFlWhite, sub);
   if (std::max(after, x + f1_text_w(w.sub, sub)) + 4 <= right - pic)
