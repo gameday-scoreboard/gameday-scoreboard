@@ -69,16 +69,43 @@ inline bool f1_on_for(const F1Weekend &w, int64_t now, bool follows_driver) {
   return s >= 0 && f1_counts(w.s[s].kind);
 }
 
-// Golf: a round is being played and a golfer the owner follows is on the
-// course: started the round (thru 1 to 17) and not cut or out. The PGA Tour's
-// golfers only: the LPGA's and the DP World Tour's documents list no holes,
-// so thru stays 0 there.
-inline bool golf_on_for(const GolfBoard &b) {
+// Golf: a round is being played and a golfer the owner follows is seen on the
+// course: started the round (thru 1 to 17) and not cut or out. This wakes the
+// panel and keeps a dimmed night bright, so on a tour that lists no holes
+// (golf_lists_holes) only a playoff does that.
+inline bool golf_on_course(const GolfBoard &b) {
   if (!b.valid || !b.round_live)
     return false;
   // A playoff lists no holes on any tour: a golfer in it counts throughout
   for (const GolfRow &r : b.rows)
     if (r.favorite && r.gone == GolfGone::NO && (r.in_playoff || (r.thru >= 1 && r.thru < 18)))
+      return true;
+  return false;
+}
+
+// Whether the document says how far each golfer is. The PGA Tour's does, with
+// nobody's first hole finished yet too. The LPGA's and the DP World Tour's
+// have listed none in any read recorded up to December 2026; one that does
+// goes by the holes like the PGA Tour's.
+inline bool golf_lists_holes(const GolfBoard &b) {
+  if (b.league == League::PGA)
+    return true;
+  for (const GolfRow &r : b.rows)
+    if (r.thru != 0 || r.scores.current_round != 0)
+      return true;
+  return false;
+}
+
+// Golf's page for a golfer the owner follows: while they are on the course,
+// or for the whole round where the tour lists no holes, since nothing says
+// when they finish. A playoff there is only for the golfers in it.
+inline bool golf_on_for(const GolfBoard &b) {
+  if (golf_on_course(b))
+    return true;
+  if (!b.valid || !b.round_live || b.playoff || golf_lists_holes(b))
+    return false;
+  for (const GolfRow &r : b.rows)
+    if (r.favorite && r.gone == GolfGone::NO)
       return true;
   return false;
 }
@@ -126,6 +153,11 @@ inline bool golf_round_on(const GolfBoard &b) { return b.valid && b.round_live; 
 // (f1_holds, so not its result) or a bout is on, which doesn't wait for more
 // than the film on the screen (kSportBusyMaxMs).
 inline bool golf_stays(bool on, bool was_on, bool film, bool other) { return on || (was_on && film && !other); }
+
+// Whether golf keeps a dimmed night bright (SportsOn::mine): a followed golfer
+// is on the course (golf_on_course), or was at the last look (was) and the
+// films found by then are still playing (film: Golf is up for them).
+inline bool golf_brightens(bool on_course, bool was, bool film) { return on_course || (was && film); }
 
 // Live games with the UFC chip: any bout walking out, fought, or just ended
 // (held), whoever is in it.
@@ -304,25 +336,67 @@ inline uint64_t ufc_due(const UfcCard &c, const UfcFollow &f, uint32_t held, int
 // on the day are UFC's and golf's, every 30 minutes. Lit, a page coming up
 // clears ok_ms to read again and keeps what it has meanwhile.
 constexpr uint32_t kSportFreshMs = 40 * 60 * 1000;
+inline bool sport_fresh(uint32_t ok_ms, uint32_t now) { return ok_ms != 0 && now - ok_ms <= kSportFreshMs; }
 inline bool sport_read_known(bool dark, bool valid, uint32_t ok_ms, uint32_t now) {
-  return valid && (!dark || (ok_ms != 0 && now - ok_ms <= kSportFreshMs));
+  return valid && (!dark || sport_fresh(ok_ms, now));
+}
+
+// The same for a race on a lit screen. Its live timing is read from another
+// address than the weekend: while that still says the session on now is under
+// way, the race counts with the weekend's reads failing.
+inline bool race_fresh(const F1Weekend &w, const F1Race &r, uint32_t week_ok_ms, uint32_t round_ok_ms, uint32_t now_ms,
+                       int64_t now) {
+  if (sport_fresh(week_ok_ms, now_ms))
+    return true;
+  const int s = f1_active(w, now);
+  return s >= 0 && r.state == F1State::IN && r.comp == w.s[s].comp && sport_fresh(round_ok_ms, now_ms);
+}
+
+// What the tours read say about golf, one golf_look for each.
+struct GolfLook {
+  bool on{false};     // a round is on
+  bool due{false};    // and a followed golfer is on the course in it
+  bool known{true};   // every tour was read lately enough to tell, on a dark screen
+  bool fresh{false};  // on, by a leaderboard that isn't old (kGolfOldSecs)
+  bool mine{false};   // due, by one that isn't
+};
+// live: by the Golf chip, not the followed golfers. ok_ms and now_ms: as for
+// sport_read_known. now: the clock.
+inline void golf_look(GolfLook &g, const GolfBoard &b, bool live, bool dark, uint32_t ok_ms, uint32_t now_ms,
+                      int64_t now) {
+  // One tour's old board doesn't hide another's
+  if (!sport_read_known(dark, b.valid, ok_ms, now_ms)) {
+    g.known = false;
+    return;
+  }
+  const bool due = golf_on_course(b), on = live ? golf_round_on(b) : golf_on_for(b);
+  const bool fresh = now - b.read_epoch <= kGolfOldSecs;
+  g.on = g.on || on;
+  g.due = g.due || due;
+  g.fresh = g.fresh || (on && fresh);
+  g.mine = g.mine || (due && fresh);
 }
 
 // One sport for After the game and Game-day wake. shown: the Scoreboard puts
 // it up at all, by a pick or a chip. known: sport_read_known. due: the id of
 // the session or bout, 0 for none due. Golf has no id to tell one golfer's
 // round from another's, so 1. mine: the one on has a driver, golfer or fighter
-// the owner follows, not only a chip.
+// the owner follows, not only a chip. fresh: by a read recent enough to keep a
+// dimmed night bright and an update waiting. After the game and the wake don't
+// ask: a panel they turned off over failing reads wouldn't come back for the
+// rest of the race.
 static_assert(kLiveSportsAll < (1u << kSportBits), "a new sport needs a place in SportsOn::event");
 inline void sport_note(SportsOn &s, uint8_t bit, bool shown, bool known, bool on, uint64_t due,
-                       bool mine) {
+                       bool mine, bool fresh = true) {
   if (!shown || known)
     s.read |= bit;
   if (!shown || !known)
     return;
   if (on)
     s.on |= bit;
-  if (on && mine)
+  if (on && !fresh)
+    s.old |= bit;
+  if (on && mine && fresh)
     s.mine |= bit;
   if (due == 0)
     return;
@@ -330,6 +404,16 @@ inline void sport_note(SportsOn &s, uint8_t bit, bool shown, bool known, bool on
   for (uint8_t i = 0; i < kSportBits; i++)
     if (bit == (1u << i))
       s.event[i] = due;
+}
+
+// sport_note for golf, whose followed golfers can be on several tours. on:
+// the page is up. known: every tour's read is recent. One tour's round can
+// have the page up while another's reads fail, and that says nothing of the
+// other's golfer: the wake keeps that they were turned off by hand.
+inline void golf_note(SportsOn &s, bool shown, bool known, bool on, bool due, bool mine, bool fresh = true) {
+  sport_note(s, kLiveGolf, shown, known || on, on, due ? 1 : 0, mine, fresh);
+  if (shown && !known && !due)
+    s.read &= (uint8_t) ~kLiveGolf;
 }
 
 // A switch waits while the page on the screen plays something it would cut

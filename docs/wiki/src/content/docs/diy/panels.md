@@ -57,6 +57,8 @@ The panel the board is mounted on gets the data first, and it is never upside do
 - **192x64** and **256x64**: all the panels side by side in one row, the one with the board on the left as you face the screen. Run a ribbon cable from each panel's output to the next panel's input. If parts of the picture show up in the wrong order, swap those panels.
 - **128x128**: two rows, one above the other, the board on the top row. A ribbon cable runs from the top row's last output to the bottom row's first input. Hang every panel the same way up, with a cable between the rows long enough for that. If the cable is too short and you mount the bottom row upside down instead, turn on **Serpentine** under **Panel size** on the device page, and the bottom row's picture turns over to match.
 
+The start-up and setup screens fill a bigger screen too. A 128x128 shows a QR code half again as big, with the words under it. A 192x64 or 256x64 keeps the code on the left and makes the words bigger. A new or factory reset board doesn't know its size yet, so the first setup shows in the top left corner, laid out for a smaller screen. Once you pick the **Panel size**, the panel restarts and fills the screen.
+
 Power the bigger screens from a supply rated for all their panels together (see [Power](#power)).
 
 ## Power

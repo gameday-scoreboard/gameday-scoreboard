@@ -628,6 +628,43 @@ static void test_sky_facts() {
   CHECK_EQ((int) odd.wind10, (int) kWxNoFact);
 }
 
+// A likely hour whose code is only clouds: snow at freezing or under, rain
+// above it. A wet code keeps its own word at any temperature.
+static void test_snow_when_freezing() {
+  WxForecast s;
+  std::string json = slurp("fixtures/wx_forecast_hourly_storms.json");
+  CHECK(parse_forecast(json, s));
+  const int32_t now = at(12, 10);
+  const auto line = [&](uint8_t code, int16_t t10, uint32_t &rgb, bool wide = true) {
+    WxForecast f = s;
+    for (size_t i = 0; i < f.n_hours; i++) {
+      const bool on = f.hour0 + (int32_t) i >= wx_now_hour(now) + 5;
+      f.hours[i].code = code;
+      f.hours[i].t10 = t10;
+      f.hours[i].pop = on ? 60 : 0;
+    }
+    char out[48] = "";
+    CHECK(wx_rain_text(out, sizeof(out), rgb, f, wx_now_hour(now), wide));
+    return std::string(out);
+  };
+  uint32_t rgb = 0;
+  for (uint8_t code : {0, 2, 3, 45, 48}) {
+    CHECK_STR(line(code, 190, rgb), "Snow after 5 PM");
+    CHECK_EQ(rgb, kWxRgbSnow);
+    CHECK_STR(line(code, 500, rgb), "Rain after 5 PM");
+    CHECK_EQ(rgb, kWxRgbRain);
+  }
+  CHECK_STR(line(3, 190, rgb, false), "Snow 5 PM");
+  CHECK_STR(line(3, 320, rgb), "Snow after 5 PM");
+  CHECK_STR(line(3, 321, rgb), "Rain after 5 PM");
+  for (uint8_t code : {56, 57, 61, 66, 67, 80}) {
+    CHECK_STR(line(code, 190, rgb), "Rain after 5 PM");
+    CHECK_EQ(rgb, kWxRgbRain);
+  }
+  CHECK_STR(line(95, 190, rgb), "Storms after 5 PM");
+  CHECK_STR(line(73, 500, rgb), "Snow after 5 PM");
+}
+
 // Rain on the way and a live game are turns too, never holding the line.
 static void test_rain_and_live() {
   WxForecast s;
@@ -1827,6 +1864,7 @@ int main() {
   test_text();
   test_page();
   test_sky_facts();
+  test_snow_when_freezing();
   test_rain_and_live();
   test_held();
   test_hilo_fits();
