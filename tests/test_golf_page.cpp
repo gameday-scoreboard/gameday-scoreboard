@@ -539,13 +539,13 @@ static void test_change_after_film() {
   }
 }
 
-// Whether a film on scene `up` told the change: a new leader's anywhere, any
-// other film only over the board. Every screen size.
+// Whether a film on scene `up` told the change: a new leader's or a playoff's
+// anywhere, any other film only over the board. Every screen size.
 static void test_which_films_tell_the_change() {
   const GolfBoard before = rsm_board(false, 100), after = rsm_board(true, 400);
   for (const auto &size : {std::pair<int, int>{64, 64}, {128, 64}, {128, 128}, {256, 64}})
     for (const GolfScene up : {GolfScene::BOARD, GolfScene::GOLFER})
-      for (const ::golf::Film which : {::golf::Film::kNewLeader, ::golf::Film::kEagle}) {
+      for (const ::golf::Film which : {::golf::Film::kNewLeader, ::golf::Film::kPlayoff, ::golf::Film::kEagle}) {
         GolfPageState ps;
         Pic p(size.first, size.second);
         GolfCanvas c = p.canvas();
@@ -568,7 +568,7 @@ static void test_which_films_tell_the_change() {
         CHECK(ps.change);
         in.now_ms += 100;
         golf_draw(c, in, ps);
-        CHECK_EQ(ps.change, which != ::golf::Film::kNewLeader && up != GolfScene::BOARD);
+        CHECK_EQ(ps.change, which == ::golf::Film::kEagle && up != GolfScene::BOARD);
       }
 }
 
@@ -597,6 +597,35 @@ static void test_change_without_old_leader() {
         CHECK(p.px == fresh.px);
         CHECK(!ps.playing && !ps.change);
       }
+    }
+}
+
+// A second read while the rows are held, as a changed favorite asks for: the
+// rows stay as they were, and the next turn plays the change from them. One
+// that takes the change back leaves nothing to play.
+static void test_second_read_while_held() {
+  const GolfBoard before = rsm_board(false, 100), after = rsm_board(true, 400);
+  const GolfBoard again = rsm_board(true, 430), back = rsm_board(false, 430);
+  for (int w : {128, 64})
+    for (const GolfBoard *second : {&again, &back}) {
+      GolfPageState ps, quiet;
+      Pic p(w, 64), q(w, 64);
+      GolfCanvas c = p.canvas(), qc = q.canvas();
+      GolfPageIn in = page_in(before, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD), qin = in;
+      golf_draw(c, in, ps);
+      golf_draw(qc, qin, quiet);
+      for (uint32_t t = 2000; t < 15500; t += 500) {
+        in.board = t < 4000 ? &after : second;
+        in.now_ms = qin.now_ms = 1000 + t;
+        golf_draw(c, in, ps);
+        golf_draw(qc, qin, quiet);
+        const int rows = t >= 8500 ? 55 : 64;  // the bottom line is the newest read's
+        CHECK(std::equal(p.px.begin(), p.px.begin() + rows * w, q.px.begin()));
+      }
+      in.now_ms = 1000 + 15500;
+      golf_draw(c, in, ps);
+      CHECK_EQ(ps.playing, second == &again);
+      CHECK_EQ(ps.before[ps.order_before[0]].id, (uint32_t) GREYSERMAN);
     }
 }
 
@@ -3341,6 +3370,7 @@ int main(int argc, char **argv) {
   test_change_after_film();
   test_which_films_tell_the_change();
   test_change_without_old_leader();
+  test_second_read_while_held();
   test_held_climb();
   test_held_movers();
   test_spotlight_ties();

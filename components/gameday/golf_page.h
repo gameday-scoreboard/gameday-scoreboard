@@ -778,9 +778,12 @@ inline void golf_take_read(GolfPageState &ps, const GolfBoard &b) {
   ps.read_epoch = b.read_epoch;
   ps.league = (int) b.league;
   snprintf(ps.event, sizeof(ps.event), "%s", b.event);
-  memcpy(ps.before, ps.now, sizeof(ps.now));
-  memcpy(ps.order_before, ps.order, sizeof(ps.order));
-  ps.nbefore = same ? ps.nnow : 0;
+  // A second read while the rows are held: the ones on screen stay `before`
+  if (!same || !ps.held) {
+    memcpy(ps.before, ps.now, sizeof(ps.now));
+    memcpy(ps.order_before, ps.order, sizeof(ps.order));
+    ps.nbefore = same ? ps.nnow : 0;
+  }
   ps.nnow = 0;
   for (const GolfRow &r : b.rows) {
     int total = 0;
@@ -2381,9 +2384,10 @@ inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &p
   const ::golf::Film film = ps.film.film;
   const bool board = ps.scene == GolfScene::BOARD;
   // The board's next turn has the new rows on when a film has told the change:
-  // any film over the board, and a new leader's over any scene. The old leader
-  // must not follow the film that crowned the new one.
-  bool told = film == ::golf::Film::kNewLeader || (board && film != ::golf::Film::kCount);
+  // any film over the board, and a new leader's or a playoff's over any scene.
+  // The old leader must not follow the film that crowned the new one.
+  bool told = film == ::golf::Film::kNewLeader || film == ::golf::Film::kPlayoff ||
+              (board && film != ::golf::Film::kCount);
   // On a small screen the board keeps the read before up. When its leader is
   // out of this one there is no strip to keep: the new rows go on at once, and
   // there is no change left to play.
