@@ -351,9 +351,10 @@ inline bool rot_kept_up(const RotPlay &p, uint8_t held) {
 }
 
 // Whether the list l never gets to the Scoreboard as it plays now: another row
-// is kept up, or no row is the Scoreboard. A game that has the panel is on it.
+// is kept up, or no row is the Scoreboard. A game that has the panel is on it,
+// and so is a list with no row that can go up (rot_next).
 inline bool rot_off_board(const RotList &l, const RotPlay &p, uint8_t held) {
-  if (p.game && !p.up)
+  if (!p.up && (p.game || (p.started && !p.left)))
     return false;
   if (held <= l.count && rot_kept_up(p, held))
     return l.row[held - 1].kind != (uint8_t) RotKind::BOARD;

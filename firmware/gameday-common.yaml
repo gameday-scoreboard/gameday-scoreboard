@@ -400,6 +400,10 @@ font:
     id: spleen_24
     size: 24
     glyphs: " !&'()+-.0123456789:?ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    # "Connected" on a 128x128 screen's setup (pages/boot.yaml).
+    extras:
+      - file: "https://github.com/fcambus/spleen/raw/refs/tags/2.1.0/spleen-12x24.bdf"
+        glyphs: 'cdenot'
   # The countdown card's big digits on a wide board (gameday-live.yaml), the
   # weather card's temperature ("71°", "-4°", weather.h), and a Smart board
   # with one or two rows (pages/smart_board.yaml), so every panel glyph.

@@ -104,6 +104,10 @@ On Android, a panel with a [picture library](/using/pictures/#the-picture-librar
 :::
 
 :::note[Coming in the next app update]
+On Android, **Add** on the **Pictures** tab takes a video too, with the same **Video clip** screen: **Starts at**, **Length**, **Fill the screen** and a name under the GIF as the panel will show it. Tap **Add to panel** to send it. See [Add a video clip](/using/pictures/#add-a-video-clip).
+:::
+
+:::note[Coming in the next app update]
 On iPhone and Android, a picture's sheet on the **Pictures** tab has **When it plays**, with a switch for **Between games**, **Game day morning** and **On a date**. **When they play** (**What plays when** on Android) on the **Display** tab lists each rule with its pictures; tap a row to open the picture and change it. Both show once the panel runs firmware with play rules. See [When each picture plays](/using/pictures/#when-each-picture-plays).
 :::
 

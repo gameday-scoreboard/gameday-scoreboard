@@ -495,6 +495,21 @@ static void test_card_through_far() {
   CHECK(fl_rare_banner_on(700000, card_ms, 690000));
   CHECK(!fl_rare_banner_on(690000 + kFlRareBannerMs, card_ms, 690000));
 
+  // The page up for 30 days when the plane takes the card: still 20 s of
+  // banner. Past 24.8 days a signed difference called the card the older one.
+  const uint32_t days30 = 30u * 24 * 3600 * 1000;  // 2,592,000,000
+  CHECK(fl_rare_banner_on(days30, days30, 0));
+  CHECK(fl_rare_banner_on(days30 + 19999, days30, 0));
+  CHECK(!fl_rare_banner_on(days30 + 20000, days30, 0));
+  // The same 30 days with millis() starting over at 49.7 days in between
+  const uint32_t up = 4000000000u, took = up + days30;  // took: 2,297,032,704
+  CHECK(took < up);
+  CHECK(fl_rare_banner_on(took + 5000, took, up));
+  CHECK(!fl_rare_banner_on(took + 20000, took, up));
+  // A plane on the card for 30 days with the page just come up
+  CHECK(fl_rare_banner_on(days30 + 5000, 0, days30));
+  CHECK(!fl_rare_banner_on(days30 + 20000, 0, days30));
+
   // Gone out of the distance again: no card, so coming back is a new one
   Sky gone;
   mil.dist_km = 20.0f;

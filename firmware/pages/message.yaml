@@ -2,7 +2,8 @@
 # and the boot screen included, for a few seconds (components/gameday/
 # message.h). It comes from POST /gameday/action?do=say, the device page,
 # the app, or Home Assistant through the Message text entity below or the
-# show_message action (gameday-common.yaml). The gameday component sends
+# show_message action (gameday-common.yaml). A text that rolls stays up for
+# one whole pass when that is longer than its seconds. The gameday component sends
 # "say" (gameday-common.yaml on_action) with the text in say_text(). It is on
 # the top layer, so the panel's Display light still decides whether anything
 # lights up.
@@ -39,7 +40,8 @@ script:
           bool with_icon = icon != 0 && gameday::board_text(id(gd_say_box), id(gd_say_lbl), text.c_str(), fonts, 3,
                                                             H - gap, W, true) == 0;
           if (!with_icon)
-            gameday::board_text(id(gd_say_box), id(gd_say_lbl), text.c_str(), fonts, 3, H, W, true);
+            id(gameday_ctl).set_say_roll_ms(
+                gameday::board_text(id(gd_say_box), id(gd_say_lbl), text.c_str(), fonts, 3, H, W, true));
           lv_obj_set_height(id(gd_say_box), H);
           if (with_icon) {
             const int32_t top = lv_obj_get_style_y(id(gd_say_lbl), LV_PART_MAIN);
@@ -59,12 +61,12 @@ script:
           condition:
             lambda: 'return !lv_obj_is_hidden(id(gd_say_box));'
           then:
-            - delay: !lambda 'return (uint32_t) id(gameday_ctl).say_secs() * 1000;'
+            - delay: !lambda 'return id(gameday_ctl).say_hold_ms();'
             - lambda: 'lv_obj_set_hidden(id(gd_say_box), true);'
 
 # For Home Assistant dashboards and automations: setting it shows the banner
-# for 10 seconds. The show_message action (gameday-common.yaml) also takes
-# the seconds.
+# for 10 seconds, or until a long text has rolled by. The show_message action
+# (gameday-common.yaml) also takes the seconds.
 text:
   - platform: template
     name: "Message"

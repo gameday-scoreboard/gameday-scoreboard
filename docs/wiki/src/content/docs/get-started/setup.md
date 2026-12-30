@@ -13,7 +13,7 @@ Want the steps on paper? [Download the setup guide (PDF)](/setup-guide.pdf). It'
 
 Connect the power supply that came with the panel. The panel lights up with **GAME DAY** across the top and **Starting up** under it.
 
-A panel that isn't on Wi-Fi yet then shows **Scan to set up** and a QR code. On the 128x64 panel the QR code sits on the left half and the words **Scan to / set up / or open the / Game Day app** sit beside it. On a single 64x64 panel there is no room for both, so the words and the QR code take turns: about 5 seconds of words, then 8 seconds of QR code.
+A panel that isn't on Wi-Fi yet then shows **Scan to set up** and a QR code. On the 128x64 panel the QR code sits on the left half and the words **Scan to / set up / or open the / Game Day app** sit beside it. On a single 64x64 panel there is no room for both, so the words and the QR code take turns: about 5 seconds of words, then 8 seconds of QR code. If you built a bigger screen, see [how setup looks on it](/diy/panels/#bigger-screens-256x64-and-128x128).
 
 The QR code opens `https://app.gameday-scoreboard.com/setup`. On an iPhone, point the Camera at it: it opens the Game Day app if you have it, or the setup page in your browser if you don't.
 
@@ -46,7 +46,7 @@ Each choice goes to the panel as you make it, and **Skip** moves on and leaves t
 **Where's home?** starts with **Use my location**, and **Type a city instead** under it. Android asks for your approximate location only when you tap it, and the app fills in your town from it and puts the panel's clock on your phone's timezone. Then it asks **Add all 5?** with the number of home teams it found, while the panel shows their logos; **Add all** adds them and **No thanks** leaves them out. If you say no to the location, or the phone can't tell where it is, the city box opens: type your city or town and tap **Find**. The line under the box says what the panel found, like **Found Coppell, Texas.**, or **Couldn't find** and the town when there's no such place. If the panel can't reach Open-Meteo, the weather service that looks the town up, it says **Couldn't reach Open-Meteo** instead and tries again by itself. The panel gets only the town's name, and the app doesn't keep your location after setup.
 
 :::note[Coming in the next app update]
-On Android, **What you watch** lists the leagues by sport, and each sport names its leagues that are on, or says **Off**. Tap a sport to open it, then a league to turn it on or off in **Live games**. You can go straight to a league without answering first. When **Live games** follows only some of the leagues, **You're all set** says how many, like "Showing live games from 3 of 13 leagues."
+On Android, **What you watch** lists the leagues by sport, and each sport names its leagues that are on, or says **Off**. Tap a sport to open it, then a league to turn it on or off in **Live games**. You can go straight to a league without answering first. When **Live games** follows only some of the leagues, **You're all set** names them, like "Showing live NFL and NBA games." Past eight it says how many instead, like "Showing live games from 12 of 13 leagues."
 :::
 
 Setup doesn't come up after **Set up Wi-Fi again**. To go through it later, open the **Device** tab and tap **Run setup again**.
@@ -104,7 +104,7 @@ The iPhone app looks for the panel on your Wi-Fi when the Bluetooth connection d
 
 ## Without the app: use the panel's hotspot
 
-While it shows **Scan to set up**, the panel also starts its own Wi-Fi network, named **Game Day** plus six letters and numbers, like `Game Day 2f6a70`. Once the hotspot is up, the panel takes a turn showing **Join Wi-Fi / Game Day**, those six characters and **to set up**, so you know which network is yours. Two panels in one house each get their own name.
+While it shows **Scan to set up**, the panel also starts its own Wi-Fi network, named **Game Day** plus six letters and numbers, like `Game Day 2f6a70`. Once the hotspot is up, the panel takes a turn showing **Join Wi-Fi / Game Day**, those six characters and **to set up** (on a 192x64, 256x64 or 128x128 screen, the network's name over **Join its Wi-Fi to set up**), so you know which network is yours. Two panels in one house each get their own name.
 
 1. On any phone or laptop, join that network. A setup page opens.
 2. Pick your Wi-Fi network and enter the password.

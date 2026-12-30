@@ -5,7 +5,7 @@ sidebar:
   order: 13.8
 ---
 
-**UFC** shows a UFC fight card in place of the scoreboard: the bout that's on, both fighters' faces with their names in their corner's color, the round and the clock counting down, the weight class, and a gold line for a title fight. The Scoreboard puts it up for you while a fighter you follow is on. It needs no account. With the **UFC** chip on in Live games, it shows each card's main event until you [pick more](#what-you-follow).
+**UFC** shows a UFC fight card in place of the scoreboard: the bout that's on, both fighters' faces with their names in their corner's color, the round and the clock counting down, the weight class, and a gold line for a title fight. The Scoreboard puts it up for you while a fighter you follow is on. It needs no account. With the **UFC** chip on in Live games, it shows every bout while it's on, whoever is in it.
 
 ## Turning it on
 
@@ -31,12 +31,14 @@ A status line at the bottom of **UFC** on the Teams tab says what the page is do
 
 **UFC** on the device page's Teams tab has two settings.
 
-**Fight cards** is how much of every card you see with the **UFC** chip on in Live games:
+**Fight cards** adds bouts to your fighters' own in Favorite teams. When your fighter's bout is over and one of these starts, it takes the place of the result for the rest of the 3 minutes or so UFC stays up:
 
-- **Main event**: the last fight of the night. This is how a panel starts. A card runs for hours, so the panel can wait on that one bout all evening; pick **Whole card** to watch every fight.
+- **Main event**: the last fight of the night. This is how a panel starts.
 - **Main card**: the main event and the bouts on its part of the card.
 - **Whole card**: every bout, from the early prelims on.
 - **Off**: only the fighters you follow.
+
+The **UFC** chip in Live games doesn't go by it: with the chip on, every bout shows while it's on, from the first prelim to the main event, whatever **Fight cards** is set to.
 
 **Fighters** are the ones you follow by name. Type three letters or more in **Search fighters** and tap a fighter to follow them; tap again, or press **✕** by their name, to stop. Their bout shows wherever it is on the card, whatever **Fight cards** is set to. You can follow up to 8. Two fighters can have the same name, so the search shows their pictures where ESPN has them. ESPN sends 25 fighters at most, so for a common name like `silva` the search says to type more of the name.
 
@@ -44,17 +46,15 @@ A change shows on the panel right away, and both settings stay through restarts 
 
 ## Which bout it shows
 
-Out of the bouts you follow, the panel picks one by itself:
+With the **UFC** chip on in Live games, the panel goes by every bout on the card. In Favorite teams it goes by the bouts you follow. Out of those it picks one by itself:
 
 - **A bout is on**: that bout, with its round and the round clock.
-- **A bout just ended**: its [result splash](#when-a-bout-ends) plays, then the result stays up for about 3 minutes, with how it ended, the round and the time, like **KO R4** and **3:48**, and the loser's name dimmed (after a draw or a no contest, neither name is), unless the next bout you follow starts sooner. The last bout of the night stays up for about 15 minutes.
-- **Between bouts**: the next one you follow, on its own [Up next screen](#between-bouts) through the walkouts and introductions until the first round starts. With the **UFC** chip on in Live games, UFC is up for every bout of the night, so while a bout you don't follow is on, the board shows when your bout's part of the card starts, then how many are left before it, like **IN 3 BOUTS**. Pick **Whole card** to watch each bout instead.
+- **A bout just ended**: its [result splash](#when-a-bout-ends) plays, then the result stays up for about 3 minutes, with how it ended, the round and the time, like **KO R4** and **3:48**, and the loser's name dimmed (after a draw or a no contest, neither name is), unless the next one starts sooner. The last bout of the night stays up for about 15 minutes.
+- **Between bouts**: the next one you follow, on its own [Up next screen](#between-bouts) through the walkouts and introductions until the first round starts. With the **UFC** chip on in Live games, that's the next bout on the card, from its walkouts on.
 
 Before the first walkouts, and once the last result has been up a while, the Scoreboard is back.
 
 A canceled bout is skipped. A fighter who isn't named yet shows as **TBA**.
-
-With **Fight cards** off, a card without any of your fighters shows **No fighter you follow on this card**. If you follow nobody either, it shows **Fight cards is off in UFC settings**.
 
 ## What's on the board
 
@@ -125,11 +125,11 @@ Then the winner's name in gold with how, the round and the time, like **TRIANGLE
 
 ESPN sometimes corrects a result in the minutes after a bout. If the winner or the kind of result changes while the bout is still up, the splash plays again with the new one. For the last bout of the night, that goes on for 15 minutes. A corrected round or time just changes on the board.
 
-The splash plays for a bout you follow that ends while the Scoreboard is up. If the bout ends during your team's turn, the splash waits and plays when UFC is back on the screen, unless the next bout you follow is under way by then.
+The splash plays for a bout you follow, or any bout with the **UFC** chip on in Live games, that ends while the Scoreboard is up. If the bout ends during a game's turn, the splash waits and plays when UFC is back on the screen, unless the next bout is under way by then.
 
 ## Between bouts
 
-A fight night has long gaps, so when a bout you follow is the next to fight, the panel shows who is coming out:
+A fight night has long gaps, so when a bout you follow is the next to fight, or any bout with the **UFC** chip on in Live games, the panel shows who is coming out:
 
 - **UP NEXT** on top, with where the bout sits on the card: **MAIN EVENT**, **CO-MAIN EVENT**, **MAIN CARD**, **PRELIMS** or **EARLY PRELIMS**. A title fight says **TITLE FIGHT**.
 - Both fighters' faces, and their names in their corner's color, with their records.
