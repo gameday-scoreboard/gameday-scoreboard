@@ -885,6 +885,8 @@ test("an upright clip on a wide panel says a sideways one fits better, and can s
     await page.goto("about:blank");
     await page.goto("/#pictures");
     await libShown(page);
+    // The panel's name comes with its size, which the line goes by.
+    await expect(page.locator("#hostname")).not.toBeEmpty();
     await page.setInputFiles("#libFile", file);
     await expect(info).toHaveText(new RegExp("^" + size + ", .* KB$"), { timeout: 20000 });
   };
@@ -894,6 +896,8 @@ test("an upright clip on a wide panel says a sideways one fits better, and can s
   const wide = { panels: 2, rows: 1 };
 
   await show(wide, clip(), "114 by 64");
+  await expect(line).toBeHidden();
+  await show(wide, pic("clip_square.webm", "video/webm"), "64 by 64");
   await expect(line).toBeHidden();
   // The two square panels, 64x64 and 128x128.
   await show({ panels: 1, rows: 1 }, upright, "36 by 64");
