@@ -99,9 +99,8 @@ static void test_words() {
     CHECK(says(f, "SWA1555"));
     CHECK(says(f, k.w == 64 ? "1.9k" : k.w == 128 ? "1,875ft" : "1,875 ft"));
     if (k.h == 128)
-      CHECK(says(f, "DAL") && says(f, "> HOU") && says(f, "185mph"));
-    else
-      CHECK(says(f, k.w <= 128 ? "DAL>HOU" : "DAL > HOU"));
+      CHECK(says(f, "185mph"));
+    CHECK(says(f, k.h == 64 && k.w <= 128 ? "DAL>HOU" : "DAL > HOU"));
   }
   // 128x64 says the rest five seconds later, and the height again after that
   Scene sc;
