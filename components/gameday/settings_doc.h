@@ -79,11 +79,11 @@ inline SettingType setting_type(const char *k) {
                                       "serpentine", "fliss", "clkdate"};
   static const char *const kInt[] = {"mode",  "rotate",   "rotsec",   "panels",    "lockon",
                                      "release", "collide", "msgevery", "nightlevel", "list", "pregame",
-                                     "wakelead", "celebrate", "wxunit", "wxline", "wxlook", "wxsrc", "clklook", "flrad", "flface", "fllook", "flrare", "flkind", "flempty", "f1look", "games", "gameslook", "tv_delay"};
+                                     "wakelead", "celebrate", "wxunit", "wxline", "wxlook", "wxsrc", "clklook", "flrad", "flface", "fllook", "flside", "flrare", "flkind", "flempty", "f1look", "games", "gameslook", "tv_delay"};
   static const char *const kText[] = {"fav1", "fav2", "fav3",       "fav4",     "tz",   "msg",
                                       "msgurl", "nightstart", "nightend", "nick", "addr", "cdname", "cddate", "hook",
                                       "sport", "livesp", "town", "after", "records", "teamup", "remote1", "remote2", "remote3", "remote4", "flrx",
-                                      "f1scenes", "f1driver", "golfscenes", "leaderboards", "big", "ufccards", "ufcfighters", "rots",
+                                      "f1scenes", "f1driver", "golfscenes", "fllooks", "leaderboards", "big", "ufccards", "ufcfighters", "rots",
 #if LEAGUE_NASCAR()
                                       "nascardriver",
 #endif
@@ -160,7 +160,7 @@ inline void settings_from_state(JsonObjectConst s, LeagueMask live_mask, int bri
                                       "odds",     "leaders",  "scores",   "catchup",  "field",    "winbar",      "spark",      "records",    "teamup",   "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
                                       "nightstart", "nightend", "nightscreen", "nightlevel", "wake", "wakelead",
                                       "after",    "holidayfx",    "takeover", "cards",    "countdown",
-                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "wxline",   "wxlook",   "wxsrc",    "clklook",  "clkdate",  "flrad",    "flface",   "fllook",   "flrare",   "flkind",   "flempty",  "fliss",    "flrx",     "f1scenes", "f1moments", "f1driver", "f1look", "golfscenes", "golfmoments", "ufccards", "ufcfighters", "gameleaders",
+                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "wxline",   "wxlook",   "wxsrc",    "clklook",  "clkdate",  "flrad",    "flface",   "fllook",   "fllooks",  "flside",   "flrare",   "flkind",   "flempty",  "fliss",    "flrx",     "f1scenes", "f1moments", "f1driver", "f1look", "golfscenes", "golfmoments", "ufccards", "ufcfighters", "gameleaders",
                                       "msg",      "msgurl",   "msgevery", "autoupd",     "beta",
                                       "lists",    "list",     "sport",    "hook",       "pregame",  "remote1",  "remote2",  "remote3",  "remote4",
                                       "fxlists",  "rots",     "big",      "serpentine",
@@ -553,7 +553,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
         if (k == "rots")  // rows from newer firmware are left out and listed
           for (const auto &row : rot_left_out(text))
             out.skipped.push_back(k + "=" + row);
-        if (k == "f1scenes" || k == "golfscenes") {
+        if (k == "f1scenes" || k == "golfscenes" || k == "fllooks") {
           // A scene from newer firmware is left out and listed; the scenes
           // this one has still restore. A missing word isn't a scene.
           std::string known;

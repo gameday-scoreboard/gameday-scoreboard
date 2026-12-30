@@ -82,6 +82,8 @@ TEST_PROGRAMS += build/test_womens_hockey
 TEST_PROGRAMS += build/test_soccer_leagues
 # The board's cards at halftime and the final, in turn (board_turns.h).
 TEST_PROGRAMS += build/test_board_turns
+# The map of the area around the owner's town (area_map.h).
+TEST_PROGRAMS += build/test_area_map
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
@@ -131,6 +133,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_flights_trip
 	./build/test_flights_rare
 	./build/test_flights_empty
+	./build/test_area_map
 	./build/test_frame_bands
 	./build/test_weather_page
 	./build/test_weather_station
@@ -534,6 +537,10 @@ build/test_flights_trip: test_flights_trip.cpp flights_scene_fixture.h $(PARSER_
 build/test_flights_rare: test_flights_rare.cpp flights_scene_fixture.h $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_flights_rare.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+build/test_area_map: test_area_map.cpp ../components/gameday/area_map.h ../components/gameday/psram.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_area_map.cpp -o $@ $(LDFLAGS)
 
 # The Flights page with an empty sky and the Space Station passing over
 # (flights_empty.h, flights_iss.h): angles worked out apart from the code.

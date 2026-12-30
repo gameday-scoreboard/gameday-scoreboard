@@ -1988,7 +1988,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t face;  // kept and ignored: the way the owner's window faced, 0 any, 1 to 8 for N to NW
     char rx[::espn::kFlTextMax + 1];   // the owner's receiver, "" for none
     char key[::espn::kFlTextMax + 1];  // the owner's adsb.lol key, never sent back
-    uint8_t look;  // which look draws the planes, 0 to kFlLookPicks - 1 (flights_looks.h)
+    uint8_t look;  // the one look picked, 0 for more: what firmware from before fl_looks_ reads
     uint8_t rare;  // what rare planes do, a FlRareMode (flights.h): 0, an older blob's spare, On Flights
     uint8_t kind;  // which planes are rare, a FlRareKind: 0 Notable
     uint8_t empty;   // flempty, when the sky is empty: 0 look farther out, 1 the weather, 2 the clock
@@ -1997,10 +1997,20 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   } __attribute__((packed));
   static_assert(sizeof(PrefsFl) == 136,
                 "PrefsFl is saved: a new size needs a new preference key or a migration, not a new number");
-  ESPPreferenceObject fl_pref_;
+  // Which looks take turns, in a blob of its own: PrefsFl is full.
+  struct PrefsFlLooks {
+    uint8_t looks;  // a bit per ::espn::FlLook, at least one
+    uint8_t side;   // flside, 0 to kFlSides - 1
+    uint8_t spare[6];
+  } __attribute__((packed));
+  static_assert(sizeof(PrefsFlLooks) == 8,
+                "PrefsFlLooks is saved: a new size needs a new preference key or a migration, not a new number");
+  ESPPreferenceObject fl_pref_, fl_looks_pref_;
   PrefsFl fl_{};
+  PrefsFlLooks fl_looks_{};
   void load_fl_();
   void set_fl_(const PrefsFl &p);
+  void set_fl_looks_(const PrefsFlLooks &p);
   bool fl_home_known_() const;    // home's height is the town's set now
   void keep_home_(int16_t elev_m);  // from the town's forecast
   int16_t fl_home_ft_() const { return this->fl_home_known_() ? ::espn::fl_home_ft(this->fl_data_.home.elev_m) : 0; }
