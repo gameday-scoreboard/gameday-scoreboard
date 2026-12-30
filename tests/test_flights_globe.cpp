@@ -1,0 +1,180 @@
+// The Flights page's globe (flights_globe.h): the ball, the route and the
+// words at every screen size, and a plane whose route isn't known.
+#include <cmath>
+#include <ctime>
+#ifdef _WIN32
+static struct tm *gmtime_r(const time_t *t, struct tm *o) { *o = *gmtime(t); return o; }
+#endif
+
+#include "flights_looks.h"
+#include "flights_scene_fixture.h"
+
+using namespace fltest;
+using namespace espn;
+
+static const int kSizes[5][2] = {{64, 64}, {128, 64}, {192, 64}, {256, 64}, {128, 128}};
+static const uint32_t kThere = 20000;  // well after the globe has arrived
+
+static void dallas(Scene &sc) {
+  scene(sc);
+  for (int i = 0; i < sc.sky.n; i++) sc.sky.p[i].lat = 32.78f, sc.sky.p[i].lon = -96.80f;
+  sc.route.from_lat = 35.55f, sc.route.from_lon = 139.78f;  // Tokyo to Dallas
+  sc.route.to_lat = 32.90f, sc.route.to_lon = -97.04f;
+  strcpy(sc.route.from, "HND"), strcpy(sc.route.to, "DFW");
+}
+
+static bool green(uint16_t v) { return (v >> 5 & 63) > (v & 31) * 2 && (v >> 5 & 63) > (v >> 11) * 2; }
+static bool blue(uint16_t v) { return (v & 31) * 2 > (v >> 5 & 63) && (v & 31) > 4; }
+
+// Every text on the screen, none over another, none over the globe's box.
+static void words_fit(const F1Frame &f) {
+  const flt::GlobeBox b = flt::globe_box(f.w, f.h);
+  for (int i = 0; i < f.nt; i++) {
+    const F1Text &t = f.t[i];
+    const int w = (int) strlen(t.s) * (f1_cell_w(t.font) + t.space) - t.space, h = f1_cell_h(t.font);
+    const bool in = t.x >= 0 && t.x + w <= f.w + 1 && t.y >= 0 && t.y + h <= f.h;  // a letter's last column is blank
+    if (!in) printf("%dx%d off the screen: '%s' at %d,%d\n", f.w, f.h, t.s, t.x, t.y);
+    CHECK(in);
+    CHECK(t.x >= b.w || t.y >= b.h);
+    for (int j = 0; j < i; j++) {
+      const F1Text &o = f.t[j];
+      const int ow = (int) strlen(o.s) * (f1_cell_w(o.font) + o.space) - o.space, oh = f1_cell_h(o.font);
+      const bool apart = t.x >= o.x + ow || o.x >= t.x + w || t.y >= o.y + oh || o.y >= t.y + h;
+      if (!apart) printf("%dx%d '%s' over '%s'\n", f.w, f.h, t.s, o.s);
+      CHECK(apart);
+    }
+  }
+}
+
+static void test_land() {
+  using flt::is_land;
+  using flt::vec;
+  CHECK(is_land(vec(32.8f, -96.8f)));    // Dallas
+  CHECK(is_land(vec(-25.0f, 134.0f)));   // Australia
+  CHECK(is_land(vec(-85.0f, 10.0f)));    // Antarctica
+  CHECK(!is_land(vec(0.0f, -150.0f)));   // the Pacific
+  CHECK(!is_land(vec(35.0f, -45.0f)));   // the Atlantic
+  is_land(vec(90, 0)), is_land(vec(-90, 180)), is_land(vec(0, -180));  // the table's corners
+}
+
+static void test_sizes() {
+  for (auto &z : kSizes)
+    for (int routed = 0; routed < 2; routed++)
+      for (uint32_t ms : {0u, 2000u, 7000u, kThere}) {
+        Scene sc;
+        dallas(sc);
+        if (!routed) sc.s.route = nullptr;
+        F1Frame f = frame(z[0], z[1]);
+        CHECK(fl_look_fits(FlLook::GLOBE, f));
+        flt::globe(f, sc.s, ms);
+        words_fit(f);
+        CHECK(text(f, "SWA1555") != nullptr);
+        const flt::GlobeBox b = flt::globe_box(f.w, f.h);
+        int land = 0, sea = 0;
+        for (int y = 0; y < b.h; y++)
+          for (int x = 0; x < b.w; x++) land += green(px(f, x, y)), sea += blue(px(f, x, y));
+        CHECK(sea > b.w * b.h / 20);
+        if (ms == kThere) CHECK(land > b.w * b.h / 40);
+        for (int y = 0; y < f.h; y++)  // nothing but words outside the globe's box, bar the climb arrow
+          for (int x = 0; x < f.w; x++)
+            if ((x >= b.w || y >= b.h) && f.w != 64) CHECK(px(f, x, y) == 0);
+      }
+}
+
+static void test_no_route() {
+  Scene sc;
+  dallas(sc);
+  sc.s.route = nullptr;
+  F1Frame f = frame(128, 64);
+  flt::globe(f, sc.s, kThere);
+  CHECK(text(f, "Heading S") != nullptr);
+  CHECK(text(f, "1,875 ft") != nullptr);
+  CHECK(text(f, "185 mph") != nullptr);
+  CHECK(text(f, "No route") == nullptr);
+
+  // The dots ahead move
+  uint16_t was[128 * 64];
+  memcpy(was, g_px, sizeof was);
+  sc.s.ms = 480;
+  flt::globe(f, sc.s, kThere);
+  CHECK(memcmp(was, g_px, sizeof was) != 0);
+
+  // The dots run the way it is headed: the white ones sit right of the plane's
+  // gold when it flies east, left of it when it flies west
+  auto lead = [&](float track) {
+    sc.sky.p[0].track = track;
+    flt::globe(f, sc.s, kThere);
+    float white = 0, gold = 0;
+    int nw = 0, ng = 0;
+    for (int y = 0; y < 64; y++)
+      for (int x = 0; x < 67; x++) {
+        const int r = px(f, x, y) >> 11, b = px(f, x, y) & 31;
+        if (r > 20 && b > 24) white += x, nw++;
+        if (r > 24 && b < 8) gold += x, ng++;
+      }
+    CHECK(nw > 0 && ng > 0);
+    return nw && ng ? white / nw - gold / ng : 0;
+  };
+  CHECK(lead(90) > 2);
+  CHECK(lead(270) < -2);
+
+  sc.sky.p[0].track = NAN;  // no heading sent: where it is from home instead
+  flt::globe(f, sc.s, kThere);
+  CHECK(text(f, "Heading") == nullptr);
+  CHECK(text(f, "1.2 mi N") != nullptr);
+
+  sc.sky.p[0].ground = true;
+  flt::globe(f, sc.s, kThere);
+  CHECK(text(f, "On ground") != nullptr);
+}
+
+static void test_route() {
+  Scene sc;
+  dallas(sc);
+  F1Frame f = frame(128, 64);
+  flt::globe(f, sc.s, kThere);
+  CHECK(text(f, "HND > DFW") != nullptr);
+  CHECK(text(f, "min left") == nullptr);  // text() looks at the start of a line
+  bool left = false;
+  for (int i = 0; i < f.nt; i++) left |= strstr(f.t[i].s, " min left") != nullptr;
+  CHECK(left);
+
+  // The ends missing: as if there were no route
+  sc.route.to_lon = NAN;
+  flt::globe(f, sc.s, kThere);
+  CHECK(text(f, "Heading S") != nullptr);
+}
+
+// The longest words there are, and places where the math could divide by nothing.
+static void test_hard() {
+  const float at[][2] = {{90, 0}, {-90, 0}, {0, 180}, {0, -180}, {0, 0}, {51.5f, -0.1f}};
+  for (auto &z : kSizes)
+    for (auto &a : at)
+      for (int routed = 0; routed < 3; routed++) {
+        Scene sc;
+        dallas(sc);
+        Plane &p = sc.sky.p[0];
+        p.lat = a[0], p.lon = a[1], p.alt_ft = 43000, p.gs_kt = 61;
+        strcpy(p.call, "SWA1555A"), strcpy(p.type, "K35R"), p.emergency = true;
+        strcpy(sc.route.from, "EGLL"), strcpy(sc.route.to, "KDFW");
+        sc.route.from_lat = a[0], sc.route.from_lon = a[1];
+        sc.route.to_lat = routed == 2 ? a[0] : -a[0], sc.route.to_lon = routed == 2 ? a[1] : a[1] + 180;
+        if (!routed) sc.s.route = nullptr;
+        sc.s.metric = routed == 1;
+        for (uint32_t ms : {0u, 5000u, kThere}) {
+          F1Frame f = frame(z[0], z[1]);
+          flt::globe(f, sc.s, ms);
+          words_fit(f);
+          CHECK(f.nt >= 2 && f.t[0].rgb == kFlRed);
+        }
+      }
+}
+
+int main() {
+  test_land();
+  test_sizes();
+  test_no_route();
+  test_route();
+  test_hard();
+  return done("test_flights_globe");
+}
