@@ -204,8 +204,8 @@ previews the site.
   a short summary: add a `- summary: ...` line when your change is among its
   biggest news, or when CI says there is none yet. When owners won't notice
   your change, say so in the PR description: `No changelog line: <why>`.
-  Leave CHANGELOG.md and the version number alone; the maintainers move
-  the lines there when a release goes out.
+  Don't add lines to CHANGELOG.md or change the version number; the
+  maintainers move the lines there when a release goes out.
 
 ### Things we won't merge
 

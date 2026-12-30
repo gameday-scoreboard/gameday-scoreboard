@@ -343,8 +343,10 @@ over is its own PR, never a side effect of another change.
   release" job checks this on PRs into `dev`: a PR touching `firmware/`
   or `components/` adds or changes a line unless its description has `No
   owner-visible change, no docs: <why>` or `No changelog line: <why>`.
-  Never edit CHANGELOG.md or the version number; the maintainers move the
-  lines there and set the version when a release goes out.
+  Never add a line to CHANGELOG.md or edit the version number; the
+  maintainers move the lines there and set the version when a release goes
+  out. A line still under its `## Unreleased` is changed by moving it to
+  your file (`changelog/README.md`).
 - A change an owner or DIY builder can see or do comes with its docs
   page, updated or added under `docs/wiki/src/content/docs/` in the same
   PR. CI's "Docs updated" job fails a PR into `dev` that touches

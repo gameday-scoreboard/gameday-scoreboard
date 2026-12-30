@@ -269,8 +269,11 @@ def changelog(pr):
     problems = cl.check(raw, files) + cl.check_against(was, now, owes, cl.release_tags())
     problems += [f"{p} is never read: put one .md file in {cl.FOLDER}/ itself, with a dash for a slash in the branch name."
                  for p in pr.files(cl.FOLDER) if p in pr.changed and p not in files and p != f"{cl.FOLDER}/README.md"]
+    # One left out before this PR isn't its problem, unless it edits that file.
+    left_was = cl.summaries(raw_was, files_was)[1]
     problems += [f"There's no room for the summary in {p}: with the ones before it, it's over {cl.SUMMARY_MAX} characters. "
-                 "Shorten it, or take out one that's smaller news." for p in cl.summaries(raw, files)[1] if p in pr.changed]
+                 "Shorten one, or take out one that's smaller news."
+                 for p in cl.summaries(raw, files)[1] if p in pr.changed or p not in left_was]
     here, there = (cl.bullets(cl.sections(t).get("Unreleased", "")) for t in (raw, raw_was))
     if not cl.predates(pr.opened) and set(here) - set(there):
         problems.append(f"This PR's line is in {name}, where it clashes with other PRs' lines. Move it to {cl.FOLDER}/.")
@@ -501,6 +504,10 @@ def selftest():
          ["changelog"]),
         ("a summary with no room", {**fw, "changelog/x.md": f"- summary: {'x' * 239}\n- new: ⛳ Golf\n", **doc}, ok, {},
          ["changelog"]),
+        ("a summary that pushes out another's", {**fw, **doc,
+         "changelog/x.md": f"- summary: Important: {'x' * 225}\n- new: ⛳ Golf\n"}, ok, {}, ["changelog"]),
+        ("a line moved out of CHANGELOG.md", {**fw, **doc, "CHANGELOG.md": log.replace("- 🏒 Hat tricks\n", ""),
+         "changelog/x.md": "- new: 🏒 Hat tricks, and assists\n"}, ok, late, []),
         ("docs label", {**fw, **line}, ok, {"labels": ["docs: not needed"]}, []),
         ("opened before the Not tested rule", fw, none.replace(ok, ""), {"opened": "2026-11-20T08:00:00Z"}, []),
         ("no beta test", code, none, {}, ["beta-test"]),

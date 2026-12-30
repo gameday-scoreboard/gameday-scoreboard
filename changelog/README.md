@@ -2,7 +2,8 @@
 
 One small file per pull request, so two pull requests never edit the same
 one. Name it after the branch, with a dash for a slash (`power-cut-boot.md`),
-in this folder itself. Each line is one change an owner will notice:
+in this folder itself. The name takes letters, digits, dots, dashes and
+underscores; put a dash for anything else. Each line is one change an owner will notice:
 
 ```
 - new: 🎵 Playlists: group your favorites and play just that group
@@ -33,6 +34,11 @@ together. If yours doesn't fit, shorten it or take out one that is smaller
 news. A release that fixes something broken for owners has a summary that
 starts with `Important:`, which goes first (the top of CHANGELOG.md says what
 that word does).
+
+Some lines from before this folder may still be under `## Unreleased` in
+CHANGELOG.md. To change one of those, take it out there and put the new
+wording in your file. The summary there counts in the 240 characters: shorten
+it in place, or move it to your file.
 
 `python3 scripts/changelog_check.py --show` prints the next release's notes so
 far. `scripts/promote.py` moves the lines into CHANGELOG.md under the new

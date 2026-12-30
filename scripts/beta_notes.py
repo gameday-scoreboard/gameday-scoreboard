@@ -17,8 +17,9 @@ on that runs that version:
 The changelog is CHANGELOG.md with the lines in changelog/ put in
 (scripts/changelog_check.py). Only what the beta before didn't have is in it. The beta before is --before:
 beta only moves by merging dev, so it is the first parent of the new commit.
-"new" is the changelog's summary line, and empty when an earlier beta already
-had that summary: the page and the apps then show the first of "changes". "try" is the `- try:` lines in beta-tests/.
+"new" is the sentences of the changelog's summary line that the beta before
+didn't have, and empty when it had them all: the page and the apps then show
+the first of "changes". "try" is the `- try:` lines in beta-tests/.
 """
 
 import argparse
@@ -53,7 +54,7 @@ def newest(changelog, old=()):
         rows = section.splitlines()[1:]
         fresh = [r for r in (plain(r[2:]) for r in rows if r.startswith("- ")) if r not in old]
         if not fresh:
-            break
+            continue
         lines += fresh
         lead = plain(next(r for r in rows if r.strip()))
         if not summary and not lead.startswith(("#", "- ")) and lead not in old:
@@ -70,7 +71,9 @@ def split_try(text):
 def notes(version, now, before, tests):
     """The document, or None when the beta before had it all. now and before are changelogs."""
     summary, changes = newest(now, {plain(r[2:] if r.startswith("- ") else r) for r in before.splitlines()})
-    new = sentences(summary)
+    # The summary is several files' sentences in one line, so one new sentence makes the whole line new.
+    had = {s for r in before.splitlines() if not r.startswith(("#", "- ")) for s in sentences(plain(r))}
+    new = [s for s in sentences(summary) if s not in had]
     tries = [split_try(t["text"]) for t in tests if t["who"] == "try"]
     if not changes and not tries:
         return None
@@ -101,6 +104,14 @@ def selftest():
     d = notes("x", late, before, [])
     assert d["new"][0] == "See two games at once." and d["changes"] == ["⛳ Golf", "📺 Games on screen is new", "🌤️ Weather"], d
     assert notes("x", late, now, [])["changes"] == ["⛳ Golf"]
+    # Nothing new in the files, and one more line in the version's section under them.
+    more = late.replace("- 🌤️ Weather\n", "- 🌤️ Weather\n- 🏒 Hockey\n")
+    assert notes("x", more, late, [])["changes"] == ["🏒 Hockey"]
+    # A second file's sentence joins the summary: only that one is new.
+    one = {"changelog/a.md": "- summary: Golf is here. Hockey too. Tennis as well.\n- new: ⛳ Golf\n"}
+    two = {**one, "changelog/b.md": "- summary: Posters are new.\n- new: 🪧 Posters\n"}
+    d = notes("x", changelog_check.fold(before, two), changelog_check.fold(before, one), [])
+    assert d["new"] == ["Posters are new."] and d["changes"] == ["🪧 Posters"], d
     assert newest("# Changelog\n") == ("", []) and newest("## Unreleased\n\n### New\n\n- a\n") == ("", ["a"])
     print("beta_notes selftest ok")
 
