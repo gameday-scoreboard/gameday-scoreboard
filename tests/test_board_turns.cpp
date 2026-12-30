@@ -220,9 +220,10 @@ static void test_halftime_covered() {
     by[n++].page = s;
   by[n++].dark = true;
   by[n++].keep = true;
+  by[n++].leaving = true;
   by[n++].overlay = true;
   by[n++].card = true;
-  CHECK(n == 12);
+  CHECK(n == 13);
   for (int i = 0; i < n; i++) {
     Board b;
     CHECK(b.run(7, 15, kAll, false) == "01");

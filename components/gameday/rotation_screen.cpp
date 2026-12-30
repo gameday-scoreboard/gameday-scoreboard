@@ -276,6 +276,8 @@ void GamedayComponent::rot_page_(const char *option) {
   ::espn::wxp_flags().own_change = false;
 }
 
+bool GamedayComponent::rot_slot_up_() const { return this->rotation_ != nullptr && this->rotation_->slot_up; }
+
 // One of the four pictures comes down. Also from media_card.cpp, when a
 // library picture takes PictureCard from it.
 void GamedayComponent::rot_slot_down_() {
@@ -291,7 +293,7 @@ void GamedayComponent::rot_slot_down_() {
 // A rare plane is going up at the bottom of the top layer (rare_take.cpp): a
 // picture row goes under it.
 void GamedayComponent::rot_picture_back_() {
-  if (this->rotation_ != nullptr && this->rotation_->slot_up)
+  if (this->rot_slot_up_())
     this->rotation_->over.front(false);
 #ifdef USE_STORAGE_AREA
   this->library_rot_back_();

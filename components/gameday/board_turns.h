@@ -43,12 +43,13 @@ struct BoardOver {
   SportUp page{SportUp::NONE};      // a sport's page, or two or four games
   bool dark{false};                 // the light is off, by hand or for the night
   bool keep{false};                 // Keep score
-  bool overlay{false};              // drawn over every page: setup, a preview, Show now, a rare plane
+  bool leaving{false};              // the page before is still up while the board waits for its read
+  bool overlay{false};              // full screen: setup, a preview, a banner, a picture, a rare plane, a replay
   bool card{false};                 // a countdown, the weather or a card between games
 };
 
 inline bool board_covered(const BoardOver &o) {
-  return !board_page_up(o.showing, o.page) || o.dark || o.keep || o.overlay || o.card;
+  return !board_page_up(o.showing, o.page) || o.dark || o.keep || o.leaving || o.overlay || o.card;
 }
 
 struct BoardTurns {

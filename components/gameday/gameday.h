@@ -2642,6 +2642,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool rot_pictures_() const;  // on, with a picture in it
   bool rot_off_board_() const;  // on, with no turn for the Scoreboard
   uint32_t rot_left_ms_() const;
+  bool rot_slot_up_() const;  // one of the four pictures is up, over every page
   void rot_slot_down_();
   void rot_picture_back_();
   void rot_picture_down_();
