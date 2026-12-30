@@ -3,6 +3,7 @@
 
     python3 scripts/build_area_map.py 32.78,-96.80 out/        # the area a town is in
     python3 scripts/build_area_map.py 32.78,-96.80 out/ --cache tmp/ --picture
+    python3 scripts/build_area_map.py 64.14,-21.94 out/ --extract iceland-latest.osm.pbf
     python3 scripts/build_area_map.py --selftest
 
 Reads roads, water, rivers and traffic signals from OpenStreetMap through the
@@ -11,8 +12,10 @@ Overpass API, one area at a time, and runways from OurAirports' runways.csv
 `--picture` saves a PNG beside the file, to look at it. Needs shapely, and
 Pillow for the picture.
 
-This is for one town or a few. The Overpass servers are shared and free: a map
-of every town has to come from a planet or country extract instead.
+Overpass is for one town or a few: its servers are shared and free. `--extract`
+reads a country or state file from download.geofabrik.de instead, and asks no
+server for map data. An area over the file's border comes out cut off there.
+It needs pyosmium (`pip install osmium`).
 
 Map data (c) OpenStreetMap contributors. A file this makes is a database made
 from it, so it is under the Open Database License 1.0 (NOTICE.md).
@@ -128,6 +131,52 @@ def overpass(body, boxes, cache, name):
     if path:
         with open(path, "w", encoding="utf-8") as f:
             json.dump(got, f)
+    return got
+
+
+def extract(path, boxes):
+    """What build() asks Overpass for, from an .osm.pbf file, in the same shape."""
+    import osmium
+
+    got = {"roads": [], "water": [], "coast": [], "rivers": [], "signals": []}
+    # The lakes made of several ways come first, to know which ways to keep
+    relations = []
+    for o in osmium.FileProcessor(path, osmium.osm.RELATION).with_filter(osmium.filter.TagFilter(("natural", "water"))):
+        relations.append([(m.ref, m.role) for m in o.members if m.type == "w"])
+    parts = {ref: None for r in relations for ref, _ in r}
+
+    def near(points):
+        lat, lon = [p["lat"] for p in points], [p["lon"] for p in points]
+        return any(max(lat) >= s and min(lat) <= n and max(lon) >= w and min(lon) <= e for s, w, n, e in boxes)
+
+    def points_of(o):
+        points = [{"lat": n.lat, "lon": n.lon} for n in o.nodes if n.location.valid()]
+        return points if len(points) > 1 and near(points) else None
+
+    # The filters run in C++; a loop in Python over every node takes minutes
+    both = osmium.osm.NODE | osmium.osm.WAY
+    for o in osmium.FileProcessor(path, both).with_locations().with_filter(osmium.filter.EntityFilter(osmium.osm.WAY)
+                                                                        ).with_filter(osmium.filter.IdFilter(parts)):
+        parts[o.id] = points_of(o)
+    wanted = osmium.filter.TagFilter(("highway", "traffic_signals"), ("natural", "water"), ("natural", "coastline"),
+                                     ("waterway", "river"), *(("highway", v) for v in ROADS))
+    for o in osmium.FileProcessor(path, both).with_locations().with_filter(wanted):
+        if o.is_node():
+            if o.tags.get("highway") == "traffic_signals":
+                p = {"lat": o.location.lat, "lon": o.location.lon}
+                if near([p]):
+                    got["signals"].append(dict(p, type="node", tags={"highway": "traffic_signals"}))
+            continue
+        tags = o.tags
+        what = ("roads" if tags.get("highway") in ROADS else "water" if tags.get("natural") == "water" else
+                "coast" if tags.get("natural") == "coastline" else "rivers" if tags.get("waterway") == "river" else None)
+        points = what and points_of(o)
+        if points:
+            got[what].append({"type": "way", "id": o.id, "tags": {t.k: t.v for t in tags}, "geometry": points})
+    for r in relations:
+        members = [{"type": "way", "ref": ref, "role": role, "geometry": parts[ref]} for ref, role in r if parts[ref]]
+        if members:
+            got["water"].append({"type": "relation", "tags": {"natural": "water"}, "members": members})
     return got
 
 
@@ -415,7 +464,7 @@ def picture(layers, path, px=960):
     im.save(path)
 
 
-def build(lat, lon, folder, cache, want_picture):
+def build(lat, lon, folder, cache, want_picture, pbf=None):
     area = area_of(lat, lon)
     flat = Flat(area[0] / 2, area[1] / 2)
     name = area_name(area)
@@ -423,7 +472,8 @@ def build(lat, lon, folder, cache, want_picture):
     key = name[:-5]
     if cache:
         os.makedirs(cache, exist_ok=True)
-    ask = lambda body, what: overpass(body, flat.boxes(), cache, key + "_" + what)
+    have = extract(pbf, flat.boxes()) if pbf else None
+    ask = lambda body, what: have[what] if have else overpass(body, flat.boxes(), cache, key + "_" + what)
     road = ask('way[highway~"^(motorway|trunk|primary|secondary)$"]%(box)s;', "roads")
     lake = ask('way[natural=water]%(box)s(if:length()>1200);relation[natural=water]%(box)s;', "water")
     coast = ask("way[natural=coastline]%(box)s;", "coast")
@@ -487,6 +537,7 @@ def main():
     p.add_argument("town", nargs="?", help="latitude,longitude")
     p.add_argument("folder", nargs="?", default=".")
     p.add_argument("--cache")
+    p.add_argument("--extract", help="read this .osm.pbf file, not Overpass")
     p.add_argument("--picture", action="store_true")
     p.add_argument("--selftest", action="store_true")
     argv = sys.argv[1:]
@@ -497,7 +548,7 @@ def main():
     if not a.town:
         p.error("which town? latitude,longitude")
     lat, lon = (float(v) for v in a.town.split(","))
-    build(lat, lon, a.folder, a.cache, a.picture)
+    build(lat, lon, a.folder, a.cache, a.picture, a.extract)
 
 
 if __name__ == "__main__":

@@ -69,8 +69,8 @@ void GamedayComponent::run_area_job_() {
   char name[::espn::kAreaNameMax];
   if (!::espn::area_name(j.area, name))
     return;
-  auto container = this->http_->get(std::string(GAMEDAY_AREA_MAP_URL) + name, {{"User-Agent", USER_AGENT}},
-                                    {"retry-after"});
+  const std::vector<http_request::Header> headers{{"User-Agent", USER_AGENT}};
+  auto container = this->http_->get(std::string(GAMEDAY_AREA_MAP_URL) + name, headers, {"retry-after"});
   if (container == nullptr) {
     ESP_LOGW(TAG, "No answer for the map");
     return;
