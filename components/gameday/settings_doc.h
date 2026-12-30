@@ -377,6 +377,17 @@ inline bool settings_fail(SettingsImport &out, const std::string &why) {
   return false;
 }
 
+// A playlist's "was" as its '@was:' token (playlists.h ListName), nothing for
+// one sent without. False when it isn't text.
+inline bool settings_was(JsonVariantConst v, std::string &out) {
+  if (v.isNull())
+    return true;
+  if (!v.is<const char *>())
+    return false;
+  out = std::string(",") + kListWas + list_name_clean(v.as<const char *>());
+  return true;
+}
+
 // "nfl:6" a known team, "none"/"" no team. 1 known, 0 empty, -1 unknown to
 // this firmware (newer, or a club that left its league), -2 not a team.
 inline int settings_team(const std::string &v, TeamRef &t) {
@@ -738,13 +749,16 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
               list_league_token("@lg:" + key, leagues);
             }
           }
+          std::string was;
+          if (!detail::settings_was(e["was"], was))
+            return detail::settings_fail(out, "lists was should be the playlist's name before, or \"\" for a new one.");
           if (name.empty() || kept == (size_t) kListMax) {
             out.skipped.push_back("lists=" + name);
             continue;
           }
           kept++;
           text += (text.empty() ? "" : ";") + name + "=" + refs + list_opt_text(opt) + list_mark_text(mark) +
-                  list_leagues_text(leagues) + keep;
+                  list_leagues_text(leagues) + keep + was;
         }
         parse_set(k, text, op, target.fav_max);
         break;
@@ -816,8 +830,12 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
           }
           if (l["shuffle"] | false)
             body += body.empty() ? "@shuffle" : ",@shuffle";
+          std::string was;
+          if (!detail::settings_was(l["was"], was))
+            return detail::settings_fail(out,
+                                         "fxlists was should be the playlist's name before, or \"\" for a new one.");
           kept++;
-          text += (text.empty() ? "" : ";") + name + "=" + body;
+          text += (text.empty() ? "" : ";") + name + "=" + body + was;
         }
         parse_set(k, text, op, target.fav_max);
         break;

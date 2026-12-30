@@ -202,6 +202,9 @@ int main() {
   CHECK(count_in(PANEL, "UnverifiedOk ") == 2);
   CHECK(count_in(PANEL, "UnverifiedOk unverified_ok(::espn::Source::SCORES);") == 1);
   CHECK(count_in(PANEL, "UnverifiedOk unverified_ok(own || j.need_wx == 5 ? ::espn::Source::NONE : ::espn::Source::FORECAST);") == 1);
+  // A read ESPN forwards goes on for no source, set last before http_request
+  // makes it, so a sign-in network's login page can't answer for ESPN
+  CHECK(count_in(PANEL, "::espn::source_here() = ::espn::Source::NONE;\n    }\n  }\n  if (alone) {\n") == 1);
   // The owner's weather key goes out in one place, on that read alone
   CHECK(count_in(PANEL, "const bool own = j.need_wx == 11;") == 1);
   CHECK(count_in(PANEL, "\"apikey\"") == 1);
