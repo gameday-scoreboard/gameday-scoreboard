@@ -43,13 +43,15 @@ The app calls it **Message between games** too.
 | Show it | What happens |
 | --- | --- |
 | **Every 2 minutes** (and the other times) | The card takes the board for about 10 seconds, then the scoreboard comes back until the next turn. Starts at every 2 minutes. |
-| **Whenever no game is on** | The card holds the board between games, moving to the next page every 10 seconds. Your pictures, the news, the weather and the other cards don't come up while it does. Good for a panel on a wall of names. |
+| **Whenever no game is on** | The card holds the board between games, moving to the next page every 10 seconds. Your pictures, the news, the weather and the other cards don't come up while it does, and neither does the page or effect **After the final** is set to. Good for a panel on a wall of names. |
 
 Each turn shows up to four entries. With more than that, the next turn picks up where the last one stopped, and after the last entry it starts again at the top.
 
 The card never covers a live game or a score celebration.
 
-It also waits while a [golf round](/using/golf/#the-golf-page), a [race](/using/f1/), a [bout](/using/ufc/) or [two or four games](/using/games-on-screen/) have the screen, while you're [keeping score](/using/keep-score/), and while **After the final** has Flights, Weather or the Smart board up. Your list keeps its place: the next turn picks up where the last one stopped.
+It also waits while a [golf round](/using/golf/#the-golf-page), a [race](/using/f1/), a [bout](/using/ufc/) or [two or four games](/using/games-on-screen/) have the screen, while you're [keeping score](/using/keep-score/), and, with a time picked under **Show it**, while **After the final** has Flights, Weather or the Smart board up. Your list keeps its place: the next turn picks up where the last one stopped.
+
+On **Whenever no game is on**, your message wins over the page picked under [**After the final**](/using/brightness-and-clock/#after-the-final), and the device page says so there. When the message is a list from a web address and the panel hasn't been able to load it, that page shows in place of an empty board. A list that loaded before stays up when a later read fails. The panel tries the list again every 5 minutes, and your message takes over once it loads.
 
 The card makes way for the panel's own trouble line. When three reads from ESPN in a row fail, when the Wi-Fi wants a sign-in, or when the panel has no internet, the board says so in place of your message, on **Whenever no game is on** too. Your message comes back by itself once the trouble clears: right away on **Whenever no game is on**, at its next turn otherwise. See [Panel messages](/help/panel-messages/) for what each line means.
 
