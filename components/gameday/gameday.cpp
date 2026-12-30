@@ -2154,11 +2154,13 @@ void GamedayComponent::keep_favorite_(uint8_t league, uint32_t id) {
 
 void GamedayComponent::remote_show_(::espn::RemoteKind page, const ::espn::RemoteTarget &fx) {
   const ::espn::WakeInputs in = this->wake_inputs_();
-  const bool due = this->rotating() && ::espn::wake_page_due(this->wake_, this->wake_state_, in);
+  // The page is down under the owner's rotation, a message that covers it and
+  // a race, round or bout: the press ends it all the same
+  const bool due = (this->rotating() || this->msg_covers_() || in.sport.on != 0) &&
+                   ::espn::wake_page_due(this->wake_, this->wake_state_, in);
   this->rot_hand_pick_("the remote picked a page");
   if (page == ::espn::RemoteKind::SCOREBOARD && !this->wake_state_.held &&
-      (due || this->wake_clock_ || this->wake_smart_ || this->wake_fx_ || this->wake_fl_ || this->wake_wxp_ ||
-       ::espn::wake_page_waits(this->wake_, this->wake_state_, in))) {
+      (due || this->wake_clock_ || this->wake_smart_ || this->wake_fx_ || this->wake_fl_ || this->wake_wxp_)) {
     ESP_LOGI(TAG, "After the game: the remote asked for the scoreboard, so no %s until the next game's final",
              ::espn::after_word(this->wake_.after));
     this->wake_state_.held = true;
@@ -5456,6 +5458,7 @@ void GamedayComponent::restart_board_(bool keep_cards, bool owner_pick) {
     this->rebuild_favorites_(false);
   this->scan_live_sides_.clear();  // until the next scan
   this->sport_.games.live.clear();
+  this->sport_.held.alone = 0;  // the board picks its game again
   if (this->live_mode_())
     this->sport_.games.feed.start_over();
   this->sport_.games.live_ms = this->sport_.games.look_ms = 0;
@@ -12449,9 +12452,9 @@ void GamedayComponent::msg_tick_() {
     if (may_read && !(this->busy_ && this->job_.need_msg)) {
       this->msg_read_due_ = true;
       this->msg_read_from_ = page.next;
-    } else if (!may_read && this->msg_shown_) {
+    } else if (!may_read && this->msg_shown_ && !this->msg_covers_()) {
       this->msg_show_("");  // the last read failed: nothing new until the retry
-    }
+    }  // over After the game's page the entries up stay until then, not an empty board
     return;
   }
   if (page.count == 0) {

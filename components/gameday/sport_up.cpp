@@ -173,9 +173,8 @@ void GamedayComponent::sport_unhold_() {
 // and not one of two or four. It ends when the board moves on.
 bool GamedayComponent::press_alone_() {
   uint8_t &slot = this->sport_.held.alone;
-  // favorites_mode_, less its look for a team: one on the board is enough
-  if (slot != 0 && !(this->prefs2_.mode == (uint8_t) Mode::FAVORITES && this->sport_list_() == 0 &&
-                     this->fav_shown_ >= 0 && (size_t) this->fav_shown_ < this->fav_.size() &&
+  // Another mode or a sport playlist ends it in restart_board_
+  if (slot != 0 && !(this->fav_shown_ >= 0 && (size_t) this->fav_shown_ < this->fav_.size() &&
                      this->fav_[this->fav_shown_].slot == slot))
     slot = 0;
   return slot != 0;
@@ -273,6 +272,7 @@ void GamedayComponent::sport_tick_() {
   p.held.now = false;
   const bool golf_was_on = p.golf_on && !pressed;
   p.golf_on = false;
+  p.golf_held = 0;
   if (this->sport_look_()) {
     const int64_t t = (int64_t) this->time_->timestamp_now();
     const bool live = this->sport_live_();
@@ -302,7 +302,10 @@ void GamedayComponent::sport_tick_() {
       golf_due = golf_due || ::espn::golf_on_for(b);
       if (live ? ::espn::golf_round_on(b) : ::espn::golf_on_for(b)) {
         golf = true;
-        golf_free = !p.held.holds(::espn::kHeldGolf + s, ::espn::golf_round_id(b), now) || golf_free;
+        if (p.held.holds(::espn::kHeldGolf + s, ::espn::golf_round_id(b), now))
+          p.golf_held |= (uint8_t) (1u << s);
+        else
+          golf_free = true;
       }
     }
     const uint32_t held = this->ufc_held_();

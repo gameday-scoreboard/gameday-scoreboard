@@ -414,8 +414,9 @@ struct SportHeld {
         return true;
     return this->look || this->alone != 0;
   }
-  // The session, round or bout `on` (0 for none) stays off the screen.
-  bool holds(uint8_t place, uint64_t on, uint32_t ms) {
+  // The session, round or bout `on` (0 for none) stays off the screen. Asked
+  // in five places a tick, so one copy of it in flash.
+  __attribute__((noinline)) bool holds(uint8_t place, uint64_t on, uint32_t ms) {
     if (on == 0 || place >= kHeldMax)
       return false;
     if (this->look && ms - this->at_ms >= kPressLookMs)
