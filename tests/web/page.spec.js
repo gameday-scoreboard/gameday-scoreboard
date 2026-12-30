@@ -10393,6 +10393,24 @@ test("a letter typed in the middle of a full name is refused, and the cursor sta
   expect(await nick.evaluate((b) => b.selectionStart)).toBe(3);
 });
 
+test("Add all with more home teams than the panel holds keeps the Sun and says the list is full", async ({ page, request }) => {
+  // December, when the WNBA isn't playing: ten of Hartford's teams are in season and go ahead of the Sun.
+  await page.clock.setFixedTime(new Date("2026-12-04T12:00:00-06:00"));
+  await reset(request, { ...NEW_PANEL, town: "Hartford", wx: { place: "Hartford, Connecticut", lat: 41.77, lon: -72.67, lookup: 200, read: 200,
+    read_s: 60, unit: "F", temp: 31, hi: 36, lo: 25, code: 3, cond: "Cloudy", night: false, src: "nws", nws: 200, days: [] } });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  await page.locator("#wizSkip").click();
+  await expect(page.locator(".wizpro .sub")).toHaveText("Home teams, Connecticut");
+  await expect(page.locator(".wizpro .wizlogo").first()).toHaveAttribute("data-key", "wnba:18");
+  await page.locator("#wizAddAll").click();
+  await expect(page.locator("#toast")).toHaveText("That's the most favorites the panel holds");
+  const sent = (await sets(request)).filter((q) => "favs" in q).map((q) => q.favs.split(","));
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toHaveLength(16);
+  expect(sent[0]).toContain("wnba:18");
+});
+
 // Coppell's home teams and Texas's college football schools, from
 // tests/fixtures/home_cases.json (written by hand, the cases the apps run too).
 const homeCases = JSON.parse(fs.readFileSync(require("path").join(__dirname, "..", "fixtures", "home_cases.json"), "utf8"));
