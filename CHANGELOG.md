@@ -56,7 +56,6 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 - 🛜 A panel that lost its Wi-Fi no longer stays on **Joining** for good after a wrong password on its **Game Day** hotspot page with every saved network forgotten, and that page asks about the same network the panel names
 - 💬 A long message sent with **Show a message** stays up until its last line has been shown
 - ⛈️ A heavy thunderstorm says **Storms** with its picture on the **Weather** page and card, where the words were missing
-- 📍 A town the panel couldn't start looking up, short on memory at that moment, is tried again by itself. **Weather** and **Flights** waited for it until you typed the town again or restarted the panel
 - 🗂️ Delete a playlist with a whole sport in it while the panel is going round old finals, and your team's live game comes up right away. The finals used to stay
 - ✈️ On **Flights**, a rare plane gets its **RARE PLANE** banner however long the page has been up. It stopped after about 25 days without a restart or another page
 - 📶 After **Reset Wi-Fi**, a network you save on the hotspot page while the panel is still trying one from the app is no longer dropped
