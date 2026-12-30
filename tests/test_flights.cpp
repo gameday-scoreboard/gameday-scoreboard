@@ -960,29 +960,33 @@ static void test_look_turns() {
   for (uint32_t ms : {0u, 23999u, 24000u, 100000u})
     for (bool route : {false, true})
       for (uint8_t k = 0; k < kFlLooks; k++)
-        CHECK(fl_look_now((uint8_t) (1u << k), ms, route) == (FlLook) k);
+        CHECK(fl_look_now((uint8_t) (1u << k), ms, route, true) == (FlLook) k);
   // Every look: the route's two sit out without one, so six turns, not eight
   const FlLook all[] = {FlLook::SCOPE, FlLook::TILT, FlLook::BOARD, FlLook::RIDE,
                         FlLook::NIGHT, FlLook::AROUND, FlLook::TRIP, FlLook::GLOBE};
   for (uint32_t i = 0; i < 16; i++) {
-    CHECK(fl_look_now(0xFF, i * 24000, true) == all[i % 8]);
-    CHECK(fl_look_now(0xFF, i * 24000 + 23999, false) == all[i % 6]);
+    CHECK(fl_look_now(0xFF, i * 24000, true, true) == all[i % 8]);
+    CHECK(fl_look_now(0xFF, i * 24000 + 23999, false, true) == all[i % 6]);
   }
   const uint8_t two = fl_looks_from("night,radar");
-  CHECK(fl_look_now(two, 0, false) == FlLook::SCOPE);
-  CHECK(fl_look_now(two, 24000, false) == FlLook::NIGHT);
-  CHECK(fl_look_now(two, 48000, false) == FlLook::SCOPE);
+  CHECK(fl_look_now(two, 0, false, true) == FlLook::SCOPE);
+  CHECK(fl_look_now(two, 24000, false, true) == FlLook::NIGHT);
+  CHECK(fl_look_now(two, 48000, false, true) == FlLook::SCOPE);
   // The trip and the globe alone keep their turns without a route
   const uint8_t trips = fl_looks_from("trip,globe");
-  CHECK(fl_look_now(trips, 0, false) == FlLook::TRIP);
-  CHECK(fl_look_now(trips, 24000, false) == FlLook::GLOBE);
+  CHECK(fl_look_now(trips, 0, false, true) == FlLook::TRIP);
+  CHECK(fl_look_now(trips, 24000, false, true) == FlLook::GLOBE);
   // One of them beside another look sits out
-  CHECK(fl_look_now(fl_looks_from("board,globe"), 24000, false) == FlLook::BOARD);
-  CHECK(fl_look_now(fl_looks_from("board,globe"), 24000, true) == FlLook::GLOBE);
+  CHECK(fl_look_now(fl_looks_from("board,globe"), 24000, false, true) == FlLook::BOARD);
+  CHECK(fl_look_now(fl_looks_from("board,globe"), 24000, true, true) == FlLook::GLOBE);
+  // The night map sits out with no area map, and stays when it is all there is
+  CHECK(fl_look_now(two, 24000, false, false) == FlLook::SCOPE);
+  CHECK(fl_look_now(fl_look_bit(FlLook::NIGHT), 24000, false, false) == FlLook::NIGHT);
+  CHECK(fl_look_now(0xFF, 4 * 24000, true, false) == FlLook::AROUND);
   // 49 days up: 4294967295 / 24000 = 178956, 178956 % 8 = 4, % 6 = 0
-  CHECK(fl_look_now(0xFF, 4294967295u, true) == FlLook::NIGHT);
-  CHECK(fl_look_now(0xFF, 4294967295u, false) == FlLook::SCOPE);
-  CHECK(fl_look_now(0, 24000, false) == FlLook::TILT);  // nothing picked is every look
+  CHECK(fl_look_now(0xFF, 4294967295u, true, true) == FlLook::NIGHT);
+  CHECK(fl_look_now(0xFF, 4294967295u, false, true) == FlLook::SCOPE);
+  CHECK(fl_look_now(0, 24000, false, true) == FlLook::TILT);  // nothing picked is every look
 }
 
 static void test_look_picks() {
