@@ -5172,7 +5172,7 @@ const homeColleges = (state) => {
   // around it, in the panel's order, and keeps the pick.
   const fxFill = (host) => host.querySelectorAll("select[data-names]").forEach((s) => {
     const names = fxOptions(s.dataset.names);
-    if (s.options.length >= names.length) return;
+    if (s.options.length > 1 || !names.length) return;
     const v = s.value, held = s.options[0] || null, at = names.indexOf(v);
     names.forEach((o, k) => { if (k !== at) s.insertBefore(el("option", null, o), k < at ? held : null); });
     s.value = v;

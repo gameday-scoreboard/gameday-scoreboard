@@ -1080,6 +1080,17 @@ test("effect playlists: a dropdown opened before the panel sent its names gets t
   let send;
   const opened = new Promise((ok) => { send = ok; });
   await page.route("**/events", async (route) => { await opened; await sleep(1500); await route.continue(); });
+  // A settings read and the remote's status redraw the card too. The page never gets the
+  // status here, and gets no settings until the names alone have filled the card.
+  await page.addInitScript(() => {
+    const on = EventSource.prototype.addEventListener;
+    EventSource.prototype.addEventListener = function (type, f) {
+      return on.call(this, type, (ev) => { if (!String(ev.data).includes("WizMote Status")) f(ev); });
+    };
+  });
+  let sent = false, filled;
+  const checked = new Promise((ok) => { filled = ok; });
+  await page.route("**/gameday/state*", async (route) => { if (sent) await checked; await route.continue(); });
   await page.goto("/#display/effects");
   const card = page.locator("#fxCard");
   const effect = card.getByRole("combobox", { name: "Effect 1 in Party" });
@@ -1088,6 +1099,7 @@ test("effect playlists: a dropdown opened before the panel sent its names gets t
   await effect.focus();
   // The same dropdown throughout: a redraw would put a new one in its place.
   await effect.evaluate((s) => { s.dataset.mine = "1"; });
+  sent = true;
   send();
   // mock_device.py's Effect and Effect Palette, in the panel's order.
   await patient(effect.locator("option")).toHaveText(["Matrix", "Metaballs", "DNA", "Fireworks", "Snow Fall", "Distortion Waves", "Drift", "Plasma Ball"]);
@@ -1096,6 +1108,7 @@ test("effect playlists: a dropdown opened before the panel sent its names gets t
   await expect(palette).toHaveValue("Ocean");
   await expect(effect).toBeFocused();
   await expect(effect).toHaveAttribute("data-mine", "1");
+  filled();
   await effect.selectOption("DNA");
   await expect.poll(async () => (await lastFx(request))?.[0].fx[0]).toEqual({ e: "DNA", p: "Ocean", s: 128, i: 128, w: 15 });
 });
