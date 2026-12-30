@@ -204,9 +204,15 @@ static void test_golf_playoff() {
   std::string early = on;
   CHECK(replace_all(early, "\"status\":{\"period\":5", "\"status\":{\"period\":4") == 1);
   CHECK(golf_up_for(early, League::PGA, ids) == "1111000");
-  // Stopped for the night or for weather
+  // Stopped for the night or for weather: only the round's state goes to
+  // post, the tournament's stays in
   std::string stopped = on;
-  CHECK(replace_all(stopped, "\"state\":\"in\"", "\"state\":\"post\"") > 0);
+  const std::string live = "\"state\":\"in\"";
+  stopped.replace(stopped.find(live), live.size(), "\"state\":\"post\"");
+  GolfBoard night;
+  std::string doc = stopped;
+  CHECK(parse_golf(doc, League::PGA, ids.data(), 1, night));
+  CHECK(night.state == GolfState::IN && !night.round_live);
   CHECK(golf_up_for(stopped, League::PGA, ids) == "0000000");
 
   // The DP World Tour lists no holes in any round. The Omega European

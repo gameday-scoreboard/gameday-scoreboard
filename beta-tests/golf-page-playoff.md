@@ -1,2 +1,2 @@
-- try: Follow a golfer who gets into a playoff, in Favorite teams. The Golf page comes back within about five minutes, opens with the golfers walking onto the tee, and ends with the winner.
+- try: With Moments on, follow a golfer on one tour in Favorite teams before their last round ends. If they get into a playoff, the Golf page comes up within about five minutes, opens with a film and ends with the winner.
 - bench: Night mode on Dim, a playoff with a followed golfer in it. The panel is at its normal brightness until the playoff is over.
