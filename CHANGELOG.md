@@ -72,6 +72,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 - 📜 The scoring plays on the halftime and final ticker stay, with their names, when ESPN sends an old score for a while
 - 🏐 With two or four games on the panel, the first point of a new volleyball set blinks gold like every other point
 - 🗓️ On the **Pictures** tab, a tap no longer undoes a change you just made when the panel's answer got lost
+- 🏒 A college hockey team ESPN spells out, like Stonehill, shows its short name on the **Later today** and final cards and in the ticker, where the long one ran into the score
 
 ## v2026.12.2
 
