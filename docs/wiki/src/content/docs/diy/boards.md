@@ -33,7 +33,7 @@ Installing over USB sets up this layout, from the [installer](/diy/install/) or 
 
 A Waveshare board from before the storage area existed moves to this layout by itself the first time it gets firmware that can do it, over Wi-Fi:
 
-1. About a minute after the update, the screen says **Adding picture storage. Keep me plugged in**. The board waits while the screen is off, while you keep score on it and during Wi-Fi setup. That includes fixing its Wi-Fi: with a phone on the board's hotspot, the app connected over Bluetooth, or setup opened with its top button.
+1. About a minute after the update, the screen says **Adding picture storage. Keep me plugged in**. The board waits while the screen is off, while you keep score on it and during Wi-Fi setup. That includes fixing its Wi-Fi: with a phone on the board's hotspot, the app connected over Bluetooth, or setup opened with its top button. Once it has started, it carries on, so join the hotspot after the restart if the message is already up.
 2. The board restarts once or twice over the next few minutes.
 3. The device page has a **Pictures** tab. Your settings and Wi-Fi networks stay as they were.
 
