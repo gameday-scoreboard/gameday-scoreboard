@@ -89,6 +89,7 @@ Unverified unverified_now(bool clock_set) {
   return {lately(Source::SCORES), lately(Source::LOGOS), lately(Source::FORECAST),
           clock_refusal.last_read() && !clock_set, s_update_refused.load()};
 }
+bool handshake_unverified() { return t_check.unverified(); }
 void forget_update_refusal() { s_update_refused = false; }
 
 }  // namespace espn

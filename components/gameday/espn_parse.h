@@ -200,6 +200,9 @@ constexpr int16_t kNoWeatherF = INT16_MIN;
 
 struct GameSnapshot {
   bool valid{false};
+  // Which read of ESPN this came from, 0 when not known. A redraw, or a copy
+  // held back by the owner's delay, keeps it.
+  uint32_t read_no{0};
   GameState state{GameState::NOT_FOUND};
   std::string event_id;
   int64_t kickoff_epoch{0};
@@ -507,6 +510,14 @@ inline bool pending_before(const Pending &a, const Pending &b) {
 
 // The pregame scoreboard card for a game later today, away side as "team".
 GameSnapshot pending_snapshot(const Pending &p);
+
+namespace detail {
+// ESPN's college hockey events and day lists can spell a school out where its
+// team list has a short form ("STONEHILL", "STO" in the list, Dec 2026). Five
+// letters is the most the label under a logo holds, so a longer one takes the
+// team table's.
+void college_abbr(uint32_t id, std::string &abbr);
+}  // namespace detail
 
 struct TickerOptions {
   bool clock{true};

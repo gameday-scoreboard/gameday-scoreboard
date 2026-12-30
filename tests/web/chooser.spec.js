@@ -15,6 +15,9 @@ const test = base.test.extend({
     await page.route((url) => url.origin !== new URL(baseURL).origin, (route) => route.fulfill({ status: 404, body: "" }));
     await page.route("https://site.api.espn.com/**", (route) => route.fulfill({ json: { events: [] } }));
     await use(page);
+    // A state read can still be in a test's route when it ends; closing the page
+    // under it would fail the test.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
     expect(errors, "uncaught errors on the page").toEqual([]);
   },
 });

@@ -1,0 +1,3 @@
+- bench: On two 128x64 panels stacked as a 128x128, reset the Wi-Fi and scan the setup code with a phone. It opens the app or the setup page from farther away than on a 128x64.
+- bench: On two 128x64 panels side by side as a 256x64, restart. **Starting up** fills the whole width, and so does **Loading scores** when it comes up, which is only while the first scoreboard isn't ready yet.
+- try [restart]: Restart the panel. On a 128x64 or 64x64 the start-up screens look the way they did.

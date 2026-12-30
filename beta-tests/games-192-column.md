@@ -1,0 +1,1 @@
+- bench: On 192x64 in Favorite teams with four live games up, a game listed on the third panel shows its score once it starts and Final when it ends, and leaves the list when it moves onto the screen.

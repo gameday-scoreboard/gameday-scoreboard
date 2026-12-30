@@ -28,6 +28,9 @@ const tab = (page, name) => page.locator(`.tabbar [data-tab="${name}"]`).click()
 // picked before that has no library to go in, so a test waits for the tab
 // after each load before it picks one.
 const libShown = (page) => expect(page.locator("#pane-pictures")).toBeVisible();
+// A sheet that closes takes its step out of the history, which ends a moment
+// after the sheet is gone. A reload before that is cut off by the step back.
+const stepBack = (page) => expect.poll(() => page.evaluate(() => !!(history.state && history.state.box))).toBe(false);
 const open = async (page, at) => {
   const [name, row] = at.split("/");
   if (await page.locator(`#page-${name}-${row}`).isVisible()) return;
@@ -214,7 +217,7 @@ test("a picture that lands without its answer arriving shows in the list", async
   await expect(page.locator("#libCount")).toHaveText("Yours (0)");
   await page.clock.fastForward(31000);
   await expect.poll(() => reads).toBe(1);
-  await expect.poll(async () => { await page.clock.runFor(1000); return page.locator("#libCount").textContent(); }, { timeout: 20000 }).toBe("Yours (1)");
+  await expect.poll(async () => { await page.clock.runFor(1000); return page.locator("#libCount").textContent(); }).toBe("Yours (1)");
   await expect(page.locator("#libNote")).toHaveText("The panel didn't answer. Check the list before you try again.");
 });
 
@@ -578,6 +581,7 @@ test("a panel without play rules shows no switches, and a refused rule leaves th
   await expect(page.locator(".libtile .libwhat")).toHaveText("Between games");
   await page.keyboard.press("Escape");
   await page.unroute("**/gameday/library?_=*");
+  await stepBack(page);
   await page.reload();
   await page.locator(".libtile").click();
   await page.route("**/gameday/library?set=*", (route) => route.fulfill({ status: 400, json: { error: "This panel's firmware doesn't play that rule. Update the panel first." } }));
@@ -702,6 +706,42 @@ test("a second tap builds on a change the panel saved without answering", async 
   expect((await libDoc(request)).items[0].r).toBe(4);
 });
 
+test("with the answer and the list both lost, the next taps aren't sent until a list is read", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Coffee" }] });
+  await page.goto("/#pictures");
+  await page.locator(".libtile").click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  const morning = sheet.getByRole("switch", { name: "Game day morning" });
+  const between = sheet.getByRole("switch", { name: "Between games" });
+  let reads = 0;
+  await page.route("**/gameday/library?_=*", (route) => { reads++; route.abort(); });
+  // The panel saves the first tap, and its answer is lost.
+  const held = await holdSets(page, async (route, nth) => {
+    if (nth) return route.continue();
+    await route.fetch();
+    await route.abort();
+  });
+  await morning.click();
+  await expect.poll(() => held.seen).toBe(1);
+  await between.click();
+  held.go();
+  // One read for the lost answer and one for the tap that waited.
+  await expect.poll(() => reads).toBe(2);
+  await expect(between).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("#toast")).toHaveText("Device did not respond. Try again.");
+  // Nor is a later tap: from the old rules it would turn Game day morning off again.
+  await between.click();
+  await expect.poll(() => reads).toBe(3);
+  await expect(between).toHaveAttribute("aria-checked", "true");
+  expect((await libPosts(request)).map((p) => p.q.r)).toEqual(["5"]);
+  // Once the list reads, the tap goes with what the panel has.
+  await page.unroute("**/gameday/library?_=*");
+  await between.click();
+  await expect.poll(async () => (await libPosts(request)).map((p) => p.q.r)).toEqual(["5", "4"]);
+  await expect(morning).toHaveAttribute("aria-checked", "true");
+  await expect(between).toHaveAttribute("aria-checked", "false");
+});
+
 test("a list that comes long after a lost answer still shows on the open sheet", async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "Coffee" }] });
   await page.clock.install();
@@ -738,8 +778,14 @@ test("On a date starts on the day of the tap, also when it is sent after midnigh
   expect((await libPosts(request))[1].q).toMatchObject({ m: "12", d: "24" });
 });
 
-test("a list asked for before a delete doesn't bring the picture back", async ({ page, request }) => {
+for (const partway of [false, true])
+test("a list asked for before a delete doesn't bring the picture back" + (partway ? ", nor when the delete fails partway" : ""), async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "Coffee" }, { n: "Tree" }] });
+  if (partway)  // Coffee is gone, then the panel couldn't save its list: Tree is still there
+    await page.route("**/gameday/library?delete=*", async (route) => {
+      await request.post("/gameday/library?delete=100");
+      await route.fulfill({ status: 500, json: { error: "The panel couldn't save its list of pictures. Try again.", deleted: 1, kept: 1 } });
+    });
   // Counts the held list once the page is through with it: json() has given it
   // to the page, and a task later the page has drawn it or thrown it away.
   await page.addInitScript(() => {
@@ -769,7 +815,14 @@ test("a list asked for before a delete doesn't bring the picture back", async ({
   await sheet.getByRole("switch", { name: "Game day morning" }).click();
   await expect.poll(() => had).toBe(2);
   page.once("dialog", (d) => d.accept());
-  await sheet.locator("[data-del]").click();
+  if (partway) {
+    await sheet.getByRole("button", { name: "Done" }).click();
+    await page.locator("#libSelect").click();
+    await page.locator("#libAll").click();
+    await page.locator("#libDel").click();
+  } else {
+    await sheet.locator("[data-del]").click();
+  }
   await expect(page.locator("#libCount")).toHaveText("Yours (1)");
   go();
   await page.waitForFunction(() => window.heldLists === 1);
@@ -825,9 +878,32 @@ test("a picture deleted with changes still on their way is gone, with nothing se
 
 // A 4 s, 160 by 90 test clip (ffmpeg's testsrc2, VP8).
 const clip = () => pic("clip.webm", "video/webm");
+// The page plays a clip and takes each frame as it shows, so a slow machine
+// misses some. This plays the clip a frame at a time instead: the next frame
+// comes once the page has asked for it.
+const playByFrame = (page) => page.addInitScript(() => {
+  const FPS = 10; // clip.webm's own
+  const video = HTMLVideoElement.prototype;
+  const ask = video.requestVideoFrameCallback;
+  const playing = new WeakSet(), asked = new WeakSet();
+  const step = (v) => {
+    if (!playing.has(v) || !asked.has(v)) return;
+    asked.delete(v);
+    v.currentTime = (Math.floor(v.currentTime * FPS + 0.001) + 1.5) / FPS; // the middle of the next frame
+  };
+  video.play = async function () { playing.add(this); step(this); };
+  video.pause = function () { playing.delete(this); };
+  video.requestVideoFrameCallback = function (fn) {
+    const id = ask.call(this, fn);
+    asked.add(this);
+    step(this);
+    return id;
+  };
+});
 
 test("a video clip becomes a GIF at the panel's size, with a start, a length and Fill the screen", async ({ page, request }) => {
   await reset(request, { present: true });
+  await playByFrame(page);
   await page.goto("/#pictures");
   await expect(page.locator("#libEmpty")).toBeVisible();
   await page.setInputFiles("#libFile", clip());
@@ -835,7 +911,7 @@ test("a video clip becomes a GIF at the panel's size, with a start, a length and
   const info = sheet.locator("[data-info]");
   const gif = sheet.locator("[data-gif]");
   // 160 by 90 drawn as big as fits in 128 by 64 is 114 by 64; 3 s to start.
-  await expect(info).toHaveText(/^114 by 64, 3 s, \d+ frames, \d+ KB$/, { timeout: 20000 });
+  await expect(info).toHaveText(/^114 by 64, 3 s, \d+ frames, \d+ KB$/);
   await expect(sheet.locator("[data-len] option")).toHaveText(["1 s", "2 s", "3 s", "4 s"]);
   await expect(gif).toHaveJSProperty("naturalWidth", 114);
   await expect(gif).toHaveJSProperty("naturalHeight", 64);
@@ -847,12 +923,12 @@ test("a video clip becomes a GIF at the panel's size, with a start, a length and
   await expect(sheet.locator("[data-start]")).toHaveAttribute("max", "2.0");
   await sheet.locator("[data-start]").fill("1.5");
   await expect(sheet.locator("[data-at]")).toHaveText("1.5 s of 4.0 s");
-  await expect(info).toHaveText(/^114 by 64, 2 s, \d+ frames, \d+ KB$/, { timeout: 20000 });
+  await expect(info).toHaveText(/^114 by 64, 2 s, \d+ frames, \d+ KB$/);
 
   // Fill the screen crops it to the panel's whole shape.
   await sheet.getByRole("switch", { name: "Fill the screen" }).click();
   await expect(sheet.getByRole("switch", { name: "Fill the screen" })).toHaveAttribute("aria-checked", "true");
-  await expect(info).toHaveText(/^128 by 64, 2 s, \d+ frames, \d+ KB$/, { timeout: 20000 });
+  await expect(info).toHaveText(/^128 by 64, 2 s, \d+ frames, \d+ KB$/);
   await expect(gif).toHaveJSProperty("naturalWidth", 128);
   const shown = Number((await info.textContent()).match(/(\d+) frames/)[1]);
   // Ten a second, less any frame the same as the one before it.
@@ -935,7 +1011,7 @@ test("Add right after moving the clip's start sends nothing until the new GIF is
   const info = sheet.locator("[data-info]");
   const add = sheet.getByRole("button", { name: "Add to panel" });
   const bytes = () => sheet.locator("[data-gif]").evaluate(async (i) => [...new Uint8Array(await (await fetch(i.src)).arrayBuffer())]);
-  await expect(info).toHaveText(/ 3 s, .* KB$/, { timeout: 20000 });
+  await expect(info).toHaveText(/ 3 s, .* KB$/);
   const old = await bytes();
 
   // Moves the slider and taps Add before the page gets another turn.
@@ -977,7 +1053,7 @@ test("Add right after moving the clip's start sends nothing until the new GIF is
 
   // Once the new GIF is made, Add sends that one.
   await page.evaluate(() => window.letGo());
-  await expect(info).toHaveText(/ 2 s, .* KB$/, { timeout: 20000 });
+  await expect(info).toHaveText(/ 2 s, .* KB$/);
   const made = await bytes();
   expect(made).not.toEqual(old);
   await add.click();
@@ -1003,10 +1079,11 @@ test("a clip the browser can't play, or one too big for the panel, says so and s
     const r = await route.fetch();
     await route.fulfill({ response: r, json: { ...(await r.json()), max: 4096 } });
   });
+  await stepBack(page);
   await page.reload();
   await libShown(page);
   await page.setInputFiles("#libFile", clip());
-  await expect(sheet.locator("[data-info]")).toHaveText(/^3 s makes a GIF of \d+ KB, and a picture can be up to 4 KB\. Pick a shorter length\.$/, { timeout: 20000 });
+  await expect(sheet.locator("[data-info]")).toHaveText(/^3 s makes a GIF of \d+ KB, and a picture can be up to 4 KB\. Pick a shorter length\.$/);
   await expect(sheet.getByRole("button", { name: "Add to panel" })).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
@@ -1028,7 +1105,7 @@ test("a video dropped with no type opens the clip sheet by its ending, and other
   // A desktop browser can hand over a .mov or .mkv with no type at all.
   for (const name of ["Beach day.MOV", "clip.mkv"]) {
     await drop(page, name, clip().buffer);
-    await expect(sheet.locator("[data-info]")).toHaveText(/^114 by 64, 3 s, \d+ frames, \d+ KB$/, { timeout: 20000 });
+    await expect(sheet.locator("[data-info]")).toHaveText(/^114 by 64, 3 s, \d+ frames, \d+ KB$/);
     await sheet.getByRole("button", { name: "Cancel" }).click();
     await expect(sheet).toBeHidden();
   }
@@ -1125,7 +1202,7 @@ test("on a panel that answers one at a time, a switch tapped at load is saved an
       save = after.findIndex((s) => s.startsWith("POST /gameday/set?play="));
       back = save < 0 ? -1 : after.findIndex((s, i) => i > save && s.startsWith("GET /gameday/state?"));
       return back;
-    }, { timeout: 20000 }).toBeGreaterThan(0);
+    }).toBeGreaterThan(0);
     // Ahead of the read back: the save and what the page was still reading as
     // it opened. A picture file, or anything else the page didn't need yet,
     // would stand in line there, and on a panel each one is sent whole.
@@ -1134,7 +1211,7 @@ test("on a panel that answers one at a time, a switch tapped at load is saved an
       "answered between the tap and the read back: " + after.slice(0, back + 1).join(", ")).toEqual([]);
     // The list of other panels comes once the opening reads are in.
     release();
-    await expect.poll(async () => (await served(request)).some((s) => s.startsWith("GET /gameday/panels")), { timeout: 20000 }).toBe(true);
+    await expect.poll(async () => (await served(request)).some((s) => s.startsWith("GET /gameday/panels"))).toBe(true);
   } finally {
     release();
     await request.post("/_reset", { data: {} });

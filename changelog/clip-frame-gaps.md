@@ -1,0 +1,1 @@
+- fix: 🎞️ A video clip with pauses in it, like a phone's screen recording, keeps them when the device page makes it a GIF. The picture after a pause used to show too early

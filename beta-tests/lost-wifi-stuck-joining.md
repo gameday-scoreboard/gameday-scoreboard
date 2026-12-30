@@ -1,0 +1,2 @@
+- try: With your router off, save a wrong password on the panel's hotspot page and reload its Joining page 20 seconds later. The panel says Joining for one more minute, then Didn't join.
+- bench: With every saved network forgotten and the router off, a wrong password on the hotspot page ends in Didn't join, and a press of the top button shows the hotspot again.
