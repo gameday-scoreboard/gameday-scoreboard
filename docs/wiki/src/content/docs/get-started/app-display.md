@@ -76,6 +76,10 @@ On iPhone and Android, the line that says when the forecast was last read also s
 On Android, it has the device page's **Bottom line** too, under **Degrees**: **Takes turns**, **Stay on high and low**, **Stay on rain and wind**, **Stay on the next hours**, **Stay on humidity** or **Stay on sunset** (see [Keep the line on one thing](/using/weather/#keep-the-line-on-one-thing)). **Weather look**, under that, picks how the Weather page draws the weather: **Sky**, **Big picture**, **Day ahead** or **Take turns** (see [Pick a look](/using/weather/#pick-a-look)). Each shows once the panel runs firmware with the setting.
 
 :::note[Coming in the next app update]
+On Android, **Weather look** also has **Posters**, one reading at a time, as big as fits (see [Pick a look](/using/weather/#pick-a-look)). So does **Look** on **Home** when the panel is on **Weather**. It shows once the panel runs firmware with Posters, and the demo panel has it too.
+:::
+
+:::note[Coming in the next app update]
 On iPhone, **Weather** has **Bottom line** and **Weather look** too.
 
 **Weather look** there also has **Posters**, one reading at a time, as big as fits (see [Pick a look](/using/weather/#pick-a-look)). So does **Look** on **Home** when the panel is on **Weather**. It shows once the panel runs firmware with Posters, and the demo panel has it too.
