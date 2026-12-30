@@ -1640,8 +1640,6 @@ void test_no_team() {
     SCHECK(!no_team_default(m, false), "mode %u is a choice", (unsigned) m);
 }
 
-// A change to Live games' leagues restarts the scan only when it changes what
-// the scan reads.
 // What Live games reads with this list and these favorites.
 static LiveReads live_reads(LeagueMask mask, const std::vector<uint8_t> &fav_leagues) {
   LeagueMask favs = 0;
@@ -1650,6 +1648,8 @@ static LiveReads live_reads(LeagueMask mask, const std::vector<uint8_t> &fav_lea
   return {live_leagues(mask, fav_leagues), live_every_league(mask, favs)};
 }
 
+// A change to Live games' leagues restarts the scan only when it changes what
+// the scan reads.
 void test_live_scan_changed() {
   const uint8_t live = (uint8_t) Mode::LIVE;
   const uint8_t nfl = (uint8_t) League::NFL;

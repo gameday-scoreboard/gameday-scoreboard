@@ -10996,9 +10996,11 @@ void GamedayComponent::recap_follow_list_() {
       this->recap_top25_ = top25;
       ::espn::recap_drop(this->recap_days_, slate);
       this->recap_cards_.clear();
-      for (uint8_t i = 0; i < ::espn::kLeagueCount; i++)
-        if (slate & ::espn::league_bit(i))
-          this->recap_walks_[::espn::game_league_slot(i)] = RecapLeague{};
+      for (uint8_t i = 0; i < ::espn::kLeagueCount; i++) {
+        const size_t g = ::espn::game_league_slot(i);
+        if ((slate & ::espn::league_bit(i)) != 0 && g < ::espn::kGameLeagueCount)
+          this->recap_walks_[g] = RecapLeague{};
+      }
     }
   }
   const uint32_t key = ::espn::sport_list_finals_key(sports != 0 ? this->prefs_tourney_.tourney : 0, sports,
