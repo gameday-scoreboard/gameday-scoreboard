@@ -1,0 +1,1 @@
+- fix: 📶 While your Wi-Fi is down, a network you save on the panel's **Game Day** hotspot page is no longer dropped when the one the app sent before it doesn't work. The page could say **Couldn't join** before the panel had tried it
