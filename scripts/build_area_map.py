@@ -15,7 +15,8 @@ Pillow for the picture.
 Overpass is for one town or a few: its servers are shared and free. `--extract`
 reads a country or state file from download.geofabrik.de instead, and asks no
 server for map data. An area over the file's border comes out cut off there.
-It needs pyosmium (`pip install osmium`).
+It needs pyosmium (`pip install osmium`). build_area_maps.py makes every area
+of whole countries that way.
 
 Map data (c) OpenStreetMap contributors. A file this makes is a database made
 from it, so it is under the Open Database License 1.0 (NOTICE.md).
@@ -151,7 +152,7 @@ def extract(path, boxes):
 
     def points_of(o):
         points = [{"lat": n.lat, "lon": n.lon} for n in o.nodes if n.location.valid()]
-        return points if len(points) > 1 and near(points) else None
+        return points if len(points) > 1 else None
 
     # The filters run in C++; a loop in Python over every node takes minutes
     both = osmium.osm.NODE | osmium.osm.WAY
@@ -171,11 +172,12 @@ def extract(path, boxes):
         what = ("roads" if tags.get("highway") in ROADS else "water" if tags.get("natural") == "water" else
                 "coast" if tags.get("natural") == "coastline" else "rivers" if tags.get("waterway") == "river" else None)
         points = what and points_of(o)
-        if points:
+        if points and near(points):
             got[what].append({"type": "way", "id": o.id, "tags": {t.k: t.v for t in tags}, "geometry": points})
     for r in relations:
         members = [{"type": "way", "ref": ref, "role": role, "geometry": parts[ref]} for ref, role in r if parts[ref]]
-        if members:
+        # A lake reaching past the area needs all its shore, or its ring never closes
+        if any(near(m["geometry"]) for m in members):
             got["water"].append({"type": "relation", "tags": {"natural": "water"}, "members": members})
     return got
 
@@ -308,13 +310,19 @@ def roads(elements, flat, frame):
     return shapes
 
 
+def shoelace(pts):
+    """A ring's area. The north has thousands of ponds in one map, and this
+    drops them before shapely has to look."""
+    return abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:]))) / 2
+
+
 def rings(elements, flat):
     """Each lake's polygon, from closed ways and multipolygon relations."""
     out = []
     for e in elements:
         if e["type"] == "way" and e.get("geometry"):
             pts = [flat(p["lat"], p["lon"]) for p in e["geometry"] if p]
-            if len(pts) > 3 and pts[0] == pts[-1]:
+            if len(pts) > 3 and pts[0] == pts[-1] and shoelace(pts) > 0.005:
                 out.append(Polygon(pts).buffer(0))
         elif e["type"] == "relation":
             part = {"outer": [], "inner": []}
@@ -390,18 +398,15 @@ def rivers(elements, flat, frame, wet):
     return fit([s for s in shapes if len(s[1]) > 1], RIVER_BYTES)
 
 
-def runways(text, flat):
+def runways(ends_of, flat):
     out = []
-    for r in csv.DictReader(text.splitlines()):
-        try:
-            ends = [flat(float(r[a + "_latitude_deg"]), float(r[a + "_longitude_deg"])) for a in ("le", "he")]
-        except ValueError:
-            continue  # no position for an end
-        long = math.dist(*ends)
-        if r["closed"] == "1" or not 0.6 <= long <= 6 or max(abs(v) for p in ends for v in p) > REACH_KM:
+    for le, he in ends_of:
+        if abs(le[0] - flat.lat) > 1:
             continue
-        if not r["surface"].upper().startswith(("ASP", "CON", "PEM", "BIT", "PAV")):
-            continue  # grass and water strips have no lights to draw
+        ends = [flat(*le), flat(*he)]
+        long = math.dist(*ends)
+        if not 0.6 <= long <= 6 or max(abs(v) for p in ends for v in p) > REACH_KM:
+            continue
         out.append((long, (1 if long >= 2.4 else 2, units(ends))))
     return [s for _, s in sorted(out, key=lambda v: -v[0])][:120]
 
@@ -464,39 +469,65 @@ def picture(layers, path, px=960):
     im.save(path)
 
 
+def runway_list(cache):
+    """Both ends of every open, paved runway in the world."""
+    out = []
+    for r in csv.DictReader(runway_text(cache).splitlines()):
+        if r["closed"] == "1" or not r["surface"].upper().startswith(("ASP", "CON", "PEM", "BIT", "PAV")):
+            continue  # grass and water strips have no lights to draw
+        try:
+            out.append([(float(r[a + "_latitude_deg"]), float(r[a + "_longitude_deg"])) for a in ("le", "he")])
+        except ValueError:
+            pass  # no position for an end
+    return out
+
+
+def runway_text(cache):
+    path = cache and os.path.join(cache, "runways.csv")
+    if path and os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    text = fetch((RUNWAYS,)).decode("utf-8")
+    if path:
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+    return text
+
+
+def layers_of(flat, have, airports):
+    """The map's layers from what extract() or Overpass gave."""
+    frame = box(-REACH_KM, -REACH_KM, REACH_KM, REACH_KM)
+    shore = [g for g in (way(flat, e["geometry"]) for e in have["coast"] if e.get("geometry")) if g]
+    wet = water(rings(have["water"], flat), shore, frame)
+    wet_shape = unary_union([Polygon([(x * UNIT_KM, y * UNIT_KM) for x, y in q]).buffer(0) for _, q in wet])
+    layers = [(ROAD, LINE, roads(have["roads"], flat, frame)), (WATER, AREA, wet),
+              (RIVER, LINE, rivers(have["rivers"], flat, frame, wet_shape)), (RUNWAY, LINE, runways(airports, flat)),
+              (LIGHT, POINTS, lights(have["signals"], flat))]
+    return [v for v in layers if v[2]]
+
+
+def today():
+    return int(datetime.date.today().strftime("%Y%m%d"))
+
+
 def build(lat, lon, folder, cache, want_picture, pbf=None):
     area = area_of(lat, lon)
     flat = Flat(area[0] / 2, area[1] / 2)
     name = area_name(area)
-    frame = box(-REACH_KM, -REACH_KM, REACH_KM, REACH_KM)
     key = name[:-5]
     if cache:
         os.makedirs(cache, exist_ok=True)
-    have = extract(pbf, flat.boxes()) if pbf else None
-    ask = lambda body, what: have[what] if have else overpass(body, flat.boxes(), cache, key + "_" + what)
-    road = ask('way[highway~"^(motorway|trunk|primary|secondary)$"]%(box)s;', "roads")
-    lake = ask('way[natural=water]%(box)s(if:length()>1200);relation[natural=water]%(box)s;', "water")
-    coast = ask("way[natural=coastline]%(box)s;", "coast")
-    river = ask("way[waterway=river]%(box)s;", "rivers")
-    signal = ask("node[highway=traffic_signals]%(box)s;", "signals")
-    path = cache and os.path.join(cache, "runways.csv")
-    if path and os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            text = f.read()
+    if pbf:
+        have = extract(pbf, flat.boxes())
     else:
-        text = fetch((RUNWAYS,)).decode("utf-8")
-        if path:
-            with open(path, "w", encoding="utf-8", newline="") as f:
-                f.write(text)
-    shore = [g for g in (way(flat, e["geometry"]) for e in coast if e.get("geometry")) if g]
-    wet = water(rings(lake, flat), shore, frame)
-    wet_shape = unary_union([Polygon(p).buffer(0) for _, p in ((0, [(x * UNIT_KM, y * UNIT_KM) for x, y in q])
-                                                             for _, q in wet)])
-    layers = [(ROAD, LINE, roads(road, flat, frame)), (WATER, AREA, wet),
-              (RIVER, LINE, rivers(river, flat, frame, wet_shape)), (RUNWAY, LINE, runways(text, flat)),
-              (LIGHT, POINTS, lights(signal, flat))]
-    layers = [v for v in layers if v[2]]
-    out = pack(flat, layers, int(datetime.date.today().strftime("%Y%m%d")))
+        have = {what: overpass(body, flat.boxes(), cache, key + "_" + what) for what, body in (
+            ("roads", 'way[highway~"^(motorway|trunk|primary|secondary)$"]%(box)s;'),
+            ("water", 'way[natural=water]%(box)s(if:length()>1200);relation[natural=water]%(box)s;'),
+            ("coast", "way[natural=coastline]%(box)s;"),
+            ("rivers", "way[waterway=river]%(box)s;"),
+            ("signals", "node[highway=traffic_signals]%(box)s;"))}
+    layers = layers_of(flat, have, runway_list(cache))
+    out = pack(flat, layers, today())
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, name), "wb") as f:
         f.write(out)
