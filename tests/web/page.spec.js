@@ -6247,7 +6247,7 @@ test("a banner the box takes reaches the panel, without its emoji", async ({ pag
   await expect(page.locator("#sayLeft")).toHaveText("0 left");
   await page.locator("#sayGo").click();
   await expect.poll(() => actions(request)).toContainEqual({ do: "say", text: full, secs: "10" });
-  await expect(page.locator("#toast")).toHaveText("Your message is up for 10 s");
+  await expect(page.locator("#toast")).toHaveText("Your message is up");
   expect((await deviceState(request)).say).toBe(full);
 });
 
@@ -8202,7 +8202,7 @@ for (const { name, open, tap, said } of [
       await page.locator("#sayText").fill("Pizza's here!");
     },
     tap: "#sayGo",
-    said: "Your message is up for 10 s",
+    said: "Your message is up",
   },
   {
     name: "the FCC information",

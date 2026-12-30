@@ -2220,16 +2220,16 @@ static void test_wrap_stamps() {
   // reading, where the plain sum (dev's say_up_) called it up again.
   bool on = true;
   const uint32_t at = 0xFFFFF000u;
-  CHECK(say_up(on, at + 1000u, at, 300));
-  CHECK(say_up(on, at + 299999u, at, 300));  // past the wrap
-  CHECK(!say_up(on, at + 300000u, at, 300));
+  CHECK(say_up(on, at + 1000u, at, 300000));
+  CHECK(say_up(on, at + 299999u, at, 300000));  // past the wrap
+  CHECK(!say_up(on, at + 300000u, at, 300000));
   CHECK(!on);
   const uint32_t later = at + 60000u;  // the same 32 bits as at + 2^32 + 60 s
   CHECK(later - at < 300u * 1000u);     // what dev's sum saw
-  CHECK(!say_up(on, later, at, 300));
+  CHECK(!say_up(on, later, at, 300000));
   // A new banner starts it again.
   on = true;
-  CHECK(say_up(on, later, later, 10));
+  CHECK(say_up(on, later, later, 10000));
   // "0 means never": the millisecond when millis() reads 0 is stored as 1.
   CHECK_EQ(ms_stamp(0), (uint32_t) 1);
   CHECK_EQ(ms_stamp(1), (uint32_t) 1);
@@ -12640,6 +12640,12 @@ static void test_message() {
   CHECK_EQ(clamp_say_secs(-4), kSayDefaultSecs);
   CHECK_EQ(clamp_say_secs(30), 30);
   CHECK_EQ(clamp_say_secs(100000), kSaySecsMax);
+  // The seconds asked for, unless the text takes longer to roll by.
+  CHECK_EQ(say_hold_ms(10, 0), 10000u);
+  CHECK_EQ(say_hold_ms(10, 14666), 14666u);
+  CHECK_EQ(say_hold_ms(3, 14666), 14666u);
+  CHECK_EQ(say_hold_ms(30, 14666), 30000u);
+  CHECK_EQ(say_hold_ms(kSaySecsMax, 14666), 600000u);
   CHECK_EQ(clamp_msg_every(-1), 0);
   CHECK_EQ(clamp_msg_every(99), kMsgEveryMax);
 

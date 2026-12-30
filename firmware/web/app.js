@@ -6354,7 +6354,7 @@ const homeColleges = (state) => {
     doAction("say", { text: panelText(text), secs }).then((ok) => {
       if (!ok) return;
       putUp("message", secs);
-      toast("Your message is up for " + secs + " s");
+      toast("Your message is up");
     });
   };
   $("#sayStop").onclick = () => doAction("say", { text: "" }).then((ok) => { if (ok) putUp("", 0); });

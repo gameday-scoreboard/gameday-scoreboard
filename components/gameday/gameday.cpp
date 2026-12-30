@@ -1649,7 +1649,7 @@ void GamedayComponent::fx_between_tick_() {
   if (now - this->fx_between_ms_ < 250)
     return;
   this->fx_between_ms_ = now;
-  this->say_up_(now);  // ends a banner whose seconds are over, clock or not (message.h say_up)
+  this->say_up_(now);  // ends a banner whose time is over, clock or not (message.h say_up)
   this->fx_between_check_(now);
   // After the check, so a holiday is on an effect the panel just put up
   // before its first frame.
@@ -12320,6 +12320,7 @@ static std::string board_lines(const std::string &text) {
 void GamedayComponent::say(const std::string &text, int secs, uint8_t mark) {
   this->say_text_ = board_lines(::espn::message_clean(text, ::espn::kMsgTextMax, true));
   this->say_secs_ = ::espn::clamp_say_secs(secs);
+  this->say_roll_ms_ = 0;  // the page says how long it rolls when it goes up
   this->say_mark_ = mark;
   this->say_ms_ = millis();
   this->say_on_ = !this->say_text_.empty();
