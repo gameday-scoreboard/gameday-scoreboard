@@ -7454,6 +7454,24 @@ test("game-day wake: off by default, its lead and after the game post, hidden on
   await expectSet(request, { after: "weather" });
   await expect(page.locator("#afterHint")).toContainText("the panel shows the weather for your town until your next game is close");
 
+  // A message on Whenever no game is on wins over the page, and the hint says
+  // so. Not with turns, for a list the panel can't read, or over Turn off.
+  const covering = "Your message is covering Flights: it's set to show whenever no game is on. To see Flights, " +
+    "change Show it under Message between games to a time, like Every 2 minutes.";
+  const list = { after: "flights", msgevery: 0, msg: "", msgurl: "https://example.com/list.txt" };
+  for (const [set, text] of [
+    [{ after: "flights", msgevery: 0, msg: "Wings $5" }, covering],
+    [{ after: "flights", msgevery: 2, msg: "Wings $5" }, "the panel shows the planes near your town"],
+    [{ ...list, msgread: { status: 200, entries: 12 } }, covering],
+    [{ ...list, msgread: { status: 404 } }, "the panel shows the planes near your town"],
+    [{ after: "off", msgevery: 0, msg: "Wings $5" }, "the panel turns off"],
+  ]) {
+    await reset(request, { msgread: null, msgurl: "", ...set });
+    await page.reload();
+    await expect(page.locator("#afterHint")).toContainText(text);
+  }
+  await reset(request, { msg: null, msgurl: null, msgevery: null, msgread: null });
+
   // Off with the wake off says how to bring it back, and asleep says so.
   await reset(request, { after: "off", wake_now: "asleep" });
   await page.reload();
