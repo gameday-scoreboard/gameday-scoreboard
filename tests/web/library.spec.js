@@ -895,10 +895,10 @@ test("an upright clip on a wide panel says a sideways one fits better, and can s
 
   await show(wide, clip(), "114 by 64");
   await expect(line).toBeHidden();
-  // A square panel and a tall one.
+  // The two square panels, 64x64 and 128x128.
   await show({ panels: 1, rows: 1 }, upright, "36 by 64");
   await expect(line).toBeHidden();
-  await show({ panels: 1, rows: 2 }, upright, "36 by 64");
+  await show({ panels: 2, rows: 2 }, upright, "36 by 64");
   await expect(line).toBeHidden();
   await show(wide, upright, "36 by 64");
   await expect(line).toBeVisible();
