@@ -118,5 +118,7 @@ inline uint8_t move_tries(uint32_t note, uint32_t build) {
   return (note >> 8) == (build & 0xFFFFFF) ? (uint8_t) (note & 0xFF) : 0;
 }
 inline uint32_t move_note(uint32_t build, uint8_t tries) { return (build & 0xFFFFFF) << 8 | tries; }
+// Whether a start of this build may still try p; false leaves it to the next firmware.
+inline bool move_may_try(uint32_t note, uint32_t build, MovePlan p) { return move_tries(note, build) < move_limit(p); }
 
 }  // namespace esphome::storage_area
