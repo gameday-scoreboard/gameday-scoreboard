@@ -1889,6 +1889,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t wx_fail_ms_{0};    // millis() of the last failed read or lookup, 0 = none since
   uint32_t wx_backoff_ms_{0}; // the wait that failure started (poll_timing.h, the weather's own run)
   ::espn::Backoff wx_fail_;
+  // A lookup no task could start for, and its wait (0 = none). Apart from
+  // wx_fail_ms_, which says the weather service didn't answer. Main loop only.
+  uint32_t wx_unstarted_ms_{0};
+  uint32_t wx_unstarted_wait_ms_{0};
   uint32_t wx_wait_s_() const;  // left on the weather's wait, 0 for none
   bool wx_fresh_() const;  // the forecast is new enough to show
   // A weather read or lookup failed at `at` (millis()): start the wait.

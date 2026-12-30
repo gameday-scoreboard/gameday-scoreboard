@@ -7141,6 +7141,7 @@ const homeColleges = (state) => {
     const [sh, close, q] = libLayer("Video clip", `<div class="lhead"><h3>Video clip</h3><button class="btn" data-x>Cancel</button></div>
       <div class="libimg big" style="--ar:${ar}"><img alt="The GIF as the panel will show it" data-gif></div>
       <p class="hint" data-info>Opening the clip...</p>
+      <p class="hint" data-upright hidden>This video is upright and your panel is wide, so only part of it shows, or it has black sides. A video taken sideways fits better.</p>
       <label class="fl">Starts at <span data-at>0.0 s</span><input type="range" class="cliprange" min="0" max="0" step="0.1" value="0" data-start></label>
       <label class="fl">Length<select class="field" data-len>${CLIP_LENS.map((s) => `<option value="${s}">${s} s</option>`).join("")}</select></label>
       <div class="ctl"><label>Fill the screen<small>Crops the clip to the panel's shape. Off, all of it shows, with black at the sides.</small></label><button class="sw" role="switch" aria-checked="false" aria-label="Fill the screen" data-fill></button></div>
@@ -7199,7 +7200,8 @@ const homeColleges = (state) => {
       // the clip is drawn as big as fits, as a still picture is.
       const [maxW, maxH] = libFit();
       const fill = q("fill").classList.contains("on");
-      const vw = v.videoWidth, vh = v.videoHeight;
+      const vw = v.videoWidth, vh = v.videoHeight;  // as it plays, a phone's rotation applied
+      q("upright").hidden = !(vh > vw && ((S && S.panels) || 2) > ((S && S.rows) || 1));
       const s = Math.min(maxW / vw, maxH / vh);
       const w = fill ? maxW : Math.max(1, Math.round(vw * s)), h = fill ? maxH : Math.max(1, Math.round(vh * s));
       const cut = fill ? Math.min(vw / maxW, vh / maxH) : 0;
