@@ -6447,6 +6447,11 @@ const homeColleges = (state) => {
             : S.after === "flights" ? "Once the final has been up a while, the panel shows the planes near your town until your next game is close."
               : S.after === "weather" ? "Once the final has been up a while, the panel shows the weather for your town until your next game is close."
                 : "The final score, then your next game.";
+    if (msgHolds() && S.after !== "off" && S.after !== "scoreboard") {
+      const names = { clock: "the clock", smartboard: "the Smart board", effects: "the effect", flights: "Flights", weather: "the weather" };
+      $("#afterHint").textContent = "Your message is covering " + (names[S.after] || "this page") + ": it's set to show whenever no game is on. To see "
+        + (names[S.after] || "the page") + ", change Show it under Message between games to a time, like Every 2 minutes.";
+    }
     if (rotOn() && S.after !== "off") $("#afterHint").textContent = "Your list is playing, so it goes on between games in place of this.";
   };
   $("#wakeLead").onchange = () => {

@@ -291,7 +291,7 @@ void GamedayComponent::library_load_tick_() {
   }
   if (v->load_now)
     this->library_now_in_();
-  else if (this->card_between_(millis()))
+  else if (this->card_between_(millis(), true))
     this->library_show_in_();
   // Else another page has the screen since the last check: library_tick_
   // drops the turn, and the picture keeps its place.
@@ -377,7 +377,7 @@ void GamedayComponent::library_tick_() {
   }
   // Nor over the message or news card (or 10 s after either), the Top 25
   // card or the season card, as with the four pictures (picture_tick_).
-  const bool between = this->card_between_(now) && !this->msg_shown_ &&
+  const bool between = this->card_between_(now, true) && !this->msg_shown_ &&
                        now - this->msg_since_ms_ >= ::espn::kMsgPageMs && !this->news_shown_ &&
                        now - this->news_since_ms_ >= ::espn::kMsgPageMs && !this->list_card_up_() &&
                        !this->season_shown_;
