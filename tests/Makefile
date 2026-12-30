@@ -62,6 +62,8 @@ TEST_PROGRAMS += build/test_catchup
 TEST_PROGRAMS += build/test_own_address
 # The end of a reply on a kept ESPN connection (reply_end.h).
 TEST_PROGRAMS += build/test_reply_end
+# A read ESPN forwards to a new address (forwarded_read.h).
+TEST_PROGRAMS += build/test_forwarded_read
 # A server the panel can't verify (cert_trust.h).
 TEST_PROGRAMS += build/test_cert_trust
 # The weather now from airport weather stations (weather_station.h).
@@ -152,6 +154,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_frame_guard
 	./build/test_read_pace
 	./build/test_reply_end
+	./build/test_forwarded_read
 	./build/test_cert_trust
 	./build/test_screen_answer
 	./build/test_panels_near
@@ -603,6 +606,11 @@ build/test_read_pace: test_read_pace.cpp $(addprefix ../components/gameday/,heal
 build/test_reply_end: test_reply_end.cpp ../components/gameday/reply_end.h $(wildcard reply_stubs/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -Ireply_stubs test_reply_end.cpp -o $@ $(LDFLAGS)
+
+# On the same stand-in, given a status for each reply.
+build/test_forwarded_read: test_forwarded_read.cpp $(addprefix ../components/gameday/,forwarded_read.h reply_end.h cert_trust.h captive.h) $(wildcard reply_stubs/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -Ireply_stubs test_forwarded_read.cpp -o $@ $(LDFLAGS)
 
 # Which servers the panel reads from when it can't verify them (cert_trust.h).
 build/test_cert_trust: test_cert_trust.cpp ../components/gameday/cert_trust.h ../components/gameday/gameday.cpp ../components/gameday/logo_cache.cpp
