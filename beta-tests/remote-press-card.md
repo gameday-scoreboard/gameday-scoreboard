@@ -1,0 +1,1 @@
+- try: With a WiZmote paired, Playing on Live games and no game on, press the button of a favorite that has a game coming up. Its card comes up right away with no Loading scores, and within a minute the countdown takes a turn.
