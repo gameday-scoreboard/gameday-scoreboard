@@ -641,7 +641,7 @@ build/test_frame_rows: test_frame_rows.cpp ../components/gameday/frame_rows.h
 
 # Shared storage's folder names and the Waveshare flash map (storage_path.h,
 # firmware/partitions-waveshare.csv).
-build/test_storage: test_storage.cpp ../components/storage_area/storage_path.h ../firmware/partitions-waveshare.csv
+build/test_storage: test_storage.cpp ../components/storage_area/storage_path.h ../components/storage_area/flash_move.h ../firmware/partitions-waveshare.csv
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -I../components/storage_area test_storage.cpp -o $@ $(LDFLAGS)
 

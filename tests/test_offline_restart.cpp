@@ -63,7 +63,7 @@ int main() {
   // One tick: each set of facts and the count so far against what it gives.
   struct Row {
     const char *what;
-    OfflineFacts facts;  // connected, has_network, ever_connected, switching, app, pressed, hotspot, playing
+    OfflineFacts facts;  // connected, has_network, ever_connected, switching, app, pressed, hotspot, playing, moving
     int seconds;
     OfflineStep step;
     int counted;
@@ -94,6 +94,7 @@ int main() {
       {"a press on a panel not on its network yet is not a hold", {false, true, false, false, false, true, false}, 0, OfflineStep::CLEAR, 0, 0},
       {"a game being scored holds it on the tick that would restart", {false, true, true, false, false, false, false, true}, 80, OfflineStep::PLAY_HOLD, 0, 0},
       {"on Wi-Fi a game holds nothing", {true, true, true, false, false, false, false, true}, 0, OfflineStep::CLEAR, 0, 0},
+      {"a change of the flash map holds it on the tick that would restart", {false, true, true, false, false, false, false, false, true}, 80, OfflineStep::CLEAR, 0, 0},
       {"a game and no saved network", {false, false, true, false, false, false, false, true}, 50, OfflineStep::CLEAR, 0, 0},
   };
   for (const Row &r : rows) {

@@ -1,0 +1,4 @@
+- try: On a Waveshare panel with no Pictures tab, install the update and leave it plugged in. The screen says Adding picture storage, then the page has a Pictures tab and your settings are as they were.
+- bench: From the old layout, once running from the first firmware slot and once from the second, the move ends on the new layout with every setting and saved network kept.
+- bench: Cut the power while the firmware is copying, and again right after each restart. The panel starts by itself and finishes the move.
+- bench: A Waveshare already on the new layout updates with one restart and shows no message.

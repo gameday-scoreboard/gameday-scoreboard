@@ -11,9 +11,9 @@
 # "storage", a LittleFS area that components/storage_area mounts at /storage for
 # any feature that keeps files.
 #
-# A panel updated over Wi-Fi keeps the table it already has: an update writes
-# only an app slot. On today's map this build runs as before and reports no
-# storage. New units get this table from the factory image.
+# New units get this table from the factory image. An update over Wi-Fi writes
+# only an app slot, so a panel on ESPHome's map starts this build on the map it
+# has, then moves itself to this one (components/storage_area/storage_move.cpp).
 #
 # Name,    Type, SubType,  Offset,    Size
 otadata,   data, ota,      0x9000,    0x2000

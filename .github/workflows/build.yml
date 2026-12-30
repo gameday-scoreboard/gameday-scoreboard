@@ -257,6 +257,13 @@ jobs:
           YAML: ${{ steps.yaml.outputs.file }}
           VARIANT: ${{ matrix.variant }}
         run: python3 scripts/sdkconfig_check.py "$YAML" "firmware/.esphome/build/gameday-$VARIANT"
+      # A panel on the older flash map writes the table this makes from the CSV
+      # over its own, and a wrong one leaves it dark until a USB install.
+      - name: The table panels move to is the one ESP-IDF built
+        if: needs.changes.outputs.firmware == 'true' && matrix.variant == 'waveshare'
+        run: >-
+          python3 components/storage_area/table.py firmware/partitions-waveshare.csv
+          firmware/.esphome/build/gameday-waveshare/build/partition_table/partition-table.bin
       - name: Stage output under a stable folder name
         if: needs.changes.outputs.firmware == 'true'
         run: |
