@@ -178,6 +178,7 @@ void StorageComponent::setup() {
   if (part == nullptr) {
     g_why_absent = "no storage area in this panel's flash map";
     ESP_LOGI(TAG, "No storage area in this panel's flash map; features that keep files stay hidden");
+    this->move_setup_();
     return;
   }
   MountedBefore before = load_mounted();
