@@ -448,7 +448,10 @@ class HaTracker {
         int opp_now = same_side ? cur.opp_score : cur.team_score;
         s->back_team = back_base_(cur, s->team_score, s->team_before, team_now);
         s->back_opp = back_base_(cur, s->opp_score, s->opp_before, opp_now);
+        s->back_done = -1;
       }
+      if (s->back_done < 0 && cur.state == GameState::IN && cur.period > 0)
+        s->back_done = ha_periods_over(cur);
       if (ctx.mono_ms - s->back_since < kHaStepBackHoldS * 1000)
         return out;
       // Real: this read is compared with the first one that went back, not
@@ -458,6 +461,10 @@ class HaTracker {
       was_opp = std::min<int>(same_side ? s->back_opp : s->back_team, cur.opp_score);
       if (rank(cur.state) < rank(s->state))
         s->state = cur.state;
+      // A resumed game counts from its first live read, so a period that ended
+      // during the hold still goes out.
+      if (s->period_done < 0)
+        s->period_done = s->back_done;
       // A read with no period says nothing about the ones already reported.
       if (cur.period > 0)
         s->period_done = std::min<int>(s->period_done, cur.period);
@@ -568,6 +575,7 @@ class HaTracker {
     bool back_real{false};   // a lower read showed a play after rise_seq: the step back is a real one
     uint32_t back_since{0};  // mono_ms when reads started going back
     int back_team{0}, back_opp{0};  // what each side counts from once the step back holds, team_abbr's side first
+    int back_done{-1};  // the periods over at the first live read of the step back, -1 before one
   };
   static constexpr size_t kGames = 8;
 

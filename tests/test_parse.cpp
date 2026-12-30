@@ -1472,6 +1472,25 @@ static void test_ha_suspended_resumes() {
     CHECK_EQ(e.empty() ? 0 : e[0].period, 5);
     CHECK(t.update(inning(6, Half::TOP, GameState::IN), ha_ctx(4400)).empty());
   }
+  // The 5th ends while the resumed game is still held: it goes out after.
+  for (bool seen_before : {false, true}) {
+    HaTracker t;
+    if (seen_before) {
+      GameSnapshot pre = inning(0, Half::TOP, GameState::PRE);
+      pre.team_score = pre.opp_score = 0;
+      CHECK(t.update(pre, ha_ctx()).empty());
+    }
+    CHECK(t.update(off, ha_ctx()).empty());
+    // A moment live and off again counts for nothing later.
+    CHECK(t.update(inning(4, Half::TOP, GameState::IN), ha_ctx(600)).empty());
+    CHECK(t.update(off, ha_ctx(610)).empty());
+    CHECK(t.update(inning(0, Half::TOP, GameState::IN), ha_ctx(3590)).empty());  // no period yet
+    CHECK(t.update(on, ha_ctx(3600)).empty());
+    CHECK(t.update(inning(5, Half::END, GameState::IN), ha_ctx(3660)).empty());
+    auto e = t.update(inning(6, Half::TOP, GameState::IN), ha_ctx(3600 + kHaStepBackHoldS));
+    CHECK_EQ(kinds(e), std::string("period"));
+    CHECK_EQ(e.empty() ? 0 : e[0].period, 5);
+  }
   // Followed live up to the stop, the count carries on where it was.
   HaTracker t;
   t.update(inning(4, Half::END, GameState::IN), ha_ctx());
