@@ -4,10 +4,12 @@
 // it is now. The view turns round the horizon, slowly where there are planes
 // and quickly where there are none, so one plane in an empty sky keeps most
 // of the turn. The sun, dusk and the stars are where they really are; the
-// city along the horizon is made up.
+// horizon has buildings where the area map has traffic lights that way, and
+// hills and trees where it has none. The shapes are made up.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
+#include "area_map.h"
 #include "flights_draw.h"
 #include "flights_sun.h"
 
@@ -72,7 +74,13 @@ inline ArFit ar_fit(const F1Frame &f) {
 
 // ---- Which way the view faces ----------------------------------------------
 
-struct ArView { float mid{0}; uint32_t ms{0}; bool on{false}; };
+// What is round the home: how built up it is in each direction, 36 of them
+// from north, and how big a place it is, 0 a village to 1 a city.
+struct ArPlace {
+  float town[36]{}, big{0};
+  AreaId id; uint32_t made{0}; float lat{NAN}, lon{NAN};  // what it was worked out from
+};
+struct ArView { float mid{0}; uint32_t ms{0}; bool on{false}; ArPlace place; };
 
 inline float ar_apart(float a, float b) { return fabsf(fl_wrap360(a - b + 180) - 180); }
 // 1 with a plane in the middle of the view, 0 with none within 24 degrees
@@ -107,21 +115,61 @@ struct ArLight { float day, glow, stars; };
 inline ArLight ar_light(float sun_up) {
   return {ar_step(-9, 4, sun_up), ar_step(-15, -4, sun_up) * (1 - ar_step(1, 12, sun_up)), 1 - ar_step(-13, -6, sun_up)};
 }
-// The city along the horizon, one column of pixels at a time: how tall it is,
-// which building it is in (0 to 7, for its shade), whether windows run up it,
-// and whether it is a mast. Three downtowns stand round the horizon, so there is
-// always one near, with lower roofs between.
-struct ArTown { uint8_t up, shade; bool panes, mast; };
-inline ArTown ar_town(int cell, float ppd, bool big) {
-  const int wide = big ? 9 : 6, n = cell / wide, at = cell % wide; const uint32_t h = hash(n, 9) >> 8;
-  const float c = std::max(0.0f, cosf(3 * fl_rad(n * wide / ppd - 40))), mid = 0.4f + 0.6f * c * c;
-  const int low = 2 + h % 3, tall = low + (int) (mid * (3 + (h >> 4) % 7)), room = 1 + (h >> 8) % 2;  // the gap beside it
-  if (at >= wide - room) return {(uint8_t) (big ? 3 : 2), 0, false, false};
-  const int up = big ? tall * 8 / 5 : tall; const bool mast = tall >= 9 && at == (wide - room) / 2;
-  return {(uint8_t) (up + (mast ? (big ? 5 : 3) : 0)), (uint8_t) ((h >> 12) % 8), up >= 5 && at % 2 == 1 && at < wide - room - 1, mast};
+// Works out the place from the map's traffic lights, once for each map and
+// home. The map has them closer together where there are few, so they are
+// counted by the 2.5 km square: a square with any is built up.
+inline void ar_look_round(ArPlace &p, const FlScene &s) {
+  const AreaMap *m = s.map != nullptr && s.map->ok() && std::isfinite(s.home_lat) && std::isfinite(s.home_lon) ? s.map : nullptr;
+  const AreaId id = m ? m->id() : AreaId{}; const uint32_t made = m ? m->made() : 0;
+  if (id == p.id && made == p.made && (m == nullptr || (p.lat == s.home_lat && p.lon == s.home_lon))) return;
+  p = ArPlace{}; p.id = id; p.made = made; p.lat = s.home_lat; p.lon = s.home_lon;
+  if (m == nullptr) return;
+  constexpr int kOut = 10; constexpr float kKm = 2.5f;  // squares each way, and their side
+  bool on[2 * kOut + 1][2 * kOut + 1] = {};
+  const float e = m->east(s.home_lon), n = m->north(s.home_lat);
+  m->each(AreaKind::LIGHT, AreaForm::POINTS, [&](const AreaShape &q) {
+    for (int i = 0; i < q.n; i++) {
+      const int x = lroundf((q.e(i) - e) / kKm), y = lroundf((q.no(i) - n) / kKm);
+      if (abs(x) <= kOut && abs(y) <= kOut) on[y + kOut][x + kOut] = true;
+    }
+  });
+  int count = 0;
+  for (int y = -kOut; y <= kOut; y++) for (int x = -kOut; x <= kOut; x++) {
+    if (!on[y + kOut][x + kOut]) continue;
+    count++;
+    // The nearer, the more it counts and the wider it is
+    const float km = kKm * hypotf(x, y), az = fl_wrap360(atan2f(x, y) / kFlRadPerDeg), wide = std::max(6.0f, 1.3f * atan2f(1.5f, km) / kFlRadPerDeg);
+    for (int k = 0; k < 36; k++) p.town[k] += std::max(0.0f, 1 - ar_apart(k * 10, az) / wide) / (1 + km * km / 49);
+  }
+  p.big = std::min(1.0f, std::max(0.0f, (count - 20) / 60.0f));
+}
+inline float ar_built(const ArPlace &p, float az) {
+  const float a = fl_wrap360(az) / 10; const int k = (int) a; return p.town[k % 36] + (p.town[(k + 1) % 36] - p.town[k % 36]) * (a - k);
 }
 
-// The city's column at the left edge of the screen. Whole pixels, so the
+// The hills' height in pixels at a direction, and the trees on them.
+inline int ar_hill(float az) {
+  const float a = fl_rad(az); const uint32_t h = hash((int) (az * 1.25f), 9);
+  return (int) lroundf(2.6f + 1.2f * sinf(3 * a + 1) + 0.9f * sinf(7 * a + 2)) + (h % 5 == 0 ? 2 : h % 3 == 0 ? 1 : 0);
+}
+// The horizon, one column of pixels at a time: how tall it is, which building
+// it is in (0 to 7, for its shade; kArHill for hills), whether windows run up
+// it, and whether it is a mast. Buildings thin out toward the country, and are
+// tallest where a city is densest.
+constexpr uint8_t kArHill = 8;
+struct ArTown { uint8_t up, shade; bool panes, mast; };
+inline ArTown ar_town(const ArPlace &p, int cell, float ppd, bool large) {
+  const int wide = large ? 9 : 6, n = cell / wide, at = cell % wide; const uint32_t h = hash(n, 9) >> 8;
+  const float built = ar_built(p, (n + 0.5f) * wide / ppd), some = (built - 0.35f) / 0.4f;
+  if (some <= 0 || (h >> 16) % 8 >= some * 8) return {(uint8_t) ar_hill(cell / ppd), kArHill, false, false};
+  const float c = std::min(1.0f, std::max(0.0f, (built - 0.7f) / 0.9f)), mid = 0.25f + p.big * (0.2f + 0.55f * c);
+  const int low = 2 + h % 3, tall = low + (int) (mid * (3 + (h >> 4) % 7)), room = 1 + (h >> 8) % 2;  // the gap beside it
+  if (at >= wide - room) return {(uint8_t) (large ? 3 : 2), 0, false, false};
+  const int up = large ? tall * 8 / 5 : tall; const bool mast = tall >= 9 && at == (wide - room) / 2;
+  return {(uint8_t) (up + (mast ? (large ? 5 : 3) : 0)), (uint8_t) ((h >> 12) % 8), up >= 4 && at % 2 == 1 && at < wide - room - 1, mast};
+}
+
+// The horizon's column at the left edge of the screen. Whole pixels, so the
 // buildings keep their shape while the view turns.
 inline int ar_left(float mid, float ppd, int mx) { return (int) floorf(mid * ppd) - mx + (int) lroundf(360 * ppd); }
 
@@ -161,14 +209,14 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
   auto Y = [&](float up) { return hz - 5 - sqrtf(std::min(90.0f, std::max(0.0f, up)) / 90) * (hz - 5 - fit.top); };
 
   f.nt = 0;
-  int near[256]; float warm[256]; ArTown town[256];
+  int near[256]; float warm[256]; ArTown town[256]; int green = 0;
   const int round = lroundf(360 * ppd), left = ar_left(v.mid, ppd, mx);
   for (int x = 0; x < f.w; x++) {
     const float az = fl_wrap360(v.mid + (x - mx) / ppd), c = std::max(0.0f, cosf(fl_rad(az - sun.az_deg)));
-    warm[x] = li.glow * (0.15f + 0.85f * c * c); town[x] = ar_town((left + x) % round, ppd, f.h >= 128); near[x] = town[x].up;
+    warm[x] = li.glow * (0.15f + 0.85f * c * c); town[x] = ar_town(v.place, (left + x) % round, ppd, f.h >= 128); near[x] = town[x].up; green += town[x].shade == kArHill;
   }
-  const uint16_t land = f1_565(mix(0x04060C, 0x141B28, li.day)), lit = f1_565(mix(0xD09440, 0x4C6486, li.day)), dim = f1_565(mix(0x0A0E1A, 0x3A4C68, li.day)), lamp = f1_565(mix(0xC82818, 0x5A2A30, li.day));
-  uint16_t wall[8]; for (int i = 0; i < 8; i++) wall[i] = f1_565(mix(0x05070E + 0x010102 * (i % 3), i % 3 == 0 ? 0x1E283A : i % 3 == 1 ? 0x26334A : 0x2E3C54, li.day));
+  const uint16_t land = f1_565(mix(0x04060C, mix(0x141B28, 0x0E2A12, (float) green / f.w), li.day)), lit = f1_565(mix(0xD09440, 0x4C6486, li.day)), dim = f1_565(mix(0x0A0E1A, 0x3A4C68, li.day)), lamp = f1_565(mix(0xC82818, 0x5A2A30, li.day));
+  uint16_t wall[9]; wall[kArHill] = f1_565(mix(0x05070E, 0x0E2A12, li.day)); for (int i = 0; i < 8; i++) wall[i] = f1_565(mix(0x05070E + 0x010102 * (i % 3), i % 3 == 0 ? 0x1E283A : i % 3 == 1 ? 0x26334A : 0x2E3C54, li.day));
   int glow[256]; for (int x = 0; x < f.w; x++) glow[x] = (int) (warm[x] * 256);
   for (int y = 0; y < f.h; y++) {
     uint16_t *row = f.px + y * st;
@@ -286,6 +334,7 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
 inline void around(F1Frame &f, const FlScene &s) {
   static ArView v;  // carried from frame to frame: the speed depends on the planes
   ar_turn(v, s, s.look_ms);
+  ar_look_round(v.place, s);
   around_at(f, s, v);
 }
 
