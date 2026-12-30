@@ -1019,7 +1019,7 @@ test("effect playlists: played, edited while playing, stopped by a hand pick, de
   // Editing it while it plays keeps its place: another effect's change leaves
   // Drift up, and a change to Drift itself goes up at once.
   await slideTo("Intensity 2 in Party", 40);
-  await expect.poll(async () => (await lastFx(request))[0].fx[1].i).toBe(40);
+  await expect.poll(async () => (await lastFx(request))?.[0].fx[1].i).toBe(40);
   await slideTo("Speed 1 in Party", 90);
   await expect.poll(async () => (await lastFx(request))[0].fx[0].s).toBe(90);
   expect((await deviceState(request)).fxlist).toBe(1);
