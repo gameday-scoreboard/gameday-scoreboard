@@ -9964,7 +9964,8 @@ const homeColleges = (state) => {
     let s;
     if (isLive(mode) || !who) {
       const lg = liveKeys().length ? liveKeys() : Object.keys(LEAGUES);
-      s = (S.live_auto && noFavs()) || gameLeagues.every((k) => lg.includes(k)) ? "Showing live games from " + lowFirst(leagueCount(lg)) + "."
+      // More than the eight Pro turns on are counted, so the sentence stays short.
+      s = (S.live_auto && noFavs()) || gameLeagues.every((k) => lg.includes(k)) || lg.length > 8 ? "Showing live games from " + lowFirst(leagueCount(lg)) + "."
         : "Showing live " + andJoin(lg.map(liveName)) + " games.";
       if (who && isLive(mode) && S.favtake) s += " " + upFirst(who) + " take over at kickoff.";
     } else if (S.wake && S.after === "off") {
@@ -10153,6 +10154,13 @@ const homeColleges = (state) => {
       };
       for (const k of pro) {
         const b = logoBtn(k);
+        // Two clubs with one name, men's and women's, say their league.
+        const [lg, , , name] = teamByKey(k);
+        if (pro.some((x) => x !== k && teamByKey(x)[3] === name)) {
+          b.append(el("small", null, LEAGUES[lg].tab));
+          b.title = name + ", " + liveName(lg);
+          b.setAttribute("aria-label", b.title);
+        }
         const fav = favKeys.includes(k);
         setOn(b, fav || !wiz.homeOff.includes(k), "aria-pressed");
         b.disabled = fav;
@@ -10434,8 +10442,9 @@ const homeColleges = (state) => {
           return b;
         };
         const kind = wizSeg("Pro sports, college sports, or both?", [["pro", "Pro"], ["college", "College"], ["both", "Both"]], w.kind, (v) => {
-          // Any other is a tap: each league read makes the wait for a live game longer.
-          watch(v, kinds[v].filter((lg) => LEAGUES[lg].first));
+          // Any other is a tap, and stays once it's picked: each league read makes the wait for a live game longer.
+          const picked = w.kind ? w.watch : S.live_auto ? [] : liveKeys();
+          watch(v, kinds[v].filter((lg) => LEAGUES[lg].first || picked.includes(lg)));
         });
         // The rows are built again only for another kind, so an open one stays open.
         const draw = () => {

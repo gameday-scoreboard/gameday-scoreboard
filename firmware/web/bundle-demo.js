@@ -8933,7 +8933,7 @@ const mode = String(S.mode || 0);
 let s;
 if (isLive(mode) || !who) {
 const lg = liveKeys().length ? liveKeys() : Object.keys(LEAGUES);
-s = (S.live_auto && noFavs()) || gameLeagues.every((k) => lg.includes(k)) ? "Showing live games from " + lowFirst(leagueCount(lg)) + "."
+s = (S.live_auto && noFavs()) || gameLeagues.every((k) => lg.includes(k)) || lg.length > 8 ? "Showing live games from " + lowFirst(leagueCount(lg)) + "."
 : "Showing live " + andJoin(lg.map(liveName)) + " games.";
 if (who && isLive(mode) && S.favtake) s += " " + upFirst(who) + " take over at kickoff.";
 } else if (S.wake && S.after === "off") {
@@ -9102,6 +9102,12 @@ if (n) homeCount(n);
 };
 for (const k of pro) {
 const b = logoBtn(k);
+const [lg, , , name] = teamByKey(k);
+if (pro.some((x) => x !== k && teamByKey(x)[3] === name)) {
+b.append(el("small", null, LEAGUES[lg].tab));
+b.title = name + ", " + liveName(lg);
+b.setAttribute("aria-label", b.title);
+}
 const fav = favKeys.includes(k);
 setOn(b, fav || !wiz.homeOff.includes(k), "aria-pressed");
 b.disabled = fav;
@@ -9361,7 +9367,8 @@ watch(w.kind || "both", next);
 return b;
 };
 const kind = wizSeg("Pro sports, college sports, or both?", [["pro", "Pro"], ["college", "College"], ["both", "Both"]], w.kind, (v) => {
-watch(v, kinds[v].filter((lg) => LEAGUES[lg].first));
+const picked = w.kind ? w.watch : S.live_auto ? [] : liveKeys();
+watch(v, kinds[v].filter((lg) => LEAGUES[lg].first || picked.includes(lg)));
 });
 const draw = () => {
 const items = gameItems.filter((it) => shown().includes(it[0]));

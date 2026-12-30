@@ -10519,8 +10519,41 @@ test("Where's home ticks a club of a league that isn't on by itself only where t
       const label = place + " " + (kind || "Quick start");
       expect(keys.length, label).toBe(kind === "College" ? 0 : count);
       expect(keys.every((k) => league.test(k)), label).toBe(true);
+      // London's two Arsenals say their league; Fulham has no other.
+      if (league.test("epl:")) {
+        await expect(page.locator('.wizlogo[data-key="epl:359"] small')).toHaveText("EPL");
+        await expect(page.locator('.wizlogo[data-key="wsl:19973"] small')).toHaveText("WSL");
+        await expect(page.locator('.wizlogo[data-key="epl:370"] small')).toHaveCount(0);
+      }
     }
   }
+});
+
+test("a soccer league picked under What you watch stays when Pro turns into Both, and a long list is counted", async ({ page, request }) => {
+  await reset(request, NEW_PANEL);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Make it yours/ }).click();
+  await page.locator("#wizSkip").click();
+  const live = async () => (await sets(request)).filter((q) => "live" in q).map((q) => q.live.split(",")).at(-1) || [];
+  await page.getByRole("radio", { name: "Pro" }).click();
+  await expect.poll(live).toContain("nfl");
+  expect(await live()).not.toContain("laliga");
+  await page.locator("#wizBody .sports .xrow", { hasText: "Soccer" }).locator(".xbtn").click();
+  await page.locator('[data-lg="laliga"]:visible').click();
+  await expect.poll(live).toContain("laliga");
+  await page.getByRole("radio", { name: "Both" }).click();
+  await expect.poll(live).toContain("ncaa");
+  expect(await live()).toContain("laliga");
+  expect(await live()).not.toContain("seriea");
+  while ((await page.locator("#wizTitle").textContent()) !== "You're all set") {
+    const at = await page.locator("#wizTitle").textContent();
+    await page.locator("#wizSkip").click();
+    await expect(page.locator("#wizTitle")).not.toHaveText(at);
+  }
+  // Favorites with no team reads the panel's own leagues; Live games reads the picks.
+  await expect(page.locator("#wizSays")).toContainText(/Showing live games from 13 of \d+ leagues\./);
+  await request.post("/gameday/set?mode=5");
+  await expect(page.locator("#wizSays")).toContainText(/Showing live games from 14 of \d+ leagues\./);
 });
 
 test("on firmware from before You're all set, the payoff plays a celebration for the first favorite, and none when Celebrations is off", async ({ page, request }) => {
