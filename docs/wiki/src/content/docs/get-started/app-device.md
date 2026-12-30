@@ -92,6 +92,10 @@ The pickers also offer your [effect playlists](/using/effects/#effect-playlists)
 On Android, once the panel's firmware can tell it, **Send a test event** says when Home Assistant isn't connected. The line under the web address says when the panel couldn't save the address or the heads-up, and when it was too low on memory to post the last event. After a failed save, press **Save** to try again.
 :::
 
+:::note[Coming in the next app update]
+On iPhone, once the panel's firmware can tell it, **Send a test event** says when Home Assistant isn't connected. The line under the web address says when the panel couldn't save the address or the heads-up, and when it was too low on memory to post the last event. After a failed save, tap **Save** to try again. To see these on the demo panel, tap **Break the demo's smart home events** in the menu under its name.
+:::
+
 ## Report a problem and get help
 
 On Android, **App > Help** has **Report a problem**, after **Email support**, for the panel you're looking at. It has **Email**, **What happened**, **Include recent log** (ticked to start) and a folded **What gets sent**; tap **Send** to send it. **What gets sent** opens the panel's report in plain words, with **Show the raw report** for exactly what goes. Untick **Include recent log** to leave the panel's recent warnings out. Nothing goes until you tap **Send**, and leaving the page sends nothing. On the demo panel, **Send** sends nothing. It needs firmware v2026.12.0 or newer on the panel; on older firmware the page says to update. See [what a report holds](https://install.gameday-scoreboard.com/privacy/#problem-reports).
