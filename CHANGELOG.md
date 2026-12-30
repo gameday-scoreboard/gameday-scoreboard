@@ -55,6 +55,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 - 🔑 When the app and the panel's hotspot page give it different passwords for the same Wi-Fi, the panel keeps the one that worked. The app's typo could hold up the next start by a minute
 - 🏈 With **Last play** on, the device page's Home says the last play once when the live picture isn't up, where it said it twice
 - ⚽ A soccer scorer with a long name keeps the whole name on the latest goal row: the added minutes make room first, then the minute
+- 🏒 A college hockey team ESPN spells out, like Stonehill, shows its short name on the **Later today** and final cards and in the ticker, where the long one ran into the score
 
 ## v2026.12.2
 

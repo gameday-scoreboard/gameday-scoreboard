@@ -188,6 +188,37 @@ static void test_pre() {
   CHECK(pending_snapshot(up).nhl.college);
   f.league = up.league = (uint8_t) League::NHL;
   CHECK(!final_snapshot(f).nhl.college && !pending_snapshot(up).nhl.college);
+  // Those cards take the short name too, on the recorded game: ESPN's day
+  // list spells Stonehill out as its event does.
+  const std::string day = "{\"events\":[" + slurp("event_mchk_pre.json") + "]}";
+  LiveList live;
+  PendingList later;
+  CHECK(parse_live_games(day, live, nullptr, nullptr, &later));
+  CHECK_EQ((int) later.size(), 1);
+  if (later.size() == 1) {
+    later[0].league = (uint8_t) League::MCHK;
+    CHECK_EQ(later[0].home_abbr, std::string("STONEHILL"));
+    GameSnapshot card = pending_snapshot(later[0]);
+    CHECK_EQ(card.team_abbr, std::string("YALE"));
+    CHECK_EQ(card.opp_abbr, std::string("STO"));
+    CHECK_EQ(recap_matchup(later[0]), std::string("YALE at STO"));
+  }
+  FinalList finals;
+  CHECK(parse_live_games(slurp("day_mchk_20261205.json"), live, nullptr, &finals));
+  int stonehill = 0;
+  for (const Final &x : finals) {
+    if (x.home_id != kStonehill)
+      continue;
+    stonehill++;
+    Final done = x;
+    done.league = (uint8_t) League::MCHK;
+    GameSnapshot card = final_snapshot(done);
+    CHECK_EQ(card.team_abbr, std::string("YALE"));
+    CHECK_EQ(card.opp_abbr, std::string("STO"));
+    CHECK_EQ(card.team_score, 4);
+    CHECK_EQ(card.opp_score, 5);
+  }
+  CHECK_EQ(stonehill, 1);
   GameSnapshot q = event("event_mchk_pre.json", kStonehill);
   CHECK_EQ(q.team_abbr, std::string("STO"));
   CHECK_EQ(q.opp_abbr, std::string("YALE"));

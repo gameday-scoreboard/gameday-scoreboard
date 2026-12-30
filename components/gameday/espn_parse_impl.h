@@ -768,6 +768,8 @@ bool parse_strip_day(TInput &input, uint8_t league, StripList &out
       detail::short_code(abbr);
       uint32_t rgb = strip_rgb(detail::str_or_empty(t["team"]["color"]).c_str());
       const uint32_t id = (uint32_t) atol(detail::str_or_empty(t["id"]).c_str());
+      if (college_hockey((League) league))
+        detail::college_abbr(id, abbr);
 #if LEAGUE_PWHL() || LEAGUE_WCHK()
       std::string color = detail::str_or_empty(t["team"]["color"]);
       fill_hockey_color((League) league, id, color);
