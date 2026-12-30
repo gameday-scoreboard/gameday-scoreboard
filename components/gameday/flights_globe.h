@@ -89,7 +89,7 @@ inline void globe_ball(Lit &l, const GlobeBox &b, const GlobeView &v, V3 sun) {
 }
 
 // The words, the same five on every screen; an empty one is left out.
-struct GlobeWords { char way[24], type[24], a[20], b[20], brief[12]; bool route; };
+struct GlobeWords { char way[24], type[24], a[20], b[20], brief[16]; bool route; };
 inline GlobeWords globe_words(const FlScene &s, const Route *r, float left_km) {
   GlobeWords w{}; const Plane &p = s.sky->p[s.card]; w.route = r != nullptr;
   plane_type_name(w.type, sizeof w.type, p.type, false);
@@ -111,6 +111,12 @@ inline GlobeWords globe_words(const FlScene &s, const Route *r, float left_km) {
   speed_text(w.b, sizeof w.b, p.ground ? NAN : p.gs_kt, s.metric);
   return w;
 }
+// No plane near: the words say so, and how far off this one is.
+inline void globe_quiet(GlobeWords &w, const FlScene &s) {
+  const Plane &p = s.sky->p[s.card];
+  snprintf(w.type, sizeof w.type, "Quiet sky"); where_text(w.a, sizeof w.a, p, s.metric);
+  char d[16]; dist_text(d, sizeof d, p.dist_km, s.metric); flr_tight(d); snprintf(w.brief, sizeof w.brief, "%s", d);
+}
 inline void globe_text(F1Frame &f, const FlScene &s, const GlobeBox &b, GlobeWords &w) {
   const Plane &p = s.sky->p[s.card]; const char *label = plane_label(p); const uint32_t name = p.emergency ? kFlRed : kFlGold;
   const uint32_t last = w.route ? kFlCyan : kFlWhite;
@@ -125,7 +131,7 @@ inline void globe_text(F1Frame &f, const FlScene &s, const GlobeBox &b, GlobeWor
     f1_text(f, 127, wf == F1Font::F8 ? 99 : 97, w.way, kFlWhite, wf, F1Align::RIGHT);
     f1_text(f, 1, 111, w.a, kFlWhite); f1_text(f, 1, 120, w.b, last);
     char t[24]; f1_text(f, 127, 111, w.type, kFlLight, F1Font::F8, F1Align::RIGHT);
-    f1_text(f, 127, 120, w.route ? alt_text(t, sizeof t, p, s.metric) : where_text(t, sizeof t, p, s.metric), kFlLight, F1Font::F8, F1Align::RIGHT);
+    f1_text(f, 127, 120, w.route || s.quiet ? alt_text(t, sizeof t, p, s.metric) : where_text(t, sizeof t, p, s.metric), kFlLight, F1Font::F8, F1Align::RIGHT);
   } else {
     const int x = b.w + (f.w == 128 ? 2 : 6), room = f.w - x; const bool big = f.w > 128;
     f1_text(f, x, big ? 0 : 2, label, name, big ? F1Font::F16 : F1Font::F12);
@@ -168,8 +174,8 @@ inline void globe(F1Frame &f, const FlScene &s, uint32_t in_ms) {
   const float in = r ? std::min(2.6f, std::max(1.0f, 1.45f / std::max(0.05f, om))) : 2.0f, R = b.r * (1 + (in - 1) * e * e);
   const GlobeView v = globe_view(c, R);
   V3 sun = c;  // until the clock is set, daylight wherever it looks
-  if (s.hour >= 0) {
-    const time_t now = time(nullptr); struct tm u; gmtime_r(&now, &u);
+  if (s.utc > 0) {
+    const time_t now = (time_t) s.utc; struct tm u; gmtime_r(&now, &u);
     sun = vec(-23.4f * cosf((u.tm_yday + 10) * 0.017202f), 180 - (u.tm_hour + u.tm_min / 60.0f) * 15);
   }
   globe_ball(l, b, v, sun);
@@ -204,7 +210,7 @@ inline void globe(F1Frame &f, const FlScene &s, uint32_t in_ms) {
     if (b.w < f.w) f1_rect(f, b.w, 0, f.w - 1, f.h - 1, 0);
     if (b.h < f.h) f1_rect(f, 0, b.h, f.w - 1, f.h - 1, 0);
   }
-  GlobeWords w = globe_words(s, r, left); globe_text(f, s, b, w);
+  GlobeWords w = globe_words(s, r, left); if (s.quiet) globe_quiet(w, s); globe_text(f, s, b, w);
 }
 
 }  // namespace flt

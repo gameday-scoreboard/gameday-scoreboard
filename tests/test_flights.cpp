@@ -954,42 +954,90 @@ static void test_page() {
   CHECK_STR(fl_err_word(FlErr::NONE), "none");
 }
 
-// The owner's pick is the look, 5 to 11 in the order of the fllook setting; with
-// none picked each of the seven has 24 s in turn, the better radar first.
-static void test_look_pick() {
+// The picked looks have 24 s each, in the page's order whatever order they were
+// picked in; one alone stays up.
+static void test_look_turns() {
   for (uint32_t ms : {0u, 23999u, 24000u, 100000u})
-    for (bool route : {false, true}) {
-      CHECK(fl_look_now(1, ms, route) == FlLook::RADAR);
-      CHECK(fl_look_now(2, ms, route) == FlLook::SKY);
-      CHECK(fl_look_now(3, ms, route) == FlLook::BOARD);
-      // Picked, the trip stays up with or without a route (the board's card stands in)
-      CHECK(fl_look_now(4, ms, route) == FlLook::TRIP);
-      CHECK(fl_look_now(5, ms, route) == FlLook::SCOPE);
-      CHECK(fl_look_now(8, ms, route) == FlLook::RIDE);
-      CHECK(fl_look_now(11, ms, route) == FlLook::AROUND);
-    }
-  CHECK(fl_look_now(0, 0, false) == FlLook::SCOPE);
-  CHECK(fl_look_now(0, 23999, false) == FlLook::SCOPE);
-  CHECK(fl_look_now(0, 24000, false) == FlLook::NEAREST);
-  CHECK(fl_look_now(0, 48000, false) == FlLook::TILT);
-  CHECK(fl_look_now(0, 72000, false) == FlLook::RIDE);
-  CHECK(fl_look_now(0, 96000, false) == FlLook::NIGHT);
-  CHECK(fl_look_now(0, 120000, false) == FlLook::AROUND);
-  // The globe needs the route: the seventh turn with one, left out without
-  CHECK(fl_look_now(0, 144000, false) == FlLook::SCOPE);
-  CHECK(fl_look_now(0, 144000, true) == FlLook::GLOBE);
-  CHECK(fl_look_now(0, 167999, true) == FlLook::GLOBE);
-  CHECK(fl_look_now(0, 168000, true) == FlLook::SCOPE);
-  // 49 days up: millis() about to wrap, 4294967295 / 24000 = 178956, 178956 % 6 = 0, % 7 = 1
-  CHECK(fl_look_now(0, 4294967295u, false) == FlLook::SCOPE);
-  CHECK(fl_look_now(0, 4294967295u, true) == FlLook::NEAREST);
-  // A pick this firmware doesn't know takes turns
-  CHECK(fl_look_now(12, 24000, false) == FlLook::NEAREST);
-  CHECK(fl_look_now(255, 0, true) == FlLook::SCOPE);
+    for (bool route : {false, true})
+      for (uint8_t k = 0; k < kFlLooks; k++)
+        CHECK(fl_look_now((uint8_t) (1u << k), ms, route) == (FlLook) k);
+  // Every look: the route's two sit out without one, so six turns, not eight
+  const FlLook all[] = {FlLook::SCOPE, FlLook::TILT, FlLook::BOARD, FlLook::RIDE,
+                        FlLook::NIGHT, FlLook::AROUND, FlLook::TRIP, FlLook::GLOBE};
+  for (uint32_t i = 0; i < 16; i++) {
+    CHECK(fl_look_now(0xFF, i * 24000, true) == all[i % 8]);
+    CHECK(fl_look_now(0xFF, i * 24000 + 23999, false) == all[i % 6]);
+  }
+  const uint8_t two = fl_looks_from("night,radar");
+  CHECK(fl_look_now(two, 0, false) == FlLook::SCOPE);
+  CHECK(fl_look_now(two, 24000, false) == FlLook::NIGHT);
+  CHECK(fl_look_now(two, 48000, false) == FlLook::SCOPE);
+  // The trip and the globe alone keep their turns without a route
+  const uint8_t trips = fl_looks_from("trip,globe");
+  CHECK(fl_look_now(trips, 0, false) == FlLook::TRIP);
+  CHECK(fl_look_now(trips, 24000, false) == FlLook::GLOBE);
+  // One of them beside another look sits out
+  CHECK(fl_look_now(fl_looks_from("board,globe"), 24000, false) == FlLook::BOARD);
+  CHECK(fl_look_now(fl_looks_from("board,globe"), 24000, true) == FlLook::GLOBE);
+  // 49 days up: 4294967295 / 24000 = 178956, 178956 % 8 = 4, % 6 = 0
+  CHECK(fl_look_now(0xFF, 4294967295u, true) == FlLook::NIGHT);
+  CHECK(fl_look_now(0xFF, 4294967295u, false) == FlLook::SCOPE);
+  CHECK(fl_look_now(0, 24000, false) == FlLook::TILT);  // nothing picked is every look
+}
+
+static void test_look_picks() {
+  char t[kFlLooksText];
+  fl_looks_text(kFlAllLooks, t, sizeof(t));
+  CHECK_STR(t, "radar,around,board,trip,tilted,ride,night,globe");
+  CHECK_EQ((int) fl_looks_from(t), 0xFF);
+  CHECK_EQ((int) fl_looks_from("globe,radar"), 0x81);
+  CHECK_EQ((int) fl_looks_from("radar,sky"), 0);
+  // fllook, from before the list: 0 all of them, 3 the flight board
+  CHECK_EQ((int) fl_looks_of_pick(0), 0xFF);
+  CHECK_EQ((int) fl_looks_of_pick(3), 0x04);
+  CHECK_EQ((int) fl_looks_of_pick(9), 0xFF);
+  CHECK_EQ((int) fl_pick_of_looks(0x04), 3);
+  CHECK_EQ((int) fl_pick_of_looks(0x05), 0);
+  CHECK_EQ((int) fl_pick_of_looks(0xFF), 0);
+  // Saved by older firmware, which has only the pick
+  CHECK_EQ((int) fl_looks_loaded(0, 0), 0xFF);
+  CHECK_EQ((int) fl_looks_loaded(0, 4), 0x08);
+  // Two looks kept, then one picked on older firmware, then back
+  CHECK_EQ((int) fl_looks_loaded(0x05, 0), 0x05);
+  CHECK_EQ((int) fl_looks_loaded(0x05, 3), 0x04);
+  // One look here, taking turns picked on older firmware
+  CHECK_EQ((int) fl_looks_loaded(0x04, 0), 0xFF);
+}
+
+// With nothing within the distance, a look that can't say so leaves it to the
+// quiet sky's radar.
+static void test_quiet_look() {
+  static uint16_t a[128 * 64], b[128 * 64];
+  Plane p;
+  snprintf(p.call, sizeof(p.call), "SWA2265");
+  p.dist_km = 30;
+  Sky sky = sky_of({p});
+  FlScene s;
+  s.sky = &sky;
+  s.radius_km = 80;
+  s.radius = "50 mi";
+  s.quiet = true;
+  static F1Frame f, g;
+  f.w = g.w = f.stride = g.stride = 128;
+  f.h = g.h = 64;
+  f.px = a;
+  g.px = b;
+  fl_draw_turn(fl_look_bit(FlLook::BOARD), f, s);
+  fl_quiet(g, s, "50 mi");
+  CHECK(memcmp(a, b, sizeof(a)) == 0);
+  CHECK(f.nt == g.nt && f.nt > 0);
+  CHECK_STR(f.t[0].s, "Quiet sky");
 }
 
 int main() {
-  test_look_pick();
+  test_look_turns();
+  test_look_picks();
+  test_quiet_look();
   test_up_forgets();
   test_up_forgets_wait();
   test_urls();

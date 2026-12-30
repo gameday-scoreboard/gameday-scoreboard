@@ -145,6 +145,47 @@ static void test_route() {
   CHECK(text(f, "Heading S") != nullptr);
 }
 
+// Nothing within the owner's distance: the words say so at every size.
+static void test_quiet() {
+  for (auto &z : kSizes)
+    for (int routed = 0; routed < 2; routed++) {
+      Scene sc;
+      dallas(sc);
+      sc.sky.p[0].dist_km = 67.6f, sc.sky.p[0].brg_deg = 315;
+      if (!routed) sc.s.route = nullptr;
+      sc.s.quiet = true;
+      F1Frame f = frame(z[0], z[1]);
+      CHECK(fl_look_quiet(FlLook::GLOBE));
+      fl_draw_look(FlLook::GLOBE, f, sc.s);
+      words_fit(f);
+      if (z[0] == 64) {
+        CHECK(text(f, "42mi") != nullptr);
+      } else {
+        CHECK(text(f, "Quiet sky") != nullptr);
+        CHECK(text(f, "42 mi NW") != nullptr);
+      }
+    }
+}
+
+// Midday in Dallas is lit, and the middle of its night is dark.
+static void test_sun() {
+  auto bright = [](int64_t utc) {
+    Scene sc;
+    dallas(sc);
+    sc.s.route = nullptr;
+    sc.s.utc = utc;
+    F1Frame f = frame(128, 64);
+    flt::globe(f, sc.s, kThere);
+    long n = 0;
+    for (int y = 0; y < 64; y++)
+      for (int x = 0; x < 67; x++) n += px(f, x, y) >> 5 & 63;
+    return n;
+  };
+  const long noon = bright(1781978400), night = bright(1781935200);  // June 20, 2026, 18:00 and 06:00 UTC
+  CHECK(noon > night * 2);
+  CHECK(bright(0) > night * 2);  // no clock yet: daylight
+}
+
 // The longest words there are, and places where the math could divide by nothing.
 static void test_hard() {
   const float at[][2] = {{90, 0}, {-90, 0}, {0, 180}, {0, -180}, {0, 0}, {51.5f, -0.1f}};
@@ -175,6 +216,8 @@ int main() {
   test_sizes();
   test_no_route();
   test_route();
+  test_quiet();
+  test_sun();
   test_hard();
   return done("test_flights_globe");
 }
