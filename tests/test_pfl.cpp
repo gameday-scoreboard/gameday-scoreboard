@@ -194,7 +194,7 @@ static UfcCard night(bool pfl, UfcState state, uint32_t red = 1) {
   return c;
 }
 
-struct Night {
+struct TwoCards {
   const char *what;
   bool pfl_up;
   UfcState ufc;
@@ -207,7 +207,7 @@ struct Night {
 
 static void test_turns() {
   using S = UfcState;
-  const Night nights[] = {
+  const TwoCards nights[] = {
       {"a live UFC fight stays while PFL's starts", false, S::LIVE, false, S::LIVE, false, false},
       {"a live PFL fight stays while the UFC's starts", true, S::LIVE, false, S::LIVE, false, true},
       {"and in its break", true, S::LIVE, false, S::BREAK, false, true},
@@ -231,7 +231,7 @@ static void test_turns() {
       {"your fighter's result on the other card", false, S::SCHEDULED, false, S::FINAL, true, true, 2},
   };
   const UfcFollow f = follow(UfcCards::ALL, UfcCards::ALL, "7:Kim");
-  for (const Night &n : nights) {
+  for (const TwoCards &n : nights) {
     const UfcCard u = night(false, n.ufc, n.ufc_mine ? kMine : 1), p = night(true, n.pfl, n.pfl_mine ? kMine : 2);
     FightSide us{&u, n.ufc == S::FINAL ? 101u : 0u, true, n.settling == 1};
     FightSide ps{&p, n.pfl == S::FINAL ? 201u : 0u, true, n.settling == 2};

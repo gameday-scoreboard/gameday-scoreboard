@@ -352,6 +352,9 @@ void test_state() {
   std::set<std::string> listed;
   if (load_fixture("fixtures/api/state.json", doc))
     fixture_keys(doc.as<JsonVariantConst>(), "", listed);
+  // A key read from the source of a league that is off here
+  for (auto k = firmware.begin(); k != firmware.end();)
+    k = owner_key(k->c_str()) ? std::next(k) : firmware.erase(k);
   compare("tests/fixtures/api/state.json", "key", firmware, listed);
 }
 
