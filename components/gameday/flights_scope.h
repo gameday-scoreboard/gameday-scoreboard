@@ -281,6 +281,46 @@ inline void few(F1Frame &f, const FlScene &s) {
   }
 }
 
+// ---- A quiet sky -----------------------------------------------------------
+
+// Nothing within the owner's distance: the radar reaches out to s.radius, and
+// this says so with the nearest plane it found, whichever side is picked.
+inline void quiet_words(F1Frame &f, const FlScene &s) {
+  const Plane &p = s.sky->p[s.card];
+  const FlrWords w = flr_words(s);
+  char t[32], where[24];
+  where_text(where, sizeof where, p, s.metric);
+  if (f.w == 64) {
+    snprintf(t, sizeof t, "%s", s.radius); flr_tight(t);
+    f1_text(f, 1, 47, "Quiet", kFlGrey);
+    f1_text(f, 64, 47, t, kFlGrey, F1Font::F8, F1Align::RIGHT);
+    near_text(t, sizeof t, p, s.metric, 61 - f1_text_w(w.label, F1Font::F8));
+    f1_text(f, 1, 56, w.label, card_rgb(p));
+    f1_text(f, 64, 56, t, kFlWhite, F1Font::F8, F1Align::RIGHT);
+  } else if (f.h == 128) {
+    snprintf(t, sizeof t, "Quiet sky, out %s", s.radius);
+    f1_text(f, 1, 95, t, kFlGrey);
+    f1_text(f, 1, 105, w.label, card_rgb(p), F1Font::F12);
+    f1_text(f, 128, 107, where, kFlWhite, F1Font::F8, F1Align::RIGHT);
+    if (s.route != nullptr) f1_text(f, 1, 119, w.sub, kFlWhite);
+  } else {
+    const bool wide = f.w >= 192; const int x = wide ? 70 : 68;
+    f1_rect(f, 64, 1, 65, 62, tone(p));
+    if (wide) {
+      snprintf(t, sizeof t, "Quiet sky, out %s", s.radius);
+      f1_text(f, x, 2, t, kFlGrey);
+    } else {
+      f1_text(f, x, 1, "Quiet sky", kFlGrey);
+      snprintf(t, sizeof t, "out %s", s.radius);
+      f1_text(f, x, 10, t, kFlGrey);
+    }
+    const F1Font big = flr_fit(w.label, 60, F1Font::F16);
+    f1_text(f, x, wide ? 15 : 21, w.label, card_rgb(p), wide ? F1Font::F16 : big);
+    if (s.route != nullptr) f1_text(f, x, wide ? 34 : 38, w.sub, kFlWhite, wide ? F1Font::F12 : flr_fit(w.sub, 60, F1Font::F12));
+    f1_text(f, x, wide ? 50 : 54, where, kFlWhite, wide ? F1Font::F12 : F1Font::F8);
+  }
+}
+
 // ---- The look --------------------------------------------------------------
 
 inline void radar_with(F1Frame &f, const FlScene &s, bool closest) {
@@ -289,7 +329,8 @@ inline void radar_with(F1Frame &f, const FlScene &s, bool closest) {
   Mark m[kSkyMax];
   marks(s, d, m);
   dial(f, d, s.ms);
-  if (closest) few(f, s);
+  if (s.quiet) quiet_words(f, s);
+  else if (closest) few(f, s);
   else full(f, s);
   if (f.h == 128) names(f, s, d, m, 92);
   draw_marks(f, s, d, m);

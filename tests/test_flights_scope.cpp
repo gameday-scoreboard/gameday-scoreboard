@@ -140,6 +140,8 @@ static void check_words() {
     if (round % 3)
       sc.s.cpa = Cpa{};
     sc.s.metric = round % 5 == 0;
+    sc.s.quiet = round % 4 == 0;
+    sc.s.radius = sc.s.metric ? "100 km" : "10 mi";
     for (const auto &k : kSizes)
       for (bool closest : {false, true}) {
         F1Frame f = frame(k[0], k[1]);
@@ -172,6 +174,22 @@ static void check_lists() {
   CHECK(text(f, "N5NR") && text(f, "SWA1555") && !text(f, "JTL939"));
 }
 
+// A quiet sky says so, whichever side is picked.
+static void check_quiet() {
+  Scene sc;
+  scene(sc);
+  sc.s.quiet = true;
+  sc.s.radius = "50 mi";
+  for (const auto &k : kSizes)
+    for (bool closest : {false, true}) {
+      F1Frame f = frame(k[0], k[1]);
+      flt::radar_with(f, sc.s, closest);
+      CHECK(text(f, "Quiet") != nullptr);
+      CHECK(text(f, "SWA1555") != nullptr);
+      CHECK(text(f, "JTL939") == nullptr || k[1] == 128);  // only a name on the big radar
+    }
+}
+
 int main() {
   srand(7);
   check_places();
@@ -179,5 +197,6 @@ int main() {
   check_dial();
   check_words();
   check_lists();
+  check_quiet();
   return done("test_flights_scope");
 }
