@@ -105,6 +105,10 @@ The GIF has 10 frames a second and up to 256 colors for the whole clip. A GIF ca
 On iPhone, the app's **Pictures** tab adds a video clip too. Tap **+** and pick a video from your photos, and a **Video clip** screen opens with the same **Starts at**, **Length** and **Fill the screen**, plus a name. The phone makes the GIF the same way the device page does, so a clip comes out the same from either. Tap **Add to panel** to send it. A Live Photo goes as a photo.
 :::
 
+:::note[Coming in the next app update]
+On Android, the app's **Pictures** tab adds a video clip too. Tap **Add** and pick a video from your phone, and a **Video clip** screen opens with the same **Starts at**, **Length** and **Fill the screen**, plus a name. The phone makes the GIF the same way the device page does. If the video is upright and your panel is wide, a line under the preview says a video taken sideways fits better; you can still add it. Tap **Add to panel** to send it.
+:::
+
 ### When the library's pictures show
 
 Every 3 minutes between games, the next picture in the library takes the screen, in the order you added them, round and round, skipping any whose rules don't have it playing now (see [When each picture plays](#when-each-picture-plays)). Each stays up for 10 seconds, and an animated GIF plays whole passes until those are up, a minute at most. They follow the same rules as the [picture card](#when-it-shows): never over a live game, a celebration or a trouble message, and one card at a time with your message, the news and the College Top 25.
