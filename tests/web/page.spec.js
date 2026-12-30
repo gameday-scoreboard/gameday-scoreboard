@@ -8114,18 +8114,29 @@ test("a restore whose answer drops after its 200 isn't called restored, and the 
   await expect(page.locator('#modes button[data-mode="5"]')).toHaveAttribute("aria-pressed", "true");
 });
 
-test("a playlist save whose answer drops after its 200 goes again, so what the panel left out is said", async ({ page, request }) => {
-  // The page is told of room for 17; the panel keeps 16.
-  const lists = Array.from({ length: 16 }, (_, i) => ({ n: "List " + (i + 1), f: [0] }));
-  await reset(request, { lists, listmax: 17 });
+test("a playlist save whose answer drops after its 200 isn't made twice, though another phone renames a playlist right then", async ({ page, request }) => {
+  await reset(request, { lists: [{ n: "Football", f: [0] }] });
   await dropBody(page, "/gameday/settings");
   await page.goto("/");
   await tab(page, "teams");
   await open(page, "teams/playlists");
+  const rows = page.locator("#listCtls .plist");
+  await expect(rows).toHaveCount(1);
+  // The other phone's rename, before the page reads the panel again.
+  let renamed = false;
+  await page.route("**/gameday/state?_=*", async (route) => {
+    if (!renamed && (await page.evaluate(() => window.dropped))) {
+      renamed = true;
+      const { lists } = await (await request.get("/gameday/settings")).json();
+      await request.post("/gameday/settings", { data: { schema: 1, lists: [{ ...lists[0], n: "Sundays" }, ...lists.slice(1)] } });
+    }
+    await route.fallback();
+  });
   await page.locator("#listAdd").click();
-  await expect(page.locator("#toast")).toHaveText("The panel didn't keep the playlist Playlist 17");
-  expect(await page.evaluate(() => window.dropped)).toBe(1);
-  await expect(page.locator("#listCtls .plist")).toHaveCount(16);
+  await expect(page.locator("#toast")).toHaveText("Device did not respond (no answer). Try again.");
+  await expect(rows).toHaveCount(2);
+  expect(renamed).toBe(true);
+  expect((await (await request.get("/gameday/settings")).json()).lists.map((l) => l.n)).toEqual(["Sundays", "Playlist 2"]);
 });
 
 test("Keep score: a tap whose answer drops after its 200 keeps the game up, with the panel's score", async ({ page, request }) => {

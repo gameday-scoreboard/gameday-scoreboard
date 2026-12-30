@@ -1918,9 +1918,10 @@ const homeColleges = (state) => {
   // about 50 KB a second, so weak Wi-Fi has room to finish.
   const SLOW_MS = 30000;
   const sendMs = (bytes) => SLOW_MS + bytes / 8;
-  // An answer's JSON. A 200 whose body never arrives is no answer, so that
-  // throws; a refusal without one is {}.
-  const jsonOf = (r) => r.json().catch((e) => { if (r.ok) throw e; return {}; });
+  // An answer's JSON; {} for a refusal without one. A 200 whose body never
+  // arrives throws as no answer does: the panel took that post, so nothing
+  // sends it again by itself.
+  const jsonOf = (r) => r.json().catch(() => { if (r.ok) throw new DOMException("no answer", "AbortError"); return {}; });
   // For fetchIn's read: the answer with its JSON.
   const withJson = async (r) => ({ ok: r.ok, status: r.status, j: await jsonOf(r) });
   // The panel takes one request at a time, so one the page gave up on may
@@ -6688,6 +6689,7 @@ const homeColleges = (state) => {
       // gets the longer limit. Firmware older than the library has no such route.
       const { r, j } = await fetchIn("/gameday/library?_=" + Date.now(), { cache: "no-store" },
         async (r) => ({ r, j: r.ok ? await r.json() : null }), SLOW_MS);
+      if (!r.ok && r.status !== 404) throw new Error("HTTP " + r.status);
       // Asked before a change was in, so it may not have it: that change reads its own.
       if (saves !== libSaves) return;
       L = j && j.present ? j : null;
@@ -6707,6 +6709,7 @@ const homeColleges = (state) => {
     rowsSoon();
     if (S) { renderPics(); renderCards(); renderRotation(); }
     libRender();
+    libSync();
   };
   const libRender = () => {
     if (!L) return;
@@ -11632,7 +11635,7 @@ const homeColleges = (state) => {
   };
   offerLeft = () => { offer.said = ""; offer.picking = false; renderOffer(); };
 
-  let streamOpened = false;  // the event stream has opened once this page load
+  let streamTried = false;  // the event stream has opened or failed once this page load
   const connect = () => {
     if (es) es.close();
     streamAt = Date.now();
@@ -11650,20 +11653,20 @@ const homeColleges = (state) => {
     es.addEventListener("state", (ev) => {
       try { onState(JSON.parse(ev.data)); } catch (_) {}
     });
-    // A stream that opens again follows a restart or a move to another
-    // network, either of which can change the saved networks list. A picture
-    // sent or deleted as the panel dropped off may be in or gone, too.
+    // A stream that opens after an earlier try follows a restart, a move to
+    // another network or a drop: the saved networks may have changed, and a
+    // picture sent or deleted as the panel dropped off may be in or gone.
     es.onopen = () => {
       setConn(true);
       answered();
       // At page open the first read is usually still on its way.
       if (Date.now() - stateLanded > 1000) fetchState();
-      if (streamOpened) { loadNetworks(2); libLoad(2); }
-      streamOpened = true;
+      if (streamTried) { loadNetworks(2); libLoad(2); }
+      streamTried = true;
     };
     // A dropped stream is often only a phone waking up; ask the panel before
     // saying it's gone.
-    es.onerror = () => { setConn(false); fetchState(); };
+    es.onerror = () => { streamTried = true; setConn(false); fetchState(); };
   };
   connect();
   pans.start((askedPans || "").split(","), [libRead, fetchState(), loadNetworks(3)]);

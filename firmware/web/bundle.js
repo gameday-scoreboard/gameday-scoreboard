@@ -1993,7 +1993,7 @@ clearTimeout(timer);
 };
 const SLOW_MS = 30000;
 const sendMs = (bytes) => SLOW_MS + bytes / 8;
-const jsonOf = (r) => r.json().catch((e) => { if (r.ok) throw e; return {}; });
+const jsonOf = (r) => r.json().catch(() => { if (r.ok) throw new DOMException("no answer", "AbortError"); return {}; });
 const withJson = async (r) => ({ ok: r.ok, status: r.status, j: await jsonOf(r) });
 const LATE = "The panel didn't answer. Check the list before you try again.";
 const whyNot = (e) => (e.name === "AbortError" ? "no answer" : e.message || "network");
@@ -6083,6 +6083,7 @@ const saves = libSaves;
 try {
 const { r, j } = await fetchIn("/gameday/library?_=" + Date.now(), { cache: "no-store" },
 async (r) => ({ r, j: r.ok ? await r.json() : null }), SLOW_MS);
+if (!r.ok && r.status !== 404) throw new Error("HTTP " + r.status);
 if (saves !== libSaves) return;
 L = j && j.present ? j : null;
 if (j) libUnsure.clear();
@@ -6100,6 +6101,7 @@ if (!L && curPane === "pictures") showPane("board");
 rowsSoon();
 if (S) { renderPics(); renderCards(); renderRotation(); }
 libRender();
+libSync();
 };
 const libRender = () => {
 if (!L) return;
@@ -10439,7 +10441,7 @@ renderPans();
 };
 offerLeft = () => { offer.said = ""; offer.picking = false; renderOffer(); };
 
-let streamOpened = false;  // the event stream has opened once this page load
+let streamTried = false;  // the event stream has opened or failed once this page load
 const connect = () => {
 if (es) es.close();
 streamAt = Date.now();
@@ -10461,10 +10463,10 @@ es.onopen = () => {
 setConn(true);
 answered();
 if (Date.now() - stateLanded > 1000) fetchState();
-if (streamOpened) { loadNetworks(2); libLoad(2); }
-streamOpened = true;
+if (streamTried) { loadNetworks(2); libLoad(2); }
+streamTried = true;
 };
-es.onerror = () => { setConn(false); fetchState(); };
+es.onerror = () => { streamTried = true; setConn(false); fetchState(); };
 };
 connect();
 pans.start((askedPans || "").split(","), [libRead, fetchState(), loadNetworks(3)]);
