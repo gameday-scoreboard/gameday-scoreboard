@@ -77,6 +77,8 @@ On Android, it has the device page's **Bottom line** too, under **Degrees**: **T
 
 :::note[Coming in the next app update]
 On iPhone, **Weather** has **Bottom line** and **Weather look** too.
+
+**Weather look** there also has **Posters**, one reading at a time, as big as fits (see [Pick a look](/using/weather/#pick-a-look)). So does **Look** on **Home** when the panel is on **Weather**. It shows once the panel runs firmware with Posters, and the demo panel has it too.
 :::
 
 :::note[Coming in the next app update]
