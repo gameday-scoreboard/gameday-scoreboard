@@ -67,9 +67,15 @@ void note_after_reset();
 // is about to (storage_move.cpp): it must keep its power. The panel's screen
 // says so. Main loop only.
 bool moving();
-// True when that move stopped on an error. The panel is as it was, and its
-// next start tries again. Main loop only.
-bool move_failed();
+// Whether that move stopped with the panel as it was, and what tries it again.
+enum class MoveStopped : uint8_t {
+  NO,
+  NEXT_START,   // an error; the next start tries again
+  NEXT_UPDATE,  // this firmware has used all its tries, at this start or before it
+};
+MoveStopped move_stopped();  // main loop only
+// True while a move waits to begin, so hold_move() still counts. Main loop only.
+bool move_waiting();
 // Keeps a move from beginning while its warning couldn't be seen or its
 // restart would be in the way. Held from the start until the first call with
 // false. A move that has begun to write carries on. Main loop only.
