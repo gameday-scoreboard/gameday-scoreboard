@@ -60,9 +60,10 @@ inline float lat_of(V3 a) { return asinf(std::min(1.0f, std::max(-1.0f, a.z))) /
 struct GlobeView { V3 c, E, U; float R; };
 inline GlobeView globe_view(V3 c, float R) { const V3 E = unit(cross({0, 0, 1}, c)); return {c, E, cross(c, E), R}; }
 
-// The ball itself. Each pixel is looked up once, and only one beside a coast or
-// the globe's edge is looked up four more times to smooth it: the land table is
-// the slow part.
+// The ball itself. Looking up what is at a pixel is the slow part, so every
+// other pixel of every other row is looked up, and one between them only when
+// those around it differ. One beside a coast or the globe's edge is looked up
+// up to twice more to smooth it.
 enum : uint8_t { G_SPACE, G_AIR, G_SEA, G_LAND, G_ICE };
 inline void globe_ball(Lit &l, const GlobeBox &b, const GlobeView &v, V3 sun) {
   const V3 sl = {dot(sun, v.E), dot(sun, v.U), dot(sun, v.c)};
@@ -71,39 +72,60 @@ inline void globe_ball(Lit &l, const GlobeBox &b, const GlobeView &v, V3 sun) {
     const float r2 = X * X + Y * Y; Z = 0;
     if (r2 > edge) return r2 < air ? G_AIR : G_SPACE;
     Z = quick_sqrt(1 - r2);
-    const V3 g = {X * v.E.x + Y * v.U.x + Z * v.c.x, X * v.E.y + Y * v.U.y + Z * v.c.y, X * v.E.z + Y * v.U.z + Z * v.c.z};
+    const V3 g = {X * v.E.x + Y * v.U.x + Z * v.c.x, X * v.E.y + Y * v.U.y + Z * v.c.y, Y * v.U.z + Z * v.c.z};
     return !is_land(g) ? G_SEA : fabsf(g.z) > 0.927f ? G_ICE : G_LAND;
   };
-  auto light = [&](uint8_t k, float X, float Y, float Z, float *sum) {
-    static const uint8_t kRgb[5][3] = {{0, 0, 0}, {14, 50, 110}, {10, 60, 170}, {50, 190, 70}, {200, 215, 230}};
-    const float day = k <= G_AIR ? 1 : std::min(1.0f, std::max(0.36f, (X * sl.x + Y * sl.y + Z * sl.z) * 3 + 0.35f)) * (0.45f + 0.55f * Z);
-    for (int i = 0; i < 3; i++) sum[i] += kRgb[k][i] * day;
-  };
+  static const uint8_t kRgb[5][3] = {{0, 0, 0}, {14, 50, 110}, {10, 60, 170}, {50, 190, 70}, {200, 215, 230}};
   const float inv = 1 / v.R; const bool near = v.R > b.r * 1.1f;
-  uint8_t rows[3][130]; float Z;  // what is at each pixel of the row above, this one and the one below
-  auto read = [&](int y) {
-    uint8_t *r = rows[(y + 3) % 3]; const float Y = (b.cy - y) * inv;
-    for (int x = -1; x <= b.w; x++) r[x + 1] = what((x - b.cx) * inv, Y, Z);
+  uint8_t rows[4][132]; float Z;  // what is at each pixel, from two left of the box, of the rows around this one
+  int16_t suns[2][66];  // the sun on the ball, of 256, at every other pixel of the even rows on each side
+  auto row = [&](int y) { return rows[(y + 4) & 3] + 2; };
+  auto at = [&](int x, int y) { return what((x - b.cx) * inv, (b.cy - y) * inv, Z); };
+  auto even = [&](int y) {
+    uint8_t *r = row(y); r[-2] = at(-2, y); int16_t *sun = suns[y >> 1 & 1]; const float Y = (b.cy - y) * inv;
+    for (int x = 0; x <= b.w; x += 2) {
+      r[x] = at(x, y);
+      sun[x >> 1] = (int16_t) (std::min(1.0f, std::max(0.36f, ((x - b.cx) * inv * sl.x + Y * sl.y + Z * sl.z) * 3 + 0.35f)) * (0.45f + 0.55f * Z) * 256);
+      r[x - 1] = r[x - 2] == r[x] ? r[x] : at(x - 1, y);
+    }
   };
-  read(-1); read(0);
+  auto odd = [&](int y) {  // the rows above and below it are in
+    uint8_t *r = row(y); const uint8_t *up = row(y - 1), *dn = row(y + 1);
+    for (int x = -1; x < b.w; x += 2) {
+      const uint8_t k = up[x];
+      const bool same = k == up[x - 1] && k == up[x + 1] && k == dn[x - 1] && k == dn[x] && k == dn[x + 1];
+      r[x] = same ? k : at(x, y); r[x + 1] = up[x + 1] == dn[x + 1] ? up[x + 1] : at(x + 1, y);
+    }
+  };
+  even(-2); even(0); odd(-1);
   for (int y = 0; y < b.h; y++) {
-    read(y + 1);
-    const uint8_t *up = rows[(y + 2) % 3] + 1, *me = rows[y % 3] + 1, *dn = rows[(y + 1) % 3] + 1;
-    for (int x = 0; x < b.w; x++) {
-      const uint8_t k = me[x]; const float X = (x - b.cx) * inv, Y = (b.cy - y) * inv; float sum[3] = {0, 0, 0}, part = 1;
-      if (k == up[x] && k == dn[x] && k == me[x - 1] && k == me[x + 1]) {
-        if (k == G_SPACE) continue;
-        light(k, X, Y, k == G_AIR ? 0 : quick_sqrt(1 - X * X - Y * Y), sum);
+    if (y % 2 == 0) even(y + 2), odd(y + 1);
+    const uint8_t *up = row(y - 1), *me = row(y), *dn = row(y + 1);
+    const float Y = (b.cy - y) * inv; uint8_t *out = l.c[y * l.w];
+    const int16_t *s0 = suns[y >> 1 & 1], *s1 = y & 1 ? suns[(y + 1) >> 1 & 1] : s0;
+    for (int x = 0; x < b.w; x++, out += 3) {
+      const uint8_t k = me[x]; const float X = (x - b.cx) * inv; int sum[3], day = 256, over = 8;
+      const bool plain = k == up[x] && k == dn[x] && k == me[x - 1] && k == me[x + 1];
+      if (plain && k == G_SPACE) continue;
+      if (!plain || k > G_AIR) day = (s0[x >> 1] + s0[(x + 1) >> 1] + s1[x >> 1] + s1[(x + 1) >> 1]) >> 2;
+      if (plain) {
+        for (int i = 0; i < 3; i++) sum[i] = kRgb[k][i] * day;
       } else {
-        part = 0.25f;
-        for (int q = 0; q < 4; q++) {
-          const float x4 = X + (q & 1 ? 0.25f : -0.25f) * inv, y4 = Y + (q & 2 ? 0.25f : -0.25f) * inv;
-          const uint8_t k4 = what(x4, y4, Z); light(k4, x4, y4, Z, sum);
+        // The middle counts half and two opposite quarters the rest, picked to
+        // reach into a corner. One with nothing else on its two sides is the
+        // same as the middle.
+        const bool slant = (me[x - 1] != k && up[x] != k) || (me[x + 1] != k && dn[x] != k);
+        over = 10; for (int i = 0; i < 3; i++) sum[i] = kRgb[k][i] * (k <= G_AIR ? 256 : day) * 2;
+        for (int side = -1; side <= 1; side += 2) {
+          const int down = slant ? side : -side;
+          const uint8_t k4 = me[x + side] == k && (down > 0 ? dn : up)[x] == k ? k : what(X + 0.3f * side * inv, Y - 0.3f * down * inv, Z);
+          for (int i = 0; i < 3; i++) sum[i] += kRgb[k4][i] * (k4 <= G_AIR ? 256 : day);
         }
       }
       // Close in, the ball runs past the box: it fades out at the words
-      if (near) part *= std::min(1.0f, std::min(b.w < l.w ? (b.w - x) * (1 / 6.0f) : 1.0f, b.h < l.h ? (b.h - y) * (1 / 6.0f) : 1.0f));
-      if (sum[0] + sum[1] + sum[2] > 0) put(l, x, y, (uint32_t) (sum[0] * part) << 16 | (uint32_t) (sum[1] * part) << 8 | (uint32_t) (sum[2] * part));
+      const int fade = near ? std::min(6, std::min(b.w < l.w ? b.w - x : 6, b.h < l.h ? b.h - y : 6)) : 6;
+      if (fade < 6) for (int &c : sum) c = c * fade / 6;
+      if (sum[2] > 0) for (int i = 0; i < 3; i++) out[i] = (uint8_t) (sum[i] >> over);
     }
   }
 }
@@ -180,7 +202,7 @@ inline void globe_text(F1Frame &f, const FlScene &s, const GlobeBox &b, GlobeWor
 }
 
 inline void globe(F1Frame &f, const FlScene &s, uint32_t in_ms) {
-  Lit &l = *lit(f); const Plane &p = s.sky->p[s.card]; const GlobeBox b = globe_box(f.w, f.h); fill(l, 0);
+  Lit &l = *lit(f); const Plane &p = s.sky->p[s.card]; const GlobeBox b = globe_box(f.w, f.h); memset(l.c, 0, (size_t) l.w * l.h * 3);
   for (int i = 0; i < 40; i++) { const uint32_t h = hash(i, 3); add(l, h % b.w, (h >> 8) % b.h, (40 + (h >> 16) % 100) * 0x10101); }
   const Route *r = s.route != nullptr && std::isfinite(s.route->from_lat) && std::isfinite(s.route->from_lon) && std::isfinite(s.route->to_lat) && std::isfinite(s.route->to_lon) ? s.route : nullptr;
   const V3 at = vec(p.lat, p.lon), A = r ? vec(r->from_lat, r->from_lon) : at, B = r ? vec(r->to_lat, r->to_lon) : at;
