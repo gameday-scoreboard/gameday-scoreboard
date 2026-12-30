@@ -93,16 +93,19 @@ class Flat:
         return [(s, w, n, e)]
 
 
-def fetch(url, data=None, tries=4):
+def fetch(urls, data=None, tries=4):
+    """The first answer, going round the addresses."""
     for attempt in range(tries):
+        url = urls[attempt % len(urls)]
         try:
             req = urllib.request.Request(url, data=data, headers={"User-Agent": AGENT})
             with urllib.request.urlopen(req, timeout=300) as r:
                 return r.read()
         except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
             why = str(e)
+        print("no answer from %s: %s" % (url, why), file=sys.stderr)
         time.sleep(15 * (attempt + 1))
-    raise SystemExit("no answer from %s: %s" % (url, why))
+    raise SystemExit("gave up: " + why)
 
 
 def overpass(body, boxes, cache, name):
@@ -114,7 +117,7 @@ def overpass(body, boxes, cache, name):
     data = urllib.parse.urlencode({"data": query}).encode()
     why = ""
     for attempt in range(4):
-        got = json.loads(fetch(OVERPASS[attempt % len(OVERPASS)], data))
+        got = json.loads(fetch(OVERPASS[attempt % len(OVERPASS):] + OVERPASS[:attempt % len(OVERPASS)], data))
         why = got.get("remark", "")
         if "error" not in why:  # a query that ran out of time or memory answers 200 with part of the map
             break
@@ -153,28 +156,63 @@ def merged(lines):
     return lines_of(linemerge(lines)) if len(lines) > 1 else list(lines)
 
 
+class Near:
+    """Finds the kept roads close to a line, in short pieces, so a check
+    against a motorway doesn't walk all of it."""
+
+    def __init__(self):
+        self.cells = {}
+
+    @staticmethod
+    def pieces(line):
+        pts = list(line.coords)
+        return [LineString(pts[i:i + 9]) for i in range(0, len(pts) - 1, 8)]
+
+    @staticmethod
+    def around(bounds, by=0.0):
+        w, s, e, n = bounds
+        return [(x, y) for x in range(math.floor(w - by), math.floor(e + by) + 1)
+                for y in range(math.floor(s - by), math.floor(n + by) + 1)]
+
+    def add(self, line):
+        for p in self.pieces(line):
+            for c in self.around(p.bounds):
+                self.cells.setdefault(c, []).append(p)
+
+    def beside(self, line, near):
+        got = {}
+        for p in self.pieces(line):
+            for c in self.around(p.bounds, near):
+                for k in self.cells.get(c, ()):
+                    if id(k) not in got and k.distance(p) < near:
+                        got[id(k)] = k
+        return list(got.values())
+
+
 def thin(lines, kept, near):
-    """The lines that aren't beside one already kept: a divided road is two
-    lines in OpenStreetMap, one each way, and one is enough here."""
+    """The lines that aren't beside one already kept (a Near, which gets them
+    added): a divided road is two lines in OpenStreetMap, one each way, and
+    one is enough here."""
     out = []
     for line in sorted(lines, key=lambda g: -g.length):
-        beside = [k for k in kept + out if k.distance(line) < near]
+        beside, new = kept.beside(line, near), []
         if not beside:
-            out.append(line)
-            continue
-        cover = unary_union([k.intersection(line.envelope.buffer(near)).buffer(near) for k in beside])
-        for part in lines_of(line.difference(cover)):
-            if part.length < 4 * near:
-                continue
-            # A cut end goes back to the road it was cut from, so no gap shows
-            pts = list(part.coords)
-            for at in (0, -1):
-                p = Point(pts[at])
-                road = min(beside, key=p.distance)
-                if p.distance(road) < near * 1.05:
-                    q = nearest_points(road, p)[0].coords[0]
-                    pts.insert(0 if at == 0 else len(pts), q)
-            out.append(LineString(pts))
+            new = [line]
+        else:
+            for part in lines_of(line.difference(unary_union([k.buffer(near) for k in beside]))):
+                if part.length < 4 * near:
+                    continue
+                # A cut end goes back to the road it was cut from, so no gap shows
+                pts = list(part.coords)
+                for at in (0, -1):
+                    p = Point(pts[at])
+                    road = min(beside, key=p.distance)
+                    if p.distance(road) < near * 1.05:
+                        pts.insert(0 if at == 0 else len(pts), nearest_points(road, p)[0].coords[0])
+                new.append(LineString(pts))
+        for g in new:
+            kept.add(g)
+        out += new
     return out
 
 
@@ -208,13 +246,12 @@ def roads(elements, flat, frame):
         g = rank in by and e.get("geometry") and way(flat, e["geometry"])
         if g:
             by[rank] += lines_of(g.intersection(frame))
-    kept, shapes, room = [], [], ROAD_BYTES
+    kept, shapes, room = Near(), [], ROAD_BYTES
     for rank, name in enumerate(ROADS, 1):
         if rank == 4 and room < ROAD_BYTES // 2:
             break  # a city's streets would only show as a random few
         new = [g for g in merged([m.simplify(0.02) for m in merged(by[name])]) if g.length > 0.5]
         new = thin(new, kept, 0.08)
-        kept += new
         new = sorted((g.simplify(0.05) for g in new), key=lambda g: -g.length)
         got = fit([(rank, p) for p in (units(g.coords) for g in new) if len(p) > 1], room)
         shapes += got
@@ -240,13 +277,14 @@ def rings(elements, flat):
             if part["inner"]:
                 shape = shape.difference(unary_union(list(polygonize(unary_union(part["inner"])))))
             out.append(shape)
-    return [g for g in out if not g.is_empty]
+    # Ponds go now, and detail finer than a unit: a big area has a million points
+    return [g.simplify(UNIT_KM) for g in out if g.area > 0.01]
 
 
 def sea(coast, frame):
     """The faces of the frame that the coastline has on its right, where
     OpenStreetMap keeps the water. None without a coast in the frame."""
-    cut = [g for c in coast for g in lines_of(c.intersection(frame))]
+    cut = [g for c in merged(coast) for g in lines_of(c.simplify(UNIT_KM).intersection(frame))]
     if not cut:
         return []
     faces = list(polygonize(unary_union(cut + [frame.boundary])))
@@ -396,7 +434,7 @@ def build(lat, lon, folder, cache, want_picture):
         with open(path, encoding="utf-8") as f:
             text = f.read()
     else:
-        text = fetch(RUNWAYS).decode("utf-8")
+        text = fetch((RUNWAYS,)).decode("utf-8")
         if path:
             with open(path, "w", encoding="utf-8", newline="") as f:
                 f.write(text)
@@ -437,7 +475,7 @@ def selftest():
     assert abs(sum(p.area for p in parts) * UNIT_KM ** 2 - (60 * 120 - 100)) < 10
     assert not sea([], frame)
     # Two lines 30 m apart are one road, and a branch still reaches it
-    got = thin([LineString([(0, 0), (10, 0)]), LineString([(0, .03), (9, .03)]), LineString([(5, 0.01), (5, 6)])], [], .08)
+    got = thin([LineString([(0, 0), (10, 0)]), LineString([(0, .03), (9, .03)]), LineString([(5, 0.01), (5, 6)])], Near(), .08)
     assert len(got) == 2 and min(got[1].distance(got[0]), 1) < 1e-9, got
     data = pack(Flat(33.0, -97.0), [(ROAD, LINE, [(1, [(0, 0), (5, -7)])])], 20261230)
     assert len(data) == 32 + 8 + 12 and zlib.crc32(data[32:]) == struct.unpack_from("<I", data, 24)[0]

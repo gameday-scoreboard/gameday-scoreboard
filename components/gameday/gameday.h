@@ -33,6 +33,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
+#include "area_map_keep.h"
 #include "auto_update.h"
 #include "badge.h"
 #include "best_game.h"
@@ -2061,6 +2062,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t fl_on_ms_{0};   // when it came up, for the card's and the list's turns
   uint64_t fl_down_ms_{0};  // millis_64() when it last went down, 0 before the first time
   uint32_t fl_tick_ms_{0};
+  // The map of the owner's area (area_map_keep.h), read once there is Wi-Fi
+  // and a town. area_map_load.cpp has the reads.
+  ::espn::AreaKeep &area_{psram_object<::espn::AreaKeep>()};
+  uint32_t area_tick_ms_{0};
+  bool area_ready_{false};
+  const ::espn::AreaMap *area_map_() const { return this->area_.map(); }  // nullptr while there is none
+  void area_tick_();
+  bool area_due_() const;
+  void start_area_job_();
+  void run_area_job_();
+  void apply_area_job_();
+  void area_failed_();
   // millis() of the last good read of the planes, 0 = none. Written by the
   // main loop, as fl_fail_ms_ and fl_backoff_ms_ are; the web server task
   // reads all three for the ages (ages_json_).
@@ -3051,6 +3064,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool fl_ok{false};
     int fl_status{0};        // HTTP status, 0 for no answer
     uint32_t fl_wait_ms{0};  // a refusal's Retry-After, else its x-ratelimit-reset; 0 for none
+    // The map of the owner's area (area_map_keep.h).
+    bool need_area{false};
+    ::espn::AreaId area;
+    ::espn::PsBytes area_bytes;
+    bool area_ok{false};  // the whole file is in area_bytes
+    int area_status{0};   // HTTP status, 0 for no answer
+    uint32_t area_wait_ms{0};
     // The F1 page (racing.h): 3 reads a board's points (racing_board.h),
     // 1 reads the weekend from the site scoreboard,
     // 2 a round of the session's reads (its order, its status and the

@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "area_map.h"
+#include "area_map_keep.h"
 
 using namespace espn;
 
@@ -237,11 +237,128 @@ static void test_dallas(const char *picture) {
   }
 }
 
+static std::vector<uint8_t> load(const std::string &p) {
+  std::ifstream i(p, std::ios::binary);
+  CHECK(i.good());
+  return {std::istreambuf_iterator<char>(i), {}};
+}
+
+static bool file_there(const std::string &p) { return access(p.c_str(), F_OK) == 0; }
+
+static void put_file(const std::string &p, const std::vector<uint8_t> &b) {
+  std::ofstream o(p, std::ios::binary);
+  o.write((const char *) b.data(), (std::streamsize) b.size());
+}
+
+static void fill(PsBytes &p, const std::vector<uint8_t> &b) {
+  CHECK(p.alloc(b.size()));
+  memcpy(p.data(), b.data(), b.size());
+}
+
+static int save_all(AreaKeep &k) {
+  for (int i = 0; i < 40; i++)
+    if (int r = k.save_piece())
+      return r;
+  return 0;
+}
+
+// When the panel reads its map, and the copy it keeps.
+static void test_keep() {
+  const std::vector<uint8_t> dallas = load("fixtures/area_map/n330w0970.gdam");
+  const std::vector<uint8_t> bay = load("fixtures/area_map/n380w1225.gdam");
+  const AreaId d = area_of(32.78f, -96.80f), b = area_of(37.77f, -122.42f);
+  char tmp[] = "/tmp/area_map_XXXXXX";
+  CHECK(mkdtemp(tmp) != nullptr);
+  const std::string copy = std::string(tmp) + "/area.gdam";
+  PsBytes in;
+  {
+    AreaKeep k;
+    k.setup(tmp);
+    CHECK(!k.due(1000));  // no town yet
+    CHECK(!k.want(AreaId{}));
+    CHECK(!k.want(d));
+    CHECK(k.map() == nullptr && k.due(1000));
+    fill(in, bay);
+    CHECK(!k.take(d, in, 1000));  // another area's map
+    CHECK(k.map() == nullptr);
+    CHECK(k.failed(d, 0, false, 0, 1000, 7) > 0);
+    CHECK(!k.due(1001));
+    CHECK(k.due(1000 + kAreaNoneMs));
+    CHECK(k.failed(d, 404, false, 0, 1000, 7) >= kAreaNoneMs);  // no map for the area
+    CHECK(!k.due(1000 + kAreaNoneMs - 1));
+    fill(in, dallas);
+    CHECK(k.take(d, in, 2000));
+    CHECK(k.map() != nullptr && k.map()->id() == d);
+    CHECK(!k.due(2000) && !k.due(2000 + kAreaAgainMs - 1) && k.due(2000 + kAreaAgainMs));
+    CHECK(save_all(k) == 1);
+    CHECK(load(copy) == dallas);
+    // The same file again is not written again.
+    ::unlink(copy.c_str());
+    fill(in, dallas);
+    CHECK(k.take(d, in, 3000));
+    CHECK(save_all(k) == 0 && !file_there(copy));
+    // A failed read keeps the map that is up.
+    CHECK(k.failed(d, 503, false, 0, 4000, 7) > 0);
+    CHECK(k.map() != nullptr);
+    put_file(copy, dallas);
+  }
+  {
+    // The next start: the copy is up at once, and the server is asked once.
+    AreaKeep k;
+    k.setup(tmp);
+    CHECK(k.want(d));
+    CHECK(k.map() != nullptr && k.map()->id() == d && k.due(10));
+    CHECK(!k.want(d));  // no change
+    // The town moves: its map and copy go, and a read for the old town is
+    // dropped without counting as a failure.
+    CHECK(!k.want(b));
+    CHECK(k.map() == nullptr && !file_there(copy));
+    fill(in, dallas);
+    CHECK(k.take(d, in, 20) && k.map() == nullptr);
+    CHECK(k.failed(d, 0, false, 0, 20, 7) == 0 && k.due(20));
+    fill(in, bay);
+    CHECK(k.take(b, in, 30) && k.map() != nullptr);
+    // Moved again with the copy half written.
+    for (int i = 0; i < 3; i++)
+      CHECK(k.save_piece() == 0);
+    CHECK(file_there(copy));
+    CHECK(!k.want(d));
+    CHECK(!file_there(copy) && k.save_piece() == 0);
+    CHECK(!k.want(AreaId{}) && !k.due(40));  // the town was cleared
+  }
+  // A copy cut short, one with a bad byte, and one of another area are
+  // dropped, and the map is read again.
+  std::vector<uint8_t> cut(dallas.begin(), dallas.begin() + 8192), bad = dallas;
+  bad[5000] ^= 1;
+  for (const std::vector<uint8_t> &x : {cut, bad, bay, std::vector<uint8_t>{}, std::vector<uint8_t>(60000, 0)}) {
+    put_file(copy, x);
+    AreaKeep k;
+    k.setup(tmp);
+    CHECK(!k.want(d));
+    CHECK(k.map() == nullptr && k.due(10) && !file_there(copy));
+  }
+  {
+    // No storage area, and a folder that can't be written.
+    AreaKeep k, w;
+    k.setup("");
+    w.setup("/nowhere/maps");
+    for (AreaKeep *p : {&k, &w}) {
+      CHECK(!p->want(d));
+      fill(in, dallas);
+      CHECK(p->take(d, in, 10) && p->map() != nullptr);
+    }
+    CHECK(save_all(k) == 0 && save_all(w) == -1);
+    CHECK(w.map() != nullptr && w.save_piece() == 0);
+  }
+  CHECK(rmdir(tmp) == 0);
+}
+
 int main(int argc, char **argv) {
   test_names();
   test_square();
   test_damage();
   test_unknown_layer();
+  test_keep();
   test_dallas(argc > 1 ? argv[1] : nullptr);
   if (failures == 0)
     printf("area map: all passed\n");
