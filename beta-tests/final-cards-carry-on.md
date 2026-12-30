@@ -1,0 +1,3 @@
+- try: With two of your football or basketball teams' games over and **Game leaders** on, watch for two minutes. The finals take turns, and each one's line score and leaders come up.
+- try: Watch a football or basketball game to halftime. The board stays up first, then the line score, and the leaders card comes up once.
+- bench: On 64x64 and 256x64, two finals taking turns each get their line score, leaders and win chance chart.
