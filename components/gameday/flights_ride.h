@@ -24,7 +24,7 @@ struct RideLay {
 };
 inline RideLay ride_lay(int w, int h) {
   if (w < 128) return {64, 46, 12, 105, 0.50f, 27};
-  if (h > 64) return {128, 93, 25, 200, 0.98f, 57};
+  if (h > 64) return {128, 128, 40, 200, 0.98f, 74};
   if (w == 128) return {128, 55, 15, 165, 0.66f, 34};
   if (w < 256) return {118, 64, 17, 165, 0.74f, 40};
   return {160, 64, 17, 180, 0.80f, 40};
@@ -97,14 +97,22 @@ inline RideSky ride_sky(const RideLight &t) {
 
 inline void ride_draw_sky(Lit &l, const RideEye &v, const RideLight &t, const RideSky &s, float track) {
   const RideLay &a = v.at;
-  // How much of the glow round the sun each column has
   const float deg_px = 1 / (a.focal * kFlRadPerDeg);
+  // How much of the glow round the sun each column has, of 256
+  uint8_t glow[160];
   for (int x = 0; x < a.w; x++) {
-    const float off = (x - v.cx) * deg_px - t.side, near_sun = std::max(0.0f, cosf(fl_rad(off)));
-    const float glow = t.warm * near_sun * near_sun;
-    for (int y = 0; y <= a.hy; y++) {
-      const float k = (float) y / a.hy;
-      put(l, x, y, mix(mix(s.top, s.low, k * k), 0xF08028, glow * k * k * 0.9f));
+    const float near_sun = t.warm > 0 ? std::max(0.0f, cosf(fl_rad((x - v.cx) * deg_px - t.side))) : 0;
+    glow[x] = (uint8_t) (t.warm * near_sun * near_sun * 230);
+  }
+  for (int y = 0; y <= a.hy; y++) {
+    const float k = (float) y / a.hy;
+    const int kk = (int) (k * k * 256);
+    const uint32_t c = mix(s.top, s.low, k * k);
+    const int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+    uint8_t *p = l.c[y * l.w];
+    for (int x = 0; x < a.w; x++, p += 3) {
+      const int m = glow[x] * kk >> 8;
+      p[0] = (uint8_t) (r + ((0xF0 - r) * m >> 8)), p[1] = (uint8_t) (g + ((0x80 - g) * m >> 8)), p[2] = (uint8_t) (b + ((0x28 - b) * m >> 8));
     }
   }
   if (t.day < 0.4f)
@@ -146,13 +154,15 @@ inline void ride_draw_land(Lit &l, const RideEye &v, const RideLight &t, uint32_
       c = mix(c, air, haze * (0.15f + 0.6f * std::max(t.day, t.warm)));
       shade[i] = c & 0xFEFFFE;  // the odd bits in red and blue mark water, below
     }
-    const float inv = 1 / cell, step_e = v.fn * across * inv, step_n = -v.fe * across * inv;
-    float e = (v.e + v.fe * d) * inv - v.cx * step_e, n = (v.n + v.fn * d) * inv - v.cx * step_n;
+    // In 1/65536ths of a field
+    const float inv = 65536 / cell, se = v.fn * across * inv, sn = -v.fe * across * inv;
+    const int32_t step_e = (int32_t) se, step_n = (int32_t) sn;
+    int32_t e = (int32_t) ((v.e + v.fe * d) * inv - v.cx * se), n = (int32_t) ((v.n + v.fn * d) * inv - v.cx * sn);
     uint8_t *p = l.c[y * l.w];
     int was_e = INT32_MIN, was_n = 0;
     uint32_t c = 0;
     for (int x = 0; x < a.w; x++, p += 3, e += step_e, n += step_n) {
-      const int ie = (int) floorf(e), in = (int) floorf(n);
+      const int ie = e >> 16, in = n >> 16;
       if (ie != was_e || in != was_n) c = shade[hash(ie, in, 3) >> 5 & 7], was_e = ie, was_n = in;
       p[0] = c >> 16, p[1] = c >> 8, p[2] = c;
     }
@@ -317,28 +327,48 @@ inline void ride_draw_runways(Lit &l, const RideEye &v, float day, const AreaMap
 
 // Thin clouds 900 m under a plane that is high up, where the ground is too far
 // off to be seen moving.
-inline float ride_noise(float e, float n, uint32_t z) {
-  const float fe = floorf(e), fn = floorf(n);
-  const int i = (int) fe, j = (int) fn;
-  float u = e - fe, w = n - fn;
-  u *= u * (3 - 2 * u), w *= w * (3 - 2 * w);
-  auto at = [&](int a, int b) { return (float) (hash(a, b, z) & 255); };
-  const float a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1);
-  return (a + (b - a) * u + (c - a) * w + (a - b - c + d) * u * w) / 255;
-}
+// Smooth noise, 0 to 255. It keeps the square it is in, so a row of near
+// neighbors asks for few new corners. Places are in 1/65536ths of a square.
+struct RideNoise {
+  uint32_t z;
+  int i{INT32_MIN}, j{0}, a{0}, b{0}, c{0}, d{0};
+  int at(int32_t e, int32_t n) {
+    const int ie = e >> 16, in = n >> 16;
+    if (ie != this->i || in != this->j) {
+      this->i = ie, this->j = in;
+      this->a = hash(ie, in, this->z) & 255, this->b = hash(ie + 1, in, this->z) & 255;
+      this->c = hash(ie, in + 1, this->z) & 255, this->d = hash(ie + 1, in + 1, this->z) & 255;
+    }
+    int u = e >> 8 & 255, w = n >> 8 & 255;
+    u = u * u * (768 - 2 * u) >> 16, w = w * w * (768 - 2 * w) >> 16;
+    const int top = this->a * 256 + (this->b - this->a) * u, low = this->c * 256 + (this->d - this->c) * u;
+    return (top * 256 + (low - top) * w) >> 16;
+  }
+};
 inline void ride_draw_clouds(Lit &l, const RideEye &v, const RideLight &t, float much) {
   const RideLay &a = v.at;
-  uint32_t c = mix(mix(0x262C40, 0xD8E0EC, t.day), 0xE89878, t.warm * 0.7f);
+  const uint32_t c = mix(mix(0x262C40, 0xD8E0EC, t.day), 0xE89878, t.warm * 0.7f);
+  const int rgb[3] = {(int) (c >> 16 & 255), (int) (c >> 8 & 255), (int) (c & 255)};
+  uint8_t ease[52];  // how solid a cloud is from its edge, 133 of 255, in
+  for (int i = 0; i < 52; i++) ease[i] = (uint8_t) (ride_ease((float) i, 0, 51) * 255);
+  RideNoise big{11}, small{12};
   for (int y = a.hy + 1; y < a.h; y++) {
     const float d = 0.9f * a.focal / (float) (y - a.hy), across = d / a.focal;
     if (d > 45) continue;
-    const float fade = much * 0.75f * (1 - d / 45);
-    float e = v.e + v.fe * d - v.cx * v.fn * across, n = v.n + v.fn * d + v.cx * v.fe * across;
-    for (int x = 0; x < a.w; x++, e += v.fn * across, n -= v.fe * across) {
-      float q = ride_noise(e * 0.28f, n * 0.28f, 11);
-      if (q < 0.45f) continue;
-      q = q * 0.7f + ride_noise(e * 1.3f, n * 1.3f, 12) * 0.3f;
-      if (q > 0.52f) ride_mix(l, x, y, c, fade * ride_ease(q, 0.52f, 0.72f));
+    const int fade = (int) (much * 0.75f * (1 - d / 45) * 256);
+    const float e = v.e + v.fe * d - v.cx * v.fn * across, n = v.n + v.fn * d + v.cx * v.fe * across;
+    constexpr float kBig = 0.28f * 65536, kSmall = 1.3f * 65536;
+    int32_t be = (int32_t) (e * kBig), bn = (int32_t) (n * kBig), se = (int32_t) (e * kSmall), sn = (int32_t) (n * kSmall);
+    const int32_t dbe = (int32_t) (v.fn * across * kBig), dbn = (int32_t) (-v.fe * across * kBig);
+    const int32_t dse = (int32_t) (v.fn * across * kSmall), dsn = (int32_t) (-v.fe * across * kSmall);
+    uint8_t *p = l.c[y * l.w];
+    for (int x = 0; x < a.w; x++, p += 3, be += dbe, bn += dbn, se += dse, sn += dsn) {
+      int q = big.at(be, bn);
+      if (q < 115) continue;
+      q = (q * 179 + small.at(se, sn) * 77) >> 8;
+      if (q <= 133) continue;
+      const int k = fade * ease[std::min(51, q - 133)] >> 8;
+      for (int i = 0; i < 3; i++) p[i] = (uint8_t) (p[i] + ((rgb[i] - p[i]) * k >> 8));
     }
   }
 }
@@ -398,29 +428,36 @@ inline void ride_draw_plane(Lit &l, const RideEye &v, const RideLight &t, const 
     for (int k = -1; k <= 1; k += 2) ride_disc(l, a, X(13.5f * k, -9), Y(13.5f * k, -9), 8 * a.scale, 7.6f * a.scale, blade, 0.35f);
   if (kind == RIDE_LIGHT) ride_disc(l, a, X(0, -8), Y(0, -8), 9 * a.scale, 8.4f * a.scale, blade, 0.35f);
 
-  // The picture, turned and made smaller: nine spots a pixel, in 1/65536ths
+  // The picture, turned and made smaller, in 1/65536ths: nine spots a pixel,
+  // or four where it is close to its own size
   const float inv = 1 / a.scale;
   const int32_t du = (int32_t) (c * inv * 65536), dw = (int32_t) (s * inv * 65536);
   const int hw = (int) (kRideW * 0.5f * a.scale) + 2, hh = (int) (kRideH * 0.5f * a.scale) + 4;
   const int x0 = std::max(0, (int) cx - hw), x1 = std::min(a.w - 1, (int) cx + hw);
+  const int across = a.scale > 0.9f ? 2 : 3, spots = across * across;
+  int32_t spot_u[9], spot_w[9];
+  for (int q = 0; q < spots; q++) {
+    const float i = (q % across + 0.5f) / across - 0.5f, j = (q / across + 0.5f) / across - 0.5f;
+    spot_u[q] = (int32_t) (du * i + dw * j), spot_w[q] = (int32_t) (du * j - dw * i);
+  }
   int tip_x[2] = {-1, -1}, tip_y[2] = {0, 0};
   for (int y = std::max(0, (int) cy - hh); y <= (int) cy + hh && y < a.h; y++) {
     const float ry = (y - cy) * inv, rx = (x0 - cx) * inv;
     int32_t u = (int32_t) ((rx * c + ry * s + kRideW * 0.5f) * 65536), w = (int32_t) ((-rx * s + ry * c + kRideH * 0.5f) * 65536);
     for (int x = x0; x <= x1; x++, u += du, w -= dw) {
       int al = 0, lum = 0, tin = 0;
-      for (int q = 0; q < 9; q++) {
-        const int i = q % 3 - 1, j = q / 3 - 1;
-        int pu = (u + (du * i + dw * j) / 3) >> 16;
-        const int pw = (w + (du * j - dw * i) / 3) >> 16;
+      for (int q = 0; q < spots; q++) {
+        int pu = (u + spot_u[q]) >> 16;
+        const int pw = (w + spot_w[q]) >> 16;
         if (pu < 0 || pw < 0 || pu >= kRideW || pw >= kRideH) continue;
         if (flip) pu = kRideW - 1 - pu;
         const int at = pw * kRideW + pu, one = A[at];
+        if (one == 0) continue;
         al += one, lum += L[at] * one, tin += T[at] * one;
       }
-      if (al < 180) continue;
+      if (al < 20 * spots) continue;
       lum /= al, tin /= al;
-      const int cover = std::min(256, al * 256 / 2295 * 5 / 4);
+      const int cover = std::min(256, al * 256 / (255 * spots) * 5 / 4);
       uint8_t *o = l.c[y * l.w + x];
       for (int k = 0; k < 3; k++) {
         const int own = 255 + ((int) (tail >> (16 - 8 * k) & 255) - 255) * tin / 255;
@@ -453,6 +490,15 @@ inline void ride_draw_plane(Lit &l, const RideEye &v, const RideLight &t, const 
   if (ms % 1300 > 1180) add(l, lroundf(X(0, kind == RIDE_HELI ? -8 : -4)), lroundf(Y(0, kind == RIDE_HELI ? -8 : -4)), 0xFF3C3C);
 }
 
+// The square screen's last rows, darker so the words read over a bright cloud
+inline void ride_shade(Lit &l) {
+  for (int y = l.h - 26; y < l.h; y++) {
+    const int k = 256 - std::min(150, (y - (l.h - 27)) * 17);
+    uint8_t *p = l.c[y * l.w];
+    for (int i = 0; i < l.w * 3; i++) p[i] = (uint8_t) (p[i] * k >> 8);
+  }
+}
+
 // ---- The words -----------------------------------------------------------------
 
 constexpr uint32_t kRideLineMs = 3000;  // each detail's turn on the 64x64's last line
@@ -461,7 +507,8 @@ inline void ride_words(F1Frame &f, const FlScene &s, const RideLay &a) {
   FlrWords w = flr_words(s, f.w == 256);
   const Plane &p = s.sky->p[s.card];
   const uint32_t name = p.emergency ? kFlRed : kFlGold;
-  if (s.quiet) {  // a plane from farther out than the owner looks: say so in the sky, and how far
+  const bool square = f.h > 64;
+  if (s.quiet && !square) {  // a plane from farther out than the owner looks: say so in the sky, and how far
     f1_text(f, 2, 1, "Quiet sky", kFlLight);
     char far[16];
     dist_text(far, sizeof(far), p.dist_km, s.metric);
@@ -475,14 +522,17 @@ inline void ride_words(F1Frame &f, const FlScene &s, const RideLay &a) {
     for (const char *t : {&w.sub[0], &w.alt[0], &w.speed[0], &w.type[0]})
       if (t[0] != '\0') turn[n++] = t;
     if (n > 0) flr_small_text(f, 1, 56, turn[s.ms / kRideLineMs % n], kFlWhite);
-  } else if (f.h > 64) {
-    const F1Font big = flr_fit(w.label, 62, F1Font::F16);
-    f1_text(f, 1, 94, w.label, name, big);
-    f1_text(f, 127, 97, w.sub, kFlWhite, flr_fit(w.sub, 122 - f1_text_w(w.label, big), F1Font::F12), F1Align::RIGHT);
+  } else if (square) {  // in the corners, with the scene behind
+    const F1Font big = flr_fit(w.label, 62, F1Font::F12);
+    if (s.quiet) snprintf(w.type, sizeof(w.type), "Quiet sky");
+    if (f1_text_w(w.type, F1Font::F8) > 62) plane_type_name(w.type, sizeof(w.type), p.type, false);
+    f1_text(f, 1, 0, w.label, name, big);
+    f1_text(f, 127, 0, w.sub, kFlWhite, flr_fit(w.sub, 122 - f1_text_w(w.label, big), F1Font::F12), F1Align::RIGHT);
+    flr_small_text(f, 1, 12, w.type, kFlLight);
     flr_tight(w.alt);
-    vr(f, 1, 114, p), f1_text(f, 11, 112, w.alt, kFlWhite);
-    f1_text(f, 127, 112, w.type, kFlLight, F1Font::F8, F1Align::RIGHT);
-    f1_text(f, 1, 120, w.where, w.last_rgb), f1_text(f, 127, 120, w.speed, kFlLight, F1Font::F8, F1Align::RIGHT);
+    vr(f, 1, 121, p), f1_text(f, 11, 119, w.alt, kFlWhite);
+    f1_text(f, 127, 110, w.speed, kFlLight, F1Font::F8, F1Align::RIGHT);
+    f1_text(f, 127, 119, w.where, w.last_rgb, F1Font::F8, F1Align::RIGHT);
   } else if (f.w == 128) {
     flr_tight(w.sub), flr_tight(w.alt);
     const int alt = 128 - f1_text_w(w.alt, F1Font::F8), end = 42 + f1_text_w(w.sub, F1Font::F8);
@@ -534,6 +584,7 @@ inline void ride(F1Frame &f, const FlScene &s) {
   }
   if (ft > 16000) ride_draw_clouds(l, v, t, ride_ease(ft, 16000, 21000));
   ride_draw_plane(l, v, t, p, s.ms);
+  if (f.h > 64) ride_shade(l);
   show(f, l);
   f.nt = 0;
   ride_words(f, s, v.at);
