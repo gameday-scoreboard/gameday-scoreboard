@@ -2306,6 +2306,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::SportHeld held;  // what a press on the remote keeps off the screen. Main loop only.
     uint32_t tick_ms{0};
     bool golf_on{false};  // Golf was on at the last look (golf_stays)
+    bool after_moving{false};  // After the game is changing the page itself. Main loop only.
     void (*show)(uint8_t sport){nullptr};
     bool (*board_shown)(){nullptr};
     ::espn::PrefsLiveSports live{};  // the chips in Live games, saved

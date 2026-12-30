@@ -42,6 +42,7 @@ void GamedayComponent::load_boards_() {
 void GamedayComponent::set_board_driver_(BoardData &d, const ::espn::BoardDriver &driver) {
   if (driver.id == d.driver.id && strcmp(driver.name, d.driver.name) == 0)
     return;
+  this->sport_unhold_();
   d.driver = driver;
   d.driver_pref.save(&d.driver);
   ESP_LOGI(TAG, "%s: following %s", d.week.series->title, driver.id != 0 ? driver.name : "nobody");

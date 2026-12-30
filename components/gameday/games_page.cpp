@@ -179,7 +179,9 @@ void GamedayComponent::games_took_(::espn::GamesRead &r, const GameSnapshot &g, 
 bool GamedayComponent::games_step_(uint32_t now) {
   SportPick::Games &p = this->sport_.games;
   const uint8_t spots = this->games_spots_();
-  if (spots < 2 || !this->sport_board_() || this->press_alone_()) {
+  // Asked every time, so it ends when the board moves on with the games away too
+  const bool alone = this->press_alone_();
+  if (spots < 2 || !this->sport_board_() || alone) {
     // Off, another page is up, or a press on the remote picked one game: what
     // was read is old by the next time
     if (p.feed.n != 0 || p.feed.cands != 0)

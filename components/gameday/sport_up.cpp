@@ -34,6 +34,7 @@ void GamedayComponent::set_games_at_once(int games) {
   if (n == this->games_at_once())
     return;
   p.live.games = n;
+  p.held.alone = 0;  // a new pick of what is up, over a team's button before it
   if (n == 1 && !this->ticker_scores()) {
     // Nothing reads the day's games now (set_ticker_scores)
     ::espn::reset_in_place(this->strip_.games);
@@ -319,10 +320,15 @@ void GamedayComponent::sport_tick_() {
     ufc = ufc && !p.held.holds(::espn::kHeldUfc,
                                ::espn::ufc_held_id(this->ufc_.card, this->ufc_.follow, held, live), now);
     if (board) {
-      bool race = ::espn::f1_holds(this->f1_data_.week, t, this->f1_follows_());
+      // A race the press took down cuts no film short
+      bool race = f1_free && ::espn::f1_holds(this->f1_data_.week, t, this->f1_follows_());
 #if RACING_BOARDS()
-      for (const BoardData &d : this->boards_.of)
-        race = race || ::espn::f1_holds(d.week, t, this->board_follows_(d));
+      for (uint8_t i = 0; i < ::espn::kBoards; i++) {
+        const BoardData &d = this->boards_.of[i];
+        const bool shown = this->board_follows_(d);
+        race = race || (::espn::f1_holds(d.week, t, shown) &&
+                        !p.held.holds(::espn::kHeldBoards + i, ::espn::f1_session_id(d.week, t, shown), now));
+      }
 #endif
       const bool film = !golf_free && golf_was_on && slots != 0 &&
                         ::espn::golf_film_on(this->golf_page_.ps, now, this->golf_page_pick_());

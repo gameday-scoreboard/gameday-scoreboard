@@ -1540,7 +1540,7 @@ void GamedayComponent::set_fx_controls(select::Select *effect, select::Select *p
     // ends the effect between games until after the next game's final.
     if (this->fx_own_change_)
       return;
-    if (!this->fx_yielding_)
+    if (!this->fx_yielding_ && !this->sport_.after_moving)
       this->sport_unhold_();
     if (!this->fx_yielding_)
       this->rot_hand_pick_("a page was picked under Showing", this->fx_page_is_("Scoreboard"), true);
@@ -4918,6 +4918,9 @@ void GamedayComponent::wake_tick_() {
   // After the game looks (wake_page_moves). With the rotation on, a page from
   // before it coming down is nobody's pick.
   this->rot_moving_(rotating);
+  // Nor is After the game's page going up or down: a press on the remote
+  // still holds its race, round or bout off.
+  this->sport_.after_moving = true;
   ::espn::wake_page_moves([&]() { this->take_tick_(in); }, [&]() {
     if (fx != this->wake_fx_) {
       // fx_between_tick_ puts the page up or takes it down on its next check.
@@ -4954,6 +4957,7 @@ void GamedayComponent::wake_tick_() {
         this->emit_({});
     }
   });
+  this->sport_.after_moving = false;
   this->rot_moving_(false);
   if (changed)
     this->rebuild_state_(&this->last_fields_);
