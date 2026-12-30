@@ -511,6 +511,14 @@ inline bool pending_before(const Pending &a, const Pending &b) {
 // The pregame scoreboard card for a game later today, away side as "team".
 GameSnapshot pending_snapshot(const Pending &p);
 
+namespace detail {
+// ESPN's college hockey events and day lists can spell a school out where its
+// team list has a short form ("STONEHILL", "STO" in the list, Dec 2026). Five
+// letters is the most the label under a logo holds, so a longer one takes the
+// team table's.
+void college_abbr(uint32_t id, std::string &abbr);
+}  // namespace detail
+
 struct TickerOptions {
   bool clock{true};
   bool down_distance{true};   // football

@@ -14,20 +14,19 @@ its label on the device page or in the docs, never by a Home Assistant or
 code name. A change no owner would see (factory test screens, internals)
 gets no line. The detail goes on the docs page that describes it, not here.
 
-Changes merged since the last release go under `## Unreleased` at the top,
-already in the released shape: the summary line, then the groups. A change
-to a feature that already has a line updates that line. The release
-renames that heading to the new version (scripts/promote.py) and changes
-nothing else. A released section
-stays as it shipped: a change to something it describes is a new bullet
-under `## Unreleased`.
+A change merged since the last release has its line in a file of its own in
+`changelog/` (`changelog/README.md` has the format), so pull requests don't
+clash here. Don't add lines under `## Unreleased`; any that are there still
+count. The release prep (scripts/promote.py) moves them all under the new
+version's heading. A released section stays as it shipped: a change to
+something it describes is a new line in `changelog/`.
 
 The site renders this file to install.gameday-scoreboard.com/changelog, newest first,
 with a one-line summary for each release: the plain line under the heading
 (older releases without one use the first sentence of the first bullet);
 that line is also the update summary on the device page, so keep it under
 240 characters. Panels link to their release's section there. Neither
-the site nor the docs' What's new page shows `## Unreleased`.
+the site nor the docs' What's new page shows unreleased changes.
 
 A release that fixes something broken for owners (scores gone after an ESPN
 change, a panel that won't start) starts its summary line with
@@ -58,6 +57,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 - 💬 A long message sent with **Show a message** stays up until its last line has been shown
 - ⛈️ A heavy thunderstorm says **Storms** with its picture on the **Weather** page and card, where the words were missing
 - 🗂️ Delete a playlist with a whole sport in it while the panel is going round old finals, and your team's live game comes up right away. The finals used to stay
+- ✈️ On **Flights**, a rare plane gets its **RARE PLANE** banner however long the page has been up. It stopped after about 25 days without a restart or another page
 - 📶 After **Reset Wi-Fi**, a network you save on the hotspot page while the panel is still trying one from the app is no longer dropped
 - 🎮 A playlist you add on the device page never takes over the remote button or the hours of one that went away at the same time
 - 📊 Two or more of your teams' finals taking turns now show their **Game leaders** card and win chance chart too, not only the board and the line score
@@ -72,6 +72,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 - 📜 The scoring plays on the halftime and final ticker stay, with their names, when ESPN sends an old score for a while
 - 🏐 With two or four games on the panel, the first point of a new volleyball set blinks gold like every other point
 - 🗓️ On the **Pictures** tab, a tap no longer undoes a change you just made when the panel's answer got lost
+- 🏒 A college hockey team ESPN spells out, like Stonehill, shows its short name on the **Later today** and final cards and in the ticker, where the long one ran into the score
 
 ## v2026.12.2
 
