@@ -10433,9 +10433,9 @@ test("a letter typed in the middle of a full name is refused, and the cursor sta
   expect(await nick.evaluate((b) => b.selectionStart)).toBe(3);
 });
 
-test("Add all with more home teams than the panel holds keeps the Sun and says the list is full", async ({ page, request }) => {
-  // December, when the WNBA isn't playing: ten of Hartford's teams are in season and go ahead of the Sun.
-  await page.clock.setFixedTime(new Date("2026-12-04T12:00:00-06:00"));
+for (const [month, day] of [["December", "2026-12-04T12:00:00-06:00"], ["April", "2026-04-10T12:00:00-05:00"]]) test("Add all with more home teams than the panel holds keeps the Sun and says the list is full, in " + month, async ({ page, request }) => {
+  // The WNBA isn't playing, so the teams in season go ahead of the Sun: ten in December, 15 in April, the most of any month.
+  await page.clock.setFixedTime(new Date(day));
   await reset(request, { ...NEW_PANEL, town: "Hartford", wx: { place: "Hartford, Connecticut", lat: 41.77, lon: -72.67, lookup: 200, read: 200,
     read_s: 60, unit: "F", temp: 31, hi: 36, lo: 25, code: 3, cond: "Cloudy", night: false, src: "nws", nws: 200, days: [] } });
   await page.goto("/");
