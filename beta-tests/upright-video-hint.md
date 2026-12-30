@@ -1,0 +1,1 @@
+- try: On a wide panel, open Pictures on your phone, tap + Add and pick an upright video. The sheet says a video taken sideways fits better, and Add to panel still works. A sideways one gets no such line.

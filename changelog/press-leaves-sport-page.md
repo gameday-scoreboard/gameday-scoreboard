@@ -1,0 +1,3 @@
+- fix: 🎮 A numbered button on the **remote** pressed during a race, a golf round or a UFC bout goes to what it's set to and stays there, where the race kept the screen
+- fix: 🖼️ With **After the final** on **Show effects**, the effect steps aside for your **pictures** too, one every 3 minutes
+- fix: 💬 A **message between games** on **Whenever no game is on** shows in place of Flights, Weather or the Smart board after the final, where the page covered it all day

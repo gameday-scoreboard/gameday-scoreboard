@@ -67,6 +67,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 - 🥊 With the **UFC** chip on in Live games, the panel shows the bout that's on, from the first prelim on, where it counted down to the main event all evening
 - 🏈 **Jump to the action** with **Sync with my TV** on stays on the game long enough to show and celebrate a score that was still waiting
 - ⚽ A soccer scorer with a long name keeps the whole name on the latest goal row: the added minutes make room first, then the minute
+- 🌀 The **Drift** effect keeps all its dots on a panel that stays on. They used to shrink to a line over a few hours, until a restart
 - 🏈 Two or four games at once on a 192x64 screen fill the third panel, with your favorites' next games or the time and date, where it stayed dark
 - 📜 The scoring plays on the halftime and final ticker stay, with their names, when ESPN sends an old score for a while
 - 🏐 With two or four games on the panel, the first point of a new volleyball set blinks gold like every other point
