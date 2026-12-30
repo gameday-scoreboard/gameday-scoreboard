@@ -311,7 +311,7 @@ inline LeagueMask scan_league_bits(uint8_t mode, LeagueMask live) {
     case Mode::LIVE_ANY:
       return nfl | ncaa;
     case Mode::LIVE:
-      return live_mask_games(live);
+      return game_leagues(live);
     default:
       return 0;
   }

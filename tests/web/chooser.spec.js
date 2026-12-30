@@ -899,7 +899,7 @@ for (const planned of [false, true]) {
     await expect(sportRow(body, "Basketball").locator("small")).toContainText("NBA");
     await expect(sportRow(body, "Basketball").locator("small")).not.toContainText("WNBA");
     await openRow(body, "Hockey");
-    for (const chip of await sportRow(body, "Hockey").locator(".chip").all()) await chip.click();
+    await sportRow(body, "Hockey").locator('[data-lg="nhl"]').click();
     await openRow(body, "Hockey");
     await expect(sportRow(body, "Hockey").locator("small")).toHaveText("Off");
     await fits(page, "#wizBody");

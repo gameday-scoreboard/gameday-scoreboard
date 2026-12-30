@@ -10513,8 +10513,9 @@ test("on firmware from before You're all set, the payoff plays a celebration for
   const thenAPost = async (kind) => {
     await page.locator("#wizMore").click();
     await page.getByRole("radio", { name: kind }).click();
-    const picked = (await gameLeagues(request)).filter((l) => l.college === (kind !== "Pro"));
-    // Soccer last.
+    // The leagues a panel with nothing picked reads, soccer last.
+    const first = ["nfl", "ncaa", "mlb", "mls", "epl", "nwsl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"];
+    const picked = (await gameLeagues(request)).filter((l) => first.includes(l.key) && l.college === (kind !== "Pro"));
     const live = [...picked.filter((l) => l.sport !== "soccer"), ...picked.filter((l) => l.sport === "soccer")];
     await expectSet(request, { live: live.map((l) => l.key).join(",") });
   };
