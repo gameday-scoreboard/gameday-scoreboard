@@ -24,7 +24,7 @@ static void crowd(Scene &sc, int n, float spread) {
   for (int i = 0; i < n; i++) {
     const float x = 6 * (1 - spread) + rnd(-15, 15) * spread, y = 4 * (1 - spread) + rnd(-15, 15) * spread;
     Plane p = plane(kCalls[rand() % 6], kTypes[rand() % 7], std::min(16.0f, std::hypot(x, y)),
-                    fl_wrap360(std::atan2(x, y) * 57.29578f), rnd(0, 359), rand() % 41000, rnd(60, 500),
+                    fl_wrap360(std::atan2(x, y) * 57.29578f), rnd(0, 359), rand() % 41000, rnd(60, 600),
                     (int16_t) (rand() % 2000 - 1000));
     snprintf(p.hex, sizeof(p.hex), "a%05x", (unsigned) i & 0xFFFFF);
     if (rand() % 8 == 0)

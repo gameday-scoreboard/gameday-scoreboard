@@ -16,7 +16,7 @@ struct Dial {
   float big, len;  // nose to tail of the look's plane and of the others, with room to spare
 };
 inline Dial dial_for(const F1Frame &f) {
-  if (f.h == 128) return {64, 64, 58, 20, 13};  // leaves two lines of text in each corner
+  if (f.h == 128) return {64, 64, 57, 20, 13};  // leaves two lines of text in each corner
   if (f.w == 64) return {32, 22, 22, 13, 9};
   return {31, 32, 30, kBigIcon, kIcon};
 }
@@ -217,6 +217,8 @@ inline void full(F1Frame &f, const FlScene &s) {
     flr_tight(w.sub);
     corner(f, 1, w.sub, kFlWhite, "", 0);
     flr_tight(w.alt); flr_tight(w.speed);
+    if (char *cut = strchr(w.speed, '/')) memmove(cut, cut + 1, strlen(cut));  // "519kmh"
+    if (strlen(w.speed) > 6) for (char *c = w.speed; *c; c++) if (*c >= 'a') { *c = '\0'; break; }  // "1,020"
     corner(f, 2, "", 0, w.speed, kFlLight);
     height(f, 0, 120, p, w.alt, kFlWhite);
     char t[24];
