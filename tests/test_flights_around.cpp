@@ -39,17 +39,61 @@ static void test_light() {
   CHECK(ar_light(fl_sun(kLat, kLon, kSunset).up_deg).day < 0.8f);
 }
 
+static ArTown town_at(const F1Frame &f, float mid, int x) {
+  const float ppd = f.w / ar_fit(f).view;
+  return ar_town((ar_left(mid, ppd, f.w / 2) + x) % (int) lroundf(360 * ppd), ppd, f.h >= 128);
+}
+// The most red in the sky low down in the middle of the screen.
+static int low_red(const F1Frame &f, float mid) {
+  int most = 0;
+  const int y = ar_fit(f).hz - 7;
+  for (int x = f.w / 2 - 16; x < f.w / 2 + 16; x++)
+    if (town_at(f, mid, x).up < 7) most = std::max(most, red(px(f, x, y)));
+  return most;
+}
+
 // At sunset the sky is red low in the west, where the sun is, and not in the east.
 static void test_sunset_side() {
   Scene sc;
   scene(sc);
   sc.sky.n = 1;
   for (const auto &z : kSizes) {
-    const int y = ar_fit(frame(z[0], z[1])).hz - 7, x = z[0] / 2;
-    const F1Frame w = draw(z, sc, 242, kSunset + 600);
-    const int west = red(px(w, x + 9, y));
-    const F1Frame e = draw(z, sc, 62, kSunset + 600);
-    CHECK(west > red(px(e, x + 9, y)) + 6);
+    const int west = low_red(draw(z, sc, 242, kSunset + 600), 242), east = low_red(draw(z, sc, 62, kSunset + 600), 62);
+    CHECK(east > 0 && west > east + 6);
+  }
+}
+
+// The city: a tower in sight whichever way the view faces, its shape the same
+// as the view turns, windows lit after dark and not at noon.
+static void test_city() {
+  Scene sc;
+  scene(sc, 1);
+  sc.sky.p[0].alt_ft = 39000;
+  for (const auto &z : kSizes) {
+    F1Frame f = frame(z[0], z[1]);
+    const int hz = ar_fit(f).hz;
+    for (int mid = 0; mid < 360; mid += 5) {
+      int tall = 0;
+      for (int x = 0; x < f.w; x++) {
+        const ArTown t = town_at(f, mid, x);
+        tall = std::max(tall, (int) t.up);
+        CHECK(t.up >= 2 && t.up < hz / 2);
+      }
+      CHECK(tall >= 7);
+    }
+    const float step = ar_fit(f).view / f.w;
+    for (int x = 1; x < f.w; x++) CHECK(town_at(f, 100 + step * 1.001f, x - 1).up == town_at(f, 100, x).up);
+    auto lit = [&](int64_t utc) {
+      int n = 0;
+      for (int mid = 0; mid < 360; mid += 30) {
+        f = draw(z, sc, mid, utc);
+        for (int x = 0; x < f.w; x++)
+          for (int y = hz - town_at(f, mid, x).up + 1; y <= hz; y++) n += red(px(f, x, y)) > blue(px(f, x, y)) + 10;
+      }
+      return n;
+    };
+    CHECK(lit(kLate) > 40);
+    CHECK(lit(kNoon) == 0);
   }
 }
 
@@ -274,6 +318,7 @@ static void test_side() {
 int main() {
   test_light();
   test_sunset_side();
+  test_city();
   test_covers();
   test_stars();
   test_polaris();

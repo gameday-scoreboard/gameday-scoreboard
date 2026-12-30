@@ -4,7 +4,7 @@
 // it is now. The view turns round the horizon, slowly where there are planes
 // and quickly where there are none, so one plane in an empty sky keeps most
 // of the turn. The sun, dusk and the stars are where they really are; the
-// hills are made up.
+// city along the horizon is made up.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -107,11 +107,23 @@ struct ArLight { float day, glow, stars; };
 inline ArLight ar_light(float sun_up) {
   return {ar_step(-9, 4, sun_up), ar_step(-15, -4, sun_up) * (1 - ar_step(1, 12, sun_up)), 1 - ar_step(-13, -6, sun_up)};
 }
-// The hills' height in pixels at a direction, and the trees on them.
-inline int ar_hill(float az) {
-  const float a = fl_rad(az); const uint32_t h = hash((int) (az * 1.25f), 9);
-  return (int) lroundf(2.6f + 1.2f * sinf(3 * a + 1) + 0.9f * sinf(7 * a + 2)) + (h % 5 == 0 ? 2 : h % 3 == 0 ? 1 : 0);
+// The city along the horizon, one column of pixels at a time: how tall it is,
+// which building it is in (0 to 7, for its shade), whether windows run up it,
+// and whether it is a mast. Three downtowns stand round the horizon, so there is
+// always one near, with lower roofs between.
+struct ArTown { uint8_t up, shade; bool panes, mast; };
+inline ArTown ar_town(int cell, float ppd, bool big) {
+  const int wide = big ? 9 : 6, n = cell / wide, at = cell % wide; const uint32_t h = hash(n, 9) >> 8;
+  const float c = std::max(0.0f, cosf(3 * fl_rad(n * wide / ppd - 40))), mid = 0.4f + 0.6f * c * c;
+  const int low = 2 + h % 3, tall = low + (int) (mid * (3 + (h >> 4) % 7)), room = 1 + (h >> 8) % 2;  // the gap beside it
+  if (at >= wide - room) return {(uint8_t) (big ? 3 : 2), 0, false, false};
+  const int up = big ? tall * 8 / 5 : tall; const bool mast = tall >= 9 && at == (wide - room) / 2;
+  return {(uint8_t) (up + (mast ? (big ? 5 : 3) : 0)), (uint8_t) ((h >> 12) % 8), up >= 5 && at % 2 == 1 && at < wide - room - 1, mast};
 }
+
+// The city's column at the left edge of the screen. Whole pixels, so the
+// buildings keep their shape while the view turns.
+inline int ar_left(float mid, float ppd, int mx) { return (int) floorf(mid * ppd) - mx + (int) lroundf(360 * ppd); }
 
 // side() of flights_draw.h in whole numbers, a few times as fast: this look has
 // every plane in the sky on a wide screen at once.
@@ -149,12 +161,14 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
   auto Y = [&](float up) { return hz - 5 - sqrtf(std::min(90.0f, std::max(0.0f, up)) / 90) * (hz - 5 - fit.top); };
 
   f.nt = 0;
-  int near[256]; float warm[256];
+  int near[256]; float warm[256]; ArTown town[256];
+  const int round = lroundf(360 * ppd), left = ar_left(v.mid, ppd, mx);
   for (int x = 0; x < f.w; x++) {
     const float az = fl_wrap360(v.mid + (x - mx) / ppd), c = std::max(0.0f, cosf(fl_rad(az - sun.az_deg)));
-    warm[x] = li.glow * (0.15f + 0.85f * c * c); near[x] = ar_hill(az);
+    warm[x] = li.glow * (0.15f + 0.85f * c * c); town[x] = ar_town((left + x) % round, ppd, f.h >= 128); near[x] = town[x].up;
   }
-  const uint16_t land = f1_565(mix(0x05070E, 0x0E2A12, li.day));
+  const uint16_t land = f1_565(mix(0x04060C, 0x141B28, li.day)), lit = f1_565(mix(0xD09440, 0x4C6486, li.day)), dim = f1_565(mix(0x0A0E1A, 0x3A4C68, li.day)), lamp = f1_565(mix(0xC82818, 0x5A2A30, li.day));
+  uint16_t wall[8]; for (int i = 0; i < 8; i++) wall[i] = f1_565(mix(0x05070E + 0x010102 * (i % 3), i % 3 == 0 ? 0x1E283A : i % 3 == 1 ? 0x26334A : 0x2E3C54, li.day));
   int glow[256]; for (int x = 0; x < f.w; x++) glow[x] = (int) (warm[x] * 256);
   for (int y = 0; y < f.h; y++) {
     uint16_t *row = f.px + y * st;
@@ -164,7 +178,12 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
     const int gr = (int) (190 * k * k * k), gg = gr * 62 / 190, gb = gr * 34 / 190; const uint16_t plain = f1_565(r << 16 | g << 8 | b);
     for (int x = 0; x < f.w; x++) {
       const int w = glow[x];
-      if (y > hz - near[x]) row[x] = land;
+      if (y > hz - near[x]) {
+        const ArTown &t = town[x]; const int up = hz - y;
+        if (t.mast && up == near[x] - 1) row[x] = lamp;
+        else if (t.panes && !t.mast && up % 2 == 1 && up < near[x] - 1) row[x] = hash((left + x) % round, up) >> 8 & 1 ? lit : dim;
+        else row[x] = wall[t.shade];
+      }
       else if (w * gr < 256) row[x] = plain;
       else row[x] = f1_565((uint32_t) std::min(255, r + (gr * w >> 8)) << 16 | (uint32_t) std::min(255, g + (gg * w >> 8)) << 8 | (uint32_t) std::max(0, b - (gb * w >> 8)));
     }
