@@ -9,6 +9,7 @@
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 #include "golf.h"
@@ -466,6 +467,72 @@ inline bool sport_step(SportTurn &t, SportUp want, bool team_live, uint32_t now,
   return true;
 }
 
+// A press on the remote while a race, a round or a bout is on: the button's
+// own pick has the screen, and what was on doesn't take it back. A session, a
+// round or a bout that starts later comes up as ever.
+//
+// What was on is what the panel finds on within this long of the press: from
+// a picked page or a dark screen its last reads can be hours old, and the new
+// ones take a while to come in.
+constexpr uint32_t kPressLookMs = 2 * 60 * 1000;
+enum : uint8_t { kHeldF1 = 0, kHeldUfc = 1, kHeldGolf = 2, kHeldBoards = kHeldGolf + kGolfSlots };
+constexpr uint8_t kHeldMax = kHeldBoards + 2;  // F1, UFC, each golf tour, each racing board
+
+struct SportHeld {
+  std::array<uint64_t, kHeldMax> id{};  // what each place holds off, 0 for nothing
+  uint32_t at_ms{0};
+  bool look{false};   // inside kPressLookMs
+  bool golf{false};   // the button is set to golf, which then isn't held off
+  bool now{false};    // no switch has been made for the press yet: it waits for nothing
+  uint8_t alone{0};   // the favorite whose game has the board to itself, 0 for none (games_page.cpp)
+
+  void press(uint32_t ms, bool on_golf, uint8_t fav) {
+    *this = SportHeld{};
+    this->at_ms = ms;
+    this->look = this->now = true;
+    this->golf = on_golf;
+    this->alone = fav;
+  }
+  bool any() const {
+    for (uint64_t i : this->id)
+      if (i != 0)
+        return true;
+    return this->look || this->alone != 0;
+  }
+  // The session, round or bout `on` (0 for none) stays off the screen. Asked
+  // in five places a tick, so one copy of it in flash.
+  __attribute__((noinline)) bool holds(uint8_t place, uint64_t on, uint32_t ms) {
+    if (on == 0 || place >= kHeldMax)
+      return false;
+    if (this->look && ms - this->at_ms >= kPressLookMs)
+      this->look = false;
+    if (this->look && !(this->golf && place >= kHeldGolf && place < kHeldBoards))
+      this->id[place] = on;
+    return this->id[place] == on;
+  }
+};
+
+// What tells one round from the next for SportHeld, a playoff being part of
+// the round it follows.
+inline uint64_t golf_round_id(const GolfBoard &b) {
+  return ((uint64_t) b.event_id << 8) | (uint8_t) (b.playoff && b.round > 1 ? b.round - 1 : b.round) | (1ull << 63);
+}
+// And one race weekend's session from the next.
+inline uint64_t f1_session_id(const F1Weekend &w, int64_t now, bool follows_driver) {
+  if (!f1_on_for(w, now, follows_driver))
+    return 0;
+  const uint64_t comp = (uint64_t) w.s[f1_active(w, now)].comp;
+  return comp != 0 ? comp : 1;
+}
+// In Live games the UFC chip is for the whole card, so the card is held; a
+// followed fighter's bout is held on its own.
+inline uint64_t ufc_held_id(const UfcCard &c, const UfcFollow &f, uint32_t held, bool chip) {
+  if (chip)
+    return ufc_any_on(c, held) ? (1ull << 63) | c.event : 0;
+  const UfcBout *b = ufc_on_bout(c, f, held);
+  return b == nullptr ? 0 : b->id != 0 ? b->id : 1;
+}
+
 // How long a sport has had the screen in the board's place so far, 0 with the
 // board up.
 inline uint32_t sport_hid_ms(const SportTurn &t, uint32_t now) {
@@ -510,14 +577,14 @@ inline bool fx_has_screen(bool between, bool want, bool ours, bool mark) { retur
 // sees, and it uses up the message's place or a new picture's first showing.
 // They wait instead, places kept. fx_between: After the game has an effect
 // up, or its place on the board while the effect steps aside, which it does
-// for the message card alone of these (gameday.cpp, fx_between_check_).
-// keep: Keep score has the screen, over all of them.
-enum class CardTurns : uint8_t { NONE, MESSAGE, ALL };
+// for the message card and the pictures of these (gameday.cpp,
+// fx_between_check_). keep: Keep score has the screen, over all of them.
+enum class CardTurns : uint8_t { NONE, OVER_EFFECT, ALL };
 inline CardTurns card_turns(Showing showing, SportUp up, bool fx_between, bool keep = false) {
   if (keep || showing == Showing::PICKED || up != SportUp::NONE)
     return CardTurns::NONE;
   if (fx_between)
-    return CardTurns::MESSAGE;
+    return CardTurns::OVER_EFFECT;
   return showing == Showing::BOARD ? CardTurns::ALL : CardTurns::NONE;
 }
 

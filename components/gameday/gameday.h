@@ -1191,10 +1191,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_msg_(const std::string *text, const std::string *url, int every);
   void msg_reset_();    // a new text or address: back to the top, up soon
   void msg_tick_();     // main loop: the card's turns and the reads they need
-  // Whether a card may be up now; message: the message card, which an effect
-  // between games steps aside for (sport_turn.h, card_turns).
-  bool card_between_(uint32_t now, bool message = false) const;
-  bool board_between_(uint32_t now, bool message = false) const;  // card_between_, the Game Day card aside
+  // The card has the board between games, over Flights, Weather and the Smart board
+  bool msg_covers_() const;
+  // Whether a card may be up now; over_fx: the message card or a picture, which
+  // an effect between games steps aside for (sport_turn.h, card_turns).
+  bool card_between_(uint32_t now, bool over_fx = false) const;
+  bool board_between_(uint32_t now, bool over_fx = false) const;  // card_between_, the Game Day card aside
   void msg_show_(const std::string &page);
   std::string say_text_;
   int say_secs_{::espn::kSayDefaultSecs};
@@ -2309,9 +2311,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Scoreboard has up of the three, and how to put a page up.
   struct SportPick {
     ::espn::SportTurn turn;
+    ::espn::SportHeld held;  // what a press on the remote keeps off the screen. Main loop only.
     uint32_t tick_ms{0};
     bool golf_on{false};  // Golf was on at the last look (golf_stays)
     bool golf_mine{false};  // and kept a dimmed night bright (golf_brightens). Main loop only.
+    uint8_t golf_held{0};      // tours whose round a press took down, left out of the page while another's is up
+    bool after_moving{false};  // After the game is changing the page itself. Main loop only.
     void (*show)(uint8_t sport){nullptr};
     bool (*board_shown)(){nullptr};
     ::espn::PrefsLiveSports live{};  // the chips in Live games, saved
@@ -2349,6 +2354,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool f1_follows_() const;    // F1 is followed in this mode
   bool ufc_follows_() const;   // UFC is followed in this mode
   bool ufc_chip_() const;      // by the Live games chip, so every bout counts
+  void sport_press_(bool golf, uint8_t fav);  // the remote put the Scoreboard up for its button
+  void sport_unhold_();        // a pick anywhere else: what the press held off can come back
+  bool press_alone_();         // the pressed favorite's game has the board to itself
   void sport_put_(::espn::SportUp was);  // the page of what is up now, after `was`
   // fav_base_since_ and live_started_ms_ less the time a sport hid the board (turn_since)
   int64_t fav_turn_since_(int64_t now_epoch) const;
