@@ -1,6 +1,7 @@
 // Host tests for the Smart board's rows (components/gameday/smart_board.h):
 // color tags, the recolor text LVGL draws, the layout and the font pick.
 // Build with `make` in tests/.
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -464,7 +465,7 @@ static void test_board_read_due() {
 }
 
 // The board's reads over weeks away, by the rules loop(), showing_tick_(),
-// standby_tick_(), start_fav_job_() and start_job_() use, once a minute. Every
+// standby_tick_(), start_fav_job_() and start_job_() use. Every
 // read works, and a team's next game is always days off. The order of the
 // checks is copied from there, so a change to it goes here too.
 enum class Play { FAVORITES, LIVE, LIVE_NO_TEAM };
@@ -474,6 +475,7 @@ struct Away {
   bool rotating;  // the owner's rotation has it up
   bool dark;
   bool wifi{true};
+  bool wake{false};  // Game-day wake, off as it ships: a dark screen reads only with it on
 };
 
 struct WeeksAway {
@@ -489,6 +491,8 @@ struct WeeksAway {
     this->read_ms[0] = this->read_ms[1] = this->scan_ms = 0;
     this->ready = false;
   }
+  // The longest the mode leaves between reads with nothing live
+  uint32_t every() const { return this->play == Play::FAVORITES ? kSix : this->play == Play::LIVE ? 2 * kMin : 180 * kMin; }
   // True when a read of the board's went out at `now`.
   bool loop(uint32_t now, const Away &a) {
     const Showing up = showing_now(a.page, false, a.pinned, a.pinned, a.pinned, a.rotating);
@@ -517,8 +521,10 @@ struct WeeksAway {
       return false;
     }
     if (away) {
+      // A picked page other than Weather reads nothing, dark or lit
       const bool due = watch ? weather_watch_due(now, this->tried_ms, this->game_ms, false, kSix, false)
-                             : this->dark && standby_read_due(kSix, now - this->standby_ms, false);
+                             : !this->picked && standby_read_due(standby_every_ms(a.wake, 0, 0, 0),
+                                                                 now - this->standby_ms, false);
       if (!due)
         return false;
       this->standby_ms = this->tried_ms = now;
@@ -535,7 +541,7 @@ struct WeeksAway {
       }
       return false;
     }
-    if (!live_rescan_due(now, this->scan_ms, this->play == Play::LIVE ? 2 * kMin : 180 * kMin, false))
+    if (!live_rescan_due(now, this->scan_ms, this->every(), false))
       return false;
     this->scan_ms = this->game_ms = ms_stamp(now);
     this->ready = true;
@@ -553,6 +559,7 @@ static void test_reads_after_weeks_away() {
       {"Flights", true, false, false},   {"Weather", true, false, false},  {"Smart board", false, false, false},
       {"Flights", false, true, false},   {"Scoreboard", false, false, true}, {"Clock", false, false, true},
       {"Scoreboard", false, false, false, false}, {"Clock", false, false, false, false},
+      {"Scoreboard", false, false, true, true, true}, {"Clock", false, false, true, true, true},
   };
   const Away kBoard{"Scoreboard", false, false, false};
   const uint64_t minute = 60u * 1000u, day = 24u * 60u * minute;
@@ -567,19 +574,30 @@ static void test_reads_after_weeks_away() {
             if (!restarted)
               for (; now < from + 10 * minute; now += 1000)
                 w.loop((uint32_t) now, kBoard);
-            for (const uint64_t end = now + days * day + 7 * minute; now < end; now += 5 * minute)
-              w.loop((uint32_t) now, a);
+            // A page After the game or the rotation put up keeps the usual reads
+            // going, so there no gap may pass the mode's own wait. Any other
+            // page has one within 5 s of going.
+            const bool reads_on = !a.dark && a.wifi &&
+                                  showing_now(a.page, false, a.pinned, a.pinned, a.pinned, a.rotating) == Showing::AUTO;
+            const uint64_t step = 5 * minute;
+            uint64_t last = now, gap = 0;
+            for (const uint64_t end = now + days * day + 7 * minute; now < end; now += step)
+              if (w.loop((uint32_t) now, a)) {
+                gap = std::max(gap, now - last);
+                last = now;
+              }
+            gap = std::max(gap, now - last);
             bool read = false;
             const uint64_t back = now;
-            // Up to 5 s, or a live scan's own two minutes when the page kept them going
-            const uint64_t wait = showing_now(a.page, false, a.pinned, a.pinned, a.pinned, a.rotating) == Showing::AUTO
-                                      ? 6 * 60 * minute : 5000;
+            const uint64_t wait = reads_on ? w.every() : 5000;
             for (; !read && now <= back + wait; now += 500)
               read = w.loop((uint32_t) now, kBoard);
+            read = read && (!reads_on || gap <= w.every() + step);
             checks++;
             if (!read) {
               failures++;
-              printf("FAIL %s, %s%s%s, %s, back after %d days%s: no read\n", a.page, a.dark ? "dark, " : "",
+              printf("FAIL %s, %s%s%s, %s, back after %d days%s: no read\n", a.page,
+                     !a.dark ? "" : a.wake ? "dark, Wake on, " : "dark, ",
                      a.wifi ? "" : "no Wi-Fi, ", a.pinned ? "picked" : "up",
                      play == Play::FAVORITES ? "Favorite teams" : play == Play::LIVE ? "Live games" : "Live games, no team",
                      (int) days, restarted ? ", restarted there" : "");
