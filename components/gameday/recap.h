@@ -299,7 +299,12 @@ inline void recap_next_round_text(char *out, size_t size, const char *round, con
 // "BOS at NYR", or "UVA vs NU" at a neutral site (a bowl, a tournament),
 // where neither side is at home.
 inline std::string recap_matchup(const Pending &p) {
-  return p.away_abbr + (p.neutral ? " vs " : " at ") + p.home_abbr;
+  std::string away = p.away_abbr, home = p.home_abbr;
+  if (college_hockey((League) p.league)) {
+    detail::college_abbr(p.away_id, away);
+    detail::college_abbr(p.home_id, home);
+  }
+  return away + (p.neutral ? " vs " : " at ") + home;
 }
 
 // Ranked games first (best rank on either side), then by kickoff, the way
