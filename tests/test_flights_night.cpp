@@ -34,7 +34,8 @@ static void at(Scene &sc, const Map &m, float lat, float lon) {
 static int blue(uint16_t c) { return c & 31; }
 static int red(uint16_t c) { return c >> 11; }
 
-// Every text whole, off the map and off every other text.
+// Every text whole and off every other text. Off the map too, but on the
+// square, where it stays in its corner.
 static bool tidy(const F1Frame &f) {
   static const int kCell[4][2] = {{5, 8}, {6, 12}, {8, 16}, {16, 32}};
   int mw, mh, box[kF1Texts][4];
@@ -44,7 +45,9 @@ static bool tidy(const F1Frame &f) {
     const int n = (int) strlen(t.s);
     int *b = box[i];
     b[0] = t.x, b[1] = t.y, b[2] = t.x + n * kCell[(int) t.font][0] + (n - 1) * t.space, b[3] = t.y + kCell[(int) t.font][1];
-    bool ok = b[0] >= 0 && b[1] >= 0 && b[2] <= f.w && b[3] <= f.h && (b[0] >= mw || b[1] >= mh);
+    bool ok = b[0] >= 0 && b[1] >= 0 && b[2] <= f.w && b[3] <= f.h && (b[0] >= mw || b[1] >= mh || f.h == 128);
+    if (f.h == 128)
+      ok = ok && (b[2] <= 1 + flt::kNightCornerW || b[0] >= 127 - flt::kNightCornerW) && (b[3] <= 1 + flt::kNightCornerH || b[1] >= 127 - flt::kNightCornerH);
     for (int j = 0; j < i; j++)
       ok = ok && (b[0] >= box[j][2] || b[2] <= box[j][0] || b[1] >= box[j][3] || b[3] <= box[j][1]);
     if (!ok) {
@@ -75,6 +78,8 @@ static void test_zoom() {
         const float e = km * sinf(b * 0.0174533f), n = km * cosf(b * 0.0174533f);
         const float k = flt::kNightZoom[flt::night_zoom(e, n, w, h, -1)];
         CHECK(fabsf(e) / k <= w / 2.0f - 4 && fabsf(n) / k <= h / 2.0f - 4);
+        // and on the square never under the words
+        CHECK(h != 128 || fabsf(e) / k <= 64 - flt::kNightCornerW - 7 || fabsf(n) / k <= 64 - flt::kNightCornerH - 7);
       }
   }
 }
