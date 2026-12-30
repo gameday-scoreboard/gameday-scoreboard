@@ -9931,7 +9931,8 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
   char radius[16];
   this->fl_radius_text_(radius, sizeof(radius));
   static const char *const kLooks[::espn::kFlLookPicks] = {"taking turns", "radar", "out the window", "flight board",
-                                                                    "the trip"};
+                                                                    "the trip", "better radar", "nearest three", "tilted radar", "ride along", "night map",
+                                                                    "the globe", "all around you"};
   static const char *const kEmpty[::espn::kFlEmptyPicks] = {"looks farther out", "shows the weather",
                                                             "shows the clock"};
   static const char *const kRare[] = {"off", "on Flights, notable", "on Flights, military", "take the panel, notable",
@@ -10443,7 +10444,8 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
   if (this->fl_.rare != (uint8_t) ::espn::FlRareMode::OFF && strcmp(sky.p[card].hex, this->fl_data_.card) == 0 &&
       ::espn::fl_rare_banner_on(now, this->fl_data_.card_ms, this->fl_on_ms_))
     s.rare = ::espn::plane_rare(sky.p[card], (::espn::FlRareKind) this->fl_.kind);
-  ::espn::fl_draw_look(::espn::fl_look_now(this->fl_.look, s.ms, route != nullptr), f, s);
+  const ::espn::FlLook look = ::espn::fl_draw_turn(this->fl_.look, f, s);
+  ::espn::wxp_flags().pace.posters = ::espn::fl_look_moves(look);
   return true;
 }
 

@@ -20,7 +20,8 @@
 
 namespace espn {
 
-enum class FlLook : uint8_t { RADAR, SKY, BOARD, TRIP };
+// In the order of the fllook setting, which is one more than these.
+enum class FlLook : uint8_t { RADAR, SKY, BOARD, TRIP, SCOPE, NEAREST, TILT, RIDE, NIGHT, GLOBE, AROUND };
 
 struct FlScene {
   const Sky *sky{nullptr};      // the planes now, nearest first, all within radius_km; n >= 1
@@ -30,6 +31,7 @@ struct FlScene {
   float radius_km{16.0f};       // how far out the page looks: the radar's outer ring
   const char *radius{""};       // the same as the owner set it, "10 mi"
   bool metric{false};
+  uint32_t look_ms{0};  // since this look came up, for one that plays from its start (set by fl_draw_turn)
   uint32_t ms{0};  // since the page came up, for what moves (a sweep, a plane crossing)
   int8_t hour{-1};  // the hour where the panel is, 0 to 23; -1 before the clock is set
   FlRare rare{FlRare::NONE};  // why the card's plane is rare while its banner shows (flights_rare.h), else NONE
