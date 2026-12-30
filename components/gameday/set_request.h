@@ -323,12 +323,6 @@ struct LiveReads {
   std::vector<League> leagues;
   bool top25{false};
 };
-inline LiveReads live_reads(LeagueMask mask, const std::vector<uint8_t> &fav_leagues) {
-  LeagueMask favs = 0;
-  for (uint8_t l : fav_leagues)
-    favs |= league_bit(l);
-  return {live_leagues(mask, fav_leagues), live_every_league(mask, favs)};
-}
 
 // Live games went from before to after (its list, or with the list on auto
 // the favorites it follows). True when the scan now reads other games, so the

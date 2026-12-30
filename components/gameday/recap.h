@@ -365,6 +365,17 @@ inline void recap_trim(RecapDays &days, int64_t now) {
   days.erase(days.begin() + (std::ptrdiff_t) kept, days.end());
 }
 
+// Whose days to drop when the scan goes between college basketball's two
+// lists: men's and women's both, even with one of them in the scan, since the
+// other's days came from the old list too and can be picked again later. None
+// while the scan has no college basketball.
+inline LeagueMask recap_slate_leagues(const std::vector<League> &scan) {
+  for (League l : scan)
+    if (top25_slate_league(l))
+      return league_bit(League::MCBB) | league_bit(League::WCBB);
+  return 0;
+}
+
 // Drops every day of the leagues in mask, in place.
 inline void recap_drop(RecapDays &days, LeagueMask mask) {
   size_t kept = 0;

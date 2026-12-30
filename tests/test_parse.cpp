@@ -7224,6 +7224,16 @@ static void test_recap() {
   recap_drop(dropped, league_bit(League::NFL));
   CHECK(dropped.empty());
 
+  // Automatic's Top 25 finals for both, then men's picked by hand, then
+  // women's added: the women's days go at the first pick, or they would come
+  // back as all of Division I's.
+  RecapDays slate_days(2);
+  slate_days[0].league = (uint8_t) League::MCBB;
+  slate_days[1].league = (uint8_t) League::WCBB;
+  recap_drop(slate_days, recap_slate_leagues({League::NFL, League::MCBB}));
+  CHECK(slate_days.empty());
+  CHECK(recap_slate_leagues({League::NFL, League::NCAA}) == 0);
+
   // Trim: Monday's 2 are short of 4, so Sunday stays; a new NFL day with 4
   // pushes both out. Anything a week old goes.
   recap_trim(days, espn_day_epoch(sat + 3));

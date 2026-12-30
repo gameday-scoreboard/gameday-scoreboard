@@ -10991,10 +10991,7 @@ void GamedayComponent::recap_follow_list_() {
   // or all of Division I: the wrong ones once the scan reads the other.
   const bool top25 = this->every_league_();
   if (top25 != this->recap_top25_) {
-    ::espn::LeagueMask slate = 0;
-    for (League l : this->scan_leagues_())
-      if (::espn::top25_slate_league(l))
-        slate |= ::espn::league_bit(l);
+    const ::espn::LeagueMask slate = ::espn::recap_slate_leagues(this->scan_leagues_());
     if (slate != 0) {
       this->recap_top25_ = top25;
       ::espn::recap_drop(this->recap_days_, slate);

@@ -151,7 +151,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   }
   std::vector<League> live = live_leagues(mask, fav_leagues);
   for (uint8_t mode = 0; mode < kModeCount; mode++) {
-    live_scan_changed(mode, live_reads(mask, fav_leagues), live_reads(0, fav_leagues));
+    live_scan_changed(mode, LiveReads{live, false}, LiveReads{live_leagues(0, fav_leagues), true});
     for (League l : scan_leagues(mode, live))
       if (league_info(l) == nullptr)
         abort();
