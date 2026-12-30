@@ -8753,7 +8753,7 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await expect(looks.nth(1)).toHaveAttribute("aria-pressed", "false");
   // What is beside the radar is asked only while the radar is on
   const side = page.locator("#flSideChips .chip");
-  await expect(side).toHaveText(["One plane", "Closest three"]);
+  await expect(side).toHaveText(["One plane", "Closest planes"]);
   await side.nth(1).click();
   await expectSet(request, { flside: "1" });
   await looks.nth(0).click();

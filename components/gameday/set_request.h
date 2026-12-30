@@ -663,7 +663,7 @@ enum class SetKind : uint8_t {
   FL_FACE,      // value, kept and ignored: the window's way (0 any, 1 to 8 for N to NW); the card's plane is the highest now (flights.h pick_card)
   FL_LOOK,      // value, one Flights look alone, or 0 for every look (flights_settings.h fl_looks_of_pick)
   FL_LOOKS,     // mask, the Flights looks that take turns (flights_settings.h fl_looks_from); at least one
-  FL_SIDE,      // value, beside the Flights radar: 0 one plane in full, 1 the closest three
+  FL_SIDE,      // value, beside the Flights radar: 0 one plane in full, 1 the closest planes
   FL_RARE,      // value, what rare planes do: 0 jump to the card on Flights with a banner, 1 off (flights.h FlRareMode)
   FL_KIND,      // value, which planes are rare: 0 notable ones and military, 1 military only (flights.h FlRareKind)
   FL_EMPTY,     // value, the Flights page with no plane within its distance: 0 looks farther out, 1 the weather, 2 the clock

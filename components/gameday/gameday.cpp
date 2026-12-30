@@ -9900,7 +9900,7 @@ void GamedayComponent::set_fl_looks_(const PrefsFlLooks &p) {
   this->fl_looks_ = p;
   char looks[::espn::kFlLooksText];
   ::espn::fl_looks_text(p.looks, looks, sizeof(looks));
-  ESP_LOGI(TAG, "Flights: looks %s; beside the radar %s", looks, p.side == 0 ? "one plane" : "the closest three");
+  ESP_LOGI(TAG, "Flights: looks %s; beside the radar %s", looks, p.side == 0 ? "one plane" : "the closest planes");
   this->fl_looks_pref_.save(&this->fl_looks_);
   this->sync_prefs_();
   this->rebuild_state_(&this->last_fields_);
@@ -11900,7 +11900,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // over 10. flempty: an empty sky's page, 0 looks farther out, 1 the
   // weather, 2 the clock. fliss: whether the Space Station shows. fllooks:
   // the looks that take turns; fllook, from before it, the one picked or 0.
-  // flside: beside the radar, 0 one plane in full, 1 the closest three.
+  // flside: beside the radar, 0 one plane in full, 1 the closest planes.
   doc["flrad"] = this->fl_.rad;
   doc["flface"] = this->fl_.face;
   doc["fllook"] = this->fl_.look;

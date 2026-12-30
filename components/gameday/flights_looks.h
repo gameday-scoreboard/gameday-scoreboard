@@ -62,7 +62,6 @@ inline bool fl_look_moves(FlLook look) {
 // other sizes. Take a look out of here once it covers them.
 inline bool fl_look_fits(FlLook look, const F1Frame &f) {
   switch (look) {
-    case FlLook::SCOPE:
     case FlLook::GLOBE:
     case FlLook::AROUND:
       return f.w == 128 && f.h == 64;
@@ -74,7 +73,9 @@ inline bool fl_look_fits(FlLook look, const F1Frame &f) {
 // Looks that show the planes farther out themselves when the sky is quiet
 // (FlScene::quiet). The others leave it to fl_quiet's radar. Add a look here
 // once it says the sky is quiet.
-inline bool fl_look_quiet(FlLook look) { return look == FlLook::TILT || look == FlLook::RIDE; }
+inline bool fl_look_quiet(FlLook look) {
+  return look == FlLook::SCOPE || look == FlLook::TILT || look == FlLook::RIDE;
+}
 
 inline void fl_draw_look(FlLook look, F1Frame &f, const FlScene &s) {
   if (s.sky == nullptr || s.card >= s.sky->n)

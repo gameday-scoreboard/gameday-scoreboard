@@ -20,7 +20,7 @@ Tap **Flights**' picture in the list on Home to keep it up. Home then shows the 
 
 - **Within**: how far from home a plane can be: 5, 10, 15, 25 or 50 miles, or 10, 15, 25, 40 or 80 km when Weather uses Celsius. A new panel starts at 10 miles (15 km).
 - **Looks**: the ways the panel draws the plane. Tap each one on or off: one stays on screen, more take turns. See [What the panel shows](#what-the-panel-shows).
-- **Beside the radar**: **One plane** has your plane's details in full next to the Radar look. **Closest three** has a few lines each for the three planes nearest you. It's there while Radar is on.
+- **Beside the radar**: **One plane** has your plane's details in full next to the Radar look. **Closest planes** has a few lines each for the planes nearest you: three on most screens, two on 64x64 and four on 128x128. It's there while Radar is on.
 - **Rare planes** and **Which planes**: see [Rare planes](#rare-planes).
 - **When the sky is empty** and **Show the Space Station passing over**: what the panel shows with no plane near.
 - **ADS-B receiver** and **adsb.lol key**, under **Where the planes come from**: both optional, see [Faster updates](#faster-updates).

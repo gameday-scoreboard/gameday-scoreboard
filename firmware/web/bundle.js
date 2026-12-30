@@ -3581,7 +3581,7 @@ if (!on.delete(k)) on.add(k);
 if (!on.size) return toast("Keep at least one look on.");
 setGD({ fllooks: FL_LOOKS.map((l) => l[0]).filter((l) => on.has(l)).join(",") });
 });
-const flSideHome = chipRow($("#flSideChips"), [[0, "One plane"], [1, "Closest three"]], () => S.flside || 0, (v) => setGD({ flside: v }));
+const flSideHome = chipRow($("#flSideChips"), [[0, "One plane"], [1, "Closest planes"]], () => S.flside || 0, (v) => setGD({ flside: v }));
 const clkLook = chipRow($("#clkLookChips"),
 [[0, "Digital"], [1, "Nixie tubes"], [2, "Wall clock"], [3, "Night dial"], [4, "Flip cards"], [5, "Old scoreboard"], [6, "Ballpark sky"]],
 () => S.clklook || 0, (v) => setGD({ clklook: v }));

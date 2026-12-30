@@ -53,7 +53,7 @@ inline uint8_t fl_looks_loaded(uint8_t bits, uint8_t pick) {
 }
 
 // flside, what the radar has beside its scope: 0 one plane in full, 1 the
-// closest three.
+// closest planes.
 constexpr uint8_t kFlSides = 2;
 
 }  // namespace espn
