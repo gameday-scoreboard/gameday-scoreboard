@@ -1,0 +1,2 @@
+- try: With no favorites and the panel on Live games, tap a league under More leagues, then tap Back to automatic. The page says it's back to a new panel's leagues until you add a team, and the panel looks for games again right away.
+- bench: With no favorites, pick by hand the same leagues automatic follows, then go back to automatic. The panel scans again both times, and college basketball finals go from all of Division I to the Top 25 games.

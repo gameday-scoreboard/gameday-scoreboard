@@ -365,6 +365,19 @@ inline void recap_trim(RecapDays &days, int64_t now) {
   days.erase(days.begin() + (std::ptrdiff_t) kept, days.end());
 }
 
+// Drops every day of the leagues in mask, in place.
+inline void recap_drop(RecapDays &days, LeagueMask mask) {
+  size_t kept = 0;
+  for (size_t i = 0; i < days.size(); i++) {
+    if ((mask & league_bit(days[i].league)) != 0)
+      continue;
+    if (kept != i)
+      days[kept] = std::move(days[i]);
+    kept++;
+  }
+  days.erase(days.begin() + (std::ptrdiff_t) kept, days.end());
+}
+
 // Shares cap between the leagues one card at a time, round and round, until
 // the cap is used up or no league has more: as even as it can be, and a
 // league with fewer leaves the rest to the others. have[l] is what league l

@@ -78,7 +78,7 @@ With **Stay with the higher team**, the panel also checks every **Switch every**
 
 Until you pick any, Live games follows the leagues of your favorites, and the page says so. The first tap chooses by hand; **Back to automatic** goes back to following your favorites. At least one league stays on.
 
-With no favorites, or only golfers, it follows every league, as a new panel does, with men's and women's college basketball from the Top 25 games, so tapping Live games on a new panel keeps what it was showing. No league shows as a chip then. Tapping one under **More leagues** follows only that league; tap more to add them.
+With no favorites, or only golfers, it follows every league, as a new panel does, with men's and women's college basketball from the Top 25 games, so tapping Live games on a new panel keeps what it was showing. No league shows as a chip then. Tapping one under **More leagues** follows only that league; tap more to add them. College basketball you pick by hand is every Division I game, not only the Top 25. **Back to automatic** goes back to a new panel's leagues until you add a team, and the panel looks for games again right away.
 
 #### F1, golf and UFC in Live games
 

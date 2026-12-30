@@ -55,6 +55,7 @@ Posters is a new Weather look, with one big reading at a time over a moving pict
 - 🔑 When the app and the panel's hotspot page give it different passwords for the same Wi-Fi, the panel keeps the one that worked. The app's typo could hold up the next start by a minute
 - 🏈 With **Last play** on, the device page's Home says the last play once when the live picture isn't up, where it said it twice
 - ⚽ A soccer scorer with a long name keeps the whole name on the latest goal row: the added minutes make room first, then the minute
+- 🏀 With no favorites, **Back to automatic** in Live games goes back to the Top 25 college basketball games right away, where the old list could stay up for hours, and the page says which leagues the panel follows
 
 ## v2026.12.2
 

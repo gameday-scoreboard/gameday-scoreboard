@@ -250,6 +250,10 @@ inline bool leaderboard_league(League league) {
   return l != nullptr && leaderboard_sport(l->sport);
 }
 
+// College basketball, which ESPN lists as the Top 25's games or as all of
+// Division I: scan_url's top25 picks which.
+constexpr bool top25_slate_league(League league) { return league == League::MCBB || league == League::WCBB; }
+
 // Hockey by college rules: a game can end tied, and a record is wins, losses
 // and ties.
 constexpr bool college_hockey(League league) {

@@ -562,8 +562,9 @@ std::string season_url(League league, uint32_t espn_id, bool results);
 std::string season_post_url(League league, uint32_t espn_id);
 // time_tbd: kickoff_epoch is a TBD game's midnight Eastern placeholder.
 std::string scoreboard_url(League league, uint32_t group, int64_t kickoff_epoch, bool time_tbd = false);
-// Every game of the day for one league. top25: men's college basketball
-// reads only ESPN's Top 25 slate (the no-team panel), not all of Division I.
+// Every game of the day for one league. top25: college basketball
+// (top25_slate_league) reads only ESPN's Top 25 slate (the no-team panel),
+// not all of Division I.
 // group: college football's group in place of every FBS game (80), 81 for
 // the FCS; 0 for the usual read.
 std::string scan_url(League league, int64_t now_epoch, bool top25 = false, uint32_t group = 0);

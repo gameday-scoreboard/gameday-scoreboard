@@ -317,12 +317,34 @@ inline LeagueMask scan_league_bits(uint8_t mode, LeagueMask live) {
   }
 }
 
-// Live games' leagues went from before to after (its list, or with the list
-// on auto the favorites it follows). True when the scan now reads
-// other leagues, so the board has to drop what the old ones put up and scan
-// again; a mode that doesn't read the list never does.
-inline bool live_scan_changed(uint8_t mode, const std::vector<League> &before, const std::vector<League> &after) {
-  return scan_leagues(mode, before) != scan_leagues(mode, after);
+// What Live games reads: its leagues, and whether college basketball is the
+// Top 25's games (live_every_league) or all of Division I.
+struct LiveReads {
+  std::vector<League> leagues;
+  bool top25{false};
+};
+inline LiveReads live_reads(LeagueMask mask, const std::vector<uint8_t> &fav_leagues) {
+  LeagueMask favs = 0;
+  for (uint8_t l : fav_leagues)
+    favs |= league_bit(l);
+  return {live_leagues(mask, fav_leagues), live_every_league(mask, favs)};
+}
+
+// Live games went from before to after (its list, or with the list on auto
+// the favorites it follows). True when the scan now reads other games, so the
+// board has to drop what the old ones put up and scan again: other leagues,
+// or the same ones with college basketball's other list. A mode that doesn't
+// read the list never does.
+inline bool live_scan_changed(uint8_t mode, const LiveReads &before, const LiveReads &after) {
+  const std::vector<League> now = scan_leagues(mode, after.leagues);
+  if (scan_leagues(mode, before.leagues) != now)
+    return true;
+  if (before.top25 == after.top25)
+    return false;
+  for (League l : now)
+    if (top25_slate_league(l))
+      return true;
+  return false;
 }
 
 // What a WizMote button 1 to 4 does (wizmote.yaml, remote_number). Each

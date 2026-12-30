@@ -829,7 +829,7 @@ std::string GamedayComponent::favorite_option_(uint8_t slot) const {
 void GamedayComponent::set_favorite_(uint8_t slot, uint8_t league, uint32_t id) {
   if (slot < 1 || slot > FAV_MAX)
     return;
-  std::vector<League> live_before = this->live_leagues_();
+  ::espn::LiveReads live_before = this->live_reads_();
   std::vector<::espn::TeamRef> before = this->fav_refs_all_();
   // One team in two slots plays twice, and makes a backup only the import's
   // duplicate check can take back. favs= removes repeats on its own.
@@ -852,7 +852,7 @@ void GamedayComponent::set_favorite_(uint8_t slot, uint8_t league, uint32_t id) 
 }
 
 void GamedayComponent::set_favorites_(const std::vector<std::pair<uint8_t, uint32_t>> &list, bool restore) {
-  std::vector<League> live_before = this->live_leagues_();
+  ::espn::LiveReads live_before = this->live_reads_();
   std::vector<::espn::TeamRef> before = this->fav_refs_all_();
   bool any = false;
   for (uint8_t i = 0; i < FAV_MAX; i++) {
@@ -869,7 +869,7 @@ void GamedayComponent::set_favorites_(const std::vector<std::pair<uint8_t, uint3
   this->favorites_changed_(first_pick, live_before);
 }
 
-void GamedayComponent::favorites_changed_(bool first_pick, const std::vector<League> &live_before) {
+void GamedayComponent::favorites_changed_(bool first_pick, const ::espn::LiveReads &live_before) {
   this->wake_owner_pick_();
   bool was_fav_mode = this->favorites_mode_();
   const ::espn::Team *fallback_before = this->fallback_team_();
@@ -2027,7 +2027,7 @@ void GamedayComponent::clear_held_(bool refresh) {
   if (this->prefs11_.held == 0)
     return;
   const bool team = this->held_fav_() >= 0, league = this->held_league_() >= 0;
-  std::vector<League> before = this->live_leagues_();
+  ::espn::LiveReads before = this->live_reads_();
   ESP_LOGI(TAG, "Remote button %u: no longer in use", (unsigned) this->prefs11_.held);
   this->prefs11_.held = 0;
   this->pref11_.save(&this->prefs11_);
@@ -2096,7 +2096,7 @@ void GamedayComponent::set_remote_(uint8_t button, const ::espn::RemoteTarget &t
   }
   if (this->prefs11_.held == button && memcmp(&this->prefs11_.btn[button - 1], &c, sizeof(c)) != 0)
     this->clear_held_(true);
-  std::vector<League> live_before = this->live_leagues_();
+  ::espn::LiveReads live_before = this->live_reads_();
   this->prefs11_.btn[button - 1] = c;
   ESP_LOGI(TAG, "Remote button %u: %s", (unsigned) button, ::espn::remote_text(c).c_str());
   bool favs_changed = false;
@@ -2137,7 +2137,7 @@ void GamedayComponent::keep_favorite_(uint8_t league, uint32_t id) {
   for (uint8_t i = 0; i < FAV_MAX; i++) {
     if (!this->fav_solo_(i) || this->fav_id_(i) != id || this->fav_league_(i) != league)
       continue;
-    std::vector<League> live_before = this->live_leagues_();
+    ::espn::LiveReads live_before = this->live_reads_();
     this->prefs11_.solo &= (uint16_t) ~(1u << i);
     this->pref11_.save(&this->prefs11_);
     this->clear_held_gone_();
@@ -2219,7 +2219,7 @@ void GamedayComponent::remote_number(uint8_t n) {
       // owner's own Live games leagues stay as they are.
       ESP_LOGI(TAG, "Remote button %u: Live games, %s only", (unsigned) n,
                ::espn::league_info((League) a.league)->prefix);
-      std::vector<League> before = this->live_leagues_();
+      ::espn::LiveReads before = this->live_reads_();
       this->prefs11_.held = n;
       this->pref11_.save(&this->prefs11_);
       this->sync_prefs_();
@@ -2463,7 +2463,7 @@ void GamedayComponent::set_live_mask_(::espn::LeagueMask mask) {
   mask = ::espn::live_mask_after(this->leagues_.live, mask);
   if (mask == this->leagues_.live)
     return;
-  std::vector<League> before = this->live_leagues_();
+  ::espn::LiveReads before = this->live_reads_();
   ::espn::LeaguePrefs leagues = this->leagues_;
   leagues.live = mask;
   this->change_leagues_(leagues);
@@ -5797,8 +5797,8 @@ bool GamedayComponent::fav_listed_(const ::espn::Team *team) const {
 
 // Without this the finals and the "No live ... games" wait from the old
 // leagues stayed up until the next scheduled scan, up to three hours.
-bool GamedayComponent::live_leagues_changed_(const std::vector<League> &before) {
-  if (!::espn::live_scan_changed(this->effective_mode_(), before, this->live_leagues_()))
+bool GamedayComponent::live_leagues_changed_(const ::espn::LiveReads &before) {
+  if (!::espn::live_scan_changed(this->effective_mode_(), before, this->live_reads_()))
     return false;
   ESP_LOGI(TAG, "Live games leagues changed: scanning again");
   this->board_ready_ = false;
@@ -10987,6 +10987,23 @@ void GamedayComponent::recap_follow_list_() {
   if (!this->live_mode_())
     return;
   const ::espn::LeagueMask sports = this->sport_list_();
+  // College basketball's days hold one list or the other, the Top 25's games
+  // or all of Division I: the wrong ones once the scan reads the other.
+  const bool top25 = this->every_league_();
+  if (top25 != this->recap_top25_) {
+    ::espn::LeagueMask slate = 0;
+    for (League l : this->scan_leagues_())
+      if (::espn::top25_slate_league(l))
+        slate |= ::espn::league_bit(l);
+    if (slate != 0) {
+      this->recap_top25_ = top25;
+      ::espn::recap_drop(this->recap_days_, slate);
+      this->recap_cards_.clear();
+      for (uint8_t i = 0; i < ::espn::kLeagueCount; i++)
+        if (slate & ::espn::league_bit(i))
+          this->recap_walks_[::espn::game_league_slot(i)] = RecapLeague{};
+    }
+  }
   const uint32_t key = ::espn::sport_list_finals_key(sports != 0 ? this->prefs_tourney_.tourney : 0, sports,
                                                      this->sport_list_teams_());
   if (key == this->recap_key_)

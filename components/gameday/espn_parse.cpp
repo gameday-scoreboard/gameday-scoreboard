@@ -209,7 +209,7 @@ std::string scan_url(League league, int64_t now_epoch, bool top25, uint32_t grou
   if (league == League::NCAA)
     snprintf(buf, sizeof(buf), "?groups=%u&limit=300&dates=%04d%02d%02d", (unsigned) (group != 0 ? group : 80), y, m,
              d);
-  else if ((league == League::MCBB || league == League::WCBB) && !top25)
+  else if (top25_slate_league(league) && !top25)
     snprintf(buf, sizeof(buf), "?groups=50&limit=300&dates=%04d%02d%02d", y, m, d);
   else
     snprintf(buf, sizeof(buf), "?dates=%04d%02d%02d", y, m, d);

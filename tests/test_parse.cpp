@@ -7212,6 +7212,18 @@ static void test_recap() {
   CHECK_EQ(recap_count(days, NFL), (size_t) 15);
   CHECK_EQ(recap_count(days, NCAA), (size_t) 4);
 
+  // Dropping a league takes all its days and leaves the rest in order.
+  RecapDays dropped = days;
+  recap_drop(dropped, league_bit(League::NCAA));
+  CHECK_EQ(dropped.size(), (size_t) 2);
+  CHECK_EQ(recap_count(dropped, NCAA), (size_t) 0);
+  CHECK_EQ(recap_count(dropped, NFL), (size_t) 15);
+  CHECK(dropped[0].day > dropped[1].day);
+  recap_drop(dropped, league_bit(League::MCBB));
+  CHECK_EQ(dropped.size(), (size_t) 2);
+  recap_drop(dropped, league_bit(League::NFL));
+  CHECK(dropped.empty());
+
   // Trim: Monday's 2 are short of 4, so Sunday stays; a new NFL day with 4
   // pushes both out. Anything a week old goes.
   recap_trim(days, espn_day_epoch(sat + 3));

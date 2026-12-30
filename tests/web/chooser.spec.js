@@ -461,6 +461,7 @@ test("Live games on automatic: the favorites' leagues on top, or none of them wi
   await expectSet(request, { live: "mlb" });
   await page.locator("#liveAuto").click();
   await expectSet(request, { live: "" });
+  await expect(page.locator("#toast")).toHaveText("Leagues follow your favorites");
   await expect(top).toHaveText(["NFL"]);
 
   // No favorite: every league is on, so none is singled out on top, and the first tap picks that one.
@@ -474,6 +475,13 @@ test("Live games on automatic: the favorites' leagues on top, or none of them wi
   await more.locator('[data-lg="mlb"]').click();
   await expectSet(request, { live: "mlb" });
   await expect(top).toHaveText(["MLB", "UFC"]);
+
+  // Back to automatic has no favorites to follow, and says what it follows instead.
+  await page.locator("#liveAuto").click();
+  await expectSet(request, { live: "" });
+  await expect(page.locator("#toast")).toHaveText("Back to a new panel's leagues until you add a team");
+  await expect(page.locator("#liveLg")).toHaveText(await noTeamText(request));
+  await expect(top).toHaveText(["UFC"]);
 });
 
 test("a golfer is no league to follow: every league, none singled out on top, and the first tap picks one", async ({ page, request }) => {
