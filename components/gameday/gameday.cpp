@@ -8875,6 +8875,7 @@ void GamedayComponent::set_town(const std::string &town) {
       this->wx_lookup_status_ = -1;
       this->wx_lookup_due_ = true;
       this->wx_fail_ms_ = 0;
+      this->wx_unstarted_wait_ms_ = 0;
       this->rebuild_state_(&this->last_fields_);
     }
     return;
@@ -8893,6 +8894,7 @@ void GamedayComponent::set_town(const std::string &town) {
   this->wx_read_ms_ = 0;
   this->wx_fail_ms_ = 0;
   this->wx_fail_.clear();
+  this->wx_unstarted_wait_ms_ = 0;
   this->wx_lookup_due_ = !t.empty();
   ESP_LOGI(TAG, "Weather town: %s", t.empty() ? "(none)" : t.c_str());
   this->save_wx_();
@@ -8903,7 +8905,8 @@ bool GamedayComponent::wx_due_() const {
     return false;
   // The guess waits for the clock, like the ESPN reads: a first boot's
   // first minute often has neither.
-  if (((this->wx_where_due_ && this->clock_set_()) || this->wx_lookup_due_) && !this->wx_waiting_())
+  if (((this->wx_where_due_ && this->clock_set_()) || this->wx_lookup_due_) && !this->wx_waiting_() &&
+      millis() - this->wx_unstarted_ms_ >= this->wx_unstarted_wait_ms_)
     return true;
   return this->wx_wanted_() && (this->wx_forecast_due_() || this->wx_station_due_());
 }
@@ -9091,6 +9094,7 @@ bool GamedayComponent::wx_card_ready_() const {
 
 void GamedayComponent::start_wx_job_() {
   ::espn::reset_in_place(this->job_);
+  this->wx_unstarted_wait_ms_ = 0;
   this->job_.generation = this->generation_;
   if (this->wx_where_due_ && this->clock_set_()) {
     this->wx_where_due_ = false;
@@ -9129,17 +9133,17 @@ void GamedayComponent::start_wx_job_() {
   this->start_worker_();
   if (this->busy_ || (this->job_.need_wx != 1 && this->job_.need_wx != 5))
     return;
-  // No task could start, so the lookup is still owed: after a failed read's
-  // wait, or every loop would try again. No read went out, so this says
-  // nothing of the internet (net_) and isn't one of the guess's three tries.
+  // No task could start, so the lookup is still owed, after a wait or every
+  // loop would try again. No read went out: it isn't a failed one
+  // (wx_failed_), or one of the guess's three tries.
   if (this->job_.need_wx == 1)
     this->wx_lookup_due_ = true;
   else
     this->wx_where_due_ = true;
-  this->wx_fail_ms_ = ::espn::ms_stamp(millis());
-  this->wx_backoff_ms_ = this->wx_fail_.fail(false, 0, random_uint32());
-  ESP_LOGW(TAG, "Weather: the town lookup couldn't start, next try in %us", (unsigned) (this->wx_backoff_ms_ / 1000));
-  this->rebuild_state_(&this->last_fields_);
+  this->wx_unstarted_ms_ = millis();
+  this->wx_unstarted_wait_ms_ = ::espn::backoff_ms(1, false, 0, random_uint32());
+  ESP_LOGW(TAG, "Weather: the town lookup couldn't start, next try in %us",
+           (unsigned) (this->wx_unstarted_wait_ms_ / 1000));
 }
 
 // Worker task.
