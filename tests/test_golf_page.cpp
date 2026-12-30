@@ -445,6 +445,251 @@ static void test_race_change() {
   CHECK(s.count_in(kGolfRed, 46, 31, 63, 42) > 15);
 }
 
+// A read that lands with the board up, on one panel and on 128 x 64: the
+// pictures for the rest of the turn are the ones a panel that never got the
+// read draws, the next turn plays the change, and the one after it doesn't.
+static void test_change_seen_once() {
+  const GolfBoard before = rsm_board(false, 100), after = rsm_board(true, 400);
+  std::vector<GolfExtra> ex = rsm_extra();
+  const uint8_t board = 1u << (uint8_t) GolfScene::BOARD;
+  for (int w : {128, 64})
+    for (const bool climb : {false, true}) {
+      const std::vector<GolfExtra> *extra = climb ? &ex : nullptr;
+      const uint32_t loop = climb ? 23000 : 15500;
+      for (uint32_t lands : {200u, 2000u, 4500u, 8000u, 9000u, 12000u}) {
+        GolfPageState ps, quiet;
+        Pic p(w, 64), q(w, 64);
+        GolfCanvas c = p.canvas(), qc = q.canvas();
+        GolfPageIn in = page_in(before, extra, 1000, board), qin = in;
+        golf_draw(c, in, ps);
+        golf_draw(qc, qin, quiet);
+        in.board = &after;
+        int frames = 0, same = 0;
+        for (uint32_t t = lands; t < loop; t += 100, frames++) {
+          in.now_ms = qin.now_ms = 1000 + t;
+          golf_draw(c, in, ps);
+          golf_draw(qc, qin, quiet);
+          // Movers today's bottom line is about the round, not the places
+          const int rows = t >= loop - 7000 ? 55 : 64;
+          same += std::equal(p.px.begin(), p.px.begin() + rows * w, q.px.begin());
+        }
+        CHECK(frames > 30);
+        CHECK_EQ(same, frames);
+        CHECK(!ps.playing);
+
+        // The next turn opens on the old leader, tied, and ends on the new one
+        // alone: gold in the strip past a "1" (x 27 on 128 wide, 21 on 64).
+        const int x0 = w == 128 ? 28 : 22, x1 = w == 128 ? 40 : 26, y0 = w == 128 ? 20 : 17, y1 = w == 128 ? 31 : 24;
+        const auto tied = [&](uint32_t ms) {
+          in.now_ms = ms;
+          golf_draw(c, in, ps);
+          return p.count_in(kGolfGold, x0, y0, x1, y1) > 5;
+        };
+        const uint32_t next = 1000 + loop;
+        CHECK(tied(next));
+        CHECK(ps.playing && !ps.change);
+        CHECK(tied(next + 3000));
+        CHECK(!tied(next + 8000));
+        for (uint32_t t = 0; t < 8500; t += 100)
+          CHECK(!tied(next + loop + t));
+        CHECK(!ps.playing);
+      }
+    }
+}
+
+// A film over the board has told the change: the scene comes back on the new
+// leader and stays there.
+static void test_change_after_film() {
+  const GolfBoard before = rsm_board(false, 100), after = rsm_board(true, 400);
+  for (int w : {128, 64}) {
+    GolfPageState ps;
+    Pic p(w, 64), fresh(w, 64);
+    GolfCanvas c = p.canvas(), fc = fresh.canvas();
+    GolfPageIn in = page_in(before, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD);
+    in.moments = true;
+    golf_draw(c, in, ps);
+    in.board = &after;
+    in.now_ms = 3000;
+    GolfFilmCue lead;
+    lead.film = ::golf::Film::kNewLeader;
+    lead.league = League::PGA;
+    lead.id = HOJGAARD;
+    lead.total = -14;
+    lead.at_ms = in.now_ms;
+    lead.dur = ::golf::film_duration(::golf::Film::kNewLeader);
+    golf_film_push(ps, lead);
+    golf_draw(c, in, ps);
+    CHECK(ps.film.film == ::golf::Film::kNewLeader);
+    // What a panel that starts on the new read draws
+    GolfPageState start;
+    GolfPageIn fin = page_in(after, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD);
+    golf_draw(fc, fin, start);
+    const uint32_t back = 3000 + (uint32_t) (lead.dur * 1000) + 10;
+    in.now_ms = back;
+    golf_draw(c, in, ps);
+    CHECK(ps.film.film == ::golf::Film::kCount);
+    for (uint32_t t = 0; t < 2 * 15500; t += 500) {
+      in.now_ms = back + t;
+      fin.now_ms = 1000 + t;
+      golf_draw(c, in, ps);
+      golf_draw(fc, fin, start);
+      if (t % 15500 < 8500)
+        CHECK(p.px == fresh.px);
+    }
+  }
+}
+
+// Whether a film on scene `up` told the change: a new leader's or a playoff's
+// anywhere, any other film only over the board. Every screen size.
+static void test_which_films_tell_the_change() {
+  const GolfBoard before = rsm_board(false, 100), after = rsm_board(true, 400);
+  for (const auto &size : {std::pair<int, int>{64, 64}, {128, 64}, {128, 128}, {256, 64}})
+    for (const GolfScene up : {GolfScene::BOARD, GolfScene::GOLFER})
+      for (const ::golf::Film which : {::golf::Film::kNewLeader, ::golf::Film::kPlayoff, ::golf::Film::kEagle}) {
+        GolfPageState ps;
+        Pic p(size.first, size.second);
+        GolfCanvas c = p.canvas();
+        GolfPageIn in = page_in(before, nullptr, 1000, 1u << (uint8_t) up);
+        in.moments = true;
+        golf_draw(c, in, ps);
+        CHECK(ps.scene == up);
+        in.board = &after;
+        in.now_ms = 3000;
+        GolfFilmCue cue;
+        cue.film = which;
+        cue.league = League::PGA;
+        cue.id = HOJGAARD;
+        cue.total = -14;
+        cue.at_ms = in.now_ms;
+        cue.dur = ::golf::film_duration(which);
+        golf_film_push(ps, cue);
+        golf_draw(c, in, ps);
+        CHECK(ps.film.film == which);
+        CHECK(ps.change);
+        in.now_ms += 100;
+        golf_draw(c, in, ps);
+        CHECK_EQ(ps.change, which == ::golf::Film::kEagle && up != GolfScene::BOARD);
+      }
+}
+
+// The old leader is out of the new read: nothing can be kept, so the new rows
+// go on at once and the next turn doesn't play them in again.
+static void test_change_without_old_leader() {
+  const GolfBoard before = rsm_board(false, 100);
+  GolfBoard gone = rsm_board(true, 400), strangers = gone;
+  gone.rows.erase(gone.rows.begin() + 1);  // Greyserman
+  for (GolfRow &r : strangers.rows)
+    r.id += 1000;
+  for (int w : {128, 64})
+    for (const GolfBoard *b : {&gone, &strangers}) {
+      GolfPageState ps, start;
+      Pic p(w, 64), fresh(w, 64);
+      GolfCanvas c = p.canvas(), fc = fresh.canvas();
+      GolfPageIn in = page_in(before, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD);
+      golf_draw(c, in, ps);
+      GolfPageIn fin = page_in(*b, nullptr, 1000, in.scenes);
+      golf_draw(fc, fin, start);
+      in.board = b;
+      for (uint32_t t = 2000; t < 15500 + 8500; t += 500) {
+        in.now_ms = fin.now_ms = 1000 + t;
+        golf_draw(c, in, ps);
+        golf_draw(fc, fin, start);
+        CHECK(p.px == fresh.px);
+        CHECK(!ps.playing && !ps.change);
+      }
+    }
+}
+
+// A second read while the rows are held, as a changed favorite asks for: the
+// rows stay as they were, and the next turn plays the change from them. One
+// that takes the change back leaves nothing to play.
+static void test_second_read_while_held() {
+  const GolfBoard before = rsm_board(false, 100), after = rsm_board(true, 400);
+  const GolfBoard again = rsm_board(true, 430), back = rsm_board(false, 430);
+  for (int w : {128, 64})
+    for (const GolfBoard *second : {&again, &back}) {
+      GolfPageState ps, quiet;
+      Pic p(w, 64), q(w, 64);
+      GolfCanvas c = p.canvas(), qc = q.canvas();
+      GolfPageIn in = page_in(before, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD), qin = in;
+      golf_draw(c, in, ps);
+      golf_draw(qc, qin, quiet);
+      for (uint32_t t = 2000; t < 15500; t += 500) {
+        in.board = t < 4000 ? &after : second;
+        in.now_ms = qin.now_ms = 1000 + t;
+        golf_draw(c, in, ps);
+        golf_draw(qc, qin, quiet);
+        const int rows = t >= 8500 ? 55 : 64;  // the bottom line is the newest read's
+        CHECK(std::equal(p.px.begin(), p.px.begin() + rows * w, q.px.begin()));
+      }
+      in.now_ms = 1000 + 15500;
+      golf_draw(c, in, ps);
+      CHECK_EQ(ps.playing, second == &again);
+      CHECK_EQ(ps.before[ps.order_before[0]].id, (uint32_t) GREYSERMAN);
+    }
+}
+
+// While the rows are held, the chart is judged by the golfers it draws. Fifth
+// place changes hands, and one of the two has no places for rounds 1 to 3.
+static void test_held_climb() {
+  GolfBoard before = rsm_board(false, 100), after = rsm_board(false, 400);
+  std::swap(after.rows[4], after.rows[5]);
+  snprintf(after.rows[4].score, sizeof(after.rows[4].score), "-13");
+  for (const uint32_t lacks : {(uint32_t) NEERGAARD, (uint32_t) LI}) {
+    std::vector<GolfExtra> ex = rsm_extra();
+    for (GolfExtra &e : ex)
+      if (e.id == lacks)
+        e.after[1] = 0;
+    const bool climb = lacks == LI;  // Neergaard-Petersen is fifth until the change
+    GolfPageState ps;
+    Pic p(128, 64);
+    GolfCanvas c = p.canvas();
+    GolfPageIn in = page_in(before, &ex, 1000, 1u << (uint8_t) GolfScene::BOARD);
+    golf_draw(c, in, ps);
+    CHECK_EQ(espn::detail::golf_climb_ready(in, ps), climb);
+    in.board = &after;
+    in.now_ms = 3000;
+    golf_draw(c, in, ps);
+    CHECK(ps.held);
+    CHECK_EQ(espn::detail::golf_climb_ready(in, ps), climb);
+    in.now_ms = 1000 + (climb ? 23000 : 15500);
+    golf_draw(c, in, ps);
+    CHECK(ps.playing && !ps.held);
+    CHECK_EQ(espn::detail::golf_climb_ready(in, ps), !climb);
+  }
+}
+
+// Movers today while the rows are held: today's score is the one the read
+// before gave, whatever the new read did to it, and the bottom line is the
+// newest read's.
+static void test_held_movers() {
+  const GolfBoard before = rsm_board(false, 100);
+  GolfBoard after = rsm_board(true, 400);
+  after.rows[1].today[0] = '\0';                                         // Greyserman's round left out
+  snprintf(after.rows[2].score, sizeof(after.rows[2].score), "-14");  // an earlier round put right
+  GolfPageState ps, quiet, start;
+  Pic p(128, 64), q(128, 64), fresh(128, 64);
+  GolfCanvas c = p.canvas(), qc = q.canvas(), fc = fresh.canvas();
+  GolfPageIn in = page_in(before, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD), qin = in;
+  GolfPageIn fin = page_in(after, nullptr, 1000, in.scenes);
+  golf_draw(c, in, ps);
+  golf_draw(qc, qin, quiet);
+  golf_draw(fc, fin, start);
+  in.board = &after;
+  for (uint32_t t = 3000; t < 15500; t += 500) {
+    in.now_ms = qin.now_ms = fin.now_ms = 1000 + t;
+    golf_draw(c, in, ps);
+    golf_draw(qc, qin, quiet);
+    golf_draw(fc, fin, start);
+    CHECK(ps.held);
+    CHECK(std::equal(p.px.begin(), p.px.begin() + 55 * 128, q.px.begin()));
+    if (t >= 8500)
+      CHECK(std::equal(p.px.begin() + 55 * 128, p.px.end(), fresh.px.begin() + 55 * 128));
+  }
+  // The leader's holes are the first of the bottom line's parts
+  CHECK(!std::equal(p.px.begin() + 55 * 128, p.px.end(), q.px.begin() + 55 * 128));
+}
+
 // Three golfers and the read's round, for the Spotlight race
 static GolfBoard spot_board(int64_t epoch, std::vector<GolfRow> rows) {
   GolfBoard b = rsm_board(false, epoch);
@@ -1178,6 +1423,13 @@ static void test_spotlight_big() {
     for (int i = 0; i < 5; i++)
       CHECK(at_lane(two, i, after[i]));
     CHECK(two.count_in(kGolfWhite, 27, 5, 105, 14) > one.count_in(kGolfWhite, 27, 5, 105, 14));  // GREYSERMAN is longer
+    // Up when a read lands, it keeps its rows, the leader's strip too, until its next turn
+    LookPage wait(w, h, GolfPageLook::SPOTLIGHT, first);
+    wait.at(6.0f);
+    wait.in.board = &second;
+    LookPage still(w, h, GolfPageLook::SPOTLIGHT, first);
+    CHECK(wait.at(8.0f).px == still.at(8.0f).px);
+    CHECK(wait.ps.held);
     // A page that opens on the second read has the same picture
     LookPage fresh(w, h, GolfPageLook::SPOTLIGHT, second);
     CHECK(fresh.at(8.0f).px == two.px);
@@ -3812,6 +4064,13 @@ int main(int argc, char **argv) {
   test_event_head();
   test_director();
   test_race_change();
+  test_change_seen_once();
+  test_change_after_film();
+  test_which_films_tell_the_change();
+  test_change_without_old_leader();
+  test_second_read_while_held();
+  test_held_climb();
+  test_held_movers();
   test_spotlight_ties();
   test_flags_and_climb();
   test_movers();
