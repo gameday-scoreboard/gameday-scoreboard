@@ -32,6 +32,12 @@ share their source under the same license.
   OpenStreetMap, (c) OpenStreetMap contributors, and are under the
   [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/),
   not GPLv3. See [openstreetmap.org/copyright](https://www.openstreetmap.org/copyright).
+- **Stadium flyover data is ODbL.** The flyover files the panel downloads
+  for the 3D stadium flyover (`components/gameday/stadium_fly.h` reads
+  them) are pictures and road lines made from OpenStreetMap, (c)
+  OpenStreetMap contributors, and are under the
+  [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/),
+  not GPLv3. No file is in this repository.
 - **F1 circuit data is ODbL.** The circuit outlines in
   `scripts/data/f1/circuits.json` and `components/gameday/f1_circuits.h`
   come from OpenStreetMap, (c) OpenStreetMap contributors, and are under

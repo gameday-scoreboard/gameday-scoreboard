@@ -1,0 +1,4 @@
+- try: On a 128x64 panel that follows Dallas, Kansas City, Minnesota or Seattle, watch the five minutes before a home kickoff. The camera flies over the city to the stadium and stays there with the countdown, and the scoreboard comes back when the game starts.
+- try: Turn off **3D stadium flyover** under Celebrations on the device page before a game. The next-game card stays up to kickoff and **Before kickoff** hides.
+- bench: MoonHub75 and a 128x128 panel through a pregame: the flyover on the first, the next-game card on the second.
+- bench: Free memory holds through a pregame with the stadium file held, and comes back after kickoff.

@@ -1021,6 +1021,7 @@ document.body.innerHTML = `
 <div class="ctl"><label>3D stadium flyover<small>Fly over the city to the stadium where your game is being played.</small></label><button class="sw" data-set="stadium" aria-label="3D stadium flyover"></button></div>
 <div id="stadiumMore">
 <div class="ctl"><label>Before kickoff<small>Flies in five minutes before your NFL game starts, then the scoreboard takes over.</small></label><button class="sw" data-set="stadiumkick" aria-label="Before kickoff"></button></div>
+<p class="hint">Map data in the flyover: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>.</p>
 </div>
 </div>
 </div>

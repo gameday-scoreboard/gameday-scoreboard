@@ -77,6 +77,8 @@ Each score and each win celebrates once. When ESPN drops a score for a moment an
 
 **Try it** plays a score celebration on the panel right away, so you can see your pick before a game: your first favorite's, in its sport and colors (a touchdown for a football team, a goal for hockey or soccer, a home run, a three, a set), as **Full** or **Subtle** shows it. With no favorite, the panel plays **GAME DAY!** over confetti in gold. A favorite added a moment ago can show in gold too until the panel has read its colors. The board comes back when it ends. With **Celebrations** on **Off**, **Try it** isn't on the page, and neither is **Celebrate** on Home. The panel says no, with the reason on the page, while its screen is off or dark for the night, while a game is live on the board, and while something other than the board is up: another page such as the Clock or Effects, a golf round, race or fight, or **Two games** or **Four games** at once.
 
+**3D stadium flyover**, on by default, flies over the city to the stadium where your game is being played: five minutes before an NFL kickoff the camera flies in and stays over the stadium until the game starts. It plays on a panel two modules wide (128x64), at the stadiums that have a flyover; anywhere else the panel shows the scoreboard as always. **Before kickoff**, under it and on by default, is that flyover. Turning **3D stadium flyover** off hides **Before kickoff**, keeps its setting, and stops the panel downloading stadium files. See [Football](/using/football/#3d-stadium-flyover).
+
 ## Between games
 
 ### After the final
