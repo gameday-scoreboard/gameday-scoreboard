@@ -261,12 +261,14 @@ static void test_standby_reads_every_favorite() {
 // Returns the minute each was first read, -1 never, and in cups_at the last cup's.
 // looks: a look at one more favorite's start, which may have moved, due every
 // half hour and read when no team is; gets the longest it waited, in minutes.
+// refused: again's favorites fail each read, not answer with no game.
 static std::vector<int> watch_day(const std::vector<bool> &again, int minutes, int &reads, int cups = 0,
-                                  int *cups_at = nullptr, int *looks = nullptr) {
+                                  int *cups_at = nullptr, int *looks = nullptr, bool refused = false) {
   const uint32_t min = 60u * 1000u, six = 360u * min, boot = 20u * 1000u;
   const int64_t epoch = 1'800'000'000;
   std::vector<uint32_t> fetched(again.size(), 0);
   std::vector<int> first(again.size(), -1);
+  std::vector<uint8_t> fails(again.size(), 0);
   uint32_t last = 0, look_at = boot + 30u * min;
   int left = 0;
   reads = 0;
@@ -276,8 +278,8 @@ static std::vector<int> watch_day(const std::vector<bool> &again, int minutes, i
     int due = -1;
     for (size_t i = 0; i < again.size(); i++) {
       const bool missing = again[i] || fetched[i] == 0;
-      owed = owed || fav_read_due(missing, fetched[i], now, kFavDarkRetryMs, six);
-      if (fav_read_due(missing, fetched[i], now, fav_retry_ms(false, true, min), six) &&
+      owed = owed || fav_read_due(missing, fetched[i], now, fav_retry_ms(false, true, min, fails[i]), six);
+      if (fav_read_due(missing, fetched[i], now, fav_retry_ms(false, true, min, fails[i]), six) &&
           (due < 0 || fav_tried_before(fetched[i], fetched[due], now)))
         due = (int) i;
     }
@@ -299,6 +301,8 @@ static std::vector<int> watch_day(const std::vector<bool> &again, int minutes, i
       continue;
     reads++;
     fetched[due] = now;
+    if (refused && again[due] && fails[due] < 255)
+      fails[due]++;
     if (due + 1 == (int) again.size())
       left = cups;
     if (first[due] < 0)
@@ -331,7 +335,17 @@ static void test_watch_reads_every_favorite() {
   int waited = -1;
   watch_day({true, false}, 24 * 60, reads, 0, nullptr, &waited);
   CHECK(waited >= 0 && waited <= 2);
-  CHECK(fav_retry_ms(false, false, 60000) == 60000);  // on the Scoreboard, every minute
+  // The same when its reads fail: two quick tries more, then every 15 minutes
+  waited = -1;
+  watch_day({true, false}, 24 * 60, reads, 0, nullptr, &waited, true);
+  CHECK(waited >= 0 && waited <= 2);
+  CHECK(reads <= 24 * 4 + 5 + 24 * 2 + 4);
+  CHECK(fav_retry_ms(false, false, 60000, 0) == 60000);  // on the Scoreboard, every minute
+  CHECK(fav_retry_ms(false, true, 60000, 0) == 15u * 60000);  // answered, with no game
+  CHECK(fav_retry_ms(false, true, 60000, 1) == 60000);  // one dropped read
+  CHECK(fav_retry_ms(false, true, 60000, 2) == 60000);
+  CHECK(fav_retry_ms(false, true, 60000, 3) == 15u * 60000);
+  CHECK(fav_retry_ms(true, true, 60000, 1) == 15u * 60000);  // dark
   // Never on the Scoreboard, nor before a team that hasn't been tried
   CHECK(!fav_cup_first(false, true, 60000, 120000));
   CHECK(!fav_cup_first(true, true, 0, 120000));

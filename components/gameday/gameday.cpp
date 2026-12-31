@@ -2850,7 +2850,7 @@ bool GamedayComponent::fav_released_(const FavEntry &e, uint32_t now, int64_t no
 
 bool GamedayComponent::fav_team_due_(const FavEntry &e, uint32_t now, bool released) const {
   return ::espn::fav_read_due(e.missing() || released, e.fetched_ms, now,
-                              ::espn::fav_retry_ms(this->standby_, this->fav_picked_(), RETRY_INTERVAL),
+                              ::espn::fav_retry_ms(this->standby_, this->fav_picked_(), RETRY_INTERVAL, e.team_fails),
                               SCHEDULE_INTERVAL) ||
          this->fav_part_due_(e, now);
 }
@@ -3124,6 +3124,7 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     if (!j.schedule_ok) {
       if (e.part_ms != 0)
         e.part_ms = ::espn::ms_stamp(now);
+      e.team_fails = e.team_fails < 255 ? e.team_fails + 1 : 255;
       // Another favorite's failed team read retries on its own clock
       // (RETRY_INTERVAL, or 15 minutes for a team with its game), not the
       // board's. While the board's reads fail too it had their turn
@@ -3154,6 +3155,7 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
       e.comps = j.comps;
       e.comp_next = 1;
     }
+    e.team_fails = j.no_event || j.game_ok ? 0 : e.team_fails < 255 ? e.team_fails + 1 : 255;
     if (j.no_event) {
       this->fav_no_event_(e, shown, tnow);
       return;
@@ -4392,8 +4394,8 @@ const ::espn::GameLeaders *GamedayComponent::leaders_card_() const {
 bool GamedayComponent::board_in_view_() {
   return this->showing_now_() == ::espn::Showing::BOARD && this->sport_page_() == ::espn::SportUp::NONE &&
          !this->screen_dark() && !::espn::walk_shown(this->walk_.walk) && !this->keep_up() && !this->over_page_up() &&
-         !this->preview_on() && !this->covered_ && !this->say_up_(millis()) && !this->night_bye_up() &&
-         this->catch_.start_ms == 0;
+         !this->preview_on() && (this->fx_covers_ == nullptr || !this->fx_covers_()) && !this->say_up_(millis()) &&
+         !this->night_bye_up() && this->catch_.start_ms == 0;
 }
 
 ::espn::BoardCard GamedayComponent::board_card(uint8_t ready) {
@@ -5815,7 +5817,7 @@ bool GamedayComponent::watch_owed_(int64_t now_epoch) const {
   for (const auto &e : this->fav_)
     if (!this->fav_off_(e) &&
         (::espn::fav_read_due(e.missing() || this->fav_released_(e, now, now_epoch), e.fetched_ms, now,
-                              ::espn::kFavDarkRetryMs, SCHEDULE_INTERVAL) ||
+                              ::espn::fav_retry_ms(false, true, RETRY_INTERVAL, e.team_fails), SCHEDULE_INTERVAL) ||
          this->fav_part_due_(e, now) || (e.comp_next > 0 && e.comp_next < (int) e.comps.size())))
       return true;
   return this->fav_look_due_(now, now_epoch) >= 0;
