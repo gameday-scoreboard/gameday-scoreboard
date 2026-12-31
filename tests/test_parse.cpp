@@ -15687,6 +15687,13 @@ static void test_take_over() {
   CHECK_EQ(take_over_pick(live, favs, "nyg-dal", true, false), 1);
   // No favorite on: the rotation picks.
   LiveList others = {live[0], take_lg(League::NBA, 19, 7, "x")};
+  // One favorite's game among others: Alternate keeps it at every switch.
+  LiveList lone = {live[0], live[1], others[1]};
+  CHECK_EQ(live_fav_games(live, favs), 3);
+  CHECK_EQ(live_fav_games(lone, favs), 1);
+  CHECK_EQ(live_fav_games(others, favs), 0);
+  CHECK_EQ(live_fav_games(live, {}), 0);
+  CHECK_EQ(take_over_pick(lone, favs, "bos-dal", false, true), 1);
   CHECK_EQ(take_over_pick(others, favs, "", false, false), -1);
   CHECK_EQ(take_over_pick(others, {}, "", false, true), -1);
   CHECK_EQ(take_over_pick({}, favs, "", false, false), -1);

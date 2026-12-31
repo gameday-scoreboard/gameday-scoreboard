@@ -243,8 +243,9 @@ inline bool rotate_due(uint32_t elapsed_ms, uint32_t switch_ms, bool held, bool 
 inline bool rotate_on_timer(bool held, bool on_fav, bool best) { return !held && (on_fav || !best); }
 
 // Whether Live games gives the board to another game by itself when this one's
-// turn is up. stays: the last scan found no other game (rotate_list_fresh with
-// one game), so the switch keeps this one.
+// turn is up. stays: the last scan (rotate_list_fresh) found no other game, or
+// for a favorite's no other favorite's (live_fav_games), so the switch keeps
+// this one.
 inline bool live_turn_ends(bool held, bool on_fav, bool best, bool stays) {
   return !stays && rotate_on_timer(held, on_fav, best);
 }

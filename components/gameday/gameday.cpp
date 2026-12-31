@@ -4347,7 +4347,8 @@ bool GamedayComponent::live_turn_ends_(uint32_t now, uint32_t &switch_ms) const 
     return false;
   bool on_fav = this->take_over_() && this->live_fav_ >= 0;
   bool held = on_fav && this->prefs4_.collide == 0;
-  const bool stays = this->rot_.list.size() < 2 &&
+  const int others = on_fav ? this->rot_.list_favs : (int) this->rot_.list.size();
+  const bool stays = others < 2 &&
                      ::espn::rotate_list_fresh(now, this->rot_.list_ms, this->rotate_s(),
                                                this->rot_.list_gen == this->generation_);
   switch_ms = this->rotate_switch_ms_(held, on_fav);
@@ -7646,6 +7647,7 @@ void GamedayComponent::apply_job_() {
     if (!part && !j.scan_cached) {
       if ((this->rotate_s() < 60 || this->team_splits_()) && j.generation == this->generation_) {
         this->rot_.list = j.live;
+        this->rot_.list_favs = this->take_over_() ? ::espn::live_fav_games(j.live, this->fav_refs_()) : 0;
         this->rot_.list_ms = now == 0 ? 1 : now;
         this->rot_.list_gen = j.generation;
         if (j.rotate && this->rot_.scan_start_ms != 0) {

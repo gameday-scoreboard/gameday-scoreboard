@@ -3480,6 +3480,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // the worker.
     ::espn::LiveList list;
     uint32_t list_ms{0};   // when that scan was applied, 0 for none
+    int list_favs{0};      // how many of its games are a favorite's (live_fav_games)
     uint32_t list_gen{0};  // generation_ then: a change of what the panel follows drops it
     // A switch under a minute that reads every league: when it started, and
     // how long the last one took (capped at 10 s). The next such switch

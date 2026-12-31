@@ -646,6 +646,15 @@ inline int live_fav_side(uint8_t league, uint32_t team, const std::vector<FavRef
   return live_fav_rank(g, favs);
 }
 
+// How many of the games are a favorite's: with fewer than two, Alternate has
+// no other to move to and a favorite's game stays (take_over_pick).
+inline int live_fav_games(const LiveList &live, const std::vector<FavRef> &favs) {
+  int n = 0;
+  for (const LiveGame &g : live)
+    n += live_fav_rank(g, favs) >= 0;
+  return n;
+}
+
 // The live game to lock onto, as an index into live, or -1 to leave the pick
 // to the rotation. current is the game on the board; skip_current leaves it
 // out (it ended, though the scan may still list it as in progress). With
