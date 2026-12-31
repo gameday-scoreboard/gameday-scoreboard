@@ -107,6 +107,10 @@ test("a restored address something else has is said, and one that is free isn't"
   await expect(page.locator("#favAdd")).toBeEnabled();
   await restore(page, { addr: "garage" });
   await expect(page.locator("#bkNote")).toHaveText("Restored. The panel couldn't save its address.");
+  // A backup without one, so there was nothing to save: the old one stays.
+  await restore(page, { addr: "" });
+  await expect(page.locator("#bkNote")).toHaveText("Restored. The panel kept its own address. Remove it under Name and address.");
+  expect((await state(request)).addr).toBe("den");
 });
 
 test("a backup that takes away the address the page is open at moves the page", async ({ page, request, baseURL }) => {
@@ -127,10 +131,12 @@ test("a backup that takes away the address the page is open at moves the page", 
 });
 
 // The panel size: the flash refuses it, and the panel doesn't restart. The
-// address: something else has it.
+// address: something else has it. A backup without one: the flash refuses to
+// forget the one here.
 for (const [what, fail, addr, says] of [
   ["panel size", ["nosave"], "garage", "The panel restarted without that change. Try again."],
   ["address", [], "printer", "Something else on your Wi-Fi uses printer.local, so that address wasn't restored."],
+  ["original address alone", ["addrnosave"], "", "The panel kept its own address. Remove it under Name and address."],
 ])
   test("a restore from the owner's address says at the original one that the " + what + " didn't come back", async ({ page, request, baseURL }) => {
     await reset(request, { addr: "den" }, fail);
@@ -156,6 +162,16 @@ test("a saved address the panel doesn't answer to yet is said", async ({ page, r
   await openRow(page, baseURL, "name");
   await expect(page.locator("#ownNote")).toHaveText("The panel isn't answering to den.local yet.Use the original address or the IP address.");
 });
+
+// The restart forgets that the flash refused, and looks for the kept name again.
+for (const addr_note of ["taken", "checking", ""])
+  test("after a restart, an address the panel kept is said to be kept, its own trouble or not: " + (addr_note || "none"), async ({ page, request, baseURL }) => {
+    await reset(request, { panels: 1, addr: "den", addr_try: "", addr_note });
+    await openRow(page, baseURL, "name");
+    await page.evaluate(() => sessionStorage.setItem("restartWant", JSON.stringify({ want: { panels: "1", addr: "" }, at: Date.now() })));
+    await page.reload();
+    await expect(page.locator("#toast")).toHaveText("The panel kept its own address. Remove it under Name and address.");
+  });
 
 test("after the restart of a restored panel size, a taken address is said", async ({ page, request, baseURL }) => {
   await reset(request, { panels: 1, addr: "", addr_try: "printer", addr_note: "taken" });

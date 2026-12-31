@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
-// The golf page's settings (golf_page.h): which scenes the owner picked.
+// The golf page's settings (golf_page.h): which scenes the owner picked, and
+// which look the leaderboard has.
 // Apart from the page so the set request parser (set_request.h) reads them
 // without the drawing code.
 #pragma once
@@ -29,6 +30,21 @@ inline const char *golf_scene_key(GolfScene s) {
 // repeat or nothing in it.
 inline uint8_t golf_scenes_from(const char *s) {
   return scene_bits_from(s, kGolfSceneKeys, (uint8_t) GolfScene::COUNT);
+}
+
+// The golflook setting: how the leaderboard is drawn, on any screen. AUTO is
+// a panel nobody has picked a look on, and follows the screen's size
+// (golf_look_now). It is 0 so that a panel from before the setting, whose
+// saved byte is a spare one, reads as not picked.
+enum class GolfPageLook : uint8_t { AUTO, SPOTLIGHT, BROADCAST };
+constexpr uint8_t kGolfLookPicks = 3;
+
+// The look on a w x h screen: the owner's pick, or the table where it has room
+// for six golfers and the Spotlight on the smaller ones.
+inline GolfPageLook golf_look_now(uint8_t pick, int w, int h) {
+  if (pick == (uint8_t) GolfPageLook::SPOTLIGHT || pick == (uint8_t) GolfPageLook::BROADCAST)
+    return (GolfPageLook) pick;
+  return w >= 256 || h >= 128 ? GolfPageLook::BROADCAST : GolfPageLook::SPOTLIGHT;
 }
 
 // The scene bits as "board,golfer,course,holecam", in that order.

@@ -86,6 +86,8 @@ class MediaStore {
   // takes turns), -1 busy (the list is being changed: ask again next time).
   int try_find(uint32_t id, ::espn::LibItem &out) const;
   int try_next_turn(uint32_t after, const ::espn::LibNow &now, ::espn::LibItem &out) const;
+  // The next picture with `rule` on after `after` (lib_next_with), the same way.
+  int try_next_with(uint32_t after, uint8_t rule, ::espn::LibItem &out) const;
   // Main loop: the file of a picture try_find() or try_next_turn() gave,
   // as uploaded, into out in PSRAM, all at once. Takes no lock. False,
   // with out empty, when PSRAM has no block that big free or it couldn't

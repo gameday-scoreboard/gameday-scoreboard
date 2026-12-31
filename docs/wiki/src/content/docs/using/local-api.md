@@ -141,6 +141,8 @@ A playlist in `lists` is a name of up to 16 bytes without `;` or `=` (16 plain l
 
 A playlist sent without an option loses it, so send each one whole. `lists` in `/gameday/state` has the same playlists as JSON, with each team as its place in `favs`, counting from 0. Turn that back into the form above before you send it.
 
+Sending `lists` on its own never turns on a panel that's off. When you rename the playlist that's playing, send `list` with its number too, or the panel goes back to every favorite.
+
 ### When games are on
 
 | Key | Values | Sets |
@@ -246,6 +248,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `f1driver` | A driver's code, two or three letters, like `NOR`, or empty | **Follow** on the F1 page. |
 | `f1look` | `0` takes turns, `1` big track, `2` timing tower | **Look** on the F1 page on a 256x64 or 128x128 screen. |
 | `golfscenes` | Any of `board`, `golfer`, `course`, `holecam` | The Golf page's scenes, at least one. |
+| `golflook` | `0` not picked, `1` Spotlight, `2` Broadcast | **Look** in Golf. Not picked, it follows the panel size: `golfpage.look` in the state is the one on screen. |
 | `golfmoments` | `1` or `0` | **Moments** on the Golf page. |
 | `ufccards` | `main`, `maincard`, `all` or `off` | **Fight cards**: main event, main card, whole card or off. |
 | `ufcfighters` | Like `4285679:Israel Adesanya`, or empty | **Fighters** the UFC page follows, ESPN's number and a name, up to 8, split by commas. |
@@ -287,7 +290,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `rots` | Like `My rotation=weather\|60,lib:12\|20,scoreboard\|60` | [Your rotation](/using/rotation/): a name, then up to 16 rows, each `scoreboard`, `clock`, `weather`, `flights`, `effects`, `smartboard`, `pic:` and the id of one of the four pictures (`pics` in the state) or `lib:` and the id of a picture in the library, with its seconds up, 5 to 3600. Empty clears it. |
 | `rot` | `1` or `0` | Turns the rotation on or off. With only `scoreboard` in it, it stays off and the Scoreboard goes up. |
 | `rotgo` | `1` to `16`, or with what the row shows, like `2:lib:12` | Puts that row of the rotation up now, over a game too. With what it shows, a row that has moved is found where it is now. While the screen is dark it answers `409` with the reason. |
-| `rothold` | Like `rotgo`, or `0` | Puts that row up and keeps it up, through a restart too, until `rothold=0` goes on from it. It needs the rotation on: `rot=1&rothold=2` does both. `rothold` in `/gameday/state` says whether the row up is one that's kept up. |
+| `rothold` | Like `rotgo`, or `0` | Puts that row up and keeps it up, through a restart too, until `rothold=0` goes on from it. It needs the rotation on: `rot=1&rothold=2` does both. `rothold` in `/gameday/state` says whether the row up is one that's kept up. `rotwait` there is `loading` until the row's picture is on the screen (it's read once a game you're keeping score of is over), `failed` when the picture to keep up couldn't be loaded, `nothing` when no row in the rotation can show, and empty otherwise. |
 
 ### Used by the apps' setup
 
