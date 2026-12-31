@@ -131,6 +131,16 @@ enum class Forgot : uint8_t {
   LEAVES,     // taken off the list, and the panel leaves it for the rest
 };
 
+// Who is at the panel to put it on a network. Setup after "Reset Wi-Fi" is
+// in_setup()'s.
+struct AtSetup {
+  bool app;      // the app is connected over Bluetooth or handing over a network
+  bool pressed;  // a press of the top button has setup open
+  bool hotspot;  // a phone is on the panel's hotspot
+  bool any() const { return this->app || this->pressed || this->hotspot; }
+};
+AtSetup at_setup();  // main loop only
+
 // What add() did.
 enum class AddResult {
   ADDED,    // a new network, second in the list
