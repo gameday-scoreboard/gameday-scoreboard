@@ -1330,6 +1330,16 @@ static void test_broadcast_small() {
       CHECK_EQ(three.at(chip + (wide ? 15 : 12), y) == gold_row, i < 3);
       CHECK_EQ(three.lit(0, y + 12, w - 1, y + 12), 0);  // a dark line under each
     }
+    // Up when a read lands, it keeps its rows through all three parts, until its next turn
+    LookPage wait(w, 64, GolfPageLook::BROADCAST, solo);
+    LookPage still(w, 64, GolfPageLook::BROADCAST, solo);
+    wait.at(6.0f);
+    still.at(6.0f);
+    wait.in.board = &tie;
+    for (float t : {8.0f, 11.0f, 14.5f}) {
+      CHECK(wait.at(t).px == still.at(t).px);
+      CHECK(wait.ps.held);
+    }
     // Eight and twelve level: gold places alone, and how many at the top
     for (int n : {8, 12}) {
       const GolfBoard full = table_board(100, many, (uint16_t) n);

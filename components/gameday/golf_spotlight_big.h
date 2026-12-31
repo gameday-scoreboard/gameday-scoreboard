@@ -52,19 +52,6 @@ inline GolfSpotBigLayout golf_spot_big_layout(bool square) {
                 : GolfSpotBigLayout{122, 64, 124, {64, 3, 12, 0, 206, 236, 0, 11, 230, 5, 3}};
 }
 
-// Digits, a sign, E and the 12 x 24 font's T
-template<size_t N, size_t ROWS>
-inline void golf_spot_digits(GolfCardCanvas &c, int x, int y, const char *s, uint32_t rgb,
-                             const uint16_t (&font)[N][ROWS], int cell) {
-  for (; *s != '\0'; s++, x += cell) {
-    const int g = spleen24_index(*s);
-    for (size_t row = 0; g >= 0 && g < (int) N && row < ROWS; row++)
-      for (int col = 0; col < cell; col++)
-        if (font[g][row] >> (cell - 1 - col) & 1)
-          c.put(x + col, y + (int) row, rgb);
-  }
-}
-
 // The leader, oy pixels down. c is the hero's own canvas.
 inline void golf_spot_hero(GolfCardCanvas &c, const GolfSpotBigRow &r, const GolfSpotSide &s, int oy, float t,
                            uint32_t name_rgb, uint32_t score_rgb) {
@@ -93,9 +80,9 @@ inline void golf_spot_hero(GolfCardCanvas &c, const GolfSpotBigRow &r, const Gol
     snprintf(text, sizeof(text), "TODAY %s", s.today);
     golf_table_text(c, 27, y, 6, text, kGolfWhite, GolfCardFont::F8);
   }
-  golf_spot_digits(c, 27, h - 19 + oy, s.place, kGolfGold, kSpleen12x24, 12);
+  golf_big_digits(c, 27, h - 19 + oy, s.place, kGolfGold, kSpleen12x24, 12);
   golf_par_text(text, sizeof(text), s.total);
-  golf_spot_digits(c, c.w - 1 - (int) strlen(text) * 16, h - 24 + oy, text, score_rgb, kSpleen16x32, 16);
+  golf_big_digits(c, c.w - 1 - (int) strlen(text) * 16, h - 24 + oy, text, score_rgb, kSpleen16x32, 16);
 }
 
 // One lane at `slot`, 1 to 5 (between them and past them while the change

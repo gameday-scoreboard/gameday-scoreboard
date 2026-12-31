@@ -194,6 +194,19 @@ inline void golf_table_lead_single(GolfCardCanvas &c, int x, int y, int w, int h
   golf_table_text_c(c, x + w - 27, 27, y + 11, h - 12, text, lit ? total : kGolfWhite, GolfCardFont::F12);
 }
 
+// Digits, a sign, E and the 12 x 24 font's T
+template<size_t N, size_t ROWS>
+inline void golf_big_digits(GolfCardCanvas &c, int x, int y, const char *s, uint32_t rgb,
+                            const uint16_t (&font)[N][ROWS], int cell) {
+  for (; *s != '\0'; s++, x += cell) {
+    const int g = spleen24_index(*s);
+    for (size_t row = 0; g >= 0 && g < (int) N && row < ROWS; row++)
+      for (int col = 0; col < cell; col++)
+        if (font[g][row] >> (cell - 1 - col) & 1)
+          c.put(x + col, y + (int) row, rgb);
+  }
+}
+
 // The taller row of a golfer alone in the lead. On a 128 x 64 screen it has
 // one line, so no flag and no holes.
 inline void golf_table_lead(GolfCardCanvas &c, int x, int y, int w, int h, const GolfTableRow &r, bool lit) {
@@ -223,14 +236,7 @@ inline void golf_table_lead(GolfCardCanvas &c, int x, int y, int w, int h, const
     golf_table_text(c, x + 16, y, h, name, kGolfGold, f);
     return;
   }
-  int gx = sx + (sw - ((int) strlen(par) * 12 - 1)) / 2;
-  for (const char *p = par; *p != '\0'; p++, gx += 12) {
-    const int g = spleen24_index(*p);
-    for (int row = 0; g >= 0 && row < kSpleen12x24Rows; row++)
-      for (int col = 0; col < 12; col++)
-        if (kSpleen12x24[g][row] << col & 0x800)
-          c.put(gx + col, y + (h - kSpleen12x24Rows) / 2 + row, ink);
-  }
+  golf_big_digits(c, sx + (sw - ((int) strlen(par) * 12 - 1)) / 2, y + (h - kSpleen12x24Rows) / 2, par, ink, kSpleen12x24, 12);
   golf_table_text(c, x + 16, y + 3, 10, name, kGolfGold, f);
   ::golf::draw_race_flag(c, x + 16, y + h - 10, r.flag);
   if (r.thru >= golf::kHoles)
