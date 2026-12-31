@@ -710,7 +710,7 @@ test("A time of day turned on late in a minute starts two minutes on, so the pan
   const sheet = page.getByRole("dialog", { name: "Picture" });
   await sheet.getByRole("switch", { name: "A time of day" }).click();
   // 11:58:55 PM: not 11:59 but midnight, which is minute 0.
-  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "100", r: "9", t: "0" });
+  await expect.poll(async () => (await libPosts(request)).at(-1)?.q).toEqual({ set: "100", r: "9", t: "0" });
 });
 
 test("A time of day starts by the panel's clock when its time zone was picked by hand", async ({ page, request }) => {
@@ -721,7 +721,7 @@ test("A time of day starts by the panel's clock when its time zone was picked by
   const sheet = page.getByRole("dialog", { name: "Picture" });
   await sheet.getByRole("switch", { name: "A time of day" }).click();
   // 4:59 PM here is 5:59 PM on the panel: a minute on is 6:00 PM, minute 1080.
-  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "100", r: "9", t: "1080" });
+  await expect.poll(async () => (await libPosts(request)).at(-1)?.q).toEqual({ set: "100", r: "9", t: "1080" });
   await expect(sheet.getByLabel("Time", { exact: true })).toHaveValue("18:00");
 });
 
@@ -765,12 +765,12 @@ test("A time of day is a switch with a time on the sheet, and its pictures get a
   await expect(timed).toHaveAttribute("aria-checked", "true");
   await expect(time).toHaveValue("17:00");
   await expect(tiles.nth(1)).toHaveText("Between games, 5:00 PM");
-  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "9", t: "1020" });
+  await expect.poll(async () => (await libPosts(request)).at(-1)?.q).toEqual({ set: "101", r: "9", t: "1020" });
   // Another time goes alone, and midnight and noon read as on a clock.
   await time.fill("00:05");
   await time.blur();
   await expect(tiles.nth(1)).toHaveText("Between games, 12:05 AM");
-  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", t: "5" });
+  await expect.poll(async () => (await libPosts(request)).at(-1)?.q).toEqual({ set: "101", t: "5" });
   await expect.poll(async () => (await libDoc(request)).items[1]).toMatchObject({ r: 9, t: 5 });
   // Off and on again keeps the time it had.
   await timed.click();
@@ -778,7 +778,7 @@ test("A time of day is a switch with a time on the sheet, and its pictures get a
   await expect(tiles.nth(1)).toHaveText("Between games");
   await timed.click();
   await expect(time).toHaveValue("00:05");
-  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "9" });
+  await expect.poll(async () => (await libPosts(request)).at(-1)?.q).toEqual({ set: "101", r: "9" });
   await page.keyboard.press("Escape");
   await tab(page, "display");
   await tab(page, "pictures");
