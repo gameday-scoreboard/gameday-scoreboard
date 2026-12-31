@@ -1,2 +1,3 @@
 - bench: On the beta set brightness and Scroll Speed, put v2026.12.1 back with the installer, set both to other values there, and update to the beta again. Both read as set on v2026.12.1
-- bench: The same with nothing changed on v2026.12.1: both read as last set on the beta
+- bench: The same with nothing changed on v2026.12.1 and the screen on at the update: both read as last set on the beta
+- bench: The same round trip for the remote's address (WizMote MAC Address): it reads as set on v2026.12.1

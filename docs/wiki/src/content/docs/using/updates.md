@@ -106,4 +106,4 @@ On iPhone and Android, the app shows the same **New beta** list the first time y
 
 A beta carries the number of the release it's building toward, then `-beta.` and a build number: 2026.12.2-beta.3260 is build 3260, a beta of 2026.12.2. The build number keeps counting up from one beta to the next and never starts over at 1, so a big number is normal, and a later beta always has a bigger one. Turn **Follow beta** off and the panel stays on its beta until that release comes out, then installs it like any update.
 
-A panel put back on an older release, with the installer, keeps what you set there when it updates again: the brightness, whether the screen was on, **Scroll Speed** and the remote's address come back as you last left them, not as the beta had them.
+A panel put back on an older release, with the installer, keeps what you set there when it updates again: the brightness, **Scroll Speed** and the remote's address come back as you last left them, not as the beta had them.

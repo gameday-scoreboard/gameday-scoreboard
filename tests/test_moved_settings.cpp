@@ -67,8 +67,10 @@ int main() {
   // From a beta that already saved under the new keys, the old copy is the
   // stale one.
   CHECK(!old_copy_wins(false, 0, m6, false));
-  // A saved mark of 0 with no record isn't read as "seen none".
-  CHECK(!old_copy_wins(false, 0, m10, false));
+  // With no record the mark passed in isn't read: one that differs from the
+  // old copy doesn't make it win, and one that matches doesn't stop it.
+  CHECK(!old_copy_wins(false, m6, m10, false));
+  CHECK(old_copy_wins(false, m10, m10, true));
 
   if (failures == 0)
     printf("test_moved_settings: all passed\n");

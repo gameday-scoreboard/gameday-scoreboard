@@ -96,9 +96,17 @@ void settle_moved_settings(EntityBase *screen, EntityBase *scroll, text::Text *r
   // Only on the first start with no marks: what the panel ran before this.
   bool from_old_keys = false;
   if (!has_seen) {
+    // The other slot is what ran before only when this build came by an
+    // update: then the OTA data names the running slot. Installed over USB,
+    // the OTA data is blank (ESP-IDF 6.1, esp_ota_get_state_partition answers
+    // ESP_ERR_NOT_FOUND) and the other slot is whatever was left there, so
+    // the newer copy stays.
+    const esp_partition_t *running = esp_ota_get_running_partition();
     const esp_partition_t *other = esp_ota_get_next_update_partition(nullptr);
+    esp_ota_img_states_t state;
     esp_app_desc_t desc{};
-    if (other != nullptr && esp_ota_get_partition_description(other, &desc) == ESP_OK)
+    if (running != nullptr && other != nullptr && esp_ota_get_state_partition(running, &state) == ESP_OK &&
+        esp_ota_get_partition_description(other, &desc) == ESP_OK)
       from_old_keys = ::espn::saved_under_old_keys(desc.idf_ver);
   }
 
@@ -115,6 +123,8 @@ void settle_moved_settings(EntityBase *screen, EntityBase *scroll, text::Text *r
       continue;
     }
     now.mark[i] = old_mark(h, keys[i].old_key);
+    ESP_LOGD(TAG, "Setting %u: old key %" PRIu32 " (%s), new key %" PRIu32, (unsigned) i, keys[i].old_key,
+             now.mark[i] != 0 ? "saved" : "none", keys[i].new_key);
     if (!::espn::old_copy_wins(has_seen, seen.mark[i], now.mark[i], from_old_keys))
       continue;
     char name[12];
@@ -123,7 +133,14 @@ void settle_moved_settings(EntityBase *screen, EntityBase *scroll, text::Text *r
     if (err == ESP_OK) {
       erased = true;
       ESP_LOGI(TAG, "Setting %u was changed on an older release: taking that value", (unsigned) i);
-    } else if (err != ESP_ERR_NVS_NOT_FOUND) {
+    } else if (err == ESP_ERR_NVS_NOT_FOUND) {
+      // Right for a panel that never ran a build with the new keys. One that
+      // has marks did, so its newer copy should be there: if it isn't,
+      // ESPHome may have changed how it names these keys.
+      if (has_seen)
+        ESP_LOGW(TAG, "Setting %u has no newer copy under key %s: check the key names against ESPHome", (unsigned) i,
+                 name);
+    } else {
       // The newer build's value stays, and the mark is left as it was so the
       // next start tries again.
       ESP_LOGW(TAG, "Setting %u was changed on an older release, but its newer copy won't erase (%s)", (unsigned) i,
