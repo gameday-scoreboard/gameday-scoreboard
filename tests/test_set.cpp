@@ -1783,6 +1783,21 @@ void test_playlists() {
   SCHECK(list_place_after({"A", "B"}, {"A", "B"}, 0) == 0 && list_place_after({"A"}, {"A"}, 2) == 0 &&
              list_place_after({"A"}, {"A"}, -1) == 0 && list_place_after({}, {}, 1) == 0,
          "none, and numbers that aren't a playlist");
+  // Posting the playlists again: an edit of the one playing, or a pick
+  SCHECK(!lists_pick({"A", "B"}, {"A", "B"}, 1, -1), "its teams or sports changed");
+  SCHECK(!lists_pick({"A", "B", "C"}, {"A", "B", c_now_d}, 3, 3), "renamed, with list= naming it again");
+  SCHECK(!lists_pick({"A", "B", "C"}, {"A", "B", c_now_d}, 3, -1), "renamed, with no list=");
+  SCHECK(!lists_pick({"A", "B"}, {"A", "C"}, 2, -1), "renamed by an app that doesn't say so, with no list=");
+  SCHECK(!lists_pick({"A", "B"}, {"B", "A"}, 1, 2), "moved, with list= following it");
+  SCHECK(!lists_pick({"A", "B"}, {"B"}, 1, -1) && !lists_pick({"A", "B"}, {"B"}, 1, 0), "deleted while it played");
+  SCHECK(!lists_pick({"A"}, {"A", "B"}, 0, 0) && !lists_pick({"A"}, {"A", "B"}, 0, -1), "every favorite goes on playing");
+  SCHECK(!lists_pick({"A", "B"}, {"A"}, 1, 2), "list= names no playlist, so A goes on playing");
+  SCHECK(!lists_pick({"A"}, {"A"}, -1, -1), "a sport row goes on playing");
+  SCHECK(lists_pick({"A", "B"}, {"A", "B"}, 1, 2), "list= names another one");
+  SCHECK(lists_pick({"A", "B"}, {"A", "B"}, 1, 0), "list=0 picks every favorite");
+  SCHECK(lists_pick({"A"}, {"A"}, 0, 1), "every favorite played, and list= starts one");
+  SCHECK(lists_pick({"A"}, {"A"}, -1, 0) && lists_pick({"A"}, {"A"}, -1, 1), "from a sport row to list=");
+  SCHECK(lists_pick({"A"}, {"B"}, 1, 1, true), "a backup's playlist in the same place is another one");
   SCHECK(list_name_clean("Hoops\xff\xc3") == "Hoops", "bytes that aren't UTF-8 go");
 
   std::vector<TeamRef> favs = {{(uint8_t) League::NFL, 6}, {(uint8_t) League::NBA, 6}, {(uint8_t) League::NHL, 25}};

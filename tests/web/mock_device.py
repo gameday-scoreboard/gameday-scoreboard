@@ -427,7 +427,7 @@ INITIAL = {
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",
     # wake.h: Game-day wake, After the game, and what it is doing now ("", "asleep", "clock")
     "wake": False, "wakelead": 15, "after": "scoreboard", "holidayfx": True, "takeover": True, "takeback": "", "wake_now": "",
-    "rots": "", "rot": False, "rotrow": 0, "rotgame": False, "rothold": False, "rotrows": LIMITS["kRotRows"],
+    "rots": "", "rot": False, "rotrow": 0, "rotgame": False, "rothold": False, "rotwait": "", "rotrows": LIMITS["kRotRows"],
     "misses": 0, "captive": False, "stale_s": 4, "fallback": False, "recap": False, "espn_kb": 412, "espn_reads": 23,
     # GamedayComponent::health_json_(), added at the end of each read.
     "health": {"up": 7260, "start": "restart", "boots": 2, "fault": "crash", "fault_ago": 90000,

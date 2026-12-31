@@ -82,7 +82,7 @@ Only pages on your home network can read the list or use its buttons; a website 
 
 Home opens with a live picture of the panel's screen, drawn as LED dots: the game, the clock, the planes on Flights, the sky on Weather. The line under it says **Live from your panel**. The picture is new about every 2 seconds on the Scoreboard and about twice a second on every other screen. The page asks for it only while Home is open in front of you, and the panel stops sending once nobody has looked for 30 seconds. The dots shrink to fit, so a 256x64 screen shows whole on a phone.
 
-**Tap a part of the picture to change it.** Tap a team to pick your teams, the clock or the field to change what's drawn there, or the bottom line to choose what scrolls. The same parts are buttons under the picture. Back brings you home again.
+**Tap a part of the picture to change it.** Tap a team to pick your teams, the clock or the field to change what's drawn there, or the bottom line to choose what scrolls. The same parts are buttons under the picture. Back brings you home again, with the picture at its full size and ready for the next tap.
 
 | On the panel now | Tap | It opens |
 | --- | --- | --- |

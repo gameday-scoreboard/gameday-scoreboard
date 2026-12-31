@@ -1147,7 +1147,8 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   const ::espn::LeagueMask sport_was = this->sport_list_();
   const std::vector<::espn::TeamRef> sport_teams_was = this->sport_list_teams_();
   std::string active_name = this->list_name_(this->prefs9_.active);
-  bool was_active = this->prefs9_.active != 0;
+  const uint8_t active_was = this->prefs9_.active;
+  bool was_active = active_was != 0;
   uint16_t active_mask = was_active ? this->prefs9_.mask[this->prefs9_.active - 1] : 0;
   std::vector<::espn::TeamRef> favs = this->fav_refs_all_();
   std::vector<std::string> old_names;
@@ -1220,28 +1221,35 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   // A sport playlist playing that gained or lost a sport or a team, or a
   // playlist that became one or stopped being one: it plays again.
   const ::espn::LeagueMask sport_now = this->sport_list_();
+  const bool row_was = sport_before != 0 || tourney_before != 0;
+  const bool pick = ::espn::lists_pick(old_names, new_names, row_was ? -1 : active_was, keep, restore);
   if (sport_was != 0 && sport_now == 0) {
     // play_list_ asks what was playing, and by now that is no sport: it would
     // leave Live games' finals turning over the favorites' games. So the board
-    // starts over here, with a dark panel left dark.
+    // starts over here.
     this->wake_owner_pick_();
     this->board_ready_ = false;
     this->board_pending_ms_ = millis() == 0 ? 1 : millis();
-    this->restart_board_(true, false);
+    this->restart_board_(true, pick);
     return;
   }
   if ((sport_was != 0 || sport_now != 0) &&
       (sport_was != sport_now || this->sport_list_teams_() != sport_teams_was || (active != 0) != was_active)) {
-    this->set_active_list_(active, false);
+    this->wake_owner_pick_();
+    this->set_active_list_(active, false, pick);
     return;
   }
   // A rename alone plays the same teams, so the board stays as it is.
   if (this->favorites_mode_() &&
       ((active != 0) != was_active || mask != active_mask || p.sport != sport_before ||
-       this->prefs_tourney_.tourney != tourney_before))
-    this->set_active_list_(active, false);  // other teams play now: pick again
-  else
+       this->prefs_tourney_.tourney != tourney_before)) {
+    // Other teams play now: pick again. With a button-only team in use the
+    // playlist's sports come back here, which restarts the board.
+    this->wake_owner_pick_();
+    this->set_active_list_(active, false, pick);
+  } else {
     this->rebuild_state_(&this->last_fields_);
+  }
 }
 
 // From the page, Home Assistant or the remote (announce: the name goes up on
@@ -4386,10 +4394,23 @@ const ::espn::GameLeaders *GamedayComponent::leaders_card_() const {
     return turns.up.card;  // game_ is the next game already, the board still the last one
   if (!this->game_.event_id.empty() && this->leaders_card_() == nullptr)
     ready &= ~::espn::board_bit(::espn::CARD_LEADERS);
+  const uint32_t now = millis();
+  ::espn::BoardOver over;
+  over.showing = this->showing_;
+  over.page = this->sport_page_();
+  over.dark = this->standby_ || this->screen_dark();
+  over.keep = this->keep_up();
+#ifdef USE_LVGL
+  over.leaving = PageChanger::get().holding();
+#endif
+  over.overlay = this->over_page_up() || this->preview_on() || ::espn::walk_shown(this->walk_.walk) ||
+                 this->say_up_(now) || this->night_bye_up() || this->rot_slot_up_() || this->catch_.start_ms != 0 ||
+                 (this->fx_covers_ != nullptr && this->fx_covers_());
+  over.card = this->countdown_shown_ != ::espn::CountdownCard::NONE || this->msg_shown_ || this->gdcard_shown_ ||
+              this->news_shown_ || this->season_shown_ || this->pic_shown_ || this->list_card_up_();
   const ::espn::BoardCard card =
       turns.show(::espn::card_event(this->game_.event_id), this->game_.state == GameState::POST, ready,
-                 this->final_up(), this->fav_turn_ending_(), this->countdown_shown_ != ::espn::CountdownCard::NONE,
-                 millis());
+                 this->final_up(), this->fav_turn_ending_(), ::espn::board_covered(over), now);
   if (turns.leaders != 0) {
     this->leaders_.turn_taken(turns.leaders);
     turns.leaders = 0;
@@ -10683,7 +10704,7 @@ void GamedayComponent::start_f1_job_(F1Data &d, uint8_t kind) {
       j.f1_comp = d.week.s[s].comp;
       // A board's week is a run of races, each an event of its own
       j.f1_event = ::espn::kRacingBoards && !d.week.series->sessions ? j.f1_comp : d.week.event;
-      ::espn::f1_begin(d.race, j.f1_comp, d.week.s[s].kind);
+      ::espn::f1_begin(d.race, d.ps, j.f1_comp, d.week.s[s].kind);
       // A bigger screen, or three in a row with its tower, shows every car's
       // gap at once, whatever scenes are picked
       const uint8_t scenes = d.every ? ::espn::kF1AllScenes : d.prefs.scenes;
@@ -11784,17 +11805,20 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
                         this->wake_wxp_);
   // The owner's rotation (rotation.h): its rows as rots= takes them, whether
   // it is on, the row up now (from 1, 0 none), whether a game has the panel
-  // from it, whether a row is kept up until play, and how many rows it can have.
+  // from it, whether a row is kept up until play, why the screen isn't what was
+  // asked for (rot_wait_word), and how many rows it can have.
   char rots[::espn::kRotTextMax];
   int rot_row = 0;
   bool rot_game = false;
   bool rot_held = false;
-  this->rot_state_(rots, sizeof(rots), rot_row, rot_game, rot_held);
+  const char *rot_wait = "";
+  this->rot_state_(rots, sizeof(rots), rot_row, rot_game, rot_held, rot_wait);
   doc["rots"] = (char *) rots;
   doc["rot"] = this->rotating();
   doc["rotrow"] = rot_row;
   doc["rotgame"] = rot_game;
   doc["rothold"] = rot_held;
+  doc["rotwait"] = rot_wait;
   doc["rotrows"] = ::espn::kRotRows;
 #if defined(USE_UPDATE)
   // Left out where nothing can be installed (the demo build), so the page

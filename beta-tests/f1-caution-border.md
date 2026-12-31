@@ -1,0 +1,1 @@
+- bench: On three panels in a row, replay an F1 race under a safety car. One yellow border goes around all three panels, clear of the tower's text, with the dim divider still there.
