@@ -67,6 +67,7 @@ struct F1Frame {
   int stride{0};          // 0: w; more when the canvas pads its rows or is wider than the picture
   F1Text t[kF1Texts]{};
   uint8_t nt{0};
+  bool defer_caution{false};  // The border also goes around the tower beside the scene.
 };
 
 // A bigger screen than one or two modules: two rows of two, or four in a row.
@@ -514,7 +515,7 @@ struct F1PageIn {
 namespace detail {
 
 inline void f1_caution(F1Frame &f, const F1Race &r) {
-  if (r.flag == F1Flag::SC || r.flag == F1Flag::VSC)
+  if (!f.defer_caution && (r.flag == F1Flag::SC || r.flag == F1Flag::VSC))
     f1_box(f, 0, 0, f.w - 1, f.h - 1, kF1Yellow);
 }
 

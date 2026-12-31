@@ -747,6 +747,14 @@ static const F1Text *tower_text(const Page &p, const char *s) {
   return nullptr;
 }
 
+// The safety car border's pixels down the right edge of a 192x64 page.
+static int side_yellow(const Page &p) {
+  int n = 0;
+  for (int y = 0; y < 64; y++)
+    n += p.px[y * 192 + 191] == f1_565(kF1Yellow);
+  return n;
+}
+
 static void test_three_wide() {
   F1Frame probe;
   probe.w = 192;
@@ -777,7 +785,49 @@ static void test_three_wide() {
     CHECK(t0 != nullptr && t0->x == 148 && t0->y == (order ? 9 : 2));
     CHECK(t5 != nullptr && t5->y == (order ? 54 : 52));
     CHECK(a.tidy());
+
+    for (F1Flag flag : {F1Flag::SC, F1Flag::VSC}) {
+      a.r.flag = flag;
+      CHECK(a.draw() == (sc == (uint8_t) F1Scene::COUNT ? F1Screen::ORDER : F1Screen::SCENE));
+      const uint16_t yellow = f1_565(kF1Yellow);
+      int top = 0, bottom = 0, left = 0, right = 0, inner = 0, divider = 0;
+      for (int x = 0; x < 192; x++) {
+        top += a.px[x] == yellow;
+        bottom += a.px[63 * 192 + x] == yellow;
+      }
+      for (int y = 1; y < 63; y++) {
+        left += a.px[y * 192] == yellow;
+        right += a.px[y * 192 + 191] == yellow;
+        inner += a.px[y * 192 + 127] == yellow;
+        divider += a.px[y * 192 + 129] == f1_565(kF1Dim);
+      }
+      CHECK_EQ(top, 192);
+      CHECK_EQ(bottom, 192);
+      CHECK_EQ(left, 62);
+      CHECK_EQ(right, 62);
+      CHECK_EQ(inner, 0);
+      CHECK_EQ(divider, 62);
+      CHECK(tower_text(a, first) && tower_text(a, last));
+      for (uint8_t i = 0; i < a.f.nt; i++) {
+        const F1Text &t = a.f.t[i];
+        if (t.x >= 133)
+          CHECK(t.y >= 2 && t.y + f1_cell_h(t.font) <= 62 && t.x + f1_text_w(t.s, t.font) <= 190);
+      }
+    }
+    a.r.flag = F1Flag::GREEN;
+    a.draw();
+    CHECK_EQ(side_yellow(a), 0);
   }
+  // A moment under a safety car has no border at any size, this one included
+  Page mo(192, 64, 14);
+  mo.r.flag = F1Flag::SC;
+  mo.d.playing.kind = F1MomentKind::OVERTAKE;
+  mo.d.playing.a = mo.r.car[2].id;
+  mo.d.playing.b = mo.r.car[3].id;
+  CHECK(mo.draw() == F1Screen::MOMENT);
+  CHECK_EQ(side_yellow(mo), 0);
+  CHECK(mo.px[0] != f1_565(kF1Yellow));
+
   // The tower: place, colour bar, code (yours in yellow), gap in seconds
   Page p(192, 64, 14);
   gaps(p.r, {800, 2400, 5100, 9000, 12300, 20000});
