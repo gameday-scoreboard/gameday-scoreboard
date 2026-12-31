@@ -22,7 +22,6 @@
 #include "esphome/components/provisioning/provisioning.h"
 #endif
 // GAMEDAY: begin
-#include "app_handover.h"
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
 #include "esphome/components/saved_networks/saved_networks.h"
 #include "esphome/components/saved_networks/setup_network.h"
@@ -665,7 +664,7 @@ void ImprovBLEComponent::on_wifi_connect_timeout_() {
   auto *w = wifi::global_wifi_component;
   const wifi_list::GoBack back = wifi_list::go_back(
       this->setup_mode_, !this->restore_sta_.get_ssid().empty(),
-      [this]() { return this->restore_networks_ && this->restore_networks_(); },
+      [this]() { return this->restore_networks_ ? this->restore_networks_() : wifi_list::HandedBack::NOTHING; },
       [this]() {
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
         return this->lost_unsaved_.load();
@@ -696,7 +695,9 @@ void ImprovBLEComponent::on_wifi_connect_timeout_() {
 #endif
   ESP_LOGW(TAG, "Timed out while connecting to Wi-Fi network");
   // GAMEDAY: begin
-  if (this->setup_mode_)
+  if (back.live == wifi_list::LiveList::AS_IS && back.join == wifi_list::JoinNow::NOTHING)
+    ESP_LOGI(TAG, "Going on with the network typed on the hotspot page");
+  else if (this->setup_mode_)
     ESP_LOGI(TAG, "Staying in setup for another try");
   else if (!this->restore_sta_.get_ssid().empty())
     ESP_LOGI(TAG, "Going back to the saved network");
