@@ -203,7 +203,7 @@ On iPhone and Android, that notice also says when the panel has no time because 
 :::
 
 :::note[Coming in the next app update]
-On iPhone and Android, when an older Waveshare panel couldn't make room for its [picture library](/using/pictures/#the-picture-library), **Home** says **Picture storage wasn't added**, as on the device page, and what tries again. After a restart, it's about a minute until the panel tries. When it's waiting for the next update, a restart won't help. The panel works as before, without a **Pictures** tab, and the notice goes when the panel's own does.
+On iPhone and Android, when an older Waveshare panel couldn't make room for its [picture library](/using/pictures/#the-picture-library), **Home** says **Picture storage wasn't added**, as on the device page, and what tries again. After a restart, the panel tries about a minute later. When it's waiting for the next update, a restart won't help. The panel works as before, without a **Pictures** tab. After a restart the notice is gone while the panel tries again, and it comes back if that doesn't work. A **Pictures** tab means the storage was added.
 :::
 
 While the night schedule has the panel dimmed or dark, **Home** says so under the game, like **Night mode until 7:00 AM**, with what brings the panel back. See [Night schedule](/using/brightness-and-clock/#night-schedule).
