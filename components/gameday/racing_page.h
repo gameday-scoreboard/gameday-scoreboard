@@ -22,6 +22,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 #include "racing.h"
 
@@ -616,6 +617,20 @@ inline void f1_track_map(F1Frame &f, const F1PageIn &in, F1PageState &ps, bool t
     lead = (float) (in.now_ms - r.lap_ms) / (float) r.lap_len_ms;
     lead = lead < 0 ? 0 : (lead > 0.985f ? 0.985f : lead);
   }
+  // Put the glides in running order before resetting any for new cars.
+  // A newcomer can take the old spot of a car we still need further back.
+  for (uint8_t i = 0; i < r.n; i++) {
+    if (ps.car[i].id == r.car[i].id)
+      continue;
+    for (F1Glide &g : ps.car) {
+      if (g.id == r.car[i].id) {
+        std::swap(ps.car[i], g);
+        break;
+      }
+    }
+  }
+  for (uint8_t i = r.n; i < kF1Cars && ps.car[i].id != 0; i++)
+    ps.car[i] = F1Glide{};
   float behind = 0;
   const bool step = ps.frame % 2 == 0;
   int lx[kF1Cars], ly[kF1Cars];  // each car's spot on the racing line

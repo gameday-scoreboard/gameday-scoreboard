@@ -1324,6 +1324,87 @@ static void test_track_split() {
   CHECK_EQ((int) psz.car[1].dy, 0);
 }
 
+static void draw_track_frame(F1Race &r, F1PageState &ps, uint32_t now) {
+  static const uint8_t kSquare[][2] = {{0, 0}, {255, 0}, {255, 255}, {0, 255}};
+  F1Director d;
+  d.scene = F1Scene::TRACK;
+  F1Frame f;
+  f.px = g_px;
+  F1PageIn in;
+  in.race = &r;
+  in.dir = &d;
+  in.outline = {kSquare, 4};
+  in.live = true;
+  in.now_ms = now;
+  CHECK(f1_draw(f, in, ps) == F1Screen::SCENE);
+}
+
+static void test_track_swap() {
+  F1Race r = field(2);
+  r.lap_ms = 1000;
+  r.lap_len_ms = 100000;
+  r.car[0].rgb = 0xFF0000;
+  r.car[1].rgb = 0x0000FF;
+  const int32_t gaps[] = {-1, 4000};
+  read_all(r, 1000, gaps);
+  F1PageState ps;
+  draw_track_frame(r, ps, 16000);
+  draw_track_frame(r, ps, 16200);
+  // On the 244 px square, x = 1 + 244 times the fraction of a lap.
+  // The dots are at .1507 and .1107, still gliding toward .152 and .112.
+  CHECK_EQ(ps.car[0].tx[0], 38);
+  CHECK_EQ(ps.car[1].tx[0], 28);
+  std::swap(r.car[0], r.car[1]);
+  r.car[0].order = 1;
+  r.car[1].order = 2;
+  read_all(r, 16400, gaps);
+  draw_track_frame(r, ps, 16400);
+  // Each moves 35% toward its new target, to .125855 and .137855.
+  // Blue goes from x 28 to 32 and red from 38 to 35, with both trails still visible.
+  CHECK_EQ(g_px[128 + 32], 0x001F);
+  CHECK_EQ(g_px[128 + 35], 0xF800);
+  CHECK_EQ(g_px[128 + 28], 0x000D);
+  CHECK_EQ(g_px[128 + 38], 0x6800);
+}
+
+static void test_track_back_to_front() {
+  F1Race r = field(5);
+  r.lap_ms = 1000;
+  r.lap_len_ms = 100000;
+  F1PageState ps;
+  // Without gaps the cars start one second apart, at .20 through .16.
+  draw_track_frame(r, ps, 21000);
+  draw_track_frame(r, ps, 21000);
+  std::rotate(r.car, r.car + 4, r.car + 5);
+  draw_track_frame(r, ps, 21000);
+  const uint32_t ids[] = {104, 100, 101, 102, 103};
+  const float frac[] = {.174f, .1965f, .1865f, .1765f, .1665f};
+  for (int i = 0; i < 5; i++) {
+    CHECK_EQ(ps.car[i].id, ids[i]);
+    CHECK(std::fabs(ps.car[i].frac - frac[i]) < 0.00001f);
+    CHECK_EQ((int) ps.car[i].nt, 1);
+  }
+
+  // Car 102 leaves for a frame. The last car moves up to take its place.
+  std::swap(r.car[3], r.car[4]);
+  r.n = 4;
+  draw_track_frame(r, ps, 21000);
+  CHECK_EQ(ps.car[3].id, 103u);
+  CHECK(std::fabs(ps.car[3].frac - .167725f) < 0.00001f);
+  // Car 102 rejoins at the front with no old trail.
+  r.n = 5;
+  std::rotate(r.car, r.car + 4, r.car + 5);
+  draw_track_frame(r, ps, 21000);
+  CHECK_EQ(ps.car[0].id, 102u);
+  CHECK_EQ(ps.car[0].frac, .20f);
+  CHECK_EQ((int) ps.car[0].nt, 0);
+  const uint32_t remaining[] = {104, 100, 101, 103};
+  for (int i = 1; i < 5; i++) {
+    CHECK_EQ(ps.car[i].id, remaining[i - 1]);
+    CHECK(ps.car[i].nt > 0);
+  }
+}
+
 static void test_director() {
   F1Race r = field(10);
   int32_t gaps[10] = {-1, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000};
@@ -1959,6 +2040,8 @@ int main() {
   test_battle();
   test_track_outlines();
   test_track_split();
+  test_track_swap();
+  test_track_back_to_front();
   test_director();
   test_overtake_rules();
   test_schedule();
