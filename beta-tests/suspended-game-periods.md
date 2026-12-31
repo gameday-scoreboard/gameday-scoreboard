@@ -1,0 +1,1 @@
+- bench: With the panel restarted while a followed game is suspended, the game plays on and Home Assistant gets no event for the innings already over, then one when the inning under way ends.
