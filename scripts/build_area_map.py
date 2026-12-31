@@ -15,7 +15,8 @@ Pillow for the picture.
 Overpass is for one town or a few: its servers are shared and free. `--extract`
 reads a country or state file from download.geofabrik.de instead, and asks no
 server for map data. An area over the file's border comes out cut off there.
-It needs pyosmium (`pip install osmium`).
+It needs pyosmium (`pip install osmium`). build_area_maps.py makes every area
+of whole countries that way.
 
 Map data (c) OpenStreetMap contributors. A file this makes is a database made
 from it, so it is under the Open Database License 1.0 (NOTICE.md).
@@ -35,8 +36,9 @@ import urllib.parse
 import urllib.request
 import zlib
 
-from shapely import STRtree
-from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
+import numpy as np
+from shapely import contains_xy, from_wkb, get_coordinates, prepare
+from shapely.geometry import LineString, MultiPoint, MultiPolygon, Point, Polygon, box
 from shapely.ops import linemerge, nearest_points, polygonize, unary_union
 
 OVERPASS = (os.environ["OVERPASS_URL"],) if os.environ.get("OVERPASS_URL") else (
@@ -55,6 +57,7 @@ ROAD_BYTES = 14 * 1024  # smaller roads are left out past this
 WATER_BYTES = 10 * 1024  # and smaller lakes past this
 RIVER_BYTES = 4 * 1024
 LIGHTS = 500
+ROUND = 4  # a rounded corner's steps: 80 m around a road comes out under 2 m off
 
 ROAD, WATER, RUNWAY, LIGHT, RIVER = 1, 2, 3, 4, 5  # AreaKind
 POINTS, LINE, AREA = 0, 1, 2  # AreaForm
@@ -84,6 +87,13 @@ class Flat:
 
     def __call__(self, lat, lon):
         return ((lon - self.lon + 540) % 360 - 180) * self.kx, (lat - self.lat) * KM_DEG
+
+    def many(self, points):
+        """The same for an array of latitudes and longitudes."""
+        out = np.empty((len(points), 2))
+        out[:, 0] = ((points[:, 1] - self.lon + 540) % 360 - 180) * self.kx
+        out[:, 1] = (points[:, 0] - self.lat) * KM_DEG
+        return out
 
     def boxes(self):
         """The area in degrees, south, west, north, east; two across the 180th meridian."""
@@ -135,7 +145,9 @@ def overpass(body, boxes, cache, name):
 
 
 def extract(path, boxes):
-    """What build() asks Overpass for, from an .osm.pbf file, in the same shape."""
+    """What build() asks Overpass for, from an .osm.pbf file, in the same shape
+    but for "geometry", an array of latitudes and longitudes: a Python object
+    for every point of a Great Lake took most of the time."""
     import osmium
 
     got = {"roads": [], "water": [], "coast": [], "rivers": [], "signals": []}
@@ -145,37 +157,51 @@ def extract(path, boxes):
         relations.append([(m.ref, m.role) for m in o.members if m.type == "w"])
     parts = {ref: None for r in relations for ref, _ in r}
 
+    wkb = osmium.geom.WKBFactory()
+
     def near(points):
-        lat, lon = [p["lat"] for p in points], [p["lon"] for p in points]
-        return any(max(lat) >= s and min(lat) <= n and max(lon) >= w and min(lon) <= e for s, w, n, e in boxes)
+        (s0, w0), (n0, e0) = points.min(axis=0), points.max(axis=0)
+        return any(n0 >= s and s0 <= n and e0 >= w and w0 <= e for s, w, n, e in boxes)
 
     def points_of(o):
-        points = [{"lat": n.lat, "lon": n.lon} for n in o.nodes if n.location.valid()]
-        return points if len(points) > 1 and near(points) else None
+        try:
+            points = get_coordinates(from_wkb(bytes.fromhex(wkb.create_linestring(o))))[:, ::-1]
+        except (RuntimeError, osmium.InvalidLocationError):  # a point the file leaves out
+            points = np.array([(n.lat, n.lon) for n in o.nodes if n.location.valid()]).reshape(-1, 2)
+        return points if len(points) > 1 else None
+
+    def shore(points):
+        """A piece of a lake's shore. Away from the area it only has to close
+        the ring, so most points go, and an island there goes whole."""
+        if points is None or near(points):
+            return points
+        return None if (points[0] == points[-1]).all() else np.vstack((points[:-1:25], points[-1:]))
 
     # The filters run in C++; a loop in Python over every node takes minutes
     both = osmium.osm.NODE | osmium.osm.WAY
     for o in osmium.FileProcessor(path, both).with_locations().with_filter(osmium.filter.EntityFilter(osmium.osm.WAY)
                                                                         ).with_filter(osmium.filter.IdFilter(parts)):
-        parts[o.id] = points_of(o)
+        parts[o.id] = shore(points_of(o))
     wanted = osmium.filter.TagFilter(("highway", "traffic_signals"), ("natural", "water"), ("natural", "coastline"),
                                      ("waterway", "river"), *(("highway", v) for v in ROADS))
     for o in osmium.FileProcessor(path, both).with_locations().with_filter(wanted):
         if o.is_node():
             if o.tags.get("highway") == "traffic_signals":
                 p = {"lat": o.location.lat, "lon": o.location.lon}
-                if near([p]):
+                if near(np.array([(p["lat"], p["lon"])])):
                     got["signals"].append(dict(p, type="node", tags={"highway": "traffic_signals"}))
             continue
         tags = o.tags
         what = ("roads" if tags.get("highway") in ROADS else "water" if tags.get("natural") == "water" else
                 "coast" if tags.get("natural") == "coastline" else "rivers" if tags.get("waterway") == "river" else None)
-        points = what and points_of(o)
-        if points:
-            got[what].append({"type": "way", "id": o.id, "tags": {t.k: t.v for t in tags}, "geometry": points})
+        points = points_of(o) if what else None
+        if points is not None and near(points):
+            got[what].append({"type": "way", "id": o.id, "tags": {"highway": tags.get("highway")}, "geometry": points})
     for r in relations:
-        members = [{"type": "way", "ref": ref, "role": role, "geometry": parts[ref]} for ref, role in r if parts[ref]]
-        if members:
+        members = [{"type": "way", "ref": ref, "role": role, "geometry": parts[ref]} for ref, role in r
+                   if parts[ref] is not None]
+        # A lake reaching past the area needs all its shore, or its ring never closes
+        if any(near(m["geometry"]) for m in members):
             got["water"].append({"type": "relation", "tags": {"natural": "water"}, "members": members})
     return got
 
@@ -196,9 +222,26 @@ def polys_of(geom):
     return [g for part in getattr(geom, "geoms", []) for g in polys_of(part)]
 
 
-def way(flat, points):
-    pts = [flat(p["lat"], p["lon"]) for p in points if p]
+def km(flat, e):
+    """An element's points in kilometers, none when it has none."""
+    g = e.get("geometry")
+    if g is None:
+        return np.empty((0, 2))
+    if isinstance(g, list):  # Overpass, with nothing for a point it left out
+        g = np.array([(p["lat"], p["lon"]) for p in g if p]).reshape(-1, 2)
+    return flat.many(g)
+
+
+def way(flat, e):
+    pts = km(flat, e)
     return LineString(pts) if len(pts) > 1 else None
+
+
+def inside(geom, frame):
+    """The part in the frame. Most ways are all in it, and need no cutting."""
+    w, s, e, n = geom.bounds
+    fw, fs, fe, fn = frame.bounds
+    return geom if w >= fw and s >= fs and e <= fe and n <= fn else geom.intersection(frame)
 
 
 def merged(lines):
@@ -248,7 +291,7 @@ def thin(lines, kept, near):
         if not beside:
             new = [line]
         else:
-            for part in lines_of(line.difference(unary_union([k.buffer(near) for k in beside]))):
+            for part in lines_of(line.difference(unary_union([k.buffer(near, ROUND) for k in beside]))):
                 if part.length < 4 * near:
                     continue
                 # A cut end goes back to the road it was cut from, so no gap shows
@@ -292,9 +335,9 @@ def roads(elements, flat, frame):
     by = {r: [] for r in ROADS}
     for e in elements:
         rank = e.get("tags", {}).get("highway")
-        g = rank in by and e.get("geometry") and way(flat, e["geometry"])
+        g = way(flat, e) if rank in by else None
         if g:
-            by[rank] += lines_of(g.intersection(frame))
+            by[rank] += lines_of(inside(g, frame))
     kept, shapes, room = Near(), [], ROAD_BYTES
     for rank, name in enumerate(ROADS, 1):
         if rank == 4 and room < ROAD_BYTES // 2:
@@ -308,26 +351,38 @@ def roads(elements, flat, frame):
     return shapes
 
 
-def rings(elements, flat):
+def valid(poly):
+    return poly if poly.is_valid else poly.buffer(0)
+
+
+def shoelace(pts):
+    """A ring's area. The north has thousands of ponds in one map, and this
+    drops them before shapely has to look."""
+    x, y = pts[:, 0], pts[:, 1]
+    return abs(float((x[:-1] * y[1:] - x[1:] * y[:-1]).sum())) / 2
+
+
+def rings(elements, flat, frame):
     """Each lake's polygon, from closed ways and multipolygon relations."""
     out = []
     for e in elements:
-        if e["type"] == "way" and e.get("geometry"):
-            pts = [flat(p["lat"], p["lon"]) for p in e["geometry"] if p]
-            if len(pts) > 3 and pts[0] == pts[-1]:
-                out.append(Polygon(pts).buffer(0))
+        if e["type"] == "way":
+            pts = km(flat, e)
+            if len(pts) > 3 and (pts[0] == pts[-1]).all() and shoelace(pts) > 0.03:
+                out.append(valid(Polygon(pts)))
         elif e["type"] == "relation":
             part = {"outer": [], "inner": []}
             for m in e.get("members", []):
-                g = m.get("geometry") and way(flat, m["geometry"])
+                g = way(flat, m)
                 if g:
                     part["inner" if m.get("role") == "inner" else "outer"].append(g)
             shape = unary_union(list(polygonize(unary_union(part["outer"])))) if part["outer"] else Polygon()
             if part["inner"]:
                 shape = shape.difference(unary_union(list(polygonize(unary_union(part["inner"])))))
             out.append(shape)
-    # Ponds go now, and detail finer than a unit: a big area has a million points
-    return [g.simplify(UNIT_KM) for g in out if g.area > 0.01]
+    # Ponds go now, and detail finer than two units: a big area has a million points
+    wide = frame.buffer(1, join_style="mitre")
+    return [inside(g, wide).simplify(2 * UNIT_KM) for g in out if g.area > 0.04]
 
 
 def sea(coast, frame):
@@ -337,16 +392,16 @@ def sea(coast, frame):
     if not cut:
         return []
     faces = list(polygonize(unary_union(cut + [frame.boundary])))
-    votes, tree = [0.0] * len(faces), STRtree(faces)
-    for g in cut:
-        for (x0, y0), (x1, y1) in zip(g.coords, list(g.coords)[1:]):
-            d = math.hypot(x1 - x0, y1 - y0)
-            if d < 0.002:
-                continue
-            mx, my, ox, oy = (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / d * 0.001, -(x1 - x0) / d * 0.001
-            for side, sign in ((Point(mx + ox, my + oy), d), (Point(mx - ox, my - oy), -d)):
-                for i in tree.query(side, predicate="intersects"):
-                    votes[i] += sign
+    # A meter to each side of every piece of coast, weighed by the piece's length
+    ends = [np.asarray(g.coords) for g in cut]
+    p, q = np.vstack([e[:-1] for e in ends]), np.vstack([e[1:] for e in ends])
+    d = np.hypot(*(q - p).T)
+    p, q, d = p[d >= 0.002], q[d >= 0.002], d[d >= 0.002]
+    mid, off = (p + q) / 2, np.column_stack((q[:, 1] - p[:, 1], p[:, 0] - q[:, 0])) / d[:, None] * 0.001
+    votes = []
+    for f in faces:
+        prepare(f)
+        votes.append(sum(sign * d[contains_xy(f, *(mid + sign * off).T)].sum() for sign in (1, -1)))
     return [f for f, v in zip(faces, votes) if v > 0]
 
 
@@ -361,14 +416,21 @@ def whole(poly):
 
 
 def water(lakes, coast, frame):
-    everything = unary_union([g.intersection(frame).buffer(0) for g in lakes] + sea(coast, frame))
+    everything = unary_union([valid(inside(g, frame)) for g in lakes] + sea(coast, frame))
     # Water under 120 m across goes: a narrow river's winding banks would take
     # the room of every lake, and rivers() draws it as a line
-    everything = everything.buffer(-0.06).buffer(0.06)
-    for tol, least in ((0.05, 0.10), (0.08, 0.25), (0.12, 0.6), (0.2, 1.5)):
+    everything = everything.buffer(-0.06, ROUND).buffer(0.06, ROUND)
+    steps = ((0.05, 0.10), (0.08, 0.25), (0.12, 0.6), (0.2, 1.5))
+    for tol, least in steps:
         shapes = []
+        # The north has thousands of lakes in one map. The ones too small for this
+        # step go before the slow smoothing, and a step far over the room is skipped
+        everything = MultiPolygon([p for p in polys_of(everything) if p.area > least / 2])
+        rough = len(get_coordinates(everything.simplify(tol)))
+        if tol != steps[-1][0] and 4 * rough > 3 * WATER_BYTES:
+            continue
         # Islands and gaps too small to see go with the detail
-        smooth = everything.buffer(tol / 2).buffer(-tol / 2).simplify(tol)
+        smooth = everything.buffer(tol / 2, ROUND).buffer(-tol / 2, ROUND).simplify(tol)
         for p in sorted(polys_of(smooth), key=lambda g: -g.area):
             if p.area < least:
                 continue
@@ -383,25 +445,21 @@ def water(lakes, coast, frame):
 
 
 def rivers(elements, flat, frame, wet):
-    lines = [g for e in elements if e.get("geometry") for w in [way(flat, e["geometry"])] if w
-             for g in lines_of(w.intersection(frame))]
+    lines = [g for w in (way(flat, e) for e in elements) if w for g in lines_of(inside(w, frame))]
     lines = [g for m in merged(lines) for g in lines_of(m.difference(wet)) if g.length > 3]
     shapes = [(0, units(g.simplify(0.08).coords)) for g in sorted(lines, key=lambda g: -g.length)]
     return fit([s for s in shapes if len(s[1]) > 1], RIVER_BYTES)
 
 
-def runways(text, flat):
+def runways(ends_of, flat):
     out = []
-    for r in csv.DictReader(text.splitlines()):
-        try:
-            ends = [flat(float(r[a + "_latitude_deg"]), float(r[a + "_longitude_deg"])) for a in ("le", "he")]
-        except ValueError:
-            continue  # no position for an end
-        long = math.dist(*ends)
-        if r["closed"] == "1" or not 0.6 <= long <= 6 or max(abs(v) for p in ends for v in p) > REACH_KM:
+    for le, he in ends_of:
+        if abs(le[0] - flat.lat) > 1:
             continue
-        if not r["surface"].upper().startswith(("ASP", "CON", "PEM", "BIT", "PAV")):
-            continue  # grass and water strips have no lights to draw
+        ends = [flat(*le), flat(*he)]
+        long = math.dist(*ends)
+        if not 0.6 <= long <= 6 or max(abs(v) for p in ends for v in p) > REACH_KM:
+            continue
         out.append((long, (1 if long >= 2.4 else 2, units(ends))))
     return [s for _, s in sorted(out, key=lambda v: -v[0])][:120]
 
@@ -464,39 +522,65 @@ def picture(layers, path, px=960):
     im.save(path)
 
 
+def runway_list(cache):
+    """Both ends of every open, paved runway in the world."""
+    out = []
+    for r in csv.DictReader(runway_text(cache).splitlines()):
+        if r["closed"] == "1" or not r["surface"].upper().startswith(("ASP", "CON", "PEM", "BIT", "PAV")):
+            continue  # grass and water strips have no lights to draw
+        try:
+            out.append([(float(r[a + "_latitude_deg"]), float(r[a + "_longitude_deg"])) for a in ("le", "he")])
+        except ValueError:
+            pass  # no position for an end
+    return out
+
+
+def runway_text(cache):
+    path = cache and os.path.join(cache, "runways.csv")
+    if path and os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    text = fetch((RUNWAYS,)).decode("utf-8")
+    if path:
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+    return text
+
+
+def layers_of(flat, have, airports):
+    """The map's layers from what extract() or Overpass gave."""
+    frame = box(-REACH_KM, -REACH_KM, REACH_KM, REACH_KM)
+    shore = [g for g in (way(flat, e) for e in have["coast"]) if g]
+    wet = water(rings(have["water"], flat, frame), shore, frame)
+    wet_shape = unary_union([Polygon([(x * UNIT_KM, y * UNIT_KM) for x, y in q]).buffer(0) for _, q in wet])
+    layers = [(ROAD, LINE, roads(have["roads"], flat, frame)), (WATER, AREA, wet),
+              (RIVER, LINE, rivers(have["rivers"], flat, frame, wet_shape)), (RUNWAY, LINE, runways(airports, flat)),
+              (LIGHT, POINTS, lights(have["signals"], flat))]
+    return [v for v in layers if v[2]]
+
+
+def today():
+    return int(datetime.date.today().strftime("%Y%m%d"))
+
+
 def build(lat, lon, folder, cache, want_picture, pbf=None):
     area = area_of(lat, lon)
     flat = Flat(area[0] / 2, area[1] / 2)
     name = area_name(area)
-    frame = box(-REACH_KM, -REACH_KM, REACH_KM, REACH_KM)
     key = name[:-5]
     if cache:
         os.makedirs(cache, exist_ok=True)
-    have = extract(pbf, flat.boxes()) if pbf else None
-    ask = lambda body, what: have[what] if have else overpass(body, flat.boxes(), cache, key + "_" + what)
-    road = ask('way[highway~"^(motorway|trunk|primary|secondary)$"]%(box)s;', "roads")
-    lake = ask('way[natural=water]%(box)s(if:length()>1200);relation[natural=water]%(box)s;', "water")
-    coast = ask("way[natural=coastline]%(box)s;", "coast")
-    river = ask("way[waterway=river]%(box)s;", "rivers")
-    signal = ask("node[highway=traffic_signals]%(box)s;", "signals")
-    path = cache and os.path.join(cache, "runways.csv")
-    if path and os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            text = f.read()
+    if pbf:
+        have = extract(pbf, flat.boxes())
     else:
-        text = fetch((RUNWAYS,)).decode("utf-8")
-        if path:
-            with open(path, "w", encoding="utf-8", newline="") as f:
-                f.write(text)
-    shore = [g for g in (way(flat, e["geometry"]) for e in coast if e.get("geometry")) if g]
-    wet = water(rings(lake, flat), shore, frame)
-    wet_shape = unary_union([Polygon(p).buffer(0) for _, p in ((0, [(x * UNIT_KM, y * UNIT_KM) for x, y in q])
-                                                             for _, q in wet)])
-    layers = [(ROAD, LINE, roads(road, flat, frame)), (WATER, AREA, wet),
-              (RIVER, LINE, rivers(river, flat, frame, wet_shape)), (RUNWAY, LINE, runways(text, flat)),
-              (LIGHT, POINTS, lights(signal, flat))]
-    layers = [v for v in layers if v[2]]
-    out = pack(flat, layers, int(datetime.date.today().strftime("%Y%m%d")))
+        have = {what: overpass(body, flat.boxes(), cache, key + "_" + what) for what, body in (
+            ("roads", 'way[highway~"^(motorway|trunk|primary|secondary)$"]%(box)s;'),
+            ("water", 'way[natural=water]%(box)s(if:length()>1200);relation[natural=water]%(box)s;'),
+            ("coast", "way[natural=coastline]%(box)s;"),
+            ("rivers", "way[waterway=river]%(box)s;"),
+            ("signals", "node[highway=traffic_signals]%(box)s;"))}
+    layers = layers_of(flat, have, runway_list(cache))
+    out = pack(flat, layers, today())
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, name), "wb") as f:
         f.write(out)
