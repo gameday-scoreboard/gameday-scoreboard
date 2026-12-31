@@ -11031,7 +11031,11 @@ test("the list: a tapped picture is said to stay up once it has loaded, and one 
   answers = [];
   await page.getByRole("button", { name: "Keep Weather up" }).click();
   await expect(said).toHaveText("Weather stays up until you press play");
-  await page.waitForResponse("**/gameday/state*", { timeout: 20000 });
+  for (let n = 0; n < 2; n++) {
+    const read = page.waitForResponse("**/gameday/state*");
+    await push(request);  // the panel's next update: the page reads again
+    await read;
+  }
   await settled(page);
   expect((await heard.jsonValue()).filter((t) => t.includes("Buddy"))).toEqual([]);
 });
