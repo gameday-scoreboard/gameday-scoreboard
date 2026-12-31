@@ -3796,7 +3796,9 @@ return Object.assign({ rots: rotText(rows.concat([{ k, s: ROT_WORDS[k] ? 60 : 20
 };
 const ROT_LOOK_MS = 700;
 const ROT_LOOKS = 12;
+let rotTap = 0;  // the last tap on a row, or on play: only that one's answer is told
 const rotKeep = async (i, k) => {
+const mine = ++rotTap;
 if (rotRows().length < 2 && !(rotOn() && S.rotgame && !S.rotrow)) return rotSaved().length && !rotOn() ? setGD({ rot: 1 }, { rotrow: 1 }) : undefined;
 rotSeen = 0;
 const ok = await setGD(Object.assign(rotOn() ? {} : { rot: 1 }, { rothold: i + 1 + ":" + k }), { rotrow: i + 1 });
@@ -3807,16 +3809,17 @@ if (doc && !kept(doc)) {  // a busy panel gets a second look
 await pause(1500);
 doc = await panelNow();
 }
-for (let n = 0; doc && kept(doc) && doc.rotwait === "loading" && n < ROT_LOOKS; n++) {
+for (let n = 0; doc && kept(doc) && doc.rotwait === "loading" && mine === rotTap && n < ROT_LOOKS; n++) {
 await pause(ROT_LOOK_MS);
 doc = await panelNow();
 }
-if (!doc) return;
+if (!doc || mine !== rotTap) return;
 toast(kept(doc) ? rotName(k) + (doc.rotwait === "loading" ? " is still loading. It stays up once it's there, until you press play." : " stays up until you press play")
 : doc.rotwait === "failed" ? rotName(k) + " couldn't be loaded, so it isn't up. Try again, or upload it again."
 : "Your list just changed, so " + rotName(k) + " isn't kept up. Try again.");
 };
 $("#rotPlay").onclick = () => {
+rotTap++;
 if (!rotOn()) return setGD({ rot: 1 }, { rotrow: 1 });
 if (S.rothold) {
 rotSeen = -1;  // its time starts now
@@ -3871,7 +3874,8 @@ let rotWasDark = false;
 const rotNext = () => {
 const rows = rotRows();
 if (S.keep && S.keep.on) return rotOn() && rows.length > 1 ? "Waits until the game you're keeping score of is over" : "The game you're keeping score of has the panel";
-if (rotOn() && !S.rotrow && !S.rotgame && (S.rotwait === "nothing" || S.rotwait === "failed")) return "Nothing in your list can show. Add something else.";
+if (rotOn() && !S.rotrow && !S.rotgame && (S.rotwait === "nothing" || S.rotwait === "failed")) return rows.some((r) => r.k === "effects") ? "Effects comes back in a moment" : "Nothing in your list can show. Add something else.";
+if (rotAlone(rows) && S.rotwait === "loading") return "Loading the picture";
 if (rotAlone(rows) && !S.rothold && !(S.rotgame && !S.rotrow)) return "The only one in your list, so it stays up";
 if (!rotOn()) return "Your list isn't playing. Press play to start it.";
 if (S.rotgame && !S.rotrow) return "Your list goes on after the final";

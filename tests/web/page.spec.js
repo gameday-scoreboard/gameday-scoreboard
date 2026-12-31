@@ -10964,7 +10964,8 @@ test("the list: another phone's change stays when this one adds or moves, and a 
 
 test("the list: with every picture in it deleted, or none that loads, it says nothing can show", async ({ page, request }) => {
   const NOTHING = "Nothing in your list can show. Add something else.";
-  for (const [rots, more] of [["lib:999|20", { rotwait: "nothing" }], ["lib:998|20,lib:999|20", { rotwait: "nothing" }],
+  for (const [rots, more, says = NOTHING] of [["effects|20,lib:999|20", { rotwait: "nothing" }, "Effects comes back in a moment"],
+    ["lib:999|20", { rotwait: "nothing" }], ["lib:998|20,lib:999|20", { rotwait: "nothing" }],
     ["lib:999|20,weather|60", { rotwait: "failed", rothold: true }]]) {
     // The mock puts the first row up at a reset, but not under a game: the game
     // is then taken out of the answers.
@@ -10976,10 +10977,14 @@ test("the list: with every picture in it deleted, or none that loads, it says no
       await route.fulfill({ response, json: { ...(await response.json()), rotgame: false } });
     });
     await page.reload();
-    await rotDeck(page, "Scoreboard", NOTHING);
+    await rotDeck(page, "Scoreboard", says);
     await expect(page.locator("#rotPlay")).toBeHidden();
     await page.unroute("**/gameday/state*");
   }
+  // The only one in it, tried again
+  await reset(request, { rot: true, rots: "Mine=lib:999|20", rotwait: "loading" });
+  await page.reload();
+  await expect(page.locator("#rotNext")).toHaveText("Loading the picture");
 });
 
 test("the list: a tapped picture is said to stay up once it has loaded, and one that can't be loaded says so", async ({ page, request }) => {
@@ -11015,6 +11020,20 @@ test("the list: a tapped picture is said to stay up once it has loaded, and one 
   await settled(page);
   await tap(LOADING, LOADING, { rotwait: "failed", rothold: false, rotrow: 1 });
   await expect(said).toHaveText("Buddy couldn't be loaded, so it isn't up. Try again, or upload it again.");
+  // Another one tapped while it loads: only that one is told about
+  const heard = await page.evaluateHandle(() => {
+    const all = [];
+    new MutationObserver(() => all.push(document.querySelector("#toast").textContent)).observe(document.querySelector("#toast"), { childList: true, characterData: true, subtree: true });
+    return all;
+  });
+  await tap(LOADING);
+  await expect.poll(() => looks).toBeGreaterThan(1);
+  answers = [];
+  await page.getByRole("button", { name: "Keep Weather up" }).click();
+  await expect(said).toHaveText("Weather stays up until you press play");
+  await page.waitForResponse("**/gameday/state*", { timeout: 20000 });
+  await settled(page);
+  expect((await heard.jsonValue()).filter((t) => t.includes("Buddy"))).toEqual([]);
 });
 
 test("the list: a picture added while it plays without the Scoreboard isn't promised a turn between games", async ({ page, request }) => {

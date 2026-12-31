@@ -107,10 +107,11 @@ void GamedayComponent::rot_state_(char *text, size_t cap, int &row, bool &game, 
   wait = on ? ::espn::rot_wait_word(r->play, r->store.held, r->bad, millis(), this->rot_loading_()) : "";
 }
 
-// The row up is a library picture that isn't on the screen yet.
+// The row up is a library picture that isn't on the screen yet. Not while one
+// somebody tapped Show now on is up in its place.
 bool GamedayComponent::rot_loading_() const {
 #ifdef USE_STORAGE_AREA
-  if (!this->rotating() || !this->rotation_->play.up)
+  if (!this->rotating() || !this->rotation_->play.up || this->library_tapped_())
     return false;
   const RotRow row = row_of(this->rotation_->store.list[this->rotation_->store.playing - 1], this->rotation_->play);
   return row.kind == (uint8_t) RotKind::LIB && !this->library_rot_up_(row.id);
@@ -471,8 +472,8 @@ void GamedayComponent::rotation_tick_() {
     } else if (r->tries > 0 && !in.hold) {
       r->tries--;
       this->library_now_(row.id, true);
-      if (!this->library_rot_loading_(row.id) && this->library_rot_has_(row.id) > 0)
-        r->tries = 0;  // it won't load: the next look moves on
+      if (!this->library_rot_loading_(row.id) && this->library_rot_has_(row.id) >= 0)
+        r->tries = 0;  // it won't load, or was deleted: the next look moves on
       in.hold = true;
     } else if (!in.hold) {
       in.lost = true;
