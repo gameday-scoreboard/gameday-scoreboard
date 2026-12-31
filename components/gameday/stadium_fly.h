@@ -49,6 +49,9 @@ constexpr uint32_t kFlyMaxBytes = 600 * 1024;
 // All of a file's roads end to end, in the file's own units. Drawing the
 // traffic takes time in step with it. The four files have 629 to 1,112.
 constexpr float kFlyMaxRoadLen = 4000;
+// And all their points: each piece of road costs a little whatever its
+// length. The four files have 59 to 220.
+constexpr uint32_t kFlyMaxPoints = 1000;
 
 // A file as fly_open found it. Points into the file's bytes, which the caller
 // keeps for as long as this is used.
@@ -136,8 +139,10 @@ inline void dot(F1Frame &f, int h, float x, float y, uint32_t rgb, float k) {
   }
 }
 
-// A color the picture uses for a road: warm and bright. A car shows only on
-// one, so it goes behind the stadium and the buildings.
+// A color the picture uses for a road: warm and bright. A car is drawn only
+// when its middle is on one, so it goes behind the stadium and the
+// buildings; its light is soft, and at a road's edge some of it falls on
+// the pixel beside the road.
 inline bool road_color(const uint8_t *p) { return p[0] >= 70 && p[0] >= p[2] * 2; }
 
 // Cars run along the roads on the ground, so they stay on them as the camera
@@ -229,7 +234,7 @@ inline bool fly_open(FlyFile &f, const uint8_t *d, uint32_t n) {
     pts += d[at + i];
   const uint8_t *len = d + at;
   at = (at + roads + 3) & ~3U;
-  if (at + pts * 4 + frames * 16 + 4 > n)
+  if (pts > kFlyMaxPoints || at + pts * 4 + frames * 16 + 4 > n)
     return false;
   // The traffic's work is bounded here too: a file can't ask for more road
   // than a panel draws cars on in a frame's time.
