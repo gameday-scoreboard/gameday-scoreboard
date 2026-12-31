@@ -1,0 +1,1 @@
+- fix: 🏈 The **Game leaders** card still gets its halftime turn when **Keep score**, a picture or a dark screen covered the board

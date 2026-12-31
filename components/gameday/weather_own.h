@@ -28,7 +28,8 @@ inline int32_t own_minutes(int64_t at, WxUtcOffset offset) {
 // isn't one.
 inline int64_t own_epoch(const char *t) {
   const int32_t local = wx_local_minutes(t);
-  const char *zone = local == 0 ? nullptr : strpbrk(t + 16, "Z+-");
+  // "2026-1-2T3:4" is a time too, and ends before the zone would start
+  const char *zone = local == 0 || strlen(t) < 16 ? nullptr : strpbrk(t + 16, "Z+-");
   if (zone == nullptr)
     return 0;
   int h = 0, m = 0;

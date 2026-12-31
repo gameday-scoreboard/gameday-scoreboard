@@ -62,6 +62,20 @@ static void test_one_game() {
   CHECK(e.run(7, 10) == "1");
 }
 
+// Something else on the screen for longer than a turn: the card waits, and
+// halftime's one leaders turn isn't spent on it.
+static void test_covered() {
+  Board b;
+  const uint8_t ready = kLeaders;
+  CHECK(b.run(7, 12, ready, false) == "02");  // the leaders are up two seconds
+  CHECK(b.run(7, 60, ready, false, false, false, true) == "2");
+  CHECK(b.t.leaders == 0);
+  CHECK(b.run(7, 7, ready, false) == "2");  // the rest of its ten seconds
+  CHECK(b.t.leaders == 0);
+  CHECK(b.run(7, 3, ready, false) == "20");
+  CHECK(b.t.leaders == 7);
+}
+
 static void test_two_finals() {
   // Two finals of ten seconds each: every card of both comes up
   for (uint32_t start : {1000u, 0xFFFFFFFFu - 25000u}) {  // and as millis() wraps
@@ -208,6 +222,7 @@ static void test_leaders_turn() {
 
 int main() {
   test_one_game();
+  test_covered();
   test_two_finals();
   test_other_boards();
   test_leaders_turn();

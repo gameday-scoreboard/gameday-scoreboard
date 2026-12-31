@@ -1339,4 +1339,21 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
   return false;
 }
 
+// One request's keys, in kSetKeys order: parse_set, and a weather key whose
+// own source is refused goes with it. It would be saved for, and sent to, the
+// source picked before.
+struct SetRequest {
+  bool take(const std::string &k, const std::string &v, SetOp &op, size_t fav_max) {
+    if (this->no_src_ && k == "wxkey")
+      return false;
+    const bool ok = parse_set(k, v, op, fav_max);
+    if (!ok && k == "wxsrc")
+      this->no_src_ = true;
+    return ok;
+  }
+
+ protected:
+  bool no_src_{false};
+};
+
 }  // namespace espn

@@ -1113,9 +1113,10 @@ void test_fixture_cases() {
     SCHECK(status == (c["status"] | 200), "%s: status %d", name, status);
     SCHECK(why == (c["why"] | ""), "%s: why is \"%s\"", name, why.c_str());
     std::vector<SetOp> ops;
+    SetRequest request;
     for (const auto &p : kv) {
       SetOp op;
-      if (parse_set(p.first, p.second, op, kFavMax))
+      if (request.take(p.first, p.second, op, kFavMax))
         ops.push_back(op);
     }
     // apply_ops_: list= with lists= names the playlist playing after the change.

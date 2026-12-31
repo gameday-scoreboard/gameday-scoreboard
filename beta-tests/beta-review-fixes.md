@@ -1,0 +1,2 @@
+- try: At a live game's halftime, start Keep score and end it a minute or two later, still at halftime. The Game leaders card still comes up once with the board.
+- bench: With rare planes on Take the panel, a picked page up and one favorite ESPN won't answer for, another favorite's moved kickoff is seen within the hour.

@@ -1891,8 +1891,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t wx_fail_ms_{0};    // millis() of the last failed read or lookup, 0 = none since
   uint32_t wx_backoff_ms_{0}; // the wait that failure started (poll_timing.h, the weather's own run)
   ::espn::Backoff wx_fail_;
-  // A lookup no task could start for, and its wait (0 = none). Apart from
-  // wx_fail_ms_, which says the weather service didn't answer. Main loop only.
+  // A weather read no task could start for, and the wait before the next one of
+  // any kind (0 = none). Apart from wx_fail_ms_, which says the weather
+  // service didn't answer. Main loop only.
   uint32_t wx_unstarted_ms_{0};
   uint32_t wx_unstarted_wait_ms_{0};
   uint32_t wx_wait_s_() const;  // left on the weather's wait, 0 for none
@@ -1937,6 +1938,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   bool wx_card_ready_() const;  // the card has a turn (weather.h)
   void start_wx_job_();
+  bool wx_start_worker_();  // false when no task could start
   void run_wx_job_();
   void apply_wx_job_();
   // The National Weather Service's days for a town in the US (nws.h), on top
@@ -2751,6 +2753,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   bool games_watch_() const { return this->wxp_watch_() || this->fl_watch_() || this->rare_games_(); }
   ::espn::Showing showing_{::espn::Showing::BOARD};
+  bool board_in_view_();
   ::espn::Showing showing_now_() const;
   void showing_tick_();  // from loop(): a picked page stops the reads, the Scoreboard brings them back
   // A dark screen (screen_dark()): no card turns, no side reads, nothing to
@@ -3862,6 +3865,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool fav_released_(const FavEntry &e, uint32_t now, int64_t now_epoch) const;
   // Its team read is due. released: count it as missing its next game.
   bool fav_team_due_(const FavEntry &e, uint32_t now, bool released) const;
+  bool fav_picked_() const;
   bool fav_part_due_(const FavEntry &e, uint32_t now) const;
   void fav_read_lost_();
   int fav_pinned_{-1};

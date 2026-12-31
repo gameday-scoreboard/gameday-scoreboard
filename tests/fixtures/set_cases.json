@@ -268,6 +268,8 @@
     {"name": "weather from the usual sources has no key", "start": {"wxsrc": 1, "wxkey": "0123456789abcdef"}, "set": [["wxsrc", "0"]], "expect": {"wxsrc": 0, "wxkey_set": false, "wxkey": null}},
     {"name": "weather key with the usual sources does nothing", "set": [["wxkey", "0123456789abcdef"]], "expect": {"wxsrc": 0, "wxkey_set": false}},
     {"name": "weather source past the last is refused", "start": {"wxsrc": 1}, "set": [["wxsrc", "3"]], "expect": {"wxsrc": 1}},
+    {"name": "a weather key sent with a refused source is refused too", "start": {"wxsrc": 1}, "set": [["wxsrc", "3"], ["wxkey", "0123456789abcdef"]], "expect": {"wxsrc": 1, "wxkey_set": false}},
+    {"name": "a weather key alone is for the source picked", "start": {"wxsrc": 1}, "set": [["wxkey", "0123456789abcdef"]], "expect": {"wxsrc": 1, "wxkey_set": true}},
     {"name": "weather from Tomorrow.io, with a key", "set": [["wxsrc", "2"], ["wxkey", "0123456789abcdef"]], "expect": {"wxsrc": 2, "wxkey_set": true, "wxkey": null}},
     {"name": "a weather key stays with its own source", "start": {"wxsrc": 1, "wxkey": "0123456789abcdef"}, "set": [["wxsrc", "2"]], "expect": {"wxsrc": 2, "wxkey_set": false}},
     {"name": "weather key cleared", "start": {"wxsrc": 1, "wxkey": "0123456789abcdef"}, "set": [["wxkey", ""]], "expect": {"wxkey_set": false}},
