@@ -1218,11 +1218,10 @@ inline int f1_wrap(F1Frame &f, int y, const char *words, F1Font font, uint32_t r
   snprintf(buf, sizeof(buf), "%s", words);
   const int fit = f.w / f1_cell_w(font), most = (int) sizeof(F1Text::s) - 1;
   const int per = fit < most ? fit : most;
-  if ((int) strlen(buf) > per * max_lines || (max_lines == 1 && (int) strlen(buf) > per)) {
-    char *gp = strstr(buf, "GRAND PRIX");
-    if (gp != nullptr)
-      memcpy(gp, "GP", 3);
-  }
+  // Two lines can hold 24 letters but not "SAUDI ARABIAN" on the first 12.
+  char *gp = strstr(buf, " GRAND PRIX");
+  if (gp != nullptr && ((int) strlen(buf) > per * max_lines || gp - buf > per))
+    memcpy(gp, " GP", 4);
   int lines = 0;
   char *p = buf;
   while (*p != '\0' && lines < max_lines) {
@@ -1233,6 +1232,8 @@ inline int f1_wrap(F1Frame &f, int y, const char *words, F1Font font, uint32_t r
     while (*end != '\0' && end - p <= per) {
       if (*end == ' ')
         cut = end;
+      else if (*end == '-' && end - p < per && strstr(p, " GP") != nullptr)
+        cut = end + 1;
       end++;
     }
     char line[48];
@@ -1253,7 +1254,9 @@ inline void f1_next_screen(F1Frame &f, const F1PageIn &in) {
   const bool wide = f.w >= 128;
   char t[24];
   f1_text(f, f.w / 2, 1, "NEXT", kF1Grey, F1Font::F8, F1Align::CENTER);
-  int y = wide ? f1_wrap(f, 11, in.next_title, F1Font::F12, kF1White, 1) + 2
+  const bool smaller = strstr(in.next_title, " GP") != nullptr && f1_text_w(in.next_title, F1Font::F12) > f.w;
+  const F1Font font = smaller ? F1Font::F8 : F1Font::F12;
+  int y = wide ? f1_wrap(f, 11, in.next_title, font, kF1White, 1) + 2
                : f1_wrap(f, 10, in.next_title, F1Font::F8, kF1White, 2) + 1;
   f1_text(f, f.w / 2, y, in.next_what, kF1Yellow, F1Font::F8, F1Align::CENTER);
   f1_text(f, f.w / 2, y + 9, in.next_when, kF1White, F1Font::F8, F1Align::CENTER);

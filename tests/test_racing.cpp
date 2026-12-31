@@ -96,8 +96,32 @@ static void test_names() {
   CHECK_STR(n, "BAHRAIN GRAND PRIX");
   f1_gp_name(n, sizeof(n), "Gran Premio de S\xC3\xA3o Paulo");  // no "Grand Prix": the whole name
   CHECK_STR(n, "GRAN PREMIO DE SAO PAULO");
+  f1_gp_name(n, sizeof(n), "AWS Hungarian GP");
+  CHECK_STR(n, "AWS HUNGARIAN GP");
   f1_gp_name(n, sizeof(n), "");
   CHECK_STR(n, "");
+
+  f1_gp_name(n, sizeof(n), "X Las Vegas Grand Prix");
+  CHECK_STR(n, "LAS VEGAS GRAND PRIX");
+  f1_gp_name(n, sizeof(n), "X Abu Dhabi Grand Prix");
+  CHECK_STR(n, "ABU DHABI GRAND PRIX");
+  f1_gp_name(n, sizeof(n), "X Mexico City Grand Prix");
+  CHECK_STR(n, "MEXICO CITY GRAND PRIX");
+  f1_gp_name(n, sizeof(n), "X United States Grand Prix");
+  CHECK_STR(n, "UNITED STATES GRAND PRIX");
+  f1_gp_name(n, sizeof(n), "X São Paulo Grand Prix");
+  CHECK_STR(n, "SAO PAULO GRAND PRIX");
+  f1_gp_name(n, sizeof(n), "X Saudi Arabian Grand Prix");
+  CHECK_STR(n, "SAUDI ARABIAN GRAND PRIX");
+
+  f1_gp_name(n, sizeof(n), "ABCDEFGHIJKLMNOP Grand Prix");
+  CHECK_STR(n, "ABCDEFGHIJKLMNOP GRAND PRIX");
+  f1_gp_name(n, sizeof(n), "ABCDEFGHIJKLMNOPQ Grand Prix");
+  CHECK_STR(n, "ABCDEFGHIJKLMNOPQ GP");
+  f1_gp_name(n, sizeof(n), "ABCDEFGHIJKLMNOPQRSTUVWX Grand Prix");
+  CHECK_STR(n, "ABCDEFGHIJKLMNOPQRSTUVWX GP");
+  f1_gp_name(n, sizeof(n), "ABCDEFGHIJKLMNOPQRSTUVWXY Grand Prix");
+  CHECK_STR(n, "GP");
 
   CHECK(f1_kind("FP1", "Free Practice") == F1Kind::PRACTICE);
   CHECK(f1_kind("Qual", "Qualifying") == F1Kind::QUALI);
@@ -401,6 +425,60 @@ static void check_frame(const F1Frame &f, const char *what) {
       if (!apart)
         printf("  %s %dx%d: \"%s\" overlaps \"%s\"\n", what, f.w, f.h, t.s, u.s);
       CHECK(apart);
+    }
+  }
+}
+
+static void test_calendar_names() {
+  static const char *const expected[] = {
+      "AUSTRALIAN GRAND PRIX",    "CHINESE GRAND PRIX",       "JAPANESE GRAND PRIX",  "BAHRAIN GRAND PRIX",
+      "SAUDI ARABIAN GRAND PRIX", "MIAMI GRAND PRIX",         "CANADIAN GRAND PRIX",  "MONACO GRAND PRIX",
+      "BARCELONA-CATALUNYA GP",   "AUSTRIAN GRAND PRIX",      "BRITISH GRAND PRIX",   "BELGIAN GRAND PRIX",
+      "HUNGARIAN GRAND PRIX",     "DUTCH GRAND PRIX",         "ITALIAN GRAND PRIX",   "SPANISH GRAND PRIX",
+      "AZERBAIJAN GRAND PRIX",    "BAHRAIN GRAND PRIX",       "SINGAPORE GRAND PRIX", "UNITED STATES GRAND PRIX",
+      "MEXICO CITY GRAND PRIX",   "SAO PAULO GRAND PRIX",     "LAS VEGAS GRAND PRIX", "QATAR GRAND PRIX",
+      "ABU DHABI GRAND PRIX"};
+  JsonDocument doc;
+  CHECK(!deserializeJson(doc, slurp("fixtures/f1/weekend_qatar_race.json"), DeserializationOption::NestingLimit(20)));
+  JsonArrayConst calendar = doc["leagues"][0]["calendar"];
+  CHECK_EQ(calendar.size(), std::size(expected));
+  for (size_t i = 0; i < std::size(expected); i++) {
+    char name[kF1NameMax];
+    f1_gp_name(name, sizeof(name), calendar[i]["label"] | "");
+    CHECK_STR(name, expected[i]);
+
+    static const int sizes[][2] = {{64, 64}, {128, 64}, {192, 64}, {256, 64}, {128, 128}};
+    for (const auto &size : sizes) {
+      F1Frame f;
+      f.w = size[0];
+      f.h = size[1];
+      F1PageState ps;
+      F1PageIn in;
+      in.next_title = name;
+      std::string want = expected[i];
+      if (f.h == 64 && f.w <= 128) {
+        if (want == "SAUDI ARABIAN GRAND PRIX")
+          want = "SAUDI ARABIAN GP";
+        if (want == "UNITED STATES GRAND PRIX")
+          want = "UNITED STATES GP";
+        if (f.w == 128 && want == "MEXICO CITY GRAND PRIX")
+          want = "MEXICO CITY GP";
+      }
+      for (bool session : {true, false}) {
+        in.next_what = session ? "SPRINT QUALI" : "RACE WEEKEND";
+        in.next_when = session ? "FRI 12:30 PM" : "SUN DEC 6";
+        in.next_in_s = session ? 180 : -1;
+        CHECK(f1_page_draw(f, in, ps) == F1Screen::NEXT);
+        check_frame(f, expected[i]);
+        // Only a space or the hyphen can break the title across two lines.
+        std::string title = f.t[1].s;
+        if (strcmp(f.t[2].s, in.next_what) != 0) {
+          if (title.empty() || title.back() != '-')
+            title += ' ';
+          title += f.t[2].s;
+        }
+        CHECK_EQ(title, want);
+      }
     }
   }
 }
@@ -1948,6 +2026,7 @@ int main() {
   test_names();
   test_parsers();
   test_replay();
+  test_calendar_names();
   test_reads();
   test_urls();
   test_order_in_place();

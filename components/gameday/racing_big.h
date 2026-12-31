@@ -68,6 +68,8 @@ inline void f1_gp_short(char *out, size_t n, const char *name, int most) {
   char place[kF1NameMax];
   snprintf(place, sizeof(place), "%s", name);
   char *gp = strstr(place, " GRAND");
+  if (gp == nullptr)
+    gp = strstr(place, " GP");
   if (gp != nullptr)
     *gp = '\0';
   int len = snprintf(out, n, gp != nullptr ? "%s GP" : "%s", place);
