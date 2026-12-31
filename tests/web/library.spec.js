@@ -994,6 +994,27 @@ test("a video frame between two of the GIF's times is the one a gap after it kee
   expect(await gifTenths(sheet)).toMatch(/^r{12}[gb]b{17}$/);
 });
 
+test("a video that never starts playing still becomes a GIF, and a frame that shows late adds no picture", async ({ page, request }) => {
+  // Says it plays and stays where it is, so the page seeks to each time instead.
+  // The frame it waited for shows at the last of those times, 2.9 s.
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = () => Promise.resolve();
+    HTMLVideoElement.prototype.requestVideoFrameCallback = function (shown) {
+      this.addEventListener("seeked", () => { if (this.currentTime > 2.85) shown(0, { mediaTime: this.currentTime }); });
+    };
+  });
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await libShown(page);
+  await page.setInputFiles("#libFile", pic("gaps.webm", "video/webm"));
+  const sheet = page.getByRole("dialog", { name: "Video clip" });
+  await expect(sheet.locator("[data-info]")).toHaveText(/ s, 2 frames, \d+ KB$/);
+  const tenths = await gifTenths(sheet);
+  expect(tenths).toHaveLength(30);
+  // A seek can hand over the new frame a tenth late.
+  expect(tenths).toMatch(/^r{20,21}g+$/);
+});
+
 test("an upright clip on a wide panel says a sideways one fits better, and can still be added", async ({ page, request }) => {
   const sheet = page.getByRole("dialog", { name: "Video clip" });
   const line = sheet.locator("[data-upright]");
