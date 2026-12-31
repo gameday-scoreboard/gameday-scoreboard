@@ -1025,9 +1025,9 @@ const homeColleges = (state) => {
           <div class="ctl" id="flKeySet" hidden><label>Key saved</label><button class="btn" id="flKeyClear">Clear</button></div>
           <div class="pgsub" id="flEverySub">Read adsb.lol every</div>
           <div class="chips pgchips" id="flEveryChips" role="group" aria-label="Read adsb.lol every"></div>
-          <p class="hint" id="flEveryHint">adsb.lol gives your home 500 free reads a day, shared by every panel on Flights. One panel: 3 minutes lasts all day. Two panels: 6 minutes on each. Three: 9. With a key, the panel reads twice as often as you pick here. Planes keep moving between reads.</p>
+          <p class="hint" id="flEveryHint">The panel reads adsb.fi every 30 seconds, and adsb.lol only when adsb.fi doesn't answer. adsb.lol gives your home 500 free reads a day, shared by every panel on Flights. One panel: 3 minutes lasts all day. Two panels: 6 minutes on each. Three: 9. With a key, the panel reads twice as often as you pick here. Planes keep moving between reads.</p>
           <p class="hint">Map data in Night map, Ride along and All around you: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>.</p>
-          <p class="hint">Plane data from adsb.lol (ODbL) and routes from adsbdb, both free community services. If you enjoy this, please support them:</p>
+          <p class="hint">Plane data from <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a> and adsb.lol (ODbL), and routes from adsbdb, all free community services. If you enjoy this, please support them:</p>
           <p class="hint"><a href="https://www.adsb.lol/sponsor" target="_blank" rel="noopener">Sponsor adsb.lol</a> &middot; <a href="https://www.adsb.lol/docs/get-started/introduction" target="_blank" rel="noopener">Share your receiver</a></p>
         </div>
       </div>
@@ -4368,6 +4368,7 @@ const homeColleges = (state) => {
     game: "a game, race, round or bout of yours is near, on or just over",
     unread: "still finding out when your teams play",
   };
+  const flSrc = (f) => f.src === "receiver" ? "your receiver" : f.src === "adsbfi" ? "adsb.fi" : "adsb.lol";
   // What the page is doing, for the card and under Showing.
   const flStatus = (f) => {
     if (!f.place && (f.on || S.flrare === 2)) return "Not reading: set your town in Weather first";
@@ -4378,9 +4379,9 @@ const homeColleges = (state) => {
         + (f.wait_s > 0 ? ", tries again in " + flWait(f.wait_s) : "");
     }
     if (f.read_s < 0) return "Looking for planes";
-    if (!f.on) return "Watching for rare planes, from " + (f.src === "receiver" ? "your receiver" : "adsb.lol") + ", read " + flAgo(f.read_s);
+    if (!f.on) return "Watching for rare planes, from " + flSrc(f) + ", read " + flAgo(f.read_s);
     const n = f.n ? f.n + (f.n === 1 ? " plane nearby" : " planes nearby") : "No planes nearby";
-    return n + ", from " + (f.src === "receiver" ? "your receiver" : "adsb.lol") + ", read " + flAgo(f.read_s);
+    return n + ", from " + flSrc(f) + ", read " + flAgo(f.read_s);
   };
   const renderFlights = () => {
     const f = S.fl;

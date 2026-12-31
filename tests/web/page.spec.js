@@ -9206,6 +9206,7 @@ test("flights: the status line says what the page is doing", async ({ page, requ
 for (const [o, want] of [
   [{ flrx: "192.168.1.50", fl: flDoc({ n: 1, heard: 1, read_s: 5 }) }, "1 plane nearby, from your receiver, read 5 s ago"],
   [{ fl: flDoc({ n: 0, read_s: 90 }) }, "No planes nearby, from adsb.lol, read 2 min ago"],
+  [{ fl: flDoc({ src: "adsbfi", n: 3, heard: 3, read_s: 12 }) }, "3 planes nearby, from adsb.fi, read 12 s ago"],
   [{ fl: flDoc({ err: "limit", wait_s: 3 * 3600 }) }, "Paused: adsb.lol's daily limit, back in 3 h"],
   [{ fl: flDoc({ err: "net" }) }, "Can't reach flight data"],
   [{ fl: flDoc({ err: "http", wait_s: 240 }) }, "Can't reach flight data, tries again in 4 min"],
@@ -9254,7 +9255,7 @@ test("flights: the credit line and its links are always on the card", async ({ p
   await tab(page, "display");
   const card = page.locator("#flCard");
   await expect(card).toContainText(
-    "Plane data from adsb.lol (ODbL) and routes from adsbdb, both free community services. If you enjoy this, please support them:");
+    "Plane data from adsb.fi and adsb.lol (ODbL), and routes from adsbdb, all free community services. If you enjoy this, please support them:");
   for (const [name, href] of [["Sponsor adsb.lol", "https://www.adsb.lol/sponsor"],
     ["Share your receiver", "https://www.adsb.lol/docs/get-started/introduction"],
     ["Request a free key", "https://www.adsb.lol/request"]]) {

@@ -3640,9 +3640,11 @@ void GamedayComponent::loop() {
           this->fl_backoff_ms_ = this->fl_fail_.fail(false, 0, random_uint32());
           this->fl_err_ = ::espn::FlErr::NET;
         } else if (this->job_.need_fl == 1) {
-          if (::espn::fl_receiver_error_counts(this->fl_rx_fails_, this->fl_lol_at_ != 0, this->fl_fail_ms_ != 0))
+          if (::espn::fl_receiver_error_counts(this->fl_rx_fails_, this->fl_web_read_(), this->fl_web_failing_()))
             this->fl_err_ = ::espn::FlErr::NET;
           this->fl_rx_fails_ = ::espn::miss_count_after(this->fl_rx_fails_);
+        } else if (this->job_.need_fl == 5) {
+          this->fl_fi_failed_(::espn::FlErr::NET);
         } else if (this->job_.need_fl == 3) {
           this->fl_route_fail_ms_ = this->gave_up_ms_;
           this->fl_route_backoff_ms_ = this->fl_route_fail_.fail(false, 0, random_uint32());
@@ -10011,7 +10013,7 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
     // A new receiver gets its own tries, starting now.
     this->fl_rx_fails_ = 0;
     this->fl_rx_ms_ = 0;
-    ESP_LOGI(TAG, "Flights: receiver %s", p.rx[0] != '\0' ? p.rx : "none, adsb.lol only");
+    ESP_LOGI(TAG, "Flights: receiver %s", p.rx[0] != '\0' ? p.rx : "none");
   }
   if (key) {
     // A new key can lift a limit, so adsb.lol is asked again now.
@@ -10026,6 +10028,7 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
     this->fl_data_.far = false;
     this->fl_rx_ms_ = 0;
     this->fl_lol_at_ = 0;
+    this->fl_fi_at_ = 0;
   }
   char radius[16];
   this->fl_radius_text_(radius, sizeof(radius));
@@ -10050,6 +10053,7 @@ void GamedayComponent::fl_new_home_() {
   this->fl_read_ms_ = 0;
   this->fl_rx_ms_ = 0;
   this->fl_lol_at_ = 0;
+  this->fl_fi_at_ = 0;
 }
 
 void GamedayComponent::fl_radius_text_(char *out, size_t n) const {
@@ -10059,14 +10063,29 @@ void GamedayComponent::fl_radius_text_(char *out, size_t n) const {
 }
 
 uint32_t GamedayComponent::fl_stale_ms_() const {
-  return ::espn::fl_stale_ms(this->fl_receiver_(), this->fl_.every, this->fl_.key[0] != '\0');
+  return ::espn::fl_stale_ms(this->fl_receiver_() || this->fl_fi_(), this->fl_.every, this->fl_.key[0] != '\0');
 }
 
 uint32_t GamedayComponent::fl_wait_s_() const {
   // Copied before the clock is read, as in ages_json_, which calls this on
   // the web server task.
   const uint32_t fail_ms = this->fl_fail_ms_, backoff_ms = this->fl_backoff_ms_;
+  if (this->fl_fi_())
+    return 0;  // adsb.fi is the source: adsb.lol's wait holds nothing up
   return ::espn::backoff_wait_s(fail_ms, backoff_ms, millis());
+}
+
+// A failed read of adsb.fi. The page says so only once adsb.lol, which takes
+// over after kFlFiFails of them, is itself waiting after a failure: until
+// then the last planes stay up, and adsb.lol's own read says what it finds.
+void GamedayComponent::fl_fi_failed_(::espn::FlErr err) {
+  const bool was_up = this->fl_fi_();
+  this->fl_fi_fails_ = ::espn::miss_count_after(this->fl_fi_fails_);
+  if (!this->fl_fi_() && this->fl_fail_ms_ != 0)
+    this->fl_err_ = err;
+  if (was_up)
+    ESP_LOGW(TAG, "Flights: adsb.fi failed %u time(s) in a row%s", (unsigned) this->fl_fi_fails_,
+             this->fl_fi_() ? "" : ", adsb.lol until it answers again");
 }
 
 uint32_t GamedayComponent::wx_wait_s_() const {
@@ -10172,11 +10191,13 @@ void GamedayComponent::fl_tick_() {
 }
 
 // Main loop: the read due now, if any. The receiver first, every 10 s; after
-// two failures in a row adsb.lol takes over and the receiver is tried once
-// a minute until it answers. adsb.lol every flevery minutes, twice as often
+// two failures in a row adsb.fi takes over and the receiver is tried once
+// a minute until it answers. adsb.fi every 30 s; after two failures in a row
+// adsb.lol takes over and adsb.fi is tried every 15 minutes. adsb.lol every
+// flevery minutes, twice as often
 // with a key (fl_lol_gap_ms), and not while a failure's wait runs. Then the card's plane's route, when adsbdb
 // hasn't been asked about its callsign lately. Down and watching for a rare
-// plane, only the planes, and adsb.lol every 5 minutes or slower.
+// plane, only the planes, and adsb.fi or adsb.lol every 5 minutes or slower.
 uint8_t GamedayComponent::fl_due_() {
   if (this->busy_ || !this->wx_place_known_() || this->demo_playing_())
     return 0;
@@ -10186,7 +10207,10 @@ uint8_t GamedayComponent::fl_due_() {
     if (this->fl_rx_ms_ == 0 || now - this->fl_rx_ms_ >= gap)
       return 1;
   }
-  if (!this->fl_receiver_()) {
+  if (!this->fl_receiver_() &&
+      ::espn::fl_lol_due(this->fl_fi_at_, millis_64(), ::espn::fl_fi_gap_ms(this->fl_fi_fails_, this->fl_on_)))
+    return 5;
+  if (!this->fl_receiver_() && !this->fl_fi_()) {
     const bool waiting = this->fl_fail_ms_ != 0 && now - this->fl_fail_ms_ < this->fl_backoff_ms_;
     const uint32_t gap = ::espn::fl_lol_gap_ms(this->fl_.every, this->fl_.key[0] != '\0', this->fl_on_);
     if (!waiting && ::espn::fl_lol_due(this->fl_lol_at_, millis_64(), gap))
@@ -10236,6 +10260,9 @@ void GamedayComponent::start_fl_job_(uint8_t kind) {
     if (kind == 1) {
       j.fl_url = ::espn::receiver_url(this->fl_.rx);
       this->fl_rx_ms_ = now;
+    } else if (kind == 5) {
+      j.fl_url = ::espn::fi_url(j.fl_lat, j.fl_lon, ::espn::radius_nm_for(j.fl_radius_km));
+      this->fl_fi_at_ = std::max<uint64_t>(millis_64(), 1);
     } else {
       j.fl_url = ::espn::point_url(j.fl_lat, j.fl_lon, ::espn::radius_nm_for(j.fl_radius_km));
       j.fl_key = this->fl_.key;
@@ -10248,8 +10275,8 @@ void GamedayComponent::start_fl_job_(uint8_t kind) {
 // Worker task.
 void GamedayComponent::run_fl_job_() {
   Job &j = this->job_;
-  static const char *const kWhat[] = {"", "the receiver", "adsb.lol", "adsbdb", "wheretheiss.at"};
-  const char *what = kWhat[j.need_fl < 5 ? j.need_fl : 0];
+  static const char *const kWhat[] = {"", "the receiver", "adsb.lol", "adsbdb", "wheretheiss.at", "adsb.fi"};
+  const char *what = kWhat[j.need_fl < 6 ? j.need_fl : 0];
   if (j.fl_url.empty())
     return;
   std::vector<http_request::Header> headers = {{"User-Agent", FL_USER_AGENT}, {"Accept", "application/json"}};
@@ -10348,16 +10375,22 @@ void GamedayComponent::apply_fl_job_() {
     this->rebuild_state_(&this->last_fields_);
     return;
   }
-  const bool rx = j.need_fl == 1;
+  const bool rx = j.need_fl == 1, fi = j.need_fl == 5;
+  if (!j.fl_ok && fi) {
+    // A refusal from adsb.fi is its one read a second, not a daily limit.
+    this->fl_fi_failed_(j.fl_status == 0 ? ::espn::FlErr::NET : ::espn::FlErr::HTTP);
+    this->rebuild_state_(&this->last_fields_);
+    return;
+  }
   if (!j.fl_ok) {
-    if (!rx || ::espn::fl_receiver_error_counts(this->fl_rx_fails_, this->fl_lol_at_ != 0, this->fl_fail_ms_ != 0))
+    if (!rx || ::espn::fl_receiver_error_counts(this->fl_rx_fails_, this->fl_web_read_(), this->fl_web_failing_()))
       this->fl_err_ = j.fl_status == 0     ? ::espn::FlErr::NET
                       : j.fl_status == 429 ? ::espn::FlErr::LIMIT
                                            : ::espn::FlErr::HTTP;
     if (rx) {
       this->fl_rx_fails_ = ::espn::miss_count_after(this->fl_rx_fails_);
       ESP_LOGW(TAG, "Flights: the receiver failed %u time(s) in a row%s", (unsigned) this->fl_rx_fails_,
-               this->fl_rx_fails_ == ::espn::kFlReceiverFails ? ", adsb.lol until it answers again" : "");
+               this->fl_rx_fails_ == ::espn::kFlReceiverFails ? ", adsb.fi until it answers again" : "");
     } else {
       this->fl_fail_ms_ = now;
       if (j.fl_status == 429 && j.fl_wait_ms > 0) {
@@ -10378,6 +10411,10 @@ void GamedayComponent::apply_fl_job_() {
     if (this->fl_rx_fails_ >= ::espn::kFlReceiverFails)
       ESP_LOGI(TAG, "Flights: the receiver answers again");
     this->fl_rx_fails_ = 0;
+  } else if (fi) {
+    if (!this->fl_fi_())
+      ESP_LOGI(TAG, "Flights: adsb.fi answers again");
+    this->fl_fi_fails_ = 0;
   } else {
     this->fl_fail_ms_ = 0;
     this->fl_fail_.clear();
@@ -10406,7 +10443,7 @@ void GamedayComponent::apply_fl_job_() {
   const int card = ::espn::fl_card_after(sky, this->fl_radius_km_(), this->fl_data_.card, this->fl_data_.card_ms, now,
                                          (::espn::FlRareMode) this->fl_.rare, (::espn::FlRareKind) this->fl_.kind);
   ESP_LOGD(TAG, "Flights: %u heard within the distance from %s, the card %s, %d deg up%s", (unsigned) sky.heard,
-           rx ? "the receiver" : "adsb.lol", card >= 0 ? ::espn::plane_label(sky.p[card]) : "none",
+           rx ? "the receiver" : fi ? "adsb.fi" : "adsb.lol", card >= 0 ? ::espn::plane_label(sky.p[card]) : "none",
            card >= 0 ? (int) lroundf(::espn::plane_elev_deg(sky.p[card])) : 0,
            card >= 0 && this->fl_.rare != (uint8_t) ::espn::FlRareMode::OFF &&
                    ::espn::plane_rare(sky.p[card], (::espn::FlRareKind) this->fl_.kind) != ::espn::FlRare::NONE
@@ -12033,7 +12070,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     this->fl_radius_text_(radius, sizeof(radius));
     JsonObject fl = doc["fl"].to<JsonObject>();
     fl["on"] = this->fl_on_;
-    fl["src"] = this->fl_receiver_() ? "receiver" : "adsblol";
+    fl["src"] = this->fl_receiver_() ? "receiver" : this->fl_fi_() ? "adsbfi" : "adsblol";
     fl["n"] = fresh ? this->fl_data_.sky.n : 0;
     fl["heard"] = fresh ? this->fl_data_.sky.heard : 0;
     fl["read_s"] = this->fl_read_ms_ != 0 ? (int32_t) ((millis() - this->fl_read_ms_) / 1000) : -1;

@@ -105,6 +105,36 @@ static uint32_t lol_reads_in_a_day(uint8_t every, bool key, uint32_t up_s, uint3
   return reads;
 }
 
+// adsb.fi first, adsb.lol when it stops answering.
+static void test_fi_source() {
+  // Up until two failed reads in a row.
+  CHECK(fl_fi_up(0));
+  CHECK(fl_fi_up(1));
+  CHECK(!fl_fi_up(2));
+  CHECK(!fl_fi_up(255));
+  // Every 30 s with the page up, every 5 minutes on the watch for a rare
+  // plane, and every 15 minutes once adsb.lol has taken over.
+  CHECK_EQ(fl_fi_gap_ms(0, true), 30000u);
+  CHECK_EQ(fl_fi_gap_ms(1, true), 30000u);
+  CHECK_EQ(fl_fi_gap_ms(0, false), kFlWatchLolMs);
+  CHECK_EQ(fl_fi_gap_ms(2, true), 900000u);
+  CHECK_EQ(fl_fi_gap_ms(2, false), 900000u);
+  // A day with the page up: one read each 30 s, and none sooner when the
+  // page comes back up, as a page of a rotation does.
+  int reads = 0;
+  uint64_t last = 0;
+  for (uint64_t now = 1000; now < 24ull * 3600 * 1000; now += 1000) {
+    if (fl_lol_due(last, now, fl_fi_gap_ms(0, true))) {
+      last = now;
+      reads++;
+    }
+  }
+  CHECK_EQ(reads, 2880);
+  // Its planes go stale like the receiver's, whatever flevery says.
+  CHECK_EQ(fl_stale_ms(true, 30, false), kFlStaleMs);
+  CHECK(kFlStaleMs > 2 * kFlFiMs);  // two failed reads, then adsb.lol, before the planes go
+}
+
 static void test_read_pace() {
   // The saved minutes: an older blob's 0 and anything out of range are 3.
   CHECK_EQ((int) fl_every(0), 3);
@@ -219,6 +249,10 @@ static void test_urls() {
   CHECK_STR(point_url(-0.001, 0.004, 5), "https://api.adsb.lol/v2/point/0.00/0.00/5");
   CHECK_STR(point_url(51.4775, -0.4614, 250), "https://api.adsb.lol/v2/point/51.48/-0.46/100");
   CHECK_STR(point_url(51.4775, -0.4614, 0), "https://api.adsb.lol/v2/point/51.48/-0.46/1");
+  CHECK_STR(fi_url(32.95457, -97.01501, 25), "https://opendata.adsb.fi/api/v3/lat/32.95/lon/-97.02/dist/25");
+  CHECK_STR(fi_url(-0.001, 0.004, 5), "https://opendata.adsb.fi/api/v3/lat/0.00/lon/0.00/dist/5");
+  CHECK_STR(fi_url(-33.9461, 151.1772, 250), "https://opendata.adsb.fi/api/v3/lat/-33.95/lon/151.18/dist/100");
+  CHECK_STR(fi_url(51.4775, -0.4614, 0), "https://opendata.adsb.fi/api/v3/lat/51.48/lon/-0.46/dist/1");
   // The flrad steps: 10 mi asks for 9 nm, 25 nm stays 25.
   CHECK_NEAR(fl_radius_km(1, false), 16.0934, 0.001);
   CHECK_NEAR(fl_radius_km(1, true), 15, 0.001);
@@ -1135,6 +1169,7 @@ int main() {
   test_quiet_look();
   test_up_forgets();
   test_read_pace();
+  test_fi_source();
   test_up_forgets_wait();
   test_urls();
   test_sky_adsblol();

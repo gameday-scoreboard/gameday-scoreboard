@@ -2103,6 +2103,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // down, so coming back up doesn't read sooner than the time between reads.
   uint64_t fl_lol_at_{0};
   uint8_t fl_rx_fails_{0};  // the receiver's failed reads in a row
+  uint64_t fl_fi_at_{0};    // millis_64() of the last try of adsb.fi, 0 = none
+  uint8_t fl_fi_fails_{0};  // adsb.fi's failed reads in a row
   ::espn::FlErr fl_err_{::espn::FlErr::NONE};  // the last read's
   uint32_t fl_fail_ms_{0};     // millis() of adsb.lol's last failure, 0 = none since it answered
   uint32_t fl_backoff_ms_{0};  // the wait that failure started
@@ -2136,7 +2138,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::IssLook fl_iss_now_(uint32_t now) const;
   void fl_radius_text_(char *out, size_t n) const;
   bool fl_receiver_() const { return this->fl_.rx[0] != '\0' && this->fl_rx_fails_ < ::espn::kFlReceiverFails; }
-  uint32_t fl_wait_s_() const;  // left on adsb.lol's wait, 0 for none
+  // Whether adsb.fi is the source when the receiver isn't, else adsb.lol.
+  bool fl_fi_() const { return ::espn::fl_fi_up(this->fl_fi_fails_); }
+  // For fl_receiver_error_counts: whether adsb.fi or adsb.lol has been read,
+  // and whether the one in use is failing.
+  bool fl_web_read_() const { return this->fl_fi_at_ != 0 || this->fl_lol_at_ != 0; }
+  bool fl_web_failing_() const { return this->fl_fi_() ? this->fl_fi_fails_ != 0 : this->fl_fail_ms_ != 0; }
+  void fl_fi_failed_(::espn::FlErr err);
+  uint32_t fl_wait_s_() const;  // left on adsb.lol's wait while it is the source, 0 for none
   uint32_t fl_stale_ms_() const;  // how old a read may be and still be drawn (flights_page.h fl_stale_ms)
   int fl_card_index_() const;   // the card's plane in fl_data_.sky, -1 for none
   int fl_route_index_() const;  // the plane whose route is looked up (flights_empty.h fl_route_plane)
@@ -3078,7 +3087,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     int wx_status{0};  // HTTP status, 0 for no answer
     uint32_t wx_retry_after_ms{0};
     // The Flights page (flights.h): 1 reads the planes near home from the
-    // owner's receiver, 2 from adsb.lol, 3 looks the card's plane's route up
+    // owner's receiver, 2 from adsb.lol (5 from adsb.fi), 3 looks the card's plane's route up
     // on adsbdb, 4 reads where the Space Station is from wheretheiss.at, on
     // this task like the weather.
     uint8_t need_fl{0};

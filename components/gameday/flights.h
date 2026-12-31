@@ -743,16 +743,25 @@ inline int radius_nm_for(float km) {
   return nm < 1 ? 1 : nm > kPointMaxNm ? kPointMaxNm : nm;
 }
 
-// adsb.lol's planes around a point. Home goes out rounded to two decimals,
-// about a kilometer, so the request doesn't carry the owner's address.
-inline std::string point_url(float lat, float lon, int radius_nm) {
-  // In hundredths, so a home just west of 0 goes out as 0.00, not -0.00.
-  long la = lroundf(lat * 100.0f), lo = lroundf(lon * 100.0f);
-  char buf[96];
-  snprintf(buf, sizeof(buf), "https://api.adsb.lol/v2/point/%s%ld.%02ld/%s%ld.%02ld/%d", la < 0 ? "-" : "",
-           labs(la) / 100, labs(la) % 100, lo < 0 ? "-" : "", labs(lo) / 100, labs(lo) % 100,
-           radius_nm < 1 ? 1 : radius_nm > kPointMaxNm ? kPointMaxNm : radius_nm);
+// One coordinate of home as it goes out: rounded to two decimals, about a
+// kilometer, so the request doesn't carry the owner's address. In
+// hundredths, so a home just west of 0 goes out as 0.00, not -0.00.
+inline std::string point_coord(float deg) {
+  long v = lroundf(deg * 100.0f);
+  char buf[16];
+  snprintf(buf, sizeof(buf), "%s%ld.%02ld", v < 0 ? "-" : "", labs(v) / 100, labs(v) % 100);
   return buf;
+}
+// adsb.lol's planes around a point.
+inline std::string point_url(float lat, float lon, int radius_nm) {
+  return "https://api.adsb.lol/v2/point/" + point_coord(lat) + "/" + point_coord(lon) + "/" +
+         std::to_string(radius_nm < 1 ? 1 : radius_nm > kPointMaxNm ? kPointMaxNm : radius_nm);
+}
+// The same planes from adsb.fi, whose answer has adsb.lol's field names.
+// Home goes out rounded the same way.
+inline std::string fi_url(float lat, float lon, int radius_nm) {
+  return "https://opendata.adsb.fi/api/v3/lat/" + point_coord(lat) + "/lon/" + point_coord(lon) + "/dist/" +
+         std::to_string(radius_nm < 1 ? 1 : radius_nm > kPointMaxNm ? kPointMaxNm : radius_nm);
 }
 
 inline bool fl_ends_with(const std::string &s, const char *tail) {

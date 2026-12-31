@@ -1,0 +1,1 @@
+- new: 🛩️ **Flights** reads the planes from adsb.fi every 30 seconds, with no daily limit. adsb.lol is the backup when adsb.fi doesn't answer

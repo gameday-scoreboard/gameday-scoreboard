@@ -51,6 +51,15 @@ constexpr uint32_t kFlReceiverRetryMs = 60 * 1000;
 inline bool fl_receiver_error_counts(uint8_t fails, bool lol_read, bool lol_failing) {
   return fails < kFlReceiverFails || !lol_read || lol_failing;
 }
+// Without a receiver that answers, the planes come from adsb.fi, read this
+// often. It has no daily limit, so the page reads it far more often than
+// adsb.lol. After this many failed reads in a row adsb.lol takes over, at
+// its own pace (fl_lol_gap_ms), and adsb.fi is tried again every 15
+// minutes, taking back over the first time it answers.
+constexpr uint32_t kFlFiMs = 30 * 1000;
+constexpr uint8_t kFlFiFails = 2;
+constexpr uint32_t kFlFiRetryMs = 15 * 60 * 1000;
+inline bool fl_fi_up(uint8_t fails) { return fails < kFlFiFails; }
 // With Flights down and rare planes taking the panel (wake.h rare_take_step),
 // the receiver keeps its 10 s and adsb.lol is read this often, or as often
 // as the page reads it when that is slower: at most 288 reads a day.
@@ -62,7 +71,12 @@ inline uint32_t fl_lol_gap_ms(uint8_t every, bool key, bool on) {
   const uint32_t gap = (uint32_t) fl_every(every) * (key ? 30 * 1000 : 60 * 1000);
   return !on && gap < kFlWatchLolMs ? kFlWatchLolMs : gap;
 }
-// Whether adsb.lol is due a read: never read (last_ms 0), or gap_ms since
+// The time between two tries of adsb.fi: fails, its failed reads in a row,
+// and on as for adsb.lol.
+inline uint32_t fl_fi_gap_ms(uint8_t fails, bool on) {
+  return !fl_fi_up(fails) ? kFlFiRetryMs : on ? kFlFiMs : kFlWatchLolMs;
+}
+// Whether adsb.lol or adsb.fi is due a read: never read (last_ms 0), or gap_ms since
 // the last one. The times are 64-bit millis_64(), which don't come round, so
 // the last read's time is kept while the page is down: coming back up, as a
 // page of a rotation does every few minutes, never reads sooner than the gap.
@@ -70,13 +84,14 @@ inline bool fl_lol_due(uint64_t last_ms, uint64_t now_ms, uint32_t gap_ms) {
   return last_ms == 0 || now_ms - last_ms >= gap_ms;
 }
 // A read older than this isn't drawn: the page says it is looking, or that
-// it can't reach the data. A read and a half of the receiver's slowest, and
+// it can't reach the data. A read and a half of the receiver's slowest (quick
+// is the receiver or adsb.fi, which is read more often still), and
 // for adsb.lol the page's time between reads and 90 s more, so the planes
 // stay up, flying on from where they were, until the next read is in.
 constexpr uint32_t kFlStaleMs = 150 * 1000;
 constexpr uint32_t kFlStaleOverMs = 90 * 1000;
-inline uint32_t fl_stale_ms(bool receiver, uint8_t every, bool key) {
-  return receiver ? kFlStaleMs : fl_lol_gap_ms(every, key, true) + kFlStaleOverMs;
+inline uint32_t fl_stale_ms(bool quick, uint8_t every, bool key) {
+  return quick ? kFlStaleMs : fl_lol_gap_ms(every, key, true) + kFlStaleOverMs;
 }
 // The page coming up after a read's stale time or more down forgets the
 // reads from before (their millis() stamps): 49.7 days on, millis() comes

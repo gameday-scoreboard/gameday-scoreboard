@@ -24,9 +24,9 @@ Tap **Flights**' picture in the list on Home to keep it up. Home then shows the 
 - **Rare planes** and **Which planes**: see [Rare planes](#rare-planes).
 - **When the sky is empty** and **Show the Space Station passing over**: what the panel shows with no plane near.
 - **ADS-B receiver** and **adsb.lol key**, under **Where the planes come from**: both optional, see [Faster updates](#faster-updates).
-- **Read adsb.lol every**, in the same place: 3 minutes to start. Raise it when more than one panel in your home shows Flights, see [More than one panel](#more-than-one-panel).
+- **Read adsb.lol every**, in the same place: 3 minutes to start. It only matters while the panel is on its backup source, see [If adsb.fi doesn't answer](#if-adsbfi-doesnt-answer).
 
-The status line says what the panel is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**, or **Watching for rare planes** while another page is up and rare planes take the panel. The age at the end counts up from the last good read and starts over at the next one.
+The status line says what the panel is doing, like **8 planes nearby, from adsb.fi, read 20 s ago**, or **Watching for rare planes** while another page is up and rare planes take the panel. The age at the end counts up from the last good read and starts over at the next one.
 
 
 ### When your team plays
@@ -121,19 +121,25 @@ Instead of a plane, the panel shows a message when it has none to show:
 - **Quiet sky**, **Looking out 50 mi**: no plane is within your distance, and the next read, within 3 minutes, looks out to 50 miles.
 - **Quiet sky**, **No planes within 50 mi**: looking farther out found no plane either.
 - **Can't reach flight data**: the panel couldn't read the planes. It keeps trying.
-- **Flight data paused**: the free daily limit is used up (see below). The line under it says when it comes back.
+- **Flight data paused**: adsb.fi isn't answering and the backup's free daily limit is used up (see below). The line under it says when it comes back.
 
 ## Where the data comes from
 
-Plane positions come from [adsb.lol](https://www.adsb.lol), a free, community-run network of ADS-B receivers whose data is open under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1.0/) license. Routes come from [adsbdb](https://www.adsbdb.com), a free flight route database. Where the Space Station is comes from [Where the ISS at?](https://wheretheiss.at), a free position service. None of them needs an account. The map in **Night map**, **Ride along** and **All around you** is map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/).
+Plane positions come from [adsb.fi](https://adsb.fi), a free, community-run network of ADS-B receivers. When adsb.fi doesn't answer, they come from [adsb.lol](https://www.adsb.lol), another community-run network, whose data is open under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1.0/) license. Routes come from [adsbdb](https://www.adsbdb.com), a free flight route database. Where the Space Station is comes from [Where the ISS at?](https://wheretheiss.at), a free position service. None of them needs an account. The map in **Night map**, **Ride along** and **All around you** is map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/).
 
-If Flights is useful to you, please support them: [sponsor adsb.lol](https://www.adsb.lol/sponsor), or [share your own ADS-B receiver](https://www.adsb.lol/docs/get-started/introduction) with its network.
+If Flights is useful to you, please support them: [share your own ADS-B receiver](https://adsb.fi) with adsb.fi's network, [sponsor adsb.lol](https://www.adsb.lol/sponsor), or [share your receiver](https://www.adsb.lol/docs/get-started/introduction) with adsb.lol's.
 
-The panel reads planes only while Flights is on screen and the panel is lit, or, with **Rare planes** on **Take the panel**, every 5 minutes with another page up. Without a key, adsb.lol allows 500 reads a day for each home internet connection. At one read every 3 minutes, a panel with Flights on screen all day uses 480 of them, so the planes last the whole day, and it never reads sooner than that when Flights takes turns with other pages. Other panels and devices in your home that use adsb.lol count toward the same 500. If they run out, the panel shows **Flight data paused** until adsb.lol's day starts over at midnight UTC.
+The panel reads planes only while Flights is on screen and the panel is lit, or, with **Rare planes** on **Take the panel**, every 5 minutes with another page up. On screen, it reads adsb.fi every 30 seconds, and adsb.fi has no daily limit.
+
+### If adsb.fi doesn't answer
+
+After two reads of adsb.fi fail in a row, the panel reads adsb.lol, and the status line says **from adsb.lol**. It tries adsb.fi again every 15 minutes and goes back to it the first time it answers.
+
+adsb.lol is read less often, because it has a daily limit. Without a key, adsb.lol allows 500 reads a day for each home internet connection. At one read every 3 minutes, a panel with Flights on screen all day uses 480 of them, so the planes last the whole day, and it never reads sooner than that when Flights takes turns with other pages. Other panels and devices in your home that use adsb.lol count toward the same 500. If they run out, the panel shows **Flight data paused** until adsb.lol's day starts over at midnight UTC.
 
 ### More than one panel
 
-Every panel in your home shares the 500 reads, so with more than one on Flights, raise **Read adsb.lol every** under **Where the planes come from** on each of them:
+On adsb.fi, any number of panels is fine. On adsb.lol, every panel in your home shares the 500 reads, so with more than one on Flights, raise **Read adsb.lol every** under **Where the planes come from** on each of them:
 
 | Panels on Flights | Read adsb.lol every |
 | --- | --- |
@@ -151,13 +157,15 @@ The Space Station's position is read every 2 minutes while Flights is on screen,
 
 ## Faster updates
 
-Out of the box, Flights needs nothing from you: the panel reads the planes every 3 minutes and moves them along in between. Two things make it read more often. Both are optional.
+Out of the box, Flights needs nothing from you: the panel reads the planes every 30 seconds and moves them along in between. Two things are optional.
 
 | | How often the panel reads | What you need |
 | --- | --- | --- |
-| Nothing set up | Every 3 minutes | Nothing |
-| A free adsb.lol key | Every 90 seconds | To fill in a short form and wait for an email |
+| Nothing set up | Every 30 seconds, or every 3 minutes while adsb.fi doesn't answer | Nothing |
+| A free adsb.lol key | The same, or every 90 seconds while adsb.fi doesn't answer | To fill in a short form and wait for an email |
 | Your own ADS-B receiver | Every 10 seconds | A small radio at home that picks up planes |
+
+A key only helps on the days adsb.fi is down, so most homes can skip it.
 
 ### Get an adsb.lol key
 
@@ -177,7 +185,7 @@ A key is a long code from adsb.lol. It's free. adsb.lol is run by volunteers who
 12. Wait for the key. adsb.lol emails you a login link when it's ready. Open it and copy the key from the page.
 13. Open the panel's device page, or the phone app, and go to **Flights**. Under **Where the planes come from**, paste the key into **adsb.lol key**.
 
-The panel now reads every 90 seconds. The box shows **Key saved** and never shows the key again, and a [settings backup](/using/backup/) leaves it out, so keep the key somewhere safe.
+While adsb.fi doesn't answer, the panel now reads adsb.lol every 90 seconds. The box shows **Key saved** and never shows the key again, and a [settings backup](/using/backup/) leaves it out, so keep the key somewhere safe.
 
 With a key, adsb.lol allows 1,000 reads a day in place of 500. Every panel you paste the key into shares them, so with more than one panel on Flights, still raise **Read adsb.lol every** as in [More than one panel](#more-than-one-panel). The panel reads twice as often as that row says.
 
@@ -198,10 +206,10 @@ The line under it says **from your receiver** once it works. If it doesn't, try 
 | `http://192.168.1.50/dump1090/gmap.html` | The same address |
 | `http://192.168.1.50:8080/` (SkyAware on port 8080) | `http://192.168.1.50:8080/data/aircraft.json` |
 
-The panel works with tar1090, readsb and dump1090. If the receiver stops answering twice in a row, the panel reads adsb.lol until it answers again.
+The panel works with tar1090, readsb and dump1090. If the receiver stops answering twice in a row, the panel reads adsb.fi until it answers again.
 
 ## Your location
 
 The first time Flights is up for a town, the panel may read the town's forecast from [Open-Meteo](https://open-meteo.com) for its height above sea level, even with the Weather card off. It sends the town's location and the panel's time zone, and keeps the height it gets. With [Pirate Weather](/using/weather/#use-pirate-weather-or-tomorrowio-with-your-own-key) set up, the height comes from there.
 
-Each read to adsb.lol sends your home rounded to two decimal places, about a kilometer, and the **Within** distance, or 50 miles while the panel looks farther out. A route lookup sends only the plane's callsign. The map of the area comes from our own server, once after each start and every 30 days, even if you never open Flights. The panel asks for the half-degree square your town is in, up to 35 miles on a side, not for the town. A read of the Space Station's position sends nothing about you: the panel works out where to look itself. Your receiver is read on your own network, so nothing about it leaves your home.
+Each read to adsb.fi or adsb.lol sends your home rounded to two decimal places, about a kilometer, and the **Within** distance, or 50 miles while the panel looks farther out. A route lookup sends only the plane's callsign. The map of the area comes from our own server, once after each start and every 30 days, even if you never open Flights. The panel asks for the half-degree square your town is in, up to 35 miles on a side, not for the town. A read of the Space Station's position sends nothing about you: the panel works out where to look itself. Your receiver is read on your own network, so nothing about it leaves your home.
