@@ -370,6 +370,7 @@
   "rotrow": 2,
   "rotgame": false,
   "rothold": false,
+  "rotwait": "",
   "rotrows": 16,
   "autoupd": false,
   "beta": false,

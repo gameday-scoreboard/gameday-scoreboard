@@ -423,6 +423,7 @@
     "rotrow": "int",
     "rotgame": "bool",
     "rothold": "bool",
+    "rotwait": "string",
     "rotrows": "int",
     "wakelead": "int",
     "wifi": "object",
