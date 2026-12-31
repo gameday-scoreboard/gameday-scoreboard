@@ -96,6 +96,10 @@ The rest of the choices:
 The Game Day app has all of these choices except **Keep score**, the sports with **All NFL live games** and **Another NFL team...** included.
 
 :::note[Coming in the next app update]
+On Android, the app has **Keep score** too, once the panel runs firmware with it.
+:::
+
+:::note[Coming in the next app update]
 In the app, **Showing** becomes [your list](/using/rotation/), once the panel runs firmware with the list. Tapping a picture there keeps it up and your list stays on. A remote button for a page still stops the list.
 :::
 

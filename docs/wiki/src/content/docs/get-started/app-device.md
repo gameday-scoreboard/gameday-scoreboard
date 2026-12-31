@@ -86,6 +86,10 @@ The pickers also offer the pages under **Showing**, after **Nothing**: **Scorebo
 
 The pickers also offer your [effect playlists](/using/effects/#effect-playlists) under **Showing**, after **Effects**, each by name, like **Effect playlist: Party**. Only effect playlists with effects in them are listed. See [A button that plays an effect playlist](/using/remote/#a-button-that-plays-an-effect-playlist).
 
+:::note[Coming in the next app update]
+On Android, the pickers also offer **Keep score** under **Your own games**: a press starts a game of your own on the panel. The line under the button says what the remote does until the game ends. It shows once the panel runs firmware with [Keep score](/using/keep-score/#from-the-wizmote).
+:::
+
 **Device** also has **Smart home events** (**Game events** on iPhone): how long before your game starts the panel sends its heads-up, a web address on your network the events also go to, and **Send a test event**. See [Game events for your smart home](/using/game-events/).
 
 :::note[Coming in the next app update]
