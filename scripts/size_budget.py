@@ -108,11 +108,10 @@ DEFAULT_ALLOWANCE = 131072
 FLASH_JITTER = 1024
 
 # What an image is built from: these folders, less the budget file, and
-# build.yml's ESPHome version, build action, and the YAML it builds per board.
+# build.yml's ESPHome version and its build job.
 IMAGE_DIRS = ("firmware/", "components/")
 NOT_IMAGE = ("firmware/budget.json",)
 WORKFLOW = ".github/workflows/build.yml"
-BUILD_PIN = re.compile(r"^\s*(ESPHOME_VERSION:|(?:- )?uses: esphome/build-action@|yaml-file:|version: \$\{\{|[\w-]+\) f=firmware/).*$", re.M)
 
 APPROVAL_CONTEXT = "budget/owner-approval"
 APPROVAL_RE = re.compile(r"approved static_ram=(\d+) heap=(\d+) flash=(\d+)")
@@ -252,9 +251,21 @@ def load_approvals(folder: Path) -> list:
 
 # ---------------------------------------------------------------- the change
 
-def changes_image(paths: list, pins_before: list, pins_now: list) -> bool:
-    """Whether a change to these files can change a firmware image."""
-    return pins_before != pins_now or any(p.startswith(IMAGE_DIRS) and p not in NOT_IMAGE for p in paths)
+def build_job(workflow: str) -> list:
+    """build.yml's ESPHome version and the lines of its build job, which makes
+    the measured images, without comments and blank lines. Empty when either
+    isn't there."""
+    version = re.search(r"^  ESPHOME_VERSION:.*$", workflow, re.M)
+    job = re.search(r"^  build:\n((?:(?:    .*| *|  #.*)\n)+)", workflow, re.M)
+    if not version or not job:
+        return []
+    return [version.group(0)] + [ln for ln in job.group(1).splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
+
+
+def changes_image(paths: list, build_before: list, build_now: list) -> bool:
+    """Whether a change to these files can change a firmware image. A build
+    job that wasn't found counts as changed."""
+    return not build_now or build_before != build_now or any(p.startswith(IMAGE_DIRS) and p not in NOT_IMAGE for p in paths)
 
 
 def image_changed(base: str, top: Path) -> bool:
@@ -264,8 +275,7 @@ def image_changed(base: str, top: Path) -> bool:
         return subprocess.run(["git", *args], cwd=top, capture_output=True, check=True).stdout.decode("utf-8", "replace")
     try:
         paths = [p for p in git("diff", "--name-only", "--no-renames", "-z", base, "HEAD").split("\0") if p]
-        before, now = ([m.group(0).strip() for m in BUILD_PIN.finditer(git("show", f"{ref}:{WORKFLOW}"))]
-                       for ref in (base, "HEAD"))
+        before, now = (build_job(git("show", f"{ref}:{WORKFLOW}")) for ref in (base, "HEAD"))
     except (OSError, subprocess.CalledProcessError) as e:
         why = getattr(e, "stderr", b"") or str(e).encode()
         print(f"::warning::Can't list what this change touches, so its growth counts: {why.decode('utf-8', 'replace').strip()}")
@@ -804,11 +814,10 @@ def selftest() -> None:
     assert changes_image(["components/gameday/golf.h"], pins, pins) and changes_image(["firmware/gameday.yaml"], pins, pins)
     assert changes_image([WORKFLOW], pins, ["ESPHOME_VERSION: \"2027.1.0\""])
     build_yml = (BUDGET.parent.parent / WORKFLOW).read_text(encoding="utf-8")
-    release = build_yml[build_yml.index("\n  build:\n"):build_yml.index("\n  budget:\n")]
-    found = [m.group(0).split("#")[0].strip() for m in BUILD_PIN.finditer(release)]
-    assert len(found) == 5 and found[0].startswith("moonhub75) f=firmware/") and found[1].startswith("waveshare) f=firmware/") \
-        and found[2].startswith("uses: esphome/build-action@") and found[3].startswith("yaml-file:") and found[4].startswith("version:") \
-        and BUILD_PIN.search(build_yml).group(0).startswith("  ESPHOME_VERSION:"), f"build.yml's build inputs moved; fix BUILD_PIN: {found}"
+    job = build_job(build_yml)
+    assert job[0].startswith("  ESPHOME_VERSION:") and any("uses: esphome/build-action@" in ln for ln in job)
+    assert any("Measure flash and static RAM" in ln for ln in job) and not any("Check the budget" in ln for ln in job)
+    assert build_job("env:\n  ESPHOME_VERSION: 1\njobs:\n  other:\n    x: 1\n") == [] and changes_image([], [], [])
 
     # One change adding more than 32 KB.
     jump = pr(now=sizes(850_000), was=sizes(800_000))
@@ -908,15 +917,17 @@ def selftest() -> None:
     with tempfile.TemporaryDirectory() as d:
         run = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a],
                                         cwd=d, check=True, capture_output=True)
+        flow = lambda version, build, other="1": (f"env:\n  ESPHOME_VERSION: {version}\njobs:\n  build:\n    # one\n{build}\n\n"
+                                                  f"  budget:\n    y: {other}\n")
         run("init", "-q", "-b", "dev")
-        for path, text in ((WORKFLOW, "env:\n  ESPHOME_VERSION: \"1\"\n"), ("firmware/a.yaml", "1"), ("scripts/a.py", "1")):
+        for path, text in ((WORKFLOW, flow("1", "    x: 1")), ("firmware/a.yaml", "1"), ("scripts/a.py", "1")):
             Path(d, path).parent.mkdir(parents=True, exist_ok=True)
             Path(d, path).write_text(text)
         run("add", "-A")
         run("commit", "-qm", "dev")
-        for path, text, want in (("scripts/a.py", "2", False), (WORKFLOW, "env:\n  ESPHOME_VERSION: \"1\"\n# more\n", False),
-                                 (WORKFLOW, "env:\n  ESPHOME_VERSION: \"2\"\n", True),
-                                 (WORKFLOW, "env:\n  ESPHOME_VERSION: \"2\"\n  waveshare) f=firmware/b.yaml ;;\n", True), ("firmware/a.yaml", "2", True)):
+        for path, text, want in (("scripts/a.py", "2", False), (WORKFLOW, flow("1", "    # more\n\n    x: 1", "3"), False),
+                                 (WORKFLOW, flow("2", "    x: 1"), True), (WORKFLOW, flow("2", "    x: 2"), True),
+                                 (WORKFLOW, "jobs:\n", True), ("firmware/a.yaml", "2", True)):
             Path(d, path).write_text(text)
             run("commit", "-qam", path)
             assert image_changed("HEAD^", Path(d)) is want, (path, text)

@@ -393,8 +393,9 @@ jobs:
           # own growth would hide the pull request's.
           runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$BASE_SHA&event=push&per_page=5" \
                    --jq '.workflow_runs[] | "\(.id) \(.head_sha)"' || true)
+          until=$(TZ=UTC git show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd HEAD^1)
           runs="$runs
-          $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?branch=$BASE_REF&event=push&per_page=30" \
+          $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?branch=$BASE_REF&event=push&created=%3C%3D$until&per_page=30" \
               --jq '.workflow_runs[] | "\(.id) \(.head_sha)"' || true)"
           while read -r id sha; do
             [ -n "$id" ] || continue
