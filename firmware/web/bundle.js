@@ -5971,6 +5971,9 @@ const turns = (names) => card && !card.on ? "Off: " + names + ". Turn on Show be
 : msgHolds() ? names + ". The message card holds the board between games, so they wait for it." : names;
 const between = items.filter((it) => libRules(it) & 1);
 if (between.length) row("Between games", between, turns(between.map((it) => it.n).join(", ")));
+const won = items.filter((it) => libRules(it) & (L.rules || 1) & 2);
+const wonNames = won.map((it) => it.n).join(", ");
+if (won.length) row("After your team wins", won, card && !card.on ? "Off: " + wonNames + ". Turn on Show between games above." : wonNames);
 const morning = items.filter((it) => libRules(it) & (L.rules || 1) & 4);
 if (morning.length) row("Game day morning", morning, turns(morning.map((it) => it.n).join(", ")));
 const dated = items.filter((it) => libRules(it) & 16).sort((x, y) => x.m - y.m || x.d - y.d);
@@ -6086,6 +6089,7 @@ const libOn = () => !!(L && L.present);
 let libKnown = false;   // the panel answered for it, with a library or that it has none
 const LIB_RULES = [
 { bit: 1, name: "Between games", hint: "Takes turns with your cards between games." },
+{ bit: 2, name: "After your team wins", hint: "Comes up once after the final when one of your teams wins." },
 { bit: 4, name: "Game day morning", hint: "Takes turns from 6 AM to noon on a day one of your favorites plays, until kickoff." },
 { bit: 16, name: "On a date", hint: "Has every turn between games that day, each year." },
 ];

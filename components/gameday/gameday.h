@@ -1579,7 +1579,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool library_show_(const ::espn::LibItem &it);  // the picture card: starts reading its file
   void library_show_in_();                        // the card's file is in: puts it up
   void library_hide_();
-  void library_now_(uint32_t id, bool rot = false);  // Show now, or a row of the rotation: starts reading its file
+  void library_won_(const std::string &event_id, bool seen);  // the owner's team won: After your team wins
+  // Show now, or a row of the rotation: starts reading its file. False when
+  // nothing is on its way: the picture is gone, or its file didn't start to load.
+  bool library_now_(uint32_t id, bool rot = false);
   bool library_now_in_();           // Show now's file is in: puts it up
   void library_load_tick_();        // a piece of the file loading, each loop pass
   size_t library_load_held_() const;  // web server task: the block that load holds

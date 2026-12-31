@@ -733,6 +733,119 @@ static void test_turns() {
   CHECK(lib_next_turn(items, 0, 0, kNoClock) == -1);
 }
 
+// After your team wins: the pictures with the rule on take the wins in turn,
+// one a win, after the win's show.
+static void test_win() {
+  LibItem items[5] = {item(70, LIB_BETWEEN), item(71, LIB_WIN), item(72, LIB_WIN | LIB_BETWEEN), item(73, LIB_PIN),
+                      item(74, LIB_WIN)};
+  CHECK(lib_next_with(items, 5, 0, LIB_WIN) == 1);    // from the top
+  CHECK(lib_next_with(items, 5, 71, LIB_WIN) == 2);   // one that takes turns between games too
+  CHECK(lib_next_with(items, 5, 72, LIB_WIN) == 4);
+  CHECK(lib_next_with(items, 5, 74, LIB_WIN) == 1);   // round the end
+  CHECK(lib_next_with(items, 5, 70, LIB_WIN) == 1);   // after one without the rule
+  CHECK(lib_next_with(items, 5, 999, LIB_WIN) == 1);  // the last one since deleted: from the top
+  CHECK(lib_next_with(items + 1, 1, 71, LIB_WIN) == 0);  // one alone has every win
+  CHECK(lib_next_with(items, 1, 0, LIB_WIN) == -1);      // none has the rule
+  CHECK(lib_next_with(items, 0, 0, LIB_WIN) == -1);
+  // A picture on Between games only never follows a win, and one on After
+  // your team wins only takes no turn between games.
+  CHECK(lib_next_turn(items + 1, 1, 0, kNoClock) == -1);
+
+  using Step = LibWin::Step;
+  LibWin w;
+  CHECK(w.step(5000, false) == Step::WAIT);  // no win yet
+  CHECK(!w.won(0, 1000));                    // a read with no game number
+  CHECK(w.won(401547, 1000));
+  CHECK(!w.won(401547, 1500));  // the same final read again
+  CHECK(w.step(1000 + kLibWinAfterMs - 1, false) == Step::WAIT);  // the win's show starts first
+  CHECK(w.step(1000 + kLibWinAfterMs, true) == Step::WAIT);       // and has the screen
+  CHECK(w.step(60 * 1000, true) == Step::WAIT);
+  CHECK(w.step(61 * 1000, false) == Step::SHOW);
+  CHECK(w.step(62 * 1000, false) == Step::WAIT);  // once
+  CHECK(!w.won(401547, 90 * 1000));               // its final drawn again later
+  // The next game's win, with the screen busy past the limit: let go.
+  CHECK(w.won(401548, 100 * 1000));
+  const uint32_t due = 100 * 1000 + kLibWinAfterMs;
+  CHECK(w.step(due + kLibWinGiveUpMs - 1, true) == Step::WAIT);
+  CHECK(w.step(due + kLibWinGiveUpMs, true) == Step::DROP);
+  CHECK(w.step(due + kLibWinGiveUpMs + 1, false) == Step::WAIT);
+  // Past the limit with no tick in between (a picture in the owner's list
+  // had the screen): the first tick finds it free, and the win is still let go.
+  LibWin late;
+  CHECK(late.won(9, 1000));
+  CHECK(late.step(1000 + kLibWinAfterMs + kLibWinGiveUpMs + 5000, false) == Step::DROP);
+  CHECK(late.step(1000 + kLibWinAfterMs + kLibWinGiveUpMs + 6000, false) == Step::WAIT);
+  // Two favorites win before the first picture is up: a picture each, and
+  // the second win's own show is waited for too.
+  LibWin two;
+  CHECK(two.won(11, 1000));
+  CHECK(two.won(12, 3000));
+  CHECK(!two.won(11, 3500) && two.pending == 2);  // the first one drawn again after the second
+  CHECK(two.step(1000 + kLibWinAfterMs, false) == Step::WAIT);
+  CHECK(two.step(3000 + kLibWinAfterMs, false) == Step::SHOW);
+  CHECK(two.step(3000 + kLibWinAfterMs + 12000, false) == Step::SHOW);
+  CHECK(two.step(3000 + kLibWinAfterMs + 24000, false) == Step::WAIT);
+  // Each win has its own limit: one that waited 10 minutes behind a game is
+  // let go when a second win comes, and only the second gets a picture.
+  LibWin old;
+  CHECK(old.won(11, 1000));
+  for (uint32_t t = 10000; t <= 600000; t += 10000)
+    CHECK(old.step(t, true) == Step::WAIT);
+  CHECK(old.won(12, 601000));
+  CHECK(old.step(605000, false) == Step::DROP && old.pending == 1);
+  CHECK(old.step(605250, false) == Step::SHOW);
+  CHECK(old.step(605500, false) == Step::WAIT);
+  // A picture that didn't start to load: its win waits again and is tried
+  // after kLibWinRetryMs, not every tick, and still only within its limit.
+  LibWin again;
+  CHECK(again.won(41, 1000));
+  CHECK(again.step(5000, false) == Step::SHOW);
+  again.put_back(5000);
+  CHECK(again.pending == 1);
+  CHECK(again.step(5250, false) == Step::WAIT);
+  CHECK(again.step(5000 + kLibWinRetryMs - 1, false) == Step::WAIT);
+  CHECK(again.step(5000 + kLibWinRetryMs, false) == Step::SHOW);
+  again.put_back(5000 + kLibWinRetryMs);
+  CHECK(again.step(1000 + kLibWinAfterMs + kLibWinGiveUpMs, false) == Step::DROP && again.pending == 0);
+  // Put back ahead of a newer win, which keeps its place behind it.
+  LibWin order;
+  CHECK(order.won(51, 1000) && order.won(52, 2000));
+  CHECK(order.step(6000, false) == Step::SHOW);
+  order.put_back(6000, 1000);
+  CHECK(order.pending == 2 && order.due[0] == 1000 + kLibWinAfterMs && order.due[1] == 2000 + kLibWinAfterMs);
+
+  // Whose win it is. On the board of a followed team, that team's; with
+  // both sides favorites, either's; on a Live games board that follows no
+  // side, the winner being a favorite decides. A tie is nobody's.
+  CHECK(lib_win_ours(true, false, false, 3, false));
+  CHECK(!lib_win_ours(true, false, false, -3, false));  // the followed team lost
+  CHECK(!lib_win_ours(true, false, false, 0, false));
+  CHECK(!lib_win_ours(false, false, false, 3, false));  // the game goes on, or was over already
+  CHECK(lib_win_ours(true, false, true, -3, false));    // the other favorite won
+  CHECK(!lib_win_ours(true, false, true, 0, false));
+  CHECK(lib_win_ours(true, true, false, 3, true));      // Live games: a favorite won, on either side
+  CHECK(lib_win_ours(true, true, false, -3, true));
+  CHECK(!lib_win_ours(true, true, false, 3, false));    // nobody's team
+  CHECK(!lib_win_ours(true, true, false, 0, true));
+  CHECK(!lib_win_ours(false, true, false, 3, true));
+  // No more wait at once than kLibWinQueue.
+  LibWin many;
+  for (uint32_t e = 21; e <= 26; e++)
+    CHECK(many.won(e, 1000));
+  CHECK(many.pending == kLibWinQueue);
+  // A final nobody saw (the screen dark, a page picked) is remembered and
+  // brings no picture, nor when it is drawn again with the screen back on.
+  LibWin dark;
+  CHECK(!dark.won(31, 1000, false));
+  CHECK(!dark.won(31, 2000, true) && dark.pending == 0);
+  CHECK(dark.step(10 * 1000, false) == Step::WAIT);
+  // A longer wait for the plain final, and the millisecond clock going round.
+  LibWin r;
+  CHECK(r.won(7, 0xFFFFF000u, true, 10 * 1000));
+  CHECK(r.step(0xFFFFFFFFu, false) == Step::WAIT);
+  CHECK(r.step(0xFFFFF000u + 10 * 1000, false) == Step::SHOW);
+}
+
 // Which picture has the turn when two rules match: a picture dated today
 // takes every turn that day, ahead of the ones that take turns between
 // games, and dated pictures share the day among themselves.
@@ -868,7 +981,7 @@ static void test_change() {
   e.day = 1;
   CHECK(lib_change(it, e, &why) && it.month == 1 && it.day == 1);
   // A rule this build doesn't play is refused, the rest of the change too.
-  const uint8_t unplayed[] = {LIB_WIN, LIB_TIME, LIB_PIN, 64, 128, 255};
+  const uint8_t unplayed[] = {LIB_TIME, LIB_PIN, 64, 128, 255};
   for (uint8_t r : unplayed) {
     LibChange u;
     u.has_rules = true;
@@ -1358,12 +1471,23 @@ static void test_try_lookups() {
   CHECK(s.try_find(ib, it) == 1 && it.id == ib && std::strcmp(it.name, "B") == 0);
   CHECK(s.try_find(4242, it) == 0);
   CHECK(s.try_next_turn(ia, kNoClock, it) == 1 && it.id == ib);
+  // After your team wins: none has it on, then B does, saved through a set.
+  CHECK(s.try_next_with(0, LIB_WIN, it) == 0);
+  LibChange win;
+  win.has_rules = true;
+  win.rules = LIB_WIN;
+  const char *why = nullptr;
+  CHECK(s.change(ib, win, &why) == MediaStore::Change::SAVED);
+  CHECK(s.try_next_with(0, LIB_WIN, it) == 1 && it.id == ib && it.rules == LIB_WIN);
+  CHECK(s.try_next_with(ib, LIB_WIN, it) == 1 && it.id == ib);  // one alone has every win
+  CHECK(s.try_next_turn(ib, kNoClock, it) == 1 && it.id == ia);  // and B has no turn between games now
   {
     std::lock_guard<std::mutex> held(s.lock());
     LibItem untouched;
     untouched.id = 7;
     CHECK(s.try_find(ia, untouched) == -1 && untouched.id == 7);
     CHECK(s.try_next_turn(0, kNoClock, untouched) == -1 && untouched.id == 7);
+    CHECK(s.try_next_with(0, LIB_WIN, untouched) == -1 && untouched.id == 7);
     CHECK(s.count() == 2);  // count() takes no lock
   }
   s.remove(ia);
@@ -1822,6 +1946,7 @@ int main() {
   test_rename_delete_restart();
   test_turns();
   test_rule_order();
+  test_win();
   test_morning();
   test_change();
   test_parse_rules();

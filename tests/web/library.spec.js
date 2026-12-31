@@ -665,6 +665,43 @@ test("Game day morning is a switch on the sheet, and its pictures get a row in W
   await expect(sheet.getByRole("switch", { name: "On a date" })).toBeVisible();
 });
 
+test("After your team wins is a switch on the sheet, and its pictures get a row in What plays when", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Trophy" }] });
+  await page.goto("/#pictures");
+  const tiles = page.locator(".libtile .libwhat");
+  await page.locator(".libtile").nth(1).click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  // The switches in the order of the rules the panel plays.
+  await expect(sheet.locator("[data-rules] .ctl > label")).toHaveText([/^Between games/, /^After your team wins/, /^Game day morning/, /^On a date/, /^Date/]);
+  const won = sheet.getByRole("switch", { name: "After your team wins" });
+  await expect(won).toHaveAttribute("aria-checked", "false");
+  await won.click();
+  await expect(won).toHaveAttribute("aria-checked", "true");
+  await expect(tiles.nth(1)).toHaveText("Between games, After your team wins");
+  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "3" });
+  await sheet.getByRole("switch", { name: "Between games" }).click();
+  await expect(tiles.nth(1)).toHaveText("After your team wins");
+  await expect.poll(async () => (await libDoc(request)).items[1]).toMatchObject({ r: 2 });
+  await page.keyboard.press("Escape");
+  await tab(page, "display");
+  await tab(page, "pictures");
+  await expect(page.locator("#whenList label")).toHaveText([/^Between games\s*Fireworks$/, /^After your team wins\s*Trophy$/]);
+
+  // Firmware from before the rule: no switch for it, and a picture with only
+  // it on says Not playing.
+  await page.route("**/gameday/library?_=*", async (route) => {
+    const j = await (await route.fetch()).json();
+    j.rules = 21;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(j) });
+  });
+  await page.goto("/#pictures");
+  await page.reload();
+  await expect(tiles.nth(1)).toHaveText("Not playing");
+  await page.locator(".libtile").nth(1).click();
+  await expect(sheet.getByRole("switch", { name: "After your team wins" })).toHaveCount(0);
+  await expect(sheet.getByRole("switch", { name: "Game day morning" })).toBeVisible();
+});
+
 test("a panel without play rules shows no switches, and a refused rule leaves the switch as it was", async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "Tree" }] });
   // Firmware before play rules sends no rules and no r: every picture takes turns.
