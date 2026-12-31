@@ -1,1 +1,1 @@
-- new: ⛳ Pick how the **Golf** page's leaderboard looks, on any panel size: **Spotlight**, where the leader stands out and the rest race, or **Broadcast**, a table like the one on TV with a tall gold row for whoever leads alone. **Look** in Golf has both, and 128x128 and 256x64 screens start on Broadcast
+- new: ⛳ Pick how the **Golf** page's leaderboard looks, on any panel size, with **Look** in Golf: **Spotlight**, where the leader stands out and the rest race for the pin, or **Broadcast**, a table like the one on TV. Your panel keeps the look it has now until you pick
