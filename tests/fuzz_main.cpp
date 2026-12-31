@@ -62,8 +62,10 @@ void on_abort(int) {
   raise(SIGABRT);
 }
 
+constexpr unsigned kInputSeconds = 60;  // the Makefile's -timeout
+
 void on_alarm(int) {
-  fprintf(stderr, "Timeout: one input ran over 10 seconds\n");
+  fprintf(stderr, "Timeout: one input ran over %u seconds\n", kInputSeconds);
   save_current();
   _exit(1);
 }
@@ -219,7 +221,7 @@ int main(int argc, char **argv) {
   // Each seed as it is first, then mutants until the time is up.
   for (const auto &s : seeds) {
     current = s;
-    alarm(10);
+    alarm(kInputSeconds);
     LLVMFuzzerTestOneInput(current.data(), current.size());
   }
   if (seconds <= 0) {
@@ -234,7 +236,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 64; i++, runs++) {
       current = seeds[m.below(seeds.size())];
       m.mutate(current, seeds, (size_t) max_len);
-      alarm(10);
+      alarm(kInputSeconds);
       LLVMFuzzerTestOneInput(current.data(), current.size());
     }
   }

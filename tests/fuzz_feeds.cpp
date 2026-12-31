@@ -332,19 +332,61 @@ std::vector<int32_t> wx_clocks(const WxForecast &f, int64_t now) {
   return out;
 }
 
+constexpr int16_t kWxSizes[4][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
+
+// The posters, whatever the readings, drawn inside the frame. They take far
+// longer to draw than any other look, so each clock draws two frames, in F and
+// C by turns: the next turn of the round, and its slide in.
+size_t wx_posters_run(const WxForecast &f, int64_t now, const int16_t (&size)[2], uint8_t knobs) {
+  WxPageIn in;
+  in.town = true;
+  in.fresh = true;
+  in.look = WxLook::POSTERS;
+  in.w = size[0];
+  in.h = size[1];
+  in.fahrenheit = (knobs & 1) != 0;
+  std::vector<uint16_t> px((size_t) in.w * in.h);
+  F1Frame fr;
+  fr.w = in.w;
+  fr.h = in.h;
+  fr.px = px.data();
+  // From the first poster, whatever the input before this one left up
+  WxpKeep &keep = wx_posters_keep(in.w, in.h);
+  keep.up = false;
+  keep.turns = 0;
+  size_t n = 0;
+  uint32_t at_ms = 0;
+  for (int32_t now_min : wx_clocks(f, now)) {
+    in.now_min = now_min;
+    in.epoch = (int64_t) now_min * 60;
+    in.fahrenheit = !in.fahrenheit;
+    WxPageView v;
+    wx_page_compose(in, f, v);
+    if (v.screen != WxPageScreen::SKY)
+      continue;
+    WxsTexts out;
+    wx_page_draw(fr, v, at_ms, out);
+    wx_page_draw(fr, v, at_ms + kWxpSlideMs / 2, out);
+    // Under kWxpAwayMs on, which would start the round over, with the turn up
+    at_ms += 1000;
+    keep.since = at_ms - kWxpTurnMs;
+    n += px[0] + v.posters.have;
+  }
+  return n;
+}
+
 size_t wx_pages(const WxForecast &f, int64_t now, uint8_t knobs) {
   size_t n = 0;
   for (int32_t now_min : wx_clocks(f, now))
     for (int k = 0; k < 9; k++) {
       // Each screen size in F and C, then a message
-      static const int16_t kSizes[4][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
       WxPageIn in;
       in.town = true;
       in.fresh = k < 8;
       in.trouble = (knobs & 8) != 0 ? Trouble::WEATHER : Trouble::NONE;
       in.fahrenheit = (k & 1) != 0;
-      in.w = kSizes[(k >> 1) & 3][0];
-      in.h = kSizes[(k >> 1) & 3][1];
+      in.w = kWxSizes[(k >> 1) & 3][0];
+      in.h = kWxSizes[(k >> 1) & 3][1];
       in.now_min = now_min;
       in.epoch = (int64_t) now_min * 60 + (knobs & 3) * 13;
       WxPageView v;
@@ -391,21 +433,6 @@ size_t wx_pages(const WxForecast &f, int64_t now, uint8_t knobs) {
           }
         n += out.n;
       }
-      // The posters: whatever the readings, drawn inside the frame, the turns
-      // moving on
-      in.look = WxLook::POSTERS;
-      wx_page_compose(in, f, v);
-      if (v.screen == WxPageScreen::SKY && v.look == WxLook::POSTERS) {
-        static uint16_t px[256 * 128];
-        F1Frame fr;
-        fr.w = in.w;
-        fr.h = in.h;
-        fr.px = px;
-        WxsTexts out;
-        for (uint32_t ms : {0u, 1900u, 3800u, 5100u})
-          wx_page_draw(fr, v, (uint32_t) (now_min & 0xFFFF) * 7u + ms, out);
-        n += px[0] + v.posters.have;
-      }
       in.look = WxLook::SKY;
       // Every fact the line takes turns on, not only the one up now
       const WxLine l = wx_line_facts(in, f);
@@ -449,6 +476,8 @@ size_t wx_run(const WxPlace &place, bool place_ok, const WxForecast &f, bool for
     n += wx_ticker_text(f.t10, fahrenheit, wx_words(f.code, true)).size();
   }
   n += wx_pages(f, now, knobs);
+  for (const auto &size : kWxSizes)
+    n += wx_posters_run(f, now, size, knobs);
   // After midnight, until the next read: a day on, two, and one too many.
   for (int32_t ahead : {1, 2, 5}) {
     WxForecast rolled = f;
