@@ -8322,6 +8322,14 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   if (this->standby_ || (this->showing_ == ::espn::Showing::PICKED && !this->wxp_watch_()))
     celeb = ::espn::CelebPlan{};
   this->team_score_(celeb);  // Team up: the other panels celebrate it too
+#ifdef USE_STORAGE_AREA
+  // After your team wins (media_lib.h): a library picture follows the win
+  // of the side the board follows, or of either side when both are
+  // favorites. Not for a final read while nobody could see the board.
+  if (!neutral && !this->standby_ && !(this->showing_ == ::espn::Showing::PICKED && !this->wxp_watch_()) &&
+      ::espn::ends_game(this->prev_, g) && (rival ? ::espn::celeb_margin(g) != 0 : ::espn::celeb_team_won(g)))
+    this->library_won_(g.event_id);
+#endif
   // One of two or four games up may have been read to its end before the
   // board's own read, or be read after it: one win screen for both.
   const bool wins = ::espn::splash_wins(splash);

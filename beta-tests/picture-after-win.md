@@ -1,0 +1,3 @@
+- try: On the device page's **Pictures** tab, tap a picture and turn on **After your team wins**. When one of your favorites wins, the picture comes up once, a few seconds after the win screen
+- try: Turn it on for two pictures. The next two wins get one each
+- bench: A win under two or four live games, and one with a sport's page up, still gets its picture after the win screen

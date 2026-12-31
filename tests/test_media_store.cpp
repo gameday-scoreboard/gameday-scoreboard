@@ -736,6 +736,49 @@ static void test_turns() {
 // Which picture has the turn when two rules match: a picture dated today
 // takes every turn that day, ahead of the ones that take turns between
 // games, and dated pictures share the day among themselves.
+// After your team wins: the pictures with the rule on take the wins in turn,
+// one a win, after the win's show.
+static void test_win() {
+  LibItem items[5] = {item(70, LIB_BETWEEN), item(71, LIB_WIN), item(72, LIB_WIN | LIB_BETWEEN), item(73, LIB_PIN),
+                      item(74, LIB_WIN)};
+  CHECK(lib_next_with(items, 5, 0, LIB_WIN) == 1);    // from the top
+  CHECK(lib_next_with(items, 5, 71, LIB_WIN) == 2);   // one that takes turns between games too
+  CHECK(lib_next_with(items, 5, 72, LIB_WIN) == 4);
+  CHECK(lib_next_with(items, 5, 74, LIB_WIN) == 1);   // round the end
+  CHECK(lib_next_with(items, 5, 70, LIB_WIN) == 1);   // after one without the rule
+  CHECK(lib_next_with(items, 5, 999, LIB_WIN) == 1);  // the last one since deleted: from the top
+  CHECK(lib_next_with(items + 1, 1, 71, LIB_WIN) == 0);  // one alone has every win
+  CHECK(lib_next_with(items, 1, 0, LIB_WIN) == -1);      // none has the rule
+  CHECK(lib_next_with(items, 0, 0, LIB_WIN) == -1);
+  // A picture on Between games only never follows a win, and one on After
+  // your team wins only takes no turn between games.
+  CHECK(lib_next_turn(items + 1, 1, 0, kNoClock) == -1);
+
+  using Step = LibWin::Step;
+  LibWin w;
+  CHECK(w.step(5000, false) == Step::WAIT);  // no win yet
+  CHECK(!w.won(0, 1000));                    // a read with no game number
+  CHECK(w.won(401547, 1000));
+  CHECK(!w.won(401547, 1500));  // the same final read again
+  CHECK(w.step(1000 + kLibWinAfterMs - 1, false) == Step::WAIT);  // the win's show starts first
+  CHECK(w.step(1000 + kLibWinAfterMs, true) == Step::WAIT);       // and has the screen
+  CHECK(w.step(60 * 1000, true) == Step::WAIT);
+  CHECK(w.step(61 * 1000, false) == Step::SHOW);
+  CHECK(w.step(62 * 1000, false) == Step::WAIT);  // once
+  CHECK(!w.won(401547, 90 * 1000));               // its final drawn again later
+  // The next game's win, with the screen busy past the limit: let go.
+  CHECK(w.won(401548, 100 * 1000));
+  const uint32_t due = 100 * 1000 + kLibWinAfterMs;
+  CHECK(w.step(due + kLibWinGiveUpMs - 1, true) == Step::WAIT);
+  CHECK(w.step(due + kLibWinGiveUpMs, true) == Step::DROP);
+  CHECK(w.step(due + kLibWinGiveUpMs + 1, false) == Step::WAIT);
+  // A longer wait for the plain final, and the millisecond clock going round.
+  LibWin r;
+  CHECK(r.won(7, 0xFFFFF000u, 10 * 1000));
+  CHECK(r.step(0xFFFFFFFFu, false) == Step::WAIT);
+  CHECK(r.step(0xFFFFF000u + 10 * 1000, false) == Step::SHOW);
+}
+
 static void test_rule_order() {
   // 20 and 23 take turns between games, 21 is dated Dec 25, 22 is dated
   // Dec 25 and takes turns between games too, 24 is dated Jul 4 only.
@@ -868,7 +911,7 @@ static void test_change() {
   e.day = 1;
   CHECK(lib_change(it, e, &why) && it.month == 1 && it.day == 1);
   // A rule this build doesn't play is refused, the rest of the change too.
-  const uint8_t unplayed[] = {LIB_WIN, LIB_TIME, LIB_PIN, 64, 128, 255};
+  const uint8_t unplayed[] = {LIB_TIME, LIB_PIN, 64, 128, 255};
   for (uint8_t r : unplayed) {
     LibChange u;
     u.has_rules = true;
@@ -1358,12 +1401,23 @@ static void test_try_lookups() {
   CHECK(s.try_find(ib, it) == 1 && it.id == ib && std::strcmp(it.name, "B") == 0);
   CHECK(s.try_find(4242, it) == 0);
   CHECK(s.try_next_turn(ia, kNoClock, it) == 1 && it.id == ib);
+  // After your team wins: none has it on, then B does, saved through a set.
+  CHECK(s.try_next_with(0, LIB_WIN, it) == 0);
+  LibChange win;
+  win.has_rules = true;
+  win.rules = LIB_WIN;
+  const char *why = nullptr;
+  CHECK(s.change(ib, win, &why) == MediaStore::Change::SAVED);
+  CHECK(s.try_next_with(0, LIB_WIN, it) == 1 && it.id == ib && it.rules == LIB_WIN);
+  CHECK(s.try_next_with(ib, LIB_WIN, it) == 1 && it.id == ib);  // one alone has every win
+  CHECK(s.try_next_turn(ib, kNoClock, it) == 1 && it.id == ia);  // and B has no turn between games now
   {
     std::lock_guard<std::mutex> held(s.lock());
     LibItem untouched;
     untouched.id = 7;
     CHECK(s.try_find(ia, untouched) == -1 && untouched.id == 7);
     CHECK(s.try_next_turn(0, kNoClock, untouched) == -1 && untouched.id == 7);
+    CHECK(s.try_next_with(0, LIB_WIN, untouched) == -1 && untouched.id == 7);
     CHECK(s.count() == 2);  // count() takes no lock
   }
   s.remove(ia);
@@ -1822,6 +1876,7 @@ int main() {
   test_rename_delete_restart();
   test_turns();
   test_rule_order();
+  test_win();
   test_morning();
   test_change();
   test_parse_rules();

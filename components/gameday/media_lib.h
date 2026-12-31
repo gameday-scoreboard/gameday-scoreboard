@@ -44,7 +44,7 @@ enum LibRule : uint8_t {
 // The rules this build plays, the only ones a set may turn on. The list
 // (GET /gameday/library) sends it as "rules", so a page or an app shows a
 // switch only for a rule the panel plays.
-constexpr uint8_t kLibRulesPlayed = LIB_BETWEEN | LIB_MORNING | LIB_DATE;
+constexpr uint8_t kLibRulesPlayed = LIB_BETWEEN | LIB_WIN | LIB_MORNING | LIB_DATE;
 
 // One picture in the library, as kept in its index file (media_store.cpp).
 struct LibItem {
@@ -255,6 +255,59 @@ inline int lib_next_turn(const LibItem *items, int n, uint32_t after, const LibN
     }
   return -1;
 }
+
+// The index of the next picture with `rule` on after the one whose id is
+// `after`, going round the end, or -1 when none has it. An `after` the list
+// doesn't hold (0, or a picture since deleted) starts from the top.
+inline int lib_next_with(const LibItem *items, int n, uint32_t after, uint8_t rule) {
+  int start = -1;
+  for (int i = 0; i < n && after != 0; i++)
+    if (items[i].id == after) {
+      start = i;
+      break;
+    }
+  for (int k = 1; k <= n; k++) {
+    const int j = (start + k) % n;
+    if (items[j].rules & rule)
+      return j;
+  }
+  return -1;
+}
+
+// After your team wins: one picture for each win, the pictures with the
+// rule on taking the wins in turn. The picture waits for the win's own show
+// to end (busy), and a win it couldn't follow within kLibWinGiveUpMs is
+// let go: a picture long after the final would come from nowhere.
+constexpr uint32_t kLibWinAfterMs = 3 * 1000;         // after the read that ended the game, at the soonest
+constexpr uint32_t kLibWinGiveUpMs = 10 * 60 * 1000;  // of waiting past that
+struct LibWin {
+  uint32_t event{0};    // the last game a win was taken for, once however often its final is read
+  uint32_t last_id{0};  // the picture the last win had
+  uint32_t due_ms{0};   // when the picture may come up
+  bool waiting{false};
+
+  // The owner's team won the game `event_id` (ESPN's number; 0 is no game).
+  // False for a win already taken.
+  bool won(uint32_t event_id, uint32_t now_ms, uint32_t after_ms = kLibWinAfterMs) {
+    if (event_id == 0 || event_id == this->event)
+      return false;
+    this->event = event_id;
+    this->due_ms = now_ms + after_ms;
+    this->waiting = true;
+    return true;
+  }
+  enum class Step : uint8_t { WAIT, SHOW, DROP };
+  // What to do this tick. busy: the win's show, a live game or another
+  // picture has the screen. SHOW and DROP end the wait.
+  Step step(uint32_t now_ms, bool busy) {
+    if (!this->waiting || (int32_t) (now_ms - this->due_ms) < 0)
+      return Step::WAIT;
+    if (busy && now_ms - this->due_ms < kLibWinGiveUpMs)
+      return Step::WAIT;
+    this->waiting = false;
+    return busy ? Step::DROP : Step::SHOW;
+  }
+};
 
 // A change to a picture, from POST /gameday/library?set=ID: each field
 // only when the request carries it.

@@ -45,6 +45,7 @@ struct GamedayComponent::LibView {
   bool load_now{false};
   uint16_t load_pieces{0};
   uint32_t load_max_us{0};  // the longest piece, for the log
+  ::espn::LibWin win;       // After your team wins: the win a picture waits to follow
 };
 
 namespace {
@@ -139,6 +140,18 @@ void GamedayComponent::library_hide_() {
   this->pictures_.hide();
   this->pic_shown_ = false;
   this->fire_action_("picture");
+}
+
+// The owner's team won the game on the board (emit_): a picture with After
+// your team wins on comes up once the win's own show is over (library_tick_).
+void GamedayComponent::library_won_(const std::string &event_id) {
+  LibView *v = this->lib_view_;
+  if (v == nullptr || !this->library_playing_())
+    return;
+  // With Celebrations off the plain final has the board first.
+  const bool off = this->celebrations() == ::espn::CelebLevel::OFF;
+  if (v->win.won(::espn::spot_event(event_id), millis(), off ? ::espn::kPlainFinalMs : ::espn::kLibWinAfterMs))
+    ESP_LOGI(TAG, "After your team wins: event %s, a picture follows the win", event_id.c_str());
 }
 
 bool GamedayComponent::show_now_up() const { return this->lib_view_ != nullptr && this->lib_view_->now_id != 0; }
@@ -391,6 +404,32 @@ void GamedayComponent::library_tick_() {
       v->last_id = v->prev_id;
     }
     return;
+  }
+  // After your team wins: over the board like Show now, for the picture's
+  // time, once the win's show is over and no game is on. It plays in the
+  // picture card's place, so Show between games has to be on.
+  if (v->win.waiting) {
+    const bool busy = !this->card_between_(now, true) || this->sport_.wins.n != 0 || this->walk_off_win_ms_ != 0;
+    LibItem won;
+    const int any = busy ? 0 : this->media_->try_next_with(v->win.last_id, ::espn::LIB_WIN, won);
+    if (any < 0)
+      return;
+    switch (v->win.step(now, busy)) {
+      case ::espn::LibWin::Step::SHOW:
+        if (any == 0 || !this->card_on(::espn::Card::PICTURE)) {
+          ESP_LOGI(TAG, "After your team wins: %s", any == 0 ? "no picture has it on" : "Show between games is off");
+          break;
+        }
+        v->win.last_id = won.id;
+        ESP_LOGI(TAG, "After your team wins: \"%s\" (%u)", won.name, (unsigned) won.id);
+        this->library_now_(won.id);
+        return;
+      case ::espn::LibWin::Step::DROP:
+        ESP_LOGI(TAG, "After your team wins: the screen stayed busy, no picture for this win");
+        break;
+      default:
+        break;
+    }
   }
   // The date and morning rules play by the panel's local time, once the
   // clock is set.

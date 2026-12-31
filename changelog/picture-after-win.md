@@ -1,0 +1,1 @@
+- new: 🏆 A picture on the **Pictures** tab can play **After your team wins**: turn it on under **When it plays** and it comes up once after the final, each win taking the next picture
