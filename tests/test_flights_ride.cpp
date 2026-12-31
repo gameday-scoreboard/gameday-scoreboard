@@ -123,6 +123,26 @@ int main() {
           fl_draw_look(FlLook::RIDE, f, all.s);
           CHECK(mean(f, 0, a.h) > 3);
         }
+    // Nothing of the scene beside it: only the words, their arrow and the line
+    if (a.w < f.w)
+      for (float trk = 0; trk < 360; trk += 20) {
+        Scene night = sc;
+        night.s.sky = &night.sky, night.s.route = &night.route;
+        night.sky.p[0].track = trk;
+        night.s.utc = kNight;
+        fl_draw_look(FlLook::RIDE, f, night.s);
+        int stray = 0;
+        for (int y = 0; y < f.h; y++)
+          for (int x = a.w + 3; x < f.w; x++) {
+            bool word = y >= 43 && y < 53 && x < a.w + 16;  // the arrow
+            for (int i = 0; i < f.nt; i++)
+              word = word || (y >= f.t[i].y - 1 && y < f.t[i].y + 17);
+            stray += !word && g_px[y * f.w + x] != 0;
+          }
+        for (int y = 0; y < f.h; y++)
+          stray += g_px[y * f.w + a.w] != 0;
+        CHECK(stray == 0);
+      }
     // A quiet sky says so
     CHECK(text(f, "Quiet sky") == nullptr);
     sc.s.quiet = true;

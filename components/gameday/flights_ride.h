@@ -585,6 +585,9 @@ inline void ride(F1Frame &f, const FlScene &s) {
   if (ft > 16000) ride_draw_clouds(l, v, t, ride_ease(ft, 16000, 21000));
   ride_draw_plane(l, v, t, p, s.ms);
   if (f.h > 64) ride_shade(l);
+  // Stars and lights are added past the scene's edge: the words' side is black
+  if (v.at.w < l.w)
+    for (int y = 0; y < l.h; y++) memset(l.c[y * l.w + v.at.w], 0, (size_t) (l.w - v.at.w) * 3);
   show(f, l);
   f.nt = 0;
   ride_words(f, s, v.at);
