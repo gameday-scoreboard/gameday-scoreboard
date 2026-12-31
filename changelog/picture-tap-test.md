@@ -1,2 +1,1 @@
 - fix: 👆 On the device page, the live picture no longer comes back tiny for a moment after **Back**, so your next tap opens the part you meant
-- summary: The live picture on the device page comes back full size after Back, so your next tap opens the part you meant.
