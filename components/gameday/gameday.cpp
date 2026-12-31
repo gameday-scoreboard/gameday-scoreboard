@@ -1221,21 +1221,19 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   // A sport playlist playing that gained or lost a sport or a team, or a
   // playlist that became one or stopped being one: it plays again.
   const ::espn::LeagueMask sport_now = this->sport_list_();
+  const bool edited = ::espn::lists_only_edited(old_names, new_names, active_was, active, restore);
   if (sport_was != 0 && sport_now == 0) {
     // play_list_ asks what was playing, and by now that is no sport: it would
     // leave Live games' finals turning over the favorites' games. So the board
-    // starts over here, with a dark panel left dark.
+    // starts over here.
     this->wake_owner_pick_();
     this->board_ready_ = false;
     this->board_pending_ms_ = millis() == 0 ? 1 : millis();
-    this->restart_board_(true, false);
+    this->restart_board_(true, !edited);
     return;
   }
   if ((sport_was != 0 || sport_now != 0) &&
       (sport_was != sport_now || this->sport_list_teams_() != sport_teams_was || (active != 0) != was_active)) {
-    // An edit of the playlist playing leaves a dark panel dark. list= naming
-    // another one to play is a pick, which lights it.
-    const bool edited = ::espn::list_place_after(old_names, new_names, active_was, restore) == active;
     this->wake_owner_pick_();
     this->set_active_list_(active, false, !edited);
     return;
@@ -1243,10 +1241,14 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   // A rename alone plays the same teams, so the board stays as it is.
   if (this->favorites_mode_() &&
       ((active != 0) != was_active || mask != active_mask || p.sport != sport_before ||
-       this->prefs_tourney_.tourney != tourney_before))
-    this->set_active_list_(active, false);  // other teams play now: pick again
-  else
+       this->prefs_tourney_.tourney != tourney_before)) {
+    // Other teams play now: pick again. With a button-only team in use the
+    // playlist's sports come back here, which restarts the board.
+    this->wake_owner_pick_();
+    this->set_active_list_(active, false, !edited);
+  } else {
     this->rebuild_state_(&this->last_fields_);
+  }
 }
 
 // From the page, Home Assistant or the remote (announce: the name goes up on

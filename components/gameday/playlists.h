@@ -450,6 +450,15 @@ inline int list_place_after(const std::vector<std::string> &before, const std::v
   return 0;
 }
 
+// True when posting the playlists again was an edit, and no pick: what plays
+// now (playlist now, 0 for none) is what played before (playlist was), under
+// its old name or its new one, or it was deleted. An edit leaves a dark panel
+// dark; list= naming another playlist is a pick, which lights it.
+inline bool lists_only_edited(const std::vector<std::string> &before, const std::vector<ListName> &after, int was,
+                              int now, bool restore = false) {
+  return list_place_after(before, after, was, restore) == now;
+}
+
 // Takes the '@was:' off the end of a playlist's text (its teams or effects,
 // after the '='), into its name. The comma before it stays: an empty token.
 inline ListName list_take_was(const std::string &name, std::string &body) {

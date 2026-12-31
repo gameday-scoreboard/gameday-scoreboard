@@ -1059,7 +1059,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void save_playing_(uint8_t n, uint8_t row, uint8_t tourney);
   // Plays playlist n, sport row or tournament row tourney (one of them, or
   // none for every favorite). owner_pick as for restart_board_: false when a
-  // schedule or the end of a tournament row changes it.
+  // schedule, the end of a tournament row or an edit of the playlist playing
+  // changes it.
   void play_list_(uint8_t n, uint8_t row, bool announce, uint8_t tourney = 0, bool owner_pick = true);
   // t: 1 up, one of tourney_rows_(); refused (and logged) when not offered now.
   void set_tourney_row_(uint8_t t, bool announce);
@@ -3323,7 +3324,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Clears the board and scans again now, for a change in what the mode
   // follows. The caller starts the boot screen hold first. keep_cards false
   // drops the favorites' cards too, so nothing old shows. owner_pick false
-  // is the panel's own restart: no lighting a dark panel, no ending effects
+  // is the panel's own restart, or an edit of what plays: no lighting a dark panel, no ending effects
   // between games.
   void restart_board_(bool keep_cards = true, bool owner_pick = true);
   // Live games starting over: favorite #1's card the panel already read goes

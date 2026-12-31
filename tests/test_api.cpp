@@ -691,20 +691,20 @@ void test_timed_changes_leave_the_panel_off() {
   check("set_mode_", "owner_pick", 1);
 }
 
-// Editing the playlist playing plays it again, and only list= naming another
-// one is a pick that may light a dark panel. set_lists_'s first
-// set_active_list_ call is the one for a playlist with sports; the second, for
-// playlists of teams, never reaches restart_board_.
+// Posting the playlists plays the one playing again, and each way there passes
+// on whether that was an edit or a pick (playlists.h lists_only_edited, tested
+// in test_set): an edit leaves a dark panel dark.
 void test_playlist_edit_leaves_the_panel_off() {
   const std::string body = function_body(strip_comments(slurp(kSource)), "void GamedayComponent::set_lists_(");
-  SCHECK(body.find("const bool edited = ::espn::list_place_after(old_names, new_names, active_was, restore) == active;") !=
-             std::string::npos,
-         "set_lists_ no longer tells an edit of the playlist playing from a pick");
-  const auto plays = calls_to(body, "set_active_list_");
-  SCHECK(plays.size() == 2, "the source scan found %zu of set_lists_'s 2 set_active_list_ calls; update test_api.cpp",
-         plays.size());
-  SCHECK(!plays.empty() && plays[0].size() == 3 && plays[0].back() == "!edited",
-         "set_lists_: an edit of a playlist with sports doesn't pass owner_pick !edited");
+  const std::vector<std::pair<std::string, size_t>> steps = {{"set_active_list_", 3}, {"restart_board_", 2}};
+  size_t found = 0;
+  for (const auto &[name, count] : steps)
+    for (const auto &args : calls_to(body, name)) {
+      found++;
+      SCHECK(args.size() == count && args.back() == "!edited", "set_lists_'s %s call doesn't pass owner_pick !edited",
+             name.c_str());
+    }
+  SCHECK(found >= 3, "the source scan found %zu of set_lists_'s 3 calls; update test_api.cpp", found);
 }
 
 // The schedule's flash writes in the order test_schedule_walk's power cuts
