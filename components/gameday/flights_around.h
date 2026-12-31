@@ -199,10 +199,10 @@ inline void ar_side(F1Frame &f, float cx, float cy, uint8_t kind, uint32_t rgb, 
     }
 }
 
-// The horizon's columns for a frame, too much for the loop task's stack. Main
-// loop only, made once in PSRAM.
+// The horizon's columns for a frame, too much for the loop task's stack, and
+// the view, carried from frame to frame. Main loop only, made once in PSRAM.
 constexpr int kArWide = 256;
-struct ArColumns { ArTown town[kArWide]; uint16_t glow[kArWide]; };
+struct ArColumns { ArTown town[kArWide]; uint16_t glow[kArWide]; ArView view; };
 inline ArColumns &ar_columns() {
   static ArColumns *c = nullptr;
   if (c == nullptr) c = new (psram_alloc(sizeof(ArColumns))) ArColumns;
@@ -342,7 +342,7 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
 }
 
 inline void around(F1Frame &f, const FlScene &s) {
-  static ArView v;  // carried from frame to frame: the speed depends on the planes
+  ArView &v = ar_columns().view;  // the turn's speed depends on the planes
   ar_turn(v, s, s.look_ms);
   ar_look_round(v.place, s);
   around_at(f, s, v);
