@@ -173,9 +173,9 @@ def resolve_metros(metros, rows):
     placed = set()
     out = []
     for m in metros:
-        refs = []
+        refs, first = [], set()
         for ref in m["refs"]:
-            lg, _, abbr = ref.partition(":")
+            lg, _, abbr = ref.removesuffix("!").partition(":")
             if lg in COLLEGE:
                 raise SystemExit(f"home_metros.txt:{m['line']}: {ref} is a college team; colleges go by state")
             tid = by_abbr.get((lg, abbr))
@@ -185,11 +185,13 @@ def resolve_metros(metros, rows):
                 raise SystemExit(f"home_metros.txt:{m['line']}: {ref} is listed twice")
             refs.append((lg, tid))
             placed.add((lg, tid))
+            if ref.endswith("!"):
+                first.add((lg, tid))
             if tid in at_home and LEAGUES[lg]["sport"] == "SOCCER":
                 cups = [ref for ref in in_cup if ref[1] == tid]
                 placed.update(cups)
                 refs += cups if lg not in ON else []
-        refs.sort(key=lambda r: order.index(r[0]))  # stable: a league keeps its own order
+        refs.sort(key=lambda r: (r not in first, order.index(r[0])))  # stable: a league keeps its own order
         out.append({"name": m["name"], "region": m["region"], "country": m["country"],
                     "lat": m["lat"], "lon": m["lon"], "teams": [f"{lg}:{tid}" for lg, tid in refs]})
     missing = [f"{lg}:{abbr} ({name})" for lg, tid, abbr, name in rows
@@ -403,6 +405,8 @@ def run_cases(table, cases):
         want = (c["metro"], seen(c["teams"]))
         if got != want:
             bad.append(f"{c['city']}: got {got}, want {want}")
+        elif "first" in c and seen([c["first"]]) and m["teams"][0] != c["first"]:
+            bad.append(f"{c['city']}: {m['teams'][0]} is first, want {c['first']}")
     for c in cases["states"]:
         s = state_colleges(table, c["state"])
         code = s["code"] if s else None
@@ -459,6 +463,10 @@ def selftest():
     got = resolve_metros(metros, rows)[0]["teams"]
     assert [ref for ref in got if ref.split(":")[0] in ("nfl", "mlb", "mls", "epl", "nba", "wnba", "nhl")] == [
         "nfl:6", "mlb:1", "mls:1", "epl:1", "nba:6", "wnba:1", "nhl:1"], got
+
+    # A ! puts a team ahead of the leagues before its own.
+    metros, _o, _k = parse_metros(base.replace("nba:DAL", "nba:DAL!") + every + "\n")
+    assert resolve_metros(metros, rows)[0]["teams"][:2] == ["nba:6", "nfl:6"]
 
     # A cup's club is its own league's team, and the cup's while that league is off.
     was, ON[:] = ON[:], ["epl", "ucl"]
