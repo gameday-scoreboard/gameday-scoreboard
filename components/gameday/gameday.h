@@ -2225,13 +2225,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t scenes;  // a bit per ::espn::GolfScene, at least one
     uint8_t pinned;  // 1: Golf picked under Showing
     uint8_t moments_off;  // 1: the moments don't cut in. 0 (a spare byte before) is on
-    uint8_t spare[5];
+    uint8_t look;  // golflook, a ::espn::GolfPageLook. 0 (a spare byte before) is not picked
+    uint8_t spare[4];
   } __attribute__((packed));
   static_assert(sizeof(PrefsGolfPage) == 8,
                 "PrefsGolfPage is saved: a new size needs a new preference key or a migration, not a new number");
   ESPPreferenceObject golf_page_pref_;
   void load_golf_page_();
   void set_golf_scenes_(uint8_t scenes);
+  void set_golf_look_(uint8_t look);
+  ::espn::GolfPageLook golf_look_() const;  // the look on this screen: the pick, or the size's
   void set_golf_moments_(bool on);
   void golf_find_moments_(uint8_t slot, ::espn::GolfBoard &read);
   struct GolfPage {

@@ -145,6 +145,7 @@ struct Settings {
 #endif
   // The golf page (golf_settings.h): its scenes as bits.
   int golfscenes{kGolfAllScenes};
+  int golflook{0};
   bool golfmoments{true};
   UfcFollow ufc{};
   int msgevery{kMsgEveryDefault};
@@ -325,6 +326,7 @@ void load(Settings &s, JsonObjectConst o) {
   if (o["fliss"].is<bool>())
     s.fliss = o["fliss"].as<bool>();
   num("f1look", s.f1look);
+  num("golflook", s.golflook);
   if (o["flrx"].is<const char *>())
     s.flrx = o["flrx"].as<const char *>();
   if (o["f1scenes"].is<const char *>())
@@ -782,6 +784,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::INDYCAR_DRIVER: board_driver_from(op.text, s.racer[board_at(SportUp::INDYCAR)]); break;
 #endif
     case SetKind::GOLF_SCENES: s.golfscenes = op.mask; break;
+    case SetKind::GOLF_LOOK: s.golflook = op.value; break;
     case SetKind::GOLF_MOMENTS: s.golfmoments = op.on; break;
     case SetKind::UFC_CARDS: s.ufc.cards = (uint8_t) op.value; break;
     case SetKind::UFC_FIGHTERS: ufc_fighters_from(op.text, s.ufc); break;
@@ -1021,6 +1024,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
     char scenes[48];
     golf_scenes_text((uint8_t) s.golfscenes, scenes, sizeof(scenes));
     doc["golfscenes"] = scenes;
+    doc["golflook"] = s.golflook;
     doc["golfmoments"] = s.golfmoments;
     char fighters[kUfcFightersText];
     ufc_fighters_text(s.ufc, fighters, sizeof(fighters));
@@ -1419,6 +1423,10 @@ void test_parse_set() {
   SCHECK(!parse_set("golfscenes", "board,map", op, kFavMax), "golfscenes refuses an unknown scene");
   SCHECK(parse_set("golfscenes", "course,board", op, kFavMax) && op.mask == 0x05, "golfscenes the course map");
   SCHECK(parse_set("golfscenes", "holecam", op, kFavMax) && op.mask == 0x08, "golfscenes the hole cam alone");
+  SCHECK(parse_set("golflook", "2", op, kFavMax) && op.kind == SetKind::GOLF_LOOK && op.value == 2, "golflook 2 Broadcast");
+  SCHECK(parse_set("golflook", "0", op, kFavMax) && op.value == 0, "golflook 0 not picked");
+  SCHECK(!parse_set("golflook", "3", op, kFavMax), "golflook past the last is refused");
+  SCHECK(!parse_set("golflook", "spotlight", op, kFavMax), "golflook takes no name");
   SCHECK(parse_set("golfmoments", "0", op, kFavMax) && op.kind == SetKind::GOLF_MOMENTS && !op.on, "golfmoments 0");
 
   // What the UFC page follows
