@@ -1,0 +1,1 @@
+- fix: 🏎️ On three panels in a row, the yellow F1 safety car border now includes the timing tower.

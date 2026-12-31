@@ -760,6 +760,35 @@ static void test_three_wide() {
     CHECK(t0 != nullptr && t0->x == 148 && t0->y == (order ? 9 : 2));
     CHECK(t5 != nullptr && t5->y == (order ? 54 : 52));
     CHECK(a.tidy());
+
+    for (F1Flag flag : {F1Flag::SC, F1Flag::VSC}) {
+      a.r.flag = flag;
+      CHECK(a.draw() == (sc == (uint8_t) F1Scene::COUNT ? F1Screen::ORDER : F1Screen::SCENE));
+      const uint16_t yellow = f1_565(kF1Yellow);
+      int top = 0, bottom = 0, left = 0, right = 0, inner = 0, divider = 0;
+      for (int x = 0; x < 192; x++) {
+        top += a.px[x] == yellow;
+        bottom += a.px[63 * 192 + x] == yellow;
+      }
+      for (int y = 1; y < 63; y++) {
+        left += a.px[y * 192] == yellow;
+        right += a.px[y * 192 + 191] == yellow;
+        inner += a.px[y * 192 + 127] == yellow;
+        divider += a.px[y * 192 + 129] == f1_565(kF1Dim);
+      }
+      CHECK_EQ(top, 192);
+      CHECK_EQ(bottom, 192);
+      CHECK_EQ(left, 62);
+      CHECK_EQ(right, 62);
+      CHECK_EQ(inner, 0);
+      CHECK_EQ(divider, 62);
+      CHECK(tower_text(a, first) && tower_text(a, last));
+      for (uint8_t i = 0; i < a.f.nt; i++) {
+        const F1Text &t = a.f.t[i];
+        if (t.x >= 133)
+          CHECK(t.y >= 2 && t.y + f1_cell_h(t.font) <= 62 && t.x + f1_text_w(t.s, t.font) <= 190);
+      }
+    }
   }
   // The tower: place, colour bar, code (yours in yellow), gap in seconds
   Page p(192, 64, 14);
