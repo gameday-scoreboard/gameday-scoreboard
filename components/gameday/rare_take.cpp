@@ -68,7 +68,7 @@ void GamedayComponent::rare_tick_() {
   const uint32_t now = millis();
   const uint64_t now64 = millis_64();
   const auto kind = (::espn::FlRareKind) this->fl_.kind;
-  const bool fresh = this->fl_read_ms_ != 0 && now - this->fl_read_ms_ < ::espn::kFlStaleMs;
+  const bool fresh = this->fl_read_ms_ != 0 && now - this->fl_read_ms_ < this->fl_stale_ms_();
   if (this->fl_on_ && fresh) {
     // On the Flights page a rare plane has its banner there: that was its turn.
     const int card = this->fl_card_index_();

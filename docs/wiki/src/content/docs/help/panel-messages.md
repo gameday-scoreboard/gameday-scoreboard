@@ -152,10 +152,10 @@ These show in place of the page, under its name, like **GOLF**, **UFC**, **Weath
 | **Can't get online** | There's no internet, so the Weather page can't read the forecast. | Restart the router if your other devices can't get online either. |
 | **Looking for planes** | The Flights page's first read hasn't come back yet, or you just changed your town and the panel is reading the sky there. | Wait. |
 | **No planes within 10 mi**, or your own distance | Nothing is flying that close to home right now. | Nothing. To see the nearest plane farther out, or the weather or the clock instead, see [When the sky is empty](/using/flights/#when-the-sky-is-empty). |
-| **Quiet sky**, **Looking out 50 mi** | No plane is within your distance, so the next read, within a minute, looks out to 50 miles. | Nothing. |
+| **Quiet sky**, **Looking out 50 mi** | No plane is within your distance, so the next read, within 3 minutes, looks out to 50 miles. | Nothing. |
 | **Quiet sky**, **No planes within 50 mi** | Looking farther out found no plane within 50 miles either. | Nothing. |
 | **Can't reach flight data** | The Flights page can't read the planes. | Check the internet connection. |
-| **Flight data paused**, with **Back in 20 min** or **Daily limit, back in 3h** | Your home's free daily reads from adsb.lol are used up. The line under it says when they come back. | Wait: they come back at midnight UTC. An ADS-B receiver on your own network has no limit. See [Faster updates](/using/flights/#faster-updates). |
+| **Flight data paused**, with **Back in 20 min** or **Daily limit, back in 3h** | Your home's free daily reads from adsb.lol are used up. The line under it says when they come back. | Wait: they come back at midnight UTC. With more than one panel on Flights, raise **Read adsb.lol every** on each, see [More than one panel](/using/flights/#more-than-one-panel). An ADS-B receiver on your own network has no limit. |
 
 ## When you hold the button
 

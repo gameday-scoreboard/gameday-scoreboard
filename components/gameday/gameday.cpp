@@ -3640,7 +3640,7 @@ void GamedayComponent::loop() {
           this->fl_backoff_ms_ = this->fl_fail_.fail(false, 0, random_uint32());
           this->fl_err_ = ::espn::FlErr::NET;
         } else if (this->job_.need_fl == 1) {
-          if (::espn::fl_receiver_error_counts(this->fl_rx_fails_, this->fl_lol_ms_ != 0, this->fl_fail_ms_ != 0))
+          if (::espn::fl_receiver_error_counts(this->fl_rx_fails_, this->fl_lol_at_ != 0, this->fl_fail_ms_ != 0))
             this->fl_err_ = ::espn::FlErr::NET;
           this->fl_rx_fails_ = ::espn::miss_count_after(this->fl_rx_fails_);
         } else if (this->job_.need_fl == 3) {
@@ -9954,6 +9954,7 @@ void GamedayComponent::load_fl_() {
   if (this->fl_.empty >= ::espn::kFlEmptyPicks)
     this->fl_.empty = 0;
   this->fl_.no_iss = this->fl_.no_iss != 0;
+  this->fl_.every = ::espn::fl_every(this->fl_.every);
   this->fl_.rx[::espn::kFlTextMax] = '\0';
   this->fl_.key[::espn::kFlTextMax] = '\0';
   if (!::espn::fl_text_ok(this->fl_.rx))
@@ -10016,7 +10017,7 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
     // A new key can lift a limit, so adsb.lol is asked again now.
     this->fl_fail_ms_ = 0;
     this->fl_fail_.clear();
-    this->fl_lol_ms_ = 0;
+    this->fl_lol_at_ = 0;
     ESP_LOGI(TAG, "Flights: adsb.lol key %s", p.key[0] != '\0' ? "set" : "cleared");
   }
   if (rad) {
@@ -10024,7 +10025,7 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
     // it. The next read finds out again whether the sky is empty.
     this->fl_data_.far = false;
     this->fl_rx_ms_ = 0;
-    this->fl_lol_ms_ = 0;
+    this->fl_lol_at_ = 0;
   }
   char radius[16];
   this->fl_radius_text_(radius, sizeof(radius));
@@ -10032,7 +10033,8 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
                                                             "shows the clock"};
   static const char *const kRare[] = {"off", "on Flights, notable", "on Flights, military", "take the panel, notable",
                                       "take the panel, military"};
-  ESP_LOGI(TAG, "Flights: within %s, rare planes %s; an empty sky %s; the Space Station %s", radius,
+  ESP_LOGI(TAG, "Flights: within %s, adsb.lol every %u s, rare planes %s; an empty sky %s; the Space Station %s",
+           radius, (unsigned) (::espn::fl_lol_gap_ms(this->fl_.every, this->fl_.key[0] != '\0', true) / 1000),
            kRare[this->fl_.rare == (uint8_t) ::espn::FlRareMode::OFF ? 0 : this->fl_.rare + 1 + this->fl_.kind],
            kEmpty[this->fl_.empty], this->fl_.no_iss ? "off" : "on");
   this->fl_pref_.save(&this->fl_);
@@ -10047,13 +10049,17 @@ void GamedayComponent::fl_new_home_() {
   this->fl_data_.far = false;
   this->fl_read_ms_ = 0;
   this->fl_rx_ms_ = 0;
-  this->fl_lol_ms_ = 0;
+  this->fl_lol_at_ = 0;
 }
 
 void GamedayComponent::fl_radius_text_(char *out, size_t n) const {
   const bool metric = this->fl_metric_();
   snprintf(out, n, "%u %s", (unsigned) (metric ? ::espn::kFlRadiusKm[this->fl_.rad] : ::espn::kFlRadiusMi[this->fl_.rad]),
            metric ? "km" : "mi");
+}
+
+uint32_t GamedayComponent::fl_stale_ms_() const {
+  return ::espn::fl_stale_ms(this->fl_receiver_(), this->fl_.every, this->fl_.key[0] != '\0');
 }
 
 uint32_t GamedayComponent::fl_wait_s_() const {
@@ -10123,12 +10129,13 @@ void GamedayComponent::fl_tick_() {
     // its own longer wait between reads through a short stop.
     const uint64_t stopped = d.reads_ms, now64 = millis_64();
     d.reads_ms = now64;
-    if (on ? ::espn::fl_up_forgets(stopped, now64) : now64 - stopped >= ::espn::kFlWatchLolMs) {
+    if (on ? ::espn::fl_up_forgets(stopped, now64, this->fl_stale_ms_())
+           : now64 - stopped >= ::espn::kFlWatchLolMs) {
       // The old reads are stale, and their stamps would read as fresh again
-      // 49.7 days on: read anew now.
+      // 49.7 days on: the receiver is read anew now, and adsb.lol when its
+      // time between reads is up (fl_lol_at_ doesn't come round).
       this->fl_read_ms_ = 0;
       this->fl_rx_ms_ = 0;
-      this->fl_lol_ms_ = 0;
       if (::espn::fl_up_forgets_waits(stopped, now64)) {
         // Every wait after an old failure has run out too, and with it the
         // error it left on the page.
@@ -10149,7 +10156,7 @@ void GamedayComponent::fl_tick_() {
   this->fl_on_ms_ = now;
   if (!on) {
     this->fl_down_ms_ = millis_64();
-  } else if (::espn::fl_up_forgets(this->fl_down_ms_, millis_64())) {
+  } else if (::espn::fl_up_forgets(this->fl_down_ms_, millis_64(), this->fl_stale_ms_())) {
     // The same for the page's own reads, the route and the Space Station
     this->fl_route_ms_ = 0;
     this->fl_data_.iss_try_ms = 0;
@@ -10166,10 +10173,10 @@ void GamedayComponent::fl_tick_() {
 
 // Main loop: the read due now, if any. The receiver first, every 10 s; after
 // two failures in a row adsb.lol takes over and the receiver is tried once
-// a minute until it answers. adsb.lol every 60 s, 30 s with a key, and not
-// while a failure's wait runs. Then the card's plane's route, when adsbdb
+// a minute until it answers. adsb.lol every flevery minutes, twice as often
+// with a key (fl_lol_gap_ms), and not while a failure's wait runs. Then the card's plane's route, when adsbdb
 // hasn't been asked about its callsign lately. Down and watching for a rare
-// plane, only the planes, and adsb.lol every 5 minutes.
+// plane, only the planes, and adsb.lol every 5 minutes or slower.
 uint8_t GamedayComponent::fl_due_() {
   if (this->busy_ || !this->wx_place_known_() || this->demo_playing_())
     return 0;
@@ -10181,10 +10188,8 @@ uint8_t GamedayComponent::fl_due_() {
   }
   if (!this->fl_receiver_()) {
     const bool waiting = this->fl_fail_ms_ != 0 && now - this->fl_fail_ms_ < this->fl_backoff_ms_;
-    const uint32_t gap = !this->fl_on_                  ? ::espn::kFlWatchLolMs
-                         : this->fl_.key[0] != '\0' ? ::espn::kFlLolKeyMs
-                                                     : ::espn::kFlLolMs;
-    if (!waiting && (this->fl_lol_ms_ == 0 || now - this->fl_lol_ms_ >= gap))
+    const uint32_t gap = ::espn::fl_lol_gap_ms(this->fl_.every, this->fl_.key[0] != '\0', this->fl_on_);
+    if (!waiting && ::espn::fl_lol_due(this->fl_lol_at_, millis_64(), gap))
       return 2;
   }
   if (!this->fl_on_)
@@ -10194,7 +10199,7 @@ uint8_t GamedayComponent::fl_due_() {
     if (::espn::iss_read_due(now, d.iss_try_ms, d.iss_gap_ms, d.iss_fail_ms, d.iss_backoff_ms))
       return 4;
   }
-  if (this->fl_read_ms_ == 0 || now - this->fl_read_ms_ >= ::espn::kFlStaleMs)
+  if (this->fl_read_ms_ == 0 || now - this->fl_read_ms_ >= this->fl_stale_ms_())
     return 0;
   const int plane = this->fl_route_index_();
   if (plane < 0)
@@ -10234,7 +10239,7 @@ void GamedayComponent::start_fl_job_(uint8_t kind) {
     } else {
       j.fl_url = ::espn::point_url(j.fl_lat, j.fl_lon, ::espn::radius_nm_for(j.fl_radius_km));
       j.fl_key = this->fl_.key;
-      this->fl_lol_ms_ = now;
+      this->fl_lol_at_ = std::max<uint64_t>(millis_64(), 1);
     }
   }
   this->start_worker_();
@@ -10345,7 +10350,7 @@ void GamedayComponent::apply_fl_job_() {
   }
   const bool rx = j.need_fl == 1;
   if (!j.fl_ok) {
-    if (!rx || ::espn::fl_receiver_error_counts(this->fl_rx_fails_, this->fl_lol_ms_ != 0, this->fl_fail_ms_ != 0))
+    if (!rx || ::espn::fl_receiver_error_counts(this->fl_rx_fails_, this->fl_lol_at_ != 0, this->fl_fail_ms_ != 0))
       this->fl_err_ = j.fl_status == 0     ? ::espn::FlErr::NET
                       : j.fl_status == 429 ? ::espn::FlErr::LIMIT
                                            : ::espn::FlErr::HTTP;
@@ -10426,7 +10431,7 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
   char addr[48];
   snprintf(addr, sizeof(addr), "%s.local", App.get_name().c_str());
   in.addr = addr;
-  in.fresh = this->fl_read_ms_ != 0 && now - this->fl_read_ms_ < ::espn::kFlStaleMs;
+  in.fresh = this->fl_read_ms_ != 0 && now - this->fl_read_ms_ < this->fl_stale_ms_();
   in.err = this->fl_err_;
   in.wait_s = this->fl_wait_s_();
   char radius[16];
@@ -12005,6 +12010,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // weather, 2 the clock. fliss: whether the Space Station shows. fllooks:
   // the looks that take turns; fllook, from before it, the one picked or 0.
   // flside: beside the radar, 0 one plane in full, 1 the closest planes.
+  // flevery: minutes between reads of adsb.lol, 3 to 30; half that with a key.
   doc["flrad"] = this->fl_.rad;
   doc["flface"] = this->fl_.face;
   doc["fllook"] = this->fl_.look;
@@ -12018,10 +12024,11 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["flkind"] = this->fl_.kind;
   doc["flempty"] = this->fl_.empty;
   doc["fliss"] = this->fl_.no_iss == 0;
+  doc["flevery"] = ::espn::fl_every(this->fl_.every);
   doc["flrx"] = (const char *) this->fl_.rx;
   doc["flkey_set"] = this->fl_.key[0] != '\0';
   {
-    const bool fresh = this->fl_read_ms_ != 0 && millis() - this->fl_read_ms_ < ::espn::kFlStaleMs;
+    const bool fresh = this->fl_read_ms_ != 0 && millis() - this->fl_read_ms_ < this->fl_stale_ms_();
     char radius[16];
     this->fl_radius_text_(radius, sizeof(radius));
     JsonObject fl = doc["fl"].to<JsonObject>();
@@ -15587,6 +15594,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::FL_ISS:
         fl.no_iss = op.on ? 0 : 1;
+        break;
+      case ::espn::SetKind::FL_EVERY:
+        fl.every = (uint8_t) op.value;
         break;
       case ::espn::SetKind::FL_RX:
         memset(fl.rx, 0, sizeof(fl.rx));

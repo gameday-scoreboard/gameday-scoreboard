@@ -38,12 +38,9 @@ inline const char *fl_err_word(FlErr e) {
   }
 }
 
-// The owner's receiver is read this often, adsb.lol every 60 s, or every
-// 30 s with the owner's own key (a free key is 1,000 reads a day: about
-// 8 hours on screen, as 500 a day at 60 s is without one).
+// The owner's receiver is read this often.
 constexpr uint32_t kFlReceiverMs = 10 * 1000;
-constexpr uint32_t kFlLolMs = 60 * 1000;
-constexpr uint32_t kFlLolKeyMs = 30 * 1000;
+// adsb.lol is read every flevery minutes (flights.h kFlEveryDefault).
 // Failed reads of the receiver in a row before adsb.lol takes over. While
 // it has, the receiver is tried again this often, and takes back over the
 // first time it answers.
@@ -55,18 +52,39 @@ inline bool fl_receiver_error_counts(uint8_t fails, bool lol_read, bool lol_fail
   return fails < kFlReceiverFails || !lol_read || lol_failing;
 }
 // With Flights down and rare planes taking the panel (wake.h rare_take_step),
-// the receiver keeps its 10 s and adsb.lol is read this often, key or not:
-// at most 288 reads a day, so the free 500 leave about 3.5 hours of Flights
-// on screen.
+// the receiver keeps its 10 s and adsb.lol is read this often, or as often
+// as the page reads it when that is slower: at most 288 reads a day.
 constexpr uint32_t kFlWatchLolMs = 5 * 60 * 1000;
+// The time between two reads of adsb.lol: every, the minutes as saved, key,
+// whether the owner has one, and on, whether the page is up (else the watch
+// for a rare plane is reading).
+inline uint32_t fl_lol_gap_ms(uint8_t every, bool key, bool on) {
+  const uint32_t gap = (uint32_t) fl_every(every) * (key ? 30 * 1000 : 60 * 1000);
+  return !on && gap < kFlWatchLolMs ? kFlWatchLolMs : gap;
+}
+// Whether adsb.lol is due a read: never read (last_ms 0), or gap_ms since
+// the last one. The times are 64-bit millis_64(), which don't come round, so
+// the last read's time is kept while the page is down: coming back up, as a
+// page of a rotation does every few minutes, never reads sooner than the gap.
+inline bool fl_lol_due(uint64_t last_ms, uint64_t now_ms, uint32_t gap_ms) {
+  return last_ms == 0 || now_ms - last_ms >= gap_ms;
+}
 // A read older than this isn't drawn: the page says it is looking, or that
-// it can't reach the data.
+// it can't reach the data. A read and a half of the receiver's slowest, and
+// for adsb.lol the page's time between reads and 90 s more, so the planes
+// stay up, flying on from where they were, until the next read is in.
 constexpr uint32_t kFlStaleMs = 150 * 1000;
-// The page coming up after kFlStaleMs or more down forgets the reads from
-// before (their millis() stamps): 49.7 days on, millis() comes round to them
-// again and they would pass for fresh. down_ms and now_ms are 64-bit
-// millis_64() times, which don't come round.
-inline bool fl_up_forgets(uint64_t down_ms, uint64_t now_ms) { return now_ms - down_ms >= kFlStaleMs; }
+constexpr uint32_t kFlStaleOverMs = 90 * 1000;
+inline uint32_t fl_stale_ms(bool receiver, uint8_t every, bool key) {
+  return receiver ? kFlStaleMs : fl_lol_gap_ms(every, key, true) + kFlStaleOverMs;
+}
+// The page coming up after a read's stale time or more down forgets the
+// reads from before (their millis() stamps): 49.7 days on, millis() comes
+// round to them again and they would pass for fresh. down_ms and now_ms are
+// 64-bit millis_64() times, which don't come round.
+inline bool fl_up_forgets(uint64_t down_ms, uint64_t now_ms, uint32_t stale_ms = kFlStaleMs) {
+  return now_ms - down_ms >= stale_ms;
+}
 // Routes: one lookup per 15 s at most, only for the card's plane, kept for
 // 3 hours (1 hour for a callsign adsbdb doesn't know).
 constexpr uint32_t kFlRouteGapMs = 15 * 1000;

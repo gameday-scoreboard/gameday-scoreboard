@@ -81,6 +81,98 @@ static void test_up_forgets() {
   CHECK(fl_up_forgets(down, up));
 }
 
+// adsb.lol allows a home 500 reads a day without a key and 1,000 with a free
+// one. The time between reads comes from flevery, and the last read's time
+// is kept while the page is down, so a day stays under the limit however
+// often the page comes and goes.
+static uint32_t lol_reads_in_a_day(uint8_t every, bool key, uint32_t up_s, uint32_t down_s, bool watch) {
+  // The panel's loop, a second at a time, starting hours into its run: the
+  // page is up for up_s, then down for down_s, all day. Down, only a watch
+  // for rare planes reads.
+  uint32_t reads = 0;
+  uint64_t last = 0;
+  const uint64_t start = 5ull * 3600 * 1000;
+  for (uint32_t s = 0; s < 24 * 3600; s++) {
+    const bool on = down_s == 0 || s % (up_s + down_s) < up_s;
+    if (!on && !watch)
+      continue;
+    const uint64_t now = start + (uint64_t) s * 1000;
+    if (fl_lol_due(last, now, fl_lol_gap_ms(every, key, on))) {
+      last = now;
+      reads++;
+    }
+  }
+  return reads;
+}
+
+static void test_read_pace() {
+  // The saved minutes: an older blob's 0 and anything out of range are 3.
+  CHECK_EQ((int) fl_every(0), 3);
+  CHECK_EQ((int) fl_every(2), 3);
+  CHECK_EQ((int) fl_every(3), 3);
+  CHECK_EQ((int) fl_every(6), 6);
+  CHECK_EQ((int) fl_every(30), 30);
+  CHECK_EQ((int) fl_every(31), 3);
+  CHECK_EQ((int) fl_every(255), 3);
+  // Every 3 minutes, twice as often with a key.
+  CHECK_EQ(fl_lol_gap_ms(0, false, true), 180000u);
+  CHECK_EQ(fl_lol_gap_ms(3, true, true), 90000u);
+  CHECK_EQ(fl_lol_gap_ms(6, false, true), 360000u);
+  CHECK_EQ(fl_lol_gap_ms(30, true, true), 900000u);
+  // The watch for a rare plane: every 5 minutes, or the page's time when
+  // that is slower.
+  CHECK_EQ(fl_lol_gap_ms(3, false, false), kFlWatchLolMs);
+  CHECK_EQ(fl_lol_gap_ms(3, true, false), kFlWatchLolMs);
+  CHECK_EQ(fl_lol_gap_ms(10, false, false), 600000u);
+  CHECK_EQ(fl_lol_gap_ms(10, true, false), kFlWatchLolMs);
+  // Never read, it reads now; then not until the gap is up.
+  CHECK(fl_lol_due(0, 1000, 180000));
+  CHECK(!fl_lol_due(1000, 1000 + 179999, 180000));
+  CHECK(fl_lol_due(1000, 1000 + 180000, 180000));
+  // 49.7 days on, when a 32-bit millis() comes round, the gap still holds.
+  const uint64_t wrap = (1ull << 32) - 60000;
+  CHECK(!fl_lol_due(wrap, wrap + 120000, 180000));
+  CHECK(fl_lol_due(wrap, wrap + 180000, 180000));
+
+  // One panel on Flights all day: 480 reads, under the 500.
+  CHECK_EQ(lol_reads_in_a_day(3, false, 1, 0, false), 480u);
+  // With a key: 960, under the 1,000.
+  CHECK_EQ(lol_reads_in_a_day(3, true, 1, 0, false), 960u);
+  // Two panels at 6 minutes, three at 9, share the 500.
+  CHECK(2 * lol_reads_in_a_day(6, false, 1, 0, false) <= 500);
+  CHECK(3 * lol_reads_in_a_day(9, false, 1, 0, false) <= 500);
+  // A page of a rotation, up and down all day, with and without the watch
+  // for rare planes: coming back up never reads sooner than the gap.
+  static const uint32_t kTurns[][2] = {{20, 40}, {24, 96}, {60, 60}, {30, 150}, {60, 240}, {300, 10}, {10, 600}, {179, 1}};
+  for (const auto &t : kTurns) {
+    for (int watch = 0; watch < 2; watch++) {
+      CHECK(lol_reads_in_a_day(3, false, t[0], t[1], watch != 0) <= 480);
+      CHECK(lol_reads_in_a_day(3, true, t[0], t[1], watch != 0) <= 960);
+      CHECK(2 * lol_reads_in_a_day(6, false, t[0], t[1], watch != 0) <= 500);
+    }
+  }
+  // Down all day with the watch on: every 5 minutes, 288.
+  CHECK_EQ(lol_reads_in_a_day(3, false, 0, 1, true), 288u);
+
+  // The planes stay on screen until the next read is in: a read is drawn for
+  // its gap and 90 s more, whatever the minutes. The receiver's keeps 150 s.
+  for (int every = 0; every <= 31; every++) {
+    for (int key = 0; key < 2; key++) {
+      const uint32_t gap = fl_lol_gap_ms((uint8_t) every, key != 0, true);
+      CHECK_EQ(fl_stale_ms(false, (uint8_t) every, key != 0), gap + kFlStaleOverMs);
+      // A page down long enough to forget its read is also due one.
+      CHECK(fl_stale_ms(false, (uint8_t) every, key != 0) > gap);
+    }
+  }
+  CHECK_EQ(fl_stale_ms(false, 3, false), 270000u);
+  CHECK_EQ(fl_stale_ms(true, 3, false), kFlStaleMs);
+  CHECK_EQ(fl_stale_ms(true, 30, true), kFlStaleMs);
+  // Up again inside that time the read is kept, after it forgotten.
+  const uint64_t down = 7ull * 3600 * 1000;
+  CHECK(!fl_up_forgets(down, down + 269999, fl_stale_ms(false, 3, false)));
+  CHECK(fl_up_forgets(down, down + 270000, fl_stale_ms(false, 3, false)));
+}
+
 // Back after a day or more, it forgets the waits after old failures too. An
 // hour's adsb.lol wait that began just before millis() came round would run
 // again 49.7 days on: the page would show the old error with its wait_s and
@@ -1042,6 +1134,7 @@ int main() {
   test_look_picks();
   test_quiet_look();
   test_up_forgets();
+  test_read_pace();
   test_up_forgets_wait();
   test_urls();
   test_sky_adsblol();

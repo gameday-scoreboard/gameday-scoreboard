@@ -2004,7 +2004,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t kind;  // which planes are rare, a FlRareKind: 0 Notable
     uint8_t empty;   // flempty, when the sky is empty: 0 look farther out, 1 the weather, 2 the clock
     uint8_t no_iss;  // fliss off: 1 leaves the Space Station out (0, on, is what older blobs hold)
-    uint8_t spare[1];
+    uint8_t every;   // flevery, minutes between reads of adsb.lol: 0, an older blob's spare, is the default
   } __attribute__((packed));
   static_assert(sizeof(PrefsFl) == 136,
                 "PrefsFl is saved: a new size needs a new preference key or a migration, not a new number");
@@ -2099,7 +2099,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // reads all three for the ages (ages_json_).
   uint32_t fl_read_ms_{0};
   uint32_t fl_rx_ms_{0};    // millis() of the last try of the receiver, 0 = none
-  uint32_t fl_lol_ms_{0};   // and of adsb.lol
+  // millis_64() of the last try of adsb.lol, 0 = none. Kept while the page is
+  // down, so coming back up doesn't read sooner than the time between reads.
+  uint64_t fl_lol_at_{0};
   uint8_t fl_rx_fails_{0};  // the receiver's failed reads in a row
   ::espn::FlErr fl_err_{::espn::FlErr::NONE};  // the last read's
   uint32_t fl_fail_ms_{0};     // millis() of adsb.lol's last failure, 0 = none since it answered
@@ -2135,6 +2137,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void fl_radius_text_(char *out, size_t n) const;
   bool fl_receiver_() const { return this->fl_.rx[0] != '\0' && this->fl_rx_fails_ < ::espn::kFlReceiverFails; }
   uint32_t fl_wait_s_() const;  // left on adsb.lol's wait, 0 for none
+  uint32_t fl_stale_ms_() const;  // how old a read may be and still be drawn (flights_page.h fl_stale_ms)
   int fl_card_index_() const;   // the card's plane in fl_data_.sky, -1 for none
   int fl_route_index_() const;  // the plane whose route is looked up (flights_empty.h fl_route_plane)
   const FlRouteSlot *fl_route_slot_(const char *call) const;  // a cached answer still good, or nullptr

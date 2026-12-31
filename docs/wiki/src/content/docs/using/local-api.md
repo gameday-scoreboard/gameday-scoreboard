@@ -240,6 +240,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `flkind` | `0` notable, `1` military | **Which planes**. |
 | `flempty` | `0` look farther out, `1` weather, `2` clock | **When the sky is empty**. |
 | `fliss` | `1` or `0` | **Show the Space Station passing over**. |
+| `flevery` | `3` to `30` | **Read adsb.lol every**, in minutes. With a key the panel reads twice as often. |
 | `flrx` | An address, or empty | Your own ADS-B receiver. See [Flights](/using/flights/#faster-updates). |
 | `flkey` | A key, or empty | Your adsb.lol key. The panel never shows it back. |
 | `f1scenes` | Any of `track`, `ribbon`, `battle`, `driver` | The F1 page's scenes, at least one. |

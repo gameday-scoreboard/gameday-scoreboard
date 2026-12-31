@@ -24,6 +24,7 @@ Tap **Flights**' picture in the list on Home to keep it up. Home then shows the 
 - **Rare planes** and **Which planes**: see [Rare planes](#rare-planes).
 - **When the sky is empty** and **Show the Space Station passing over**: what the panel shows with no plane near.
 - **ADS-B receiver** and **adsb.lol key**, under **Where the planes come from**: both optional, see [Faster updates](#faster-updates).
+- **Read adsb.lol every**, in the same place: 3 minutes to start. Raise it when more than one panel in your home shows Flights, see [More than one panel](#more-than-one-panel).
 
 The status line says what the panel is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**, or **Watching for rare planes** while another page is up and rare planes take the panel. The age at the end counts up from the last good read and starts over at the next one.
 
@@ -61,7 +62,7 @@ Each look shows as many of these as fit the panel:
 
 When a plane's heading and speed will bring it within about a mile and a quarter of home in the next three minutes, the panel counts down to it in light blue, like **Over in 40s** or just **40s**, depending on the look and the size of the panel.
 
-The panel reads the planes once a minute, and in between it moves each one along its heading at its speed, so the planes on the radar and the distance keep moving.
+The panel reads the planes every 3 minutes, and in between it moves each one along its heading at its speed, so the planes on the radar and the distance keep moving. A plane that turns, or a new one, shows at the next read. For reads every few seconds, see [Faster updates](#faster-updates).
 
 ### Rare planes
 
@@ -116,8 +117,8 @@ On a screen two panels wide or bigger, the bottom line also says what the planes
 Instead of a plane, the panel shows a message when it has none to show:
 
 - **Looking for planes**: the first read hasn't come back yet.
-- **No planes within 10 mi**: nothing is flying within your **Within** distance right now. Planes on the ground show only when nothing is in the air. With **Look farther out**, this shows until the next read, a minute at most, has looked farther.
-- **Quiet sky**, **Looking out 50 mi**: no plane is within your distance, and the next read, within a minute, looks out to 50 miles.
+- **No planes within 10 mi**: nothing is flying within your **Within** distance right now. Planes on the ground show only when nothing is in the air. With **Look farther out**, this shows until the next read, 3 minutes at most, has looked farther.
+- **Quiet sky**, **Looking out 50 mi**: no plane is within your distance, and the next read, within 3 minutes, looks out to 50 miles.
 - **Quiet sky**, **No planes within 50 mi**: looking farther out found no plane either.
 - **Can't reach flight data**: the panel couldn't read the planes. It keeps trying.
 - **Flight data paused**: the free daily limit is used up (see below). The line under it says when it comes back.
@@ -128,7 +129,21 @@ Plane positions come from [adsb.lol](https://www.adsb.lol), a free, community-ru
 
 If Flights is useful to you, please support them: [sponsor adsb.lol](https://www.adsb.lol/sponsor), or [share your own ADS-B receiver](https://www.adsb.lol/docs/get-started/introduction) with its network.
 
-The panel reads planes only while Flights is on screen and the panel is lit, or, with **Rare planes** on **Take the panel**, every 5 minutes with another page up. Without a key, adsb.lol allows 500 reads a day for each home internet connection, which at one read a minute is a little over 8 hours of Flights on screen. Watching for rare planes all day takes up to 288 of them, which leaves about 3 and a half hours. Other devices in your home that use adsb.lol count toward the same 500. When they run out, the panel shows **Flight data paused** until adsb.lol's day starts over at midnight UTC.
+The panel reads planes only while Flights is on screen and the panel is lit, or, with **Rare planes** on **Take the panel**, every 5 minutes with another page up. Without a key, adsb.lol allows 500 reads a day for each home internet connection. At one read every 3 minutes, a panel with Flights on screen all day uses 480 of them, so the planes last the whole day, and it never reads sooner than that when Flights takes turns with other pages. Other panels and devices in your home that use adsb.lol count toward the same 500. If they run out, the panel shows **Flight data paused** until adsb.lol's day starts over at midnight UTC.
+
+### More than one panel
+
+Every panel in your home shares the 500 reads, so with more than one on Flights, raise **Read adsb.lol every** under **Where the planes come from** on each of them:
+
+| Panels on Flights | Read adsb.lol every |
+| --- | --- |
+| 1 | 3 min |
+| 2 | 6 min |
+| 3 | 9 min |
+| 4 | 12 min |
+| 5 | 15 min |
+
+The planes keep moving between reads, however long you pick. A panel that reads your own ADS-B receiver doesn't count. The [local API](/using/local-api/) takes any whole number of minutes from 3 to 30.
 
 A route is looked up once for the plane the page is about (the nearest plane while it looks farther out) and kept for 3 hours.
 
@@ -136,7 +151,7 @@ The Space Station's position is read every 2 minutes while Flights is on screen,
 
 ## Faster updates
 
-- **adsb.lol key:** a free key raises the limit to 1,000 reads a day, and the panel then reads every 30 seconds, still about 8 hours of Flights on screen a day. [Request a key](https://www.adsb.lol/request) from adsb.lol, then paste it into **adsb.lol key** on the Flights card. The device page never shows the key again once it's saved, only **Key saved**, and a [settings backup](/using/backup/) leaves it out.
+- **adsb.lol key:** a free key raises the limit to 1,000 reads a day, and the panel then reads twice as often as **Read adsb.lol every** says: every 90 seconds to start, which lasts the whole day. A key is for more reads in a day, and the limit is still shared by every panel that uses it. [Request a key](https://www.adsb.lol/request) from adsb.lol, then paste it into **adsb.lol key** on the Flights card. The device page never shows the key again once it's saved, only **Key saved**, and a [settings backup](/using/backup/) leaves it out.
 - **ADS-B receiver:** a receiver on your home network (tar1090, readsb or dump1090) is read every 10 seconds with no limit. Type its address in **ADS-B receiver**, like `192.168.1.50`, and the panel reads `/tar1090/data/aircraft.json` from it. The address of its map, copied from your browser, works too when it has a page name in it, like `http://192.168.1.50/tar1090/` or `http://192.168.1.50/skyaware/`, or ends in the map's page file, like `http://192.168.1.50/dump1090/gmap.html` or `http://192.168.1.50:8080/index.html`. For a map with neither, like SkyAware on port 8080 shown as `http://192.168.1.50:8080/`, give the whole address of its `aircraft.json`: `http://192.168.1.50:8080/data/aircraft.json`. If the receiver stops answering twice in a row, the panel reads adsb.lol until it answers again.
 
 ## Your location
