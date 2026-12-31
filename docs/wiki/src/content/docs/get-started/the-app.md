@@ -202,6 +202,10 @@ On iPhone and Android, when the panel couldn't verify the server its scores, log
 On iPhone and Android, that notice also says when the panel has no time because it couldn't verify the server it would take it from. The panel needs the time before it can show scores, so until its clock is set, **Home** says **Waiting on ESPN** in place of a game.
 :::
 
+:::note[Coming in the next app update]
+On iPhone, when an older Waveshare panel couldn't make room for its [picture library](/using/pictures/#the-picture-library), **Home** says **Picture storage wasn't added**, as on the device page, and what tries again. After a restart, it's about a minute until the panel tries. When it's waiting for the next update, a restart won't help. The panel works as before, without a **Pictures** tab, and the notice goes when the panel's own does.
+:::
+
 While the night schedule has the panel dimmed or dark, **Home** says so under the game, like **Night mode until 7:00 AM**, with what brings the panel back. See [Night schedule](/using/brightness-and-clock/#night-schedule).
 
 Under **Night mode until**, **Turn on for tonight** puts the panel back at its normal brightness for the rest of the night. Turning **Panel on** back on during the night does the same. **Home** then says **Night mode off until** the next start time, like **Night mode off until 11:00 PM**, and **Back to night mode** goes back to the schedule. During a live game of yours on a dimmed night, or a race, a golf round or a bout you follow, there's no button, since the panel is already at its normal brightness. The next night the schedule runs as usual.
