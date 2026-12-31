@@ -611,8 +611,8 @@ build/test_read_pace: test_read_pace.cpp $(addprefix ../components/gameday/,heal
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_read_pace.cpp -o $@ $(LDFLAGS)
 
-STADIUM_FLY_DEPS = test_stadium_fly.cpp build/miniz.o $(addprefix ../components/gameday/,stadium_fly.h racing_page.h)
-build/test_stadium_fly: $(STADIUM_FLY_DEPS)
+STADIUM_FLY_DEPS = test_stadium_fly.cpp miniz.c $(wildcard ../components/gameday/*.h)
+build/test_stadium_fly: $(STADIUM_FLY_DEPS) build/miniz.o
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_stadium_fly.cpp build/miniz.o -o $@ $(LDFLAGS)
 build/test_stadium_keep: test_stadium_keep.cpp build/miniz.o $(addprefix ../components/gameday/,stadium_keep.h stadium_fly.h poll_timing.h psram.h)
@@ -620,7 +620,8 @@ build/test_stadium_keep: test_stadium_keep.cpp build/miniz.o $(addprefix ../comp
 	$(CXX) $(CXXFLAGS) -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all test_stadium_keep.cpp build/miniz.o -o $@
 build/test_stadium_fly_asan: $(STADIUM_FLY_DEPS)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all test_stadium_fly.cpp build/miniz.o -o $@
+	$(CC) -O1 -g -fno-omit-frame-pointer -fsanitize=address -c miniz.c -o build/miniz_stadium_asan.o
+	$(CXX) $(CXXFLAGS) -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all test_stadium_fly.cpp build/miniz_stadium_asan.o -o $@
 
 # On the stand-in HTTP client in reply_stubs/.
 build/test_reply_end: test_reply_end.cpp ../components/gameday/reply_end.h $(wildcard reply_stubs/*.h)
