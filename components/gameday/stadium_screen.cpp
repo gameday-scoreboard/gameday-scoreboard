@@ -42,21 +42,24 @@ void GamedayComponent::fly_tick_() {
     s.epoch = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
     const bool on = this->fly_on() && this->fly_kickoff();
 #ifdef USE_LVGL
-    const bool fits = ::espn::fly_fits(lv_display_get_horizontal_resolution(nullptr),
-                                       lv_display_get_vertical_resolution(nullptr));
+    lv_display_t *disp = lv_display_get_default();
+    const bool fits = ::espn::fly_fits(lv_display_get_horizontal_resolution(disp),
+                                       lv_display_get_vertical_resolution(disp));
 #else
     const bool fits = false;
 #endif
     const uint32_t held = s.keep.held();
+    s.keep.age(now);
     s.keep.tick(on, s.epoch, s.game.nfl && !s.game.pre ? s.game.venue : 0);
     if (held != 0 && s.keep.held() == 0)
       ESP_LOGI(TAG, "Stadium %u: its file is let go", (unsigned) held);
     s.want = ::espn::fly_wanted(on, fits, s.game, s.epoch);
     // Over the board's own page only, and not over a game of two or four,
-    // Keep score, a picture somebody asked for or the demo.
+    // Keep score, a picture somebody asked for, the demo, the setup
+    // walkthrough or a preview.
     s.up = on && s.keep.file(s.game.venue) != nullptr && ::espn::fly_time(s.game, s.epoch) &&
            this->board_page_up_() && !this->fx_has_screen_() && !this->keep_up() && !this->show_now_up() &&
-           !this->standby_ && !this->demo_playing_();
+           !this->standby_ && !this->demo_playing_() && !this->walk_open() && !this->preview_on();
     if (!s.up && s.box != nullptr) {
       ESP_LOGI(TAG, "Stadium flyover: down, the board is back");
       this->fly_down_();
@@ -199,7 +202,8 @@ void GamedayComponent::fly_draw_(uint32_t now) {
   const ::espn::FlyFile *file = s.keep.file(s.game.venue);
   if (file == nullptr)
     return;
-  const int w = lv_display_get_horizontal_resolution(nullptr), h = lv_display_get_vertical_resolution(nullptr);
+  lv_display_t *disp = lv_display_get_default();
+  const int w = lv_display_get_horizontal_resolution(disp), h = lv_display_get_vertical_resolution(disp);
   if (s.box == nullptr) {
     // Tried again each second while PSRAM has no room; the board stays up.
     if (s.px_tried_ms != 0 && now - s.px_tried_ms < 1000)
@@ -217,7 +221,7 @@ void GamedayComponent::fly_draw_(uint32_t now) {
     s.box = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(s.box);
     lv_obj_set_size(s.box, w, h);
-    lv_obj_remove_flag(s.box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(s.box, false);
     s.canvas = lv_canvas_create(s.box);
     lv_canvas_set_buffer(s.canvas, s.px, w, h, LV_COLOR_FORMAT_RGB565);
     if (s.flown_venue != s.game.venue || s.flown_kick != s.game.kickoff) {
@@ -236,13 +240,8 @@ void GamedayComponent::fly_draw_(uint32_t now) {
   if (now - s.asked_ms >= kAskMs) {
     s.asked_ms = now;
     this->fire_action_("fly");
-    const bool hidden = lv_obj_has_flag(s.box, LV_OBJ_FLAG_HIDDEN);
-    if (s.busy != hidden) {
-      if (s.busy)
-        lv_obj_add_flag(s.box, LV_OBJ_FLAG_HIDDEN);
-      else
-        lv_obj_remove_flag(s.box, LV_OBJ_FLAG_HIDDEN);
-    }
+    if (s.busy != lv_obj_is_hidden(s.box))
+      lv_obj_set_hidden(s.box, s.busy);
   }
   if (s.busy || this->screen_dark())
     return;

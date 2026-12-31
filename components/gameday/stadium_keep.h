@@ -33,6 +33,9 @@ constexpr uint32_t kFlyNoneMs = 6u * 60 * 60 * 1000;
 // the time the loop gives a fetch task, so the board's own read never waits
 // long behind a stadium. A file is about 250 KB: half a second at home.
 constexpr uint32_t kFlyReadLimitMs = 30000;
+// A failed read this long after the last one's wait ended starts over at the
+// shortest wait: the trouble then says nothing about the server now.
+constexpr uint32_t kFlyFreshMs = 60u * 60 * 1000;
 constexpr size_t kFlyNameMax = 24;
 
 // Every stadium file's address starts with this root, which ends in a slash.
@@ -126,6 +129,19 @@ class FlyKeep {
     this->venue_ = 0;
   }
 
+  // Every look, with millis(): waits that are over are forgotten, so none
+  // comes back when millis() wraps after 49.7 days, and a run of failed reads
+  // that ended over an hour ago doesn't lengthen the wait at a later game.
+  void age(uint32_t now_ms) {
+    for (None &n : this->none_)
+      if (n.venue != 0 && now_ms - n.ms >= kFlyNoneMs)
+        n.venue = 0;
+    if (this->fail_ms_ != 0 && now_ms - this->fail_ms_ >= this->wait_ms_ + kFlyFreshMs) {
+      this->fail_ms_ = 0;
+      this->fail_.clear();
+    }
+  }
+
   // Whether to read the wanted stadium's file now. Not while the panel holds
   // another one: with two games taking turns on the board the first one's
   // stadium stays, and the other game shows the board as always.
@@ -167,10 +183,13 @@ class FlyKeep {
   // No file for this stadium, or one whose checksum is right and whose
   // pictures don't unpack, which another read wouldn't mend: it isn't asked
   // for again for kFlyNoneMs. Returns that wait.
+  // The server answered, so a run of failed reads before it is over.
   uint32_t none(uint32_t venue, uint32_t now_ms) {
     None &n = this->none_[this->none_next_++ % kNone];
     n.venue = venue;
     n.ms = now_ms;
+    this->fail_ms_ = 0;
+    this->fail_.clear();
     return kFlyNoneMs;
   }
 

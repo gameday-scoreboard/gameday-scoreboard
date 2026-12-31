@@ -46,6 +46,8 @@ The flyover plays:
 
 At any other stadium, on any other panel size, or when the file can't be downloaded, the panel shows the next-game card as always, with no message. A game ESPN still lists as not started 15 minutes after its kickoff time gets the card back too.
 
+The flyover waits for a setup walkthrough or a preview from the app to finish, and for the panel's address or Wi-Fi setup screen to go. While it is up, **Try it** and **Celebrate** say no, as they do on another page.
+
 **3D stadium flyover** under **Celebrations** on the device page's Display tab turns it off, and no stadium file is downloaded while it is off. **Before kickoff** under it is the flyover described here; it hides while the main switch is off and keeps its setting. Both are on to start.
 
 The streets and building outlines are map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/). The cars are decoration, not live traffic.

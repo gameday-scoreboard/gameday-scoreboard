@@ -8585,10 +8585,11 @@ void GamedayComponent::splash_up_(uint32_t celeb_ms) {
 }
 
 ::espn::CelebNowBlock GamedayComponent::celeb_now_block_now_() {
-  // Keep score covers the board, so a celebration would play behind it.
-  const bool keep = this->keep_up();
-  return ::espn::celeb_now_block(this->celebrations(), this->screen_dark(), this->board_live_() && !keep,
-                                 this->board_page_up_() && !keep);
+  // Keep score and the stadium flyover cover the board, so a celebration
+  // would play behind them.
+  const bool covered = this->keep_up() || this->fly_.up;
+  return ::espn::celeb_now_block(this->celebrations(), this->screen_dark(), this->board_live_() && !covered,
+                                 this->board_page_up_() && !covered);
 }
 
 // celebnow: the board as it is, with the team's score show over it. The

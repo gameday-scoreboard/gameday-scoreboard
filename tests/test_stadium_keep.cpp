@@ -179,6 +179,47 @@ static void test_keep_holds_one() {
     CHECK(bad.due(kAtt, 5000 + kFlyNoneMs));
     CHECK(bad.due(3874, 5000 + 60000));
   }
+  // A run of failed reads ends when the server answers, even with "no file"
+  // for another stadium: the next failure waits the shortest wait again.
+  // (The first wait is 15 to 30 s; five failures in a row reach minutes.)
+  {
+    FlyKeep run;
+    uint32_t last = 0;
+    for (int i = 0; i < 5; i++)
+      last = run.failed(kAtt, 500, false, 0, 1000, 77);
+    CHECK(last >= 240000);
+    run.failed(3798, 404, false, 0, 1000, 77);
+    CHECK(run.due(kAtt, 1001));  // and the wait itself is over
+    CHECK(run.failed(kAtt, 0, false, 0, 2000, 77) <= 30000);
+  }
+  // So does a run whose last wait ended over an hour ago, once age() has
+  // looked; one that ended a minute ago goes on growing.
+  {
+    FlyKeep run;
+    uint32_t last = 0;
+    for (int i = 0; i < 5; i++)
+      last = run.failed(kAtt, 500, false, 0, 1000, 77);
+    run.age(1000 + last + 60000);
+    CHECK(run.due(kAtt, 1000 + last + 60000));
+    CHECK(run.failed(kAtt, 500, false, 0, 1000 + last + 60000, 77) > last);
+    FlyKeep old;
+    for (int i = 0; i < 5; i++)
+      last = old.failed(kAtt, 500, false, 0, 1000, 77);
+    old.age(1000 + last + kFlyFreshMs);
+    CHECK(old.failed(kAtt, 500, false, 0, 1000 + last + kFlyFreshMs, 77) <= 30000);
+  }
+  // "No file" is forgotten after its six hours, so it can't come back when
+  // millis() wraps: 4,000,000,000 ms plus 2^32 is the same number again.
+  {
+    FlyKeep wrap;
+    wrap.none(kAtt, 4000000000u);
+    CHECK(!wrap.due(kAtt, 4000000000u + 1000));
+    wrap.age(4000000000u + kFlyNoneMs - 1);
+    CHECK(!wrap.due(kAtt, 4000000000u + kFlyNoneMs - 1));
+    wrap.age(4000000000u + kFlyNoneMs);
+    CHECK(wrap.due(kAtt, 4000000000u + kFlyNoneMs));
+    CHECK(wrap.due(kAtt, 4000000000u + 1000));  // 49.7 days later
+  }
   // Switched off: gone at once
   PsBytes b2;
   k.take(kAtt, kKick + 900, b2, stand_in(b2));

@@ -1,1 +1,2 @@
 - new: 🏟️ **3D stadium flyover**: before an NFL kickoff the panel flies over the city to the stadium your game is played in, on 128x64 panels at the first four stadiums
+- summary: New: before an NFL kickoff, a 128x64 panel flies over the city to the stadium your game is played in.
