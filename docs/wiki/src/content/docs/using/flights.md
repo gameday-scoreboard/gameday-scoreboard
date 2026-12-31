@@ -151,8 +151,52 @@ The Space Station's position is read every 2 minutes while Flights is on screen,
 
 ## Faster updates
 
-- **adsb.lol key:** a free key raises the limit to 1,000 reads a day, and the panel then reads twice as often as **Read adsb.lol every** says: every 90 seconds to start, which lasts the whole day. A key is for more reads in a day, and the limit is still shared by every panel that uses it. [Request a key](https://www.adsb.lol/request) from adsb.lol, then paste it into **adsb.lol key** on the Flights card. The device page never shows the key again once it's saved, only **Key saved**, and a [settings backup](/using/backup/) leaves it out.
-- **ADS-B receiver:** a receiver on your home network (tar1090, readsb or dump1090) is read every 10 seconds with no limit. Type its address in **ADS-B receiver**, like `192.168.1.50`, and the panel reads `/tar1090/data/aircraft.json` from it. The address of its map, copied from your browser, works too when it has a page name in it, like `http://192.168.1.50/tar1090/` or `http://192.168.1.50/skyaware/`, or ends in the map's page file, like `http://192.168.1.50/dump1090/gmap.html` or `http://192.168.1.50:8080/index.html`. For a map with neither, like SkyAware on port 8080 shown as `http://192.168.1.50:8080/`, give the whole address of its `aircraft.json`: `http://192.168.1.50:8080/data/aircraft.json`. If the receiver stops answering twice in a row, the panel reads adsb.lol until it answers again.
+Out of the box, Flights needs nothing from you: the panel reads the planes every 3 minutes and moves them along in between. Two things make it read more often. Both are optional.
+
+| | How often the panel reads | What you need |
+| --- | --- | --- |
+| Nothing set up | Every 3 minutes | Nothing |
+| A free adsb.lol key | Every 90 seconds | To fill in a short form and wait for an email |
+| Your own ADS-B receiver | Every 10 seconds | A small radio at home that picks up planes |
+
+### Get an adsb.lol key
+
+A key is a long code that adsb.lol emails you. It's free. adsb.lol is run by volunteers who read each request themselves, so the key can take a while to arrive.
+
+1. Open adsb.lol's [Request a key](https://www.adsb.lol/request) form.
+2. Type your **Name** and **email**. Outlook, Hotmail and Live addresses often don't get adsb.lol's emails, so use another address if you have one.
+3. Leave **Company** empty.
+4. Leave **Receiver id** empty. That box is only for people who own a plane-tracking radio and share it with adsb.lol.
+5. Under **What will you use it for?**, say it in your own words. For example: "A Game Day Scoreboard at home that shows the planes flying near my house."
+6. Under **How are you complying with the ODbL 1.0 licensing terms?**, say how the data is used. That question is about giving adsb.lol credit and not keeping its data to yourself. For example: "The scoreboard only shows the planes on its screen and doesn't save or share the data. Its help pages credit adsb.lol."
+7. Tick the box that says you understand how your details are used. Leave the box about commercial or organisational use unticked for a panel at home.
+8. Press **Send request**.
+9. Check your email. adsb.lol sends a message to confirm your address: open it and confirm within 24 hours, or the request is dropped.
+10. When the key comes by email, copy it.
+11. Open the panel's device page, or the phone app, and go to **Flights**. Under **Where the planes come from**, paste the key into **adsb.lol key**.
+
+The panel now reads every 90 seconds. The box shows **Key saved** and never shows the key again, and a [settings backup](/using/backup/) leaves it out, so keep the email.
+
+With a key, adsb.lol allows 1,000 reads a day in place of 500. Every panel you paste the key into shares them, so with more than one panel on Flights, still raise **Read adsb.lol every** as in [More than one panel](#more-than-one-panel). The panel reads twice as often as that row says.
+
+### Use your own ADS-B receiver
+
+An ADS-B receiver is a small radio, often a Raspberry Pi with an antenna, that picks up planes straight from the air. If you already have one on your home network, the panel can read it every 10 seconds, with no daily limit. If you don't have one, skip this.
+
+1. On a computer, open your receiver's map, the page where you watch planes.
+2. Copy the address from the top of the browser, like `http://192.168.1.50/tar1090/`.
+3. On the panel's device page or the phone app, go to **Flights**, and paste it into **ADS-B receiver** under **Where the planes come from**.
+
+The line under it says **from your receiver** once it works. If it doesn't, try the address that fits your receiver:
+
+| Your receiver's map looks like | Type this |
+| --- | --- |
+| `http://192.168.1.50/tar1090/` | The same address, or just `192.168.1.50` |
+| `http://192.168.1.50/skyaware/` | The same address |
+| `http://192.168.1.50/dump1090/gmap.html` | The same address |
+| `http://192.168.1.50:8080/` (SkyAware on port 8080) | `http://192.168.1.50:8080/data/aircraft.json` |
+
+The panel works with tar1090, readsb and dump1090. If the receiver stops answering twice in a row, the panel reads adsb.lol until it answers again.
 
 ## Your location
 
