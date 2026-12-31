@@ -75,7 +75,7 @@ inline SettingType setting_type(const char *k) {
                                       "autoupd", "count", "match", "beta",  "best",   "jump",       "banner",
                                       "leaders", "night", "nightscreen", "favtake", "countdown", "top25",
                                       "news",    "gameleaders", "wxon", "wake", "holidayfx", "takeover",
-                                      "field",   "winbar", "spark", "bigplays", "f1moments", "golfmoments", "scores", "catchup",
+                                      "field",   "winbar", "spark", "bigplays", "stadium", "stadiumkick", "f1moments", "golfmoments", "scores", "catchup",
                                       "serpentine", "fliss", "clkdate"};
   static const char *const kInt[] = {"mode",  "rotate",   "rotsec",   "panels",    "lockon",
                                      "release", "collide", "msgevery", "nightlevel", "list", "pregame",
@@ -157,7 +157,7 @@ inline void settings_from_state(JsonObjectConst s, LeagueMask live_mask, int bri
   static const char *const kKeys[] = {"nick",     "addr",     "mode",     "favs",     "rotate",      "rotsec",     "lockon",     "release",
                                       "tv_delay", "collide",  "today",    "jump",     "banner",      "favtake",    "live",       "livesp",     "games", "gameslook",
                                       "tz",       "tzauto",   "down",     "count",       "match",      "play",
-                                      "odds",     "leaders",  "scores",   "catchup",  "field",    "winbar",      "spark",      "records",    "teamup",   "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
+                                      "odds",     "leaders",  "scores",   "catchup",  "field",    "winbar",      "spark",      "records",    "teamup",   "opp",      "celebrate",   "bigplays",    "stadium",     "stadiumkick", "best",        "bootaddr",   "night",
                                       "nightstart", "nightend", "nightscreen", "nightlevel", "wake", "wakelead",
                                       "after",    "holidayfx",    "takeover", "cards",    "countdown",
                                       "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "wxline",   "wxlook",   "wxsrc",    "clklook",  "clkdate",  "flrad",    "flface",   "fllook",   "flrare",   "flkind",   "flempty",  "fliss",    "flrx",     "f1scenes", "f1moments", "f1driver", "f1look", "golfscenes", "golfmoments", "ufccards", "ufcfighters", "gameleaders",

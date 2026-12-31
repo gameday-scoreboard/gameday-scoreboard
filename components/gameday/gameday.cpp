@@ -3530,6 +3530,7 @@ void GamedayComponent::loop() {
   this->rotation_tick_();  // the owner's rotation (rotation_screen.cpp)
   this->preview_tick_();  // before the demo's early return, so a preview plays in the demo build too
   this->keep_tick_();
+  this->fly_tick_();  // the 3D stadium flyover (stadium_screen.cpp)
   this->fx_between_tick_();  // after the cards' ticks, so a card's turn takes the screen at once
   this->fl_tick_();
   this->sport_tick_();
@@ -3612,6 +3613,8 @@ void GamedayComponent::loop() {
           this->msg_fail_ms_ = this->gave_up_ms_;
         if (this->job_.need_clock)
           this->clock_check_ = false;  // apply_clock_job_ won't run for it
+        if (this->job_.need_fly)
+          this->fly_failed_();
         if (this->job_.need_top25)
           this->top25_fail_ms_[this->job_.top25_slot] = this->gave_up_ms_;
         if (this->job_.need_strip) {
@@ -3774,6 +3777,12 @@ void GamedayComponent::loop() {
   if (this->msg_read_due_ && !paused && !side_wait && network::is_connected() &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     this->start_msg_job_();
+    return;
+  }
+  // A stadium's flyover file for the game about to start, the same way.
+  if (this->fly_.keep.due(this->fly_.want, millis()) && !paused && !side_wait && network::is_connected() &&
+      (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
+    this->start_fly_job_();
     return;
   }
   // The Top 25 card's poll, the same way.
@@ -5867,7 +5876,8 @@ void GamedayComponent::board_changed_(bool board_cleared) {
 ::espn::JobKind GamedayComponent::job_kind_() const {
   const Job &j = this->job_;
   if (j.need_msg || j.need_top25 || j.need_strip || j.need_news || j.need_wx != 0 || j.need_fl != 0 ||
-      j.need_f1 != 0 || j.need_ufc || j.need_games || j.need_clock || j.need_champ || j.need_catchup)
+      j.need_f1 != 0 || j.need_ufc || j.need_games || j.need_clock || j.need_champ || j.need_catchup ||
+      j.need_fly)
     return ::espn::JobKind::SIDE;
   if (j.need_season)
     return ::espn::JobKind::SEASON;
@@ -7247,6 +7257,10 @@ void GamedayComponent::run_job_() {
     this->run_top25_job_();
     return;
   }
+  if (j.need_fly) {
+    this->run_fly_job_();
+    return;
+  }
   if (j.need_strip) {
     this->run_strip_job_();
     return;
@@ -7478,6 +7492,10 @@ void GamedayComponent::apply_job_() {
   }
   if (j.need_top25) {
     this->apply_top25_job_();  // a poll is the same whatever the board follows
+    return;
+  }
+  if (j.need_fly) {
+    this->apply_fly_job_();  // checks that the board still wants the stadium
     return;
   }
   if (j.need_strip) {
@@ -11703,6 +11721,12 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // The setup screen is up: a phone's setup walkthrough is open (walk.h).
   doc["walk"] = this->walk_open();
   doc["bigplays"] = this->big_plays();
+  doc["stadium"] = this->fly_on();
+  doc["stadiumkick"] = this->fly_kickoff();
+  // The stadium whose flyover file the panel holds (ESPN's number, 0 for
+  // none), and whether the flyover is on the screen.
+  doc["stadium_id"] = this->fly_.keep.held();
+  doc["stadium_up"] = this->fly_.up;
   doc["best"] = this->best_game();
   doc["bootaddr"] = this->show_boot_address();
   doc["countdown"] = this->countdown_on();
@@ -15315,6 +15339,12 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::BIGPLAYS:
         this->set_big_plays(op.on);
+        break;
+      case ::espn::SetKind::STADIUM:
+        this->set_fly(op.on);
+        break;
+      case ::espn::SetKind::STADIUM_KICK:
+        this->set_fly_kickoff(op.on);
         break;
       case ::espn::SetKind::TEAM_UP:
         this->set_team_(op.value, nullptr);

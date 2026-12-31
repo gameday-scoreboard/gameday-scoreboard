@@ -946,6 +946,10 @@ gameday:
         if (x == "keep")
           id(gameday_ctl).keep_busy(espn::keep_steps_aside(id(qc_active), id(reg_active), id(boot_hold),
                                                            id(boot_show_address).is_running(), id(gd_networks).in_setup()));
+        // The 3D stadium flyover is up (stadium_screen.cpp): it steps aside for the same screens
+        if (x == "fly")
+          id(gameday_ctl).fly_busy(espn::keep_steps_aside(id(qc_active), id(reg_active), id(boot_hold),
+                                                          id(boot_show_address).is_running(), id(gd_networks).in_setup()));
         // Sync with my TV's delay, for Home Assistant's number (tv_delay.cpp)
         if (x == "tv_delay")
           id(gd_tv_delay).publish_state(id(gameday_ctl).tv_delay());

@@ -121,7 +121,7 @@ inline void fill_event_filter(JsonObject ev, bool board_extras = true) {
   keep(keep_each(comp, "odds"), {"details", "overUnder"});
   keep(keep_each(comp, "broadcasts"), {"names"});
   JsonObject venue = keep_in(comp, "venue");
-  keep(venue, {"fullName"});
+  keep(venue, {"fullName", "id"});
   keep(keep_each(comp, "notes"), {"headline"});
   if (!board_extras)
     return;
@@ -316,6 +316,23 @@ inline std::string weather_text(JsonObjectConst w) {
   return out + " " + text;
 }
 
+// ESPN's number for a venue, which it sends as text ("3687"): 0 for none, or
+// for anything that isn't one to nine digits.
+inline uint32_t venue_number(JsonVariantConst id) {
+  if (id.is<uint32_t>())
+    return id.as<uint32_t>() <= 999999999u ? id.as<uint32_t>() : 0;
+  const char *s = id.as<const char *>();
+  if (s == nullptr || s[0] == '\0')
+    return 0;
+  uint32_t n = 0;
+  for (int i = 0; s[i] != '\0'; i++) {
+    if (i >= 9 || s[i] < '0' || s[i] > '9')
+      return 0;
+    n = n * 10 + (uint32_t) (s[i] - '0');
+  }
+  return n;
+}
+
 // The venue as the weather lookup sends it (weather.h): "Evanston, IL", "San
 // Diego, California", "London, England", from ESPN's address (the city, then
 // the state, else the country). "" with no city.
@@ -465,6 +482,7 @@ inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSn
   s.over_under = format_over_under(odds["overUnder"]);
   s.tv = str_or_empty(comp["broadcasts"][0]["names"][0]);
   s.venue = str_or_empty(comp["venue"]["fullName"]);
+  s.venue_id = venue_number(comp["venue"]["id"]);
   s.game_name = short_game_name(str_or_empty(comp["notes"][0]["headline"]));
   s.headline = str_or_empty(comp["headlines"][0]["shortLinkText"]);
   s.regular_season = (ev["season"]["type"] | 0) == 2;

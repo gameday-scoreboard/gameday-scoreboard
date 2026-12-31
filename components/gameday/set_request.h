@@ -56,7 +56,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "wxsrc",   "wxkey",   "clklook", "clkdate", "flrad",   "flface",  "fllook",  "flrare", "flkind", "flempty", "fliss", "flrx",
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "takeover", "remote1", "remote2", "remote3", "remote4", "celebrate",
-                                    "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
+                                    "field",   "winbar",  "spark",   "records", "bigplays", "stadium", "stadiumkick", "keepfav", "fxlists", "fxlist",
                                      "rots", "rot", "rotgo", "rothold",
                                      "f1scenes", "f1moments", "f1driver", "f1look", "celebnow", "golfscenes", "walk",
                                      "golfmoments", "hometeams", "offer", "big", "scores", "catchup", "serpentine",
@@ -693,6 +693,8 @@ enum class SetKind : uint8_t {
   RECORDS,      // value, Team records during games: a RecordsLive (records.h)
   CELEBRATE,    // value, celebrate.h CelebLevel: 0 off, 1 subtle, 2 full
   BIGPLAYS,     // on, the big plays' own shows on Full (celeb_<sport>.h)
+  STADIUM,      // on, 3D stadium flyover (stadium_keep.h)
+  STADIUM_KICK, // on, the flyover's Before kickoff, kept while the flyover is off
   KEEPFAV,      // team: a button-only team (playlists.h) becomes a full favorite
   FX_LISTS,     // text, every effect playlist (fx_playlists.h parse_fx_lists); "" clears them
   FX_LIST,      // value, the effect playlist to play from the top, 0 = stop the one playing
@@ -1299,6 +1301,10 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     return on(SetKind::OPP);
   if (k == "bigplays")
     return on(SetKind::BIGPLAYS);
+  if (k == "stadium")
+    return on(SetKind::STADIUM);
+  if (k == "stadiumkick")
+    return on(SetKind::STADIUM_KICK);
   if (k == "bootaddr")
     return on(SetKind::BOOTADDR);
   if (k == "collide")
