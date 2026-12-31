@@ -1442,6 +1442,76 @@ static void test_ha_wild_period() {
   CHECK(far.update(read(99), c).empty());
 }
 
+// A ball game suspended in the 5th and played on later: the four innings
+// before that were over when the panel first saw it, so none is an event.
+static void test_ha_suspended_resumes() {
+  auto inning = [](int period, Half half, GameState state) {
+    GameSnapshot g = live(3, 1, state);
+    g.sport = Sport::BASEBALL;
+    g.period = period;
+    g.mlb.half = half;
+    g.completed = false;
+    return g;
+  };
+  const GameSnapshot off = inning(5, Half::TOP, GameState::POST);
+  const GameSnapshot on = inning(5, Half::TOP, GameState::IN);
+  // First seen suspended, or before the start and then not until it was.
+  for (bool seen_before : {false, true}) {
+    HaTracker t;
+    if (seen_before) {
+      GameSnapshot pre = inning(0, Half::TOP, GameState::PRE);
+      pre.team_score = pre.opp_score = 0;
+      CHECK(t.update(pre, ha_ctx()).empty());
+    }
+    CHECK(t.update(off, ha_ctx()).empty());
+    CHECK(t.update(on, ha_ctx(3600)).empty());  // held as an old copy
+    CHECK(t.update(on, ha_ctx(3600 + kHaStepBackHoldS)).empty());
+    CHECK(t.update(inning(5, Half::BOTTOM, GameState::IN), ha_ctx(4000)).empty());
+    auto e = t.update(inning(5, Half::END, GameState::IN), ha_ctx(4300));
+    CHECK_EQ(kinds(e), std::string("period"));
+    CHECK_EQ(e.empty() ? 0 : e[0].period, 5);
+    CHECK(t.update(inning(6, Half::TOP, GameState::IN), ha_ctx(4400)).empty());
+  }
+  // The 5th ends while the resumed game is still held: it goes out after.
+  for (bool seen_before : {false, true}) {
+    HaTracker t;
+    if (seen_before) {
+      GameSnapshot pre = inning(0, Half::TOP, GameState::PRE);
+      pre.team_score = pre.opp_score = 0;
+      CHECK(t.update(pre, ha_ctx()).empty());
+    }
+    CHECK(t.update(off, ha_ctx()).empty());
+    // A moment live and off again counts for nothing later.
+    CHECK(t.update(inning(4, Half::TOP, GameState::IN), ha_ctx(600)).empty());
+    CHECK(t.update(off, ha_ctx(610)).empty());
+    CHECK(t.update(inning(0, Half::TOP, GameState::IN), ha_ctx(3590)).empty());  // no period yet
+    CHECK(t.update(on, ha_ctx(3600)).empty());
+    CHECK(t.update(inning(5, Half::END, GameState::IN), ha_ctx(3660)).empty());
+    auto e = t.update(inning(6, Half::TOP, GameState::IN), ha_ctx(3600 + kHaStepBackHoldS));
+    CHECK_EQ(kinds(e), std::string("period"));
+    CHECK_EQ(e.empty() ? 0 : e[0].period, 5);
+  }
+  // An old copy from before the stop comes first: its innings were over too.
+  {
+    HaTracker t;
+    CHECK(t.update(off, ha_ctx()).empty());
+    CHECK(t.update(inning(4, Half::TOP, GameState::IN), ha_ctx(3600)).empty());
+    CHECK(t.update(on, ha_ctx(3610)).empty());
+    CHECK(t.update(on, ha_ctx(3600 + kHaStepBackHoldS)).empty());
+    auto e = t.update(inning(5, Half::END, GameState::IN), ha_ctx(3900));
+    CHECK_EQ(kinds(e), std::string("period"));
+    CHECK_EQ(e.empty() ? 0 : e[0].period, 5);
+  }
+  // Followed live up to the stop, the count carries on where it was.
+  HaTracker t;
+  t.update(inning(4, Half::END, GameState::IN), ha_ctx());
+  CHECK(t.update(off, ha_ctx(300)).empty());
+  CHECK(t.update(on, ha_ctx(3600)).empty());
+  auto e = t.update(inning(6, Half::TOP, GameState::IN), ha_ctx(3600 + kHaStepBackHoldS));
+  CHECK_EQ(kinds(e), std::string("period"));
+  CHECK_EQ(e.empty() ? 0 : e[0].period, 5);
+}
+
 // The scan for live games and the ticker rate a game with such a period like
 // one with none, not like overtime.
 static void test_wild_period_interest() {
@@ -7309,6 +7379,28 @@ static void test_recap() {
   CHECK_EQ(days.size(), (size_t) 3);  // an empty day is not stored
   CHECK_EQ(recap_count(days, NFL), (size_t) 15);
   CHECK_EQ(recap_count(days, NCAA), (size_t) 4);
+
+  // Dropping a league takes all its days and leaves the rest in order.
+  RecapDays dropped = days;
+  recap_drop(dropped, league_bit(League::NCAA));
+  CHECK_EQ(dropped.size(), (size_t) 2);
+  CHECK_EQ(recap_count(dropped, NCAA), (size_t) 0);
+  CHECK_EQ(recap_count(dropped, NFL), (size_t) 15);
+  CHECK(dropped[0].day > dropped[1].day);
+  recap_drop(dropped, league_bit(League::MCBB));
+  CHECK_EQ(dropped.size(), (size_t) 2);
+  recap_drop(dropped, league_bit(League::NFL));
+  CHECK(dropped.empty());
+
+  // Automatic's Top 25 finals for both, then men's picked by hand, then
+  // women's added: the women's days go at the first pick, or they would come
+  // back as all of Division I's.
+  RecapDays slate_days(2);
+  slate_days[0].league = (uint8_t) League::MCBB;
+  slate_days[1].league = (uint8_t) League::WCBB;
+  recap_drop(slate_days, recap_slate_leagues({League::NFL, League::MCBB}));
+  CHECK(slate_days.empty());
+  CHECK(recap_slate_leagues({League::NFL, League::NCAA}) == 0);
 
   // Trim: Monday's 2 are short of 4, so Sunday stays; a new NFL day with 4
   // pushes both out. Anything a week old goes.
@@ -17077,6 +17169,7 @@ int main() {
   test_ha_events_after_away();
   test_ha_game_events();
   test_ha_wild_period();
+  test_ha_suspended_resumes();
   test_wild_period_interest();
   test_ha_pregame();
   test_ha_events_stale();
