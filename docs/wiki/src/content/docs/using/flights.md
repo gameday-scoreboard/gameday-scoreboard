@@ -167,8 +167,8 @@ A key is a long code that adsb.lol emails you. It's free. adsb.lol is run by vol
 2. Type your **Name** and **email**. Outlook, Hotmail and Live addresses often don't get adsb.lol's emails, so use another address if you have one.
 3. Leave **Company** empty.
 4. Leave **Receiver id** empty. That box is only for people who own a plane-tracking radio and share it with adsb.lol.
-5. Under **What will you use it for?**, say it in your own words. For example: "A Game Day Scoreboard at home that shows the planes flying near my house."
-6. Under **How are you complying with the ODbL 1.0 licensing terms?**, say how the data is used. That question is about giving adsb.lol credit and not keeping its data to yourself. For example: "The scoreboard only shows the planes on its screen and doesn't save or share the data. Its help pages credit adsb.lol."
+5. Under **What will you use it for?**, say it in your own words. For example: "A small display at home, a personal project, that shows the planes flying near my house."
+6. Under **How are you complying with the ODbL 1.0 licensing terms?**, say how the data is used. That question is about giving adsb.lol credit and not keeping its data to yourself. For example: "It only shows the planes on a screen at home. It doesn't save or share the data, and adsb.lol is credited as the source."
 7. Tick the box that says you understand how your details are used. Leave the box about commercial or organisational use unticked for a panel at home.
 8. Press **Send request**.
 9. Check your email. adsb.lol sends a message to confirm your address: open it and confirm within 24 hours, or the request is dropped.
