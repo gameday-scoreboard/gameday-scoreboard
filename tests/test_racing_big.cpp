@@ -161,6 +161,23 @@ static void test_names() {
   CHECK_STR(name("SAUDI ARABIAN GRAND PRIX", 4), "");
   CHECK_STR(name("BARCELONA-CATALUNYA GRAND P", 12), "BARCELONA");  // cut to fit its field
   CHECK_STR(name("", 12), "");
+
+  for (auto &s : kSizes) {
+    Page p(s[0], s[1], 4);
+    strcpy(p.w.name, "BARCELONA-CATALUNYA GP");
+    const bool square = s[1] == 128;
+    const char *header = square ? "BARCELONA-CATALUNYA" : "BARCELONA-CATALUNYA GP";
+    CHECK(p.draw() == F1Screen::SCENE);
+    CHECK(p.has(header) && p.tidy());
+    if (square) {
+      p.look(F1Look::TOWER);
+      CHECK(p.draw() == F1Screen::SCENE);
+      CHECK(p.has(header) && p.tidy());
+    }
+    p.d.scene = F1Scene::COUNT;
+    CHECK(p.draw() == F1Screen::ORDER);
+    CHECK(p.has(header) && p.tidy());
+  }
 }
 
 // The scenes don't take turns: the track while the race runs, then the order.
