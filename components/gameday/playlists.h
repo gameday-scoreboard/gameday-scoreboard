@@ -450,13 +450,17 @@ inline int list_place_after(const std::vector<std::string> &before, const std::v
   return 0;
 }
 
-// True when posting the playlists again was an edit, and no pick: what plays
-// now (playlist now, 0 for none) is what played before (playlist was), under
-// its old name or its new one, or it was deleted. An edit leaves a dark panel
-// dark; list= naming another playlist is a pick, which lights it.
-inline bool lists_only_edited(const std::vector<std::string> &before, const std::vector<ListName> &after, int was,
-                              int now, bool restore = false) {
-  return list_place_after(before, after, was, restore) == now;
+// True when a request that posts the playlists again also picks what plays, which
+// lights a dark panel: its list= (keep, 0 for every favorite, -1 when it has
+// none) names something else than what played before. was: that playlist, 0 for
+// every favorite, -1 for a sport or tournament row. False is an edit, which
+// leaves a dark panel dark: no list=, one that isn't a playlist, or the one
+// playing under its old name or its new one.
+inline bool lists_pick(const std::vector<std::string> &before, const std::vector<ListName> &after, int was, int keep,
+                       bool restore = false) {
+  if (keep < 0 || (size_t) keep > after.size())
+    return false;
+  return was < 0 || list_place_after(before, after, was, restore) != keep;
 }
 
 // Takes the '@was:' off the end of a playlist's text (its teams or effects,

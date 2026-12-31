@@ -141,6 +141,8 @@ A playlist in `lists` is a name of up to 16 bytes without `;` or `=` (16 plain l
 
 A playlist sent without an option loses it, so send each one whole. `lists` in `/gameday/state` has the same playlists as JSON, with each team as its place in `favs`, counting from 0. Turn that back into the form above before you send it.
 
+On a panel that's off, `lists` on its own leaves it off. With `list` naming another playlist than the one playing, it turns on, as `list` does by itself. When you rename the playlist that's playing, send `list` with its number too, or the panel goes back to every favorite.
+
 ### When games are on
 
 | Key | Values | Sets |

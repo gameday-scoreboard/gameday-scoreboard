@@ -692,7 +692,7 @@ void test_timed_changes_leave_the_panel_off() {
 }
 
 // Posting the playlists plays the one playing again, and each way there passes
-// on whether that was an edit or a pick (playlists.h lists_only_edited, tested
+// on whether that was an edit or a pick (playlists.h lists_pick, tested
 // in test_set): an edit leaves a dark panel dark.
 void test_playlist_edit_leaves_the_panel_off() {
   const std::string body = function_body(strip_comments(slurp(kSource)), "void GamedayComponent::set_lists_(");
@@ -701,7 +701,7 @@ void test_playlist_edit_leaves_the_panel_off() {
   for (const auto &[name, count] : steps)
     for (const auto &args : calls_to(body, name)) {
       found++;
-      SCHECK(args.size() == count && args.back() == "!edited", "set_lists_'s %s call doesn't pass owner_pick !edited",
+      SCHECK(args.size() == count && args.back() == "pick", "set_lists_'s %s call doesn't pass owner_pick pick",
              name.c_str());
     }
   SCHECK(found >= 3, "the source scan found %zu of set_lists_'s 3 calls; update test_api.cpp", found);
