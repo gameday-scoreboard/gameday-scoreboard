@@ -874,7 +874,7 @@ endif
 PARSER_SRCS = $(filter-out test_parse.cpp golden_football.cpp test_set.cpp,$(SRCS))
 # -timeout stops an input that hangs. It is clock time, so it is far past what
 # the slowest input needs (half a second alone) for a machine busy with other
-# work; fuzz_main.cpp has the same.
+# work.
 FUZZ_RUN = -max_total_time=$(FUZZ_TIME) -timeout=60 -rss_limit_mb=2048 -artifact_prefix=build/ -print_final_stats=1
 # The longest input each target tries. libFuzzer's own default is its
 # largest seed (at least 4 KB), short of what the panel takes: a settings

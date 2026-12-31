@@ -4,7 +4,7 @@
 // behavior sanitizers. Not coverage guided, so libFuzzer finds more in the
 // same time; the Makefile uses libFuzzer when the compiler has it.
 //
-//   fuzz_x -max_total_time=60 [-seed=N] [-max_len=N] [-dict=F] [-artifact_prefix=P] <seed file or folder>...
+//   fuzz_x -max_total_time=60 [-timeout=60] [-seed=N] [-max_len=N] [-dict=F] [-artifact_prefix=P] <seed file or folder>...
 //   fuzz_x <file>...   runs each file once (a crash file, to reproduce it)
 //
 // A crash leaves the input that caused it in <artifact_prefix>crash-<hash>,
@@ -62,10 +62,10 @@ void on_abort(int) {
   raise(SIGABRT);
 }
 
-constexpr unsigned kInputSeconds = 60;  // the Makefile's -timeout
+unsigned input_seconds = 60;  // -timeout: the longest one input may run, in clock time
 
 void on_alarm(int) {
-  fprintf(stderr, "Timeout: one input ran over %u seconds\n", kInputSeconds);
+  fprintf(stderr, "Timeout: one input ran over %u seconds\n", input_seconds);
   save_current();
   _exit(1);
 }
@@ -193,6 +193,8 @@ int main(int argc, char **argv) {
       seconds = atol(v);
     else if ((v = flag(argv[i], "-seed")) != nullptr)
       seed = atol(v);
+    else if ((v = flag(argv[i], "-timeout")) != nullptr)
+      input_seconds = (unsigned) atol(v);
     else if ((v = flag(argv[i], "-max_len")) != nullptr)
       max_len = atol(v);
     else if ((v = flag(argv[i], "-dict")) != nullptr)
@@ -221,7 +223,7 @@ int main(int argc, char **argv) {
   // Each seed as it is first, then mutants until the time is up.
   for (const auto &s : seeds) {
     current = s;
-    alarm(kInputSeconds);
+    alarm(input_seconds);
     LLVMFuzzerTestOneInput(current.data(), current.size());
   }
   if (seconds <= 0) {
@@ -236,7 +238,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 64; i++, runs++) {
       current = seeds[m.below(seeds.size())];
       m.mutate(current, seeds, (size_t) max_len);
-      alarm(kInputSeconds);
+      alarm(input_seconds);
       LLVMFuzzerTestOneInput(current.data(), current.size());
     }
   }

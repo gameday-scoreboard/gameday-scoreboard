@@ -336,7 +336,8 @@ constexpr int16_t kWxSizes[4][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
 
 // The posters, whatever the readings, drawn inside the frame. They take far
 // longer to draw than any other look, so each clock draws two frames, in F and
-// C by turns: the next turn of the round, and its slide in.
+// C by turns: the next turn of the round, then its slide in or, two clocks in
+// four, the poster at rest.
 size_t wx_posters_run(const WxForecast &f, int64_t now, const int16_t (&size)[2], uint8_t knobs) {
   WxPageIn in;
   in.town = true;
@@ -356,6 +357,7 @@ size_t wx_posters_run(const WxForecast &f, int64_t now, const int16_t (&size)[2]
   keep.turns = 0;
   size_t n = 0;
   uint32_t at_ms = 0;
+  unsigned clock = 0;
   for (int32_t now_min : wx_clocks(f, now)) {
     in.now_min = now_min;
     in.epoch = (int64_t) now_min * 60;
@@ -366,7 +368,8 @@ size_t wx_posters_run(const WxForecast &f, int64_t now, const int16_t (&size)[2]
       continue;
     WxsTexts out;
     wx_page_draw(fr, v, at_ms, out);
-    wx_page_draw(fr, v, at_ms + kWxpSlideMs / 2, out);
+    // At rest from 900 ms on, when wxp_reading's `g` is 1
+    wx_page_draw(fr, v, at_ms + ((clock++ & 2) != 0 ? kWxpSlideMs / 2 : 950), out);
     // Under kWxpAwayMs on, which would start the round over, with the turn up
     at_ms += 1000;
     keep.since = at_ms - kWxpTurnMs;
