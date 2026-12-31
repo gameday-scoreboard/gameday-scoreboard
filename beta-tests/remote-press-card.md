@@ -1,0 +1,1 @@
+- try: With a WiZmote paired and no game on, set Playing to Live games. When your first favorite's next game shows, press button 1. The card comes up with no Loading scores, and the countdown (if on) follows within a minute.
