@@ -81,6 +81,7 @@
 #include "catchup_draw.h"
 #include "screen_picture.h"
 #include "other_scores.h"
+#include "moved_settings.h"
 #include "scroll_speed.h"
 #include "health.h"
 #include "hook.h"
