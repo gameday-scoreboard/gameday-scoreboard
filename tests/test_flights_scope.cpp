@@ -110,14 +110,35 @@ static void check_places() {
   CHECK(px(f, 31, 28) != 0);
 }
 
-// The rings and the sweep are the shared radar's.
+// The rings and the sweep worked out pixel by pixel, which dial() has to match.
+static void plain_scope(F1Frame &f, int cx, int cy, float rx, float ry, int rings, uint32_t ms, int y0, int y1, int x0, int x1, bool sweep = true) {
+  const float a = fmodf(ms / 4000.0f, 1.0f) * 360.0f;
+  for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+    const float u = (x - cx) / rx, v = (y - cy) / ry, d = sqrtf(u * u + v * v);
+    if (d > 1.0f + 0.5f / ry) continue;
+    uint32_t c = 0;
+    if (sweep && d <= 1.0f) {
+      const float b = fl_wrap360(atan2f(u, -v) / kFlRadPerDeg), behind = fl_wrap360(a - b);
+      if (behind < 80) { const float k = 1 - behind / 80; c = flt::mix(0, 0x0E5A66, k * k * 0.95f); }
+    }
+    for (int q = 1; q <= rings; q++) {
+      const float want = (float) q / rings;
+      // distance to the ring in pixels, along the gradient
+      const float gx = u / rx, gy = v / ry, g = sqrtf(gx * gx + gy * gy) / (d > 0.001f ? d : 0.001f);
+      if (fabsf(d - want) / (g > 0 ? g : 1) <= 0.5f) c = flt::mix(c, q == rings ? 0x2C4460 : 0x1E3048, 0.85f);
+    }
+    if (c) f1_px(f, x, y, c);
+  }
+}
+
+// dial() draws the rings and the sweep as the plain way does.
 static void check_dial() {
   static uint16_t was[256 * 128];
   for (const auto &k : kSizes)
     for (uint32_t ms : {0u, 700u, 1900u, 3300u, 123456u}) {
       F1Frame f = frame(k[0], k[1]);
       const flt::Dial d = flt::dial_for(f);
-      flt::scope(f, d.cx, d.cy, d.r, d.r, 2, ms, 0, f.h - 1, 0, f.w - 1);
+      plain_scope(f, d.cx, d.cy, d.r, d.r, 2, ms, 0, f.h - 1, 0, f.w - 1);
       memcpy(was, g_px, sizeof(was));
       f = frame(k[0], k[1]);
       flt::dial(f, d, ms);

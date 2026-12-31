@@ -49,7 +49,7 @@ inline int lift_of(const Plane &p, int most) {
   return 2 + (int) lroundf(sqrtf(std::min(1.0f, std::max(0.0f, ft / 12000.0f))) * (most - 2));
 }
 
-// scope() for a tilted radar of three rings. It works out an angle only behind
+// The same for a tilted radar of three rings. It works out an angle only behind
 // the sweep and a ring only beside one, which is most of the time a frame takes.
 inline void tilt_ground(F1Frame &f, const Tilt &t, uint32_t ms) {
   const float a = fl_rad((float) (ms % 4000) * 0.09f), sa = sinf(a), ca = cosf(a);

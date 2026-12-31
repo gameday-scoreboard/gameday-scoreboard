@@ -61,6 +61,14 @@ inline bool fl_look_quiet(FlLook look) {
   return look != FlLook::BOARD && look != FlLook::TRIP && look != FlLook::NIGHT;
 }
 
+// Whether there is memory for what the look draws on. Asked before each frame,
+// so a look comes back once there is room.
+inline bool fl_look_room(FlLook look, const F1Frame &f) {
+  if (look != FlLook::RIDE && look != FlLook::NIGHT && look != FlLook::GLOBE)
+    return true;
+  return flt::lit(f) != nullptr && (look != FlLook::NIGHT || flt::night_ground() != nullptr);
+}
+
 inline void fl_draw_look(FlLook look, F1Frame &f, const FlScene &s) {
   if (s.sky == nullptr || s.card >= s.sky->n)
     return;
@@ -72,8 +80,8 @@ inline void fl_draw_look(FlLook look, F1Frame &f, const FlScene &s) {
     fl_quiet(f, s, s.radius);
     return;
   }
-  if (fl_look_moves(look) && flt::lit(f) == nullptr) {
-    fl_board(f, s);  // no memory for the look's canvas; the board needs none
+  if (!fl_look_room(look, f)) {
+    fl_board(f, s);  // it needs no canvas
     return;
   }
   switch (look) {

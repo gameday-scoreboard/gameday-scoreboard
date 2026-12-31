@@ -21,9 +21,9 @@ inline Dial dial_for(const F1Frame &f) {
   return {31, 32, 30, kBigIcon, kIcon};
 }
 
-// ---- The rings and the sweep, as scope() draws them for a circle -----------
+// ---- The rings and the sweep ----------------------------------------------
 // The angle is only worked out inside the sweep's tail, which is most of what
-// a frame of scope() costs.
+// a frame would cost otherwise. tests/test_flights_scope.cpp has the plain way.
 inline void dial(F1Frame &f, const Dial &d, uint32_t ms) {
   const float a = (float) (ms % 4000) * 0.09f, sx = sinf(fl_rad(a)), sy = -cosf(fl_rad(a));
   const float edge = (d.r + 0.5f) * (d.r + 0.5f), half = d.r / 2.0f;

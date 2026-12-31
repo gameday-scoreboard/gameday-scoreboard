@@ -199,7 +199,18 @@ inline void ar_side(F1Frame &f, float cx, float cy, uint8_t kind, uint32_t rgb, 
     }
 }
 
+// The horizon's columns for a frame, too much for the loop task's stack. Main
+// loop only, made once in PSRAM.
+constexpr int kArWide = 256;
+struct ArColumns { ArTown town[kArWide]; uint16_t glow[kArWide]; };
+inline ArColumns &ar_columns() {
+  static ArColumns *c = nullptr;
+  if (c == nullptr) c = new (psram_alloc(sizeof(ArColumns))) ArColumns;
+  return *c;
+}
+
 inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
+  if (f.w > kArWide) return;
   const ArFit fit = ar_fit(f); const int hz = fit.hz, mx = f.w / 2, st = f.stride > 0 ? f.stride : f.w; const float ppd = f.w / fit.view;
   const float lat = s.home_lat, lon = s.home_lon;
   const bool clock = s.utc > kArClockSet && std::isfinite(lat) && std::isfinite(lon); const FlSun sun = clock ? fl_sun(lat, lon, s.utc) : FlSun{-90, 0};
@@ -209,15 +220,14 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
   auto Y = [&](float up) { return hz - 5 - sqrtf(std::min(90.0f, std::max(0.0f, up)) / 90) * (hz - 5 - fit.top); };
 
   f.nt = 0;
-  int near[256]; float warm[256]; ArTown town[256]; int green = 0;
+  ArColumns &cols = ar_columns(); ArTown *const town = cols.town; uint16_t *const glow = cols.glow; int green = 0;
   const int round = lroundf(360 * ppd), left = ar_left(v.mid, ppd, mx);
   for (int x = 0; x < f.w; x++) {
     const float az = fl_wrap360(v.mid + (x - mx) / ppd), c = std::max(0.0f, cosf(fl_rad(az - sun.az_deg)));
-    warm[x] = li.glow * (0.15f + 0.85f * c * c); town[x] = ar_town(v.place, (left + x) % round, ppd, f.h >= 128); near[x] = town[x].up; green += town[x].shade == kArHill;
+    glow[x] = (uint16_t) (li.glow * (0.15f + 0.85f * c * c) * 256); town[x] = ar_town(v.place, (left + x) % round, ppd, f.h >= 128); green += town[x].shade == kArHill;
   }
   const uint16_t land = f1_565(mix(0x04060C, mix(0x141B28, 0x0E2A12, (float) green / f.w), li.day)), lit = f1_565(mix(0xD09440, 0x4C6486, li.day)), dim = f1_565(mix(0x0A0E1A, 0x3A4C68, li.day)), lamp = f1_565(mix(0xC82818, 0x5A2A30, li.day));
   uint16_t wall[9]; wall[kArHill] = f1_565(mix(0x05070E, 0x0E2A12, li.day)); for (int i = 0; i < 8; i++) wall[i] = f1_565(mix(0x05070E + 0x010102 * (i % 3), i % 3 == 0 ? 0x1E283A : i % 3 == 1 ? 0x26334A : 0x2E3C54, li.day));
-  int glow[256]; for (int x = 0; x < f.w; x++) glow[x] = (int) (warm[x] * 256);
   for (int y = 0; y < f.h; y++) {
     uint16_t *row = f.px + y * st;
     if (y > hz) { std::fill(row, row + f.w, f.h >= 128 ? land : (uint16_t) 0); continue; }
@@ -226,17 +236,17 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
     const int gr = (int) (190 * k * k * k), gg = gr * 62 / 190, gb = gr * 34 / 190; const uint16_t plain = f1_565(r << 16 | g << 8 | b);
     for (int x = 0; x < f.w; x++) {
       const int w = glow[x];
-      if (y > hz - near[x]) {
+      if (y > hz - town[x].up) {
         const ArTown &t = town[x]; const int up = hz - y;
-        if (t.mast && up == near[x] - 1) row[x] = lamp;
-        else if (t.panes && !t.mast && up % 2 == 1 && up < near[x] - 1) row[x] = hash((left + x) % round, up) >> 8 & 1 ? lit : dim;
+        if (t.mast && up == t.up - 1) row[x] = lamp;
+        else if (t.panes && !t.mast && up % 2 == 1 && up < t.up - 1) row[x] = hash((left + x) % round, up) >> 8 & 1 ? lit : dim;
         else row[x] = wall[t.shade];
       }
       else if (w * gr < 256) row[x] = plain;
       else row[x] = f1_565((uint32_t) std::min(255, r + (gr * w >> 8)) << 16 | (uint32_t) std::min(255, g + (gg * w >> 8)) << 8 | (uint32_t) std::max(0, b - (gb * w >> 8)));
     }
   }
-  auto sky_px = [&](int x, int y, uint32_t rgb, float k) { if (x >= 0 && x < f.w && y >= 0 && y <= hz - near[x]) blend(f, x, y, rgb, k); };
+  auto sky_px = [&](int x, int y, uint32_t rgb, float k) { if (x >= 0 && x < f.w && y >= 0 && y <= hz - town[x].up) blend(f, x, y, rgb, k); };
   if (clock && li.stars > 0) {
     const double days = s.utc / 86400.0 - 10957.5;  // since noon, January 1, 2000
     const float lst = (float) fmod(280.46062 + 360.98564737 * days + lon, 360.0), sl = sinf(fl_rad(lat)), cl = cosf(fl_rad(lat));

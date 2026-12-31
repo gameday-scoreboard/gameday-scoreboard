@@ -181,10 +181,18 @@ inline void night_words(F1Frame &f, const FlScene &s, int mw, int mh) {
   }
 }
 
+// Main loop only, as lit() is. nullptr with no memory for it.
+inline NightGround *night_ground() {
+  static NightGround *g = nullptr;
+  if (g == nullptr)
+    if (void *room = psram_try_alloc(sizeof(NightGround))) g = new (room) NightGround;
+  return g;
+}
+
+// Needs lit() and night_ground(); fl_draw_look asks for both first.
 inline void night(F1Frame &f, const FlScene &s) {
-  static NightGround *g = nullptr;  // main loop only, as lit() is
+  NightGround *const g = night_ground();
   Lit &l = *lit(f);
-  if (g == nullptr) g = new (psram_alloc(sizeof(NightGround))) NightGround;
   int mw, mh; night_box(f, mw, mh);
   float e[kSkyMax], n[kSkyMax];  // km from home
   for (int i = 0; i < s.sky->n; i++) {
