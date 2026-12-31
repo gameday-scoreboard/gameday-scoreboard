@@ -83,9 +83,17 @@ def block(job):
     os.makedirs(folder, exist_ok=True)
     got = {}
     try:
+        # A cut's memory is the highest id times the areas cut at once: with the ids
+        # made small again and 16 at a time it stays under a gigabyte, not 4
+        source = os.path.join(folder, "block.osm.pbf")
+        subprocess.run(["osmium", "renumber", "--overwrite", "--no-progress", "-o", source,
+                        os.path.join(work, "blocks", name + ".osm.pbf")], check=True)
         # The two sides of the 180th meridian are two boxes, so two files
-        cut(os.path.join(work, "blocks", name + ".osm.pbf"), folder,
-            [("%s-%d" % (one.area_name(a)[:-5], i), b[1], b[0], b[3], b[2]) for a in areas for i, b in enumerate(around(a))])
+        boxes = [("%s-%d" % (one.area_name(a)[:-5], i), b[1], b[0], b[3], b[2])
+                 for a in areas for i, b in enumerate(around(a))]
+        for i in range(0, len(boxes), 16):
+            cut(source, folder, boxes[i:i + 16])
+        os.remove(source)
     except subprocess.CalledProcessError as e:
         return {one.area_name(a): "cutting block %s: %s" % (name, e) for a in areas}
     for a in areas:
