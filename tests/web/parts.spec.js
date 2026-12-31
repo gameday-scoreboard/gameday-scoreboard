@@ -89,6 +89,7 @@ for (const [what, waits, search] of [["a read that lands after the tap", true], 
       await free;
       await route.fulfill({ response });
     });
+    if (waits) await page.clock.install();
     await page.goto("/");
     const mirror = page.locator("#mirror");
     await expect(mirror).toBeVisible();
@@ -109,6 +110,8 @@ for (const [what, waits, search] of [["a read that lands after the tap", true], 
     if (waits) {
       hold = true;
       await caught;
+      // The page gives a read up after 4 seconds, which a busy machine can take to get to the answer.
+      await stopClock(page);
     }
     await page.locator(search ? "#findOpen" : "#part-display-field").click();
     await expect(page.locator(search ? "#finder" : "#page-display-field")).toBeVisible();
@@ -118,6 +121,7 @@ for (const [what, waits, search] of [["a read that lands after the tap", true], 
       const done = page.waitForResponse((r) => r.url().includes("/gameday/screen"));
       letGo();
       await (await done).finished();
+      await page.clock.resume();
     } else {
       await page.evaluate(() => { window.resized = new Promise((r) => addEventListener("resize", () => r(true), { once: true })); });
       await page.setViewportSize(NARROW);
