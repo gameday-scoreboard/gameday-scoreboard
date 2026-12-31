@@ -560,6 +560,8 @@ static void move_plan() {
   check(plan(t, to, 0x10000, len, flash) == MovePlan::WRITE, "smaller slots with nothing else in the map");
   put(t, 5, 1, 0x82, 0x1410000, 0x100000);
   check(plan(t, to, 0x10000, len, flash) == MovePlan::REFUSED, "a file system the move doesn't know");
+  put(t, 5, 1, 0x02, 0x1410000, 0x10000);
+  check(plan(t, to, 0x10000, len, flash) == MovePlan::REFUSED, "a second partition of settings");
   t = now;
   put(t, 5, 0, 0x12, 0x1FF0000, 0x10000);
   check(plan(t, to, 0x10000, len, flash) == MovePlan::REFUSED, "a third firmware slot");

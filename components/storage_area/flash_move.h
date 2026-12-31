@@ -81,12 +81,12 @@ enum class MovePlan : uint8_t {
 inline MovePlan plan_move(const uint8_t *now, const uint8_t *to, uint32_t run_offset, uint32_t run_len,
                           uint32_t flash) {
   TableEntry a, b;
-  // Only the partitions of ESPHome's own map. Another one (a firmware built
-  // with a map of its own) may hold files, and the new map would lay the
-  // storage area or a slot over them.
+  // Only the partitions of ESPHome's own map, one of each. Another one (a
+  // firmware built with a map of its own) may hold files or settings, and the
+  // new map would lay the storage area or a slot over them.
   for (size_t i = 0; table_entry(now, i, a); i++) {
     const bool known = a.type == 0 ? a.subtype == 0x10 || a.subtype == 0x11 : a.type == 1 && a.subtype <= 2;
-    if (!known)
+    if (!known || (table_find(now, a.type, a.subtype, b) && b.offset != a.offset))
       return MovePlan::REFUSED;
   }
   // Which slot starts, the settings and the radio calibration stay where
