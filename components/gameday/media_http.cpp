@@ -8,7 +8,7 @@
 //                                     (lib_head_json and lib_item_json in media_lib.h)
 //   GET  /gameday/library?file=<id>   the file as uploaded; 500 when it couldn't be read
 //   POST /gameday/library?name=<n>    the body is a GIF or PNG: {"ok":true,"id":N} or {"error":...}
-//   POST /gameday/library?set=<id>&name=<n>&r=<rules>&m=<month>&d=<day>
+//   POST /gameday/library?set=<id>&name=<n>&r=<rules>&m=<month>&d=<day>&t=<minute of the day>
 //                                             changes what it carries (lib_change): 400
 //                                             with {"error"} for a rule or date refused
 //   POST /gameday/library?delete=<id>,<id>    {"ok":true,"deleted":N}, or 500 with

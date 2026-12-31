@@ -475,9 +475,10 @@ void GamedayComponent::library_tick_() {
   }
   // A time of day: at its minute by the panel's clock the picture comes up
   // over the board like Show now, once. A minute that finds a game on, the
-  // screen dark or another page up is let go, as is one with Show between
-  // games off: the picture waits for the next day. So does one whose
-  // minute went by under another picture (LibTime::late).
+  // screen dark, another page or a card up, or Show between games off,
+  // waits for the board up to kLibTimeLate minutes (LibTime::step), as it
+  // does behind another picture; after that the picture waits for the
+  // next day.
   const uint16_t day = (uint16_t) (ln.month * 32 + ln.day);
   if (ln.clock_ok)
     v->time.tick(day, ln.minute);
@@ -488,23 +489,28 @@ void GamedayComponent::library_tick_() {
       return;
     if (has == 0) {
       v->time.due = false;
-    } else if (ln.clock_ok && v->time.late(day, ln.minute)) {
-      v->time.due = false;
-      ESP_LOGI(TAG, "A time of day: %02u:%02u went by under another picture, \"%s\" waits a day", v->time.minute / 60,
-               v->time.minute % 60, timed.name);
-    } else if (!this->card_on(::espn::Card::PICTURE) || over_busy()) {
-      v->time.due = false;
-      ESP_LOGI(TAG, "A time of day: %02u:%02u found the screen busy or Show between games off, \"%s\" waits a day",
-               v->time.minute / 60, v->time.minute % 60, timed.name);
     } else {
-      v->time.after = timed.id;  // one that doesn't load is passed over: the minute's next picture is tried
-      if (this->library_now_(timed.id))
-        ESP_LOGI(TAG, "A time of day: %02u:%02u, \"%s\" (%u)", v->time.minute / 60, v->time.minute % 60, timed.name,
-                 (unsigned) timed.id);
-      else
-        ESP_LOGW(TAG, "A time of day: %02u:%02u, \"%s\" (%u) didn't load, it waits a day", v->time.minute / 60,
-                 v->time.minute % 60, timed.name, (unsigned) timed.id);
-      return;
+      char at[12];
+      ::espn::lib_clock_text(v->time.minute, at, sizeof(at));
+      const bool busy = !this->card_on(::espn::Card::PICTURE) || over_busy();
+      switch (v->time.step(ln.clock_ok, day, ln.minute, busy)) {
+        case ::espn::LibTime::Step::SHOW:
+          v->time.after = timed.id;  // one that doesn't load is passed over: the minute's next picture is tried
+          if (this->library_now_(timed.id))
+            ESP_LOGI(TAG, "A time of day: %s, \"%s\" (%u)", at, timed.name, (unsigned) timed.id);
+          else
+            ESP_LOGW(TAG, "A time of day: %s, \"%s\" (%u) didn't load, it waits a day", at, timed.name,
+                     (unsigned) timed.id);
+          return;
+        case ::espn::LibTime::Step::LATE:
+          ESP_LOGI(TAG, "A time of day: %s had no free screen for %d minutes (%s), \"%s\" waits a day", at,
+                   (int) ::espn::kLibTimeLate,
+                   busy ? "a game, another page, a dark screen or Show between games off" : "another picture was up",
+                   timed.name);
+          break;
+        default:
+          break;
+      }
     }
   }
   LibItem next;

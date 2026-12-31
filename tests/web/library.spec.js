@@ -727,16 +727,25 @@ test("A time of day starts by the panel's clock when its time zone was picked by
 
 test("A time typed into the box is sent once, after the typing ends", async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "Lunch", r: 8, t: 720 }] });
+  await page.clock.install();
   await page.goto("/#pictures");
   await page.locator(".libtile").nth(0).click();
   const time = page.getByRole("dialog", { name: "Picture" }).getByLabel("Time", { exact: true });
+  await expect(time).toHaveValue("12:00");
+  // The page's clock stands still, so the second the box waits passes only when the test says.
+  await stopClock(page);
+  const sets = async () => (await libPosts(request)).filter((p) => p.q.set).map((p) => p.q);
   await time.fill("13:00");
+  await page.clock.runFor(900);
   await time.fill("13:30");
-  await expect.poll(async () => (await libPosts(request)).filter((p) => p.q.set).map((p) => p.q)).toEqual([{ set: "100", t: "810" }]);
-  // Escape leaves the sheet and sends what is in the box.
+  await page.clock.runFor(900);
+  expect(await sets()).toEqual([]);
+  await page.clock.runFor(200);
+  await expect.poll(sets).toEqual([{ set: "100", t: "810" }]);
+  // Escape leaves the sheet and sends what is in the box, with no wait.
   await time.fill("14:00");
   await page.keyboard.press("Escape");
-  await expect.poll(async () => (await libPosts(request)).filter((p) => p.q.set).map((p) => p.q)).toEqual([{ set: "100", t: "810" }, { set: "100", t: "840" }]);
+  await expect.poll(sets).toEqual([{ set: "100", t: "810" }, { set: "100", t: "840" }]);
 });
 
 test("A time of day is a switch with a time on the sheet, and its pictures get a row in What plays when", async ({ page, request }) => {

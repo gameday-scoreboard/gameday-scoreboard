@@ -899,6 +899,35 @@ static void test_time() {
   CHECK(!held.late(12 * 32 + 25, 2));  // 4 minutes on
   CHECK(held.late(12 * 32 + 25, 3));
   CHECK(held.late(12 * 32 + 25, 1438));
+  // A busy screen at the minute's start is waited for: a final's few
+  // seconds don't cost the picture its day. Still busy kLibTimeLate
+  // minutes on, the minute's turn ends, and so does one that comes free
+  // only then.
+  using TStep = LibTime::Step;
+  LibTime wait;
+  wait.tick(200, 1020);
+  CHECK(wait.step(true, 200, 1020, true) == TStep::WAIT && wait.due);
+  CHECK(wait.step(true, 200, 1020, false) == TStep::SHOW && wait.due);  // ten seconds later, in the same minute
+  CHECK(wait.step(true, 200, 1024, true) == TStep::WAIT && wait.due);
+  CHECK(wait.step(true, 200, 1024, false) == TStep::SHOW);
+  CHECK(wait.step(true, 200, 1025, true) == TStep::LATE && !wait.due);
+  wait.tick(201, 1020);
+  CHECK(wait.step(true, 201, 1025, false) == TStep::LATE && !wait.due);
+  // With the clock lost there is no telling how late it is: it waits.
+  wait.tick(202, 1020);
+  CHECK(wait.step(false, 0, 0, true) == TStep::WAIT && wait.due);
+  // The log's time, as a clock reads it.
+  char at[12];
+  lib_clock_text(1020, at, sizeof(at));
+  CHECK(std::string(at) == "5:00 PM");
+  lib_clock_text(0, at, sizeof(at));
+  CHECK(std::string(at) == "12:00 AM");
+  lib_clock_text(725, at, sizeof(at));
+  CHECK(std::string(at) == "12:05 PM");
+  lib_clock_text(1439, at, sizeof(at));
+  CHECK(std::string(at) == "11:59 PM");
+  lib_clock_text(450, at, sizeof(at));
+  CHECK(std::string(at) == "7:30 AM");
   // The same minute the next day is due again.
   t.tick(101, 1021);
   CHECK(t.due && t.minute == 1021);

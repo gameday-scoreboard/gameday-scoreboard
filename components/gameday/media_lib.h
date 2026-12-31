@@ -393,6 +393,12 @@ inline int lib_time_next(const LibItem *items, int n, uint32_t after, uint16_t m
   return -1;
 }
 
+// A minute of the day as a clock reads it, "5:00 PM", for the log.
+inline void lib_clock_text(uint16_t minute, char *buf, size_t size) {
+  const unsigned h = (minute / 60) % 24;
+  snprintf(buf, size, "%u:%02u %s", h % 12 == 0 ? 12 : h % 12, (unsigned) (minute % 60), h < 12 ? "AM" : "PM");
+}
+
 // Which minute's pictures are coming up. Main loop only.
 constexpr int32_t kLibTimeLate = 5;  // minutes a minute's pictures have to come up in
 struct LibTime {
@@ -403,7 +409,8 @@ struct LibTime {
 
   // Each tick with the clock set: a new minute's pictures become due. `day`
   // is any number that changes at midnight. While one minute's pictures
-  // are still coming up, the minutes that pass meanwhile are let go.
+  // are still coming up or waiting for the screen, the minutes that pass
+  // meanwhile are let go.
   void tick(uint16_t day, uint16_t minute_now) {
     const int32_t now = (int32_t) day * kLibMinutes + minute_now;
     if (this->due || now == this->at)
@@ -413,12 +420,25 @@ struct LibTime {
     this->after = 0;
     this->due = true;
   }
-  // The due minute's pictures have had their time: another picture held
-  // the screen past kLibTimeLate, so the ones left wait a day and don't
-  // come up from nowhere. A month's end counts as late too.
+  // The due minute's pictures have had their time: something held the
+  // screen past kLibTimeLate, so the ones left wait a day and don't come
+  // up from nowhere. A month's end counts as late too.
   bool late(uint16_t day, uint16_t minute_now) const {
     const int32_t gone = (int32_t) day * kLibMinutes + minute_now - this->at;
     return gone < 0 || gone >= kLibTimeLate;
+  }
+  enum class Step : uint8_t { WAIT, SHOW, LATE };
+  // What to do with the due minute's next picture this tick. busy: a game,
+  // a win's show, a card or another page has the screen, or it is dark. A
+  // busy screen is waited for, so a few seconds of a final or a card at
+  // the minute's start don't cost the picture its day; LATE ends the
+  // minute's turn once it has waited kLibTimeLate.
+  Step step(bool clock_ok, uint16_t day, uint16_t minute_now, bool busy) {
+    if (clock_ok && this->late(day, minute_now)) {
+      this->due = false;
+      return Step::LATE;
+    }
+    return busy ? Step::WAIT : Step::SHOW;
   }
 };
 

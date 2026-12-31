@@ -1,2 +1,3 @@
-- try: On the device page's **Pictures** tab, tap a picture and turn on **A time of day**. It comes up on the panel within a minute. Set a time later today and it comes up then, once
-- bench: A picture timed for a minute with a live game on is skipped and plays the next day
+- try: On the device page's **Pictures** tab, tap a picture and turn on **A time of day**. It comes up on the panel within two minutes. Set a time later today and it comes up then, once
+- try: Set a picture's time a few minutes ahead, pick the **Clock** on the device page before that minute, and go back to the **Scoreboard** a little after it. The picture comes up once the Scoreboard is back
+- bench: A picture timed for a minute with a live game on waits up to 5 minutes for the game to end, then plays the next day
