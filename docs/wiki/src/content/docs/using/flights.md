@@ -164,7 +164,7 @@ Out of the box, Flights needs nothing from you: the panel reads the planes every
 A key is a long code from adsb.lol. It's free. adsb.lol is run by volunteers who read each request themselves, so the key can take a while to arrive.
 
 1. Open adsb.lol's [Request a key](https://www.adsb.lol/request) form.
-2. Type your **Name** and **email**. Outlook, Hotmail and Live addresses often don't get adsb.lol's emails, so use another address if you have one.
+2. Type your **Name** and **email** yourself. If your browser offers to fill in the form for you, don't let it: it can put things in boxes you can't see, and the request may then be turned away. Outlook, Hotmail and Live addresses often don't get adsb.lol's emails, so use another address if you have one.
 3. Leave **Company** empty.
 4. Leave **Receiver id** empty. That box is only for people who own a plane-tracking radio and share it with adsb.lol.
 5. Under **What will you use it for?**, say it in your own words. For example: "A small display at home, a personal project, that shows the planes flying near my house."
@@ -173,7 +173,7 @@ A key is a long code from adsb.lol. It's free. adsb.lol is run by volunteers who
 8. Press **Send request**. A **Thank you** page opens. Keep it open for the next two steps.
 9. Under **Verify your email**, press **Send the verification email**. Your email app opens a new message that is already filled in: send it as it is. In Gmail the message stays on screen after it sends, with **Message sent** in the corner: that is all it does, so close that tab. The email has to come from the same email address you typed in the form. If nothing opens, write a new email yourself to the address shown on that page, with the subject `verify`.
 10. Under **Check it later**, copy the link and save it somewhere. It shows how your request is doing.
-11. adsb.lol emails you a confirmation link. Open that email and press the link within 24 hours, or the request is dropped.
+11. Within a minute or so, adsb.lol emails you back with the subject **verify your adsb.lol request**. Open it and press the link in it within 24 hours, or the request is deleted. If it doesn't come, look in your spam folder.
 12. Wait for the key. adsb.lol emails you a login link when it's ready. Open it and copy the key from the page.
 13. Open the panel's device page, or the phone app, and go to **Flights**. Under **Where the planes come from**, paste the key into **adsb.lol key**.
 
