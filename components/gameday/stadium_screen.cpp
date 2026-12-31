@@ -56,8 +56,11 @@ void GamedayComponent::fly_tick_() {
     s.want = ::espn::fly_wanted(on, fits, s.game, s.epoch);
     // Over the board's own page only, and not over a game of two or four,
     // Keep score, a picture somebody asked for, the demo, the setup
-    // walkthrough or a preview.
-    s.up = on && s.keep.file(s.game.venue) != nullptr && ::espn::fly_time(s.game, s.epoch) &&
+    // walkthrough or a preview. Not while reads fail either: the game would
+    // stay "before kickoff" under the picture, and the board's line says why.
+    const bool trouble = ::espn::msg_trouble(this->misses_, this->captive_,
+                                             ::espn::clock_late(this->clock_set_(), this->since_join_ms_()));
+    s.up = !trouble && on && s.keep.file(s.game.venue) != nullptr && ::espn::fly_time(s.game, s.epoch) &&
            this->board_page_up_() && !this->fx_has_screen_() && !this->keep_up() && !this->show_now_up() &&
            !this->standby_ && !this->demo_playing_() && !this->walk_open() && !this->preview_on();
     if (!s.up && s.box != nullptr) {
@@ -222,6 +225,9 @@ void GamedayComponent::fly_draw_(uint32_t now) {
     lv_obj_remove_style_all(s.box);
     lv_obj_set_size(s.box, w, h);
     lv_obj_set_scrollable(s.box, false);
+    // Under the rest of the top layer, so a banner sent to the panel and the
+    // heat and power marks show over the stadium as they do over the board.
+    lv_obj_move_background(s.box);
     s.canvas = lv_canvas_create(s.box);
     lv_canvas_set_buffer(s.canvas, s.px, w, h, LV_COLOR_FORMAT_RGB565);
     if (s.flown_venue != s.game.venue || s.flown_kick != s.game.kickoff) {
@@ -237,7 +243,8 @@ void GamedayComponent::fly_draw_(uint32_t now) {
     s.asked_ms = now - kAskMs;
   }
   // What the pages put up because somebody asked (gameday-common.yaml).
-  if (now - s.asked_ms >= kAskMs) {
+  if (s.ask || now - s.asked_ms >= kAskMs) {
+    s.ask = false;
     s.asked_ms = now;
     this->fire_action_("fly");
     if (s.busy != lv_obj_is_hidden(s.box))

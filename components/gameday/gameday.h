@@ -575,6 +575,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The flyover is up (stadium_screen.cpp): not over the button's screens,
   // the FCC information or setup, as Keep score (gameday-common.yaml).
   void fly_busy(bool busy) { this->fly_.busy = busy; }
+  // The flyover's picture is over the board, so what the board puts up
+  // under it (a celebration, a card's turn, a rare plane) is seen by nobody.
+  bool fly_covers() const { return this->fly_.up && this->fly_.box != nullptr; }
   // Live games follows the best game on (best_game.h) rather than a random one.
   bool best_game() const { return ::espn::best_game_on(this->prefs8_.live); }
   // Football's field strip (game_viz.h) and the win chance line on the
@@ -1380,7 +1383,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool up{false};        // the flyover has the screen
     bool shown{false};     // and its picture is on it (stadium_up in the state)
     uint32_t stated{0};    // held and up as /gameday/state last said them
-    bool busy{false};      // a held button, the FCC information or setup has it
+    bool busy{false};      // a held button, the FCC information, setup, the Wi-Fi screen or a Score banner has it
+    bool ask{false};       // a Score banner just went up: ask the pages now, not at the next half second
     uint32_t look_ms{0}, asked_ms{0}, frame_ms{0}, px_tried_ms{0};
     // The game the camera has flown in for, so it flies in once a game: the
     // board coming back to it finds the camera already there.

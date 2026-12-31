@@ -46,7 +46,9 @@ The flyover plays:
 
 At any other stadium, on any other panel size, or when the file can't be downloaded, the panel shows the next-game card as always, with no message. A game ESPN still lists as not started 15 minutes after its kickoff time gets the card back too.
 
-The flyover waits for a setup walkthrough or a preview from the app to finish, and for the panel's address or Wi-Fi setup screen to go. While it is up, **Try it** and **Celebrate** say no, as they do on another page.
+The flyover waits for a setup walkthrough or a preview from the app to finish, and for the panel's address or Wi-Fi setup screen to go. While it is up, **Try it** and **Celebrate** say no, as they do on another page, and your message and pictures between games wait for the board.
+
+It gets out of the way when the panel has something to tell you. Another favorite scores: the stadium steps aside for the five seconds of the [Score banner](/using/favorites/). Wi-Fi drops: the Wi-Fi screen shows as usual. The panel can't read the scores: the board comes back with its line saying why. A banner you send to the panel shows over the stadium.
 
 **3D stadium flyover** under **Celebrations** on the device page's Display tab turns it off, and no stadium file is downloaded while it is off. **Before kickoff** under it is the flyover described here; it hides while the main switch is off and keeps its setting. Both are on to start.
 

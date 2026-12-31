@@ -3322,6 +3322,7 @@ void GamedayComponent::take_fav_read_(int index, GameSnapshot &g, bool team_read
     ESP_LOGI(TAG, "Score banner: %s", banner.c_str());
     this->catchup_splash_(0);
     this->fire_action_("fav_banner");  // gd_fav_banner in firmware/pages/gameday-live.yaml
+    this->fly_.ask = true;             // the stadium flyover steps aside for it (stadium_screen.cpp)
   }
   if (!switched && shown) {
     // Same game on the board: render the new poll with its splash.
@@ -8587,7 +8588,7 @@ void GamedayComponent::splash_up_(uint32_t celeb_ms) {
 ::espn::CelebNowBlock GamedayComponent::celeb_now_block_now_() {
   // Keep score and the stadium flyover cover the board, so a celebration
   // would play behind them.
-  const bool covered = this->keep_up() || this->fly_.up;
+  const bool covered = this->keep_up() || this->fly_covers();
   return ::espn::celeb_now_block(this->celebrations(), this->screen_dark(), this->board_live_() && !covered,
                                  this->board_page_up_() && !covered);
 }
@@ -12557,7 +12558,8 @@ bool GamedayComponent::card_between_(uint32_t now, bool over_fx) const {
 bool GamedayComponent::board_between_(uint32_t now, bool over_fx) const {
   // Nobody sees a card on a dark screen or under another page.
   const ::espn::CardTurns turns =
-      ::espn::card_turns(this->showing_, this->sport_page_(), this->fx_has_screen_(), this->keep_up());
+      ::espn::card_turns(this->showing_, this->sport_page_(), this->fx_has_screen_(),
+                         this->keep_up() || this->fly_covers());
   if (this->standby_ || turns == ::espn::CardTurns::NONE || (turns == ::espn::CardTurns::OVER_EFFECT && !over_fx))
     return false;
   const bool trouble = ::espn::msg_trouble(this->misses_, this->captive_,
