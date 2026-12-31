@@ -1,1 +1,0 @@
-- fix: 🔆 A panel put back on an older release and updated again keeps the brightness and **Scroll Speed** you set there, not the ones from before

@@ -50,22 +50,32 @@ static MovedKeys keys_of(const EntityBase *e, uint32_t add) {
   return MovedKeys{fnv1_hash_object_id(name, len, e->has_own_name()) + add, e->get_entity_key() + add};
 }
 
-// The mark of the old copy in flash, 0 when there is none.
-static uint32_t old_mark(nvs_handle_t h, uint32_t key) {
+// The mark of the old copy in flash, 0 when there is none. False when the
+// read failed for any other reason: the caller keeps the mark it had, since
+// a 0 saved for a copy that is there would make it win at the next start.
+static bool old_mark(nvs_handle_t h, uint32_t key, uint32_t *mark) {
   char name[12];
   snprintf(name, sizeof(name), "%" PRIu32, key);
   uint8_t data[OLD_COPY_MAX];
   size_t len = 0;
-  if (nvs_get_blob(h, name, nullptr, &len) != ESP_OK || len == 0)
-    return 0;
+  *mark = 0;
+  esp_err_t err = nvs_get_blob(h, name, nullptr, &len);
+  if (err == ESP_ERR_NVS_NOT_FOUND)
+    return true;
+  if (err != ESP_OK)
+    return false;
+  if (len == 0)
+    return true;
   if (len > sizeof(data)) {
     // Longer than any of the three saves today, so it can't be read whole:
     // its length stands in, which still tells a copy from none.
-    return ::espn::moved_mark(reinterpret_cast<const uint8_t *>(&len), sizeof(len));
+    *mark = ::espn::moved_mark(reinterpret_cast<const uint8_t *>(&len), sizeof(len));
+    return true;
   }
   if (nvs_get_blob(h, name, data, &len) != ESP_OK)
-    return 0;
-  return ::espn::moved_mark(data, len);
+    return false;
+  *mark = ::espn::moved_mark(data, len);
+  return true;
 }
 
 void settle_moved_settings(EntityBase *screen, EntityBase *scroll, text::Text *remote) {
@@ -105,9 +115,13 @@ void settle_moved_settings(EntityBase *screen, EntityBase *scroll, text::Text *r
     const esp_partition_t *other = esp_ota_get_next_update_partition(nullptr);
     esp_ota_img_states_t state;
     esp_app_desc_t desc{};
-    if (running != nullptr && other != nullptr && esp_ota_get_state_partition(running, &state) == ESP_OK &&
-        esp_ota_get_partition_description(other, &desc) == ESP_OK)
+    const bool updated = running != nullptr && esp_ota_get_state_partition(running, &state) == ESP_OK;
+    const bool read = other != nullptr && esp_ota_get_partition_description(other, &desc) == ESP_OK;
+    if (updated && read)
       from_old_keys = ::espn::saved_under_old_keys(desc.idf_ver);
+    ESP_LOGI(TAG, "First start with moved settings: %s, the firmware before was on ESP-IDF %s, so %s copies win",
+             updated ? "updated over the air" : "not an update", read ? desc.idf_ver : "(unread)",
+             from_old_keys ? "its" : "the newer");
   }
 
   nvs_handle_t h = 0;
@@ -122,7 +136,11 @@ void settle_moved_settings(EntityBase *screen, EntityBase *scroll, text::Text *r
       now.mark[i] = seen.mark[i];
       continue;
     }
-    now.mark[i] = old_mark(h, keys[i].old_key);
+    if (!old_mark(h, keys[i].old_key, &now.mark[i])) {
+      ESP_LOGW(TAG, "Setting %u: its older copy can't be read, left as it is", (unsigned) i);
+      now.mark[i] = seen.mark[i];
+      continue;
+    }
     ESP_LOGD(TAG, "Setting %u: old key %" PRIu32 " (%s), new key %" PRIu32, (unsigned) i, keys[i].old_key,
              now.mark[i] != 0 ? "saved" : "none", keys[i].new_key);
     if (!::espn::old_copy_wins(has_seen, seen.mark[i], now.mark[i], from_old_keys))
@@ -148,15 +166,17 @@ void settle_moved_settings(EntityBase *screen, EntityBase *scroll, text::Text *r
       now.mark[i] = seen.mark[i];
     }
   }
-  if (erased)
-    nvs_commit(h);
+  if (erased && nvs_commit(h) != ESP_OK)
+    ESP_LOGW(TAG, "The settings taken from an older release may not have been written");
   nvs_close(h);
 
   bool changed = !has_seen;
   for (size_t i = 0; i < ::espn::kMovedSettings; i++)
     changed = changed || now.mark[i] != seen.mark[i];
-  if (changed)
-    pref.save(&now);
+  // Written now, not at ESPHome's next save a minute on: without the marks
+  // the next start would decide all this again.
+  if (changed && !(pref.save(&now) && pref.sync()))
+    ESP_LOGW(TAG, "Can't save what the older copies of the moved settings hold; the next start checks again");
 }
 
 }  // namespace gameday
