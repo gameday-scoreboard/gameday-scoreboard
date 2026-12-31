@@ -10803,7 +10803,8 @@ test("the list: with every picture in it deleted, or none that loads, it says no
   const NOTHING = "Nothing in your list can show. Add something else.";
   for (const [rots, more] of [["lib:999|20", { rotwait: "nothing" }], ["lib:998|20,lib:999|20", { rotwait: "nothing" }],
     ["lib:999|20,weather|60", { rotwait: "failed", rothold: true }]]) {
-    // Off at the reset, so the mock puts no row up; the push has it on with none up.
+    // The mock puts the first row up at a reset, but not under a game: the game
+    // is then taken out of the answers.
     await reset(request, { rots: "Mine=" + rots, rotgame: true, rot: true, ...more });
     await page.goto("/");
     await rotDeck(page, "Your game has the panel", "Your list goes on after the final");
