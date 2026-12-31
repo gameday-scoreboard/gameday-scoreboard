@@ -628,6 +628,43 @@ static void test_sky_facts() {
   CHECK_EQ((int) odd.wind10, (int) kWxNoFact);
 }
 
+// A likely hour whose code is only clouds: snow at freezing or under, rain
+// above it. A wet code keeps its own word at any temperature.
+static void test_snow_when_freezing() {
+  WxForecast s;
+  std::string json = slurp("fixtures/wx_forecast_hourly_storms.json");
+  CHECK(parse_forecast(json, s));
+  const int32_t now = at(12, 10);
+  const auto line = [&](uint8_t code, int16_t t10, uint32_t &rgb, bool wide = true) {
+    WxForecast f = s;
+    for (size_t i = 0; i < f.n_hours; i++) {
+      const bool on = f.hour0 + (int32_t) i >= wx_now_hour(now) + 5;
+      f.hours[i].code = code;
+      f.hours[i].t10 = t10;
+      f.hours[i].pop = on ? 60 : 0;
+    }
+    char out[48] = "";
+    CHECK(wx_rain_text(out, sizeof(out), rgb, f, wx_now_hour(now), wide));
+    return std::string(out);
+  };
+  uint32_t rgb = 0;
+  for (uint8_t code : {0, 2, 3, 45, 48}) {
+    CHECK_STR(line(code, 190, rgb), "Snow after 5 PM");
+    CHECK_EQ(rgb, kWxRgbSnow);
+    CHECK_STR(line(code, 500, rgb), "Rain after 5 PM");
+    CHECK_EQ(rgb, kWxRgbRain);
+  }
+  CHECK_STR(line(3, 190, rgb, false), "Snow 5 PM");
+  CHECK_STR(line(3, 320, rgb), "Snow after 5 PM");
+  CHECK_STR(line(3, 321, rgb), "Rain after 5 PM");
+  for (uint8_t code : {56, 57, 61, 66, 67, 80}) {
+    CHECK_STR(line(code, 190, rgb), "Rain after 5 PM");
+    CHECK_EQ(rgb, kWxRgbRain);
+  }
+  CHECK_STR(line(95, 190, rgb), "Storms after 5 PM");
+  CHECK_STR(line(73, 500, rgb), "Snow after 5 PM");
+}
+
 // Rain on the way and a live game are turns too, never holding the line.
 static void test_rain_and_live() {
   WxForecast s;
@@ -1255,19 +1292,22 @@ static void test_looks() {
   CHECK_EQ((int) wx_look_from_stored(2), 1);
   CHECK_EQ((int) wx_look_from_stored(3), 2);
   CHECK_EQ((int) wx_look_from_stored(4), 3);  // the day ahead
-  CHECK_EQ((int) wx_look_from_stored(5), (int) kWxLookSky);
+  CHECK_EQ((int) wx_look_from_stored(5), 4);  // the posters
+  CHECK_EQ((int) wx_look_from_stored(6), (int) kWxLookSky);
   CHECK_EQ((int) wx_look_from_stored(255), (int) kWxLookSky);
   // Picked, whatever the turn; in turns, the sky, the big picture, the day
-  // ahead, the sky
-  for (uint8_t turn = 0; turn < 4; turn++) {
+  // ahead, the posters, the sky
+  for (uint8_t turn = 0; turn < 5; turn++) {
     CHECK(wx_look_now(1, turn) == WxLook::SKY);
     CHECK(wx_look_now(2, turn) == WxLook::BIG);
     CHECK(wx_look_now(3, turn) == WxLook::DAY);
+    CHECK(wx_look_now(4, turn) == WxLook::POSTERS);
   }
   CHECK(wx_look_now(0, 0) == WxLook::SKY);
   CHECK(wx_look_now(0, 1) == WxLook::BIG);
   CHECK(wx_look_now(0, 2) == WxLook::DAY);
-  CHECK(wx_look_now(0, 3) == WxLook::SKY);
+  CHECK(wx_look_now(0, 3) == WxLook::POSTERS);
+  CHECK(wx_look_now(0, 4) == WxLook::SKY);
 
   WxForecast f = coppell();
   f.t10 = 620;
@@ -1540,19 +1580,22 @@ static void test_showing_and_after() {
   // When that read is due, on millis(). No start known: every 6 hours.
   const uint32_t sec = 1000, hour = 3600 * sec, every = weather_watch_every_ms(false, now, 0, 15);
   // Just restarted, nothing read: at once.
-  CHECK(weather_watch_due(8 * sec, 0, 0, false, every));
+  CHECK(weather_watch_due(8 * sec, 0, 0, false, every, false));
   // The first read failed at 10 s: the next try is a minute after the last one.
-  CHECK(!weather_watch_due(67 * sec, 8 * sec, 10 * sec, true, every));
-  CHECK(weather_watch_due(68 * sec, 8 * sec, 10 * sec, true, every));
+  CHECK(!weather_watch_due(67 * sec, 8 * sec, 10 * sec, true, every, false));
+  CHECK(weather_watch_due(68 * sec, 8 * sec, 10 * sec, true, every, false));
   // A start later today: the same minute, not an hour.
-  CHECK(weather_watch_due(68 * sec, 8 * sec, 10 * sec, true, weather_watch_every_ms(false, now, now + 3 * 3600, 15)));
+  CHECK(weather_watch_due(68 * sec, 8 * sec, 10 * sec, true, weather_watch_every_ms(false, now, now + 3 * 3600, 15), false));
   // A good read waits the 6 hours, from when it came in.
-  CHECK(!weather_watch_due(68 * sec, 8 * sec, 10 * sec, false, every));
-  CHECK(!weather_watch_due(6 * hour + 9 * sec, 8 * sec, 10 * sec, false, every));
-  CHECK(weather_watch_due(6 * hour + 10 * sec, 8 * sec, 10 * sec, false, every));
+  CHECK(!weather_watch_due(68 * sec, 8 * sec, 10 * sec, false, every, false));
+  CHECK(!weather_watch_due(6 * hour + 9 * sec, 8 * sec, 10 * sec, false, every, false));
+  CHECK(weather_watch_due(6 * hour + 10 * sec, 8 * sec, 10 * sec, false, every, false));
+  // With another favorite's game still to be read: a minute after the last read.
+  CHECK(!weather_watch_due(67 * sec, 8 * sec, 10 * sec, false, every, true));
+  CHECK(weather_watch_due(68 * sec, 8 * sec, 10 * sec, false, every, true));
   // Across millis()'s wrap.
-  CHECK(!weather_watch_due(30 * sec, 0u - 10 * sec, 0u - 8 * sec, true, every));
-  CHECK(weather_watch_due(50 * sec, 0u - 10 * sec, 0u - 8 * sec, true, every));
+  CHECK(!weather_watch_due(30 * sec, 0u - 10 * sec, 0u - 8 * sec, true, every, false));
+  CHECK(weather_watch_due(50 * sec, 0u - 10 * sec, 0u - 8 * sec, true, every, false));
 }
 
 // Reads to Open-Meteo over `hours` of Favorite teams turning `games` cards, 20
@@ -1821,6 +1864,7 @@ int main() {
   test_text();
   test_page();
   test_sky_facts();
+  test_snow_when_freezing();
   test_rain_and_live();
   test_held();
   test_hilo_fits();

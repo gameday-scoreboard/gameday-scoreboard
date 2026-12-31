@@ -3,6 +3,7 @@
   "version": "v2026.10.1",
   "name": "gameday-a1b2c3",
   "nick": "Living room",
+  "addr": "scoreboard",
   "mode": 4,
   "favs": [
     "nfl:6",
@@ -32,6 +33,7 @@
   "odds": true,
   "leaders": true,
   "scores": false,
+  "catchup": false,
   "field": true,
   "winbar": true,
   "spark": true,
@@ -79,6 +81,7 @@
   "wxunit": 0,
   "wxline": 0,
   "wxlook": 1,
+  "wxsrc": 1,
   "clklook": 0,
   "clkdate": true,
   "flrad": 1,

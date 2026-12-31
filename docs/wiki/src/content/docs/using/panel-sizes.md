@@ -34,7 +34,7 @@ The two logos sit side by side at the top, with the abbreviations and scores sta
 
 A single panel has no room for the records, the timeout pips, the red card marks or the situation row, so down and distance, the count and the soccer goals are in the ticker only, when their switches are on, and so are volleyball's finished sets. See [The ticker](/using/ticker/).
 
-Before a game, a single panel's ticker shows both teams' records after the kickoff time (after the playoff series in baseball, basketball and hockey when there is one), since the board has no room for them. A 128x64 board keeps them under the logos and leaves them out of the ticker.
+Before a game, a single panel shows both teams' records on the ticker, after the start time (and after the playoff series in baseball, basketball and hockey, when there is one). A 128x64 panel shows them under the logos.
 
 The off-season clock shows the date under the time, and the next game goes in the ticker. During setup, the QR code and the words take turns on the screen.
 
@@ -44,7 +44,7 @@ A 192x64 screen is a 128x64 panel's worth with a 64 pixel column beside it. Most
 
 - **Scoreboard**: the game as a 128x64 panel shows it, with two of your other favorites' games in the column when the panel follows your favorite teams, each on three lines: the away team, the home team, each with its score once the game starts, then the game clock, the start time or **Final**. When there is no other game to list, the column shows the time, the day and the date. The ticker runs along the bottom of the game.
 - **Clock**: the time in digits as tall as the screen, with a column of three short lines to its right: AM or PM, the day, like **Fri**, and the day of the month.
-- **Weather**: **Sky** and **Day ahead** fill the whole width. **Big picture** keeps its 128x64 picture and words on the left and puts three of the next hours in the column, each with its time, temperature and chance of rain, so its bottom line skips the next hours turn, as on 256x64.
+- **Weather**: **Sky** and **Day ahead** fill the whole width. **Big picture** keeps its 128x64 picture and words on the left and puts three of the next hours in the column, each with its time, temperature and chance of rain, so its bottom line skips the next hours turn, as on 256x64. **Posters** keeps the weather now on the left and the posters take turns on the 128x64 beside it.
 - **Flights**: **Out the window** and **The trip** fill the whole width. **Flight board** puts the next two planes in the column. On **Radar**, the card beside the scope runs to the right edge, and leaves out the airliner, then the speed, then the plane's type, then the next plane when they don't fit.
 - **Golf**: the scene on the left, and the top seven of the leaderboard in the column, with the place, the surname and the total. A golfer you follow who isn't in the top seven takes the last line, in their color. Messages use the whole width.
 - **F1**: the race picture on the left, and six rows of the timing tower in the column, or the next six beside the running order. Messages and the next session use the whole width. See [F1](/using/f1/#on-a-192x64-screen).
@@ -52,7 +52,7 @@ A 192x64 screen is a 128x64 panel's worth with a 64 pixel column beside it. Most
 - **Celebrations**, **the cards that take turns between games** and the scoreboard's messages between games, like **Today's NFL scores**, take the left 128x64, and the column beside them keeps your other favorites' games, or the time and date when there are none.
 - **Pictures** sit in the middle of the screen, with black around them.
 - **UFC**: the 128x64 picture on the left, and three more bouts from the card in the column. See [UFC](/using/ufc/#on-a-192x64-screen).
-- **[Two or four games at once](/using/games-on-screen/)** keep the 128x64 picture on the left, with the column dark.
+- **[Two or four games at once](/using/games-on-screen/)** keep the 128x64 picture on the left, and the column has two more of your favorites' games, or the time, the day and the date.
 
 ### Bigger screen: 256x64 and 128x128
 
@@ -60,7 +60,11 @@ A 256x64 or 128x128 screen is two 128x64 panels' worth. Some pages are laid out 
 
 These use the whole screen:
 
-- **Scoreboard**: what **Layout** under **Panel size** picks. **One game, full screen**, the first choice, draws one game across the whole screen: on 256x64 a big logo sits at each end, with the scores, the abbreviations and the rest of the board between them, and the ticker runs the full width of the screen under it all; on 128x128 the two logos fill the top half side by side, and the scores, the abbreviations, the game clock and the rest of the board are under them. Before the start the game clock's place says when the game starts, like **7:20 PM** or **Sat 12:30P**, unless the kickoff forecast is there, and after the end it says how the game ended, like **Final** or **Final/OT**. **Game + other scores** draws the game as a 128x64 panel shows it, with the other favorites' scores in the room left, one game a row: to its right on 256x64, under it on 128x128. When none of your other favorites has a game to list, that room shows the time in big digits and the day and date under it, so it never sits dark. The ticker runs along the bottom.
+- **Scoreboard**: **Layout** under **Panel size** picks one of two.
+  - **One game, full screen**, the first choice, draws one game across the whole screen. On 256x64 a big logo sits at each end, with the scores and the rest of the board between them. On 128x128 the two logos fill the top half, with the scores and the game clock under them. Where the game clock goes, the board says before the game when it starts, like **7:20 PM** or **Sat 12:30P**, unless the kickoff forecast is there. After the game it says how it ended, like **Final** or **Final/OT**.
+  - **Game + other scores** draws the game as a 128x64 panel shows it, with your other favorites' scores in the room left, one game a row: to its right on 256x64, under it on 128x128. When none of them has a game to list, that room shows the time in big digits with the day and date under it.
+
+  With either one, the ticker runs along the bottom.
 - **Clock**: every look is laid out for the whole screen. **Ballpark sky**, the one a panel starts on, draws the time over a stadium as wide as the screen. **Digital** shows the time in big digits with one small line under it, the date and AM or PM. With **Show date** off the digits get bigger still. On 256x64, **Nixie tubes** and **Flip cards** show the seconds too. See [The Clock page](/using/brightness-and-clock/#the-clock-page).
 - **Flights**: every look, Radar, Out the window, Flight board and The trip, is drawn for the whole screen.
 - **Show a message**: your words take the biggest size that fits the whole screen, in its middle. See [Your own messages](/using/messages/#show-a-message-now).
@@ -68,7 +72,7 @@ These use the whole screen:
 - **Celebrations** on 128x128, like a touchdown or the panel's own **GAME DAY!**: the show fills the whole screen, over the game or the card under it, with the words in bigger letters, on two lines when they don't fit one. The big plays, like a dunk or a pick six, draw their 64x64 pictures at twice the size.
 - **The scoreboard's messages between games**, like **Today's NFL scores** or **No upcoming game**, with **One game, full screen**: the words fill the whole screen in the biggest letters that fit, without breaking a word across two lines.
 - **[Two or four games at once](/using/games-on-screen/)**: two games are the same size, side by side on 256x64 and one over the other on 128x128. Four are one big game and three in rows, or all the same size with the **Color wall** or **Every field** look.
-- **The [Champions card](/using/favorites/#the-champions-card)** on 128x128: the champion's logo at 64 pixels, with each playoff game under the other team's logo.
+- **The [Champions card](/using/playlists/#the-champions-card)** on 128x128: the champion's logo at 64 pixels, with each playoff game under the other team's logo.
 - **Weather**, **Golf**, **F1** and **UFC** have their own bigger-screen layouts: see [Weather](/using/weather/#bigger-screens), [Golf](/using/golf/#on-a-256x64-or-128x128-screen), [F1](/using/f1/#on-a-256x64-or-128x128-screen) and [UFC](/using/ufc/#on-a-256x64-or-128x128-screen).
 
 These keep the 128x64 picture:
@@ -78,7 +82,7 @@ These keep the 128x64 picture:
 
 ## Changing the panel size
 
-On a panel you built, setup's first screen, **Which panels does it drive?**, offers all five sizes. See [Pick the panel size](/get-started/setup/#pick-the-panel-size).
+On a panel you built, setup's first screen, **Which panels does it drive?**, offers all five sizes. See [Pick the panel size](/get-started/setup-device-page/#pick-the-panel-size).
 
 After that, the Device tab shows **Panel size** as one row with the size the panel runs at. Only change it if you built your own panel.
 

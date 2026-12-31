@@ -291,7 +291,7 @@ void GamedayComponent::library_load_tick_() {
   }
   if (v->load_now)
     this->library_now_in_();
-  else if (this->card_between_(millis()))
+  else if (this->card_between_(millis(), true))
     this->library_show_in_();
   // Else another page has the screen since the last check: library_tick_
   // drops the turn, and the picture keeps its place.
@@ -328,7 +328,7 @@ void GamedayComponent::library_now_end_(bool tell) {
   this->pic_since_ms_ = millis();  // the card's next turn counts from here
   if (!rot)
     ESP_LOGI(TAG, "Show now: done");
-  if (tell && !this->keep_up())  // Keep score is still over it
+  if (tell && !this->keep_up() && !this->rare_up_())  // Keep score or a rare plane is still over it
     this->fire_action_("show_now_done");
 }
 
@@ -377,7 +377,7 @@ void GamedayComponent::library_tick_() {
   }
   // Nor over the message or news card (or 10 s after either), the Top 25
   // card or the season card, as with the four pictures (picture_tick_).
-  const bool between = this->card_between_(now) && !this->msg_shown_ &&
+  const bool between = this->card_between_(now, true) && !this->msg_shown_ &&
                        now - this->msg_since_ms_ >= ::espn::kMsgPageMs && !this->news_shown_ &&
                        now - this->news_since_ms_ >= ::espn::kMsgPageMs && !this->list_card_up_() &&
                        !this->season_shown_;
@@ -480,6 +480,12 @@ void GamedayComponent::library_rot_only_(uint32_t id) {
   LibView *v = this->lib_view_;
   if (v != nullptr && v->load.active() && v->load_now && v->load_rot && v->load.it.id != id)
     v->load.clear();
+}
+
+// The rotation's picture, under everything else on the top layer again.
+void GamedayComponent::library_rot_back_() {
+  if (this->lib_view_ != nullptr && this->lib_view_->now_rot)
+    this->lib_view_->over.front(false);
 }
 
 void GamedayComponent::library_rot_end_() {

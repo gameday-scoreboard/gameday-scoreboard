@@ -5,9 +5,9 @@ sidebar:
   order: 13
 ---
 
-**Effects** fills the whole panel with a moving pattern, one of 52 from the [WLED](https://kno.wled.ge) project, in place of the scoreboard: a slow plasma for the shelf, falling snow in December, fireworks at a party. It is one of the pages under **Choose what to show**. While a pattern you picked runs, the panel stops reading scores: it shows nothing from ESPN, so it reads nothing but the score of the game it was showing, once a minute while that game is live, and sends Home Assistant nothing about games. Go back to the Scoreboard and the same game is up, with the score current. After an hour or more on Effects with no game on, it says **Loading scores** (**Loading** on a 64x64 panel) and your team, or the live games it follows, for the second or two it takes to catch up. The device page, the app, Home Assistant and the remote all keep working while a pattern runs. Effects that **After the final** puts up between games keep watching for your next game, so the scoreboard comes back in time.
+**Effects** fills the whole panel with a moving pattern, one of 52 from the [WLED](https://kno.wled.ge) project, in place of the scoreboard: a slow plasma for the shelf, falling snow in December, fireworks at a party. It is one of the pages under **Choose what to show**. The device page, the app, Home Assistant and the remote all keep working while a pattern runs.
 
-Nothing plays an effect unless you pick it. Effects you picked comes back after a restart (see [below](#what-the-panel-does-while-an-effect-runs)), and the panel never switches to Effects on its own unless you set **After the final** to **Show effects** (see [Between games](#between-games)).
+Nothing plays an effect unless you pick it, or set **After the final** to **Show effects** (see [Between games](#between-games)).
 
 ## Turning it on
 
@@ -19,9 +19,11 @@ On the [device page](/using/device-page/)'s Home tab:
 
 The panel keeps the effect, speed and intensity through a restart, an update or a power cut. It saves them once they have stayed the same for 2 seconds, so a slider you drag is saved where you let go. **Reboot** and an update keep a change made just before them too; a power cut in those 2 seconds brings back the one before. The palette starts over on your team's colors. After a crash or a freeze the effect is **Matrix**, in case yours caused it; yours is back after the next normal restart, or when you pick it.
 
+**Drift** keeps its full pattern of dots even after weeks on the panel.
+
 Press play to go on with the rest of the list, or tap the picture of the **Scoreboard** (add it if it isn't in the list) to get the board back. **Brightness**, **Panel on** and the [night schedule](/using/brightness-and-clock/#night-schedule) work on an effect the same as on the board.
 
-In [Home Assistant](/using/home-assistant/), **Select Page** has the same **Effects** option, **Page Next** and **Page Previous** step through it, and **Effect**, **Effect Palette**, **Effect Speed** and **Effect Intensity** set the pattern, so an automation can put a pattern up for a party and the Scoreboard back at bedtime. In the [Game Day app](/get-started/the-app/), the same controls show under **Choose what to show** when it is on **Effects**.
+In [Home Assistant](/using/home-assistant/), **Select Page** has the same **Effects** option, **Page Next** and **Page Previous** step through it, and **Effect**, **Effect Palette**, **Effect Speed** and **Effect Intensity** set the pattern, so an automation can put a pattern up for a party and the Scoreboard back at bedtime. In the [Game Day app](/get-started/the-app/), the same controls show once you pick the **Effects** page.
 
 ## Your team's colors
 
@@ -44,7 +46,7 @@ From then on, once your game's final has been up a while (30 minutes, 10 for bas
 - while [F1](/using/f1/), [Golf](/using/golf/#the-golf-page) or [UFC](/using/ufc/) comes up by itself for a race, a round or a bout. The effect comes back after it.
 - when you pick a team, a mode or your favorites, press a [remote](/using/remote/) button that follows something or picks a page, or pick another page under **Choose what to show**. The panel stays on what you picked, and the effect comes back after your next game's final.
 
-While it's between games, the effect steps aside for a few seconds, then comes back, for the cards you turned on under **What takes turns** that keep their turns: your own [countdown](/using/countdowns/), the [weather](/using/weather/) and your [message](/using/messages/). A message on **Whenever no game is on** keeps the board, so the effect doesn't come up. The countdown to your next game waits until the scoreboard is back.
+While it's between games, the effect steps aside for a few seconds, then comes back, for the cards you turned on under **What takes turns** that keep their turns: your own [countdown](/using/countdowns/), the [weather](/using/weather/), your [message](/using/messages/) and your [pictures](/using/pictures/), one every 3 minutes. News, the [College Top 25](/using/top-25/) and the other cards wait. A message on **Whenever no game is on** keeps the board, so the effect doesn't come up. The countdown to your next game waits until the scoreboard is back.
 
 Anything on the [list below](#what-the-panel-does-while-an-effect-runs) still takes the screen. After a banner, the night schedule's screen-off, **Panel on** off, the heat or power mark, or a Wi-Fi or internet problem, the effect comes back once it's over. Starting the effect by itself never turns night mode off or lights a panel that's off.
 
@@ -64,7 +66,7 @@ The holiday's effect plays all day, from midnight to midnight on the panel's own
 
 ## Effect playlists
 
-An effect playlist is a list of effects the panel steps through on its own, each for as long as you choose, like a playlist in WLED: a few calm patterns for an evening, or fireworks, bursts and rain for a party. You can keep up to 4 effect playlists of up to 8 effects each. They are separate from the [team playlists](/using/favorites/) on the Teams tab, which is why everything about them says **Effect playlist** in full.
+An effect playlist is a list of effects the panel steps through on its own, each for as long as you choose, like a playlist in WLED: a few calm patterns for an evening, or fireworks, bursts and rain for a party. You can keep up to 4 effect playlists of up to 8 effects each. They are separate from the [team playlists](/using/playlists/) on the Teams tab, which is why everything about them says **Effect playlist** in full.
 
 To make one, open **Effects** on the device page's Display tab and find **Effect playlists**:
 
@@ -79,7 +81,7 @@ Tap **Play** to start it. The panel switches to **Effects** if it isn't there al
 The playlist stops, and the panel stays on the effect it was showing, when:
 
 - you pick an effect, palette, speed or intensity yourself, on the device page, in the app or in Home Assistant. The panel keeps what you picked. Pick the playlist again to start it over.
-- The panel leaves **Effects**, whether you pick another page or the panel takes the screen back for one of the reasons below.
+- the panel leaves **Effects**, whether you pick another page or the panel takes the screen back for one of the reasons below.
 - you delete the playlist or take out all its effects.
 
 Editing the one that's playing doesn't start it over. It carries on from the effect that's up: change that effect and the change shows at once, take it out and the next one comes up, and changing, adding or moving the others leaves it playing. Renaming the playlist or moving it in the list doesn't interrupt it either.
@@ -96,11 +98,11 @@ In [Home Assistant](/using/home-assistant/), the **Effect playlist** select list
 
 The effect has the whole screen, so the things the panel draws on the board wait until you leave the Effects page: a score and its celebration, the countdown, the line score, another favorite's score banner and your [message between games](/using/messages/). Home Assistant gets nothing about games either: no score, no [game event](/using/game-events/), and each game entity keeps its last state until the Scoreboard is back. An automation that waits for a score doesn't run while an effect is up. The device page names the effect in place of the game, like **Playing the Matrix effect**.
 
-A picture you send with [**Show now**](/using/pictures/) is the one thing that shows over an effect without leaving it. The effect pauses for the picture's time and carries on after it, the panel stays on **Effects**, and an effect playlist picks up where it stopped. Putting Effects up while a picture is on the screen, by picking it, playing a playlist or **After the final**, starts the effect once the picture is done.
+A picture you send with [**Show now**](/using/pictures/) shows over an effect without leaving it, and so does a [rare plane that takes the panel](/using/flights/#rare-planes-on-any-page). The effect pauses for the picture's time and carries on after it, the panel stays on **Effects**, and an effect playlist picks up where it stopped. Putting Effects up while a picture is on the screen, by picking it, playing a playlist or **After the final**, starts the effect once the picture is done.
 
 When the panel has something to tell you, or you ask it for the screen, it switches back to **Scoreboard** itself. The device page and Home Assistant show the change, and the panel's log says why. That happens for:
 
-- **Lost Wi-Fi**, a Wi-Fi that wants a sign-in, and a clock that still isn't set 30 seconds after the panel joins Wi-Fi, as when the power comes back before the internet does (see [Panel messages](/help/panel-messages/)). If the internet drops later, the effect stays up.
+- A lost Wi-Fi (**Can't find** or **Can't join** your network), a Wi-Fi that wants a sign-in, and a clock that still isn't set 30 seconds after the panel joins Wi-Fi, as when the power comes back before the internet does (see [Panel messages](/help/panel-messages/)). If the internet drops later, the effect stays up.
 - The heat or power mark in the corner: **Running warm** or **Power dipped**.
 - A message you send with **Show a message** from the device page, the app or Home Assistant. It shows over the board, not over the effect.
 - Holding the button on top of the scoreboard for the panel's address, and **Show on panel** under **FCC information**.
@@ -108,6 +110,8 @@ When the panel has something to tell you, or you ask it for the screen, it switc
 - The night schedule's screen-off, and turning **Panel on** off. Picking Effects while the panel is dim or dark for the night turns night mode off for the rest of the night, the same as **Panel on** or a team pick.
 
 Picking Effects while the heat or power mark is up, or while the panel says its Wi-Fi wants a sign-in, leaves the panel on **Scoreboard**, and the panel's log says why.
+
+With Effects picked in the app or Home Assistant, the panel stops reading scores, apart from a check once a minute of a live game it was showing, and Home Assistant gets nothing about games. Back on the Scoreboard, the same game is up with the score current. Kept up from the list on the device page, Effects leaves the scores running behind it. After an hour or more with no game on, a panel that stopped reading says **Loading scores** (**Loading** on a 64x64 panel) for a second or two first. Effects that **After the final** puts up between games keep watching for your next game, so the scoreboard comes back in time.
 
 Effects you picked comes back after a restart or a power cut, with its playlist if one was playing, once the panel is on Wi-Fi. Until then the panel shows its [Wi-Fi messages](/help/panel-messages/), or the setup QR code after a Wi-Fi reset. A restart from a crash or a freeze starts on the Scoreboard instead, in case the effect caused it. An effect that **After the final** put up comes back on its own at the next check between games.
 

@@ -105,7 +105,8 @@ static size_t feed_seeds(const fs::path &fixtures, const fs::path &out) {
   for (const fs::path &dir : {fixtures, fixtures / "f1", fixtures / "nascar", fixtures / "indycar"})
     for (const auto &e : fs::directory_iterator(dir)) {
       const std::string name = e.path().filename().string();
-      const bool feed = dir != fixtures || name.rfind("wx_", 0) == 0 || name.rfind("nws_", 0) == 0 || name.rfind("flights_", 0) == 0;
+      const bool feed = dir != fixtures || name.rfind("wx_", 0) == 0 || name.rfind("nws_", 0) == 0 || name.rfind("flights_", 0) == 0 ||
+                        name.rfind("pirate_", 0) == 0 || name.rfind("tomorrow_", 0) == 0;
       if (feed && e.path().extension() == ".json")
         keep((dir == fixtures ? "" : dir.filename().string() + "_") + e.path().stem().string(), slurp(e.path()));
     }
@@ -191,6 +192,12 @@ int main(int argc, char **argv) {
         espn::detail::fill_summary_filter(o, Sport::FOOTBALL);
         espn::detail::fill_summary_filter(o, Sport::BASEBALL);
         o["header"]["competitions"][0]["competitors"][0]["team"]["id"] = true;
+        JsonObject play = o["scoringPlays"][0].to<JsonObject>();
+        play["period"]["number"] = true;
+        play["clock"]["displayValue"] = true;
+        play["awayScore"] = true;
+        play["homeScore"] = true;
+        play["text"] = true;
       },
   };
   std::set<std::string> seen;

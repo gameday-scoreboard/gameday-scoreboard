@@ -8,7 +8,7 @@ sidebar:
 The ticker is the line that scrolls along the bottom of the panel. The device page calls it **Line at the bottom**, and the Game Day app calls it **Ticker** until its next update. It carries what doesn't fit on the board: the kickoff time and odds before a game, the situation and the last play during it, and the result after.
 
 :::note[Coming in the next app update]
-On Android, the app calls it **Line at the bottom** too.
+The app calls it **Line at the bottom** too.
 :::
 
 ## What it shows
@@ -34,7 +34,7 @@ Baseball, basketball and hockey get season leaders too, after the odds: the home
 
 On a single 64x64 panel, which has no room for the records on the board, the ticker shows both teams' records before the game, in football, baseball, basketball, hockey and volleyball. They come after the kickoff time, or after the playoff series in baseball, basketball and hockey when there is one.
 
-At halftime and the final, with **Last play** on, the ticker also runs the scoring plays the panel saw in football, baseball and hockey, like "Q1 7:12 Lamb 12 yd pass, DAL 7-0", and at the final ESPN's headline for the game when it has one. A field goal that is blocked and run back for a touchdown reads "Q4 blocked FG return, PHI 33-26", with the player and the yards when ESPN's short summary of the play names him. A score taken back on review drops off the list after a minute and a half. The board takes turns with the line score at the same time, whatever the switches say.
+At halftime and the final, with **Last play** on, the ticker also runs the scoring plays the panel saw in football, baseball and hockey, like "Q1 7:12 Lamb 12 yd pass, DAL 7-0", and at the final ESPN's headline for the game when it has one. A field goal that is blocked and run back for a touchdown reads "Q4 blocked FG return, PHI 33-26", with the player and the yards when ESPN's short summary of the play names him. A score taken back on review drops off the list once the game has moved on without it, a minute and a half later at the earliest. If ESPN sends an old score for a while, the plays you saw stay on the list. The board takes turns with the line score at the same time, whatever the switches say.
 
 Each sport's page has the details: [Football](/using/football/), [Baseball](/using/baseball/), [Basketball](/using/basketball/), [Hockey](/using/hockey/), [Soccer](/using/soccer/) and [Volleyball](/using/volleyball/).
 
@@ -70,7 +70,7 @@ The game clock always has its own row on the board, so it never goes in the tick
 
 ## Other games' scores
 
-**Other games' scores** on the Ticker card adds the rest of the day after the game's own line: the scores of other games today in the leagues your panel follows, three at a time. It starts off.
+**Other games' scores**, a switch under **Line at the bottom**, adds the rest of the day after the game's own line: the scores of other games today in the leagues your panel follows, three at a time. It starts off.
 
 Each time the line comes around, the next three games take their place, so a busy Sunday goes by a few games at a time:
 
@@ -83,9 +83,9 @@ Each time the line comes around, the next three games take their place, so a bus
 - The game on the board is left out, since its score is already there. Its own line reads the same as with the switch off, a college team's rank included: `#8 ORE, #19 ILL | PHI 7 ARI 14 1st 6:43`.
 - The leagues are the board's own and your favorites' leagues, up to four. As Live games moves from one league to another, the scores change with it. Golf, F1 and UFC have no games to list.
 
-The panel reads each league's day of games every 2 minutes while one of its games is on or about to start, and every 15 minutes otherwise. It reads them only between its own score reads, and drops a day read when the game's next score read comes due, so the score on the board updates as quickly as with the switch off. With two of your favorites on at once, the other scores keep coming, whether **Score banner** and **Jump to the action** are on or off.
+Other scores update every 2 minutes while one of a league's games is on or about to start, and every 15 minutes otherwise. They never slow down your own game's score. With two of your favorites on at once, the other scores keep coming, whether **Score banner** and **Jump to the action** are on or off.
 
-When a league's day can't be read, its scores stay up for 6 minutes from its last good read while one of its games is on, and 30 minutes otherwise, then leave the ticker until a read gets through, so an old score never shows as live. The panel tries that league again after a minute, then less and less often, until it tries about every 5 to 10 minutes. When ESPN turns the panel away it waits longer: a few minutes at first, then longer each time up to about an hour, or as long as ESPN asks when that is longer, up to about an hour.
+If the panel can't read a league, its scores leave the ticker 6 minutes after the last good read while one of its games is on or about to start, and 30 minutes after it otherwise, so an old score never shows as live. They come back by themselves once a read gets through.
 
 In [Live games](/using/modes/#live-games) with **Switch every** at 5 seconds, the ticker shows only the line of the game on the board, since the panel moves on before it could read the other scores. They show at 10 seconds and up, and at 5 seconds while **Pick the best game** decides when to move. Favorite teams shows them at any **Switch every**. With two favorites on **Take turns** at the shortest times, a league with a big day, like college football on a Saturday, can take longer to read than one game's turn: the panel moves on on time and tries that league again a minute later.
 
@@ -119,5 +119,3 @@ A panel that runs warm, or restarted because its power dipped, says so on its bo
 | 20 | 22 |
 
 A new panel starts at 10. The speed stays the same whatever the length of the line, so a long last play scrolls at the same pace as a short one.
-
-The ticker speed used to run from 1 to 10. A panel updating from that scale goes to 10, which is the old scale's 1, and you can set it again from there.

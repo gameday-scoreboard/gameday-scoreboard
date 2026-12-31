@@ -25,11 +25,11 @@ The next-game card shows both logos, your club on the left, with each club's rec
 
 - **The minute** in the clock row, like "67'". Stoppage time adds to the half's last minute, like "45'+3'".
 - **Breaks**: "HT" at half time. Extra time reads "ET" and the minute, like "ET 105'", and "ET HT" at its break. A penalty shootout reads "PENS" with the score, like "PENS 3-2".
-- **The latest goal** on the row under the clock, with the minute and the scorer, like "52' Saka". An own goal is marked "OG" and a penalty "(P)".
+- **The latest goal** on the row under the clock, with the minute and the scorer, like "52' Saka". An own goal is marked "OG" and a penalty "(P)". A name in two parts can shorten to its last word, like "Luis" for Andre Luis. When a long name still doesn't fit, a goal in stoppage time drops the added minutes first, like "45' Havertz" for 45'+3', then the minute, like "Bellingham".
 - **Red cards** as small red marks under the carded club's logo, one per red card, up to three. They're still there when you come back to the **Scoreboard** from another page.
 - **The ticker** with the match stats and the latest goal or card. See below.
 
-On a 128-wide board the records under the logos step aside while the match clock runs, so the clock row reads on its own, and come back at halftime and at full time. The red card marks keep their place. **Team records** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
+On a 128-wide board the records under the logos step aside while the match clock runs, so the clock row reads on its own, and come back at halftime and at full time. The red card marks keep their place. **Team records** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page-display/#team-records).
 
 On a single 64x64 panel there is no room for the latest goal row, the red card marks or the records. The match stats in the ticker carry the goals and cards.
 
@@ -45,7 +45,7 @@ With **Match stats** on under **Line at the bottom** on the device page's Displa
 
 ## Goal splashes
 
-A goal fills the screen with a splash in the scoring club's color. Yours says "GOAL". The other side's says their abbreviation and "GOAL", like "LEE GOAL", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab.
+A goal fills the screen with a splash in the scoring club's color. Yours says "GOAL". The other side's says their abbreviation and "GOAL", like "LEE GOAL", unless you turn off **Opponent scores too** under **Celebrations** on the device page's Display tab. When two of your favorites play each other in Favorite teams, both clubs' show either way.
 
 At full time a win gets a victory splash with your abbreviation and "WINS". A draw gets no splash. When a shootout decides a game, winning the shootout counts as the win. That includes the second leg of a two-legged cup tie, where the score shown is that leg's alone: a 2-1 loss on the night that goes to penalties and is won there is your win, with the shootout in brackets, like "1-2 (4-3)".
 
@@ -62,11 +62,11 @@ When a goal is more than one of these, the rarest wins: a hat trick, then a late
 
 When VAR takes a goal off and it stays off for a minute and a half, the next goal gets its own show, even at the same score.
 
-They show for your club's goals. The other side's big plays get the same dim flash as their other goals, and in **Live games**, where neither side is yours, the first club's show in its colors and the second club's do too with **Opponent scores too** on. Turn **Big plays** off under **Celebrations** to keep every goal to the net ripple; **Subtle** and **Off** never show them.
+They show for your club's goals. The other side's big plays get the same dim flash as their other goals. When two of your favorites play each other in Favorite teams, both clubs' show in their own colors. In **Live games**, unless **Favorites take over** has put your club's game up, neither side is yours: the first club's show in its colors, and the second club's do too with **Opponent scores too** on. Turn **Big plays** off under **Celebrations** to keep every goal to the net ripple; **Subtle** and **Off** never show them.
 
 ## Full time
 
-The clock row says "FT", "AET" after extra time, or "PENS" after a shootout. The ticker says "Full time", "After extra time" or who won on penalties, like "PSG win 4-3 on penalties", then the cup stage, the goals, any red cards and both records. With **Last play** on, it also adds ESPN's headline for the match when it has one. In Favorite teams the final stays up for the **Stays after the final** time (see [Favorite teams](/using/favorites/#when-a-game-is-on)). When Live games shows your first favorite with nothing live, the final stays up for half an hour, then the panel looks up the next match.
+The clock row says "FT", "AET" after extra time, or "PENS" after a shootout. The ticker says "Full time", "After extra time" or who won on penalties, like "PSG win 4-3 on penalties", then the cup stage, the goals, any red cards and both records. With **Last play** on, it also adds ESPN's headline for the match when it has one. In Favorite teams the final stays up for the **Stays after the final** time (see [Favorite teams](/using/favorites/#when-a-game-is-on)). In Live games, when nothing is live and the panel shows your first favorite, the final stays up for half an hour, then the panel looks up the next match.
 
 A postponed or canceled match shows ESPN's word for it and gets no victory splash.
 

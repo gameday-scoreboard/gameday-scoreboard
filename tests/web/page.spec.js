@@ -49,7 +49,8 @@ const playlistsPost = (p) => {
     + (l.only ? ",@only" : "") + ("today" in l ? (l.today ? ",@today:1" : ",@today:0") : "")
     + (l.color ? ",@c:" + l.color : "") + (l.icon ? ",@i:" + l.icon : "")
     + (l.lg || []).map((lg) => ",@lg:" + lg).join("");
-  const q = { lists: d.lists.map((l) => l.n + "=" + l.t.join(",") + opts(l) + (l.lg === undefined ? ",@lg" : "")).join(";") };
+  const q = { lists: d.lists.map((l) => l.n + "=" + l.t.join(",") + opts(l) + (l.lg === undefined ? ",@lg" : "")
+    + (l.was === undefined ? "" : ",@was:" + l.was)).join(";") };
   if (d.list !== undefined) q.list = String(d.list);
   return q;
 };
@@ -369,6 +370,25 @@ test("a device that never answers /gameday/state leaves the page waiting, not br
   await expect(page.locator("#gstate")).toHaveText("WAITING");
   await expect(page.locator("#board")).toHaveClass(/empty/);
   await expect(page.locator("#modes button")).toHaveText([/^Favorite teams/, /^Live games/]);
+});
+
+test("What did I miss is off to start, and its switch posts catchup", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await open(page, "display/missed");
+  const sw = page.getByRole("switch", { name: "Play the scores you missed", exact: true });
+  await expect(sw).not.toHaveClass(/\bon\b/);
+  await sw.click();
+  await expectSet(request, { catchup: "1" });
+  await expect(sw).toHaveClass(/\bon\b/);
+  await sw.click();
+  await expectSet(request, { catchup: "0" });
+  // Firmware from before the setting sends no catchup key: no row.
+  await reset(request, { catchup: null });
+  await page.goto("/#display");
+  await page.reload();
+  await expect(page.locator("#row-display-celebrations")).toBeVisible();
+  await expect(page.locator("#row-display-missed")).toBeHidden();
 });
 
 test("Diagnostics shows the Wi-Fi history, its drops and the weak-signal hint", async ({ page, request }) => {
@@ -918,8 +938,14 @@ const fxPosts = async (request) =>
     .filter((d) => d && Array.isArray(d.fxlists))
     .map((d) => d.fxlists);
 const lastFx = async (request) => (await fxPosts(request)).pop();
+// Speed and intensity are sliders that save when let go.
+const fxSlide = (card) => async (name, v) => {
+  const r = card.getByRole("slider", { name });
+  await r.fill(String(v));
+  await r.dispatchEvent("change");
+};
 
-test("effect playlists: made, edited, played, stopped by a hand pick, deleted", async ({ page, request }) => {
+test("effect playlists: made, renamed and edited", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
   await tab(page, "display");
@@ -932,14 +958,14 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
   await expect(page.locator("#fxPickRow")).toBeHidden();
 
   await card.getByRole("button", { name: "New effect playlist" }).click();
-  await expect.poll(() => lastFx(request)).toEqual([{ n: "Effects 1", shuffle: false, fx: [] }]);
+  await expect.poll(() => lastFx(request)).toEqual([{ n: "Effects 1", shuffle: false, fx: [], was: "" }]);
   await expect(card.getByRole("textbox", { name: "Effect playlist name" })).toHaveValue("Effects 1");
   await expect(card.getByRole("button", { name: "Play Effects 1" })).toBeDisabled();
 
   // Renamed; a new effect starts as what the panel shows now, for 15 seconds.
   await card.getByRole("textbox", { name: "Effect playlist name" }).fill("Party");
   await card.getByRole("textbox", { name: "Effect playlist name" }).press("Enter");
-  await expect.poll(() => lastFx(request)).toEqual([{ n: "Party", shuffle: false, fx: [] }]);
+  await expect.poll(() => lastFx(request)).toEqual([{ n: "Party", shuffle: false, fx: [], was: "Effects 1" }]);
   await card.getByRole("button", { name: "Add an effect to Party" }).click();
   await expect.poll(() => lastFx(request)).toEqual([{ n: "Party", shuffle: false, fx: [{ e: "Matrix", p: "Default", s: 128, i: 128, w: 15 }] }]);
   await card.getByRole("button", { name: "Add an effect to Party" }).click();
@@ -950,12 +976,7 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
   await expect.poll(async () => (await lastFx(request))[0].fx[1]?.e).toBe("Drift");
   await card.getByRole("combobox", { name: "Palette 2 in Party" }).selectOption("Sunset");
   await expect.poll(async () => (await lastFx(request))[0].fx[1].p).toBe("Sunset");
-  // Speed and intensity are sliders that save when let go.
-  const slideTo = async (name, v) => {
-    const r = card.getByRole("slider", { name });
-    await r.fill(String(v));
-    await r.dispatchEvent("change");
-  };
+  const slideTo = fxSlide(card);
   await expect(card.getByRole("spinbutton")).toHaveCount(0);
   await slideTo("Speed 2 in Party", 200);
   await expect.poll(async () => (await lastFx(request))[0].fx[1].s).toBe(200);
@@ -973,6 +994,17 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
   const st = await deviceState(request);
   expect(st.fxlists).toEqual([{ n: "Party", shuffle: true, fx: [
     { e: "Drift", p: "Sunset", s: 200, i: 128, w: 60 }, { e: "Matrix", p: "Default", s: 128, i: 128, w: 15 }] }]);
+  // With effects in it, it can be played.
+  await expect(card.getByRole("button", { name: "Play Party" })).toBeEnabled();
+});
+
+test("effect playlists: played, edited while playing, stopped by a hand pick, deleted", async ({ page, request }) => {
+  await reset(request, { fxlists: [{ n: "Party", shuffle: true, fx: [
+    { e: "Drift", p: "Sunset", s: 200, i: 128, w: 60 }, { e: "Matrix", p: "Default", s: 128, i: 128, w: 15 }] }] });
+  await page.goto("/");
+  const card = page.locator("#fxCard");
+  await open(page, "display/effects");
+  const slideTo = fxSlide(card);
 
   // Play: the panel goes to Effects, and the page says which one plays.
   await card.getByRole("button", { name: "Play Party" }).click();
@@ -990,7 +1022,7 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
   // Editing it while it plays keeps its place: another effect's change leaves
   // Drift up, and a change to Drift itself goes up at once.
   await slideTo("Intensity 2 in Party", 40);
-  await expect.poll(async () => (await lastFx(request))[0].fx[1].i).toBe(40);
+  await expect.poll(async () => (await lastFx(request))?.[0].fx[1].i).toBe(40);
   await slideTo("Speed 1 in Party", 90);
   await expect.poll(async () => (await lastFx(request))[0].fx[0].s).toBe(90);
   expect((await deviceState(request)).fxlist).toBe(1);
@@ -1301,7 +1333,7 @@ test("playlists post every playlist on new, teams, rename, move and remove", asy
   await open(page, "teams/playlists");
   await expect(page.locator("#listCtls")).toHaveText("No playlists yet.");
   await page.locator("#listAdd").click();
-  await expectSet(request, { lists: "Playlist 1=" });
+  await expectSet(request, { lists: "Playlist 1=,@was:" });
   const box = page.locator("#listCtls .plist");
   await expect(box).toHaveCount(1);
   await expect(box.nth(0).locator(".pbtn")).toHaveCount(0);  // buttons are set in the Remote card now
@@ -1311,12 +1343,12 @@ test("playlists post every playlist on new, teams, rename, move and remove", asy
   await expect(box.nth(0).locator(".pteams .chip.on")).toHaveText(["HOU"]);
   await box.nth(0).locator(".pname").fill("Texans; and=more");
   await box.nth(0).locator(".pname").press("Enter");
-  await expectSet(request, { lists: "Texans andmore=nfl:34" });
+  await expectSet(request, { lists: "Texans andmore=nfl:34,@was:Playlist 1" });
   // The next tap on a team keeps the new name.
   await box.nth(0).locator(".pteams .chip", { hasText: "MISS" }).click();
   await expectLists(request, "Texans andmore=nfl:34,ncaa:145");
   await page.locator("#listAdd").click();
-  await expectSet(request, { lists: "Texans andmore=nfl:34,ncaa:145;Playlist 2=" });
+  await expectSet(request, { lists: "Texans andmore=nfl:34,ncaa:145;Playlist 2=,@was:" });
   await expect(box).toHaveCount(2);
   await box.nth(0).getByRole("button", { name: "Move down Texans andmore" }).click();
   await expectSet(request, { lists: "Playlist 2=;Texans andmore=nfl:34,ncaa:145" });
@@ -1355,10 +1387,10 @@ test("a playlist renamed back to its first name is sent", async ({ page, request
   await open(page, "teams/playlists");
   await name.fill("Football");
   await name.press("Enter");
-  await expectLists(request, "Football=nfl:6");
+  await expectLists(request, "Football=nfl:6,@was:Sundays");
   await name.fill("Sundays");
   await name.press("Enter");
-  await expectLists(request, "Sundays=nfl:6");
+  await expectLists(request, "Sundays=nfl:6,@was:Football");
 });
 
 // The panel leaves emoji out of every name (message.h message_clean), so the
@@ -1383,7 +1415,7 @@ test("a playlist renamed with emoji: alone it's refused, beside words the words 
   // 16 letters, the most the panel keeps: the emoji take none of the room.
   await name.nth(1).fill("🏀🏀 Winter 🏀 hoops 2026 🏀");
   await name.nth(1).press("Enter");
-  await expectLists(request, "Football=nfl:6;Winter hoops 202=nfl:34");
+  await expectLists(request, "Football=nfl:6;Winter hoops 202=nfl:34,@was:Hoops");
   await expect.poll(async () => (await deviceState(request)).lists.map((l) => l.n)).toEqual(["Football", "Winter hoops 202"]);
 });
 
@@ -1469,7 +1501,7 @@ test.describe("a playlist card behind another phone's change acts on the playlis
     await behind(page, request, left, ["Kids", "Weekend"]);
     // Set from script, so the focus never leaves the time box and the card stays behind.
     await list(page).nth(1).locator(".pname").evaluate((n) => { n.value = "Children"; n.dispatchEvent(new Event("change")); });
-    await expectLists(request, "Children=nfl:34,@d:0,@t:11:00-00:00;Weekend=ncaa:145");
+    await expectLists(request, "Children=nfl:34,@d:0,@t:11:00-00:00,@was:Kids;Weekend=ncaa:145");
   });
 
   test("Move down", async ({ page, request }) => {
@@ -1631,7 +1663,7 @@ test("a playlist's options survive a rename and a reorder, and the bar says when
   await expect(page.locator("#favList")).toHaveValue("1");
   await box.nth(0).locator(".pname").fill("Sunday ball");
   await box.nth(0).locator(".pname").press("Enter");
-  await expectSet(request, { lists: "Sunday ball=nfl:34,@d:0,@t:11:00-23:00,@only,@today:0;A=nfl:6", list: "1" });
+  await expectSet(request, { lists: "Sunday ball=nfl:34,@d:0,@t:11:00-23:00,@only,@today:0,@was:Sundays;A=nfl:6", list: "1" });
 });
 
 test("the Remote card sets each button: a favorite, a sport, a playlist, all, Live games or nothing, and marks the favorite it lands on", async ({ page, request }) => {
@@ -1697,7 +1729,7 @@ test("the Remote card sets each button: a favorite, a sport, a playlist, all, Li
   await tab(page, "teams");
   await open(page, "teams/playlists");
   await page.locator("#listAdd").click();
-  await expectSet(request, { lists: "Sundays=nfl:6;Playlist 2=" });
+  await expectSet(request, { lists: "Sundays=nfl:6;Playlist 2=,@was:" });
   const st = await deviceState(request);
   expect(st.remote.map((r) => r.v)).toEqual(["team:ncaa:251", "sport:football", "list:Sundays", "none"]);
 });
@@ -1991,11 +2023,38 @@ test("a remote button set to a playlist follows it through a rename", async ({ p
   await open(page, "teams/playlists");
   await name.fill("Game day");
   await name.press("Enter");
-  await expectSet(request, { lists: "Game day=nfl:6;Texans=nfl:34" });
+  await expectSet(request, { lists: "Game day=nfl:6,@was:Sundays;Texans=nfl:34" });
   await expect.poll(async () => (await deviceState(request)).remote[0]).toEqual({ v: "list:Game day", gone: false });
   await tab(page, "device");
   await open(page, "device/remote");
   await expect(page.locator("#remoteBtns .rbtn").nth(0).locator("select")).toHaveValue("list:Game day");
+});
+
+// The panel is told which playlist a new name was, comma and all, so it never
+// takes one added for one renamed.
+test("a renamed playlist says what it was called, and a new one that it's new", async ({ page, request }) => {
+  await reset(request, {
+    lists: [{ n: "Sun, late", f: [0] }, { n: "Hoops", f: [1] }],
+    remote: [{ v: "list:Sun, late" }, { v: "list:Hoops" }, { v: "fav" }, { v: "fav" }],
+  });
+  const posts = [];
+  await page.route("**/gameday/settings", async (route) => {
+    posts.push(JSON.parse(route.request().postData()).lists);
+    await route.continue();
+  });
+  await page.goto("/");
+  await open(page, "teams/playlists");
+  const name = page.locator("#listCtls .pname").nth(0);
+  await name.fill("Football");
+  await name.press("Enter");
+  const button = async (n) => (await deviceState(request)).remote[n];
+  await expect.poll(() => button(0)).toEqual({ v: "list:Football", gone: false });
+  expect(posts[0].map((l) => [l.n, l.was])).toEqual([["Football", "Sun, late"], ["Hoops", undefined]]);
+  expect(posts[0][0].t).toEqual(["nfl:6"]);
+  await page.locator("#listAdd").click();
+  await expect.poll(() => posts.length).toBe(2);
+  expect(posts[1].map((l) => [l.n, l.was])).toEqual([["Football", undefined], ["Hoops", undefined], ["Playlist 3", ""]]);
+  await expect.poll(async () => (await deviceState(request)).lists.map((l) => l.n)).toEqual(["Football", "Hoops", "Playlist 3"]);
 });
 
 // A restored backup or fav1=none leaves an empty slot ahead of the teams;
@@ -2030,7 +2089,7 @@ test("all 16 playlists with every favorite save", async ({ page, request }) => {
   await expect(page.locator("#listCtls .plist")).toHaveCount(15);
   await page.locator("#listAdd").click();
   const want = Array.from({ length: 15 }, (_, i) => "Playlist " + (i + 1) + "=" + keys).join(";") + ";Playlist 16=";
-  await expectSet(request, { lists: want });
+  await expectSet(request, { lists: want + ",@was:" });
   await page.locator("#listCtls .plist").nth(15).locator(".pteams .chip").first().click();
   await expectSet(request, { lists: want + "nfl:1" });
   await expect(page.locator("#toast")).not.toContainText("did not respond");
@@ -2043,7 +2102,7 @@ test("a playlist needs no favorites: sports alone", async ({ page, request }) =>
   await open(page, "teams/playlists");
   await expect(page.locator("#listCtls")).toHaveText("No playlists yet.");
   await page.locator("#listAdd").click();
-  await expectSet(request, { lists: "Playlist 1=" });
+  await expectSet(request, { lists: "Playlist 1=,@was:" });
   const box = page.locator("#listCtls .plist").nth(0);
   await expect(box.locator(".pteams .chip")).toHaveCount(0);
   const sports = box.getByRole("group", { name: "Sports in Playlist 1" });
@@ -2384,7 +2443,7 @@ test("nothing is saved before the page has read the panel's settings, and no fav
   await page.locator('#tiles [data-key="nfl:12"]').click();
   await expect.poll(() => sets(request)).toHaveLength(2);
   const [list, fav] = await sets(request);
-  expect(list).toEqual({ lists: "Football=nfl:6;Kids=mlb:13,nba:6;Playlist 3=" });
+  expect(list).toEqual({ lists: "Football=nfl:6;Kids=mlb:13,nba:6;Playlist 3=,@was:" });
   expect(fav).toEqual({ favs: "nfl:6,mlb:13,nba:6,nhl:9,nfl:12" });
   // Read by now, a mode button is saved and says its name.
   await page.locator("#close").click();
@@ -3407,10 +3466,10 @@ test("between games: weather's degrees, bottom line and look post their numbers"
   await pick("#wxpLineChips", "Humidity");
   await expectSet(request, { wxline: "4" });
   await expect.poll(async () => (await deviceState(request)).wxline).toBe(4);
-  // Weather look: the sky, the big picture, the day ahead, or the three in turns.
+  // Weather look: the sky, the big picture, the day ahead, the posters, or the four in turns.
   const looks = page.locator("#wxpLookChips .looktile");
-  await expect(looks).toHaveText(["Sky", "Big picture", "Day ahead", "Take turns"]);
-  for (const [at, wxlook] of [[1, 2], [2, 3], [3, 0], [0, 1]]) {
+  await expect(looks).toHaveText(["Sky", "Big picture", "Day ahead", "Posters", "Take turns"]);
+  for (const [at, wxlook] of [[1, 2], [2, 3], [3, 4], [4, 0], [0, 1]]) {
     await looks.nth(at).click();
     await expectSet(request, { wxlook: String(wxlook) });
     await expect.poll(async () => (await deviceState(request)).wxlook).toBe(wxlook);
@@ -3484,13 +3543,119 @@ test("between games: firmware from before the weather card leaves the block out"
   await expect(page.locator("#wxBox")).toBeHidden();
 });
 
+test("weather: Pirate Weather with a key, which is never shown", async ({ page, request }) => {
+  await reset(request, { town: "75019", wxon: true });
+  await page.goto("/");
+  await open(page, "display/weather");
+  const picked = page.locator("#wxSrcChips .chip.on");
+  const pick = (name) => page.locator("#wxSrcChips").getByRole("button", { name, exact: true }).click();
+  await expect(picked).toHaveText("The usual sources");
+  await expect(page.locator("#wxKeyBox")).toBeHidden();
+  await pick("Pirate Weather");
+  await expectSet(request, { wxsrc: "1" });
+  await expect(picked).toHaveText("Pirate Weather");
+  await expect(page.locator("#wxOwn")).toHaveText("Until you save a key, the weather is from the usual sources.");
+  await expect(page.locator("#wxGoes")).toContainText("Your town goes to Open-Meteo for the forecast");
+  const key = page.locator("#wxKey");
+  await expect(key).toHaveAttribute("type", "password");
+  await key.fill("two words");
+  await page.locator("#wxKeySave").click();
+  await expect(page.locator("#toast")).toHaveText("The key can't have spaces.");
+  await key.fill("ab12-secret-key");
+  await page.locator("#wxKeySave").click();
+  await expectSet(request, { wxsrc: "1", wxkey: "ab12-secret-key" });
+  await expect(key).toHaveValue("");
+  await expect(page.locator("#wxKeySet")).toBeVisible();
+  await expect(page.locator("#wxKeyNew")).toBeHidden();
+  await expect(page.locator("#wxOwn")).toBeHidden();
+  await expect(page.locator("#wxGoes")).toContainText("your key go to Pirate Weather");
+  expect(JSON.stringify(await deviceState(request))).not.toContain("ab12-secret-key");
+  await page.reload();
+  await open(page, "display/weather");
+  await expect(page.locator("#wxKeySet")).toBeVisible();
+  expect(await page.content()).not.toContain("ab12-secret-key");
+
+  await page.locator("#wxKeyClear").click();
+  await expectSet(request, { wxsrc: "1", wxkey: "" });
+  await expect(page.locator("#wxKeyNew")).toBeVisible();
+  await expect(page.locator("#wxGoes")).toContainText("Your town goes to Open-Meteo for the forecast");
+  await pick("The usual sources");
+  await expectSet(request, { wxsrc: "0" });
+  await expect(page.locator("#wxKeyBox")).toBeHidden();
+});
+
+// Each says whose forecast is up only when that is so.
+const WX_PLACE = { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, unit: "F" };
+const WX_READ = { ...WX_PLACE, read: 200, read_s: 60, temp: 71, hi: 81, lo: 61, code: 3, cond: "Cloudy", night: false, src: "nws", nws: 200, days: [] };
+const WX_USUAL = " The weather is from the usual sources until it works. The panel keeps trying.";
+const WX_LAST = " The panel shows its last forecast until a source answers. The panel keeps trying.";
+const WX_NONE = " There's no forecast until a source answers. The panel keeps trying.";
+for (const [what, wx, words, from] of [
+  ["it refused the key", { ...WX_READ, own: 401 }, "Pirate Weather didn't take the key." + WX_USUAL, "National Weather Service"],
+  ["the key is used up", { ...WX_READ, own: 429 }, "This key's free calls are used up for now." + WX_USUAL, "National Weather Service"],
+  ["it didn't answer", { ...WX_READ, own: 0 }, "Pirate Weather didn't answer." + WX_USUAL, "National Weather Service"],
+  ["it had an error of its own", { ...WX_READ, own: 500 }, "Pirate Weather didn't answer." + WX_USUAL, "National Weather Service"],
+  ["nothing answers and its last forecast is still up", { ...WX_READ, src: "pirate", own: 0, read: 0 }, "Pirate Weather didn't answer." + WX_LAST, "Pirate Weather"],
+  ["nothing answers and there is no forecast yet", { ...WX_PLACE, read: 0, own: 401 }, "Pirate Weather didn't take the key." + WX_NONE, ""],
+  ["nothing answers and the last forecast is too old to show",
+    { ...WX_READ, read: 0, read_s: 12000, own: 0, trouble: { s: "weather", head: "Waiting on the forecast", text: "" } }, "Pirate Weather didn't answer." + WX_NONE, ""],
+  ["it works", { ...WX_READ, src: "pirate", own: 200 }, "", "Pirate Weather"],
+]) {
+  test("weather: with Pirate Weather picked, the page says " + what, async ({ page, request }) => {
+    await reset(request, { town: "75019", wxon: true, wxsrc: 1, wxkey: "k", wx });
+    await page.goto("/");
+    await open(page, "display/weather");
+    if (from) await expect(page.locator("#wxRead")).toContainText("Forecast from " + (from === "Pirate Weather" ? "" : "the ") + from + ".");
+    await expect(page.locator("#wxKeySet")).toBeVisible();
+    await expect(page.locator("#wxOwn")).toHaveText(words);
+    if (!words) await expect(page.locator("#wxOwn")).toBeHidden();
+  });
+}
+
+test("weather: Tomorrow.io keeps its own key and is credited with a link wherever its weather shows", async ({ page, request }) => {
+  const wx = { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 200, read_s: 60, unit: "F",
+    temp: 71, hi: 81, lo: 61, code: 3, cond: "Cloudy", night: false, src: "tomorrow", own: 200, days: [] };
+  await reset(request, { town: "75019", wxon: true, wxsrc: 1, wxkey: "k", wx });
+  await page.goto("/");
+  await open(page, "display/weather");
+  // A key typed for one source and not saved doesn't stay for the other
+  await page.locator("#wxKeyClear").click();
+  await page.locator("#wxKey").fill("pirate-half-typed");
+  await page.locator("#wxSrcChips").getByRole("button", { name: "Tomorrow.io", exact: true }).click();
+  await expectSet(request, { wxsrc: "2" });
+  await expect(page.locator("#wxKey")).toHaveValue("");
+  // The other source's key isn't this one's
+  await expect(page.locator("#wxKeyNew")).toBeVisible();
+  await expect(page.locator('label[for="wxKey"]')).toContainText("Tomorrow.io key");
+  await expect(page.locator("#wxKeyGet")).toHaveAttribute("href", /^https:\/\/www\.tomorrow\.io\//);
+  await expect(page.locator("#wxKeySlow")).toBeHidden();
+  await page.locator("#wxKey").fill("tio-secret");
+  await page.locator("#wxKeySave").click();
+  await expectSet(request, { wxsrc: "2", wxkey: "tio-secret" });
+  await expect(page.locator("#wxGoes")).toContainText("your key go to Tomorrow.io");
+  const credit = page.locator("#wxRead a");
+  await expect(credit).toHaveText("Powered by Tomorrow.io");
+  await expect(credit).toHaveAttribute("href", "https://www.tomorrow.io/");
+  // The strip under the board, with the Weather page up
+  await request.post("/select/Select%20Page/set?option=Weather");
+  await tab(page, "board");
+  await expect(page.locator("#pageStatus a")).toHaveText("Powered by Tomorrow.io");
+  // Not on another source's weather
+  await reset(request, { town: "75019", wxon: true, wxsrc: 2, wxkey: "k", wx: { ...wx, src: "nws", own: 429 } });
+  await page.goto("/");
+  await open(page, "display/weather");
+  await expect(page.locator("#wxOwn")).toContainText("This key's free calls are used up for now.");
+  await expect(page.locator("#wxRead a")).toHaveCount(0);
+});
+
 test("between games: firmware from before the degrees, bottom line and look settings leaves their rows out", async ({ page, request }) => {
-  await reset(request, { town: "75019", wxon: true, wxunit: null, wxline: null, wxlook: null });
+  await reset(request, { town: "75019", wxon: true, wxunit: null, wxline: null, wxlook: null, wxsrc: null });
   await page.goto("/");
   await tab(page, "display");
   await open(page, "display/weather");
   await expect(page.locator("#town")).toBeVisible();
   await expect(page.locator("#wxpSet")).toBeHidden();
+  await expect(page.locator("#wxSrcCard")).toBeHidden();
 });
 
 test("pictures: adds a PNG and a GIF as they are, fits a big still, refuses a wide GIF, deletes", async ({ page, request }) => {
@@ -4278,6 +4443,235 @@ test("a team word the panel didn't save stays in its box", async ({ page, reques
   await expect(word).toHaveValue("");
 });
 
+test("sync with my TV: the tap, Wrong play?, catching up, a TV ahead, and older firmware", async ({ page, request }) => {
+  const card = page.locator("#tvCard");
+  const go = card.getByRole("button", { name: "My TV just showed it" });
+  const plays = card.locator("#tvPlays .tvplay");
+  const slider = card.getByRole("slider", { name: "Scores wait" });
+  const play = (text, ago, more) => ({ kind: "play", text, ago, away: 14, home: 7, clock: "8:42 2nd", down: "", team: "", ...more });
+  const pass = play("D.Prescott pass short right to C.Lamb", 22, { down: "1st & 10 at NYG 34" });
+  const kick = play("G.Gano 38 yard field goal is GOOD", 84, { kind: "score", home: 10, clock: "9:31 2nd", team: "NYG" });
+  const nothing = "Nothing new came in. Try again after the next play.";
+  const sync = { tap: 0, at: 0, away: "DAL", home: "NYG", scores: [] };
+  // A result the panel comes to by itself, as the page's next read finds it.
+  const panelSays = async (state) => { await reset(request, state); await push(request); };
+
+  // Off: no note, no Turn off, and the slider and its ends post the seconds.
+  await reset(request, {});
+  await page.goto("/");
+  await open(page, "teams/tv");
+  await expect(page.locator("#page-teams-tv").getByText("Scores showing up before your TV? Hold them back to match.")).toBeVisible();
+  await expect(card.locator("#tvDelayVal")).toHaveText("Off");
+  await expect(card.locator("#tvNote")).toBeHidden();
+  await expect(card.getByRole("button", { name: "Turn off" })).toBeHidden();
+  await expect(card.getByRole("button", { name: "Wait 1 second less" })).toBeDisabled();
+  await card.getByRole("button", { name: "Wait 1 second more" }).click();
+  await expectSet(request, { tv_delay: "1" });
+  await slider.fill("90");
+  await expectSet(request, { tv_delay: "90" });
+  await expect(card.locator("#tvDelayVal")).toHaveText("90 s");
+  await expect(card.getByRole("button", { name: "Wait 1 second more" })).toBeDisabled();
+  await card.getByRole("button", { name: "Turn off" }).click();
+  await expectSet(request, { tv_delay: "0" });
+  await expect(card.locator("#tvDelayVal")).toHaveText("Off");
+
+  // Synced: the play it went by, the wait, and a way to say it was another.
+  await go.click();
+  await expectSet(request, { tv_sync: "1" });
+  await expect(card.locator("#tvNoteText")).toHaveText(nothing);  // the mock's answer with no live game
+  await panelSays({ tv_delay: 22, tv_sync: { ...sync, result: "set", matched: pass, plays: [pass, kick] } });
+  await expect(card.locator("#tvNoteText")).toHaveText('Synced to "D.Prescott pass short right to C.Lamb".');
+  await expect(card.locator("#tvNoteWait")).toHaveText("Scores wait 22 seconds.");
+  await expect(slider).toHaveValue("22");
+  await expect(go).toContainText("Tap again to re-sync");
+  await card.getByRole("button", { name: "Wrong play?" }).click();
+  await expectSet(request, { tv_reject: "1" });
+
+  // Which play: newest first, and the one tapped goes by its place.
+  await expect(card.getByText("Which play did your TV just show?")).toBeVisible();
+  await expect(go).toBeHidden();
+  await expect(plays).toHaveText([
+    "D.Prescott pass short right to C.Lamb1st & 10 at NYG 34 \u00b7 8:42 2nd22 s ago",
+    "Score G.Gano 38 yard field goal is GOODDAL 14 \u2013 NYG 10 \u00b7 9:31 2nd84 s ago",
+  ]);
+  await plays.nth(1).click();
+  await expectSet(request, { tv_pick: "1" });
+  await expect(card.locator("#tvNoteText")).toHaveText('Synced to "G.Gano 38 yard field goal is GOOD".');
+  await expect(card.locator("#tvDelayVal")).toHaveText("84 s");
+  await card.getByRole("button", { name: "Wrong play?" }).click();
+  await card.getByRole("button", { name: "Not here yet" }).click();
+  await expectSet(request, { tv_pick: "-1" });
+
+  // Catching up: the panel adds each play to the end, the page shows it on top.
+  await expect(card.getByText("Waiting for the panel to catch up...")).toBeVisible();
+  await expect(card.locator("#tvLeft")).toHaveText(/^ \d+ s left$/);
+  await expect(card.getByRole("button", { name: "Not here yet" })).toBeHidden();
+  const first = play("D.Prescott incomplete to J.Ferguson", -4);
+  const second = play("D.Prescott sacked for -7 yards", -30);
+  await panelSays({ tv_delay: 22, tv_sync: { ...sync, result: "waiting", scores: [first, second] } });
+  await expect(plays.locator("b")).toHaveText([second.text, first.text]);
+  await expect(plays.nth(1)).toContainText("4 s after");
+  await plays.nth(1).click();
+  await expectSet(request, { tv_pick: "0" });
+
+  // The TV is ahead: nothing to hold back.
+  await expect(card.locator("#tvNoteText")).toHaveText("Your TV is already ahead, so there's nothing to sync.");
+  await expect(card.locator("#tvDelayVal")).toHaveText("Off");
+
+  // Cancel, and 90 seconds with nothing new.
+  await panelSays({ tv_sync: { ...sync, result: "waiting" } });
+  await card.getByRole("button", { name: "Cancel" }).click();
+  await expectSet(request, { tv_sync: "0" });
+  await expect(go).toBeVisible();
+  await expect(card.locator("#tvNote")).toBeHidden();
+  await panelSays({ tv_sync: { ...sync, result: "none" } });
+  await expect(card.locator("#tvNoteText")).toHaveText(nothing);
+  // A drag that ends where it began can send no change (Firefox). The slider
+  // holds still while it lasts and follows the panel again after it.
+  await slider.dispatchEvent("pointerdown");
+  await slider.evaluate((r) => { r.value = 12; r.dispatchEvent(new Event("input", { bubbles: true })); });
+  await expect(card.locator("#tvDelayVal")).toHaveText("12 s");
+  await panelSays({ tv_delay: 33, tv_sync: { ...sync, result: "set", matched: pass } });
+  await expect(card.locator("#tvNoteWait")).toHaveText("Scores wait 33 seconds.");
+  await expect(card.locator("#tvDelayVal")).toHaveText("12 s");
+  await slider.dispatchEvent("pointerup");
+  await expect(card.locator("#tvDelayVal")).toHaveText("33 s");
+  await expect(slider).toHaveValue("33");
+  await panelSays({ tv_delay: 40, tv_sync: { ...sync, result: "set", matched: pass } });
+  await expect(card.locator("#tvDelayVal")).toHaveText("40 s");
+  // A real drag still saves where it was let go.
+  const track = await slider.boundingBox();
+  await page.mouse.move(track.x + track.width * 0.44, track.y + track.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(track.x + track.width + 20, track.y + track.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expectSet(request, { tv_delay: "90" });
+  await expect(slider).toHaveValue("90");
+  // Moved by hand after a tap that came to nothing: the line goes.
+  await go.click();
+  await panelSays({ tv_delay: 4, tv_sync: { ...sync, result: "none" } });
+  await expect(card.locator("#tvDelayVal")).toHaveText("4 s");
+  await expect(card.locator("#tvNoteText")).toHaveText(nothing);
+  await card.getByRole("button", { name: "Wait 1 second more" }).click();
+  await expectSet(request, { tv_delay: "5" });
+  await expect(card.locator("#tvNote")).toBeHidden();
+  // Moved by hand while synced, then Wrong play?: the page still says how it ended.
+  const notHereYet = async () => {
+    await card.getByRole("button", { name: "Wrong play?" }).click();
+    await card.getByRole("button", { name: "Not here yet" }).click();
+    await expect(card.locator("#tvCatch")).toBeVisible();
+  };
+  const synced = { ...sync, result: "set", matched: pass, plays: [pass, kick] };
+  await panelSays({ tv_delay: 22, tv_sync: synced });
+  await expect(card.locator("#tvDelayVal")).toHaveText("22 s");
+  await card.getByRole("button", { name: "Wait 1 second more" }).click();
+  await expect(card.locator("#tvDelayVal")).toHaveText("23 s");
+  await notHereYet();
+  await panelSays({ tv_sync: { ...sync, result: "waiting", scores: [first] } });
+  await plays.first().click();
+  await expect(card.locator("#tvNoteText")).toHaveText("Your TV is already ahead, so there's nothing to sync.");
+  await panelSays({ tv_delay: 24, tv_sync: synced });
+  await expect(card.locator("#tvDelayVal")).toHaveText("24 s");
+  await card.getByRole("button", { name: "Wait 1 second more" }).click();
+  await expect(card.locator("#tvDelayVal")).toHaveText("25 s");
+  await notHereYet();
+  await panelSays({ tv_sync: { ...sync, result: "none" } });
+  await expect(card.locator("#tvNoteText")).toHaveText(nothing);
+  // The same on a page opened after the tap.
+  await panelSays({ tv_delay: 26, tv_sync: { ...synced, tap: 1765999000 } });
+  await page.reload();
+  await open(page, "teams/tv");
+  await expect(card.locator("#tvDelayVal")).toHaveText("26 s");
+  await notHereYet();
+  await panelSays({ tv_sync: { ...sync, tap: 1765999000, result: "none" } });
+  await expect(card.locator("#tvNoteText")).toHaveText(nothing);
+  // A tap that never got to the panel doesn't make Home Assistant's next one this page's.
+  await page.route("**/gameday/set*", (route) => route.abort());
+  await go.click();
+  await expect(page.locator("#toast")).toContainText("Device did not respond");
+  await page.unroute("**/gameday/set*");
+  await page.evaluate(() => { window.realNow = Date.now; const now = Date.now; Date.now = () => now() + 10000; });
+  await panelSays({ tv_delay: 27, tv_sync: { ...sync, tap: 1765999500, result: "none" } });
+  await expect(card.locator("#tvDelayVal")).toHaveText("27 s");
+  await expect(card.locator("#tvNote")).toBeHidden();
+  await page.evaluate(() => { Date.now = window.realNow; });
+  // Two quick taps here are both this page's. The page's clock stands still for
+  // them, so a slow machine can't make the second one late.
+  await page.evaluate(() => { const at = Date.now(); Date.now = () => at; });
+  await go.click();
+  await expectSet(request, { tv_sync: "1" });
+  // (Each answer has its own delay, to tell when the page has read it.)
+  await panelSays({ tv_delay: 8, tv_sync: { ...sync, tap: 1766000000, result: "none" } });
+  await expect(card.locator("#tvDelayVal")).toHaveText("8 s");
+  await panelSays({ tv_delay: 6, tv_sync: { ...sync, tap: 1766000001, result: "none" } });
+  await expect(card.locator("#tvDelayVal")).toHaveText("6 s");
+  await expect(card.locator("#tvNoteText")).toHaveText(nothing);
+  // The same from Home Assistant's button later on isn't this page's to answer.
+  await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 10000; });
+  await panelSays({ tv_delay: 7, tv_sync: { ...sync, tap: 1766000100, result: "none" } });
+  await expect(card.locator("#tvDelayVal")).toHaveText("7 s");
+  await expect(card.locator("#tvNote")).toBeHidden();
+  // A page opened later doesn't bring that up again.
+  await page.reload();
+  await open(page, "teams/tv");
+  await expect(go).toBeVisible();
+  await expect(card.locator("#tvNote")).toBeHidden();
+
+  // Firmware from before it sends neither key.
+  await reset(request, { tv_delay: null, tv_sync: null });
+  await page.reload();
+  await tab(page, "teams");
+  await expect(page.locator("#row-teams-teamup")).toBeVisible();
+  await expect(page.locator("#row-teams-tv")).toBeHidden();
+});
+
+test("sync with my TV: a tap from somewhere else, two in one second, and a play that ages under the keyboard", async ({ page, request }) => {
+  const card = page.locator("#tvCard");
+  const go = card.getByRole("button", { name: "My TV just showed it" });
+  const nothing = "Nothing new came in. Try again after the next play.";
+  const at = 1766000000;
+  const sync = { tap: at, at: 0, away: "DAL", home: "NYG", scores: [] };
+  const panelSays = async (state) => { await reset(request, state); await push(request); };
+  // The page's clock, in seconds after the panel's tap.
+  const clock = (s) => page.evaluate((ms) => { Date.now = () => ms; }, (at + s) * 1000);
+
+  // Home Assistant's button starts a wait while the page is on Home, and it
+  // ends there: nobody here asked, so the card has nothing to say about it.
+  await reset(request, {});
+  await page.goto("/");
+  await settingsIn(page);
+  await clock(5);
+  await panelSays({ tv_sync: { ...sync, result: "waiting" } });
+  await expect(page.locator("#tvAsk")).toHaveJSProperty("hidden", false);
+  await panelSays({ tv_delay: 3, tv_sync: { ...sync, result: "none" } });
+  await expect(page.locator("#tvAsk")).toHaveJSProperty("hidden", true);
+  await open(page, "teams/tv");
+  await expect(card.locator("#tvDelayVal")).toHaveText("3 s");
+  await expect(card.locator("#tvNote")).toBeHidden();
+
+  // A tap here in the same second as the last one: the panel's time for it is
+  // the same. Home Assistant's a while later still isn't this page's.
+  await page.route("**/gameday/set?*", (route) => route.fulfill({ status: 200, body: "OK" }));
+  await go.click();
+  await panelSays({ tv_delay: 4, tv_sync: { ...sync, result: "none" } });
+  await expect(card.locator("#tvDelayVal")).toHaveText("4 s");
+  await expect(card.locator("#tvNoteText")).toHaveText(nothing);
+  await page.unroute("**/gameday/set?*");
+  await clock(25);
+  await panelSays({ tv_delay: 5, tv_sync: { ...sync, tap: at + 24, result: "none" } });
+  await expect(card.locator("#tvDelayVal")).toHaveText("5 s");
+  await expect(card.locator("#tvNote")).toBeHidden();
+
+  // The newest play stops being new while the keyboard is on it, and keeps it.
+  const row = card.locator("#tvPlays .tvplay").first();
+  await panelSays({ tv_sync: { ...sync, tap: at + 24, result: "waiting", scores: [{ kind: "play", text: "D.Prescott incomplete to J.Ferguson", ago: -4, away: 0, home: 0, clock: "8:11 2nd", down: "", team: "" }] } });
+  await expect(row).toContainText("just now");
+  await row.focus();
+  await clock(60);
+  await expect(row).toContainText("4 s after");
+  await expect(row).toBeFocused();
+});
+
 test("team records during games: at breaks by default, always and never, and older firmware", async ({ page, request }) => {
   const select = page.locator("#records");
   await reset(request);
@@ -4741,7 +5135,7 @@ test("Display is one short list in the order of a game day, and the banner is on
   const list = page.locator("#list-display");
   await expect(list.locator("h2:visible")).toHaveText(["Before a game", "During a game", "Between games", "At night", "The other screens"]);
   await expect(list.locator(".row:visible .rn")).toHaveText(["Turn on for the game",
-    "Games at once", "Line at the bottom", "Field and win chance", "Team records", "Celebrations",
+    "Games at once", "Line at the bottom", "Field and win chance", "What did I miss?", "Team records", "Celebrations",
     "After the final", "What takes turns", "Message between games", "Pictures", "Countdown to a day",
     "Night schedule", "Clock", "Weather", "Flights", "Effects", "Smart board"]);
   await open(page, "display/line");
@@ -5154,6 +5548,25 @@ test("a panel with no time says it refused to take it from a server it couldn't 
   await reset(request, { unverified: ["updates"] });
   await page.reload();
   await expect(page.locator("#trustName")).toHaveText("Couldn't verify the update server");
+});
+
+test("a panel that couldn't add its picture storage says so, and what tries again", async ({ page, request }) => {
+  await reset(request, { storage_move: undefined });
+  await page.goto("/");
+  await expect(page.locator("#hTemp")).toHaveText("47 C");
+  await expect(page.locator("#noStore")).toBeHidden();
+
+  await reset(request, { storage_move: "restart" });
+  await page.reload();
+  await expect(page.locator("#noStore")).toBeVisible();
+  await expect(page.locator("#noStore .name")).toHaveText("Picture storage wasn't added");
+  await expect(page.locator("#noStoreText")).toContainText("unplug the panel and plug it back in. It tries again");
+
+  await reset(request, { storage_move: "update" });
+  await page.reload();
+  await expect(page.locator("#noStore")).toBeVisible();
+  await expect(page.locator("#noStoreText")).toContainText("It tries again after its next update.");
+  await expect(page.locator("#noStoreText")).not.toContainText("Reboot");
 });
 
 test("Check for updates says so when the panel couldn't verify the update server", async ({ page, request }) => {
@@ -5865,7 +6278,7 @@ test("a banner the box takes reaches the panel, without its emoji", async ({ pag
   await expect(page.locator("#sayLeft")).toHaveText("0 left");
   await page.locator("#sayGo").click();
   await expect.poll(() => actions(request)).toContainEqual({ do: "say", text: full, secs: "10" });
-  await expect(page.locator("#toast")).toHaveText("Your message is up for 10 s");
+  await expect(page.locator("#toast")).toHaveText("Your message is up");
   expect((await deviceState(request)).say).toBe(full);
 });
 
@@ -6222,6 +6635,41 @@ test("the board names the page while the panel starts sending its screen", async
   await expect(page.locator("#pageView")).toBeHidden();
 });
 
+// The panel's line and "Last play: ..." under it, on the board drawn without the live picture.
+test("the board says the last play once", async ({ page, request }) => {
+  await reset(request);
+  const g = (await (await request.get("/gameday/state")).json()).game;
+  const run = "K.Milton right guard to CIN 44 for 6 yards (J.Owens).";
+  const long = run + " " + "PENALTY on IND, Holding, declined. ".repeat(5);
+  const FOOTBALL = 0, BASKETBALL = 2, HOCKEY = 3;
+  // [what, sport, the panel's line, the play, whether "Last play: ..." shows]
+  const cases = [
+    ["Last play off", FOOTBALL, "2nd & 7 at JAX 18 | 8:12 - 2nd", run, true],
+    ["Last play on", FOOTBALL, run, run, false],
+    ["other items around it", FOOTBALL, `2nd & 4 at CIN 44 | ${run} | Drive: 5 plays, 31 yards | CIN 61% to win`, run, false],
+    ["cut short", FOOTBALL, `2nd & 4 at CIN 44 | ${long.slice(0, 157)}... | CIN 61% to win`, long, false],
+    ["another play, cut short", FOOTBALL, "T.Other up the middle...", long, true],
+    ["another play that starts the same", FOOTBALL, "Kickoff returned 31 yards", "Kickoff", true],
+    ["dots alone", FOOTBALL, "...", run, true],
+    ["a team's rebound", BASKETBALL, "PHI rebound", "Team rebound", false],
+    ["a team's rebound in football", FOOTBALL, "PHI rebound", "Team rebound", true],
+    ["a line break", BASKETBALL, "Baker bad pass turnover", "Baker bad pass\nturnover", false],
+    ["two dots", BASKETBALL, "Foul on Antonio Baker Jr.", "Foul on Antonio Baker Jr..", false],
+    ["a substitution under a held play", BASKETBALL, "DAL rebound", "Baker subbing in for Cole", true],
+    ["a goal before its scorer", HOCKEY, "assists: N. Pionk (1)", ", assists: N. Pionk (1)", false],
+  ];
+  for (const [what, sport, status, lp, shows] of cases) {
+    await reset(request, { game: { ...g, ...LIVE, sport, lp }, status }, ["screen"]);
+    await page.goto("/");
+    await expect(page.locator("#ticker"), what).toHaveText(status);
+    await expect(page.locator("#ticker"), what).toBeVisible();
+    await expect(page.locator("#play"), what).toHaveText(shows ? "Last play: " + lp : "");
+    // On a phone the line wraps: cut short there, it would hide the only copy of the play.
+    await page.setViewportSize({ width: 360, height: 780 });
+    expect(await page.locator("#ticker").evaluate((el) => el.scrollWidth - el.clientWidth), what + ", cut off").toBeLessThanOrEqual(0);
+  }
+});
+
 test("on firmware without the live screen the board names the page the panel shows", async ({ page, request }) => {
   await reset(request, { mode: 5, game: { s: "NOT_FOUND", l: "nfl" }, next: [] }, ["screen"]);
   await page.goto("/");
@@ -6344,6 +6792,70 @@ test("the nickname names the page and the header, and saving it posts nick", asy
   await expect(page.locator("#toast")).toHaveText("Nickname cleared");
   await expect(page).not.toHaveTitle(/·/);
   await expect(page.locator("#devname")).not.toHaveText("Living room");
+});
+
+test("a panel gets an address of its own, and Remove takes it away", async ({ page, request }) => {
+  await reset(request, { addr: "" });
+  await page.goto("/");
+  await tab(page, "device");
+  await open(page, "device/name");
+  const box = page.locator("#ownAddr"), save = page.locator("#ownSave"), note = page.locator("#ownNote");
+  await expect(save).toHaveText("Save");
+  await expect(save).toBeDisabled();
+  await expect(page.locator("#ownIs")).toBeHidden();
+  await expect(note).toBeHidden();
+
+  await box.fill(" Den-Scoreboard.local ");
+  await save.click();
+  await expectSet(request, { addr: "den-scoreboard" });
+  await expect(page.locator("#toast")).toHaveText("Address saved");
+  await expect(note).toContainText("Saved and ready to use.");
+  await expect(box).toHaveValue("den-scoreboard");
+  await expect(page.locator("#ownName")).toHaveText("den-scoreboard.local");
+  await expect(page.locator("#hostname")).toHaveText("gameday-2f6a70.local");
+  expect((await deviceState(request)).name).toBe("gameday-2f6a70");
+
+  // Still there on the next visit.
+  await page.reload();
+  await expect(box).toHaveValue("den-scoreboard");
+  await expect(save).toHaveText("Remove");
+  await expect(note).toBeHidden();
+  await save.click();
+  await expectSet(request, { addr: "" });
+  await expect(page.locator("#toast")).toHaveText("Address removed");
+  await expect(note).toContainText("den-scoreboard.local no longer opens this page.");
+  await expect(page.locator("#ownIs")).toBeHidden();
+  await expect(box).toHaveValue("");
+});
+
+test("an address something else has, or one the panel can't take, saves nothing and offers one near it", async ({ page, request }) => {
+  await reset(request, { addr: "den" });
+  await page.goto("/");
+  await tab(page, "device");
+  await open(page, "device/name");
+  const box = page.locator("#ownAddr"), note = page.locator("#ownNote");
+  await expect(box).toHaveValue("den");
+  await box.fill("printer");  // the mock's network has one (ADDR_TAKEN)
+  await box.press("Enter");
+  await expectSet(request, { addr: "printer" });
+  await expect(note).toContainText("Something else on your Wi-Fi already uses that name.");
+  await expect(note).toContainText("Try printer-2.");
+  await expect(box).toHaveValue("printer");
+  await expect(page.locator("#ownName")).toHaveText("den.local");
+
+  for (const [typed, says] of [
+    ["Grandma's Café", "Use only letters, numbers and hyphens.Nothing was saved. Try grandmas-cafe."],
+    ["-den-", "Start and end with a letter or a number.Nothing was saved. Try den."],
+    ["a".repeat(32), "Use up to 31 letters.Nothing was saved. Try " + "a".repeat(31) + "."],
+    ["gameday-61dc8c", "That's a panel's original address.Nothing was saved. Pick another name."],
+    ["🏈", "Use only letters, numbers and hyphens.Nothing was saved."],
+  ]) {
+    await box.fill(typed);
+    await expect(note).toBeHidden();
+    await page.locator("#ownSave").click();
+    await expect(note).toHaveText(says);
+  }
+  expect((await deviceState(request)).addr).toBe("den");
 });
 
 test("a nickname of emoji alone is refused and the old one stays; emoji beside words are left out", async ({ page, request }) => {
@@ -6958,6 +7470,24 @@ test("game-day wake: off by default, its lead and after the game post, hidden on
   await page.locator("#afterGame").selectOption("weather");
   await expectSet(request, { after: "weather" });
   await expect(page.locator("#afterHint")).toContainText("the panel shows the weather for your town until your next game is close");
+
+  // A message on Whenever no game is on wins over the page, and the hint says
+  // so. Not with turns, for a list the panel can't read, or over Turn off.
+  const covering = "Your message is covering Flights: it's set to show whenever no game is on. To see Flights, " +
+    "change Show it under Message between games to a time, like Every 2 minutes.";
+  const list = { after: "flights", msgevery: 0, msg: "", msgurl: "https://example.com/list.txt" };
+  for (const [set, text] of [
+    [{ after: "flights", msgevery: 0, msg: "Wings $5" }, covering],
+    [{ after: "flights", msgevery: 2, msg: "Wings $5" }, "the panel shows the planes near your town"],
+    [{ ...list, msgread: { status: 200, entries: 12 } }, covering],
+    [{ ...list, msgread: { status: 404 } }, "the panel shows the planes near your town"],
+    [{ after: "off", msgevery: 0, msg: "Wings $5" }, "the panel turns off"],
+  ]) {
+    await reset(request, { msgread: null, msgurl: "", ...set });
+    await page.reload();
+    await expect(page.locator("#afterHint")).toContainText(text);
+  }
+  await reset(request, { msg: null, msgurl: null, msgevery: null, msgread: null });
 
   // Off with the wake off says how to bring it back, and asleep says so.
   await reset(request, { after: "off", wake_now: "asleep" });
@@ -7721,7 +8251,7 @@ for (const { name, open, tap, said } of [
       await page.locator("#sayText").fill("Pizza's here!");
     },
     tap: "#sayGo",
-    said: "Your message is up for 10 s",
+    said: "Your message is up",
   },
   {
     name: "the FCC information",
@@ -7916,6 +8446,7 @@ const SWITCHES = {
   scores: { at: "display/line" },
   field: { at: "display/field" },
   winbar: { at: "display/field" },
+  catchup: { at: "display/missed" },
   opp: { at: "display/celebrations" },
   bigplays: { at: "display/celebrations" },
   countdown: { at: "display/turns", state: OLD_CARDS },
@@ -8019,11 +8550,11 @@ test("weather page: picked with no town, Home asks for one right there", async (
   await expect(page.locator("#wxpSet")).toBeVisible();
   // The looks as pictures of the panel, Take turns showing them in turn
   const looks = page.locator("#wxpLookChips .looktile");
-  await expect(looks).toHaveText(["Sky", "Big picture", "Day ahead", "Take turns"]);
+  await expect(looks).toHaveText(["Sky", "Big picture", "Day ahead", "Posters", "Take turns"]);
   await expect(looks.locator("img").first()).toHaveJSProperty("complete", true);
   expect(await looks.locator("img").first().evaluate((i) => i.naturalWidth)).toBe(128);
   await expect(page.locator("#wxpLookChips .looktile.on")).toHaveText("Sky");
-  const turns = looks.nth(3).locator("img");
+  const turns = looks.nth(4).locator("img");
   const first = await turns.getAttribute("src");
   await expect.poll(() => turns.getAttribute("src"), { timeout: 5000 }).not.toBe(first);
   await looks.nth(1).click();
@@ -8269,7 +8800,7 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   // The panel picks the plane: there's no window to set
   await expect(page.getByRole("combobox", { name: /^Your window faces/ })).toHaveCount(0);
   const rare = page.locator("#flRareChips .chip");
-  await expect(rare).toHaveText(["Off", "On Flights"]);
+  await expect(rare).toHaveText(["Off", "On Flights", "Take the panel"]);
   await expect(page.locator("#flRareChips .chip.on")).toHaveText("On Flights");
   const kind = page.locator("#flKindChips .chip");
   await expect(kind).toHaveText(["Military", "Notable"]);
@@ -8286,6 +8817,14 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await rare.nth(1).click();
   await expectSet(request, { flrare: "0" });
   await expect(page.locator("#flKindChips")).toBeVisible();
+  // Taking the panel says what it reads for it
+  await expect(page.locator("#flTakeHint")).toBeHidden();
+  await rare.nth(2).click();
+  await expectSet(request, { flrare: "2" });
+  await expect(page.locator("#flTakeHint")).toContainText("your own receiver every 10 seconds, or adsb.lol every 5 minutes");
+  await expect(page.locator("#flTakeHint")).toContainText("never in Live games or a sport playlist while you have a favorite team");
+  await rare.nth(1).click();
+  await expect(page.locator("#flTakeHint")).toBeHidden();
   // When the sky is empty: looking farther out until another is picked
   const empty = page.locator("#flEmptyChips .chip");
   await expect(empty).toHaveText(["Look farther out", "Show the weather", "Show the clock"]);
@@ -8497,6 +9036,32 @@ for (const [o, want] of [
     await expect(page.locator("#flStatus")).toHaveText(want);
   });
 }
+
+// Rare planes on Take the panel, with the Scoreboard up: watching for one, or
+// why not, as the panel says it.
+for (const [fl, want] of [
+  [{ watch: true, hold: "none", read_s: 200 }, /^Watching for rare planes, from adsb\.lol, read \d+ min ago$/],
+  [{ watch: true, hold: "none" }, "Looking for planes"],
+  [{ watch: true, hold: "none", err: "limit", wait_s: 3 * 3600 }, "Paused: adsb.lol's daily limit, back in 3 h"],
+  [{ watch: false, hold: "live" }, "Not reading: no rare plane takes over in Live games or a sport playlist while you have a favorite team"],
+  [{ watch: false, hold: "dark" }, "Not reading: the screen is dark"],
+  [{ watch: false, hold: "game" }, "Not reading: a game, race, round or bout of yours is near, on or just over"],
+  [{ watch: false, hold: "unread" }, "Not reading: still finding out when your teams play"],
+]) {
+  test(`flights: with rare planes taking the panel, the status line says "${want}"`, async ({ page, request }) => {
+    await reset(request, Object.assign({}, flTown, { flrare: 2, fl: flDoc(fl) }));
+    await page.goto("/");
+    await tab(page, "display");
+    await expect(page.locator("#flStatus")).toHaveText(want);
+  });
+}
+
+test("flights: rare planes take the panel only once there's a town", async ({ page, request }) => {
+  await reset(request, { flrare: 2, fl: flDoc({ watch: false, hold: "none" }) });
+  await page.goto("/");
+  await tab(page, "display");
+  await expect(page.locator("#flStatus")).toHaveText("Not reading: set your town in Weather first");
+});
 
 test("flights: the credit line and its links are always on the card", async ({ page, request }) => {
   await reset(request);
@@ -9961,7 +10526,7 @@ test("Where's home offers the city's pro teams in one tap, in-season leagues fir
 
   // A starter playlist per league picked: that league's live games, its teams taking over.
   await page.locator('#wizHome .chip[data-lg="nfl"]').click();
-  await expectSet(request, { lists: "NFL=nfl:6,@lg:nfl" });
+  await expectSet(request, { lists: "NFL=nfl:6,@lg:nfl,@was:" });
   await expect(page.locator('#wizHome .chip[data-lg="nfl"]')).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -10395,14 +10960,34 @@ test("the list: an arrow keeps the focus on the row it moved, also with the same
   await page.keyboard.press("Enter");
   await expect.poll(() => rotRows(page)).toBe("Clock/60* Clock/30 Weather/60 Effects/30");
   await expect(page.getByRole("button", { name: "Move up Clock, 2 of 4" })).toBeFocused();
+  // Two Clocks trade places: to the panel only their times changed, so the same
+  // place stays up. The panel's answer waits, or it could put a wrong guess right.
+  let go;
+  const held = new Promise((r) => { go = r; });
+  await page.route(/\/gameday\/state/, async (r) => { await held; await r.fallback(); });
   await page.keyboard.press("Enter");
-  await expect.poll(() => rotRows(page)).toBe("Clock/30 Clock/60* Weather/60 Effects/30");
+  expect(await rotRows(page)).toBe("Clock/30* Clock/60 Weather/60 Effects/30");
+  go();
+  await expectSet(request, { rots: "Mine=clock|30,clock|60,weather|60,effects|30" });
   // At the top there is no further up
   await expect(page.getByRole("button", { name: "Move down Clock, 1 of 4" })).toBeFocused();
   await page.getByRole("button", { name: "Take out Effects" }).focus();
   await page.keyboard.press("Enter");
-  await expect.poll(() => rotRows(page)).toBe("Clock/30 Clock/60* Weather/60");
+  await expect.poll(() => rotRows(page)).toBe("Clock/30* Clock/60 Weather/60");
   await expect(page.getByRole("button", { name: "Take out Weather" })).toBeFocused();
+});
+
+test("the list: once an arrow's change is saved, taking out another row leaves the focus in that place", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=clock|60,weather|60,effects|30" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Move up Weather" }).focus();
+  await page.keyboard.press("Enter");
+  await expectSet(request, { rots: "Mine=weather|60,clock|60,effects|30" });
+  await expect.poll(() => rotRows(page)).toBe("Weather/60 Clock/60* Effects/30");
+  await page.getByRole("button", { name: "Take out Effects" }).focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => rotRows(page)).toBe("Weather/60 Clock/60*");
+  await expect(page.getByRole("button", { name: "Take out Clock" })).toBeFocused();
 });
 
 // Keep score posts to its own route, which answers with the game.

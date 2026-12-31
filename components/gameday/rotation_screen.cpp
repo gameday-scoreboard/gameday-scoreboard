@@ -138,6 +138,8 @@ void GamedayComponent::set_rotations_(const std::string &text) {
 
 void GamedayComponent::set_rotation_(bool on) {
   RotState *r = this->rotation_;
+  if (r != nullptr && on)
+    this->sport_unhold_();
   if (r == nullptr || on == this->rotating())
     return;
   if (!on) {
@@ -221,6 +223,7 @@ void GamedayComponent::rot_show_now_(int place, const std::string &what, bool ke
     ESP_LOGI(TAG, "Show now: the screen is dark");
     return;
   }
+  this->sport_unhold_();
   const RotList &l = r->store.list[r->store.playing - 1];
   const uint8_t held = keep ? (uint8_t) (row + 1) : 0;
   if (r->store.held != held) {
@@ -286,6 +289,16 @@ void GamedayComponent::rot_slot_down_() {
   r->slot_up = false;
   this->pictures_.hide();
   this->pic_since_ms_ = millis();
+}
+
+// A rare plane is going up at the bottom of the top layer (rare_take.cpp): a
+// picture row goes under it.
+void GamedayComponent::rot_picture_back_() {
+  if (this->rotation_ != nullptr && this->rotation_->slot_up)
+    this->rotation_->over.front(false);
+#ifdef USE_STORAGE_AREA
+  this->library_rot_back_();
+#endif
 }
 
 void GamedayComponent::rot_picture_down_() {
@@ -405,8 +418,8 @@ void GamedayComponent::rotation_tick_() {
   in.now = now;
   in.game = r->game;
   in.keep = r->store.held;
-  // Keep score covers every page, so the row under it keeps its time.
-  in.hold = this->screen_dark() || this->keep_up() || this->demo_playing_() || this->preview_on() ||
+  // Keep score and a rare plane cover every page, so the row under keeps its time.
+  in.hold = this->screen_dark() || this->keep_up() || this->rare_up_() || this->demo_playing_() || this->preview_on() ||
             this->walk_open() ||
             (!p.started && !this->board_ready_ && now < kRotBootMs);
   const RotRow row = row_of(l, p);

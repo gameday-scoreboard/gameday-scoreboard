@@ -125,6 +125,7 @@ void GamedayComponent::tv_tick_() {
     this->take_board_read_(h->game, false);
   }
   hold.pop();
+  this->catch_.board_ms = ::espn::ms_stamp(now);  // What did I miss goes by what the board shows
   // A final that waited stays up as long as one shown as it was read: Live
   // games' next look for a game counts from now. The read after it can be due
   // this moment, at a delay of a minute.

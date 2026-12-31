@@ -78,6 +78,7 @@ struct Settings {
   bool collide{false}, today{false}, tz_auto{true}, down{true}, count{true}, match{true}, play{true}, odds{true}, opp{true}, best{true};
   bool jump{false}, banner{true}, favtake{false};
   bool leaders{true};
+  bool catchup{false};  // What did I miss, off out of the box
   bool scores{false};  // other games' scores on the ticker, off out of the box
   bool serpentine{false};  // two rows with one upside down, off out of the box
   int celebrate{2};  // celebrate.h CelebLevel
@@ -118,12 +119,13 @@ struct Settings {
   uint8_t live_sports{0};
   int games{1};
   int gameslook{0};
-  std::string msg, msgurl, nick, hook;
+  std::string msg, msgurl, nick, addr, hook;
   std::string town;
   bool wxon{false};
   int wxunit{0};
   int wxline{0};
   int wxlook{kWxLookDefault};
+  int wxsrc{0};
   int clklook{0};
   uint32_t leaderboards{0};  // the leaderboards blob, a bit per League (leaderboards.h)
   // The Flights page (flights.h): its distance step, facing, receiver and
@@ -131,6 +133,7 @@ struct Settings {
   int flrad{kFlRadiusDefault}, flface{0}, fllook{0}, flrare{0}, flkind{0}, flempty{0};
   bool fliss{true};
   std::string flrx, flkey;
+  std::string wxkeys[kWxSrcs];  // by source; as flkey, only wxkey_set comes back
   // The F1 page (racing_settings.h): its scenes as bits, moments, the
   // followed driver.
   int f1scenes{kF1AllScenes};
@@ -309,6 +312,7 @@ void load(Settings &s, JsonObjectConst o) {
   num("wxunit", s.wxunit);
   num("wxline", s.wxline);
   num("wxlook", s.wxlook);
+  num("wxsrc", s.wxsrc);
   num("clklook", s.clklook);
   num("flrad", s.flrad);
   num("flface", s.flface);
@@ -344,6 +348,8 @@ void load(Settings &s, JsonObjectConst o) {
   // A case starts with a key set by its own value; the state has only flkey_set.
   if (o["flkey"].is<const char *>())
     s.flkey = o["flkey"].as<const char *>();
+  if (o["wxkey"].is<const char *>())
+    s.wxkeys[s.wxsrc] = o["wxkey"].as<const char *>();
   if (o["teamup"].is<const char *>())
     s.teamup = team_up_parse(o["teamup"].as<const char *>());
   if (o["teamword"].is<const char *>())
@@ -358,6 +364,8 @@ void load(Settings &s, JsonObjectConst o) {
     s.msgurl = o["msgurl"].as<const char *>();
   if (o["nick"].is<const char *>())
     s.nick = o["nick"].as<const char *>();
+  if (o["addr"].is<const char *>())
+    s.addr = o["addr"].as<const char *>();
   int collide = s.collide ? 1 : 0;
   num("collide", collide);
   s.collide = collide != 0;
@@ -376,6 +384,7 @@ void load(Settings &s, JsonObjectConst o) {
   flag("favtake", s.favtake);
   flag("leaders", s.leaders);
   flag("scores", s.scores);
+  flag("catchup", s.catchup);
   flag("serpentine", s.serpentine);
   flag("field", s.field);
   flag("winbar", s.winbar);
@@ -533,11 +542,12 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       std::string active = s.list > 0 ? s.lists[s.list - 1].first : "";
       std::vector<ListDef> defs = parse_lists(op.text, kFavMax);
       // A WizMote button on a renamed playlist follows it.
-      std::vector<std::string> old_names, new_names;
+      std::vector<std::string> old_names;
+      std::vector<ListName> new_names;
       for (const auto &l : s.lists)
         old_names.push_back(l.first);
       for (const auto &d : defs)
-        new_names.push_back(d.name);
+        new_names.push_back(d.posted);
       for (auto &b : s.remote) {
         if (b.kind != (uint8_t) RemoteKind::LIST)
           continue;
@@ -642,6 +652,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::FAVTAKE: s.favtake = op.on; break;
     case SetKind::LEADERS: s.leaders = op.on; break;
     case SetKind::SCORES: s.scores = op.on; break;
+    case SetKind::CATCHUP: s.catchup = op.on; break;
     case SetKind::SERPENTINE: s.serpentine = op.on; break;
     case SetKind::FIELD: s.field = op.on; break;
     case SetKind::WINBAR: s.winbar = op.on; break;
@@ -652,12 +663,11 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       FxList before{};
       if (s.player.list >= 1 && s.player.list <= s.fx.count)
         before = s.fx.list[s.player.list - 1];
-      std::vector<std::string> old_names, new_names;
+      std::vector<std::string> old_names;
+      std::vector<ListName> new_names;
       for (uint8_t n = 0; n < s.fx.count; n++)
         old_names.push_back(s.fx.list[n].name);
-      parse_fx_lists(op.text, fx_names(), s.fx);
-      for (uint8_t n = 0; n < s.fx.count; n++)
-        new_names.push_back(s.fx.list[n].name);
+      parse_fx_lists(op.text, fx_names(), s.fx, &new_names);
       // A WizMote button on a renamed effect playlist follows it.
       for (auto &b : s.remote) {
         if (b.kind != (uint8_t) RemoteKind::FXLIST)
@@ -724,6 +734,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::MSGURL: s.msgurl = op.text; break;
     case SetKind::MSGEVERY: s.msgevery = op.value; break;
     case SetKind::NICK: s.nick = op.text; break;
+    case SetKind::ADDR: s.addr = op.text; break;  // as if nothing else has the name
     case SetKind::HOOK: s.hook = op.text; break;
     case SetKind::PREGAME: s.pregame = op.value; break;
     // set_town(): a new town turns the card on, "" turns it off, the same
@@ -738,6 +749,11 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::WXUNIT: s.wxunit = op.value; break;
     case SetKind::WXLINE: s.wxline = op.value; break;
     case SetKind::WXLOOK: s.wxlook = op.value; break;
+    case SetKind::WXSRC: s.wxsrc = op.value; break;
+    case SetKind::WXKEY:
+      if (s.wxsrc != 0)
+        s.wxkeys[s.wxsrc] = op.text;
+      break;
     case SetKind::CLOCK_LOOK: s.clklook = op.value; break;
     case SetKind::LEADERBOARDS: {
       LeaderboardsText t;
@@ -934,6 +950,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["favtake"] = s.favtake;
   doc["leaders"] = s.leaders;
   doc["scores"] = s.scores;
+  doc["catchup"] = s.catchup;
   doc["serpentine"] = s.serpentine;
   doc["field"] = s.field;
   doc["winbar"] = s.winbar;
@@ -963,6 +980,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["msgurl"] = s.msgurl;
   doc["msgevery"] = s.msgevery;
   doc["nick"] = s.nick;
+  doc["addr"] = s.addr;
   doc["hook"] = s.hook;
   doc["pregame"] = s.pregame;
   doc["town"] = s.town;
@@ -970,6 +988,8 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["wxunit"] = s.wxunit;
   doc["wxline"] = s.wxline;
   doc["wxlook"] = s.wxlook;
+  doc["wxsrc"] = s.wxsrc;
+  doc["wxkey_set"] = !s.wxkeys[s.wxsrc].empty();
   doc["clklook"] = s.clklook;
   doc["clkdate"] = s.wake.clock_nodate == 0;
   doc["leaderboards"] = boards_text(s.leaderboards);
@@ -1301,6 +1321,10 @@ void test_parse_set() {
   SCHECK(parse_set("msg", std::string(300, 'x'), op, kFavMax) && op.text.size() == kMsgTextMax, "msg is capped");
   SCHECK(parse_set("msg", "Caf\xE9 \xC3\xA9t\xC3", op, kFavMax) && op.text == "Caf \xC3\xA9t",
          "bytes that aren't UTF-8 are left out of a message");
+  SCHECK(parse_set("addr", " Den.local", op, kFavMax) && op.kind == SetKind::ADDR && op.text == "den", "addr");
+  SCHECK(parse_set("addr", "", op, kFavMax) && op.text.empty(), "an empty addr clears it");
+  SCHECK(!parse_set("addr", "den tv", op, kFavMax) && !parse_set("addr", "gameday-2f6a70", op, kFavMax),
+         "an address the panel can't have is refused");
   SCHECK(parse_set("nick", "Garage", op, kFavMax) && op.kind == SetKind::NICK && op.text == "Garage", "nick");
   SCHECK(parse_set("nick", std::string(100, 'x'), op, kFavMax) && op.text.size() == kNickMax, "nick is capped");
   SCHECK(parse_set("nick", "a\nb", op, kFavMax) && op.text == "a b", "nick is one line");
@@ -1709,6 +1733,25 @@ void test_playlists() {
   SCHECK(list_renamed({"A", "B"}, {"A"}, "B").empty(), "a removed playlist is gone, not renamed");
   SCHECK(list_renamed({"A", "B"}, {"A", "B", "C"}, "B").empty(), "an added one renames nothing");
   SCHECK(list_renamed({"A", "B"}, {"B", "C"}, "A").empty(), "a name taken from another playlist is not a rename");
+  // A playlist that says what it was called ('@was:', ListName's second name)
+  const ListName fresh("D", ""), c_now_d("D", "C");
+  SCHECK(list_renamed({"A", "B", "C"}, {"A", "B", fresh}, "C").empty(), "a new playlist in a removed one's place");
+  SCHECK(list_place_after({"A", "B", "C"}, {"A", "B", fresh}, 3) == 0, "its schedule doesn't move to the new one");
+  SCHECK(list_renamed({"A", "B", "C"}, {"A", "B", c_now_d}, "C") == "D", "a rename that says so");
+  SCHECK(list_renamed({"A", "B", "C"}, {c_now_d, "A"}, "C") == "D", "moved, with another one removed");
+  SCHECK(list_place_after({"A", "B", "C"}, {c_now_d, "A"}, 3) == 1, "its schedule goes with it");
+  SCHECK(list_renamed({"A", "B", "C"}, {c_now_d, "A"}, "B").empty(), "the removed one is gone");
+  SCHECK(list_renamed({"B", "C"}, {c_now_d, "A"}, "B").empty(), "in B's place, but it says it was C");
+  SCHECK(list_renamed({"A", "C"}, {"A", "C", c_now_d}, "C").empty(), "still there under its own name");
+  SCHECK(list_renamed({"A", "C"}, {"A", ListName("E", "D")}, "C") == "E", "the rename to D before it never arrived");
+  SCHECK(list_renamed({"A", "C"}, {"A", ListName("E", "E")}, "C").empty(), "it says its name didn't change");
+  // Off the end of the text, a comma in the name and all
+  std::vector<ListDef> said = parse_lists("Late=nfl:6,@d:0,@was:Sun, nfl:21;New=@was:;Old=nfl:6;Bad=nfl:6@was:X", 16);
+  SCHECK(said.size() == 4 && said[0].posted.told && said[0].posted.was == "Sun, nfl:21" && said[0].teams.size() == 1 &&
+             said[0].opt.days == 1,
+         "@was: takes the rest of the playlist's text");
+  SCHECK(said[1].posted.told && said[1].posted.was.empty() && !said[2].posted.told && !said[3].posted.told,
+         "new, not said, and not a token of its own");
   // What a schedule put on, and what it goes back to
   SCHECK(list_place_after({"A", "B"}, {"A", "C"}, 2) == 2, "a renamed playlist keeps its place");
   SCHECK(list_place_after({"A", "B"}, {"C", "B"}, 1) == 1, "the first one renamed");

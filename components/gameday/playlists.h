@@ -39,6 +39,7 @@ constexpr size_t kListNameMax = 16;  // bytes
 //   @only                a favorite outside the list no longer takes the panel
 //                        near its kickoff while the list plays
 //   @today:1 / @today:0  the list's own Only today's games; left out = the switch
+// A rename says so in one more token, always the last, '@was:<name>' (ListName).
 struct ListOpt {
   uint8_t days{0};    // bit d = day d is scheduled; 0 = no schedule
   uint16_t start{0};  // minutes after local midnight
@@ -233,8 +234,26 @@ inline LeagueMask sport_list_playing(bool fav_mode, bool held, uint8_t active, u
   return game_leagues(leagues[active - 1]);
 }
 
+// A playlist's name as posted, and what the sender says it was called before:
+// '@was:<name>' after its other tokens, the rest of the playlist's text, since
+// a name can hold a comma. '@was:' alone is a playlist just made. A page or an
+// app that renames one sends the first, and one that adds one the second;
+// told is false for a playlist sent with neither (list_renamed).
+struct ListName {
+  std::string name;
+  std::string was;
+  bool told{false};
+  ListName() = default;
+  ListName(std::string n) : name(std::move(n)) {}
+  ListName(const char *n) : name(n) {}
+  ListName(std::string n, std::string w) : name(std::move(n)), was(std::move(w)), told(true) {}
+};
+constexpr const char *kListWas = "@was:";
+constexpr size_t kListWasLen = 5;
+
 struct ListDef {
   std::string name;
+  ListName posted;  // name again, with its '@was:'
   std::vector<TeamRef> teams;
   ListOpt opt;
   uint8_t mark{0};        // its color and icon (list_color, list_icon)
@@ -377,22 +396,40 @@ inline std::string list_name_clean(const std::string &in) {
   return message_clean(utf8_only(kept), kListNameMax, false);
 }
 
+inline bool list_named(const std::vector<std::string> &names, const std::string &name) {
+  for (const auto &n : names)
+    if (n == name)
+      return true;
+  return false;
+}
+
 // The new name of playlist `name` when the playlists were posted again with
-// it renamed: as many playlists as before, and in its place a name that is
-// new where its own is gone. "" when it was kept, moved or removed. What a
-// WizMote button was set to follows a rename.
-inline std::string list_renamed(const std::vector<std::string> &before, const std::vector<std::string> &after,
+// it renamed: a new name that says it was this one ('@was:'), wherever it is
+// now. "" when it was kept, moved or removed. What a WizMote button was set
+// to follows a rename.
+// An app from before '@was:' doesn't say, so there a rename is a guess: as
+// many playlists as before, and in this one's place a new name. One removed
+// and one added at once look the same, so a playlist that says it is new, or
+// was another one, is never guessed at. One that was a name the panel doesn't
+// have (the rename before this one never arrived) is.
+inline std::string list_renamed(const std::vector<std::string> &before, const std::vector<ListName> &after,
                                 const std::string &name) {
-  if (name.empty() || before.size() != after.size())
+  if (name.empty() || !list_named(before, name))
+    return "";
+  for (const auto &a : after)
+    if (a.name == name)
+      return "";
+  for (const auto &a : after)
+    if (a.told && a.was == name && !list_named(before, a.name))
+      return a.name;
+  if (before.size() != after.size())
     return "";
   for (size_t n = 0; n < before.size(); n++) {
     if (before[n] != name)
       continue;
-    const std::string &to = after[n];
-    for (size_t k = 0; k < after.size(); k++)
-      if (after[k] == name || before[k] == to)
-        return "";
-    return to;
+    const ListName &to = after[n];
+    const bool says_no = to.told && (to.was.empty() || to.was == to.name || list_named(before, to.was));
+    return says_no || list_named(before, to.name) ? "" : to.name;
   }
   return "";
 }
@@ -401,16 +438,27 @@ inline std::string list_renamed(const std::vector<std::string> &before, const st
 // again: found by its name, or by its new one. 0 when it is gone. A backup's
 // playlists (restore) rename none: another panel's playlist in the same place
 // is another playlist, so only the same name counts.
-inline int list_place_after(const std::vector<std::string> &before, const std::vector<std::string> &after, int n,
+inline int list_place_after(const std::vector<std::string> &before, const std::vector<ListName> &after, int n,
                             bool restore = false) {
   if (n < 1 || (size_t) n > before.size())
     return 0;
   const std::string to = restore ? std::string() : list_renamed(before, after, before[n - 1]);
   const std::string &name = to.empty() ? before[n - 1] : to;
   for (size_t k = after.size(); k > 0; k--)
-    if (after[k - 1] == name)
+    if (after[k - 1].name == name)
       return (int) k;
   return 0;
+}
+
+// Takes the '@was:' off the end of a playlist's text (its teams or effects,
+// after the '='), into its name. The comma before it stays: an empty token.
+inline ListName list_take_was(const std::string &name, std::string &body) {
+  const size_t at = body.find(kListWas);
+  if (at == std::string::npos || (at > 0 && body[at - 1] != ','))
+    return ListName(name);
+  ListName out(name, list_name_clean(body.substr(at + kListWasLen)));
+  body.resize(at);
+  return out;
 }
 
 // "Football=nfl:6,ncaa:251;Hoops=nba:6" -> playlists in order. "" clears
@@ -430,6 +478,7 @@ inline std::vector<ListDef> parse_lists(const std::string &v, size_t fav_max) {
     if (d.name.empty())
       continue;
     std::string refs = eq == std::string::npos ? "" : part.substr(eq + 1);
+    d.posted = list_take_was(d.name, refs);
     size_t p = 0;
     // Tokens after a full list of teams still count.
     while (p < refs.size()) {
@@ -463,9 +512,9 @@ inline LeagueMask list_leagues_after(const std::vector<ListDef> &lists, size_t n
                                      const std::vector<std::string> &old_names, const LeagueMask *old_leagues,
                                      bool restore = false) {
   const ListDef &d = lists[n];
-  std::vector<std::string> new_names;
+  std::vector<ListName> new_names;
   for (const auto &l : lists)
-    new_names.push_back(l.name);
+    new_names.push_back(l.posted);
   for (size_t k = 0; k < old_names.size(); k++)
     if (old_names[k] == d.name || (!restore && list_renamed(old_names, new_names, old_names[k]) == d.name))
       return d.leagues | (d.keep_leagues ? live_mask_games(old_leagues[k]) : missing_leagues(old_leagues[k]));
@@ -753,7 +802,7 @@ inline SchedTick schedule_tick(int want, const SchedSaved &saved, const SchedPan
 // could point at another playlist, or past the end of the list. In a restore
 // only the same name counts (list_place_after).
 inline SchedSaved sched_after_lists(const std::vector<std::string> &old_names,
-                                    const std::vector<std::string> &new_names, SchedSaved s, bool restore = false) {
+                                    const std::vector<ListName> &new_names, SchedSaved s, bool restore = false) {
   s.applied = list_place_after(old_names, new_names, s.applied, restore);
   s.before = list_place_after(old_names, new_names, s.before, restore);
   if (s.applied == 0)

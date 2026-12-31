@@ -192,10 +192,58 @@ static void test_no_banner() {
   }
 }
 
+// Which plane takes the panel: rare, within the distance now, not one that
+// had its turn; of two, the one the card would want.
+static void test_near() {
+  const float lat = 32.95f, lon = -97.0f;
+  auto plane = [&](const char *hex, const char *type, float north_km, int32_t alt_ft) {
+    Plane p;
+    snprintf(p.hex, sizeof(p.hex), "%s", hex);
+    snprintf(p.type, sizeof(p.type), "%s", type);
+    p.alt_ft = alt_ft;
+    p.gs_kt = 360;  // 11.1 km a minute
+    p.track = 180;  // toward home
+    p.lat = lat + north_km / 111.19f;
+    p.lon = lon;
+    plane_locate(p, lat, lon);
+    return p;
+  };
+  Sky sky;
+  sky.p[0] = plane("a00001", "B738", 2, 3000);
+  sky.p[1] = plane("a00002", "A388", 10, 9000);
+  sky.p[2] = plane("a00003", "B52", 14, 20000);
+  sky.p[3] = plane("a00004", "B748", 25, 30000);
+  sky.n = 4;
+  const char *had = "";
+  auto near = [&](FlRareKind kind, float secs) {
+    return fl_rare_near(sky, kind, 16.09f, secs, lat, lon, [&](const char *hex) { return strcmp(hex, had) == 0; });
+  };
+  CHECK(near(FlRareKind::NOTABLE, 0) == 2);  // 23 degrees up, the A380 15
+  had = "a00003";
+  CHECK(near(FlRareKind::NOTABLE, 0) == 1);
+  sky.n = 2;
+  had = "a00002";
+  CHECK(near(FlRareKind::NOTABLE, 0) == -1);  // an ordinary 737 is left
+  had = "";
+  CHECK(near(FlRareKind::MILITARY, 0) == -1);
+  sky.p[1].military = 1;
+  CHECK(near(FlRareKind::MILITARY, 0) == 1);
+  sky.p[1].ground = true;
+  CHECK(near(FlRareKind::NOTABLE, 0) == -1);
+  // 25 km out at the read, 14 km a minute later: near home then
+  sky.p[0] = plane("a00004", "B748", 25, 30000);
+  sky.n = 1;
+  CHECK(near(FlRareKind::NOTABLE, 0) == -1);
+  CHECK(near(FlRareKind::NOTABLE, 60) == 0);
+  // and one that has flown past the distance since
+  CHECK(near(FlRareKind::NOTABLE, 240) == -1);
+}
+
 int main() {
   test_military();
   test_type();
   test_long_name();
   test_no_banner();
+  test_near();
   return done("test_flights_rare");
 }

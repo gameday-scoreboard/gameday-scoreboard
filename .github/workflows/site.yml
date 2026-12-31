@@ -7,7 +7,12 @@ name: Site
 # predates that asset (v1.4.3 and earlier); Build artifacts expire after 90
 # days, so that fallback is only good for 90 days after such a release.
 #
-# Runs by itself on a push to main that touches docs/site, and by hand.
+# The pages are main's, or docs-current's while that branch has everything main
+# has: main plus the page fixes that can't wait for a release
+# (scripts/site_pages.sh; docs/wiki/README.md, Publishing).
+#
+# Runs by itself on a push to main that touches docs/site, and by hand, which is
+# how a fix on docs-current goes live.
 # Only main publishes: a run by hand from dev or beta would put that
 # branch's unreleased pages on the live site, so the gate fails it.
 # Pages keys deployments by commit sha, so deploying a commit here and then
@@ -86,7 +91,15 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # The whole history: site_pages.sh compares docs-current with main.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Choose the pages
+        id: pages
+        run: |
+          bash scripts/site_pages.sh
+          python3 scripts/site_seo.py check docs/site
       - name: Assemble site from docs/site and the latest release's firmware
         env:
           GH_TOKEN: ${{ github.token }}
@@ -148,3 +161,11 @@ jobs:
       # version without a word.
       - name: The deploy is live
         run: bash scripts/check_live_site.sh site
+      # Last, so the site still goes out.
+      - name: No early page fix was dropped
+        if: steps.pages.outputs.missed != ''
+        env:
+          MISSED: ${{ steps.pages.outputs.missed }}
+        run: |
+          echo "::error::docs-current is behind main, so these early page fixes are off the live site: $MISSED"
+          exit 1

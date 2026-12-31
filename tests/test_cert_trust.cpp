@@ -201,7 +201,15 @@ int main() {
   // one here must be public data, with no key or password in it.
   CHECK(count_in(PANEL, "UnverifiedOk ") == 2);
   CHECK(count_in(PANEL, "UnverifiedOk unverified_ok(::espn::Source::SCORES);") == 1);
-  CHECK(count_in(PANEL, "UnverifiedOk unverified_ok(j.need_wx == 5 ? ::espn::Source::NONE : ::espn::Source::FORECAST);") == 1);
+  CHECK(count_in(PANEL, "UnverifiedOk unverified_ok(own || j.need_wx == 5 ? ::espn::Source::NONE : ::espn::Source::FORECAST);") == 1);
+  // A read ESPN forwards goes on for no source, set last before http_request
+  // makes it, so a sign-in network's login page can't answer for ESPN
+  CHECK(count_in(PANEL, "::espn::source_here() = ::espn::Source::NONE;\n    }\n  }\n  if (alone) {\n") == 1);
+  // The owner's weather key goes out in one place, on that read alone
+  CHECK(count_in(PANEL, "const bool own = j.need_wx == 11;") == 1);
+  CHECK(count_in(PANEL, "\"apikey\"") == 1);
+  CHECK(count_in(PANEL, "j.wx_key") == 1);
+  CHECK(count_in(PANEL, "if (own)\n    headers.push_back({\"apikey\", j.wx_key});") == 1);
   CHECK(count_in(LOGO_READS, "UnverifiedOk ") == 1);
   // The clock read names itself, and only it does
   CHECK(count_in(PANEL, "ClockRead clock_read;\n    auto container = this->http_->get(HTTP_CLOCK_URL") == 1);

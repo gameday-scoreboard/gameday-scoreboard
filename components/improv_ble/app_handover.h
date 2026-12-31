@@ -8,6 +8,7 @@
 // improv_ble (tests/wifi_stubs/) calls these too, so test_saved_networks runs
 // the decisions the panel does. Not part of upstream's improv_ble.
 
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 
@@ -24,6 +25,14 @@ template<typename Ap> Ap named_or(const Ap &ap, const Ap &other) { return ap.get
 // apart. on_air: the network it is on now. sent: the app's.
 inline bool on_sent_network(bool joined_since, const char *on_air, const char *sent) {
   return joined_since && strcmp(on_air, sent) == 0;
+}
+
+// Whether that join used the app's password. Not when the hotspot page saved
+// the same network meanwhile: the panel can be on it with the page's password,
+// and the app's, a typo, would replace the one that works. joined: the
+// driver's field, which has no terminator when it is full.
+template<size_t N> bool on_sent_password(const uint8_t (&joined)[N], const char *sent) {
+  return strncmp(reinterpret_cast<const char *>(joined), sent, N) == 0;
 }
 
 // Whether the panel got on another network while the app's was being tried:
@@ -58,23 +67,22 @@ struct GoBack {
 // hotspot page is being tried and isn't saved yet.
 template<typename HandBack, typename TryingUnsaved>
 GoBack go_back(bool setup_mode, bool had_network, HandBack &&hand_back, TryingUnsaved &&trying_unsaved) {
-  // The blank setup network is what keeps a panel in setup after "Reset
-  // Wi-Fi" (components/saved_networks): Bluetooth and the hotspot stay up, the
-  // app can send the name and password again, and gd_setup_window takes the
-  // panel back to its saved networks once the owner has gone.
-  if (setup_mode)
-    return {LiveList::SETUP, JoinNow::NOTHING};
   const bool was_unsaved = trying_unsaved();
   const bool handed_back = hand_back();
-  // A new panel, nothing to go back to: back to setup, with the setup network
-  // in memory as after "Reset Wi-Fi". Upstream's clear_sta() leaves no
-  // network, and ESPHome 2026.12.2 looks at a join only while it has one
-  // (WiFiComponent::loop(), has_sta()). On Wi-Fi that takes over 30 seconds to
-  // let the panel in, the radio then got on unnoticed: nothing was saved and
-  // the panel stayed in setup, on every try. Not over a network typed on the
-  // hotspot page during this try, which is in memory and nowhere else until it
-  // joins: hand_back() is true for that one.
-  if (!had_network)
+  // Back to setup, with the setup network in memory. After "Reset Wi-Fi" that
+  // is what keeps a panel in setup (components/saved_networks): Bluetooth and
+  // the hotspot stay up, the app can send the name and password again, and
+  // gd_setup_window takes the panel back to its saved networks once the owner
+  // has gone. A new panel, with nothing to go back to, gets it too: upstream's
+  // clear_sta() leaves no network, and ESPHome 2026.12.2 looks at a join only
+  // while it has one (WiFiComponent::loop(), has_sta()). On Wi-Fi that takes
+  // over 30 seconds to let the panel in, the radio then got on unnoticed:
+  // nothing was saved and the panel stayed in setup, on every try.
+  //
+  // Not over a network typed on the hotspot page during this try, which is
+  // newer than the app's and the one the owner waits for: hand_back() is true
+  // here for that one.
+  if (setup_mode || !had_network)
     return {handed_back ? LiveList::AS_IS : LiveList::SETUP, JoinNow::NOTHING};
   // Back to the network the panel had, which is still the one saved in flash.
   // Upstream clears the list here, which left a panel with a wrong password

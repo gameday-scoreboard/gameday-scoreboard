@@ -71,8 +71,12 @@
     .boardpick small { margin-top: 0; }
     @media (max-width: 480px) { #boards { grid-template-columns: 1fr; } }
     footer { margin-top: 40px; font-size: 0.85rem; color: #9da7b3; }
-    .demo { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid #262e38; background: #000; margin: 0 0 6px; }
-    .demo-note { margin: 0 0 28px; }
+    .hero { display: block; width: 100%; height: auto; box-sizing: border-box; border-radius: 12px; border: 1px solid #262e38; background: #000; margin: 0 0 6px; }
+    .hero-note { margin: 0 0 28px; }
+    .brand { display: flex; align-items: center; gap: 14px; margin: 0 0 12px; }
+    .brand h1 { margin: 0; line-height: 1.2; }
+    .buy { display: inline-block; background: #f2b632; color: #0b0f14; font-weight: 600; text-decoration: none; padding: 11px 20px; border-radius: 8px; }
+    .buy:hover { background: #ffc74d; }
   </style>
   <script>
     // The installer's script may be blocked or fail to load, before or after
@@ -91,24 +95,16 @@
 </head>
 <body>
 <main>
-  <h1>Game Day Scoreboard</h1>
+  <div class="brand"><img src="/favicon.svg" alt="" width="56" height="56"><h1>Game Day Scoreboard</h1></div>
   <p class="sub">Live scoreboard for HUB75 LED matrix panels: NFL, college football, MLB, NBA, WNBA, college basketball, women's college volleyball, NHL, men's college hockey, soccer, golf, F1 and UFC. Version __VERSION__.</p>
 
-  <video class="demo" id="demo" src="media/demo.mp4" poster="media/demo-poster.jpg" width="640" height="360" controls muted loop playsinline preload="none" aria-label="A scripted game on a panel, with its score celebrations. It has no sound."></video>
-  <script>
-    // It plays by itself, except for someone who asked their device for less
-    // motion or less data. The controls stop it.
-    (() => {
-      const lessMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const lessData = navigator.connection && navigator.connection.saveData;
-      if (!lessMotion && !lessData) document.getElementById("demo").play().catch(() => {});
-    })();
-  </script>
-  <p class="note demo-note">What it looks like during a game: a scripted game recorded on a panel, with the real celebrations.</p>
+  <img class="hero" src="media/scoreboard.jpg" width="1920" height="1080" alt="3D render of Game Day Scoreboard in its black case, showing a made-up basketball game, CPT 73, SUM 74">
+  <p class="note hero-note">A 3D render of the ready-made scoreboard in its case, showing a made-up game.</p>
 
   <div class="card" id="buy">
     <h2>Get one ready-made</h2>
-    <p>Don't want to build it? The <a href="https://gameday-scoreboard.com/products/game-day-scoreboard">Game Day Scoreboard</a> comes assembled, with its power supply and this firmware already on it.</p>
+    <p>Don't want to build it? The Game Day Scoreboard comes assembled in its case, with its power supply and this firmware already on it. Free US shipping. See <a href="https://docs.gameday-scoreboard.com/get-started/what-is-game-day-scoreboard/">what it is and what it does</a>.</p>
+    <p><a class="buy" href="https://gameday-scoreboard.com/products/game-day-scoreboard">Buy one, $199.99</a></p>
   </div>
 
   <div class="card">

@@ -37,7 +37,7 @@ The panel pairs with one remote at a time. **Pair a different remote** under **R
 In the Game Day app on Android, **Remote** (under **Device**) pairs the same way as the device page. With no remote paired it's one **Add a remote** row, with a **Get one** link to this page. Tap it and press any button on your WiZmote within 30 seconds. **Cancel** stops listening sooner, and if no remote is heard the app says **No remote heard** with **Try again**. When a remote pairs, the app says **Remote paired** and shows the full **Remote** section: the status, **Pair a different remote**, **Unpair remote** and buttons 1 to 4.
 
 :::note[Coming in the next app update]
-The iPhone app pairs the same way. Until then, its **Remote** (**Settings > Device**, then **Advanced**) shows **Discovery**: turn it on and press any button on the remote within 30 seconds.
+The iPhone app pairs the same way. Until then, **Remote** under **Settings > Device** has a **Discovery** switch: turn it on and press any button on the remote within 30 seconds.
 :::
 
 ### Pair from Home Assistant
@@ -66,12 +66,14 @@ During the [night schedule](/using/brightness-and-clock/)'s hours the remote can
 Buttons 1 to 4 are the first four teams in your favorites list, in order. While the remote is paired, the device page marks them **remote button 1** to **4** under **Favorites** on the Teams tab. Each button also turns on a panel that is off, unless its slot is empty.
 
 - In **Favorite teams**, a button jumps to that favorite. If its game is on, the panel stays on it; otherwise its card shows for a moment and the panel carries on through your favorites.
-- In **Live games**, a button switches the panel to Favorite teams and jumps to that favorite. A button set to **Live games** (below) switches it back.
+- In **Live games**, a button switches the panel to Favorite teams and jumps to that favorite. Its card comes up right away when Favorite teams has already read that team; otherwise **Loading scores** shows first while the panel reads it. A button set to **Live games** (below) switches it back.
 - A button for an empty slot does nothing: a panel that is off stays off, and [night mode](/using/brightness-and-clock/#night-schedule) stays on.
 
 To change what a button does, reorder your favorites on the device page or in the app. See [Favorite teams](/using/favorites/).
 
-**Set each button yourself.** **Remote** on the device page's Device tab, and Remote in the Game Day app, has a picker for each of buttons 1 to 4. A button starts on its own favorite (button 1 is favorite 1, and so on) and stays there until you change it; making a playlist doesn't move the buttons.
+### Choose what each button does
+
+**Remote**, on the device page's Device tab and in the Game Day app, has a picker for each of buttons 1 to 4. A button starts on its own favorite (button 1 is favorite 1, and so on) and stays there until you change it; making a playlist doesn't move the buttons.
 
 The picker starts with **Its own favorite**, then your playlists, then a group for each sport, with every league the panel follows: football (NFL and college), basketball (NBA, WNBA and men's and women's college), baseball, hockey (NHL and men's college), soccer (MLS, Premier League and NWSL) and volleyball (women's college). Under each sport, in this order:
 
@@ -83,17 +85,29 @@ The picker starts with **Its own favorite**, then your playlists, then a group f
 The rest of the choices:
 
 - **Its own favorite**: favorite 1 to 4, whichever team is in that slot. The default.
-- A **playlist**, or **My football teams** and the other sport rows: the panel switches to Favorite teams, plays it and shows its name on the board for a moment, in the playlist's [color and icon](/using/favorites/#playlists) if you gave it one.
+- A **playlist**, or **My football teams** and the other sport rows: the panel switches to Favorite teams, plays it and shows its name on the board for a moment, in the playlist's [color and icon](/using/playlists/) if you gave it one.
 - **All favorites**: back to every favorite.
 - **Live games**: back to Live games, with your own leagues, and **Live games** shows on the board for a moment. In Live games it leaves the panel as it is. With one button on Live games, a favorite's button pressed during Live games is no longer a one-way trip into Favorite teams.
 - **Nothing**. The press changes nothing on the panel, and a dark panel stays dark.
-- A page under **Choose what to show**: **Scoreboard**, **Clock**, **Smart board** or **Effects**. The button puts the panel on that page, the same as picking it under **Choose what to show** in the app, so it stops [your list](/using/rotation/). Pressing it while that page is already up leaves it there.
+- A page: **Scoreboard**, **Clock**, **Smart board** or **Effects**, under **Choose what to show** on the device page and **Showing** in the app. The button puts the panel on that page, the same as picking it in the app, so it stops [your list](/using/rotation/). Pressing it while that page is already up leaves it there, except that **Scoreboard** takes down a [race, a golf round or a bout](#during-a-race-a-golf-round-or-a-bout).
 - **Keep score**: starts a game of your own on the panel, and turns the remote into its scorekeeper until the game ends. See [Keep score](/using/keep-score/#from-the-wizmote).
-- One of your [effect playlists](/using/effects/#effect-playlists), listed under **Choose what to show** by name, like **Effect playlist: Party**. See [A button that plays an effect playlist](#a-button-that-plays-an-effect-playlist).
+- One of your [effect playlists](/using/effects/#effect-playlists), listed after the pages by name, like **Effect playlist: Party**. See [A button that plays an effect playlist](#a-button-that-plays-an-effect-playlist).
 
 The Game Day app has all of these choices except **Keep score**, the sports with **All NFL live games** and **Another NFL team...** included.
 
+:::note[Coming in the next app update]
+In the app, **Showing** becomes [your list](/using/rotation/), once the panel runs firmware with the list. Tapping a picture there keeps it up and your list stays on. A remote button for a page still stops the list.
+:::
+
 A button set to a team, a playlist, a sport, a league, **All favorites** or **Live games** also brings the panel back to the scoreboard when another page is up, so the press always shows. If the [Clock](/using/brightness-and-clock/#choose-what-to-show-the-scoreboard-or-the-clock), the [Smart board](/using/smart-board/) or an [effect](/using/effects/) is up, the button switches back to **Scoreboard** and shows what you pressed. If **After the final** has the clock, the Smart board or an effect up between games, the press ends that too: the panel stays on what you pressed, and the clock, Smart board or effect comes back only after your next game's final. A button set to **Nothing** still does nothing.
+
+### During a race, a golf round or a bout
+
+A numbered button works the same while the Scoreboard has [F1](/using/f1/), [Golf](/using/golf/#the-golf-page) or [UFC](/using/ufc/) up: the panel goes to what the button is set to right away, and stays there. The race, round or bout that was on doesn't take the screen back, and neither does another one that was on behind it. A session, round or bout that starts later comes up as usual, unless it starts within two minutes of the press: the panel takes that one for the one you pressed away. With the **UFC** chip on in Live games, the rest of that night's card stays off too.
+
+To get the race, round or bout back, pick the **Scoreboard** under **Choose what to show** on the device page, or change what the panel follows there or in the app. A restart brings it back too. A button on a golfer you follow leaves the round up, and brings back one that you left.
+
+With [two or four games](/using/games-on-screen/) on the screen, a team's button puts that team's game up on its own. The others come back when the panel moves on from that team, or when you press a button for a playlist, a sport, **All favorites** or **Live games**.
 
 ### One league's live games
 

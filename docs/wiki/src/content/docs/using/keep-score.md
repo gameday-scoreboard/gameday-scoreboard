@@ -21,7 +21,7 @@ On the device page's Home tab, under **Do something now**:
 
 1. Tap **Keep score**, then the game. It comes with that game's own rules.
 2. Type a name for each side, up to 10 letters, and tap its color. The panel remembers them for next time.
-3. Pick what the game goes to under **First to**. **Play it another way** has any other number (**First to, 0 for no end**), **Win by 2** and a clock (**Clock in minutes, 0 for none**).
+3. Pick what the game goes to under **First to**. A timed game asks **How long?** instead: 5, 10, 15 or 20 minutes. **Play it another way** has any other number (**First to, 0 for no end**), **Win by 2** and a clock (**Clock in minutes, 0 for none**).
 4. Tap **Start the game**.
 
 For a game that isn't in the list, tap **Anything else** and answer **What's the game called?**, like Darts, up to 12 letters. The panel shows the name when the game has no end, and the game is in the list under its own name next time. Next time you can also skip all of this: **Cornhole again**, at the top of the list, starts the last game with the same two sides.

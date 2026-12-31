@@ -26,6 +26,7 @@
 #include "live_sports.h"
 #include "message.h"
 #include "night.h"
+#include "own_address.h"
 #include "../panel_layout/panel_shape.h"
 #include "golf_settings.h"
 #include "racing_board.h"
@@ -51,14 +52,14 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "msgurl",
                                     "msgevery", "best",   "jump",   "banner",  "leaders", "night",
                                     "nightstart", "nightend", "nightscreen", "nightlevel", "favtake",
-                                    "nick",   "lists",    "list",   "sport",   "tourney", "hook",    "pregame",
-                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "clklook", "clkdate", "flrad",   "flface",  "fllook",  "flrare", "flkind", "flempty", "fliss", "flrx",
+                                    "nick",   "addr",   "lists",    "list",   "sport",   "tourney", "hook",    "pregame",
+                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "wxsrc",   "wxkey",   "clklook", "clkdate", "flrad",   "flface",  "fllook",  "flrare", "flkind", "flempty", "fliss", "flrx",
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "takeover", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
                                      "rots", "rot", "rotgo", "rothold",
                                      "f1scenes", "f1moments", "f1driver", "f1look", "celebnow", "golfscenes", "walk",
-                                     "golfmoments", "hometeams", "offer", "big", "scores", "serpentine",
+                                     "golfmoments", "hometeams", "offer", "big", "scores", "catchup", "serpentine",
                                      "ufccards", "ufcfighters", "teamword", "teamup", "teamask",
                                      "tv_delay", "tv_sync", "tv_pick", "tv_reject",
 #if LEAGUE_NASCAR()
@@ -88,12 +89,15 @@ inline bool set_key_once(const char *k) {
 }
 
 // Set keys whose value is a secret: never in the state document or the
-// settings backup. flkey, the owner's adsb.lol key, and teamword, Team up's
-// team word; the state says only whether one is set (flkey_set,
-// teamword_set).
-inline bool set_key_secret(const char *k) { return strcmp(k, "flkey") == 0 || strcmp(k, "teamword") == 0; }
+// settings backup. flkey, the owner's adsb.lol key, wxkey, their weather
+// source's, and teamword, Team up's team word; the state says only whether
+// one is set (flkey_set, wxkey_set, teamword_set).
+inline bool set_key_secret(const char *k) {
+  return strcmp(k, "flkey") == 0 || strcmp(k, "wxkey") == 0 || strcmp(k, "teamword") == 0;
+}
 
-// The Flights page's receiver address and adsb.lol key (flights.h): at most
+// The Flights page's receiver address and adsb.lol key (flights.h), and the
+// weather source's key: at most
 // this many bytes of printable ASCII with no spaces; "" clears either.
 constexpr int kFlTextMax = 63;
 
@@ -630,6 +634,7 @@ enum class SetKind : uint8_t {
   NIGHT_SCREEN, // on: lit at the night brightness, off: dark
   NIGHT_LEVEL,  // value, 1 to 255
   NICK,         // text, the panel's nickname (kNickMax); "" clears it
+  ADDR,         // text, the panel's own address without .local (own_address.h); "" clears it
   REMOTE,       // slot 1-4, text: what a WizMote button does (RemoteTarget, remote_text)
   LISTS,        // text, every playlist (playlists.h parse_lists); "" clears them
   LIST,         // value, the playlist Favorite teams plays, 0 = every favorite
@@ -647,7 +652,9 @@ enum class SetKind : uint8_t {
   WXON,         // on, the weather card between games
   WXUNIT,       // value, the weather's degrees: kWxUnitAuto, kWxUnitF or kWxUnitC (weather.h)
   WXLINE,       // value, the Weather page's bottom line: a WxHold (weather.h), 0 the facts take turns
-  WXLOOK,       // value, the Weather page's look: 0 they take turns, 1 sky, 2 big picture, 3 day ahead (weather.h, kWxLookPicks)
+  WXLOOK,       // value, the Weather page's look: 0 they take turns, 1 sky, 2 big picture, 3 day ahead, 4 posters (weather.h, kWxLookPicks)
+  WXSRC,        // value, whose weather: a WxSrc (weather.h), 0 the usual sources
+  WXKEY,        // text, the owner's key for the source picked; "" for none, and nothing with the usual ones
   CLOCK_LOOK,   // value, the Clock page's look: a ClkLook (clock_look.h), 0 digital
   CLOCK_DATE,   // on, Digital's small line with the date and AM or PM (clock_digital.h)
   LEADERBOARDS, // value, the leaderboard leagues picked, a bit per League; named, the leagues the request sets (leaderboards.h)
@@ -687,6 +694,7 @@ enum class SetKind : uint8_t {
   GOLF_MOMENTS,  // on, the golf page's moments (aces, eagles, new leaders, the playoff)
   HOMETEAMS,     // value, the home teams setup's Add all offers, 0 to 99, for its Where's home screen: walk.h
   OFFER,         // teams, the home teams Use my location offers, for Where's home's logos; none takes them off
+  CATCHUP,       // on, What did I miss: the scores since the owner last looked (catchup.h)
   SCORES,        // on, other games' scores on the ticker after the game's own line (score_strip.h)
   UFC_CARDS,     // value, how much of a fight card the UFC page follows: a UfcCards (ufc_settings.h)
   UFC_FIGHTERS,  // text, the fighters it follows, "4285679:Israel Adesanya,..."; "" for none
@@ -894,6 +902,11 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.kind = SetKind::NICK;
     op.text = message_clean(utf8_only(v), kNickMax, false);
     return true;
+  }
+  if (k == "addr") {
+    op.kind = SetKind::ADDR;
+    op.text = addr_clean(v);
+    return op.text.empty() || addr_ok(op.text);
   }
   if (k == "msgurl") {
     op.kind = SetKind::MSGURL;
@@ -1198,6 +1211,15 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.kind = SetKind::WXLOOK;
     return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kWxLookPicks;
   }
+  if (k == "wxsrc") {
+    op.kind = SetKind::WXSRC;
+    return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kWxSrcs;
+  }
+  if (k == "wxkey") {
+    op.kind = SetKind::WXKEY;
+    op.text = v;
+    return fl_text_ok(v);
+  }
   if (k == "clklook") {
     op.kind = SetKind::CLOCK_LOOK;
     return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kClkLooks;
@@ -1310,6 +1332,8 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     return on(SetKind::LEADERS);
   if (k == "serpentine")
     return on(SetKind::SERPENTINE);
+  if (k == "catchup")
+    return on(SetKind::CATCHUP);
   if (k == "scores")
     return on(SetKind::SCORES);
   return false;

@@ -104,6 +104,8 @@ answers 404. "nosave" is a panel whose flash write fails for Panel size, Big
 screen shows and Serpentine: the request is answered and nothing changes;
 "nosave_restart" is the same save failing with the panel restarting anyway
 (4 seconds of no answers, then back as it was).
+"addrnosave" is one that can't save its own address, and "addrwait" one that
+saves it and never gets as far as answering to it.
 "nosave_hook" is the same for the game events' webhook and heads-up, which
 work until a restart ("hooksaved" false in the state), "late_hook" a webhook
 saved 600 ms after the panel answers, "lost_hook" one it answers for and
@@ -221,6 +223,7 @@ LIMITS = {k: int(v) for k, v in re.findall(r"(?:constexpr|static const) (?:int|s
                                              (REPO / "components/gameday/rotation.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/fx_playlists.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/hook.h").read_text(encoding="utf-8") +
+                                             (REPO / "components/gameday/own_address.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/weather.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/wake.h").read_text(encoding="utf-8"))}
 # A playlist's colors and icons by key (playlists.h kListColors, kListIcons).
@@ -376,19 +379,21 @@ INITIAL = {
     "fxlists": [], "fxlist": 0, "fxlistmax": LIMITS["kFxListMax"], "fxmax": LIMITS["kFxEntryMax"],
     "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True, "livesp": "", "games": 1, "gameslook": 0,
     "tz": 1, "tz_name": "US Central", "tz_auto": True,
-    "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "scores": False, "field": True, "winbar": True, "spark": True, "records": "breaks", "teamup": "off", "teamword_set": False, "teamask": True, "team": [], "opp": True, "celebrate": 2, "walk": False, "bigplays": True, "best": False, "bootaddr": False,
+    "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "scores": False, "catchup": False, "field": True, "winbar": True, "spark": True, "records": "breaks", "teamup": "off", "teamword_set": False, "teamask": True, "team": [], "opp": True, "celebrate": 2, "walk": False, "bigplays": True, "best": False, "bootaddr": False,
     "autoupd": False, "beta": False, "countdown": True, "top25": True, "news": False, "cdname": "", "cddate": "",
     "gameleaders": True,
     # cards.h: the Between games list, rebuilt by state_doc() from these choices.
     "cards": [{"id": cid, "on": on} for cid, _name, on, _hint in CARDS],
     "msg": "", "msgurl": "", "msgevery": 2, "nick": "",
+    # The panel's own address (own_address.h): saved, asked for, and how that goes.
+    "addr": "", "addr_try": "", "addr_note": "",
     # The picture card (picture.h): what each kept file is, and how big the next upload can be.
     "pics": [], "picroom": 65536,
     # The game events (ha_events.h, hook.h): the webhook and the reminder's lead.
     "hook": "", "pregame": 15, "hooksaved": True,
     # The weather card (weather.h): the town, the switch and the degrees (0
     # auto, 1 F, 2 C); wx once a town is set.
-    "town": "", "wxon": False, "wxunit": 0, "wxline": 0, "wxlook": 1, "clklook": 0, "clkdate": True,
+    "town": "", "wxon": False, "wxunit": 0, "wxline": 0, "wxlook": 1, "wxsrc": 0, "wxkey_set": False, "clklook": 0, "clkdate": True,
     # The Weather page (weather_page.h) is up on a lit screen: rebuilt by
     # state_doc().
     "wxpage": False,
@@ -401,7 +406,7 @@ INITIAL = {
     # doing: rebuilt by state_doc() from these.
     "flrad": FL_RADIUS_DEFAULT, "flface": 0, "fllook": 0, "flrare": 0, "flkind": 0, "flempty": 0, "fliss": True, "flrx": "", "flkey_set": False,
     "fl": {"on": False, "src": "adsblol", "n": 0, "heard": 0, "read_s": -1, "wait_s": 0, "err": "none",
-           "place": "", "radius": "", "far": False, "iss_up": -90},
+           "place": "", "radius": "", "far": False, "watch": False, "hold": "none", "iss_up": -90},
     # The F1 page (racing.h): the scenes picked in the panel's order, moments,
     # the followed driver, and f1, what the page is doing: rebuilt by
     # state_doc() while it is up.
@@ -617,10 +622,9 @@ def send_pushed(write, sent):
     """Writes the changes in PUSHED after the first `sent` to an open stream and
     returns how many have gone out now. Counted as they are written: a post that
     lands during the writes goes out on the next call, not never."""
-    # A reset empties the list under an open stream
-    sent = min(sent, len(PUSHED))
     for e in PUSHED[sent:]:
-        write(("event: state\ndata: " + json.dumps(state_event(e)) + "\n\n").encode())
+        if e is not None:  # a reset blanks what came before it
+            write(("event: state\ndata: " + json.dumps(state_event(e)) + "\n\n").encode())
         sent += 1
     return sent
 
@@ -866,8 +870,9 @@ def lib_post(raw, q):
     return lib_add(raw, q)
 
 
-# The adsb.lol key the page set: kept here, never in the state (set_key_secret).
+# The adsb.lol key and the weather source's the page set: kept here, never in the state (set_key_secret).
 FL_KEY = [""]
+WX_KEYS = {}  # by source: one is never sent to another
 TEAM_WORD = [""]
 
 
@@ -881,6 +886,10 @@ def reset_state(overrides):
     FL_KEY[0] = STATE.pop("flkey", "")
     if FL_KEY[0]:
         STATE["flkey_set"] = True
+    WX_KEYS.clear()
+    if "wxkey" in STATE:
+        WX_KEYS[STATE["wxsrc"]] = STATE.pop("wxkey")
+        STATE["wxkey_set"] = bool(WX_KEYS.get(STATE["wxsrc"]))
     TEAM_WORD[0] = STATE.pop("teamword", "")
     if TEAM_WORD[0]:
         STATE["teamword_set"] = True
@@ -1232,6 +1241,37 @@ def message_clean(v, cap, lines):
     if len(raw) > cap:
         out = raw[:cap].decode("utf-8", "ignore").rstrip(" \n")
     return out
+
+
+# What something else on the mock's network has: refused as an address.
+ADDR_TAKEN = ("printer",)
+
+
+def addr_clean(v):
+    """addr_clean() in components/gameday/own_address.h."""
+    v = v.strip(" \t")
+    v = "".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in v)
+    return v[:-len(".local")] if v.endswith(".local") else v
+
+
+def addr_ok(v):
+    """addr_ok() in components/gameday/own_address.h."""
+    return (re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?", v) is not None and len(v) <= LIMITS["kAddrMax"]
+            and re.fullmatch(r"gameday-[0-9a-f]{6}", v) is None)
+
+
+def addr_want(name):
+    """The panel's own address, as if the network answered at once."""
+    if "addrnosave" in FAIL and name != STATE["addr"]:  # the flash refuses the write
+        STATE["addr_try"], STATE["addr_note"] = name, "unsaved"
+        return
+    if "addrwait" in FAIL and name:  # and one that never gets as far as answering to it
+        STATE["addr"], STATE["addr_try"], STATE["addr_note"] = name, "", "checking"
+        return
+    taken = name in ADDR_TAKEN
+    STATE["addr_try"], STATE["addr_note"] = (name, "taken") if taken else ("", "")
+    if not taken:
+        STATE["addr"] = "" if name == STATE["name"] else name
 
 
 def msg_url_ok(v):
@@ -1646,16 +1686,40 @@ def list_opt_text(pl):
     return out
 
 
-def list_renamed(before, after, name):
-    """list_renamed() in components/gameday/playlists.h: the new name of a playlist renamed in place."""
-    if not name or len(before) != len(after) or name not in before:
+def was_text(e):
+    """settings_was(): a playlist's "was" as its '@was:' token."""
+    if e.get("was") is None:
         return ""
-    to = after[before.index(name)]
-    return "" if name in after or to in before else to
+    return ",@was:" + message_clean(e["was"].replace(";", "").replace("=", ""), LIMITS["kListNameMax"], False)
 
 
-def parse_lists(v):
-    """parse_lists() in components/gameday/playlists.h, with list_mask() against the favorites."""
+def list_take_was(body):
+    """list_take_was(): the '@was:' off the end of a playlist's text. (the rest, the name or None)."""
+    at = body.find("@was:")
+    if at < 0 or (at > 0 and body[at - 1] != ","):
+        return body, None
+    was = body[at + 5:].replace(";", "").replace("=", "")
+    return body[:at], message_clean(was, LIMITS["kListNameMax"], False)
+
+
+def list_renamed(before, after, name):
+    """list_renamed() in components/gameday/playlists.h: the new name of a playlist that was
+    renamed. after: (name, what it says it was called, None when it doesn't say)."""
+    if not name or name not in before or any(n == name for n, _was in after):
+        return ""
+    for n, was in after:
+        if was == name and n not in before:
+            return n
+    if len(before) != len(after):
+        return ""
+    to, was = after[before.index(name)]
+    says_no = was is not None and (not was or was == to or was in before)
+    return "" if says_no or to in before else to
+
+
+def parse_lists(v, posted):
+    """parse_lists() in components/gameday/playlists.h, with list_mask() against the favorites.
+    posted gets each one's name and '@was:'."""
     out = []
     for part in v.split(";") if v else []:
         if len(out) >= LIMITS["kListMax"]:
@@ -1664,6 +1728,8 @@ def parse_lists(v):
         name = message_clean(name.replace("=", ""), LIMITS["kListNameMax"], False)
         if not name:
             continue
+        refs, was = list_take_was(refs)
+        posted.append((name, was))
         teams, opt = [], {}
         for r in refs.split(",") if refs else []:
             if r.startswith("@"):
@@ -1693,7 +1759,7 @@ def fx_byte(v, dflt):
     return int(v) if re.fullmatch(r"\d{1,3}", v) and int(v) <= 255 else dflt
 
 
-def parse_fx_lists(v):
+def parse_fx_lists(v, posted):
     """parse_fx_lists() in components/gameday/fx_playlists.h, as the state document
     writes the result: an effect by name, its palette by name, w in seconds."""
     out = []
@@ -1705,6 +1771,8 @@ def parse_fx_lists(v):
         # "None" is kFxListStop, Home Assistant's stop choice.
         if not name or name == "None" or any(pl["n"] == name for pl in out):
             continue
+        body, was = list_take_was(body)
+        posted.append((name, was))
         pl = {"n": name, "shuffle": False, "fx": []}
         for tok in body.split(",") if body else []:
             if tok == "@shuffle":
@@ -1981,9 +2049,9 @@ def apply_set(kv):
             # set_lists_(): the playlist being played stays chosen by its name.
             active = STATE["lists"][STATE["list"] - 1]["n"] if STATE["list"] else ""
             old_names = [pl["n"] for pl in STATE["lists"]]
-            STATE["lists"] = parse_lists(v)
+            new_names = []
+            STATE["lists"] = parse_lists(v, new_names)
             # A WizMote button on a renamed playlist follows it (list_renamed()).
-            new_names = [pl["n"] for pl in STATE["lists"]]
             for b in STATE["remote"]:
                 if b["v"].startswith("list:"):
                     to = list_renamed(old_names, new_names, b["v"][5:])
@@ -2008,9 +2076,9 @@ def apply_set(kv):
             n = STATE.get("fxlist", 0)
             before = STATE["fxlists"][n - 1] if n else None
             old_names = [pl["n"] for pl in STATE["fxlists"]]
-            STATE["fxlists"] = parse_fx_lists(v)
+            new_names = []
+            STATE["fxlists"] = parse_fx_lists(v, new_names)
             # A WizMote button on a renamed effect playlist follows it (list_renamed()).
-            new_names = [pl["n"] for pl in STATE["fxlists"]]
             for b in STATE["remote"]:
                 if b["v"].startswith("fxlist:"):
                     to = list_renamed(old_names, new_names, b["v"][7:])
@@ -2122,7 +2190,7 @@ def apply_set(kv):
                 STATE["tz"], STATE["tz_name"] = i, TZS[i]
         elif k == "tzauto":
             STATE["tz_auto"] = v == "1"
-        elif k in ("down", "count", "match", "play", "odds", "leaders", "scores", "field", "winbar", "spark", "opp", "bigplays", "best", "bootaddr", "autoupd", "beta", "serpentine"):
+        elif k in ("down", "count", "match", "play", "odds", "leaders", "scores", "catchup", "field", "winbar", "spark", "opp", "bigplays", "best", "bootaddr", "autoupd", "beta", "serpentine"):
             STATE[k] = v == "1"
         elif k == "panels":
             shape = parse_shape(v)
@@ -2166,8 +2234,16 @@ def apply_set(kv):
             if whole_int(v) and 0 <= int(v) <= 5:
                 STATE["wxline"] = int(v)
         elif k == "wxlook":
-            if whole_int(v) and 0 <= int(v) <= 3:
+            if whole_int(v) and 0 <= int(v) <= 4:
                 STATE["wxlook"] = int(v)
+        elif k == "wxsrc":
+            if whole_int(v) and 0 <= int(v) <= 2:
+                STATE["wxsrc"] = int(v)
+                STATE["wxkey_set"] = bool(WX_KEYS.get(int(v)))
+        elif k == "wxkey":
+            if fl_text_ok(v) and STATE["wxsrc"] != 0:
+                WX_KEYS[STATE["wxsrc"]] = v
+                STATE["wxkey_set"] = bool(v)
         elif k == "clklook":
             if whole_int(v) and 0 <= int(v) <= 6:
                 STATE["clklook"] = int(v)
@@ -2232,6 +2308,10 @@ def apply_set(kv):
         elif k == "nick":
             # utf8_only(): parse_qs turns bytes that aren't UTF-8 into U+FFFD; the firmware drops them.
             STATE["nick"] = message_clean(v.replace("\ufffd", ""), LIMITS["kNickMax"], False)
+        elif k == "addr":
+            name = addr_clean(v)
+            if not name or addr_ok(name):
+                addr_want(name)
         elif k == "msgurl":
             if msg_url_ok(v):
                 STATE["msgurl"] = v
@@ -2533,7 +2613,7 @@ def import_settings(doc):
         if k not in doc or doc[k] is None:
             continue
         # set_key_once: no setting to restore; set_key_secret: never in a backup
-        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "tv_sync", "tv_pick", "tv_reject", "flkey", "teamword"):
+        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "tv_sync", "tv_pick", "tv_reject", "flkey", "wxkey", "teamword"):
             continue
         v, kind = doc[k], SETTINGS_TYPES.get(k)
         if k == "lists":
@@ -2596,10 +2676,12 @@ def import_settings(doc):
                             list_opt_token("@lg:" + k, opt)
                         else:
                             skipped.append(f"lists={name}:lg={k}")
+                if e.get("was") is not None and not isinstance(e["was"], str):
+                    return fail('lists was should be the playlist\'s name before, or "" for a new one.')
                 if not name or len(parts) == LIMITS["kListMax"]:
                     skipped.append("lists=" + name)
                     continue
-                parts.append(name + "=" + ",".join(refs) + list_opt_text({"n": name, "f": [], **opt}) + keep)
+                parts.append(name + "=" + ",".join(refs) + list_opt_text({"n": name, "f": [], **opt}) + keep + was_text(e))
             kv.append(("lists", ";".join(parts)))
             continue
         if k == "fxlists":
@@ -2636,7 +2718,9 @@ def import_settings(doc):
                     body.append(f"{e['e']}|{e.get('p', '')}|{sp}|{it}|{FX_WAITS[fx_wait_step(w)]}")
                 if pl.get("shuffle"):
                     body.append("@shuffle")
-                parts.append(name + "=" + ",".join(body))
+                if pl.get("was") is not None and not isinstance(pl["was"], str):
+                    return fail('fxlists was should be the playlist\'s name before, or "" for a new one.')
+                parts.append(name + "=" + ",".join(body) + was_text(pl))
             kv.append(("fxlists", ";".join(parts)))
             continue
         if k == "cards":
@@ -2669,7 +2753,7 @@ def import_settings(doc):
                 return fail(k + " should be a whole number.")
             lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
-                      "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5), "wxlook": (0, 3), "clklook": (0, 6),
+                      "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5), "wxlook": (0, 4), "wxsrc": (0, 2), "clklook": (0, 6),
                       "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 4), "flrare": (0, 2 if "watch" in STATE.get("fl", {}) else 1), "flkind": (0, 1), "flempty": (0, 2), "f1look": (0, 2), "gameslook": (0, 2),
                       "list": (0, LIMITS["kListMax"]), "fxlist": (0, LIMITS["kFxListMax"])}.get(k, (None, None))
             if k in ranges:
@@ -2728,8 +2812,10 @@ def import_settings(doc):
                 skipped += [f"{k}={e}" for e in lb_skipped]
                 if named:
                     kv.append((k, v))
-            elif k == "nick" and not same_panel:
-                if v != STATE.get("nick", ""):
+            elif k == "addr" and v and not addr_ok(addr_clean(v)):
+                skipped.append(f"{k}={v}")
+            elif k in ("nick", "addr") and not same_panel:
+                if (addr_clean(v) if k == "addr" else v) != STATE.get(k, ""):
                     kept.append(k)
             elif (k in ("nightstart", "nightend") and not night_time(v)) or (k == "flrx" and not fl_text_ok(v)):
                 return fail(k + " isn't a value the panel takes.")
@@ -2773,7 +2859,7 @@ def import_settings(doc):
                 skipped.append(f"{name}={doc[name]}")
                 continue
             numbers[ent] = doc[name]
-    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "tv_sync", "tv_pick", "tv_reject", "flkey", "teamword", "rot", "rotgo", "rothold"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
+    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "tv_sync", "tv_pick", "tv_reject", "flkey", "wxkey", "teamword", "rot", "rotgo", "rothold"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
     skipped += [k for k in doc if k not in known]
     restart = any(k == "panels" and parse_shape(v) != (STATE.get("panels"), STATE.get("rows", 1)) for k, v in kv) or any(
         k == "big" and v != STATE.get("big") and (STATE.get("rows", 1) >= 2 or STATE.get("panels", 1) >= 4) for k, v in kv) or any(
@@ -2980,6 +3066,11 @@ def selftest():
 
     # The adsb.lol key goes in and never comes back out, in the state or a backup.
     reset_state({})
+    apply_set([("wxsrc", "1"), ("wxkey", "sekrit-key-456")])
+    if not state_doc()["wxkey_set"] or "sekrit" in json.dumps(state_doc()) or "sekrit" in json.dumps(settings_doc()):
+        bad += 1
+        print("FAIL the weather key wasn't kept, or came back in the state or the backup")
+    reset_state({})
     apply_set([("flkey", "sekrit-key-123")])
     if not state_doc()["flkey_set"] or "sekrit" in json.dumps(state_doc()) or "sekrit" in json.dumps(settings_doc()):
         bad += 1
@@ -3180,7 +3271,11 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def _refused(self, path):
-        """Answers a page from another address the way the panel does: True when it was refused."""
+        """Answers a page from another address, or at a .local name the panel doesn't have, the way the panel does: True when it was refused."""
+        host = self.headers.get("Host", "").split(":")[0].lower().rstrip(".")
+        if host.endswith(".local") and host[:-len(".local")] not in (STATE["name"], STATE["addr"]) and not path.startswith("/_"):
+            self._send(403, "text/plain", "")
+            return True
         origin = self.headers.get("Origin")
         if not origin or origin == "http://" + self.headers.get("Host", "") or path.startswith("/_"):
             return False
@@ -3462,16 +3557,14 @@ class Handler(BaseHTTPRequestHandler):
             # A rotation that is on starts with its first row up.
             if STATE.get("rot") and not STATE["rotrow"] and not STATE["rotgame"]:
                 rot_put(1)
-            # Rare planes over any screen, for the page alone: this firmware has no
-            # such setting, so "takeover": true adds the state key that says so.
-            if body.get("takeover"):
-                STATE["fl"]["watch"] = False
             WIZMOTE["mac"] = "7C:DF:A1:00:00:01"
             if "wizmote" in body:
                 wiz = entity("WizMote Status")
                 wiz["state"] = wiz["value"] = body["wizmote"]
                 WIZMOTE["mac"] = body["wizmote"][len("Paired: "):] if body["wizmote"].startswith("Paired: ") else ""
-            PUSHED.clear()
+            # Blanked, not emptied: an open stream counts its place in the list,
+            # and would take the first push after this for one it has sent.
+            PUSHED[:] = [None] * len(PUSHED)
             SPORT_UP[0] = ""
             return self._json(200, {"ok": True})
         if u.path == "/_sportup":

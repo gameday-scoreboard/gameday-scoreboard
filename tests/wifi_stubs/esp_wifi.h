@@ -65,6 +65,18 @@ inline esp_err_t esp_wifi_set_mode(wifi_mode_t mode) {
   return ESP_OK;
 }
 
+// The phones on the hotspot. The driver has no list with the hotspot down.
+struct wifi_sta_list_t {
+  int num;
+};
+inline int hotspot_phones = 0;
+inline esp_err_t esp_wifi_ap_get_sta_list(wifi_sta_list_t *list) {
+  if (radio_mode != WIFI_MODE_APSTA)
+    return ESP_FAIL;
+  list->num = hotspot_phones;
+  return ESP_OK;
+}
+
 inline const char *esp_err_to_name(esp_err_t) { return ""; }
 // The settings of the last scan started, and how many were.
 inline wifi_scan_config_t last_scan_config{};
@@ -87,7 +99,10 @@ inline esp_err_t esp_wifi_sta_get_ap_info(wifi_ap_record_t *ap) {
   strncpy(reinterpret_cast<char *>(ap->ssid), w->on_air.c_str(), sizeof(ap->ssid) - 1);
   return ESP_OK;
 }
+inline bool get_config_fails = false;
 inline esp_err_t esp_wifi_get_config(wifi_interface_t, wifi_config_t *conf) {
+  if (get_config_fails)
+    return ESP_FAIL;
   auto *w = esphome::wifi::global_wifi_component;
   memset(conf, 0, sizeof(*conf));
   const auto ssid = w->radio.get_ssid();

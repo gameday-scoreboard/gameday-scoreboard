@@ -26,6 +26,8 @@
 #include "flights_page.h"
 #include "flights_trip.h"
 #include "nws.h"
+#include "pirate.h"
+#include "tomorrow_io.h"
 #include "racing.h"
 #include "racing_big.h"
 #include "racing_board.h"
@@ -388,6 +390,21 @@ size_t wx_pages(const WxForecast &f, int64_t now, uint8_t knobs) {
             abort();
           }
         n += out.n;
+      }
+      // The posters: whatever the readings, drawn inside the frame, the turns
+      // moving on
+      in.look = WxLook::POSTERS;
+      wx_page_compose(in, f, v);
+      if (v.screen == WxPageScreen::SKY && v.look == WxLook::POSTERS) {
+        static uint16_t px[256 * 128];
+        F1Frame fr;
+        fr.w = in.w;
+        fr.h = in.h;
+        fr.px = px;
+        WxsTexts out;
+        for (uint32_t ms : {0u, 1900u, 3800u, 5100u})
+          wx_page_draw(fr, v, (uint32_t) (now_min & 0xFFFF) * 7u + ms, out);
+        n += px[0] + v.posters.have;
       }
       in.look = WxLook::SKY;
       // Every fact the line takes turns on, not only the one up now
@@ -825,6 +842,17 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     if (parse_stations_from(s, 29.99f, -90.24f, then, station) && station.valid && forecast_ok)
       forecast = wx_with_station(forecast, station, then);
     sink = sink + station.code + (size_t) station.km;
+  }
+  // Pirate Weather's, all of it, in place of Open-Meteo's
+  {
+    ChunkSource s(data, size, chunk);
+    if (parse_pirate_from(s, 39.06f, -108.57f, 1694524740, forecast, [](int64_t) { return (int32_t) -6 * 3600; }))
+      forecast_ok = true;
+  }
+  {
+    ChunkSource s(data, size, chunk);
+    if (parse_tomorrow_from(s, 25.77f, -80.19f, 1650161770, forecast, [](int64_t) { return (int32_t) -4 * 3600; }))
+      forecast_ok = true;
   }
   // The National Weather Service's days, over the forecast's own
   NwsGrid grid;

@@ -261,6 +261,39 @@ inline void wxs_moon(F1Frame &f, const WxsLight &l) {
     }
 }
 
+// The moon as it is tonight, r across: phase 0 is new and 0.5 full, with its
+// seas and a faint dark side.
+inline void wxs_phase_moon(F1Frame &f, float cx, float cy, float r, float phase) {
+  static constexpr float kSeas[7][4] = {{-0.35f, -0.35f, 0.3f, 0.30f}, {0.12f, -0.42f, 0.22f, 0.26f},
+                                        {0.38f, -0.18f, 0.2f, 0.24f},  {-0.45f, 0.08f, 0.28f, 0.26f},
+                                        {-0.1f, 0.1f, 0.2f, 0.16f},    {0.52f, 0.1f, 0.13f, 0.2f},
+                                        {-0.2f, 0.52f, 0.14f, 0.12f}};
+  const float sun_x = sinf(phase * 6.2831853f), sun_z = -cosf(phase * 6.2831853f);
+  for (int y = (int) (cy - r - 1); y <= cy + r + 1; y++)
+    for (int x = (int) (cx - r - 1); x <= cx + r + 1; x++) {
+      const float u = (x - cx) / r, v = (y - cy) / r, q = u * u + v * v, d = sqrtf(q);
+      const float k = (1 - d) * r + 0.5f;
+      if (k <= 0 || !wxs_in(f, x, y))
+        continue;
+      const float lit = (u * sun_x + (q < 1 ? sqrtf(1 - q) : 0) * sun_z) * 3.2f + 0.15f;
+      uint32_t c = 0x1A1E34;
+      if (lit > 0) {
+        uint32_t day = wxs_mix(0xFFFBE6, 0xD6CDB0, d * 0.9f - 0.1f);
+        for (const auto &s : kSeas) {
+          // A square root is slow here, so only for a pixel in this one
+          const float far = (u - s[0]) * (u - s[0]) + (v - s[1]) * (v - s[1]);
+          if (far >= 1.5625f * s[2] * s[2])
+            continue;
+          const float e = sqrtf(far) / s[2];
+          if (e < 1.25f)
+            day = wxs_mix(day, 0x8E8A86, (e < 0.25f ? 1 : 1.25f - e) * s[3] * 3);
+        }
+        c = wxs_mix(c, day, lit);
+      }
+      wxs_blend(f, x, y, c, k);
+    }
+}
+
 inline void wxs_stars(F1Frame &f, int floor, uint32_t ms) {
   const int n = f.w * f.h / 170, rows = floor - 8;
   for (int i = 0; i < n && rows > 0; i++) {
@@ -470,8 +503,9 @@ inline bool wx_sky_flash(WxIcon icon, uint32_t ms) {
 
 // The sky for `icon` (wx_icon(); MOON is a clear night), by day or `night`,
 // over the whole frame, `ms` after the page came up. It clears the frame's
-// texts: the page adds its own after it.
-inline void wx_sky(F1Frame &f, WxIcon icon, bool night, uint32_t ms) {
+// texts: the page adds its own after it. The moon is the same crescent every
+// night, or with a `phase` from 0 the moon as it is.
+inline void wx_sky(F1Frame &f, WxIcon icon, bool night, uint32_t ms, float phase = -1) {
   f.nt = 0;
   if (f.px == nullptr || f.w <= 0 || f.h <= 0)
     return;
@@ -495,7 +529,10 @@ inline void wx_sky(F1Frame &f, WxIcon icon, bool night, uint32_t ms) {
   if (night && (kind == WxsKind::CLEAR || kind == WxsKind::PART)) {
     wxs_stars(f, floor, ms);
     wxs_glow(f, l.x, l.y, l.r, l.r * 3, 0x7882C8, 0.4f);
-    wxs_moon(f, l);
+    if (phase >= 0)
+      wxs_phase_moon(f, (float) l.x, (float) l.y, (float) l.r + (f.w <= 64 ? 0 : 1), phase);
+    else
+      wxs_moon(f, l);
   } else if (kind == WxsKind::CLEAR || kind == WxsKind::PART) {
     wxs_glow(f, l.x, l.y, l.r, l.r * 3, 0xFFE196, 0.75f + 0.1f * wxs_wave(ms, kWxsBeatMs, 0));
     wxs_sun(f, l);

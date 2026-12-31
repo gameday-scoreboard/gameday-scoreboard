@@ -1,12 +1,15 @@
 // Host tests for the Smart board's rows (components/gameday/smart_board.h):
 // color tags, the recolor text LVGL draws, the layout and the font pick.
 // Build with `make` in tests/.
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
 #include "favorites.h"
+#include "poll_timing.h"
 #include "showing.h"
 #include "smart_board.h"
 
@@ -251,6 +254,167 @@ static void test_standby_reads_every_favorite() {
   CHECK(standby_read_due(360u * min, 360u * min, false));
 }
 
+// A picked page that watches the owner's games, for `minutes` after a restart
+// with none of them read. Each read is one favorite, as start_fav_job_ picks
+// it. again[i]: that favorite's answer never settles (no game, or its read
+// fails), so it stays due. cups: the last favorite's, to read after its team.
+// Returns the minute each was first read, -1 never, and in cups_at the last cup's.
+static std::vector<int> watch_day(const std::vector<bool> &again, int minutes, int &reads, int cups = 0,
+                                  int *cups_at = nullptr) {
+  const uint32_t min = 60u * 1000u, six = 360u * min, boot = 20u * 1000u;
+  const int64_t epoch = 1'800'000'000;
+  std::vector<uint32_t> fetched(again.size(), 0);
+  std::vector<int> first(again.size(), -1);
+  uint32_t last = 0;
+  int left = 0;
+  reads = 0;
+  for (int m = 0; m <= minutes; m++) {
+    const uint32_t now = boot + (uint32_t) m * min;
+    bool owed = left > 0;
+    int due = -1;
+    for (size_t i = 0; i < again.size(); i++) {
+      const bool missing = again[i] || fetched[i] == 0;
+      owed = owed || fav_read_due(missing, fetched[i], now, kFavDarkRetryMs, six);
+      if (fav_read_due(missing, fetched[i], now, min, six) &&
+          (due < 0 || fav_tried_before(fetched[i], fetched[due], now)))
+        due = (int) i;
+    }
+    if (!weather_watch_due(now, last, last, false, weather_watch_every_ms(false, epoch + m * 60, 0, 15), owed))
+      continue;
+    last = now;
+    if (left > 0 && (due < 0 || fav_cup_first(true, true, fetched[due], now))) {
+      reads++;
+      if (--left == 0 && cups_at != nullptr && *cups_at < 0)
+        *cups_at = m;
+      continue;
+    }
+    if (due < 0)
+      continue;
+    reads++;
+    fetched[due] = now;
+    if (due + 1 == (int) again.size())
+      left = cups;
+    if (first[due] < 0)
+      first[due] = m;
+  }
+  return first;
+}
+
+static void test_watch_reads_every_favorite() {
+  int reads = 0;
+  // Four favorites with days to their next games: one a minute, not one
+  // every six hours.
+  std::vector<int> first = watch_day({false, false, false, false}, 24 * 60, reads);
+  CHECK(first[0] == 0 && first[1] == 1 && first[2] == 2 && first[3] == 3);
+  CHECK(reads <= 4 * 5);
+  // The first two never settle: the others still get their turns, and the
+  // panel doesn't read every minute for them.
+  first = watch_day({true, true, false, false}, 24 * 60, reads);
+  CHECK(first[2] == 2 && first[3] == 3);
+  CHECK(reads <= 2 * 24 * 4 + 2 * 5 + 2);
+  // A football final ESPN keeps naming, and a club with three cups: the
+  // cups are read in the minutes between the football team's tries.
+  int cups_at = -1;
+  first = watch_day({true, false}, 24 * 60, reads, 3, &cups_at);
+  CHECK(first[1] == 1);
+  CHECK(cups_at == 4);
+  CHECK(reads <= 24 * 4 + 5 * 4 + 2);
+  // Never on the Scoreboard, nor before a team that hasn't been tried
+  CHECK(!fav_cup_first(false, true, 60000, 120000));
+  CHECK(!fav_cup_first(true, true, 0, 120000));
+  // Tried order, never first, across millis()'s wrap
+  CHECK(fav_tried_before(0, 5, 10));
+  CHECK(!fav_tried_before(5, 0, 10));
+  CHECK(!fav_tried_before(0, 0, 10));
+  CHECK(fav_tried_before(0u - 5, 3, 10));
+  CHECK(!fav_tried_before(3, 0u - 5, 10));
+}
+
+// The same page with every favorite's next game 20 hours off, up to an hour
+// before the starts: the longest a favorite goes without a read, in minutes,
+// so how late a start that moved up can be seen.
+static int longest_unread(int favorites, int &reads) {
+  const uint32_t min = 60u * 1000u, six = 360u * min, boot = 20u * 1000u;
+  const int64_t epoch = 1'800'000'000, kick = epoch + 20 * 3600;
+  std::vector<uint32_t> fetched(favorites, 0), looked(favorites, 0);
+  uint32_t last = 0;
+  int worst = 0;
+  reads = 0;
+  for (int m = 0; m <= 19 * 60; m++) {
+    const uint32_t now = boot + (uint32_t) m * min;
+    const int64_t at = epoch + m * 60;
+    int team = -1, look = -1;
+    uint32_t oldest = 0;
+    for (int i = 0; i < favorites; i++) {
+      const uint32_t age = now - std::max(fetched[i], looked[i]);
+      if (fetched[i] != 0)
+        worst = std::max(worst, (int) (age / min));
+      if (fav_read_due(fetched[i] == 0, fetched[i], now, min, six) &&
+          (team < 0 || fav_tried_before(fetched[i], fetched[team], now)))
+        team = i;
+      if (fetched[i] != 0 && age >= fav_look_every_ms(GameState::PRE, kick, false, at) && (look < 0 || age > oldest)) {
+        look = i;
+        oldest = age;
+      }
+    }
+    if (!weather_watch_due(now, last, last, false, weather_watch_every_ms(false, at, kick, 15), team >= 0 || look >= 0))
+      continue;
+    last = now;
+    if (team < 0 && look < 0)
+      continue;
+    reads++;
+    (team >= 0 ? fetched[team] : looked[look]) = now;
+  }
+  return worst;
+}
+
+static void test_watch_sees_a_moved_start() {
+  int reads = 0;
+  for (int favorites = 1; favorites <= 8; favorites++) {
+    CHECK(longest_unread(favorites, reads) <= 65);
+    CHECK(reads <= favorites * 22);  // about one an hour each
+  }
+}
+
+// Whether the last reads say if a favorite plays now or soon, which a rare
+// plane over the panel waits for.
+static void test_favorite_known() {
+  const uint32_t min = 60u * 1000u, six = 360u * min;
+  const int64_t now = 1'800'000'000;
+  FavRead r;
+  CHECK(!fav_known(r, 10 * min, now, six));  // just restarted
+  r.answered = true;
+  r.answered_ms = 9 * min;
+  CHECK(fav_known(r, 10 * min, now, six));
+  // Its answer is over half an hour past the next read, late or failed
+  CHECK(fav_known(r, 9 * min + six + 29 * min, now, six));
+  CHECK(!fav_known(r, 9 * min + six + 30 * min, now, six));
+  FavRead b = r;
+  b.over = true;
+  CHECK(!fav_known(b, 10 * min, now, six));
+  // ESPN still names Sunday's football final: nothing is on, while that
+  // answer is no older than a team read may be
+  b.same_final = true;
+  CHECK(fav_known(b, 10 * min, now, six));
+  CHECK(fav_known(b, 9 * min + six + 29 * min, now, six));
+  CHECK(!fav_known(b, 9 * min + six + 30 * min, now, six));
+  b = r;
+  b.no_game = true;
+  CHECK(!fav_known(b, 10 * min, now, six));
+  b = r;
+  b.part = true;  // a cup, or the look at the coming days, unread or failed
+  CHECK(!fav_known(b, 10 * min, now, six));
+  // No start time: not on its day
+  b = r;
+  b.tbd = true;
+  b.kickoff = now + 3 * 86400;
+  CHECK(fav_known(b, 10 * min, now, six));
+  b.kickoff = now + 5 * 3600;
+  CHECK(!fav_known(b, 10 * min, now, six));
+  b.kickoff = now - 5 * 3600;
+  CHECK(!fav_known(b, 10 * min, now, six));
+}
+
 // Live games on a dark screen: a scan with only other teams' games on.
 static void test_dark_scan() {
   CHECK(dark_scan_shows_team(true, true, false, false, false));
@@ -300,6 +464,176 @@ static void test_board_read_due() {
   CHECK(board_read_due(late + 60000u, next));
 }
 
+// The board's reads over weeks away, by the rules loop(), showing_tick_(),
+// standby_tick_(), start_fav_job_() and start_job_() use. Every
+// read works, and a team's next game is always days off. The order of the
+// checks is copied from there, so a change to it goes here too.
+enum class Play { FAVORITES, LIVE, LIVE_NO_TEAM };
+struct Away {
+  const char *page;
+  Showing is;     // what the page counts as, written out here so showing_now is checked too
+  bool pinned;    // somebody picked it, not After the game
+  bool rotating;  // the owner's rotation has it up
+  bool dark;
+  bool wifi{true};
+  bool wake{false};  // Game-day wake, off as it ships: a dark screen reads only with it on
+  bool take{true};   // Games take over, on as it ships: a picked Flights page reads for the next start
+
+  Showing showing() const {
+    return showing_now(this->page, false, this->pinned, this->pinned, this->pinned, this->rotating);
+  }
+};
+
+struct WeeksAway {
+  static constexpr uint32_t kMin = 60u * 1000u, kSix = 360u * kMin;
+  Play play;
+  uint32_t next{3000};  // the first read's time, as at boot
+  uint32_t read_ms[2]{}, scan_ms{0}, away_ms{0}, standby_ms{0}, tried_ms{0}, game_ms{0};
+  bool ready{false}, picked{false}, dark{false};
+
+  explicit WeeksAway(Play p) : play(p) {}
+
+  void start_over() {
+    this->read_ms[0] = this->read_ms[1] = this->scan_ms = 0;
+    this->ready = false;
+  }
+  // The longest the mode leaves between reads with nothing live
+  uint32_t every() const { return this->play == Play::FAVORITES ? kSix : this->play == Play::LIVE ? 2 * kMin : 180 * kMin; }
+  // True when a read of the board's went out at `now`.
+  bool loop(uint32_t now, const Away &a) {
+    const Showing up = a.showing();
+    const bool watch = up == Showing::PICKED && !a.dark &&
+                       (strcmp(a.page, "Weather") == 0 || (strcmp(a.page, "Flights") == 0 && a.take));
+    const bool was_away = this->picked || this->dark;
+    if (a.dark && !this->dark)
+      this->standby_ms = now;
+    this->picked = up == Showing::PICKED;
+    this->dark = a.dark;
+    const bool away = this->picked || this->dark;
+    if (away && this->away_ms == 0)
+      this->away_ms = ms_stamp(now);
+    if (was_away && !away) {
+      const uint32_t gone = now - this->away_ms;
+      this->away_ms = 0;
+      if (up == Showing::BOARD && this->ready) {
+        if (!board_resumes(gone, false))
+          this->start_over();
+        this->next = now;
+      }
+    }
+    if (!board_read_due(now, this->next))
+      return false;
+    if (!a.wifi) {
+      this->next = now + 500;
+      return false;
+    }
+    if (away) {
+      // A favorite not read yet doesn't wait behind the first one (standby_owed_)
+      bool owed = false;
+      for (uint32_t fetched : this->read_ms)
+        owed = owed || (this->play == Play::FAVORITES && fav_read_due(fetched == 0, fetched, now, kFavDarkRetryMs, kSix));
+      // A picked page that doesn't watch the games reads nothing, dark or lit
+      const bool due = watch ? weather_watch_due(now, this->tried_ms, this->game_ms, false, kSix, false)
+                             : !this->picked && standby_read_due(standby_every_ms(a.wake, 0, 0, 0),
+                                                                 now - this->standby_ms, owed);
+      if (!due)
+        return false;
+      this->standby_ms = this->tried_ms = now;
+    }
+    this->next = now + 1000;
+    if (this->play == Play::FAVORITES) {
+      for (uint32_t &r : this->read_ms) {
+        if (!fav_read_due(r == 0, r, now, kMin, kSix))
+          continue;
+        r = ms_stamp(now);
+        this->game_ms = r;
+        this->ready = true;
+        return true;
+      }
+      return false;
+    }
+    if (!live_rescan_due(now, this->scan_ms, this->every(), false))
+      return false;
+    this->scan_ms = this->game_ms = ms_stamp(now);
+    this->ready = true;
+    return true;
+  }
+};
+
+// Weeks on any page, dark or off Wi-Fi, in any mode, from a restart there or
+// put up later: back on the Scoreboard the panel reads within seconds. The
+// long waits end past where a signed compare turns over (24.8 days) and past
+// where millis() starts over (49.7), counted from a start near its end too.
+static void test_reads_after_weeks_away() {
+  const Showing kBoardUp = Showing::BOARD, kAuto = Showing::AUTO, kPicked = Showing::PICKED;
+  const Away kAways[] = {
+      {"Clock", kPicked, false, false, false},
+      {"Effects", kPicked, false, false, false},
+      {"Smart board", kPicked, true, false, false},
+      {"Flights", kPicked, true, false, false},
+      {"Flights", kPicked, true, false, false, true, false, false},
+      {"Weather", kPicked, true, false, false},
+      {"Smart board", kAuto, false, false, false},
+      {"Clock", kAuto, false, true, false},
+      {"Flights", kAuto, true, true, false},
+      {"Scoreboard", kBoardUp, false, false, true},
+      {"Scoreboard", kBoardUp, false, false, true, true, true},
+      {"Clock", kPicked, false, false, true},
+      {"Clock", kPicked, false, false, true, true, true},
+      {"Scoreboard", kBoardUp, false, false, false, false},
+      {"Clock", kPicked, false, false, false, false},
+  };
+  for (const Away &a : kAways)
+    CHECK(a.showing() == a.is);
+  const Away kBoard{"Scoreboard", kBoardUp, false, false, false};
+  const uint64_t minute = 60u * 1000u, day = 24u * 60u * minute;
+  for (Play play : {Play::FAVORITES, Play::LIVE, Play::LIVE_NO_TEAM})
+    for (const Away &a : kAways)
+      for (bool restarted : {true, false})
+        for (uint64_t days : {1, 24, 25, 26, 40, 49, 50, 51, 60, 75, 100})
+          for (uint64_t from : {(uint64_t) 0, (uint64_t) 0xFFFFFFFFu - 10 * minute}) {
+            WeeksAway w(play);
+            uint64_t now = from, last = from, gap = 0;
+            w.next = (uint32_t) (from + 3000);
+            const auto step = [&](const Away &on) {
+              if (!w.loop((uint32_t) now, on))
+                return false;
+              gap = std::max(gap, now - last);
+              last = now;
+              return true;
+            };
+            if (!restarted)
+              for (; now < from + 10 * minute; now += 1000)
+                step(kBoard);
+            const uint64_t stride = 5 * minute;
+            for (const uint64_t end = now + days * day + 7 * minute; now < end; now += stride)
+              step(a);
+            // Dark with Wake on, every favorite had its turn in the last six hours
+            bool turns = true;
+            if (a.is == Showing::BOARD && a.dark && a.wake && play == Play::FAVORITES)
+              for (uint32_t fetched : w.read_ms)
+                turns = turns && fetched != 0 && (uint32_t) now - fetched <= WeeksAway::kSix + 2 * stride;
+            // A page After the game or the rotation put up keeps the usual reads
+            // going, so there no gap, from before it to after it, may pass the
+            // mode's own wait. Any other page has a read within 5 s of going.
+            const bool reads_on = !a.dark && a.wifi && a.is == Showing::AUTO;
+            const uint64_t back = now, wait = reads_on ? w.every() + stride : 5000;
+            bool read = false;
+            for (; !read && now <= back + wait; now += 500)
+              read = step(kBoard);
+            read = read && turns && (!reads_on || gap <= w.every() + stride);
+            checks++;
+            if (!read) {
+              failures++;
+              printf("FAIL %s, %s%s%s, %s, back after %d days%s: no read\n", a.page,
+                     a.dark ? (a.wake ? "dark, Wake on, " : "dark, ") : a.take ? "" : "Games take over off, ",
+                     a.wifi ? "" : "no Wi-Fi, ", a.pinned ? "picked" : "up",
+                     play == Play::FAVORITES ? "Favorite teams" : play == Play::LIVE ? "Live games" : "Live games, no team",
+                     (int) days, restarted ? ", restarted there" : "");
+            }
+          }
+}
+
 int main() {
   test_plain_rows();
   test_leading_tag();
@@ -312,9 +646,13 @@ int main() {
   test_standby_every();
   test_night_dark_read();
   test_standby_reads_every_favorite();
+  test_watch_reads_every_favorite();
+  test_watch_sees_a_moved_start();
+  test_favorite_known();
   test_dark_scan();
   test_board_resumes();
   test_board_read_due();
+  test_reads_after_weeks_away();
   printf("%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }

@@ -417,7 +417,7 @@ size: {
 },
 color: { light: {}, dark: {} },
 home: {
-left: ["trouble", "keepBar", "guard", "trust", "boardBox", "teamOffer", "nightbar", "showCard"],
+left: ["trouble", "keepBar", "guard", "trust", "noStore", "boardBox", "teamOffer", "nightbar", "showCard"],
 right: ["doCard", "followCard", "upBox"],
 },
 doNow: [
@@ -469,6 +469,7 @@ teams: [
 { name: "When they play", rows: [
 { id: "play", name: "Before and after a game", icon: "clock", say: "How early their game comes up, and how long it stays.", words: "take over kickoff minutes final lock today release stays weather flights early", cards: ["playCard"] },
 { id: "two", name: "Two teams at once", icon: "two", say: "When two of your teams play at the same time.", words: "collide both turns switch jump action score banner higher alternate favorites", cards: ["twoCard"] },
+{ id: "tv", name: "Sync with my TV", icon: "tv", say: "Scores showing up before your TV? Hold them back to match.", words: "delay stream streaming behind late early spoiler seconds wait play youtube cable", cards: ["tvCard"] },
 ] },
 { name: "Other games", rows: [
 { id: "live", name: "Live games", icon: "live", say: "What the panel shows when Home is set to Live games.", words: "leagues sport random best game any switch rotate " + leagueWords, cards: ["liveCard"] },
@@ -488,6 +489,7 @@ display: [
 { id: "games", name: "Games at once", icon: "four", say: "Shows more than one game while more than one is on.", words: "two four multi split screen many look hot seat color wall", cards: ["gamesCard"] },
 { id: "line", name: "Line at the bottom", icon: "tick", say: "What scrolls along the bottom of the panel.", words: "ticker scroll words speed odds play down count", cards: ["tickCard"] },
 { id: "field", name: "Field and win chance", icon: "field", say: "A picture of the game, under the clock.", words: "live pictures strip chart graph", cards: ["vizCard"] },
+{ id: "missed", name: "What did I miss?", icon: "clock", say: "Catches you up when you turn the panel on mid-game.", words: "replay catch up missed scores late fast forward football", cards: ["missCard"] },
 { id: "records", name: "Team records", icon: "rec", say: "Wins and losses under the logos.", words: "wins losses standings", cards: ["recCard"] },
 { id: "celebrations", name: "Celebrations", icon: "star", say: "Fireworks and confetti when your team scores or wins.", words: "confetti fireworks touchdown goal animation flash big plays", cards: ["celebCard"] },
 ] },
@@ -503,7 +505,7 @@ display: [
 ] },
 { name: "The other screens", rows: [
 { id: "clock", name: "Clock", icon: "clock", say: "How the time is drawn.", words: "look face nixie tubes wall dial flip cards ballpark sky digital date", cards: ["clkCtls"] },
-{ id: "weather", name: "Weather", icon: "cloud", say: "For your town.", words: "forecast temperature degrees town zip celsius rain location", cards: ["wxCard", "wxpSet"] },
+{ id: "weather", name: "Weather", icon: "cloud", say: "For your town.", words: "forecast temperature degrees town zip celsius rain location pirate tomorrow.io key source", cards: ["wxCard", "wxpSet", "wxSrcCard"] },
 { id: "flights", name: "Flights", icon: "plane", say: "The planes near your home.", words: "airplane ads-b receiver radar rare take the panel space station", cards: ["flCtls", "flCard"] },
 { id: "effects", name: "Effects", icon: "fx", say: "Moving patterns in place of the scoreboard.", words: "wled fire patterns palette playlist lights", cards: ["fxNow", "fxCard"] },
 { id: "board", name: "Smart board", icon: "board", say: "Four rows of text, often from Home Assistant.", words: "rows text home assistant", cards: ["sbCard"] },
@@ -511,7 +513,7 @@ display: [
 ],
 device: [
 { name: "This panel", rows: [
-{ id: "name", name: "Name and address", icon: "tag", say: "What this panel is called on your network.", words: "nickname ip host rename start", cards: ["nameCard"] },
+{ id: "name", name: "Name and address", icon: "tag", say: "What this panel is called on your network.", words: "nickname ip host rename start own custom local address url", cards: ["nameCard", "addrHelp"] },
 { id: "updates", name: "Updates", icon: "down", say: "New versions of the panel's software.", words: "firmware version install beta upgrade", cards: ["fwCard"] },
 { id: "wifi", name: "Wi-Fi", icon: "wifi", say: "Where the panel gets its scores and updates.", words: "network password internet router ssid change", cards: ["netsCard"] },
 { id: "panels", name: "Other panels", icon: "two", say: "Every Game Day panel on this network.", words: "multiple switch search list", cards: ["pansRow"] },
@@ -577,6 +579,7 @@ plus: '<path d="M12 5v14M5 12h14"/>',
 list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/>',
 clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 two: '<rect x="2" y="6" width="9" height="12" rx="1.5"/><rect x="13" y="6" width="9" height="12" rx="1.5"/>',
+tv: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6"/>',
 live: '<circle cx="12" cy="12" r="2"/><path d="M8 8a6 6 0 0 0 0 8M16 8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>',
 golf: '<path d="M8 21V3l9 4-9 4M4 21h12"/>',
 ufc: '<path d="M7 3h10l4 5v8l-4 5H7l-4-5V8z"/><path d="M9 9l6 6M15 9l-6 6"/>',
@@ -607,6 +610,7 @@ const NOW = {
 "teams/playlists": () => { const p = playingList(); return p ? p.n + " playing" : lists().length ? lists().length + " saved" : "None yet"; },
 "teams/play": () => (S.lockon || 15) + " min before",
 "teams/two": () => (S.collide ? "Take turns" : "The higher team"),
+"teams/tv": () => (S.tv_delay ? S.tv_delay + " s" : "Off"),
 "teams/live": () => (everyAuto() ? leagueCount(liveKeys()) : liveAuto() ? "Follows your teams" : some(liveKeys().map(liveName))),
 "teams/f1": () => ($("#f1LookRow").hidden ? howMany("#f1Card") : picked("#f1Look")),
 "teams/golf": () => howMany("#golfpCard"),
@@ -616,6 +620,7 @@ const NOW = {
 "display/games": () => picked("#games"),
 "display/line": () => howMany("#tickerCtls"),
 "display/field": () => howMany("#vizCtls"),
+"display/missed": () => onOff(S.catchup),
 "display/records": () => picked("#records"),
 "display/celebrations": () => picked("#celebrate"),
 "display/after": () => picked("#afterGame"),
@@ -756,6 +761,9 @@ document.body.innerHTML = `
 <div class="cur"><div><div class="name" id="trustName"></div><div class="lg"><span id="trustText"></span>
 <a href="https://docs.gameday-scoreboard.com/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server" target="_blank" rel="noopener">What to do</a></div></div></div>
 </div>
+<div class="teambar guardbar" id="noStore" role="status" hidden>
+<div class="cur"><div><div class="name">Picture storage wasn't added</div><div class="lg" id="noStoreText"></div></div></div>
+</div>
 <div class="teambar nightbar" id="nightbar" role="status" hidden>
 <div class="cur"><div><div class="name" id="nightName"></div><div class="lg" id="nightText"></div></div></div>
 <button class="btn" id="nightBtn" hidden></button>
@@ -868,6 +876,29 @@ document.body.innerHTML = `
 <div class="ctl"><label>Favorites take over<small>Keeps the panel on your team's game until it ends.</small></label><button class="sw" data-set="favtake" aria-label="Favorites take over"></button></div>
 </div>
 </div>
+<div class="card" id="tvCard" hidden>
+<div class="cbody">
+<div id="tvMain">
+<button class="tvgo" id="tvGo"><i class="tvicon"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="tvfirst"><rect x="3.5" y="5" width="17" height="11.5" rx="2"/><path d="M9 20h6"/></g><path class="tvagain" d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4v5h-5"/></svg></i><span><b>My TV just showed it</b><small id="tvGoHint"></small></span></button>
+<div class="tvnote" id="tvNote" role="status" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="tvbad" d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17v.1"/><path class="tvgood" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 12.2l2.8 2.8L16 9.5"/></svg><div><span id="tvNoteText"></span><small id="tvNoteMore" hidden><span id="tvNoteWait"></span> <button class="linkbtn" id="tvWrong">Wrong play?</button></small></div></div>
+<div class="tvwait"><label for="tvDelay">Scores wait</label><output id="tvDelayVal" for="tvDelay"></output></div>
+<div class="tvslide">
+<button class="btn" id="tvLess" aria-label="Wait 1 second less">\u2212</button>
+<input type="range" id="tvDelay" min="0" max="90" step="1">
+<button class="btn" id="tvMore" aria-label="Wait 1 second more">+</button>
+</div>
+<div class="tvticks" aria-hidden="true"><span>Off</span><span>30 s</span><span>60 s</span><span>90 s</span></div>
+<div class="tvoff" id="tvOffRow"><span>Clock keeps running the whole time</span><button class="btn danger" id="tvOff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5V12M7 6.5a8 8 0 1 0 10 0"/></svg>Turn off</button></div>
+</div>
+<div id="tvAsk" hidden>
+<div id="tvWhich"><b>Which play did your TV just show?</b><p class="hint">The wait counts from your tap, so there's no rush.</p></div>
+<div class="tvcatch" id="tvCatch"><i class="tvicon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17M12 7.5V12l3 2"/></svg></i><div><b>Waiting for the panel to catch up...</b><small>New plays show up below.<span id="tvLeft"></span></small></div><i id="tvBar"></i></div>
+<div id="tvPlays"></div>
+<button class="tvplay later" id="tvLater"><b>Not here yet</b><span>My TV is ahead</span></button>
+<div class="actions"><button class="btn" id="tvCancel">Cancel</button></div>
+</div>
+</div>
+</div>
 <div class="card" id="teamCard" hidden>
 <div class="cbody">
 <div class="ctl"><label for="teamUp">Together, they<small>Turn it on at each panel. Split the games shows a different live game on each. Same games lets each pick alone. Your team's big plays run across them all.</small></label><select id="teamUp">
@@ -903,7 +934,7 @@ document.body.innerHTML = `
 <div class="card" id="golfpCard" hidden>
 <div class="cbody">
 <p class="hint">Pick the scenes the Golf page shows. One stays on screen; more take turns.</p>
-<div class="ctl"><label>Leaderboard<small>The top six racing to the flag, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
+<div class="ctl"><label>Leaderboard<small>Who leads and who's close behind, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
 <div class="ctl"><label>Your golfer<small>The first golfer you follow, while they are on the PGA Tour leaderboard: their place, score and today's round.</small></label><button class="sw" data-golfp="golfer" aria-label="Your golfer"></button></div>
 <div class="ctl"><label>Course map<small>All 18 holes, with every golfer on the board as a dot on the hole they're playing, while a round is on. On the courses the panel has a map of, it's the real course: map data © OpenStreetMap contributors.</small></label><button class="sw" data-golfp="course" aria-label="Course map"></button></div>
 <div class="ctl"><label>Hole cam<small>The last hole your golfer (or the leader) finished, replayed from above with their real score on it. ESPN sends the strokes, not the shots, so where each shot lands is drawn to fit.</small></label><button class="sw" data-golfp="holecam" aria-label="Hole cam"></button></div>
@@ -912,7 +943,7 @@ document.body.innerHTML = `
 </div>
 <div class="card" id="ufcCard" hidden>
 <div class="cbody">
-<div class="ctl"><label for="ufcCards">Fight cards<small>The bouts the UFC page shows on every card.</small></label><select id="ufcCards">
+<div class="ctl"><label for="ufcCards">Fight cards<small>The bouts that can take over from your fighter's result in Favorite teams. The UFC chip in Live games shows every bout.</small></label><select id="ufcCards">
 <option value="main">Main event</option><option value="maincard">Main card</option><option value="all">Whole card</option><option value="off">Off</option>
 </select></div>
 <div class="sub">Fighters</div>
@@ -955,6 +986,11 @@ document.body.innerHTML = `
 <div class="ctl" data-sport="football"><label>Field strip<small>Football: where the ball is and the line to gain.</small></label><button class="sw" data-set="field" aria-label="Field strip"></button></div>
 <div class="ctl" data-sport="football basketball"><label>Win chance<small>Football and basketball: ESPN's favorite after a score or a big swing, with a chart at halftime and the final.</small></label><button class="sw" data-set="winbar" aria-label="Win chance"></button></div>
 </div>
+</div>
+</div>
+<div class="card" id="missCard">
+<div class="cbody">
+<div class="ctl"><label>Play the scores you missed<small>Football, with one game on the screen: the live score, then the scores since you last looked, then the live game again. Also after 5 minutes on another screen. A new score ends it at once.</small></label><button class="sw" data-set="catchup" aria-label="Play the scores you missed"></button></div>
 </div>
 </div>
 <div class="card" id="recCard">
@@ -1068,7 +1104,7 @@ document.body.innerHTML = `
 <p class="hint" id="wxPlace" hidden></p>
 <p class="hint" id="wxRead" hidden></p>
 <div class="ctl" id="wxOnRow"><label>Weather card</label><button class="sw" data-set="wxon" aria-label="Weather card"></button></div>
-<p class="hint">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.</p>
+<p class="hint" id="wxGoes">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.</p>
 </div>
 </div>
 <div class="card" id="wxpSet" hidden>
@@ -1079,6 +1115,22 @@ document.body.innerHTML = `
 <div class="chips pgchips" id="wxpUnitChips" role="group" aria-label="Degrees"></div>
 <div class="pgsub" id="wxpLineSub">Bottom line</div>
 <div class="chips pgchips" id="wxpLineChips" role="group" aria-label="Bottom line"></div>
+</div>
+</div>
+<div class="card" id="wxSrcCard" hidden>
+<h3>Weather from</h3>
+<div class="cbody">
+<div class="chips pgchips" id="wxSrcChips" role="group" aria-label="Weather from"></div>
+<p class="hint">Pirate Weather and Tomorrow.io each need a key from a free account of your own.</p>
+<div id="wxKeyBox" hidden>
+<div id="wxKeyNew">
+<label class="fl" for="wxKey"><span id="wxKeyName"></span> key<small><a id="wxKeyGet" target="_blank" rel="noopener">Get a free key</a>.<span id="wxKeySlow"> A new key can take 20 minutes to start working.</span></small></label>
+<input type="password" id="wxKey" class="field" maxlength="63" autocomplete="off" autocapitalize="off" spellcheck="false">
+<div class="actions"><button class="btn primary" id="wxKeySave">Save</button></div>
+</div>
+<div class="ctl" id="wxKeySet" hidden><label>Key saved</label><button class="btn" id="wxKeyClear">Clear</button></div>
+<p class="hint" id="wxOwn" hidden></p>
+</div>
 </div>
 </div>
 <div class="card" id="flCtls" hidden>
@@ -1092,7 +1144,7 @@ document.body.innerHTML = `
 <div class="chips pgchips" id="flRadChips" role="group" aria-label="Within"></div>
 <div class="pgsub" id="flRareSub">Rare planes</div>
 <div class="chips pgchips" id="flRareChips" role="group" aria-label="Rare planes"></div>
-<p class="hint" id="flTakeHint" hidden>Shows a rare plane over any screen for 20 seconds, up to 3 times an hour. Never during your teams' games.</p>
+<p class="hint" id="flTakeHint" hidden>Shows a rare plane over any screen for 20 seconds, up to 3 times an hour. Never during your teams' games, and never in Live games or a sport playlist while you have a favorite team. To spot one, the panel reads your own receiver every 10 seconds, or adsb.lol every 5 minutes without one.</p>
 <div class="pgsub" id="flKindSub">Which planes</div>
 <div class="chips pgchips" id="flKindChips" role="group" aria-label="Which planes"></div>
 <p class="hint" id="flRareHint">Notable adds NASA and government planes and standouts like the A380 and 747.</p>
@@ -1143,10 +1195,23 @@ document.body.innerHTML = `
 <label class="fl" for="nick">Nickname<small>A name for this panel, like Living room.</small></label>
 <div class="named"><input type="text" id="nick" class="field" placeholder="Living room" autocomplete="off" enterkeyhint="done"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.500 4.500l3 3L8 19z"/><path d="M14 7l3 3"/></svg></div>
 </div>
-<div class="ctl"><label>Address</label><span class="val" id="ip"></span></div>
-<div class="ctl"><label>Name</label><span class="val" id="hostname"></span></div>
+<div id="ownRow" hidden>
+<label class="fl" for="ownAddr">Your own address<small>Optional. Pick a name and open this page at it in a browser on your Wi-Fi.</small></label>
+<div class="ownline"><div class="ownbox"><input type="text" id="ownAddr" class="field" placeholder="my-scoreboard" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"><span>.local</span></div><button class="btn primary" id="ownSave">Save</button></div>
+<div class="ownnote" id="ownNote" role="status" hidden></div>
+</div>
+<div class="ctl" id="ownIs" hidden><label>Your address</label><span class="val" id="ownName"></span></div>
+<div class="ctl"><label>Original address</label><span class="val" id="hostname"></span></div>
+<div class="ctl"><label>IP address</label><span class="val" id="ip"></span></div>
 <div class="ctl"><label>Show how to connect when the panel starts<small>Holding the panel's button always shows it, with a code to scan.</small></label>
 <button class="sw" data-set="bootaddr" aria-label="Show how to connect when the panel starts"></button></div>
+</div>
+</div>
+<div class="card" id="addrHelp">
+<div class="cbody">
+<h3>Address not opening?</h3>
+<p class="hint">Some phones can't open addresses that end in .local, and a VPN can block them. Use the IP address there.</p>
+<p class="hint">If your router lets you name the panel, one word like scoreboard works in a browser too, at http://scoreboard.</p>
 </div>
 </div>
 <div class="card" id="pansRow" hidden><p id="pansHint"></p><button class="btn" id="pansOpen" aria-haspopup="dialog">See the panels</button></div>
@@ -1962,8 +2027,8 @@ const held = {};       // key -> {v: the value as the state document has it, ack
 const ref = (key) => ({ l: key.split(":")[0], id: Number(key.split(":")[1]) });
 const stateForm = {
 mode: Number, rotate: Number, rotsec: Number, lockon: Number, release: Number, collide: Number,
-down: (v) => v === "1", count: (v) => v === "1", match: (v) => v === "1", play: (v) => v === "1", odds: (v) => v === "1", leaders: (v) => v === "1", scores: (v) => v === "1", opp: (v) => v === "1",
-celebrate: Number, bigplays: (v) => v === "1",
+down: (v) => v === "1", count: (v) => v === "1", match: (v) => v === "1", play: (v) => v === "1", odds: (v) => v === "1", leaders: (v) => v === "1", scores: (v) => v === "1", catchup: (v) => v === "1", opp: (v) => v === "1",
+celebrate: Number, tv_delay: Number, bigplays: (v) => v === "1",
 best: (v) => v === "1",
 bootaddr: (v) => v === "1", today: (v) => v === "1", jump: (v) => v === "1", banner: (v) => v === "1", favtake: (v) => v === "1",
 countdown: (v) => v === "1", top25: (v) => v === "1", news: (v) => v === "1", gameleaders: (v) => v === "1",
@@ -1973,7 +2038,7 @@ const pairs = new Map(v.split(",").map((p) => p.split(":")));
 return ((S && S.cards) || []).map((c) => (pairs.has(c.id) ? Object.assign({}, c, { on: pairs.get(c.id) === "1" }) : c));
 },
 cdname: String, cddate: (v) => (v === "none" ? "" : v),
-town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number, clklook: Number, clkdate: (v) => v === "1",
+town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number, wxsrc: Number, clklook: Number, clkdate: (v) => v === "1",
 leaderboards: (v) => {
 const m = lbParse(S && S.leaderboards);
 for (const [sport, keys] of lbParse(v)) m.set(sport, keys);
@@ -1994,7 +2059,7 @@ return name ? Object.assign(r, { name }) : r;
 }),
 lists: (v, slots = favSlots) => v.split(";").filter(Boolean).map((p) => {
 const [n, refs] = p.split("=");
-const keys = (refs || "").split(",");
+const keys = listToks(refs);
 return Object.assign({ n, f: slots.map((k, i) => (k && keys.includes(k) ? i : -1)).filter((i) => i >= 0) }, listOpts(keys));
 }),
 list: Number,
@@ -2056,6 +2121,10 @@ const r = await fetch("/gameday/state?_=" + left, { cache: "no-store", signal: c
 reached = true;
 answered();
 if (!connected && !restart && Date.now() - streamAt > 10000) connect();
+if (r.status === 403 && ownHere() && !ownBusy && !ownLeaving) {
+stopped = true;
+location.replace(ownUrl(S.name) + "/" + location.hash);
+}
 if (r.ok) {
 D = await r.json();
 const ages = D.ages;
@@ -2103,7 +2172,7 @@ fetchState();
 });
 const setRequest = (params) => {
 if (params.fxlists !== undefined) {
-const doc = { schema: 1, fxlists: fxFromText(String(params.fxlists)) };
+const doc = { schema: 1, fxlists: fxFromText(String(params.fxlists), true) };
 return ["/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc) }];
 }
 if (params.lists === undefined) {
@@ -2117,7 +2186,7 @@ const doc = {
 schema: 1,
 lists: String(params.lists).split(";").filter(Boolean).map((p) => {
 const [n, refs] = p.split("=");
-const toks = (refs || "").split(",").filter(Boolean);
+const toks = listToks(refs);
 const o = listOpts(toks);
 const e = { n, t: toks.filter((t) => t[0] !== "@") };
 if (o.days) { e.days = o.days; if (o.start !== o.end) { e.start = o.start; e.end = o.end; } }
@@ -2126,7 +2195,7 @@ if ("today" in o) e.today = o.today;
 if (o.color) e.color = o.color;
 if (o.icon) e.icon = o.icon;
 e.lg = o.lg;
-return e;
+return sayWas(e, toks);
 }),
 };
 if (params.list !== undefined) doc.list = Number(params.list);
@@ -2697,6 +2766,147 @@ $("#teamWordNew").hidden = !!S.teamword_set;
 $("#teamWordSet").hidden = !S.teamword_set;
 renderOffer();
 };
+const TV_SYNC_S = 90;  // kTvSyncMs
+const tvDelay = $("#tvDelay");
+let tvDragging = false;
+let tvTapped = 0;  // when this page sent the tap; 0 for one from somewhere else
+let tvSent = false;  // sent, and the panel hasn't told of it yet
+let tvOwed = false;  // tapped here, or this page asked about it: it says how that ended
+let tvTap = 0;  // the panel's time for the last tap it told of
+let tvTimer = 0;
+let tvSig = "";
+const tvSeconds = (n) => n + (n === 1 ? " second" : " seconds");
+const showTvDelay = (n) => {
+const text = n ? n + " s" : "Off";
+$("#tvDelayVal").textContent = text;
+tvDelay.setAttribute("aria-valuetext", n ? tvSeconds(n) : "Off");
+tvDelay.style.setProperty("--at", n / 90);
+tvDelay.classList.toggle("on", n > 0);
+};
+const setTvDelay = (n) => {
+tvOwed = false;  // set by hand, so what came of the last tap is old news
+setGD({ tv_delay: Math.min(90, Math.max(0, n)) });
+};
+tvDelay.onpointerdown = () => {
+tvDragging = true;
+const end = () => {
+window.removeEventListener("pointerup", end);
+window.removeEventListener("pointercancel", end);
+setTimeout(() => { tvDragging = false; renderTvSync(); }, 0);
+};
+window.addEventListener("pointerup", end);
+window.addEventListener("pointercancel", end);
+};
+tvDelay.oninput = () => showTvDelay(Number(tvDelay.value));
+tvDelay.onchange = () => { tvDragging = false; setTvDelay(Number(tvDelay.value)); };
+$("#tvLess").onclick = () => setTvDelay(S.tv_delay - 1);
+$("#tvMore").onclick = () => setTvDelay(S.tv_delay + 1);
+$("#tvOff").onclick = () => setTvDelay(0);
+$("#tvGo").onclick = async () => {
+const before = [tvTapped, tvOwed];
+const now = tvTapped = Date.now();
+tvSent = tvOwed = true;
+if ((await setGD({ tv_sync: 1 })) || tvTapped !== now) return;
+tvSent = false;
+[tvTapped, tvOwed] = before;
+renderTvSync();
+};
+const tvAnswer = (params) => { tvOwed = true; setGD(params); };
+$("#tvWrong").onclick = () => tvAnswer({ tv_reject: 1 });
+$("#tvLater").onclick = () => tvAnswer({ tv_pick: -1 });
+$("#tvCancel").onclick = () => setGD({ tv_sync: 0 });
+const tvSince = () => {
+const from = tvTapped || (S.tv_sync.tap || 0) * 1000;
+return from ? Math.max(0, (Date.now() - from) / 1000) : null;
+};
+const tvRow = (e, i, waiting) => {
+const row = el("button", "tvplay");
+const what = el("b", null, e.text);
+if (e.kind === "score") what.prepend(el("i", "tvscore", "Score"), " ");
+const sync = S.tv_sync;
+const under = [e.kind === "score" ? sync.away + " " + e.away + " \u2013 " + sync.home + " " + e.home : e.down, e.clock];
+const words = el("span");
+words.append(what, el("small", null, under.filter(Boolean).join(" \u00b7 ")));
+row.append(words, el("span", null, waiting ? -e.ago + " s after" : e.ago + " s ago"));
+row.onclick = () => tvAnswer({ tv_pick: i });
+return row;
+};
+const renderTvPlays = () => {
+const sync = S.tv_sync;
+const waiting = sync.result === "waiting";
+const since = waiting ? tvSince() : null;
+let plays = (sync.scores || []).map((e, i) => [e, i]);
+if (waiting) plays = plays.reverse();
+const sig = JSON.stringify([sync.result, sync.scores]);
+if (sig !== tvSig) {
+tvSig = sig;
+$("#tvPlays").replaceChildren(...plays.map(([e, i]) => tvRow(e, i, waiting)));
+}
+if (!waiting || !plays.length) return;
+const top = $("#tvPlays").firstElementChild, ago = plays[0][0].ago;
+const fresh = since !== null && since + ago < 10;
+top.classList.toggle("fresh", fresh);
+top.lastElementChild.textContent = fresh ? "just now" : -ago + " s after";
+};
+const tvTick = () => {
+if ($("#tvAsk").offsetParent) tvOwed = true;
+const since = tvSince();
+const left = since === null ? null : Math.max(0, Math.ceil(TV_SYNC_S - since));
+$("#tvLeft").textContent = left === null ? "" : " " + left + " s left";
+$("#tvBar").style.width = left === null ? "0" : (left / TV_SYNC_S) * 100 + "%";
+renderTvPlays();
+};
+const renderTvSync = () => {
+const sync = S.tv_sync;
+$("#tvCard").hidden = S.tv_delay === undefined || !sync;
+const waiting = !!sync && sync.result === "waiting";
+if (waiting && !tvTimer) {
+let n = 0;
+tvTimer = setInterval(() => {
+tvTick();
+const since = tvSince();
+if (++n % 3 === 0 && !document.hidden && (since === null ? n : since) < TV_SYNC_S + 6) scheduleState(0, false);
+}, 1000);
+} else if (!waiting && tvTimer) {
+clearInterval(tvTimer);
+tvTimer = 0;
+}
+if ($("#tvCard").hidden) return;
+if (sync.tap && sync.tap !== tvTap) {
+if (Date.now() - tvTapped > (tvSent ? 15000 : 5000)) { tvTapped = 0; tvOwed = false; }
+tvSent = false;
+tvTap = sync.tap;
+}
+const asking = waiting || sync.result === "pick";
+$("#tvMain").hidden = asking;
+$("#tvAsk").hidden = !asking;
+if (asking) {
+$("#tvWhich").hidden = waiting;
+$("#tvLater").hidden = waiting;
+$("#tvCatch").hidden = !waiting;
+tvTick();
+return;
+}
+const n = S.tv_delay;
+const synced = sync.result === "set" && n > 0 && sync.matched;
+$("#tvGo").classList.toggle("again", !!synced);
+$("#tvGoHint").textContent = synced ? "Tap again to re-sync" : "Tap right after any play on your TV";
+const note = synced ? 'Synced to "' + sync.matched.text + '".'
+: tvOwed && sync.result === "ahead" ? "Your TV is already ahead, so there's nothing to sync."
+: tvOwed && sync.result === "none" ? "Nothing new came in. Try again after the next play." : "";
+$("#tvNote").hidden = !note;
+$("#tvNote").classList.toggle("ok", !!synced);
+$("#tvNoteText").textContent = note;
+$("#tvNoteMore").hidden = !synced;
+$("#tvNoteWait").textContent = "Scores wait " + tvSeconds(n) + ".";
+if (!tvDragging) {
+tvDelay.value = n;
+showTvDelay(n);
+}
+$("#tvLess").disabled = n <= 0;
+$("#tvMore").disabled = n >= 90;
+$("#tvOffRow").hidden = n <= 0;
+};
 $("#celebTry").onclick = () => {
 const first = ((S && S.favs) || []).find((f) => f && f.id && !f.btn);
 setGD({ celebnow: first ? refKey(first) : "panel" });
@@ -2824,7 +3034,9 @@ releaseSelect.value = v;
 }
 if (document.activeElement !== celebrateSelect) celebrateSelect.value = String(S.celebrate === undefined ? 2 : S.celebrate);
 $("#recCard").hidden = S.records === undefined;
+$("#missCard").hidden = S.catchup === undefined;  // firmware from before the setting
 if (document.activeElement !== recordsSelect) recordsSelect.value = S.records || "always";
+renderTvSync();
 renderTeamUp();
 if (document.activeElement !== collideSelect) {
 collideSelect.value = String(S.collide || 0);
@@ -3143,12 +3355,51 @@ const town = $("#town");
 const postTown = () => saveBoxes([town], { town: town.value.trim() });
 $("#townGo").onclick = postTown;
 town.onkeydown = (e) => { if (e.key === "Enter") postTown(); };
+const WX_OWN = { 1: ["Pirate Weather", "https://pirateweather.net/"], 2: ["Tomorrow.io", "https://www.tomorrow.io/weather-api/"] };
+const wxOwnName = () => (WX_OWN[S.wxsrc] || ["Your source"])[0];
+const wxKey = $("#wxKey");
+const postWxKey = () => {
+const v = wxKey.value.trim();
+if (!v) return;
+if (!flTextOk(v)) return toast("The key can't have spaces.");
+wxKey.value = "";
+setGD({ wxsrc: S.wxsrc, wxkey: v }).then((ok) => { if (ok) toast("Key saved"); });
+};
+$("#wxKeySave").onclick = postWxKey;
+wxKey.onkeydown = (e) => { if (e.key === "Enter") postWxKey(); };
+$("#wxKeyClear").onclick = () => setGD({ wxsrc: S.wxsrc, wxkey: "" }).then((ok) => { if (ok) toast("Key cleared"); });
+const wxGoesUsual = $("#wxGoes").textContent;
+const wxOwnText = () => {
+if (!S.wxkey_set) return "Until you save a key, the weather is from the usual sources.";
+const w = S.wx || {};
+const st = w.own;
+if (st === undefined || st === 200) return "";
+const src = w.trouble ? undefined : w.src;  // whose forecast is up; with trouble, none is
+return (st === 401 || st === 403 ? wxOwnName() + " didn't take the key." : st === 429 ? "This key's free calls are used up for now."
+: wxOwnName() + " didn't answer.")
++ (src === undefined ? " There's no forecast until a source answers." : src === "pirate" || src === "tomorrow" ? " The panel shows its last forecast until a source answers."
+: " The weather is from the usual sources until it works.") + " The panel keeps trying.";
+};
 const mins = (s) => Math.max(1, Math.round(s / 60));
 const ago = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "a minute ago" : `${mins(s)} minutes ago`);
 const renderWeather = () => {
 $("#wxCard").hidden = S.town === undefined;  // firmware from before the card
 if (S.town === undefined) return;
 fillBox(town, S.town || "");
+$("#wxSrcCard").hidden = S.wxsrc === undefined;  // firmware from before the setting
+wxSrcPick();
+$("#wxKeyBox").hidden = !S.wxsrc;
+$("#wxKeyNew").hidden = !!S.wxkey_set;
+$("#wxKeySet").hidden = !S.wxkey_set;
+$("#wxKeyName").textContent = wxOwnName();
+$("#wxKeyGet").href = (WX_OWN[S.wxsrc] || ["", ""])[1];
+$("#wxKeySlow").hidden = S.wxsrc !== 1;
+const own = S.wxsrc ? wxOwnText() : "";
+$("#wxOwn").hidden = !own;
+$("#wxOwn").textContent = own;
+$("#wxGoes").textContent = S.wxsrc && S.wxkey_set
+? `Your town's place on the map and your key go to ${wxOwnName()} for the forecast. Open-Meteo finds the town, and the usual sources fill in when ${wxOwnName()} can't be used.`
+: wxGoesUsual;
 const w = S.wx;
 const place = $("#wxPlace");
 const read = $("#wxRead");
@@ -3167,6 +3418,8 @@ read.textContent = `Read ${ago(w.read_s)}: ${w.temp}°${w.unit || "F"}, ${w.cond
 if (w.held) read.textContent += " The next read waits for the game to end.";
 else if (w.trouble) read.textContent += " " + troubleLine(w.trouble);
 else if (w.read !== 200 && w.read !== -1) read.textContent += ` The last read failed${retry}.`;
+const credit = wxCredit(w);
+if (credit) read.append(" ", credit, ".");
 } else if (w.held) {
 read.textContent = "Not read yet: waiting for the game to end.";
 } else if (w.read !== -1 || w.trouble) {
@@ -3224,6 +3477,7 @@ const LOOK_PICS = {
 wx1: "data:image/png;base64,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",
 wx2: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAMFBMVEX////Nys3/vlqsts17sv+UobRSqv+DkaRqmd5zfZRSgb1ibYNBaZRKWXM5SGIAAADlFXK6AAAC4UlEQVR42sWXzW7aQBSFPzuRKouQuih7RsO+ZsE2EuoL5BWyqpfxNk/Asmx5jz5ApG4jFXXvyOqq6iIKhuK0ItwujI1tsDHQn1lYM2Pf43vOHN8ZG8JxzeRfA0yMIwHaYufGp7sCjJVI8Ys3FSsCzPqc3e2TkSGZUM4+9iGPkGYg8WViy3aAWX89eV8BULoKmfhcP+Ff5pdEg1kCqFgGswM06GEqWH5VwDLIqGBIJvNyCjNMFb+/yhuT1+VOjENXTZcA2E+lGvR1jsJF7QQSALMOBVvKPyaVp2DWTiBdRpWjoHr3ORMYUpbAKoNekYLu7VUPZnqDgk7cKCJCRdk6BXinihQeuNgjg7naWAVdu9LEz22hwHU9gFPg2mSTgvpePwPz71DITEhJPUwoKBMUhg0ysQF5Ug+ob3tSMGyILxiHUDCy1f5NgcIuAGVCfrewqRufUCjsV2sK00531UluTTt0Ol06GYBrtF0sw4mRLv1xAfvS7zZ9pn4387FUNEck1E6onVAk1E4y54QS96UI8Lkw1loccRxxQklCtEgoolcPFFcrAMhk3fTX/U8xb7/LJfgl23sA4xiFjGrTTgzW3X3AuIOgAND0x82MlEWQTd0+yNUWEUWL1iIioU7VEBHZ3Kx+NDjkfPBycuQha5lXf3wIQFb9YG+ARV79YD8NXk6An6/W8u0hpJkKsKCRcl/Ht1S88dUAaGxzMudfaEEQtioBFlVO5lGFikdVBdAod3L4lhbnVSIUjfwss+ywPZlIW9oTaZcUjI3iu6CwAuctCHda+WAnJ0Y62MkZgMOcnIh4Jb/kOSNk/WbIcU7edvr9kz9dkRfV1GDV5u9FRObp+CbXF5H3N/O4U2akkRd5WLgeEHmA5+F6kQvgAdYAdwcFa4CLNQCsQRQxHEYjboe1NXCHkccwEcCyAFywgCgColtGlb99ozSc9L0jvNUtsIbRrlUYeDHbuIflWq73H31Qo/0GXwEwRzCNTl0AAAAASUVORK5CYII=",
 wx3: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBMVEX////Nys3/vlqgq8CUkZRUmdAIsOIIquYIo+oAvtkAtuUAsuZndpBKWXMIUnkAanQAZXMAYXEAXXcAWXUAW2QAUm0AUlwATF8sR2QASGAARF4ARU4AQFYAPFUAPkYAN0wANUEANjgAMD8AMDEALDkAKDQAKSkAJC4AICoAISAAHCMAGB0AFCAAFBgAFBAAAAAaQTNXAAADJElEQVR42tWZDVvaMBCA0whPFQsioGN2fkzZUDaX///vltzl4/LRktpKt/ep12spvTeXgDzAxMiw/Et5wyHvKcC0A0Mg0Xfm/KgAjwXUszg+N3I7O4MAu1hAB6bbwp0FBl+KdoCTB+CQu71X3uELGAlBO8Cj23lD4na05HG/Ny31rUFCwLXS9JLTDsRTwIXtuWioHddPC9D6tgN0SOTOPGy4PyMiKTCZQIBdQsCrH60Bgb3wFhuc89eASC8/KSDrVhUEtSMCevUH9QdGDbwimB7QoX+mgOp8VSUMTiaA45/PIcAOZ6FFoCgKl/cVgKmfE2A1tL8VF7gVCZ/u4PDn2y0EtVNncgSsRdGrD6r+1mN+XACGrGNfAWmwjQRERgd02f4CH/h3bNYA9mEwgQq2j3we6F8YmMI2gsDUF6hGEwgOTycg/gGByl8NpxfQcz8dRaDSAsEaPJ3A1N9PRxMQYwmEi0+M/TLsJjCzwe5OLTDTQccRBQbvAMv5KDqTYBh+DUguFB1WQRslxtLluQKG3gKlsFuOAbtCMhyyMFXL7A4skatGkW7vFGWp2l+W+Wtgs7lWEAtvRi5gimadeiDKLotwg1xrrhzGQP7NLHkCZX4LjMDGiSyDWZE4gUvLUC/DW8R3cLMiIemSCFyWhkEEbmORlePaSZlTRKCZbIG6TipQlzWwStAicG5pFqh9pMEXjaku0xvD2mKdklJa7TzBEQGJEXAqjpsE60acynmjCntAYo/6ziFL26RVJqkms9VqoQkt2HfJg0ddNzpRqbuvGtShuTlOSS0WvgoIGJ6enh4a+BaiFFyWRhsSWZBaUNgLEGiESINHwBndW1CD5ubY1w29PAHLbrdrVbE8ZnCfwPmhDfuJvMTsWnm2oBDNzXGOlBEg/IiROpjsOvGcIBRibz6v7ewt0sZlafY5euyA6PqHtySvfdknQEv2HnE4/AK02gFTes5k/nUR5JFmNfYHeT8VvwPYf/Sz3XgC6icWAd9t49Z8oQ4513YSUBsG/Iq9UVSHjGu7TkGWgOvA4AKZbf2sKYAbkdHldGAUARz4ZDK8wGfyF/Co2Evee40OAAAAAElFTkSuQmCC",
+wx4: "data:image/png;base64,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",
 fl1: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBMVEX///9B4v/FwsX/sgCUkZR73v8An0IAlD4AiTkAgTkAdjEAbTEAbSkxWWoAYykAWSAAVSB7UABiRABBQEEjSFMAUCAATCAASCAASBgARBgAQBgAPBgoLBsAOBgANBgANBAAMBAALBAAKBAAJBAAJAgAIAgAHAggGAAAGAgAFAgAEAgAEAAADAAACAAABAAAAABjrC30AAAEeUlEQVR42s2Zi3aiMBCGg6JSba203j0q1prqWpv3f7vN/YKZEAW7y7EBgfJ//DMEM0Gk5vJe8//RfwywMEsFAGKLWSNzUbNb7FQt0ucgWJxvYPerF0CquGupjwyF5zsA0O0aNWwz3Qpg3SgR1sQA9LrdAfEAAAhBAFICMNoIBOj1RqPBwAvAEPwAIqhm7eaAtWEYAYBebzIZjV4hAA9CMAeM0aiUlEAIetMpAxjBABThDgDXCOdRsQGybDYVBMYC7HtCagP4kzDL5vNZ2QJMKgiaA8iyxWI+kwQ6DTGpIPAAEKR7JPvBK+0vd0RZtlwyAhGE1yCATdBYV/y0WioCboEL0AEzsSmAp9XKIVAWAACGoCGA/nq9NgSWBQKg0wEJmgLYGgJhgUxDLPU7nYcC9IvtdqMIeBC4BYVYfCHQBBQgJfwvTflGuZVHgwCDPpXZKhNkELpcmTlAD3bAJ4EBcBkh5GnTCIDdbscQNobgKRNZAOaAsgACSG8AeH7++OAIzARB0KdBsABeqA2ABe9CMHUCYe9RWyGAz/1eIWw4QX8us0AAjFlT+C3QAEzavetU7qkEGB4OB4EgTRgs6aMwKQFcExgArkjATEjDAMMjxvhw+FQIm2cWBUqgAMYCwE/QBMDpeDwyBGYDRRhu14xAWMAANurkAgTwPoY2RghgdP5zUgzUht2wYGFYzrkFFGBPKgDqdkST7+/v8/nEIBjDK3NhywmoBe7bsHgEwOzn53K5SAjKMDlQFzjBbFIBwAjqA4j+5IdhcIj5kdqwpwir5fQXAYjEuKwoxYkyUIQ1JSj9ICkeDCAkKAaFwIfddhkF0KILa9UWX/iGaW4CkG5cznhnja0CAOxjGqHv2QcBYGcpnG8UIHAU6xC0iJKxHWixthW2AHaA5GyJccDWVnFw5O8DyHPVVAIoZcvsW0Lgl2DKbdoT5pEAMuH0obuTUGrkGiD/zX7AAmD67TbtiB4O4I9BzvXb7SBA5LtA1CaiAYQKl2UhsAGgt2GpJuMMPqX27QC+HAAAzA2KMoxuDEC5QwsCaAt4DgT0TQiQfUE+TLZKIMKQ0G9CgCAnbySv0pc5YPuNNENkCK4BFMFbnmNYXwNIu62/qxBUAAAE1AHzeyAwLlD1Ty3mSUICJQEiXgsIH5cZgKIIjIxqVZ0RUP7jI8IvPTYkobFhA6NjoBD8pUfHJDQ6rlWPR97inxyKfkE1olJ94Lr21RAAiQPwdT+yMoxCfZDD5xBYo3FcoW/6AdnjI6tTLj+QwQgtHH1NgCv0dQjkB90PsLgKQSeyToi058QXgkgAh6AC4KpSev0OVDd/A4B1WREB3sbUimvNiCH/hV9UJsRUyxucNdOXHsMhWDx02k7f3RgA8M2YkCSBLu8eYOclVWGSCmNvDvjnjPhlxbWTRDWWamJoEnGmtRP5pgylAy+Rs2YGwEKxbzmxHEncHd5E5UIbAREzb2hpsztL3BCUeaRJJGLmdBw5c6rcl0oggLNKmpw7ThLTlBywHRc3T9ws+eez538BJuAQlClhGiEAAAAASUVORK5CYII=",
 fl2: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBMVEX////u6vZB4v/FwsWwwu60srSsvu6svtWgteiHoNeUkZRzkc1qicU5gb05fb0xebQxdbQxcbQpbawpaawpZawgYaQgXaQgWaQYVZwYUJwYTJQQSJRBQEEpPFoQRJQQQIsIPIsIOIsIOIMINIMIMHsILHsILHMIKHPNHCkICBAAJGoAIGoAIGIAHGIAGFoAAABUD0lEAAACiUlEQVR42u2Wi1bcIBBAZ0GbNl1ttVWrru9HTVub//+7BhgCww4hbkI4p8frhoRHmJuB5Ah/CwO731rNI/C6C5XmdQ5g1xvnCd8J/FmOimuE38thFi5ohF9LUm03LSvAAD8LA88cLx3Py8ALLGgATzzK4GkJ4JFHCbysHvMTE9AGq2HmEXhgWY3mYSJJgavh39VUBViv1587Pmk+Kj7s7d2v3sT9BOCOZTvIfk/YczcJuI3Cx98yu50G3IxChd5obmYGrsew7wSuZwYuR4DZv8wBXKTB+BdZgPMkJvx5JuBHYeBskOosN3A6iPk/8jQjcJKgOskLfC8MfFueRoMVOOYwQ5rjPJDJ4YgDBY5mIpiNVOGrAUOytQHGDQtmI1X4YsCQQY00EvwB0e6GGexmNScwp8PGP9Nac8hAhkfa+56GnZUIHDT+mdb6anPgIMMj7cF0/KzQFqYTAFAWugTXqhpMR2t7DbU56lpfhCX2vkUAglKHsxL02gjoMCYQU9ZzCNBMeCJRgTqPADgJ11fjn1sIv8VeDSHUIZyAXmssiQB4+6ENBFRo+tQ1tiQFVGz8dZdDGYBwGewmrOtehV+OZAaE0hCpJcgpILAMBFrz6uFL572AI15DX2NEBszzi7bAh0gIfHhhMlD+S/gu8L8ISNkdyUGMgJTq1hYLKcmMtKQXOqK7lczvT5kUaMNfP3a73Q3QV65o0Z/tNIURltwS+PZBBiSm1j25/zi63RQuDc7BqulsebKhgB/aLYS0k/RlYGDbpZtXBhsCnzkhIL3cBo8QWwLv8JegJWlyjd4SRAXsZgu2dWQTul1HN6EdF+xQ6xkR2OGNm/Gm9y9heQFRiA1STAATsCmegX93hiQ4I2p8FQAAAABJRU5ErkJggg==",
 fl3: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAIVBMVEX////u6vb/sgCsqrRB0kGUkZQAedViYWIpPFrFABgAAAD5QH4GAAACuUlEQVR42u2WsW7bQAyGvxiW6mrrK/gV+gIdunnRIg2eblKATAEyRKNGd/MUwJo4eZCWW7R1yFNdlbug6CDJlm3ZseshQVFCBHwnkkf+x5/yTcJ1MuLqAFYsYnObY3NysWKRo+Y5ViwgNheEHEas5+SsExLxfZuo9fyEv01kPQcsJFhsIl0JVi7K28cHH2xTAgm+IlddqDknS2iPVMAaRviNI0nzplsOS7J5vwZQm1uY54C1fi6A/0b+uVjbmitu3r0Prpab1ZUBxl/enwvXlnCm3esz349kkFJndZrS15Q6OzB9PpFBtqizuqeDdq/HMBgwH9zj5zkYZJPjOJTl7nrVBkhb15RFWgMpk26v730Y8JZVd41ZmpEtsowsg0V2NIf7TzvP4+09Y5ikk8miXgDQFTBJB0tZ7j4/+LXfSMcPX3Y/ptPpdLqFYQRkAyUfRPq86rXu7+3eeANg3Wp6LIcmwg9g/NCjc3FZ678sYfzt6+Vc6EPxcAUbX4DHa+i83Pe/GIMPOJE+wkw0igIghuBJUXTrQ4kJpNNeBqqQ5oNbCKoQtVnviwkK02m/hO64N+8zkHMwUK2W6OavzClxDRfi7nBVxAYwgIuGiwhMHBxk0NVsAlDSKDgHyG7WSkxQmMDE4NClptwpQQkENKq15w0k0KJVACXejEjv01lMo6EHYHdBUMUgiDGAUW+3jAn6thGuahpJ4u0NSkxh2vVMhwL9njAxgYk3QHqh29I5/gtW6/D/PPhAAVR7xz0+olBnB2iGw13RecilGbQMMQBxfFZTD2JwBxAEKjg5QUrttCs1UOJ26GzkcDINSEQ1IwJcpKuZi/QmwN7Bxgz6exBWHoBXhmjcwTUKp6F0ITNcWJYu0i6kghHGgOIp7lxMA8ZwgAoNFVHUpnMxG3XoqlCHQBm5Kiyjf4HOfwCdZh+yLYNNZgAAAABJRU5ErkJggg==",
@@ -3299,15 +3553,20 @@ g.fillText(page, 64, 32);
 }
 return pagePics[page];
 };
-const WX_LOOKS = [LOOK_PICS.wx1, LOOK_PICS.wx2, LOOK_PICS.wx3];
+const WX_LOOKS = [LOOK_PICS.wx1, LOOK_PICS.wx2, LOOK_PICS.wx3, LOOK_PICS.wx4];
 const FL_LOOKS = [LOOK_PICS.fl1, LOOK_PICS.fl2, LOOK_PICS.fl3, LOOK_PICS.fl4];
 const wxpLook = lookTiles($("#wxpLookChips"),
-[[1, "Sky", [WX_LOOKS[0]]], [2, "Big picture", [WX_LOOKS[1]]], [3, "Day ahead", [WX_LOOKS[2]]], [0, "Take turns", WX_LOOKS]],
+[[1, "Sky", [WX_LOOKS[0]]], [2, "Big picture", [WX_LOOKS[1]]], [3, "Day ahead", [WX_LOOKS[2]]], [4, "Posters", [WX_LOOKS[3]]], [0, "Take turns", WX_LOOKS]],
 () => S.wxlook || 0, (v) => setGD({ wxlook: v }));
 const wxpUnit = chipRow($("#wxpUnitChips"), [[0, "Auto"], [1, "°F"], [2, "°C"]],
 () => S.wxunit || 0, (v) => setGD({ wxunit: v }));
 const wxpLine = chipRow($("#wxpLineChips"), [[0, "Takes turns"], [1, "High and low"], [2, "Rain and wind"], [3, "Next hours"], [4, "Humidity"], [5, "Sunset"]],
 () => S.wxline || 0, (v) => setGD({ wxline: v }));
+const wxSrcPick = chipRow($("#wxSrcChips"), [[0, "The usual sources"], [1, "Pirate Weather"], [2, "Tomorrow.io"]],
+() => S.wxsrc || 0, (v) => {
+wxKey.value = "";  // one box for both: a key typed for one never goes to the other
+setGD({ wxsrc: v });
+});
 const flLookHome = lookTiles($("#flLookChips"),
 [[1, "Radar", [FL_LOOKS[0]]], [2, "Out the window", [FL_LOOKS[1]]], [3, "Flight board", [FL_LOOKS[2]]], [4, "The trip", [FL_LOOKS[3]]], [0, "Take turns", FL_LOOKS]],
 () => S.fllook || 0, (v) => setGD({ fllook: v }));
@@ -3346,10 +3605,19 @@ const town = S.town;
 if (await setGD({ town })) townSaidYes = town;
 renderPageSetup();
 };
-const wxFrom = (w) => w.src === "nws" ? " Forecast from the National Weather Service."
+const wxFrom = (w) => w.src === "pirate" ? " Forecast from Pirate Weather."
+: w.src === "nws" ? " Forecast from the National Weather Service."
 : w.src !== "open-meteo" ? ""
 : w.nws === undefined || w.nws === 200 || w.nws === 404 ? " Forecast from Open-Meteo."
 : " Forecast from Open-Meteo, since the National Weather Service didn't answer.";
+const wxCredit = (w) => {
+if (!w || w.src !== "tomorrow") return "";
+const a = el("a", null, "Powered by Tomorrow.io");
+a.href = "https://www.tomorrow.io/";
+a.target = "_blank";
+a.rel = "noopener";
+return a;
+};
 const wxAgo = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "1 min ago" : mins(s) + " min ago");
 const townLookText = () => {
 if (!S.town) return "waiting for your town";
@@ -3386,6 +3654,8 @@ if (words) {
 const span = status.querySelector("span");
 span.textContent = " · " + words;
 span.prepend(el("b", null, page));
+const credit = page === "Weather" ? wxCredit(S.wx) : "";
+if (credit) span.append(" · ", credit);
 }
 $("#takeRow").hidden = S.takeover === undefined;
 $("#takeRow small").textContent = rotOn()
@@ -3729,11 +3999,15 @@ b.disabled = off;
 b.onclick = fn;
 mv.appendChild(b);
 };
-const swap = (j) => edit((all) => {
-[all[i], all[j]] = [all[j], all[i]];
+const swap = (j) => {
+const twins = rows[j].k === r.k;
 rotGoes = j;
+edit((all) => {
+[all[i], all[j]] = [all[j], all[i]];
 return all;
-}, (at) => (at === i ? j : at === j ? i : at));
+}, (at) => (twins ? at : at === i ? j : at === j ? i : at));
+rotGoes = null;
+};
 mk("▲", "Move up", () => swap(i - 1), i === 0);
 mk("▼", "Move down", () => swap(i + 1), i === rows.length - 1);
 mk("✕", "Take out", () => edit((all) => all.filter((_, k) => k !== i), (at) => (at === i ? -1 : at > i ? at - 1 : at)), rows.length === 1);
@@ -3749,16 +4023,22 @@ if (again) again.focus({ preventScroll: true });
 };
 const flAgo = (s) => (s < 60 ? s + " s ago" : mins(s) + " min ago");
 const flWait = (s) => (s < 3600 ? mins(s) + " min" : Math.round(s / 3600) + " h");
+const FL_HOLD = {
+live: "no rare plane takes over in Live games or a sport playlist while you have a favorite team",
+dark: "the screen is dark",
+game: "a game, race, round or bout of yours is near, on or just over",
+unread: "still finding out when your teams play",
+};
 const flStatus = (f) => {
-if (!f.on && f.watch) return "Watching for rare planes, from " + (f.src === "receiver" ? "your receiver" : "adsb.lol") + ", read " + flAgo(f.read_s);
-if (!f.on) return "Not reading: " + (S.flrare === 2 && f.place ? "a game of yours is near or on, or the screen is dark" : "Flights isn't on screen");
-if (!f.place) return "Not reading: set your town in Weather first";
+if (!f.place && (f.on || S.flrare === 2)) return "Not reading: set your town in Weather first";
+if (!f.on && !f.watch) return "Not reading: " + (FL_HOLD[f.hold] || "Flights isn't on screen");
 if (f.err === "limit") return "Paused: adsb.lol's daily limit" + (f.wait_s > 0 ? ", back in " + flWait(f.wait_s) : "");
 if (f.err === "net" || f.err === "http") {
 return (f.src === "receiver" ? "Can't reach your receiver" : "Can't reach flight data")
 + (f.wait_s > 0 ? ", tries again in " + flWait(f.wait_s) : "");
 }
 if (f.read_s < 0) return "Looking for planes";
+if (!f.on) return "Watching for rare planes, from " + (f.src === "receiver" ? "your receiver" : "adsb.lol") + ", read " + flAgo(f.read_s);
 const n = f.n ? f.n + (f.n === 1 ? " plane nearby" : " planes nearby") : "No planes nearby";
 return n + ", from " + (f.src === "receiver" ? "your receiver" : "adsb.lol") + ", read " + flAgo(f.read_s);
 };
@@ -4144,6 +4424,15 @@ const playingSport = () => (S && S.sport && sportRows().includes(S.sport) ? S.sp
 const tourneyRows = () => (S && S.tourneys) || [];
 const playingTourney = () => (S && S.tourney ? tourneyRows().find((t) => t.k === S.tourney) || null : null);
 const tourneyWhat = { bowls: "bowl games and the CFP", nfl_playoffs: "the NFL playoffs", ncaa_volleyball: "the NCAA volleyball tournament" };
+const listToks = (refs = "") => {
+const at = refs.indexOf("@was:");
+return (at < 0 ? refs : refs.slice(0, at)).split(",").concat(at < 0 ? [] : refs.slice(at)).filter(Boolean);
+};
+const sayWas = (e, toks) => {
+const t = toks.find((x) => x.startsWith("@was:"));
+return t === undefined ? e : Object.assign(e, { was: t.slice(5) });
+};
+const wasToken = (l) => ("was" in l ? ",@was:" + l.was : "");
 const listOpts = (toks) => {
 const o = { days: "", start: "00:00", end: "00:00", only: false };
 let color = "", icon = "";
@@ -4164,7 +4453,7 @@ return o;
 const optTokens = (l) => (l.days ? ",@d:" + l.days + (l.start !== l.end ? ",@t:" + l.start + "-" + l.end : "") : "")
 + (l.only ? ",@only" : "") + ("today" in l ? (l.today ? ",@today:1" : ",@today:0") : "")
 + (l.color ? ",@c:" + l.color : "") + (l.icon ? ",@i:" + l.icon : "")
-+ (l.lg || []).map((lg) => ",@lg:" + lg).join("");
++ (l.lg || []).map((lg) => ",@lg:" + lg).join("") + wasToken(l);
 const listsParam = (ls, slots) => ls.map((l) => l.n + "=" + l.f.map((i) => slots[i]).filter(Boolean).join(",") + optTokens(l)).join(";");
 const postLists = (change) => setGD((doc) => {
 const slots = favRefs(doc);
@@ -4237,7 +4526,7 @@ name.blur();
 const was = named;
 postLists((ls, slots, doc) => {
 if (ls.some((o) => o.n === n)) return "Another playlist has that name";
-const next = listEdit(ls, i, was, () => ({ n }));
+const next = listEdit(ls, i, was, () => ({ n, was }));
 const at = listAt(ls, i, was) + 1;
 return Array.isArray(next) && doc.list === at ? { lists: listsParam(next, slots), list: at } : next;
 }).then((ok) => { if (!ok) named = was; });
@@ -4420,7 +4709,7 @@ $("#listAdd").hidden = ls.length >= listMax();
 const listNew = (ls, word, rest) => {
 let n = ls.length + 1;
 while (ls.some((l) => l.n === word + n)) n++;
-return ls.concat([Object.assign({ n: word + n }, rest)]);
+return ls.concat([Object.assign({ n: word + n, was: "" }, rest)]);
 };
 $("#listAdd").onclick = () => postLists((ls, _, doc) =>
 (ls.length >= (doc.listmax || 16) ? LISTS_FULL : listNew(ls, "Playlist ", { f: [] })));
@@ -4428,12 +4717,12 @@ const fxLists = () => (S && S.fxlists) || [];
 const fxWaits = () => (S && S.fxwaits) || [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 120, 300, 600, 900, 1800, 3600];
 const FX_WAIT_NEW = 15;  // fx_playlists.h kFxWaitDefault
 const fxListsText = (ls) => ls.map((l) => l.n + "=" + l.fx.map((e) => [e.e, e.p, e.s, e.i, e.w].join("|"))
-.concat(l.shuffle ? ["@shuffle"] : []).join(",")).join(";");
-function fxFromText(v) {
+.concat(l.shuffle ? ["@shuffle"] : []).join(",") + wasToken(l)).join(";");
+function fxFromText(v, post) {
 return v.split(";").filter(Boolean).map((p) => {
 const at = p.indexOf("=");
-const toks = (at < 0 ? "" : p.slice(at + 1)).split(",").filter(Boolean);
-return {
+const toks = listToks(at < 0 ? "" : p.slice(at + 1));
+const l = {
 n: at < 0 ? p : p.slice(0, at),
 shuffle: toks.includes("@shuffle"),
 fx: toks.filter((t) => t[0] !== "@").map((t) => {
@@ -4441,6 +4730,7 @@ const [e, pal, s, i, w] = t.split("|");
 return { e, p: pal || "", s: Number(s), i: Number(i), w: Number(w) };
 }),
 };
+return post ? sayWas(l, toks) : l;
 });
 }
 const postFx = (change) => setGD((doc) => {
@@ -4496,7 +4786,7 @@ if (fxLists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; retu
 if (n === "None") { name.value = cur().n; return toast("That name is taken"); }
 name.blur();
 const was = named;
-postFx((ls) => (ls.some((o) => o.n === n) ? "Another effect playlist has that name" : listEdit(ls, i, was, () => ({ n }))))
+postFx((ls) => (ls.some((o) => o.n === n) ? "Another effect playlist has that name" : listEdit(ls, i, was, () => ({ n, was }))))
 .then((ok) => { if (!ok) named = was; });
 named = n;
 };
@@ -4958,12 +5248,25 @@ if (((S.update_failed || "") !== fwFailed || !!S.update_important !== fwImportan
 (S.update_check === "failed") !== fwUnreached || unverified("updates") !== fwUnverified || (S.version || "") !== fwStateVer) && ents[byName["Firmware"]])
 renderUpdate(ents[byName["Firmware"]]);
 renderTrust();
+$("#noStore").hidden = !S.storage_move;
+$("#noStoreText").textContent = "The panel works as before, without a Pictures tab. " + (S.storage_move === "restart"
+? "Tap Reboot under Restart or reset on the Device tab, or unplug the panel and plug it back in. It tries again about a minute later."
+: "It tries again after its next update.");
 $("#ticker").textContent = S.status || "";
-$("#play").textContent = game && game.lp ? "Last play: " + game.lp : "";
+$("#play").textContent = game && game.lp && !playSaid(game, S.status) ? "Last play: " + game.lp : "";
 renderMsg();
 renderKeep();
 renderPics();
 renderEvents();
+};
+
+const playSaid = (g, line) => {
+const tidy = (s) => s.trim().replace(/\s+/g, " ").replace(/^, /, "").replace(/([^.]\.)\.$/, "$1");
+const play = tidy(g.lp);
+const says = [play];
+if (g.sport === 2 && /^team /i.test(play)) says.push(g.ta + play.slice(4), g.oa + play.slice(4));
+return (line || "").split(" | ").map(tidy).some((part) => says.some((p) => part === p ||
+(part.endsWith("...") && part !== "..." && p.startsWith(part.slice(0, -3)))));
 };
 
 const clock12 = (hhmm, full) => {
@@ -5508,7 +5811,7 @@ $("#saySecs").value = secs;
 doAction("say", { text: panelText(text), secs }).then((ok) => {
 if (!ok) return;
 putUp("message", secs);
-toast("Your message is up for " + secs + " s");
+toast("Your message is up");
 });
 };
 $("#sayStop").onclick = () => doAction("say", { text: "" }).then((ok) => { if (ok) putUp("", 0); });
@@ -5569,6 +5872,11 @@ $("#afterHint").textContent = S.after === "off"
 : S.after === "flights" ? "Once the final has been up a while, the panel shows the planes near your town until your next game is close."
 : S.after === "weather" ? "Once the final has been up a while, the panel shows the weather for your town until your next game is close."
 : "The final score, then your next game.";
+if (msgHolds() && S.after !== "off" && S.after !== "scoreboard") {
+const names = { clock: "the clock", smartboard: "the Smart board", effects: "the effect", flights: "Flights", weather: "the weather" };
+$("#afterHint").textContent = "Your message is covering " + (names[S.after] || "this page") + ": it's set to show whenever no game is on. To see "
++ (names[S.after] || "the page") + ", change Show it under Message between games to a time, like Every 2 minutes.";
+}
 if (rotOn() && S.after !== "off") $("#afterHint").textContent = "Your list is playing, so it goes on between games in place of this.";
 };
 $("#wakeLead").onchange = () => {
@@ -5764,7 +6072,7 @@ const libPost = async (query, body) => {
 const ms = body ? sendMs(body.size) : query.startsWith("delete=") ? SLOW_MS : ANSWER_MS;
 try {
 const r = await fetchIn("/gameday/library?" + query, body ? { method: "POST", headers: { "Content-Type": body.type }, body } : { method: "POST" }, withJson, ms);
-if (r.ok && !query.startsWith("play=")) libSaves++;
+if ((r.ok || r.j.deleted) && !query.startsWith("play=")) libSaves++;
 return r.ok ? r.j : { error: r.j.error || "The panel answered " + r.status + "." };
 } catch (_) {
 if (!query.startsWith("play=")) libSaves++;
@@ -5774,6 +6082,7 @@ return { error: NO_ANSWER, late: true };
 let libLine = Promise.resolve();
 let libSaves = 0;
 let libWaiting = [];
+const libUnsure = new Set();
 const libForget = (ids) => { libWaiting = libWaiting.filter((w) => !ids.includes(w.id)); };
 let libSync = () => {};  // draws the open sheet again
 const libSet = (id, change) =>
@@ -5787,6 +6096,7 @@ const r = await fetch("/gameday/library?_=" + Date.now(), { cache: "no-store" })
 const j = r.ok ? await r.json() : null;
 if (saves !== libSaves) return;
 L = j && j.present ? j : null;
+if (j) libUnsure.clear();
 libKnown = r.ok || r.status === 404;
 } catch (_) {
 if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
@@ -5923,19 +6233,28 @@ q("d").textContent = "";
 for (let i = 1; i <= days; i++) q("d").appendChild(new Option(i, i));
 q("d").value = String(Math.min(days, p.d || new Date().getDate()));
 };
+const read = () => libLoad().then(() => libSync());
+const readFor = () => Promise.race([read(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
 const save = (change) => {
 const mine = { id, change };
 libWaiting.push(mine);
 sync();
 libLine = libLine.catch(() => {}).then(async () => {
 if (!libWaiting.includes(mine)) return;
+if (libUnsure.has(id)) await readFor();
+if (!libWaiting.includes(mine)) return;
+if (libUnsure.has(id)) {
+libWaiting = libWaiting.filter((w) => w !== mine);
+libSync();
+toast(NO_ANSWER);
+return;
+}
 const c = change(latest());
 const why = await libSet(id, c);
 libSaves++;
 if (!why) Object.assign(latest(), withChange({}, c));
 if (libWaiting.includes(mine)) toast(why || "Saved");
-const read = () => libLoad().then(() => libSync());
-if (why === NO_ANSWER) await Promise.race([read(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
+if (why === NO_ANSWER) { libUnsure.add(id); await readFor(); }
 libWaiting = libWaiting.filter((w) => w !== mine);
 libSync();
 if (why !== NO_ANSWER) read();
@@ -6162,6 +6481,7 @@ const ar = $("#libGrid").style.getPropertyValue("--ar") || "2/1";
 const [sh, close, q] = libLayer("Video clip", `<div class="lhead"><h3>Video clip</h3><button class="btn" data-x>Cancel</button></div>
 <div class="libimg big" style="--ar:${ar}"><img alt="The GIF as the panel will show it" data-gif></div>
 <p class="hint" data-info>Opening the clip...</p>
+<p class="hint" data-upright hidden>This video is upright and your panel is wide, so only part of it shows, or it has black sides. A video taken sideways fits better.</p>
 <label class="fl">Starts at <span data-at>0.0 s</span><input type="range" class="cliprange" min="0" max="0" step="0.1" value="0" data-start></label>
 <label class="fl">Length<select class="field" data-len>${CLIP_LENS.map((s) => `<option value="${s}">${s} s</option>`).join("")}</select></label>
 <div class="ctl"><label>Fill the screen<small>Crops the clip to the panel's shape. Off, all of it shows, with black at the sides.</small></label><button class="sw" role="switch" aria-checked="false" aria-label="Fill the screen" data-fill></button></div>
@@ -6212,7 +6532,8 @@ q("at").textContent = from.toFixed(1) + " s of " + dur.toFixed(1) + " s";
 info("Making the GIF...");
 const [maxW, maxH] = libFit();
 const fill = q("fill").classList.contains("on");
-const vw = v.videoWidth, vh = v.videoHeight;
+const vw = v.videoWidth, vh = v.videoHeight;  // as it plays, a phone's rotation applied
+q("upright").hidden = !(vh > vw && ((S && S.panels) || 2) > ((S && S.rows) || 1));
 const s = Math.min(maxW / vw, maxH / vh);
 const w = fill ? maxW : Math.max(1, Math.round(vw * s)), h = fill ? maxH : Math.max(1, Math.round(vh * s));
 const cut = fill ? Math.min(vw / maxW, vh / maxH) : 0;
@@ -6363,14 +6684,135 @@ saveBoxes([$("#nick")], { nick }).then((ok) => { if (ok) toast(nick ? "Nickname 
 };
 enterResends($("#nick"));
 
+const OWN_MAX = 31;  // kAddrMax
+const OWN_WAIT_MS = 12000;
+const ownBox = $("#ownAddr");
+let ownBusy = "";  // the button's word while the panel is at it
+let ownSaid = null;
+let ownRead = "";  // the state's news of a change (ownKey) that typing put away
+const ownClean = (v) => v.trim().toLowerCase().replace(/\.local$/, "");
+const ownNear = (v) => ownClean(v).normalize("NFD").replace(/[\u0300-\u036f'\u2019]/g, "")
+.replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, OWN_MAX).replace(/-+$/, "");
+const ownWrong = (name) => {
+if (/^gameday-[0-9a-f]{6}$/.test(name)) return { warn: true, text: "That's a panel's original address.", small: "Nothing was saved. Pick another name." };
+const text = name.length > OWN_MAX && /^[a-z0-9-]+$/.test(name) ? "Use up to " + OWN_MAX + " letters."
+: !/^[a-z0-9-]+$/.test(name) ? "Use only letters, numbers and hyphens."
+: /^-|-$/.test(name) ? "Start and end with a letter or a number." : "";
+const near = text && ownNear(name);
+return text ? { warn: true, text, small: "Nothing was saved." + (near ? " Try " + near + "." : "") } : null;
+};
+const ownTaken = (name) => ({ warn: true, text: "Something else on your Wi-Fi already uses that name.",
+small: "Nothing was saved. Try " + name.slice(0, OWN_MAX - 2).replace(/-+$/, "") + "-2.",
+holds: (st) => st.addr_try === name && st.addr_note === "taken" });
+const ownUnsaved = () => ({ warn: true, text: "The panel couldn't save that change.", small: "Nothing was changed. Try again.",
+holds: (st) => st.addr_note === "unsaved" });
+const ownDone = (st, name) => st.addr === name && !st.addr_try && !st.addr_note;
+const ownKey = () => S.addr_try || S.addr_note === "unsaved" ? S.addr_note + " " + S.addr_try : "";
+const ownNews = () => ownRead && ownRead === ownKey() ? null : S.addr_note === "unsaved" ? ownUnsaved()
+: S.addr_try ? (S.addr_note === "taken" ? ownTaken(S.addr_try) : { text: "Checking that nothing else uses " + S.addr_try + ".local." })
+: S.addr && S.addr_note === "taken"
+? { warn: true, text: "Something else on your Wi-Fi is using " + S.addr + ".local.", small: "Use the original address or the IP address. The panel tries yours again every few minutes." }
+: S.addr && S.addr_note === "checking"
+? { warn: true, text: "The panel isn't answering to " + S.addr + ".local yet.", small: "Use the original address or the IP address." } : null;
+const ownHere = () => !!S && !!S.addr && location.hostname.toLowerCase().replace(/\.$/, "") === S.addr + ".local";
+let ownLeaving = false;  // ownOutcome has the word on where this page goes next
+const ownUrl = (name) => "http://" + name + ".local" + (location.port ? ":" + location.port : "");
+const renderOwn = () => {
+$("#ownRow").hidden = !S || S.addr === undefined;
+if (!S || S.addr === undefined) return;
+fillBox(ownBox, S.addr);
+const typed = ownClean(ownBox.value), off = !!S.addr && (!typed || typed === S.addr);
+const btn = $("#ownSave");
+btn.textContent = ownBusy || (off ? "Remove" : "Save");
+btn.classList.toggle("primary", !off);
+btn.disabled = !!ownBusy || (!typed && !S.addr);
+ownBox.readOnly = !!ownBusy;
+$("#ownIs").hidden = !S.addr;
+$("#ownName").textContent = S.addr ? S.addr + ".local" : "";
+if (ownRead !== ownKey()) ownRead = "";
+if (ownSaid && ownSaid.holds) {
+if (ownSaid.holds(S)) ownSaid.met = true;
+else if (ownSaid.met) ownSaid = null;
+}
+const say = ownBusy === "Checking" ? { text: "Checking that nothing else uses that name." } : ownSaid || ownNews();
+const note = $("#ownNote");
+note.hidden = !say;
+note.className = "ownnote" + (say && say.ok ? " ok" : say && say.warn ? " warn" : "");
+const words = say ? say.text + "|" + (say.small || "") : "";
+if (note.dataset.say === words) return;  // so a screen reader hears it once
+note.dataset.say = words;
+note.textContent = say ? say.text : "";
+if (say && say.small) note.appendChild(el("small", "", say.small));
+};
+const ownOutcome = async (name, here) => {
+const end = Date.now() + OWN_WAIT_MS;
+ownLeaving = here;
+while (Date.now() < end) {
+await pause(700);
+try {
+const got = await fetchIn("/gameday/state?_=" + Date.now(), { cache: "no-store" }, async (r) => ({ status: r.status, doc: r.ok ? await r.json() : null }));
+if (here && got.status === 403) return "ok";
+if (got.doc && ownDone(got.doc, name)) return "ok";
+if (got.doc && got.doc.addr_note === "unsaved") { ownLeaving = false; return "unsaved"; }
+if (got.doc && got.doc.addr_try === name && got.doc.addr_note === "taken") { ownLeaving = false; return "taken"; }
+} catch (_) { /* a busy panel: asked again */ }
+}
+return "";
+};
+const ownSend = async (name) => {
+const was = S.addr, here = ownHere();
+ownBusy = name ? "Checking" : "Removing";
+ownSaid = null;
+ownRead = "";
+renderOwn();
+const sent = await setGD({ addr: name });
+const end = sent ? await ownOutcome(name, here) : "";
+ownBusy = "";
+if (here && sent && (end === "ok" || !end)) {
+location.replace(ownUrl((end && name) || S.name) + "/" + location.hash);
+return;
+}
+if (end === "ok") {
+setBox(ownBox, name);
+toast(name ? "Address saved" : "Address removed");
+ownSaid = name ? { ok: true, text: "Saved and ready to use.", small: "The original address still works, and the app keeps using it.", holds: (st) => ownDone(st, name) }
+: { text: was + ".local no longer opens this page.", small: "Use one of the addresses below.", holds: (st) => ownDone(st, "") };
+} else if (end === "taken") {
+ownSaid = ownTaken(name);
+} else if (end === "unsaved") {
+ownSaid = ownUnsaved();
+} else if (sent) {
+ownSaid = { warn: true, text: "The panel hasn't answered yet.", small: "Look here again in a minute.", met: true,
+holds: (st) => !ownDone(st, name) && st.addr_note !== "taken" && st.addr_note !== "unsaved" };
+}
+renderOwn();
+fetchState(true);
+};
+ownBox.oninput = () => { ownSaid = null; if (S) { ownRead = ownKey(); renderOwn(); } };
+ownBox.onkeydown = (e) => { if (e.key === "Enter" && !$("#ownSave").disabled && ownClean(ownBox.value) !== S.addr) $("#ownSave").click(); };
+$("#ownSave").onclick = () => {
+if (ownBusy) return;
+const name = ownClean(ownBox.value);
+if (S.addr && (!name || name === S.addr)) return ownSend("");
+ownSaid = ownWrong(name);
+if (ownSaid) return renderOwn();
+ownBox.value = name;
+ownSend(name);
+};
+
 const PANEL_NAMES = { 2: "128x64", 1: "64x64", 3: "192x64", 4: "256x64", "2x2": "128x128" };
 const BIG_NAMES = { game: "One game, full screen", scores: "Game + other scores" };
 const shapeOf = (st) => ((st.rows || 1) > 1 ? st.panels + "x" + st.rows : String(st.panels));
-const landedAs = (want) => (st) => Object.keys(want).every((k) => (k === "panels" ? shapeOf(st) : st[k]) === want[k]);
+const landedAs = (want) => (st) => Object.keys(want).every((k) => k === "addr" || (k === "panels" ? shapeOf(st) : st[k]) === want[k]);
 const WANT_KEY = "restartWant";
 const keepWant = (want) => {
 try { sessionStorage.setItem(WANT_KEY, JSON.stringify({ want, at: Date.now() })); } catch (_) {}
 };
+const wantCarried = new URLSearchParams(location.search).get("want");
+if (wantCarried) {
+try { sessionStorage.setItem(WANT_KEY, wantCarried); } catch (_) {}
+history.replaceState(history.state, "", location.pathname + location.hash);
+}
 let wantChecked = false;
 const checkWant = () => {
 if (wantChecked) return;
@@ -6382,6 +6824,12 @@ sessionStorage.removeItem(WANT_KEY);
 } catch (_) {}
 if (w && w.want && Date.now() - w.at < 10 * 60 * 1000 && !landedAs(w.want)(S))
 toast("The panel restarted without that change. Try again.");
+else if (w && w.want && w.want.addr && !ownDone(S, w.want.addr) && Date.now() - w.at < 10 * 60 * 1000)
+ownOutcome(w.want.addr, false).then((end) => {
+if (end === "taken") toast("Something else on your Wi-Fi uses " + w.want.addr + ".local, so that address wasn't restored.");
+else if (end !== "ok") toast("The restored address isn't working yet. Look under Name and address.");
+fetchState(true);
+});
 };
 let panelSending = false;  // a Panel size change is on its way to the panel
 const renderPanels = () => {
@@ -6480,7 +6928,7 @@ return;
 }
 const other = !!S && doc.name !== S.name;
 const from = other && typeof doc.name === "string" ? " (saved from " + doc.name + ")" : "";
-const own = other ? ", and so do this panel's " + ((S.rows || 1) > 1 ? "nickname, panel size and Serpentine" : "nickname and panel size") : "";
+const own = other ? ", and so do this panel's " + (S.addr ? "nickname, own address" : "nickname") + ((S.rows || 1) > 1 ? ", panel size and Serpentine" : " and panel size") : "";
 if (!confirm("Replace this panel's settings with " + f.name + from + "? Wi-Fi networks and the WiZmote pairing stay as they are" + own + ".")) return;
 let r;
 try {
@@ -6492,19 +6940,35 @@ return;
 const j = r.j;
 if (!r.ok) { backupNote("Not restored: " + (j.error || "the panel answered " + r.status + ".") + " Nothing was changed."); return; }
 const left = (j.skipped || []).join(", ");
-const kept = (j.kept || []).map((k) => ({ nick: "nickname", panels: "panel size", serpentine: "Serpentine setting" })[k] || k).join(" and ");
-backupNote("Restored." + (kept ? " This panel kept its own " + kept + "." : "") +
-(left ? " This panel's firmware doesn't have: " + left + "." : ""));
+const took = (k) => !(j.kept || []).includes(k) && !(j.skipped || []).some((x) => x === k || x.startsWith(k + "="));
+const addr = S && S.addr !== undefined && typeof doc.addr === "string" && took("addr") ? ownClean(doc.addr) : null;
+const moves = addr !== null && addr !== S.addr, here = moves && ownHere();
+const kept = (j.kept || []).map((k) => ({ nick: "nickname", addr: "address", panels: "panel size", serpentine: "Serpentine setting" })[k] || k).join(" and ");
+const note = "Restored." + (kept ? " This panel kept its own " + kept + "." : "") +
+(left ? " This panel's firmware doesn't have: " + left + "." : "");
+backupNote(note + (moves && addr && !j.restart ? " Checking its address." : ""));
 if (j.restart) {
 const want = {};
-const took = (k) => !(j.kept || []).includes(k) && !(j.skipped || []).some((x) => x === k || x.startsWith(k + "="));
 if (typeof doc.panels === "number" && took("panels")) want.panels = (doc.rows || 1) > 1 ? doc.panels + "x" + doc.rows : String(doc.panels);
 if (typeof doc.big === "string" && took("big")) want.big = doc.big;
 if (typeof doc.serpentine === "boolean" && took("serpentine")) want.serpentine = doc.serpentine;
 const size = want.panels !== undefined && (!S || want.panels !== shapeOf(S));
+if (moves && addr) want.addr = addr;
+if (here) {
+waitAtHome(ownUrl(S.name), "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page opens again at " + S.name + ".local when the panel is back.", want);
+toBoard();
+return;
+}
 waitForReboot("", "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page reconnects when the panel is back.", want);
 toBoard();
 return;
+}
+if (moves) {
+const end = await ownOutcome(addr, here);
+if (here && (end === "ok" || !end)) { location.replace(ownUrl((end && addr) || S.name) + "/" + location.hash); return; }
+backupNote(note + (end === "taken" ? " Something else on your Wi-Fi uses " + addr + ".local, so its address wasn't restored."
+: end === "unsaved" ? " The panel couldn't save its address."
+: !end ? " The panel hasn't confirmed its address yet. Look under Name and address in a minute." : ""));
 }
 toast("Settings restored");
 scheduleState(APPLY_MS + 100);
@@ -7543,6 +8007,7 @@ renderPanels();
 renderTime();
 if (S && S.name) $("#hostname").textContent = S.name + ".local";
 renderNick();
+renderOwn();
 renderData();
 renderHealth();
 renderWifi();
@@ -7778,6 +8243,27 @@ connect();
 if (gaveUp) gaveUp();
 };
 setTimeout(tick, 3000);
+};
+const waitAtHome = (home, line, want) => {
+stopped = true;
+if (es) { es.close(); es = null; }
+clearTimeout(pollTimer);
+clearTimeout(stateTimer);
+setConn(false);
+showRestart(line);
+const started = Date.now();
+let sawDown = false;
+const probe = async () => {
+try {
+await fetchIn(home + "/gameday/state?_=" + Date.now(), { mode: "no-cors", cache: "no-store" }, undefined, 1500);
+if (sawDown || Date.now() - started > 20000) {
+location.replace(home + "/?want=" + encodeURIComponent(JSON.stringify({ want, at: Date.now() })) + location.hash);
+return;
+}
+} catch (_) { sawDown = true; }
+setTimeout(probe, 2000);
+};
+setTimeout(probe, 3000);
 };
 const intoSetup = (why) => {
 stopped = true;
@@ -8606,7 +9092,7 @@ postLists((ls, slots, doc) => {
 if (ls.some((l) => l.n === name)) return "You have a " + name + " playlist";
 if (ls.length >= (doc.listmax || 16)) return LISTS_FULL;
 const f = slots.map((k, i) => (k && k.split(":")[0] === lg && !doc.favs[i].btn ? i : -1)).filter((i) => i >= 0);
-return ls.concat([{ n: name, f, lg: [lg] }]);
+return ls.concat([{ n: name, was: "", f, lg: [lg] }]);
 }).then((ok) => { if (ok) toast("Made a " + name + " playlist"); });
 };
 chips.appendChild(b);

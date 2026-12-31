@@ -52,6 +52,10 @@ class TypedJoin {
     return this->state_;
   }
 
+  // millis() when the last try failed while it still says so, else 0: the
+  // fix's step 7 (components/saved_networks/fix_step.h).
+  uint32_t failed_ms() const { return this->state_ == Show::FAILED ? (this->since_ == 0 ? 1 : this->since_) : 0; }
+
   // The last network typed, blank after clear().
   const char *ssid() const { return this->ssid_; }
 

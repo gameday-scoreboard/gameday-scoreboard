@@ -21,13 +21,16 @@ The display settings live in `firmware/gameday-common.yaml` and the board's pin 
 
 Pixel pitch isn't part of these settings, so a 64x64 panel is driven the same way whatever its pitch. The firmware drives a 128x64 panel the same way as two 64x64 panels in a row.
 
-## One panel or two
+## Screen sizes
 
-| You have | Pick | What the board shows |
+| You have | Pick | What the screen shows |
 | --- | --- | --- |
 | One 64x64 panel | **64x64** | Logos side by side, stacked scores |
 | One 128x64 panel | **128x64** | Logos at the edges, big scores, records and timeout pips in the middle |
 | Two 64x64 panels side by side | **128x64** (the same choice) | Same as one 128x64 panel |
+| Three 64x64 panels side by side | **192x64** | A wider board; see [Panel sizes](/using/panel-sizes/) |
+| Two 128x64 or four 64x64 panels in one row | **256x64** | One game across the whole screen, or a game with your other favorites' scores beside it |
+| Two 128x64 panels stacked, or four 64x64 in a square | **128x128** | One game on the whole screen, or a game with your other favorites' scores under it |
 
 One firmware drives every layout. Setup on the device page asks which panels yours drives, and you can change it later. See [Panel sizes](/using/panel-sizes/).
 
@@ -41,9 +44,9 @@ If the two halves of the board show up in the wrong order, swap the two panels.
 
 ## Change the layout
 
-Setup's first screen, **Which panels does it drive?**, asks the size on a panel you built: **128x64**, **64x64**, **192x64**, **256x64** or **128x128**. Go by the total size: it doesn't matter how many panels make it. Later, open **Panel size** on the device page's Device tab and click the picture that matches your panels: **128x64**, **64x64**, **192x64**, **256x64** or **128x128**. The panel saves the choice and restarts with the new layout. Nothing needs reflashing.
+On a panel you built, setup's first screen asks **Which panels does it drive?** Pick by the screen's total size, however many panels make it. To change it later, open **Panel size** on the device page's Device tab and click the picture that matches your panels. The panel restarts with the new layout. Nothing needs reflashing.
 
-Factory Reset returns the layout to the build's default and setup asks the size again. The MoonHub75 build starts as one 64x64 panel, the Waveshare build as 128x64. A board installed with the installer's old 128x64 choice runs the MoonHub75 build after its first update, so after a factory reset it starts at 64x64 until you pick again.
+Factory Reset returns the layout to the build's default and setup asks the size again. The MoonHub75 build starts as one 64x64 panel, the Waveshare build as 128x64.
 
 ## Bigger screens: 256x64 and 128x128
 
@@ -53,6 +56,8 @@ The panel the board is mounted on gets the data first, and it is never upside do
 
 - **192x64** and **256x64**: all the panels side by side in one row, the one with the board on the left as you face the screen. Run a ribbon cable from each panel's output to the next panel's input. If parts of the picture show up in the wrong order, swap those panels.
 - **128x128**: two rows, one above the other, the board on the top row. A ribbon cable runs from the top row's last output to the bottom row's first input. Hang every panel the same way up, with a cable between the rows long enough for that. If the cable is too short and you mount the bottom row upside down instead, turn on **Serpentine** under **Panel size** on the device page, and the bottom row's picture turns over to match.
+
+The start-up and setup screens fill a bigger screen too. A 128x128 shows a QR code half again as big, with the words under it. A 192x64 or 256x64 keeps the code on the left and makes the words bigger. A new or factory reset board doesn't know its size yet, so the first setup shows in the top left corner, laid out for a smaller screen. Once you pick the **Panel size**, the panel restarts and fills the screen.
 
 Power the bigger screens from a supply rated for all their panels together (see [Power](#power)).
 

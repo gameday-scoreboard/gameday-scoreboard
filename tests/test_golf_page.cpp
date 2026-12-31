@@ -445,6 +445,251 @@ static void test_race_change() {
   CHECK(s.count_in(kGolfRed, 46, 31, 63, 42) > 15);
 }
 
+// A read that lands with the board up, on one panel and on 128 x 64: the
+// pictures for the rest of the turn are the ones a panel that never got the
+// read draws, the next turn plays the change, and the one after it doesn't.
+static void test_change_seen_once() {
+  const GolfBoard before = rsm_board(false, 100), after = rsm_board(true, 400);
+  std::vector<GolfExtra> ex = rsm_extra();
+  const uint8_t board = 1u << (uint8_t) GolfScene::BOARD;
+  for (int w : {128, 64})
+    for (const bool climb : {false, true}) {
+      const std::vector<GolfExtra> *extra = climb ? &ex : nullptr;
+      const uint32_t loop = climb ? 23000 : 15500;
+      for (uint32_t lands : {200u, 2000u, 4500u, 8000u, 9000u, 12000u}) {
+        GolfPageState ps, quiet;
+        Pic p(w, 64), q(w, 64);
+        GolfCanvas c = p.canvas(), qc = q.canvas();
+        GolfPageIn in = page_in(before, extra, 1000, board), qin = in;
+        golf_draw(c, in, ps);
+        golf_draw(qc, qin, quiet);
+        in.board = &after;
+        int frames = 0, same = 0;
+        for (uint32_t t = lands; t < loop; t += 100, frames++) {
+          in.now_ms = qin.now_ms = 1000 + t;
+          golf_draw(c, in, ps);
+          golf_draw(qc, qin, quiet);
+          // Movers today's bottom line is about the round, not the places
+          const int rows = t >= loop - 7000 ? 55 : 64;
+          same += std::equal(p.px.begin(), p.px.begin() + rows * w, q.px.begin());
+        }
+        CHECK(frames > 30);
+        CHECK_EQ(same, frames);
+        CHECK(!ps.playing);
+
+        // The next turn opens on the old leader, tied, and ends on the new one
+        // alone: gold in the strip past a "1" (x 27 on 128 wide, 21 on 64).
+        const int x0 = w == 128 ? 28 : 22, x1 = w == 128 ? 40 : 26, y0 = w == 128 ? 20 : 17, y1 = w == 128 ? 31 : 24;
+        const auto tied = [&](uint32_t ms) {
+          in.now_ms = ms;
+          golf_draw(c, in, ps);
+          return p.count_in(kGolfGold, x0, y0, x1, y1) > 5;
+        };
+        const uint32_t next = 1000 + loop;
+        CHECK(tied(next));
+        CHECK(ps.playing && !ps.change);
+        CHECK(tied(next + 3000));
+        CHECK(!tied(next + 8000));
+        for (uint32_t t = 0; t < 8500; t += 100)
+          CHECK(!tied(next + loop + t));
+        CHECK(!ps.playing);
+      }
+    }
+}
+
+// A film over the board has told the change: the scene comes back on the new
+// leader and stays there.
+static void test_change_after_film() {
+  const GolfBoard before = rsm_board(false, 100), after = rsm_board(true, 400);
+  for (int w : {128, 64}) {
+    GolfPageState ps;
+    Pic p(w, 64), fresh(w, 64);
+    GolfCanvas c = p.canvas(), fc = fresh.canvas();
+    GolfPageIn in = page_in(before, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD);
+    in.moments = true;
+    golf_draw(c, in, ps);
+    in.board = &after;
+    in.now_ms = 3000;
+    GolfFilmCue lead;
+    lead.film = ::golf::Film::kNewLeader;
+    lead.league = League::PGA;
+    lead.id = HOJGAARD;
+    lead.total = -14;
+    lead.at_ms = in.now_ms;
+    lead.dur = ::golf::film_duration(::golf::Film::kNewLeader);
+    golf_film_push(ps, lead);
+    golf_draw(c, in, ps);
+    CHECK(ps.film.film == ::golf::Film::kNewLeader);
+    // What a panel that starts on the new read draws
+    GolfPageState start;
+    GolfPageIn fin = page_in(after, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD);
+    golf_draw(fc, fin, start);
+    const uint32_t back = 3000 + (uint32_t) (lead.dur * 1000) + 10;
+    in.now_ms = back;
+    golf_draw(c, in, ps);
+    CHECK(ps.film.film == ::golf::Film::kCount);
+    for (uint32_t t = 0; t < 2 * 15500; t += 500) {
+      in.now_ms = back + t;
+      fin.now_ms = 1000 + t;
+      golf_draw(c, in, ps);
+      golf_draw(fc, fin, start);
+      if (t % 15500 < 8500)
+        CHECK(p.px == fresh.px);
+    }
+  }
+}
+
+// Whether a film on scene `up` told the change: a new leader's or a playoff's
+// anywhere, any other film only over the board. Every screen size.
+static void test_which_films_tell_the_change() {
+  const GolfBoard before = rsm_board(false, 100), after = rsm_board(true, 400);
+  for (const auto &size : {std::pair<int, int>{64, 64}, {128, 64}, {128, 128}, {256, 64}})
+    for (const GolfScene up : {GolfScene::BOARD, GolfScene::GOLFER})
+      for (const ::golf::Film which : {::golf::Film::kNewLeader, ::golf::Film::kPlayoff, ::golf::Film::kEagle}) {
+        GolfPageState ps;
+        Pic p(size.first, size.second);
+        GolfCanvas c = p.canvas();
+        GolfPageIn in = page_in(before, nullptr, 1000, 1u << (uint8_t) up);
+        in.moments = true;
+        golf_draw(c, in, ps);
+        CHECK(ps.scene == up);
+        in.board = &after;
+        in.now_ms = 3000;
+        GolfFilmCue cue;
+        cue.film = which;
+        cue.league = League::PGA;
+        cue.id = HOJGAARD;
+        cue.total = -14;
+        cue.at_ms = in.now_ms;
+        cue.dur = ::golf::film_duration(which);
+        golf_film_push(ps, cue);
+        golf_draw(c, in, ps);
+        CHECK(ps.film.film == which);
+        CHECK(ps.change);
+        in.now_ms += 100;
+        golf_draw(c, in, ps);
+        CHECK_EQ(ps.change, which == ::golf::Film::kEagle && up != GolfScene::BOARD);
+      }
+}
+
+// The old leader is out of the new read: nothing can be kept, so the new rows
+// go on at once and the next turn doesn't play them in again.
+static void test_change_without_old_leader() {
+  const GolfBoard before = rsm_board(false, 100);
+  GolfBoard gone = rsm_board(true, 400), strangers = gone;
+  gone.rows.erase(gone.rows.begin() + 1);  // Greyserman
+  for (GolfRow &r : strangers.rows)
+    r.id += 1000;
+  for (int w : {128, 64})
+    for (const GolfBoard *b : {&gone, &strangers}) {
+      GolfPageState ps, start;
+      Pic p(w, 64), fresh(w, 64);
+      GolfCanvas c = p.canvas(), fc = fresh.canvas();
+      GolfPageIn in = page_in(before, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD);
+      golf_draw(c, in, ps);
+      GolfPageIn fin = page_in(*b, nullptr, 1000, in.scenes);
+      golf_draw(fc, fin, start);
+      in.board = b;
+      for (uint32_t t = 2000; t < 15500 + 8500; t += 500) {
+        in.now_ms = fin.now_ms = 1000 + t;
+        golf_draw(c, in, ps);
+        golf_draw(fc, fin, start);
+        CHECK(p.px == fresh.px);
+        CHECK(!ps.playing && !ps.change);
+      }
+    }
+}
+
+// A second read while the rows are held, as a changed favorite asks for: the
+// rows stay as they were, and the next turn plays the change from them. One
+// that takes the change back leaves nothing to play.
+static void test_second_read_while_held() {
+  const GolfBoard before = rsm_board(false, 100), after = rsm_board(true, 400);
+  const GolfBoard again = rsm_board(true, 430), back = rsm_board(false, 430);
+  for (int w : {128, 64})
+    for (const GolfBoard *second : {&again, &back}) {
+      GolfPageState ps, quiet;
+      Pic p(w, 64), q(w, 64);
+      GolfCanvas c = p.canvas(), qc = q.canvas();
+      GolfPageIn in = page_in(before, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD), qin = in;
+      golf_draw(c, in, ps);
+      golf_draw(qc, qin, quiet);
+      for (uint32_t t = 2000; t < 15500; t += 500) {
+        in.board = t < 4000 ? &after : second;
+        in.now_ms = qin.now_ms = 1000 + t;
+        golf_draw(c, in, ps);
+        golf_draw(qc, qin, quiet);
+        const int rows = t >= 8500 ? 55 : 64;  // the bottom line is the newest read's
+        CHECK(std::equal(p.px.begin(), p.px.begin() + rows * w, q.px.begin()));
+      }
+      in.now_ms = 1000 + 15500;
+      golf_draw(c, in, ps);
+      CHECK_EQ(ps.playing, second == &again);
+      CHECK_EQ(ps.before[ps.order_before[0]].id, (uint32_t) GREYSERMAN);
+    }
+}
+
+// While the rows are held, the chart is judged by the golfers it draws. Fifth
+// place changes hands, and one of the two has no places for rounds 1 to 3.
+static void test_held_climb() {
+  GolfBoard before = rsm_board(false, 100), after = rsm_board(false, 400);
+  std::swap(after.rows[4], after.rows[5]);
+  snprintf(after.rows[4].score, sizeof(after.rows[4].score), "-13");
+  for (const uint32_t lacks : {(uint32_t) NEERGAARD, (uint32_t) LI}) {
+    std::vector<GolfExtra> ex = rsm_extra();
+    for (GolfExtra &e : ex)
+      if (e.id == lacks)
+        e.after[1] = 0;
+    const bool climb = lacks == LI;  // Neergaard-Petersen is fifth until the change
+    GolfPageState ps;
+    Pic p(128, 64);
+    GolfCanvas c = p.canvas();
+    GolfPageIn in = page_in(before, &ex, 1000, 1u << (uint8_t) GolfScene::BOARD);
+    golf_draw(c, in, ps);
+    CHECK_EQ(espn::detail::golf_climb_ready(in, ps), climb);
+    in.board = &after;
+    in.now_ms = 3000;
+    golf_draw(c, in, ps);
+    CHECK(ps.held);
+    CHECK_EQ(espn::detail::golf_climb_ready(in, ps), climb);
+    in.now_ms = 1000 + (climb ? 23000 : 15500);
+    golf_draw(c, in, ps);
+    CHECK(ps.playing && !ps.held);
+    CHECK_EQ(espn::detail::golf_climb_ready(in, ps), !climb);
+  }
+}
+
+// Movers today while the rows are held: today's score is the one the read
+// before gave, whatever the new read did to it, and the bottom line is the
+// newest read's.
+static void test_held_movers() {
+  const GolfBoard before = rsm_board(false, 100);
+  GolfBoard after = rsm_board(true, 400);
+  after.rows[1].today[0] = '\0';                                         // Greyserman's round left out
+  snprintf(after.rows[2].score, sizeof(after.rows[2].score), "-14");  // an earlier round put right
+  GolfPageState ps, quiet, start;
+  Pic p(128, 64), q(128, 64), fresh(128, 64);
+  GolfCanvas c = p.canvas(), qc = q.canvas(), fc = fresh.canvas();
+  GolfPageIn in = page_in(before, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD), qin = in;
+  GolfPageIn fin = page_in(after, nullptr, 1000, in.scenes);
+  golf_draw(c, in, ps);
+  golf_draw(qc, qin, quiet);
+  golf_draw(fc, fin, start);
+  in.board = &after;
+  for (uint32_t t = 3000; t < 15500; t += 500) {
+    in.now_ms = qin.now_ms = fin.now_ms = 1000 + t;
+    golf_draw(c, in, ps);
+    golf_draw(qc, qin, quiet);
+    golf_draw(fc, fin, start);
+    CHECK(ps.held);
+    CHECK(std::equal(p.px.begin(), p.px.begin() + 55 * 128, q.px.begin()));
+    if (t >= 8500)
+      CHECK(std::equal(p.px.begin() + 55 * 128, p.px.end(), fresh.px.begin() + 55 * 128));
+  }
+  // The leader's holes are the first of the bottom line's parts
+  CHECK(!std::equal(p.px.begin() + 55 * 128, p.px.end(), q.px.begin() + 55 * 128));
+}
+
 // Three golfers and the read's round, for the Spotlight race
 static GolfBoard spot_board(int64_t epoch, std::vector<GolfRow> rows) {
   GolfBoard b = rsm_board(false, epoch);
@@ -557,6 +802,413 @@ static void test_spotlight_ties() {
                               spot_board(400, {g17, row(2, 2, false, LI, "Li", "+2", "E", 4)})}, 6.1f, 128);
   CHECK(over.count_in(kGolfWhite, 108, 37, 127, 48) > 10);
   CHECK_EQ(over.count_in(kGolfBlue, 108, 37, 127, 48), 0);
+}
+
+// ---- The Broadcast table (golf_broadcast.h) ----------------------------------
+
+// A board of these rows, a few of them with their countries; lead_n is ESPN's
+// count of golfers in first place
+static GolfBoard table_board(int64_t epoch, std::vector<GolfRow> rows, uint16_t lead_n = 0) {
+  static const std::pair<uint32_t, const char *> kFrom[] = {{HOJGAARD, "den"}, {GREYSERMAN, "usa"}, {VALIMAKI, "fin"}};
+  GolfBoard b = rsm_board(false, epoch);
+  b.rows.clear();
+  b.lead_n = lead_n;
+  for (GolfRow &r : rows) {
+    for (const auto &f : kFrom)
+      if (f.first == r.id)
+        snprintf(r.scores.country.data(), r.scores.country.size(), "%s", f.second);
+    b.rows.push_back(r);
+  }
+  return b;
+}
+
+// The page over one read, then the ones read() lands on it. The page keeps a
+// pointer to the board, so each has to outlive it.
+struct TablePage {
+  GolfPageState ps;
+  Pic p;
+  GolfCanvas c;
+  GolfPageIn in;
+  TablePage(bool square, GolfBoard &&first) = delete;
+  TablePage(bool square, const GolfBoard &first) : p(square ? 128 : 256, square ? 128 : 64), c(p.canvas()) {
+    this->in = page_in(first, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD);
+    this->at(0);
+  }
+  // `s` seconds into this turn
+  const Pic &at(float s) {
+    this->in.now_ms = (this->ps.since_ms != 0 ? this->ps.since_ms : 1000) + (uint32_t) (s * 1000 + 0.5f);
+    golf_draw(this->c, this->in, this->ps);
+    return this->p;
+  }
+  const Pic &read(const GolfBoard &b, float s) {
+    this->in.board = &b;
+    return this->at(s);
+  }
+  void next_turn() { this->at(15.6f); }
+};
+
+// Whether `s` in the 8 px letters is painted in rgb with its top left at (x, y)
+static bool reads8(const Pic &p, int x, int y, const char *s, uint32_t rgb) {
+  Pic ref(p.w, p.h);
+  GolfCanvas c = ref.canvas();
+  golf_text(c, x, y, s, rgb);
+  const uint16_t v = ::golf::race_565(rgb);
+  for (int yy = y; yy < y + 8; yy++)
+    for (int xx = x; xx < x + golf_text_w(s) - 1; xx++)
+      if ((p.at(xx, yy) == v) != (ref.at(xx, yy) == v))
+        return false;
+  return true;
+}
+
+static void test_broadcast_change() {
+  const uint16_t gold = ::golf::race_565(kGolfGold), gold_row = ::golf::race_565(kGolfTableGold),
+                 plain = ::golf::race_565(kGolfTableRow), alt = ::golf::race_565(kGolfTableRowAlt),
+                 red = ::golf::race_565(kGolfTableUnder);
+  const GolfBoard tie = table_board(100, {row(1, 1, true, GREYSERMAN, "Greyserman", "-13", "-4", 9),
+                                          row(2, 1, true, THORBJORNSEN, "Thorbjornsen", "-13", "-3", 8),
+                                          row(3, 1, true, HOJGAARD, "Hojgaard", "-13", "-5", 5),
+                                          row(4, 4, false, KOIVUN, "Koivun", "-12", "-2", 6),
+                                          row(5, 5, false, VALIMAKI, "Valimaki", "-11", "-2", 18, true),
+                                          row(6, 6, false, LI, "Li", "-10", "-3", 9),
+                                          row(7, 7, false, PENGE, "Penge", "-9", "-2", 4)});
+  // Hojgaard birdies to lead alone; Penge birdies past Li, who bogeys off the
+  // board's rows
+  const GolfBoard solo = table_board(400, {row(1, 1, false, HOJGAARD, "Hojgaard", "-14", "-6", 6),
+                                           row(2, 2, true, GREYSERMAN, "Greyserman", "-13", "-4", 10),
+                                           row(3, 2, true, THORBJORNSEN, "Thorbjornsen", "-13", "-3", 9),
+                                           row(4, 4, false, KOIVUN, "Koivun", "-12", "-2", 7),
+                                           row(5, 5, false, VALIMAKI, "Valimaki", "-11", "-2", 18, true),
+                                           row(6, 6, false, PENGE, "Penge", "-10", "-3", 5)});
+  {
+    TablePage sq(true, tie);
+    const Pic even = sq.at(1.0f);
+    save(even, "table_tie_square");
+    // Rows 16 px apart from y 33: three gold ones with a gold T1 at x 3, then
+    // the plain and the lighter in turn. x 19 is between the place and the flag.
+    for (int i = 0; i < 6; i++) {
+      CHECK_EQ(even.at(19, 33 + i * 16), i < 3 ? gold_row : i % 2 ? alt : plain);
+      CHECK_EQ(even.at(3, 34 + i * 16) == gold, i < 3);
+      CHECK_EQ(even.at(107, 34 + i * 16), red);
+      CHECK_EQ(even.at(19, 32 + i * 16), 0);  // the gap over it
+    }
+    CHECK(reads8(even, 4, 24, "POS", kGolfTableGrey));
+    // Valimaki is followed: an edge and his name in his colour, F for a round done
+    CHECK_EQ(even.count_in(kGolferColours[0], 0, 97, 1, 111), 30);
+    CHECK(even.count_in(kGolferColours[0], 31, 97, 90, 111) > 60);
+    // The read that breaks the tie lands with the table up: nothing moves
+    CHECK(sq.read(solo, 3.0f).px == even.px);
+    CHECK(sq.at(8.0f).px == even.px);
+    // The next turn plays it: still at 3.6 s, moving at 3.85, done at 4.1
+    sq.next_turn();
+    CHECK(sq.at(3.6f).px == even.px);
+    const Pic half = sq.at(3.85f);
+    save(half, "table_opening_square");
+    CHECK(half.px != even.px);
+    CHECK(half.at(19, 28) != 0);  // half way from y 33 to y 23
+    CHECK_EQ(half.at(19, 27), 0);
+    const Pic after = sq.at(8.0f);
+    save(after, "table_solo_square");
+    // The taller row: y 23 to 50, a gold place 13 wide and a total 38 wide
+    CHECK_EQ(after.at(1, 24), gold);
+    CHECK_EQ(after.at(1, 49), gold);
+    CHECK_EQ(after.at(89, 24), red);
+    CHECK_EQ(after.at(126, 49), red);
+    CHECK_EQ(after.lit(0, 51, 127, 52), 0);
+    CHECK(reads8(after, 28, 40, "THRU 6", kGolfWhite));
+    CHECK_EQ(after.at(3, 54), ::golf::race_565(kGolfTableLevel));  // T2 isn't gold
+    // His total and Penge's changed: they blink until 7 s (int(6.0 * 4) = 24,
+    // int(6.3 * 4) = 25), the ones who stood still don't
+    const Pic lit = sq.at(6.0f);
+    CHECK_EQ(lit.at(89, 24), ::golf::race_565(kGolfWhite));
+    CHECK_EQ(lit.at(107, 54), red);
+    CHECK_EQ(lit.at(107, 114), ::golf::race_565(kGolfWhite));  // Penge, seventh before
+    CHECK_EQ(sq.at(6.3f).at(89, 24), red);
+    // A tie again: the row closes
+    const GolfBoard again = table_board(700, {row(1, 1, true, HOJGAARD, "Hojgaard", "-14", "-6", 7),
+                                              row(2, 1, true, GREYSERMAN, "Greyserman", "-14", "-5", 11),
+                                              row(3, 3, false, THORBJORNSEN, "Thorbjornsen", "-13", "-3", 10)});
+    CHECK(sq.read(again, 8.2f).px == after.px);
+    sq.next_turn();
+    const Pic closing = sq.at(3.85f);
+    save(closing, "table_closing_square");
+    CHECK(closing.at(19, 28) != 0);
+    CHECK_EQ(closing.at(19, 27), 0);
+    CHECK_EQ(sq.at(8.0f).at(19, 49), gold_row);  // Greyserman level with him
+    CHECK_EQ(sq.at(8.0f).at(19, 65), plain);
+    CHECK_EQ(sq.at(8.0f).lit(0, 81, 127, 127), 0);  // three golfers, nobody under them
+  }
+  {
+    TablePage st(false, tie);
+    const Pic even = st.at(1.0f);
+    save(even, "table_tie_strip");
+    // Two columns of three, 17 px apart from y 14, the second from x 129
+    for (int i = 0; i < 6; i++)
+      CHECK_EQ(even.at(19 + i / 3 * 129, 14 + i % 3 * 17), i < 3 ? gold_row : i % 2 ? alt : plain);
+    CHECK(st.read(solo, 3.0f).px == even.px);
+    st.next_turn();
+    const Pic half = st.at(3.85f);
+    save(half, "table_opening_strip");
+    const Pic after = st.at(8.0f);
+    save(after, "table_solo_strip");
+    CHECK_EQ(after.at(1, 15), gold);
+    CHECK_EQ(after.at(1, 45), gold);  // 33 tall, over the second cell
+    CHECK_EQ(after.at(125, 45), red);
+    CHECK_EQ(after.at(3, 49), ::golf::race_565(kGolfTableLevel));  // T2 under it
+    // Five golfers: Valimaki, fifth, is the last at the right
+    CHECK_EQ(after.count_in(kGolferColours[0], 129, 48, 130, 63), 32);
+  }
+}
+
+static void test_broadcast_big_tie() {
+  // Eight level after a first round: seven on the board's rows here, ESPN's
+  // count says eight
+  std::vector<GolfRow> rows;
+  const char *names[] = {"Hojgaard", "Greyserman", "Thorbjornsen", "Koivun", "Valimaki", "Li", "Penge"};
+  const uint32_t ids[] = {HOJGAARD, GREYSERMAN, THORBJORNSEN, KOIVUN, VALIMAKI, LI, PENGE};
+  for (int i = 0; i < 7; i++)
+    rows.push_back(row((uint16_t) (i + 1), 1, true, ids[i], names[i], "-6", "-6", 12, ids[i] == VALIMAKI));
+  GolfBoard b = table_board(100, rows, 8);
+  b.round = 1;
+  for (bool square : {true, false}) {
+    TablePage pg(square, b);
+    const Pic &p = pg.at(1.0f);
+    save(p, square ? "table_full_square" : "table_full_strip");
+    // The places are gold, no row is, and the top says how many
+    CHECK_EQ(p.count(kGolfTableGold), 0);
+    CHECK_EQ(p.at(3, square ? 34 : 15), ::golf::race_565(kGolfGold));
+    // "8 TIED AT -6" is 12 letters, 59 px: centred on the square from x 34
+    // and on x 156 on the strip, from 127
+    CHECK(reads8(p, square ? 34 : 127, square ? 24 : 2, "8 TIED AT -6", kGolfGold));
+    // Five level, one row more than the tie: gold rows, no count
+    GolfBoard five = b;
+    five.read_epoch = 400;
+    five.lead_n = 5;
+    for (size_t i = 5; i < five.rows.size(); i++) {
+      five.rows[i].place = 6;
+      snprintf(five.rows[i].score, sizeof(five.rows[i].score), "-5");
+    }
+    pg.read(five, 2.0f);
+    pg.next_turn();
+    const Pic &q = pg.at(8.0f);
+    CHECK_EQ(q.at(19, square ? 33 : 14), ::golf::race_565(kGolfTableGold));
+    CHECK(!reads8(q, square ? 34 : 127, square ? 24 : 2, "8 TIED AT -6", kGolfGold));
+  }
+  // A tie that grows past the rows plays, though nobody on them moved; the
+  // same tie listed in another order doesn't
+  GolfPageState ps;
+  espn::detail::golf_take_read(ps, b);
+  GolfBoard nine = b;
+  nine.read_epoch = 200;
+  nine.lead_n = 9;
+  espn::detail::golf_take_read(ps, nine);
+  CHECK(ps.change);
+  std::swap(nine.rows[0], nine.rows[4]);
+  nine.read_epoch = 300;
+  espn::detail::golf_take_read(ps, nine);
+  CHECK(!ps.change);
+  CHECK_EQ(ps.now[ps.order[0]].id, (uint32_t) HOJGAARD);
+  // A golfer new to the board in the top six plays too
+  nine.rows[6].id = KOEPKA;
+  nine.rows[6].place = 1;
+  nine.rows.erase(nine.rows.begin() + 1);
+  nine.read_epoch = 400;
+  espn::detail::golf_take_read(ps, nine);
+  CHECK(ps.change);
+}
+
+// Reads that land in the middle of something: a film, a turn playing the last
+// change, the end of a playoff, a withdrawal
+static void test_broadcast_reads() {
+  const uint16_t gold_row = ::golf::race_565(kGolfTableGold), gold = ::golf::race_565(kGolfGold);
+  const GolfBoard tie = table_board(100, {row(1, 1, true, LI, "Li", "-16", "-3", 17),
+                                          row(2, 1, true, PENGE, "Penge", "-16", "-4", 17),
+                                          row(3, 3, false, KOIVUN, "Koivun", "-12", "-2", 17)});
+  const GolfBoard solo = table_board(400, {row(1, 1, false, PENGE, "Penge", "-17", "-5", 18),
+                                           row(2, 2, false, LI, "Li", "-16", "-3", 18),
+                                           row(3, 3, false, KOIVUN, "Koivun", "-12", "-2", 18)});
+  for (bool square : {true, false}) {
+    const int low = square ? 49 : 45;  // the taller row's last line of gold
+    // A new leader's film cuts in over the table: it comes back with the new
+    // leader's row open, and the change isn't played again
+    TablePage pg(square, tie);
+    const uint32_t began = pg.ps.since_ms;
+    CHECK_EQ(pg.at(1.0f).at(1, low) == gold, false);
+    GolfFilmCue q;
+    q.film = ::golf::Film::kNewLeader;
+    q.dur = 7.0f;
+    q.at_ms = pg.in.now_ms;
+    q.id = PENGE;
+    golf_film_push(pg.ps, q);
+    pg.read(solo, 2.0f);
+    CHECK(pg.ps.film.film == ::golf::Film::kNewLeader);
+    pg.at(9.1f);
+    CHECK(pg.ps.film.film == ::golf::Film::kCount);
+    CHECK(pg.ps.since_ms != began);
+    const Pic back = pg.at(0.5f);
+    save(back, square ? "table_after_film_square" : "table_after_film_strip");
+    CHECK_EQ(back.at(1, low), gold);
+    CHECK(pg.at(8.0f).px == back.px);
+    pg.next_turn();
+    CHECK(pg.at(1.0f).px == back.px);
+
+    // The same film over the scorecard: the table that follows has the new
+    // leader on from the start. Another film there leaves the change to play.
+    for (bool leader : {true, false}) {
+      TablePage sc(square, tie);
+      sc.ps.scene = GolfScene::GOLFER;
+      GolfFilmCue g = q;
+      g.film = leader ? ::golf::Film::kNewLeader : ::golf::Film::kEagle;
+      g.at_ms = sc.in.now_ms;
+      golf_film_push(sc.ps, g);
+      sc.read(solo, 2.0f);
+      CHECK(sc.ps.film.film == g.film);
+      sc.at(9.1f);
+      CHECK(sc.ps.film.film == ::golf::Film::kCount);
+      CHECK(sc.ps.scene == GolfScene::BOARD);  // the only scene switched on here
+      CHECK_EQ(sc.at(1.0f).at(1, low) == gold, leader);
+      CHECK_EQ(sc.at(8.0f).at(1, low), gold);
+    }
+
+    // Another event in a turn that plays a change: its rows are on at once
+    TablePage ev(square, tie);
+    ev.read(solo, 2.0f);
+    ev.next_turn();
+    CHECK(ev.ps.playing);
+    GolfBoard other = tie;
+    other.read_epoch = 700;
+    snprintf(other.event, sizeof(other.event), "Masters Tournament");
+    TablePage fresh(square, other);
+    CHECK(ev.read(other, 1.0f).px == fresh.at(1.0f).px);
+
+    // The playoff's winner: the bar says PLAYOFF as long as the rows show the
+    // tie, and FINAL with the winner's row
+    GolfBoard po = tie, won = tie;
+    po.playoff = true;
+    won.read_epoch = 400;
+    won.state = GolfState::POST;
+    won.round_live = false;
+    won.rows[0].tied = won.rows[1].tied = false;
+    won.rows[1].place = 2;
+    TablePage pl(square, po);
+    const Pic level = pl.at(1.0f);
+    CHECK_EQ(level.at(19, square ? 33 : 14), gold_row);
+    CHECK(level.count(kGolfRed) > 0);  // LIVE
+    CHECK(pl.read(won, 3.0f).px == level.px);
+    pl.next_turn();
+    CHECK(pl.at(3.6f).px == level.px);
+    TablePage end(square, won);
+    CHECK(pl.at(8.0f).px == end.at(8.0f).px);
+    CHECK_EQ(pl.p.count(kGolfRed), 0);
+  }
+  // The golfer in third withdraws and the ones under him move up: a change,
+  // though nobody is new to the read and no total moved
+  std::vector<GolfRow> rows;
+  const uint32_t ids[] = {HOJGAARD, GREYSERMAN, THORBJORNSEN, KOIVUN, VALIMAKI, LI, PENGE};
+  const char *scores[] = {"-12", "-11", "-10", "-9", "-8", "-7", "-6"};
+  for (int i = 0; i < 7; i++)
+    rows.push_back(row((uint16_t) (i + 1), (uint16_t) (i + 1), false, ids[i], "Li", scores[i], "-2", 9));
+  GolfBoard b = table_board(100, rows);
+  GolfPageState ps;
+  espn::detail::golf_take_read(ps, b);
+  CHECK(!ps.change);
+  b.read_epoch = 200;
+  b.rows[2].gone = GolfGone::LEFT;
+  espn::detail::golf_take_read(ps, b);
+  CHECK(ps.change);
+  b.read_epoch = 300;
+  espn::detail::golf_take_read(ps, b);
+  CHECK(!ps.change);
+}
+
+static void test_broadcast_words() {
+  // The rows' names have 59 px with holes to show: ten letters of the 12 px
+  // font, twelve of the 8 px one
+  auto name = [](const char *s, int room, GolfCardFont big, const char *want, GolfCardFont font) {
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%s", s);
+    const GolfCardFont f = golf_table_name(buf, room, big);
+    CHECK(f == font);
+    CHECK(strcmp(buf, want) == 0);
+  };
+  name("GREYSERMAN", 59, GolfCardFont::F12, "GREYSERMAN", GolfCardFont::F12);
+  name("THORBJORNSEN", 59, GolfCardFont::F12, "THORBJORNSEN", GolfCardFont::F8);
+  name("NEERGAARD-PETER", 59, GolfCardFont::F12, "NEERGAARD", GolfCardFont::F12);
+  name("BEZUIDENHOUTVAN", 59, GolfCardFont::F12, "BEZUIDENHOUT", GolfCardFont::F8);
+  name("SMALLEY/S", 73, GolfCardFont::F16, "SMALLEY/S", GolfCardFont::F16);
+  auto event = [](const char *s, int room, GolfCardFont big, const char *want, GolfCardFont font) {
+    char buf[48];
+    snprintf(buf, sizeof(buf), "%s", s);
+    const GolfCardFont f = golf_table_event(buf, room, big);
+    CHECK(f == font);
+    CHECK(strcmp(buf, want) == 0);
+  };
+  // The square's 85 px: ten letters of the 16 px font, fourteen of the 12
+  event("MASTERS TOURNAMENT", 85, GolfCardFont::F16, "MASTERS", GolfCardFont::F16);
+  event("RSM CLASSIC", 85, GolfCardFont::F16, "RSM CLASSIC", GolfCardFont::F12);
+  event("WORLD WIDE TECHNOLOGY CHAMPIONSHIP", 85, GolfCardFont::F16, "WORLD WIDE", GolfCardFont::F16);
+  event("", 85, GolfCardFont::F16, "", GolfCardFont::F16);
+  // Over par, level and a big total in the leader's 12x24, and a tour that
+  // sends no holes: the round's score in their place
+  for (const char *score : {"+4", "E", "-28"}) {
+    const GolfBoard b = table_board(100, {row(1, 1, false, LI, "Li", score, "-3", 0)});
+    TablePage pg(true, b);
+    const Pic &p = pg.at(1.0f);
+    save(p, score[0] == '+' ? "table_over_square" : score[0] == 'E' ? "table_level_square" : "table_28_square");
+    CHECK_EQ(p.at(89, 24), ::golf::race_565(score[0] == '+' ? kGolfTableOver : score[0] == 'E' ? kGolfTableLevel : kGolfTableUnder));
+    CHECK(p.count_in(kGolfWhite, 89, 24, 126, 49) > 20);
+    CHECK(reads8(p, 28, 40, "TODAY -3", kGolfWhite));
+  }
+  // A followed golfer alone in the lead: their edge at the left, the place beside it
+  {
+    const GolfBoard b = table_board(100, {row(1, 1, false, VALIMAKI, "Valimaki", "-9", "-3", 7, true)});
+    for (bool square : {true, false}) {
+      TablePage pg(square, b);
+      const Pic &p = pg.at(1.0f);
+      save(p, square ? "table_mine_square" : "table_mine_strip");
+      const int y = square ? 23 : 14, h = square ? 28 : 33;
+      CHECK_EQ(p.count_in(kGolferColours[0], 0, y, 1, y + h - 1), 2 * h);
+      CHECK_EQ(p.at(3, y + 1), ::golf::race_565(kGolfGold));
+    }
+  }
+  // Leaders tied who haven't teed off over a golfer who has: THR is there. A
+  // tour that sends no holes has none.
+  for (uint8_t thru : {5, 0}) {
+    const GolfBoard b = table_board(100, {row(1, 1, true, LI, "Li", "-9", "E", 0), row(2, 1, true, KOIVUN, "Koivun", "-9", "E", 0),
+                                          row(3, 3, false, PENGE, "Penge", "-7", "-2", thru)});
+    TablePage pg(true, b);
+    CHECK_EQ(pg.at(1.0f).count_in(kGolfTableGrey, 88, 24, 105, 31) > 0, thru > 0);
+  }
+  // Round over for the day, and the final after a playoff: no LIVE, and the
+  // winner alone though the totals are level
+  GolfBoard f = table_board(100, {row(1, 1, false, LI, "Li", "-16", "-3", 18), row(2, 2, false, PENGE, "Penge", "-16", "-4", 18)}, 1);
+  f.state = GolfState::POST;
+  f.round_live = false;
+  for (bool square : {true, false}) {
+    TablePage pg(square, f);
+    const Pic &p = pg.at(1.0f);
+    save(p, square ? "table_final_square" : "table_final_strip");
+    CHECK_EQ(p.count(kGolfRed), 0);
+    CHECK_EQ(p.at(1, square ? 24 : 15), ::golf::race_565(kGolfGold));
+    CHECK(reads8(p, 28, square ? 40 : 36, "FINISHED", kGolfWhite));
+  }
+}
+
+// How many share the lead, counted in ESPN's recorded documents: the final has
+// four level, and the playoff's winner alone in first
+static void test_lead_count() {
+  const struct {
+    const char *file;
+    uint16_t n;
+  } kLead[] = {{"scoreboard_pga_20261106.json", 1},
+               {"scoreboard_pga_20261121_suspended.json", 3},
+               {"scoreboard_pga_20261123_playoff.json", 4},
+               {"scoreboard_pga_20261123_final.json", 1}};
+  for (const auto &l : kLead) {
+    std::string doc = slurp((std::string("fixtures/") + l.file).c_str());
+    GolfBoard b;
+    CHECK(parse_golf(doc, League::PGA, nullptr, 0, b));
+    CHECK_EQ(b.lead_n, l.n);
+  }
 }
 
 static void test_flags_and_climb() {
@@ -951,6 +1603,26 @@ static void test_page_pick() {
   CHECK_EQ(golf_page_pick(boards, failed, pga | lpga, true, now).slot, 0);
   boards[1] = pick_board(GolfState::IN, true, now - 600, now + day, true);
   CHECK_EQ(golf_page_pick(boards, failed, pga | lpga, true, now).slot, 1);
+  // A followed golfer on both: the PGA Tour's while theirs is on the course,
+  // the LPGA's, which lists no holes, once that one is done or was cut
+  boards[1].league = League::LPGA;
+  boards[0] = pick_board(GolfState::IN, true, now - 600, now + day, true);
+  boards[0].league = League::PGA;
+  boards[0].rows[0].thru = 17;
+  CHECK_EQ(golf_page_pick(boards, failed, pga | lpga, true, now).slot, 0);
+  boards[0].rows[0].thru = 18;
+  CHECK_EQ(golf_page_pick(boards, failed, pga | lpga, true, now).slot, 1);
+  boards[0].rows[0].thru = 5;
+  boards[0].rows[0].gone = GolfGone::CUT;
+  CHECK_EQ(golf_page_pick(boards, failed, pga | lpga, true, now).slot, 1);
+  // The LPGA golfer cut too: neither is playing, so the tours' order
+  boards[1].rows[0].gone = GolfGone::CUT;
+  CHECK_EQ(golf_page_pick(boards, failed, pga | lpga, true, now).slot, 0);
+  // A golfer done for the day still beats a tour with nobody followed
+  boards[1].rows[0].favorite = false;
+  boards[0].rows[0].gone = GolfGone::NO;
+  boards[0].rows[0].thru = 18;
+  CHECK_EQ(golf_page_pick(boards, failed, pga | lpga, true, now).slot, 0);
   // A fresh final beats scores in progress gone old
   boards[1] = pick_board(GolfState::IN, true, now - 2 * 3600, now + day, true);
   boards[0] = pick_board(GolfState::POST, false, now - 600, now - day);
@@ -1105,10 +1777,10 @@ static void test_recorded_bigger() {
     golf_draw(c, in, ps);
     save(p, k == 0 ? "recorded_race_square" : "recorded_race_strip");
     if (k == 0) {
-      CHECK(p.lit(0, 64, 127, 127) > 500);  // three lanes of words and grass
+      CHECK(p.lit(0, 64, 127, 127) > 500);  // three rows of the table
       CHECK(p.lit(0, 108, 127, 127) > 100);  // the sixth golfer at the bottom
     } else {
-      CHECK(p.lit(128, 8, 255, 63) > 500);  // the long lanes and the totals
+      CHECK(p.lit(128, 8, 255, 63) > 500);  // the second column of rows
       CHECK(p.lit(232, 9, 255, 63) > 20);   // the totals at the right edge
     }
     in.now_ms = 1000 + 8500 + 3000;
@@ -3121,6 +3793,13 @@ int main(int argc, char **argv) {
   test_event_head();
   test_director();
   test_race_change();
+  test_change_seen_once();
+  test_change_after_film();
+  test_which_films_tell_the_change();
+  test_change_without_old_leader();
+  test_second_read_while_held();
+  test_held_climb();
+  test_held_movers();
   test_spotlight_ties();
   test_flags_and_climb();
   test_movers();
@@ -3130,6 +3809,11 @@ int main(int argc, char **argv) {
   test_starts_day();
   test_page_pick();
   test_recorded();
+  test_broadcast_change();
+  test_broadcast_big_tie();
+  test_broadcast_reads();
+  test_broadcast_words();
+  test_lead_count();
   test_recorded_bigger();
   test_message_bigger();
   test_fills_screen();

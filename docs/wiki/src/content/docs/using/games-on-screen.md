@@ -28,7 +28,7 @@ A single 64x64 panel has no room for a second game, so the setting isn't on its 
 
 A game that was postponed says **PPD**, a canceled one **CANC** and a suspended one **SUSP**. The narrow rows in Hot seat on 128x64 have room for three letters.
 
-A [playlist](/using/favorites/#playlists) with **Only this list's games** on, or a remote button's team, shows its own teams' games alone.
+A [playlist](/using/playlists/) with **Only this list's games** on, or a remote button's team, shows its own teams' games alone.
 
 In Live games the panel looks for games that started or ended at least every three minutes, also while [**Pick the best game**](/using/modes/#live-games) waits for a break in play.
 
@@ -61,14 +61,21 @@ With **Hot seat**:
 | Screen | Two games | Four games |
 | --- | --- | --- |
 | **128x64** | One big on top, one in a row under it | One big on the left, three in rows on the right |
+| **192x64** | As on 128x64, with [the next games](#on-a-192x64-screen) beside them | As on 128x64, with the next games beside them |
 | **256x64** | Side by side, the same size | One big on the left half, three in rows on the right |
 | **128x128** | One over the other, the same size | One big on top, three in rows under it |
 
-With **Color wall** and **Every field** the games are always the same size. Two are side by side on 256x64 and one over the other on the rest. Four are two by two on 128x64 and 256x64, and one over the other on 128x128. With Every field on 128x64 they are one line each.
-
-A 192x64 screen shows the 128x64 picture on its left two thirds, with the rest dark.
+With **Color wall** and **Every field** the games are always the same size. Two are side by side on 256x64 and one over the other on the rest. Four are two by two on 128x64, 192x64 and 256x64, and one over the other on 128x128. With Every field on 128x64 and 192x64 they are one line each.
 
 Where Every field has no room for both, the clock and the quarter take turns every few seconds.
+
+### On a 192x64 screen
+
+In all three looks the games take the left two thirds, drawn as on 128x64. The 64 pixel column beside them has two more of your favorites' games when the panel follows your favorite teams, never one that is already on the screen. Live games come first, then the next to start, then finals. Each has three lines: the away team, the home team, and the game clock, the start time or **Final**.
+
+When there's no other game to list, and in **Live games**, the column shows the time, the day and the date.
+
+The column keeps up with your favorites' live games while **Score banner** or **Jump to the action** is on ([When a game is on](/using/favorites/#when-a-game-is-on)). With both off, a live game leaves the column after about three minutes, and one that just started can keep its start time there for up to an hour.
 
 ### Every field on 128x64
 

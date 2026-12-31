@@ -272,10 +272,11 @@ test("firmware with a rotation shows the list in place of Showing", async ({ pag
 
 test("Take the panel is there once the firmware can do it", async ({ page, request }) => {
   const rare = page.locator("#flRareChips .chip");
-  await reset(request);
+  const fl = { on: false, src: "adsblol", n: 0, heard: 0, read_s: -1, wait_s: 0, err: "none", place: "", radius: "" };
+  await reset(request, { fl });  // from before it could
   await page.goto("/#display/flights");
   await expect(rare).toHaveText(["Off", "On Flights"]);
-  await reset(request, {}, { takeover: true });
+  await reset(request);
   await page.reload();
   await expect(rare).toHaveText(["Off", "On Flights", "Take the panel"]);
   await rare.nth(2).click();

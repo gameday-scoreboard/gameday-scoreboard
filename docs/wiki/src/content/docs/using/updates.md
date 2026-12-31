@@ -22,7 +22,7 @@ The line at the top says what it found:
 | **You're up to date** and the version | The panel runs the newest release. |
 | **Update available** and the version | A newer release is out. The page lists what's in it, with a **Release notes** link, and shows an **Install** button. |
 | **You're ahead of the latest release** | The panel runs something newer than the published release, like a test build. Nothing to install. |
-| **Not checked yet** | The panel hasn't heard from the update server since it started. The line shows the version the panel runs. Tap **Check for updates**. |
+| **Not checked yet** | The panel hasn't heard from the update server since it started. The version it runs is on the line above. Tap **Check for updates**. |
 
 If the check can't reach the update server, the page says **Could not reach the update server. Try again in a minute.** The line at the top says it too, until a check gets through. A check on a slow connection can take up to a minute, and the button says **Checking** until it ends.
 
@@ -57,7 +57,9 @@ A release that fixes something broken, like scores that stopped after an ESPN ch
 
 ## Installing an update
 
-Is the panel in Home Assistant? Update Home Assistant to 2026.9 or newer before you install anything newer than v2026.12.1 on the panel. An older one removes the panel's entities and adds them again, and helpers you built on them delete themselves. See [Update Home Assistant before the panel](/using/home-assistant/#update-home-assistant-before-the-panel).
+:::caution
+If your panel is in Home Assistant, update Home Assistant to 2026.9 or newer before you install anything newer than v2026.12.1 on the panel. An older Home Assistant removes the panel's entities and adds them again, and helpers you built on them delete themselves. See [Update Home Assistant before the panel](/using/home-assistant/#update-home-assistant-before-the-panel).
+:::
 
 1. On the device page's Device tab, open **Updates** and tap **Install**.
 2. Confirm. The panel downloads the update and restarts.
@@ -74,7 +76,7 @@ You can install an update at any time, during a game too. Your team, favorites a
 
 - only between 3 and 5 AM in the panel's timezone
 - each panel at its own minute in the first hour, so a house with several panels doesn't download all at once
-- never while a game the panel follows is live, or while an [F1](/using/f1/) session, a [golf](/using/golf/) round or a [UFC](/using/ufc/) bout is on the Scoreboard: it waits, and the second hour leaves room for a late game to finish
+- never while a game the panel follows is live, or while an [F1](/using/f1/) session, a [golf](/using/golf/) round or a [UFC](/using/ufc/) bout is on the Scoreboard: it waits, and the second hour leaves room for a late game to finish. If the panel can't get the race or the bout from ESPN for 40 minutes, or the golf scores for an hour, it no longer waits for them
 - only with the panel online: it reads the release feed again first, unless it read it in the last two hours, and installs on that answer. If the network is down at its minute, it reads the feed as soon as the network is back, and if the feed doesn't answer, it asks again every 10 minutes until 5 AM, so a router that restarts at night doesn't cost the night
 - one try a night; if that try fails, it tries again the next night
 
@@ -82,7 +84,7 @@ With the switch off, the panel still checks and the device page tells you when a
 
 ## An update that didn't take
 
-If a new version crashes as it starts, the panel goes back to the firmware it had. It remembers that version (only when the new version was fully installed; a download cut off partway, or a power cut, brownout or power glitch in the new version's first minute, doesn't count against it) and doesn't install it on its own again, so it never restarts into the same bad update every night. A later release still installs, and **Install** on the device page still tries the one that failed.
+If a new version crashes as it starts, the panel goes back to the firmware it had and won't install that version on its own again. A later release still installs, and **Install** on the device page still tries the one that failed. A download that was cut off doesn't count against a version, and neither does a power problem in its first minute.
 
 The line at the top of **Updates** says when this happened: **The update to** a version **didn't take and the panel went back to** the version it runs now, with **Install tries it again.**
 
@@ -95,8 +97,6 @@ Beta versions are test builds of the next release, for test panels. They can hav
 3. Tap **Check for updates** if the line at the top doesn't show a beta yet. When one is out, it says **Update available** and the beta's version, with an **Install** button.
 
 In the Game Day app, **Follow beta** is the last switch of the update section, under **Install updates automatically**. The pictures under [How the panel checks](#how-the-panel-checks) show where it is on iPhone and Android.
-
-<img src="/updates/follow-beta.gif" alt="A short clip of the Panel box on the Device tab. Follow beta is turned on, then Check for updates is tapped. The button says Checking, and the Firmware line changes from You're up to date, v2026.12.2 to Update available: v2026.12.3-beta.3274, with an Install button and You have v2026.12.2." width="520" height="396" style="width:420px;max-width:100%;height:auto;border-radius:6px">
 
 After the panel updates to a new beta, the device page shows a **New beta** box with what's new and a few things to try. **Got it** closes it, and it comes up once for each beta in each browser. **Something's broken** opens **Report a problem**. The box needs the internet, and panels with **Follow beta** off never show it.
 

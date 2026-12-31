@@ -5,7 +5,7 @@ substitutions:
   # The MAC suffix keeps two panels on one network apart: gameday-2f6a70.local
   name: "gameday"
   friendly_name: "Game Day Scoreboard"
-  version: "2026.12.2"
+  version: "2027.1.0"
   # Set by each board's top-level file; names the manifest folder.
   variant: "moonhub75"
   # What the panel's screen calls the button that opens setup over Bluetooth
@@ -148,7 +148,10 @@ esp32:
       # update site still work because their servers also send a copy of the
       # new root signed by an old one that is in the list. If they stop, a
       # panel without the new roots loses them, and no update can add the
-      # roots. The path is in the build folder, where esphome: includes: puts
+      # roots. Pirate Weather needs YR now: api.pirateweather.net sends its
+      # chain out of order (seen 2026-12-23), so mbedTLS never gets to the old
+      # root, and without YR the panel refuses the site.
+      # The path is in the build folder, where esphome: includes: puts
       # the file. scripts/trusted_roots_check.py checks the image.
       CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE: y
       CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE_PATH: '"src/certs/trusted-roots.pem"'
@@ -397,6 +400,10 @@ font:
     id: spleen_24
     size: 24
     glyphs: " !&'()+-.0123456789:?ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    # "Connected" on a 128x128 screen's setup (pages/boot.yaml).
+    extras:
+      - file: "https://github.com/fcambus/spleen/raw/refs/tags/2.1.0/spleen-12x24.bdf"
+        glyphs: 'cdenot'
   # The countdown card's big digits on a wide board (gameday-live.yaml), the
   # weather card's temperature ("71°", "-4°", weather.h), and a Smart board
   # with one or two rows (pages/smart_board.yaml), so every panel glyph.
@@ -518,8 +525,6 @@ wifi:
         // counter stays parked at zero.
         id(gd_ever_connected) = true;
         id(gd_offline_seconds) = 0;
-        // The next outage picks the name Lost Wi-Fi shows afresh.
-        id(boot_lost_count) = -1;
         // Setup after "Reset Wi-Fi" cut both waits to a second (on_boot).
         // Left there, a drop of a few seconds brings the hotspot up, and
         // ESPHome (2026.12.2) then waits 30 seconds between tries to join.
@@ -704,17 +709,14 @@ script:
                 facts.has_network = w->has_sta();
                 facts.ever_connected = id(gd_ever_connected);
                 facts.switching = id(gd_networks).switching();
-                facts.app =
-                    (improv_ble::global_improv_component != nullptr &&
-                     improv_ble::global_improv_component->get_improv_state() ==
-                         improv::STATE_PROVISIONING) ||
-                    (esp32_ble_server::global_ble_server != nullptr &&
-                     esp32_ble_server::global_ble_server->get_connected_client_count() > 0);
-                facts.pressed = improv_ble::global_improv_component != nullptr &&
-                                improv_ble::global_improv_component->press_open(millis());
-                wifi_sta_list_t hotspot{};
-                facts.hotspot = esp_wifi_ap_get_sta_list(&hotspot) == ESP_OK && hotspot.num > 0;
+                const auto at = saved_networks::at_setup();
+                facts.app = at.app;
+                facts.pressed = at.pressed;
+                facts.hotspot = at.hotspot;
                 facts.playing = id(gameday_ctl).keep_playing();
+                #ifdef USE_STORAGE_AREA
+                facts.moving = storage_area::moving();
+                #endif
                 const espn::OfflineTick tick = espn::offline_tick(facts, id(gd_offline_seconds));
                 if (tick.step == espn::OfflineStep::SETUP_HOLD && id(gd_offline_seconds) > 0)
                   ESP_LOGI("wifi", "%s, holding the offline restart",
@@ -749,6 +751,11 @@ script:
           then:
             - delay: 10s
             - lambda: |-
+                #ifdef USE_STORAGE_AREA
+                // Not while the flash map changes: if it didn't write, the
+                // next start would find none (storage_area/storage_move.cpp).
+                if (storage_area::moving()) return;
+                #endif
                 static saved_networks::SetupWindow window;
                 auto *imp = improv_ble::global_improv_component;
                 const bool app =
@@ -817,6 +824,9 @@ http_request:
   # and marked unverified (cert_trust.h).
   verify_ssl: true
   buffer_size_rx: 2048
+  # A request's address has to fit in this whole, or it is never sent: the
+  # forecast's is about 620 characters (weather.h). The default is 512.
+  buffer_size_tx: 1024
 
 # Over-the-air updates from the release manifest. Checked on demand from the
 # device page, and every 6 hours by the gameday component (beta_channel's

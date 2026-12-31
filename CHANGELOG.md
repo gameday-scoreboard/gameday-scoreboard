@@ -14,20 +14,19 @@ its label on the device page or in the docs, never by a Home Assistant or
 code name. A change no owner would see (factory test screens, internals)
 gets no line. The detail goes on the docs page that describes it, not here.
 
-Changes merged since the last release go under `## Unreleased` at the top,
-already in the released shape: the summary line, then the groups. A change
-to a feature that already has a line updates that line. The release
-renames that heading to the new version (scripts/promote.py) and changes
-nothing else. A released section
-stays as it shipped: a change to something it describes is a new bullet
-under `## Unreleased`.
+A change merged since the last release has its line in a file of its own in
+`changelog/` (`changelog/README.md` has the format), so pull requests don't
+clash here. Don't add lines under `## Unreleased`; any that are there still
+count. The release prep (scripts/promote.py) moves them all under the new
+version's heading. A released section stays as it shipped: a change to
+something it describes is a new line in `changelog/`.
 
 The site renders this file to install.gameday-scoreboard.com/changelog, newest first,
 with a one-line summary for each release: the plain line under the heading
 (older releases without one use the first sentence of the first bullet);
 that line is also the update summary on the device page, so keep it under
 240 characters. Panels link to their release's section there. Neither
-the site nor the docs' What's new page shows `## Unreleased`.
+the site nor the docs' What's new page shows unreleased changes.
 
 A release that fixes something broken for owners (scores gone after an ESPN
 change, a panel that won't start) starts its summary line with
@@ -35,9 +34,9 @@ change, a panel that won't start) starts its summary line with
 says "Important update ready" instead of "Update ready", and the app is told
 through `update_important` in the panel's state.
 
-## v2026.12.2
+## v2027.1.0
 
-The device page is new, with a live picture of your panel. Put your screens in a list the panel goes round, keep score of your own games, see up to four live games and link your scoreboards. Some things work differently, so read Heads up.
+The device page is new, with a live picture of your panel. Add your own pictures and GIFs, put your screens in a list, keep score of your own games, see up to four live games and link your scoreboards. Some things changed: read Heads up.
 
 ### ⚠️ Heads up
 
@@ -47,7 +46,8 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - 🏈 With **Flights** or **Weather** picked under **Choose what to show**, your own team's game now takes the panel near its start and hands it back after the final. Turn off **Games take over**, under **Before and after a game** on the Teams tab, to keep the page up
 - 🏁 **F1**, **Golf** and **UFC** are no longer pages under **Choose what to show**: they're sports you follow, set up on the Teams tab, and the Scoreboard puts them up while they're on. A panel left on one comes back on the Scoreboard, and a Home Assistant automation that sets **Select Page** to one of them needs changing
 - 📜 **Score ticker** is gone from **Choose what to show**. A panel left on it comes back on the Scoreboard. **Other games' scores** in the **Line at the bottom** still runs the day's other games under the board
-- 💾 A Waveshare board installed over USB gets a new flash layout with an 11.5 MB storage area for pictures and other files. A board that updates over Wi-Fi keeps its layout and works as before
+- 🔌 A Waveshare panel without a **Pictures** tab adds the picture storage by itself about a minute after this update, once its screen is on, and restarts once or twice. Keep it plugged in while the screen says so. Your settings stay
+- 💾 A Waveshare board installed over USB gets a new flash layout with an 11.5 MB storage area for pictures and other files. One that updates over Wi-Fi gets the same area by itself, about a minute after the update
 - ✈️ **Flights** shows the plane highest in your sky, the easiest to spot, and one about to pass overhead goes first, so **Facing** is gone. **Out the window** says where to look, like **Look up 52° NE**
 - 🗂️ The device page's **Customize** tab is gone. Its settings are on **Teams**, **Display** and **Device** now, the banner is **Show a message** on **Home**, and **Find a setting** knows the old names too
 - 🌙 **Night schedule** on **Go dark** says **Good night** and when the panel comes back on, then really turns its light off, so **Panel on** and Home Assistant show it. It now stays off all night, where a live game of your team kept the panel on or turned it on: press the top button or **Turn on for tonight** to see a late game. Turning that light on from Home Assistant at night now keeps the panel on until the next night, so check any automation that does
@@ -62,34 +62,40 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - 🏈 **Games at once** on the Display tab puts **Two games** or **Four games** on the panel together while more than one is on: your favorites first, then the closest ones. Pick a **Look**: **Hot seat**, one big game that changes with the action, **Color wall** or **Every field**. On 128x64, 256x64 and 128x128. A favorite's win takes the whole screen for 10 seconds, then the games come back
 - 🤝 Two or more panels on the same Wi-Fi can work together with **Link scoreboards**: the device page offers it once it finds the second one, and turns it on at all of them. They split the live games so no two show the same one, and a touchdown, home run, goal or win of a favorite runs from one to the next while a rival's panel goes gray
 - ⛳ **Golf** page's leaderboard on a 64x64 or 128x64 panel puts the leader on a strip of course with a pin flag, with second and third racing to the pin under it, and a new leader rolls up into the strip
-- 📺 Scores showing up before your TV? **Sync with my TV** holds the game on the board back by up to 90 seconds to match. In Home Assistant, press **My TV just showed it** right after any play on your TV and the panel finds the delay by itself
+- 📺 Scores showing up before your TV? **Sync with my TV** holds the game on the board back by up to 90 seconds to match. Tap **My TV just showed it** on the device page's **Teams** tab, or press it in Home Assistant, right after any play on your TV and the panel finds the delay by itself. If it went by the wrong play, **Wrong play?** lists the last ones to pick from
 - 🔎 **Add a team** starts with a list of sports: tap one for its leagues, then a league for its teams. Once you have teams, you get their leagues as tabs, and **More leagues** has the rest by sport. **Live games**, setup and a playlist's **Sports** go by sport too, and **On now** starts with the leagues you follow
 - 🌈 In **Effects**, **Colored Bursts** and **Rotozoomer** fill a 128x64 display, **Plasma Ball** is redrawn and runs faster there, and **Metaballs**, **Polar Lights**, **Sun Radiation** and **Crazy Bees** are drawn to fit the display's size. The circles in **Blobs** are rounder
+- 🛜 A panel that lost its Wi-Fi says whether it **Can't find** or **Can't join** your network and walks you through the fix on its screen one step at a time, in the same words as the app. About 20 seconds after a press of the top button, a 128x64 panel shows a QR code that joins your phone to its hotspot in one scan, where the hotspot used to take a minute and a half to come up
+- ⏪ Turn the panel on in the middle of a football game and it can play the scores you missed, one by one, before it goes back to the live board. Turn on **Play the scores you missed** under **What did I miss?** on the Display tab: it's off to start
 - 🛜 On a panel that lost its Wi-Fi, the **Game Day** hotspot's page asks only for that network's password and says why it's off. It stays open until the panel is **Back on** your network, or asks again if it **Couldn't join**
 - 🌤️ In the US, the Weather card's and Weather page's highs, lows and skies for each day, and the forecast for kickoff when ESPN has none, now come from the National Weather Service. Open-Meteo fills in if it doesn't answer, and still has every other country
+- 🔑 **Weather from**, under **Weather** on the Display tab, can be **Pirate Weather** or **Tomorrow.io**, with a key from a free account of your own. If it stops answering, the usual weather fills in and the page says why
 - 📈 At halftime and the final, football and basketball games take turns with a chart of the whole game's win chance, so a comeback is one picture. **Win chance** turns it off
 - 📐 **Panel size** on the device page offers **256x64** and **128x128** for a panel you built, with **Layout** (**One game, full screen** or **Game + other scores**), and **Serpentine** on 128x128 for a bottom panel mounted upside down
 - 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves while they're on: in **Favorite teams** for the driver, golfer or fighter you follow, and in **Live games** with their new chips beside the leagues. When more than one is on, a bout goes first, then a race, then a golf round. They take turns with a live game, each turn showing the race or the bout as it is now, and **Turn on for the game** turns the panel on for the ones you follow, with no team needed. If your team's game ends during their turn, the win, or the final score after a loss, takes the screen for 10 seconds. On a dimmed night, the ones you follow keep the panel at its normal brightness until they're over (for golf, on the PGA Tour only)
-- 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Flights** on the Display tab
+- 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Flights** on the Display tab. Set **Rare planes** to **Take the panel** and one near home shows for those 20 seconds over any screen, never during your teams' games, and not in **Live games** while you have a favorite team
 - 📍 A panel with no town finds it by itself and asks **Is this your town?** when you pick **Weather** or **Flights** under **Choose what to show**
 - 🏠 **Home** on the device page: while the panel shows Weather, Flights or any screen other than the Scoreboard, the choice of **Favorite teams** or **Live games** folds into one line with **Back to scores**
 - 🔁 **Showing** on the Home tab is now **Choose what to show**, one list of your screens and pictures: set the order and how long each stays up, and the panel goes round them. Tap one's picture to keep it up until you press play. Your team's game still takes over, and the list goes on after the final
 - 🛰️ **Flights**: with no plane nearby, the panel looks out to 50 miles and shows the nearest one, or the weather or the clock (**When the sky is empty**)
 - 🛰️ **Flights** shows the Space Station while it passes over your home, with where to look and whether you can see it (**Show the Space Station passing over**, on to start)
 - 🏁 **F1**: **Look** on the F1 card picks what a 256x64 or 128x128 screen shows during a race or sprint: the big track and the timing tower taking turns, or either one all race
-- ⛳ **Golf** page's leaderboard on a 64x64 or 128x64 panel races the top three in three tall lanes, with each name beside its lane and the score in big type
 - ⛳ **Golf leaderboard** between games puts the leader on a strip of course with a pin flag on their hole, and shows each change since its last turn as it happens, with the golfers you follow taking turns in the third row
 - ⛳ **Golf** page on a 256x64 or 128x128 screen: the leaderboard, **How they got here**, **Movers today**, **Your golfer**, the **Course map**, the **Hole cam** and the short films fill the whole screen, in bigger letters, with the scorecard's and the course map's 18 holes in one row on the strip
 - 🥊 **UFC** board on a 256x64 or 128x128 screen: bigger faces and a round clock twice the size fill the whole screen, with the names, records, round, place on the card and weight class around them. Up next, the flags board and the result splash fill it too, and a knockdown bursts gold behind the word and shakes the screen
 - 📐 **Panel size** on the device page and setup's **Which panels does it drive?** offer **192x64**, for three 64x64 panels in a row: the game with two more scores or the time and date beside it, and Weather, Flights, Golf, F1 and **UFC** use the third panel for more of their page
 - ✈️ **Flights**: a fifth **Look**, **The trip**, draws the plane's route as a line with the plane moving along it, and where it is in its flight, like **Climbing out of DFW** or **Landing at DAL in 6 min**. **Take turns** includes it when the plane's route is known
-- 🖼️ **Pictures** tab on a Waveshare board with a storage area: a library of up to 200 of your GIFs and pictures, up to 1 MB each, that take turns between games. Add a video clip and the device page makes it a GIF for the panel. Tap one to rename it or **Show now**, and **Select** deletes several at once, or all of them. A factory reset erases them, so keep your own copies
+- 🖼️ **Pictures** tab on every Waveshare panel, whether it updates over Wi-Fi or was installed over USB: a library of up to 200 of your GIFs and pictures, up to 1 MB each, that take turns between games. Add a video clip and the device page makes it a GIF for the panel. Tap one to rename it or **Show now**, and **Select** deletes several at once, or all of them. A factory reset erases them, so keep your own copies
 - 🗓️ Each picture on the **Pictures** tab has **When it plays**: **Between games**, **Game day morning** before a favorite's game, or **On a date** to have every turn that day each year, like a birthday GIF. The tile says when it plays, and **When they play** under the tiles lists them all
 - 🌤️ **Weather** page, sky look: the temperature, what it feels like and the words start on one edge, a few pixels in from the side, and the next hours turn shows one hour in bigger letters, a later one each time round (2, 4, then 6 hours out)
 - 🕰️ The **Clock** fills every screen size, and starts as the time in the sky over a ballpark, with the sun, the moon and the date. **Clock settings**, under **Choose what to show**, has a **Look** to pick: **Ballpark sky** (the one it starts on), **Digital**, **Nixie tubes**, **Wall clock**, **Night dial**, **Flip cards** or **Old scoreboard**. Turn off Digital's **Show date** and the numbers fill the screen
 - 📡 When scores or the weather stop, the panel, its page and the ticker say why: **Can't get online** when your internet is out, **Waiting on ESPN** or **Waiting on the forecast** when those aren't answering
 - 🧪 With **Follow beta** on, the device page says what's new in each beta and what to try, once per update
 - 🏆 When your team wins the College Football Playoff title game or the Super Bowl, a **Champions** card shows between games for two days, with the final score and every playoff win on the way. A panel playing **Bowl season** or **NFL playoffs** shows it too
+- 🔖 Open the device page at an address you pick, like `scoreboard.local`: type a name under **Your own address**, under **Name and address** on the Device tab. The address the panel came with still works, and the Game Day app keeps using it
+- 🪧 **Posters**, a new **Look** for the Weather page: the UV index, wind gusts, when storms start, today's rain, snow, the moon and more take turns, each as big as fits over a moving picture. Pick it under **Weather** on the Display tab
+- ⛳ On a 128x128 or 256x64 screen, the **Golf** page's leaderboard looks like the one on a golf broadcast: a table with the round, each golfer's place, flag, holes played and total, and a tall gold row for whoever leads alone
+- 🎬 Pick an upright video for the **Pictures** tab on a wide panel, and the **Video clip** sheet says a video taken sideways fits better. You can still add it
 
 ### 🐛 Fixes
 
@@ -208,6 +214,36 @@ The device page is new, with a live picture of your panel. Put your screens in a
 - 📣 **Score banner** sits along the bottom, under the scores, when one game fills a 128x128 or 256x64 screen. It used to cover the logos
 - 📡 After **Reset Wi-Fi** and a new setup, a Wi-Fi drop of a few seconds is over in seconds again. Until its next restart, the panel used to put its **Game Day** hotspot up at once and take half a minute longer to get back on
 - 😴 A panel you turned off stays off when it restarts for an update or after losing its Wi-Fi, with or without a **Night schedule**. A power cut still brings it back on
+- 🔳 The start-up and Wi-Fi setup screens fill 128x128, 192x64 and 256x64 screens, where they sat in the top left corner. The QR code on a 128x128 is half again as big
+- ⛳ Follow an LPGA golfer and the **Golf** page now comes up for the whole round while they're still in the tournament, where it never did. The same goes for the DP World Tour when ESPN says a round is being played
+- 🛜 A panel that lost its Wi-Fi no longer stays on **Joining** for good after a wrong password on its **Game Day** hotspot page with every saved network forgotten, and that page asks about the same network the panel names
+- 💬 A long message sent with **Show a message** stays up until its last line has been shown
+- ⛈️ A heavy thunderstorm says **Storms** with its picture on the **Weather** page and card, where the words were missing
+- 🗂️ Delete a playlist with a whole sport in it while the panel is going round old finals, and your team's live game comes up right away. The finals used to stay
+- ✈️ On **Flights**, a rare plane gets its **RARE PLANE** banner however long the page has been up. It stopped after about 25 days without a restart or another page
+- 📶 After **Reset Wi-Fi**, a network you save on the hotspot page while the panel is still trying one from the app is no longer dropped
+- 🎮 A playlist you add on the device page never takes over the remote button or the hours of one that went away at the same time
+- 📊 Two or more of your teams' finals taking turns now show their **Game leaders** card and win chance chart too, not only the board and the line score
+- ❄️ On a freezing day the **Weather** page says snow is on the way, like **Snow after 5 PM**, where it could say rain
+- 🌙 A dimmed night no longer stays bright for a race, a golf round or a bout when the panel can't get its scores
+- 🔑 When the app and the panel's hotspot page give it different passwords for the same Wi-Fi, the panel keeps the one that worked. The app's typo could hold up the next start by a minute
+- 🏈 With **Last play** on, the device page's Home says the last play once when the live picture isn't up, where it said it twice
+- 🥊 With the **UFC** chip on in Live games, the panel shows the bout that's on, from the first prelim on, where it counted down to the main event all evening
+- 🏈 **Jump to the action** with **Sync with my TV** on stays on the game long enough to show and celebrate a score that was still waiting
+- ⚽ A soccer scorer with a long name keeps the whole name on the latest goal row: the added minutes make room first, then the minute
+- 🌀 The **Drift** effect keeps all its dots on a panel that stays on. They used to shrink to a line over a few hours, until a restart
+- 🏈 Two or four games at once on a 192x64 screen fill the third panel, with your favorites' next games or the time and date, where it stayed dark
+- 📜 The scoring plays on the halftime and final ticker stay, with their names, when ESPN sends an old score for a while
+- 🏐 With two or four games on the panel, the first point of a new volleyball set blinks gold like every other point
+- 🗓️ On the **Pictures** tab, a tap no longer undoes a change you just made when the panel's answer got lost
+- 🏒 A college hockey team ESPN spells out, like Stonehill, shows its short name on the **Later today** and final cards and in the ticker, where the long one ran into the score
+- ⛳ On a 64x64 or 128x64 panel, a new leader on the **Golf** page's leaderboard is shown once. Scores that came in while it was up showed at once, went back to the old ones and then played the change
+- 🏆 When a golfer you follow is in a playoff, the **Golf** page comes up for it, where the panel stayed on the board until the winner was in
+- 🎮 A numbered button on the **remote** pressed during a race, a golf round or a UFC bout goes to what it's set to and stays there, where the race kept the screen
+- 🖼️ With **After the final** on **Show effects**, the effect steps aside for your **pictures** too, one every 3 minutes
+- 💬 A **message between games** on **Whenever no game is on** shows in place of Flights, Weather or the Smart board after the final, where the page covered it all day
+- 🔘 In **Live games**, a favorite's button on the WiZmote puts its card up right away when the panel already has it, instead of up to 10 seconds of **Loading scores**. The countdown and weather cards take their turns after it, and the day changes at midnight
+- 📍 A town the panel couldn't start looking up, short on memory at that moment, is tried again by itself. **Weather** and **Flights** waited for it until you typed the town again or restarted the panel
 
 ## v2026.12.1
 

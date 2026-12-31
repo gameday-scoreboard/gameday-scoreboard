@@ -564,12 +564,15 @@ void test_other_panel() {
          in.skipped.size());
   SCHECK(find(in, SetKind::NICK) == nullptr && find(in, SetKind::PANELS) == nullptr && !in.restart,
          "another panel's nickname or layout was applied");
-  // The same count of panels has nothing to keep, so only the nickname is listed.
-  SCHECK(in.kept.size() == 1 && in.kept[0] == "nick", "kept %zu, the first %s", in.kept.size(),
+  SCHECK(find(in, SetKind::ADDR) == nullptr, "another panel's address was applied");
+  // The same count of panels has nothing to keep, so only the nickname and
+  // the address are listed.
+  SCHECK(in.kept.size() == 2 && in.kept[0] == "nick" && in.kept[1] == "addr", "kept %zu, the first %s", in.kept.size(),
          in.kept.empty() ? "" : in.kept[0].c_str());
   SCHECK(find(in, SetKind::MODE) != nullptr && find(in, SetKind::FAVS) != nullptr, "the owner's settings didn't come");
-  // A nickname the same as this panel's isn't listed.
+  // A nickname and address the same as this panel's aren't listed.
   t.nick = "Living room";
+  t.addr = "scoreboard";
   in = import(other, t);
   SCHECK(in.error.empty() && in.kept.empty(), "the same nickname was listed as kept");
   // A 64x64 panel's file onto a 128x64 one keeps its two panels.
@@ -586,6 +589,12 @@ void test_other_panel() {
   SCHECK(in.error.empty() && in.kept.empty() && in.restart && find(in, SetKind::NICK) != nullptr &&
              find(in, SetKind::NICK)->text == "Kitchen" && find(in, SetKind::PANELS) != nullptr,
          "this panel's own file didn't restore its nickname and layout");
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","addr":"Den.local"})");
+  SCHECK(in.error.empty() && find(in, SetKind::ADDR) != nullptr && find(in, SetKind::ADDR)->text == "den",
+         "this panel's own file didn't restore its address");
+  in = import(R"({"schema":1,"name":"gameday-a1b2c3","addr":"den tv","down":false})");
+  SCHECK(in.error.empty() && skipped(in, "addr=den tv") && find(in, SetKind::ADDR) == nullptr && in.ops.size() == 1,
+         "an address the panel can't have wasn't left out");
   // Kept or not, a value of the wrong type still refuses the file, and a
   // layout out of range is still left out.
   refused(R"({"schema":1,"name":"gameday-ffffff","panels":"2"})", "another panel's layout as text");
@@ -719,6 +728,11 @@ void test_fx_playlists() {
   refused(R"({"schema":1,"fxlists":[{"n":"Party","fx":[{"e":"Matrix","s":"fast"}]}]})", "speed as text");
   refused(R"({"schema":1,"fxlists":[{"n":"Party","fx":[{"e":"Matrix","i":300}]}]})", "intensity past 255");
   refused(R"({"schema":1,"fxlists":[{"n":"Party","shuffle":1}]})", "shuffle as a number");
+  in = import(R"({"schema":1,"fxlists":[{"n":"Disco","shuffle":true,"fx":[{"e":"Matrix"}],"was":"Party"},{"n":"New","was":""}]})");
+  fx = find(in, SetKind::FX_LISTS);
+  SCHECK(fx != nullptr && fx->text == "Disco=Matrix||128|128|15,@shuffle,@was:Party;New=,@was:", "was came back as %s",
+         fx != nullptr ? fx->text.c_str() : "nothing");
+  refused(R"({"schema":1,"fxlists":[{"n":"Party","was":1}]})", "was as a number");
   // Which one plays isn't a setting (set_key_once): a document naming one
   // plays nothing and lists it as left out.
   in = import(R"({"schema":1,"fxlist":2})");
@@ -730,6 +744,10 @@ void test_fx_playlists() {
   SCHECK(in.error.empty() && find(in, SetKind::FL_KEY) == nullptr && in.skipped.size() == 1 &&
              in.skipped[0] == "flkey" && find(in, SetKind::FL_RADIUS) != nullptr,
          "flkey in a backup should be left out");
+  in = import(R"({"schema":1,"wxkey":"abc123","wxsrc":1})");
+  SCHECK(in.error.empty() && find(in, SetKind::WXKEY) == nullptr && in.skipped.size() == 1 &&
+             in.skipped[0] == "wxkey" && find(in, SetKind::WXSRC) != nullptr,
+         "wxkey in a backup should be left out");
 }
 
 // Playlists come back by name and team, as lists= text in the order given.
@@ -914,6 +932,12 @@ void test_playlists() {
          "no lg keeps the playlist's sports: %s", lists != nullptr ? lists->text.c_str() : "nothing");
   refused(R"({"schema":1,"lists":[{"n":"A","t":[],"lg":"nfl"}]})", "lg as text");
   refused(R"({"schema":1,"lists":[{"n":"A","t":[],"lg":[2]}]})", "a league as a number");
+  // What a renamed playlist was called, and a new one's "" (playlists.h ListName).
+  in = import(R"({"schema":1,"lists":[{"n":"Sundays","t":["nfl:6"],"lg":[],"was":"Sun, late"},{"n":"New","t":[],"was":""},{"n":"Old","t":[],"lg":[]}]})");
+  lists = find(in, SetKind::LISTS);
+  SCHECK(lists != nullptr && lists->text == "Sundays=nfl:6,@was:Sun, late;New=,@lg,@was:;Old=",
+         "was came back as %s", lists != nullptr ? lists->text.c_str() : "nothing");
+  refused(R"({"schema":1,"lists":[{"n":"A","t":[],"was":1}]})", "was as a number");
   // The export writes only what is set, so a backup from firmware without
   // the options reads the same (settings_from_state).
   JsonDocument state, exported;
@@ -1023,6 +1047,7 @@ void test_fullest_fits() {
   state["msg"] = std::string(kMsgTextMax, '"');
   state["msgurl"] = "http://" + std::string(kMsgUrlMax - 7, 'a');
   state["nick"] = std::string(kNickMax, '"');
+  state["addr"] = std::string(kAddrMax, 'a');
   settings_from_state(state.as<JsonObjectConst>(), 0, 255, 10, out);
   size_t bytes = measureJson(out);
   SCHECK(bytes <= kSettingsMaxBytes, "the fullest backup is %zu bytes, past kSettingsMaxBytes (%zu)", bytes,

@@ -8,6 +8,7 @@
 #include "best_game.h"
 #include "card_size.h"
 #include "gameday.h"
+#include "games_column.h"
 #include "games_field.h"
 #include "games_list.h"
 #include "in_place.h"
@@ -179,8 +180,11 @@ void GamedayComponent::games_took_(::espn::GamesRead &r, const GameSnapshot &g, 
 bool GamedayComponent::games_step_(uint32_t now) {
   SportPick::Games &p = this->sport_.games;
   const uint8_t spots = this->games_spots_();
-  if (spots < 2 || !this->sport_board_()) {
-    // Off, or another page is up: what was read is old by the next time
+  // Asked every time, so it ends when the board moves on with the games away too
+  const bool alone = this->press_alone_();
+  if (spots < 2 || !this->sport_board_() || alone) {
+    // Off, another page is up, or a press on the remote picked one game: what
+    // was read is old by the next time
     if (p.feed.n != 0 || p.feed.cands != 0)
       ::espn::reset_in_place(p.feed);
     const bool was = p.page;
@@ -215,8 +219,8 @@ void GamedayComponent::games_frame_() {
     return;
   lv_display_t *disp = lv_display_get_default();
   const int dw = (int) lv_display_get_horizontal_resolution(disp), dh = (int) lv_display_get_vertical_resolution(disp);
-  const bool fills = ::espn::games_both_big(dw, dh);
-  lv_draw_buf_t *buf = this->ufc_canvas_(fills);
+  const bool fills = ::espn::games_both_big(dw, dh), column = ::espn::games_column(dw, dh);
+  lv_draw_buf_t *buf = this->ufc_canvas_(fills || column);
   if (buf == nullptr)
     return;
   ::espn::GamesCanvas c;
@@ -246,11 +250,19 @@ void GamedayComponent::games_frame_() {
       ::espn::games_board_draw(c, in);
       break;
   }
-  // Three panels in a row draw two of them. Clear the third, where the UFC
-  // page leaves its column in this picture.
+  // With no memory for the wider picture the third module stays black
   const int full = (int) buf->header.w;
-  for (int y = 0; full > c.w && y < c.h; y++)
-    memset(c.px + (size_t) y * c.stride + c.w, 0, sizeof(uint16_t) * (size_t) (full - c.w));
+  if (column && full >= c.w + ::espn::kGamesColumnW) {
+    ::espn::OtherView v;
+    this->other_scores_view(v, true);
+    ::espn::OtherClock clock;
+    ESPTime t = this->time_->now();  // to_c_tm() is not const
+    if (t.is_valid())
+      ::espn::other_clock(clock, t.to_c_tm(), true);
+    c.w = full;
+    ::espn::games_column_draw(c.tile(full - ::espn::kGamesColumnW, 0, ::espn::kGamesColumnW, c.h), v,
+                              t.is_valid() ? &clock : nullptr);
+  }
   this->ufc_send_(buf, full, c.h);
 }
 

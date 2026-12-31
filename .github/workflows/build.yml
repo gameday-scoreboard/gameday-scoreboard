@@ -16,7 +16,7 @@ permissions:
 # may pin an ESPHome beta; main and release tags need a final release, which
 # Branch rules checks.
 env:
-  ESPHOME_VERSION: "2026.12.2"
+  ESPHOME_VERSION: "2026.12.3"
 
 # A newer push to the same ref cancels the older run. That stays on for dev
 # too: a merge that lands within a few minutes of the last one leaves the
@@ -257,6 +257,13 @@ jobs:
           YAML: ${{ steps.yaml.outputs.file }}
           VARIANT: ${{ matrix.variant }}
         run: python3 scripts/sdkconfig_check.py "$YAML" "firmware/.esphome/build/gameday-$VARIANT"
+      # A panel on the older flash map writes the table this makes from the CSV
+      # over its own, and a wrong one leaves it dark until a USB install.
+      - name: The table panels move to is the one ESP-IDF built
+        if: needs.changes.outputs.firmware == 'true' && matrix.variant == 'waveshare'
+        run: >-
+          python3 components/storage_area/table.py firmware/partitions-waveshare.csv
+          firmware/.esphome/build/gameday-waveshare/build/partition_table/partition-table.bin
       - name: Stage output under a stable folder name
         if: needs.changes.outputs.firmware == 'true'
         run: |
@@ -603,6 +610,73 @@ jobs:
             echo "::warning::main's Site workflow doesn't take beta publishes yet, so this beta goes live with the next release."
           fi
 
+  announce-beta:
+    # Posts a new beta in the Discord server's releases channel. discord.yml
+    # does releases; its release job runs as it is on the default branch and
+    # knows only version tags. A job of its own, so a Discord that is down
+    # leaves the beta published, and running just this one again posts it.
+    # The discord/beta status on the commit keeps a rerun from posting twice.
+    name: Post the beta
+    needs: [notes, publish-beta]
+    if: github.ref == 'refs/heads/beta' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2  # beta_notes.py compares with the beta before
+          persist-credentials: false
+      - name: Send it to Discord once panels can get it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+          BETA: ${{ needs.notes.outputs.beta_version }}
+        run: |
+          set -euo pipefail
+          if [ -z "$WEBHOOK" ]; then
+            echo "::notice::DISCORD_RELEASES_WEBHOOK isn't set, so nothing is posted."
+            exit 0
+          fi
+          posted=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/statuses?per_page=100" \
+                     --jq '[.[] | select(.context == "discord/beta" and .state == "success")] | length')
+          if [ "$posted" != 0 ]; then
+            echo "This beta is already posted, so it isn't posted again."
+            exit 0
+          fi
+          python3 scripts/beta_notes.py "$BETA" --out beta-notes.json
+          if [ ! -f beta-notes.json ]; then
+            echo "Nothing new since the beta before, so nothing is posted."
+            exit 0
+          fi
+          # publish-beta only starts the site's deploy, which takes a few minutes.
+          live=
+          deadline=$((SECONDS + 1200))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            live=$(curl -fsS -m 20 https://install.gameday-scoreboard.com/firmware/waveshare-beta/manifest.json | jq -r .version || true)
+            if [ "$live" = "$BETA" ]; then break; fi
+            sleep 30
+          done
+          if [ "$live" != "$BETA" ]; then
+            echo "::error::The site still offers ${live:-no beta}, not $BETA, so nothing is posted. Run this job again once it does."
+            exit 1
+          fi
+          python3 scripts/discord_post.py beta beta-notes.json > post.json
+          curl -sS --fail-with-body --retry 3 -H 'Content-Type: application/json' -d @post.json \
+            "$WEBHOOK?with_components=true&wait=true" > sent.json || { cat sent.json; exit 1; }
+          # Without wait=true Discord answers before it has saved the message.
+          if ! jq -e .id sent.json > /dev/null; then
+            echo "::error::Discord didn't say it saved the post for $BETA, so it isn't marked as posted. Look in the channel before running this job again."
+            exit 1
+          fi
+          if ! bash scripts/retry.sh gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=success \
+                 -f context=discord/beta -f description="$BETA is posted in Discord" > /dev/null; then
+            echo "::error::$BETA is posted, but its commit didn't get the discord/beta status. Running this job again would post it twice."
+            exit 1
+          fi
+
   host-tests:
     name: Parser tests
     runs-on: ubuntu-latest
@@ -653,6 +727,7 @@ jobs:
           python3 scripts/discord_post.py --selftest
           bash scripts/add_beta_channel.sh --selftest
           bash scripts/check_live_site.sh --selftest
+          bash scripts/site_pages.sh --selftest
           python3 scripts/changelog_check.py --selftest
           python3 scripts/showing_check.py --selftest
           python3 scripts/promote.py --selftest

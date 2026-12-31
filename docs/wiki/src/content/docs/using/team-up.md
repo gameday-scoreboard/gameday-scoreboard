@@ -9,9 +9,13 @@ With two or more Game Day panels on the same Wi-Fi, **Link scoreboards** has the
 
 ## Turn it on
 
-The first time a panel's page finds another panel it can link to, it asks on **Home**, under the picture of the panel. Switch off any panel that isn't yours and press **Link them**: that turns it on at every panel on the list, so you don't have to open each one's page. **Show me a touchdown** then runs one across all of them, unless a game is live or the panel you're on shows something other than its board, like a golf round or two games at once. A panel that didn't answer is named, with **Try again**, and **Undo** stays until every panel has answered. It's asked once. **No thanks** counts for all of them, on every phone and computer.
+The first time a panel's page finds another panel it can link to, it asks on **Home**, under the picture of the panel. Switch off any panel that isn't yours and press **Link them** (**Link it** when some of them are linked already): that turns it on at every panel on the list, so you don't have to open each one's page. With a football, baseball, hockey or soccer favorite, a button like **Show me a touchdown** or **Show me a home run** then runs one across all of them, unless a game is live or the panel you're on shows something other than its board, like a golf round or two games at once. A panel that didn't answer is named, with **Try again**, and **Undo** stays until every panel has answered. It's asked once. **No thanks** counts for all of them, on every phone and computer.
 
 Put another panel up later and its page asks to link it to your others. If they have a **Link word**, set the same one on the new panel too.
+
+:::note[Coming in the next app update]
+With two or more panels in the app, **Home** has a **Link scoreboards** card too. See [Link scoreboards from Home](/get-started/app-panels/#link-scoreboards-from-home).
+:::
 
 To turn it on or off yourself:
 

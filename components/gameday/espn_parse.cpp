@@ -12,6 +12,8 @@
 #include "ufc_result.h"
 #include "ufc_week.h"
 #include "nws.h"
+#include "pirate.h"
+#include "tomorrow_io.h"
 #include "weather.h"
 #include "weather_station.h"
 
@@ -291,12 +293,12 @@ std::string team_logo_url(League league, uint32_t espn_id, const char *abbr) {
                     (scoreboard ? "/500/scoreboard/" : "/500/") + file + ".png").c_str());
 }
 
-// What a hockey league's own rules and colors add to a game built from the
-// day's list, which has no event to read them from (hockey_from_event).
-static void hockey_snapshot([[maybe_unused]] League league, [[maybe_unused]] GameSnapshot &g) {
-#if LEAGUE_PWHL() || LEAGUE_WCHK()
+// What a hockey league's own rules, colors and short names add to a game built
+// from the day's list, which has no event to read them from (hockey_from_event).
+static void hockey_snapshot(League league, GameSnapshot &g) {
   if (g.sport != Sport::HOCKEY)
     return;
+#if LEAGUE_PWHL() || LEAGUE_WCHK()
   fill_hockey_color(league, g.team_id, g.team_color);
   fill_hockey_color(league, g.opp_id, g.opp_color);
 #endif
@@ -304,6 +306,10 @@ static void hockey_snapshot([[maybe_unused]] League league, [[maybe_unused]] Gam
   g.nhl.pwhl = league == League::PWHL;
 #endif
   g.nhl.college = college_hockey(league);
+  if (g.nhl.college) {
+    detail::college_abbr(g.team_id, g.team_abbr);
+    detail::college_abbr(g.opp_id, g.opp_abbr);
+  }
 }
 
 GameSnapshot final_snapshot(const Final &f) {
@@ -438,7 +444,9 @@ bool parse_champ_road(ByteSource &in, Champ &c) {
     bool won = false;
     for (JsonObjectConst s : game["competitors"].as<JsonArrayConst>()) {
       const uint32_t id = (uint32_t) atol(s["team"]["id"] | "0");
-      const int16_t score = (int16_t) (s["score"]["value"] | 0.0f);
+      // ESPN's number can be anything a float holds, more than an int16_t does
+      const float value = s["score"]["value"] | 0.0f;
+      const int16_t score = value > 0.0f && value < 1000.0f ? (int16_t) value : 0;
       if (id == c.id) {
         won = s["winner"] | false;
         g.us = score;
@@ -478,6 +486,12 @@ bool parse_forecast_from(ByteSource &input, WxForecast &out, WxUtcOffset offset)
 bool parse_hour_from(ByteSource &input, WxHour &out) { return parse_hour(input, out); }
 bool parse_stations_from(ByteSource &input, float lat, float lon, int64_t now, WxStation &out) {
   return parse_stations(input, lat, lon, now, out);
+}
+bool parse_pirate_from(ByteSource &input, float lat, float lon, int64_t at, WxForecast &out, WxUtcOffset offset) {
+  return parse_pirate(input, lat, lon, at, out, offset);
+}
+bool parse_tomorrow_from(ByteSource &input, float lat, float lon, int64_t at, WxForecast &out, WxUtcOffset offset) {
+  return parse_tomorrow(input, lat, lon, at, out, offset);
 }
 bool parse_nws_grid_from(ByteSource &input, NwsGrid &out) { return parse_nws_grid(input, out); }
 bool parse_nws_days_from(ByteSource &input, NwsDays &out) { return parse_nws_days(input, out); }

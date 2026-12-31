@@ -38,10 +38,23 @@ inline ArduinoJson::Allocator *json_allocator() {
   return a != nullptr ? a : ArduinoJson::detail::DefaultAllocator::instance();
 }
 
-inline std::string str_or_empty(JsonVariantConst v) {
-  const char *s = v.as<const char *>();
-  return s ? std::string(s) : std::string();
+// Control characters become spaces. ArduinoJson writes most of them unescaped,
+// and one in /gameday/state makes the whole document unreadable to the device
+// page and the apps.
+__attribute__((noinline)) inline void clean_chars(char *s) {
+  for (; *s != '\0'; s++)
+    if ((unsigned char) *s < 0x20 || *s == 0x7F)
+      *s = ' ';
 }
+
+// A copy of the text, cleaned; "" for none
+__attribute__((noinline)) inline std::string clean_text(const char *s) {
+  std::string out(s != nullptr ? s : "");
+  clean_chars(&out[0]);
+  return out;
+}
+
+inline std::string str_or_empty(JsonVariantConst v) { return clean_text(v.as<const char *>()); }
 
 // Text that starts with a team's abbreviation, as the boards write it. Four
 // letters fit beside a logo, so the few of ESPN's that are longer change:
@@ -287,7 +300,7 @@ inline std::string weather_text(JsonObjectConst w) {
     words = w["conditionId"].as<const char *>();
   if (!has_letter(words))
     return out;
-  std::string text = words;
+  std::string text = clean_text(words);
   if (text.size() > 32) {
     size_t cut = text.rfind(' ', 32);
     text.resize(cut != std::string::npos && cut > 0 ? cut : 32);
@@ -319,6 +332,14 @@ inline void fill_letters(std::string &abbr, JsonObjectConst team) {
 }
 #endif
 
+// A game's period. One no game gets to counts as not sent: code that goes
+// through the periods one by one would otherwise run to 2147483647.
+constexpr int kMaxPeriod = 99;
+inline int game_period(JsonVariantConst v) {
+  const int period = v | 0;
+  return period < 0 || period > kMaxPeriod ? 0 : period;
+}
+
 inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSnapshot &out) {
   GameSnapshot s;
   s.event_id = str_or_empty(ev["id"]);
@@ -334,7 +355,7 @@ inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSn
   s.completed = status["type"]["completed"] | false;
   s.short_detail = str_or_empty(status["type"]["shortDetail"]);
   s.display_clock = str_or_empty(status["displayClock"]);
-  s.period = status["period"] | 0;
+  s.period = game_period(status["period"]);
 
   JsonObjectConst comp = ev["competitions"][0];
   if (comp.isNull())
@@ -738,7 +759,7 @@ bool parse_strip_day(TInput &input, uint8_t league, StripList &out
     g.kickoff = parse_iso8601_z(e["date"].as<const char *>());
     LiveGame live;  // where it stands, for its interest
     live.league = league;
-    live.period = (uint8_t) (e["status"]["period"] | 0);
+    live.period = (uint8_t) detail::game_period(e["status"]["period"]);
     live.clock_s = (int32_t) (e["status"]["clock"] | -1.0f);
     JsonObjectConst comp = e["competitions"][0];
     g.tbd = g.state == StripState::LATER && detail::time_tbd(comp);
@@ -755,6 +776,8 @@ bool parse_strip_day(TInput &input, uint8_t league, StripList &out
       detail::short_code(abbr);
       uint32_t rgb = strip_rgb(detail::str_or_empty(t["team"]["color"]).c_str());
       const uint32_t id = (uint32_t) atol(detail::str_or_empty(t["id"]).c_str());
+      if (college_hockey((League) league))
+        detail::college_abbr(id, abbr);
 #if LEAGUE_PWHL() || LEAGUE_WCHK()
       std::string color = detail::str_or_empty(t["team"]["color"]);
       fill_hockey_color((League) league, id, color);
@@ -1366,6 +1389,7 @@ class GolfRead {
     b.league = league;
     b.valid = true;
     b.round_live = b.state == GolfState::IN && ev.round_in;
+    b.lead_n = b.state == GolfState::POST && ev.lead_n > 1 ? 1 : ev.lead_n;  // a playoff has one winner
     b.rows.clear();
     b.rows.reserve(ev.rows.size());
     // The read handed over the whole field: places after each round count.
@@ -1388,6 +1412,7 @@ class GolfRead {
         r.thru = line->thru;
       }
       r.gone = this->gone_(ev, p.played);
+      r.in_playoff = this->in_playoff_(ev, r, line != nullptr);
       // A playoff leaves its golfers on one score: the winner is listed
       // first, and the rest share second.
       if (b.state == GolfState::POST && r.place == 1 && ev.lead_n > 1) {
@@ -1476,6 +1501,19 @@ class GolfRead {
         return k == 3 && ev.unplayed3 >= kGolfRoundMin ? GolfGone::CUT : GolfGone::LEFT;
     }
     return GolfGone::NO;
+  }
+
+  // Whether a golfer is in the playoff being played. ESPN gives only them a
+  // line for its round. Without those lines, or with the last full round still
+  // the current one, it's the golfers tied for first.
+  static bool in_playoff_(const GolfEvent &ev, const GolfRow &r, bool has_line) {
+    const GolfBoard &b = ev.b;
+    if (!b.playoff || !b.round_live)
+      return false;
+    const uint16_t lines = b.round <= kGolfLines ? ev.played[b.round] : 0;
+    if (lines > 0 && lines < kGolfRoundMin)
+      return has_line;
+    return r.place == 1 && r.tied;
   }
 
   JsonDocument all_;      // the filter that keeps everything
@@ -1990,8 +2028,7 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
       return;
     LiveGame g;
     g.event_id = detail::str_or_empty(ev["id"]);
-    int period = ev["status"]["period"] | 0;
-    g.period = (uint8_t) (period < 0 ? 0 : period > 255 ? 255 : period);
+    g.period = (uint8_t) detail::game_period(ev["status"]["period"]);
     float clock = ev["status"]["clock"] | -1.0f;
     g.clock_s = clock >= 0 && clock <= 100000 ? (int32_t) clock : -1;  // NaN fails both
     for (JsonObjectConst c : ev["competitions"][0]["competitors"].as<JsonArrayConst>()) {

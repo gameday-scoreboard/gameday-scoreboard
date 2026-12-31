@@ -94,6 +94,9 @@ so the LZW code size reaches 12 bits), `box_d2.gif` and `box_d3.gif` (a red
 box stepping 20 px right over four 128x64 frames cropped to what changed,
 disposal 2 and 3), `still.gif` (a yellow box on a transparent 40x30),
 `wide.gif` (129x64), `blue.png` (64x32) and `tall.png` (64x65).
+`clip_upright.webm` (90x160), `clip_turned.mp4` (160x90 with a quarter
+turn, as a phone films upright) and `clip_square.webm` (96x96) are 1 s of
+ffmpeg's `testsrc2`, made on 2026-12-29 and 2026-12-30.
 
 A bowl team's reads, college football 2026-12-13 to 12-18: Alabama (333, SEC,
 `groups=8`) against Cincinnati (Big 12) in the Gasparilla Bowl, 12/18 at
@@ -543,3 +546,16 @@ in ESPHome's slot, forgets the network it is on and reboots through a
 damaged byte. `flash.in` starts from a two-network list in flash. An input
 the fuzzer stops on goes here too, as a regression case, named after what
 it found.
+
+`pirate_grand_junction.json` is a Pirate Weather reply for Grand Junction,
+Colorado, at 7:19 AM on 2023-09-12, recorded by the
+[Huginn](https://github.com/huginn/huginn) project
+(`spec/data_fixtures/weather.json`, MIT license) and cut here to the fields
+`pirate.h` reads, numbers unchanged.
+
+`tomorrow_florida.json` is one Tomorrow.io reply with the weather now, the
+hours and the days, put together from three replies recorded on 2022-04-16
+by the [pytomorrowio](https://github.com/raman325/pytomorrowio) project
+(`tests/fixtures/timelines_*.json`, MIT license), cut to the fields
+`tomorrow_io.h` reads. The place isn't recorded; the times are in US Eastern.
+The numbers are as recorded; the sunrises and sunsets were added by hand.

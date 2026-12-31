@@ -10,8 +10,9 @@
 // waveshare.yaml), and only a panel whose partition table has the area
 // (firmware/partitions-waveshare.csv: new units, from the factory image) can
 // mount it. A Waveshare panel still on the older map runs the same build and
-// reports the area absent. Code that uses it checks `#ifdef USE_STORAGE_AREA` at
-// build time and present() at run time, and hides itself when either says no.
+// moves itself to this one (storage_move.cpp), after which it has the area.
+// Code that uses it checks `#ifdef USE_STORAGE_AREA` at build time and
+// present() at run time, and hides itself when either says no.
 //
 // These declarations need no ESPHome header. Every function is safe from any
 // task once the component's setup() has run (setup priority just after BUS, before the
@@ -19,6 +20,7 @@
 // the flag present() reads, and LittleFS locks its own files.
 
 #include <cstddef>
+#include <cstdint>
 
 namespace esphome::storage_area {
 
@@ -60,5 +62,23 @@ bool erase_for_reset();
 // note that has the next start empty the area once more, for a superblock
 // that wouldn't erase or that another task wrote meanwhile. Main loop only.
 void note_after_reset();
+
+// True while a panel on the older map is moving to the one with the area, or
+// is about to (storage_move.cpp): it must keep its power. The panel's screen
+// says so. Main loop only.
+bool moving();
+// Whether that move stopped with the panel as it was, and what tries it again.
+enum class MoveStopped : uint8_t {
+  NO,
+  NEXT_START,   // an error; the next start tries again
+  NEXT_UPDATE,  // this firmware has used all its tries, at this start or before it
+};
+MoveStopped move_stopped();  // main loop only
+// True while a move waits to begin, so hold_move() still counts. Main loop only.
+bool move_waiting();
+// Keeps a move from beginning while its warning couldn't be seen or its
+// restart would be in the way. Held from the start until the first call with
+// false. A move that has begun to write carries on. Main loop only.
+void hold_move(bool hold);
 
 }  // namespace esphome::storage_area

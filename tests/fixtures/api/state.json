@@ -1,6 +1,9 @@
 {
   "name": "gameday-a1b2c3",
   "nick": "Living room",
+  "addr": "scoreboard",
+  "addr_try": "den",
+  "addr_note": "taken",
   "version": "v2026.10.1",
   "board": "waveshare",
   "setup": true,
@@ -166,6 +169,7 @@
   "odds": true,
   "leaders": true,
   "scores": false,
+  "catchup": false,
   "field": true,
   "winbar": true,
   "records": "breaks",
@@ -235,6 +239,8 @@
   "wxunit": 0,
   "wxline": 0,
   "wxlook": 1,
+  "wxsrc": 1,
+  "wxkey_set": true,
   "clklook": 0,
   "clkdate": true,
   "leaderboards": "golf:pga",
@@ -266,6 +272,7 @@
     "night": false,
     "src": "nws",
     "nws": 200,
+    "own": 401,
     "days": [
       {"d": "Thu", "hi": 80, "lo": 66, "code": 61},
       {"d": "Fri", "hi": 75, "lo": 67, "code": 2}
@@ -329,6 +336,8 @@
     "place": "Coppell, Texas",
     "radius": "10 mi",
     "far": false,
+    "watch": false,
+    "hold": "none",
     "iss_up": -38
   },
   "kick": {
@@ -364,6 +373,7 @@
   "update_failed": "2026.10.2",
   "update_important": true,
   "update_shown": 1793142120,
+  "storage_move": "restart",
   "unverified": [
     "scores",
     "updates"

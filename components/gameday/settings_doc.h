@@ -28,7 +28,7 @@
 // a league, a time zone or a page's scene from newer firmware, a number out of
 // its range, a favorite past its 16, a UFC choice or fighter, a message list
 // address it can't read) is left out and listed, so a backup still restores
-// across versions. The nickname and
+// across versions. The nickname, the panel's own address and
 // the panel layout describe the panel, not the owner's choices: they come
 // back only onto the panel the file was saved from (its "name", the hostname,
 // which a factory reset keeps), and a file from another panel lists them as
@@ -75,13 +75,13 @@ inline SettingType setting_type(const char *k) {
                                       "autoupd", "count", "match", "beta",  "best",   "jump",       "banner",
                                       "leaders", "night", "nightscreen", "favtake", "countdown", "top25",
                                       "news",    "gameleaders", "wxon", "wake", "holidayfx", "takeover",
-                                      "field",   "winbar", "spark", "bigplays", "f1moments", "golfmoments", "scores",
+                                      "field",   "winbar", "spark", "bigplays", "f1moments", "golfmoments", "scores", "catchup",
                                       "serpentine", "fliss", "clkdate"};
   static const char *const kInt[] = {"mode",  "rotate",   "rotsec",   "panels",    "lockon",
                                      "release", "collide", "msgevery", "nightlevel", "list", "pregame",
-                                     "wakelead", "celebrate", "wxunit", "wxline", "wxlook", "clklook", "flrad", "flface", "fllook", "flrare", "flkind", "flempty", "f1look", "games", "gameslook", "tv_delay"};
+                                     "wakelead", "celebrate", "wxunit", "wxline", "wxlook", "wxsrc", "clklook", "flrad", "flface", "fllook", "flrare", "flkind", "flempty", "f1look", "games", "gameslook", "tv_delay"};
   static const char *const kText[] = {"fav1", "fav2", "fav3",       "fav4",     "tz",   "msg",
-                                      "msgurl", "nightstart", "nightend", "nick", "cdname", "cddate", "hook",
+                                      "msgurl", "nightstart", "nightend", "nick", "addr", "cdname", "cddate", "hook",
                                       "sport", "livesp", "town", "after", "records", "teamup", "remote1", "remote2", "remote3", "remote4", "flrx",
                                       "f1scenes", "f1driver", "golfscenes", "leaderboards", "big", "ufccards", "ufcfighters", "rots",
 #if LEAGUE_NASCAR()
@@ -154,13 +154,13 @@ inline void settings_from_state(JsonObjectConst s, LeagueMask live_mask, int bri
     out["name"] = s["name"];
   // In the device page's order. Ints, switches and text have the state's
   // key and type; the rest are converted.
-  static const char *const kKeys[] = {"nick",     "mode",     "favs",     "rotate",      "rotsec",     "lockon",     "release",
+  static const char *const kKeys[] = {"nick",     "addr",     "mode",     "favs",     "rotate",      "rotsec",     "lockon",     "release",
                                       "tv_delay", "collide",  "today",    "jump",     "banner",      "favtake",    "live",       "livesp",     "games", "gameslook",
                                       "tz",       "tzauto",   "down",     "count",       "match",      "play",
-                                      "odds",     "leaders",  "scores",   "field",    "winbar",      "spark",      "records",    "teamup",   "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
+                                      "odds",     "leaders",  "scores",   "catchup",  "field",    "winbar",      "spark",      "records",    "teamup",   "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
                                       "nightstart", "nightend", "nightscreen", "nightlevel", "wake", "wakelead",
                                       "after",    "holidayfx",    "takeover", "cards",    "countdown",
-                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "wxline",   "wxlook",   "clklook",  "clkdate",  "flrad",    "flface",   "fllook",   "flrare",   "flkind",   "flempty",  "fliss",    "flrx",     "f1scenes", "f1moments", "f1driver", "f1look", "golfscenes", "golfmoments", "ufccards", "ufcfighters", "gameleaders",
+                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "wxline",   "wxlook",   "wxsrc",    "clklook",  "clkdate",  "flrad",    "flface",   "fllook",   "flrare",   "flkind",   "flempty",  "fliss",    "flrx",     "f1scenes", "f1moments", "f1driver", "f1look", "golfscenes", "golfmoments", "ufccards", "ufcfighters", "gameleaders",
                                       "msg",      "msgurl",   "msgevery", "autoupd",     "beta",
                                       "lists",    "list",     "sport",    "hook",       "pregame",  "remote1",  "remote2",  "remote3",  "remote4",
                                       "fxlists",  "rots",     "big",      "serpentine",
@@ -325,6 +325,7 @@ inline bool backup_after_best_default_on(JsonVariantConst version) {
 struct SettingsTarget {
   std::string name;  // this panel's hostname, as the export writes it
   std::string nick;  // its nickname now
+  std::string addr;  // and its own address (own_address.h)
   size_t fav_max{16};
   int panels{0};      // modules wide now; 0 when the build has no panel layout
   int max_panels{0};  // the most it drives
@@ -374,6 +375,17 @@ inline bool settings_fail(SettingsImport &out, const std::string &why) {
   out = SettingsImport{};
   out.error = why;
   return false;
+}
+
+// A playlist's "was" as its '@was:' token (playlists.h ListName), nothing for
+// one sent without. False when it isn't text.
+inline bool settings_was(JsonVariantConst v, std::string &out) {
+  if (v.isNull())
+    return true;
+  if (!v.is<const char *>())
+    return false;
+  out = std::string(",") + kListWas + list_name_clean(v.as<const char *>());
+  return true;
 }
 
 // "nfl:6" a known team, "none"/"" no team. 1 known, 0 empty, -1 unknown to
@@ -507,7 +519,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
         // A sport this firmware has no row for (newer firmware may have more)
         // is left out and listed, like a team it doesn't know.
         if ((k == "tz" && timezone_index(text.c_str()) < 0) || (k == "msgurl" && !msg_url_ok(text)) ||
-            (k == "hook" && !hook_url_ok(text)) ||
+            (k == "hook" && !hook_url_ok(text)) || (k == "addr" && !text.empty() && !addr_ok(addr_clean(text))) ||
             (k == "sport" && text != "none" && sport_row_from_key(text.c_str()) == 0) ||
             (k == "after" && after_parse(text) < 0) || (k == "records" && records_live_parse(text) < 0) ||
             (k == "teamup" && team_up_parse(text) < 0) ||
@@ -521,9 +533,9 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
         if (k == "big" && panel_shape::bigger(target.panels, target.rows) &&
             panel_shape::big_parse(text.c_str()) != target.big)
           out.restart = true;
-        if (k == "nick" && !same_panel) {
+        if ((k == "nick" || k == "addr") && !same_panel) {
           parse_set(k, text, op, target.fav_max);
-          if (op.text != target.nick)
+          if (op.text != (k == "nick" ? target.nick : target.addr))
             out.kept.push_back(k);
           continue;
         }
@@ -737,13 +749,16 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
               list_league_token("@lg:" + key, leagues);
             }
           }
+          std::string was;
+          if (!detail::settings_was(e["was"], was))
+            return detail::settings_fail(out, "lists was should be the playlist's name before, or \"\" for a new one.");
           if (name.empty() || kept == (size_t) kListMax) {
             out.skipped.push_back("lists=" + name);
             continue;
           }
           kept++;
           text += (text.empty() ? "" : ";") + name + "=" + refs + list_opt_text(opt) + list_mark_text(mark) +
-                  list_leagues_text(leagues) + keep;
+                  list_leagues_text(leagues) + keep + was;
         }
         parse_set(k, text, op, target.fav_max);
         break;
@@ -815,8 +830,12 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
           }
           if (l["shuffle"] | false)
             body += body.empty() ? "@shuffle" : ",@shuffle";
+          std::string was;
+          if (!detail::settings_was(l["was"], was))
+            return detail::settings_fail(out,
+                                         "fxlists was should be the playlist's name before, or \"\" for a new one.");
           kept++;
-          text += (text.empty() ? "" : ";") + name + "=" + body;
+          text += (text.empty() ? "" : ";") + name + "=" + body + was;
         }
         parse_set(k, text, op, target.fav_max);
         break;

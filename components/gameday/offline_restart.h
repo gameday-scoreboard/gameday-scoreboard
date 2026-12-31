@@ -29,11 +29,14 @@
 // for as long as it keeps setup open (3 minutes, authorized_duration): a
 // restart then would close setup on an owner still getting their phone out,
 // who would have to press again. And so does a phone on the panel's hotspot,
-// which comes up 90 s into an outage: an owner without the app is on its setup
-// page, and a restart takes the page away and gives the hotspot a new password
-// (components/saved_networks/hotspot_key.h).
+// which comes up 90 s into an outage (30 with a press): an owner without the
+// app is on its setup page, and a restart takes the page away and gives the
+// hotspot a new password (components/saved_networks/hotspot_key.h).
 // So does a game people are keeping score of on the panel (keep_score.h),
 // which a restart would take off the screen in the middle of a point.
+// And so does a panel moving to the flash map with the storage area
+// (storage_area/storage_move.cpp): if the map didn't write, the next start
+// would find none.
 //
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 
@@ -53,6 +56,7 @@ struct OfflineFacts {
   bool pressed;         // a press of the top button has setup open
   bool hotspot;         // a phone is on the panel's hotspot
   bool playing{false};  // somebody is keeping score on the panel
+  bool moving{false};   // the flash map is being changed
 };
 
 enum class OfflineStep : uint8_t {
@@ -73,7 +77,7 @@ struct OfflineTick {
 
 // One 10 s tick. seconds: what the last tick kept.
 inline OfflineTick offline_tick(const OfflineFacts &f, int seconds) {
-  if (f.connected || !f.has_network || !f.ever_connected || f.switching)
+  if (f.connected || !f.has_network || !f.ever_connected || f.switching || f.moving)
     return {OfflineStep::CLEAR, 0};
   if (f.app || f.pressed || f.hotspot)
     return {OfflineStep::SETUP_HOLD, 0};
