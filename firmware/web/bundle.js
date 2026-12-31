@@ -2953,7 +2953,7 @@ if (S) renderLiveChips();
 };
 $("#liveAuto").onclick = () => {
 liveKept.clear();
-setGD({ live: "" }).then((ok) => { if (ok) toast("Leagues follow your favorites"); });
+setGD({ live: "" }).then((ok) => { if (ok) toast(noFavs() ? "Back to a new panel's leagues until you add a team" : "Leagues follow your favorites"); });
 };
 const everyText = (s) => (s < 60 ? s + " seconds" : s > 60 ? s / 60 + " minutes" : "minute");
 const renderLiveBar = () => {
