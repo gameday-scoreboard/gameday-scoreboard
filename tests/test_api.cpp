@@ -705,6 +705,14 @@ void test_playlist_edit_leaves_the_panel_off() {
              name.c_str());
     }
   SCHECK(found >= 3, "the source scan found %zu of set_lists_'s 3 calls; update test_api.cpp", found);
+  // And the answer is lists_pick's, about this request (line breaks and spaces aside)
+  std::string packed;
+  for (const char c : body)
+    if (!std::isspace((unsigned char) c))
+      packed += c;
+  SCHECK(packed.find("pick=::espn::lists_pick(old_names,new_names,row_was?-1:active_was,keep,restore);") !=
+             std::string::npos,
+         "set_lists_ doesn't ask lists_pick about what played before and the request's list=");
 }
 
 // The schedule's flash writes in the order test_schedule_walk's power cuts
