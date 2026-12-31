@@ -3569,10 +3569,7 @@ const wxpUnit = chipRow($("#wxpUnitChips"), [[0, "Auto"], [1, "°F"], [2, "°C"]
 const wxpLine = chipRow($("#wxpLineChips"), [[0, "Takes turns"], [1, "High and low"], [2, "Rain and wind"], [3, "Next hours"], [4, "Humidity"], [5, "Sunset"]],
 () => S.wxline || 0, (v) => setGD({ wxline: v }));
 const wxSrcPick = chipRow($("#wxSrcChips"), [[0, "The usual sources"], [1, "Pirate Weather"], [2, "Tomorrow.io"]],
-() => S.wxsrc || 0, (v) => {
-wxKey.value = "";  // one box for both: a key typed for one never goes to the other
-setGD({ wxsrc: v });
-});
+() => S.wxsrc || 0, (v) => setGD({ wxsrc: v }));
 const flLookHome = lookTiles($("#flLookChips"),
 [[1, "Radar", [FL_LOOKS[0]]], [2, "Out the window", [FL_LOOKS[1]]], [3, "Flight board", [FL_LOOKS[2]]], [4, "The trip", [FL_LOOKS[3]]], [0, "Take turns", FL_LOOKS]],
 () => S.fllook || 0, (v) => setGD({ fllook: v }));
@@ -6839,11 +6836,12 @@ sessionStorage.removeItem(WANT_KEY);
 } catch (_) {}
 if (w && w.want && Date.now() - w.at < 10 * 60 * 1000 && !landedAs(w.want)(S))
 toast("The panel restarted without that change. Try again.");
-else if (w && w.want && w.want.addr !== undefined && !ownDone(S, w.want.addr) && Date.now() - w.at < 10 * 60 * 1000)
+else if (w && w.want && w.want.addr === "" && S.addr && Date.now() - w.at < 10 * 60 * 1000)
+toast("The panel kept its own address. Remove it under Name and address.");
+else if (w && w.want && w.want.addr && !ownDone(S, w.want.addr) && Date.now() - w.at < 10 * 60 * 1000)
 ownOutcome(w.want.addr, false).then((end) => {
 if (end === "taken") toast("Something else on your Wi-Fi uses " + w.want.addr + ".local, so that address wasn't restored.");
-else if (end !== "ok") toast(w.want.addr ? "The restored address isn't working yet. Look under Name and address."
-: "The panel kept its own address. Remove it under Name and address.");
+else if (end !== "ok") toast("The restored address isn't working yet. Look under Name and address.");
 fetchState(true);
 });
 };

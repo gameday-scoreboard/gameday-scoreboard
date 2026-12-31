@@ -3595,6 +3595,8 @@ test("weather: a key half typed goes when another page changes the source", asyn
   await request.post("/_push?name=" + encodeURIComponent("Game Status"));
   await expect(page.locator("#town")).toHaveValue("75028");
   await expect(key).toHaveValue("pirate-half-typed");  // any other change leaves it
+  await page.locator("#wxSrcChips").getByRole("button", { name: "Pirate Weather", exact: true }).click();
+  await expect(key).toHaveValue("pirate-half-typed");  // and so does a tap on the source it's for
   await request.post("/gameday/set?wxsrc=2");
   await request.post("/_push?name=" + encodeURIComponent("Game Status"));
   await expect(page.locator('label[for="wxKey"]')).toContainText("Tomorrow.io key");
