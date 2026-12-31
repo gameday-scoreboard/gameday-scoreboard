@@ -491,7 +491,7 @@ display: [
 { id: "field", name: "Field and win chance", icon: "field", say: "A picture of the game, under the clock.", words: "live pictures strip chart graph", cards: ["vizCard"] },
 { id: "missed", name: "What did I miss?", icon: "clock", say: "Catches you up when you turn the panel on mid-game.", words: "replay catch up missed scores late fast forward football", cards: ["missCard"] },
 { id: "records", name: "Team records", icon: "rec", say: "Wins and losses under the logos.", words: "wins losses standings", cards: ["recCard"] },
-{ id: "celebrations", name: "Celebrations", icon: "star", say: "Fireworks and confetti when your team scores or wins.", words: "confetti fireworks touchdown goal animation flash big plays", cards: ["celebCard"] },
+{ id: "celebrations", name: "Celebrations", icon: "star", say: "Fireworks and confetti when your team scores or wins.", words: "confetti fireworks touchdown goal animation flash big plays 3d stadium flyover fly kickoff city", cards: ["celebCard", "stadiumCard"] },
 ] },
 { name: "Between games", rows: [
 { id: "after", name: "After the final", icon: "field", say: "What the panel does until your next game.", words: "turn off clock end over holiday", cards: ["afterCard"] },
@@ -1012,6 +1012,15 @@ document.body.innerHTML = `
 <div class="ctl"><label>Opponent scores too<small>Shows a dim flash when the other team scores.</small></label><button class="sw" data-set="opp" aria-label="Opponent scores too"></button></div>
 <div class="ctl"><label>Try it<small>Plays one for your first favorite now.</small></label><button class="btn" id="celebTry">Play</button></div>
 </div>
+</div>
+</div>
+</div>
+<div class="card" id="stadiumCard">
+<div class="cbody">
+<p class="hint" id="stadiumSize" hidden>For a panel two modules wide (128x64). Other sizes show the scoreboard as always.</p>
+<div class="ctl"><label>3D stadium flyover<small>Fly over the city to the stadium where your game is being played.</small></label><button class="sw" data-set="stadium" aria-label="3D stadium flyover"></button></div>
+<div id="stadiumMore">
+<div class="ctl"><label>Before kickoff<small>Flies in five minutes before your NFL game starts, then the scoreboard takes over.</small></label><button class="sw" data-set="stadiumkick" aria-label="Before kickoff"></button></div>
 </div>
 </div>
 </div>
@@ -2029,7 +2038,7 @@ const ref = (key) => ({ l: key.split(":")[0], id: Number(key.split(":")[1]) });
 const stateForm = {
 mode: Number, rotate: Number, rotsec: Number, lockon: Number, release: Number, collide: Number,
 down: (v) => v === "1", count: (v) => v === "1", match: (v) => v === "1", play: (v) => v === "1", odds: (v) => v === "1", leaders: (v) => v === "1", scores: (v) => v === "1", catchup: (v) => v === "1", opp: (v) => v === "1",
-celebrate: Number, tv_delay: Number, bigplays: (v) => v === "1",
+celebrate: Number, tv_delay: Number, bigplays: (v) => v === "1", stadium: (v) => v === "1", stadiumkick: (v) => v === "1",
 best: (v) => v === "1",
 bootaddr: (v) => v === "1", today: (v) => v === "1", jump: (v) => v === "1", banner: (v) => v === "1", favtake: (v) => v === "1",
 countdown: (v) => v === "1", top25: (v) => v === "1", news: (v) => v === "1", gameleaders: (v) => v === "1",
@@ -8001,6 +8010,8 @@ $("#doCeleb").hidden = S.celebrate === 0;
 $("#keepOpen").hidden = !S.keep;
 $("#doCard").hidden = [...doGrid.children].every((b) => b.hidden);
 $("#celebMore").hidden = S.celebrate === 0;
+$("#stadiumMore").hidden = !S.stadium;
+$("#stadiumSize").hidden = S.panels === 2 && (S.rows || 1) === 1;
 };
 $("#doMsg").onclick = () => go("board/message");
 $("#doPic").onclick = () => go(libOn() ? "pictures" : "display/pictures");
