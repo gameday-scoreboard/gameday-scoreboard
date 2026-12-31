@@ -1,0 +1,1 @@
+- fix: 🌈 An effect or palette list in **Effect playlists**, opened right after the device page loads, gets every choice. It could stay at the one already picked

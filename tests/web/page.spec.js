@@ -1074,6 +1074,45 @@ test("effect playlists: an effect just changed stays through Move and Delete", a
   await expect.poll(last).toEqual(["B Matrix 15", "A Drift 60"]);
 });
 
+test("effect playlists: a dropdown opened before the panel sent its names gets them all", async ({ page, request }) => {
+  await reset(request, { fxlists: [{ n: "Party", shuffle: false, fx: [{ e: "Drift", p: "Ocean", s: 128, i: 128, w: 15 }] }] });
+  // The names come over /events: held until the dropdown has the focus, and 1.5 seconds more.
+  let send;
+  const opened = new Promise((ok) => { send = ok; });
+  await page.route("**/events", async (route) => { await opened; await sleep(1500); await route.continue(); });
+  // A settings read and the remote's status redraw the card too. The page never gets the
+  // status here, and gets no settings until the names alone have filled the card.
+  await page.addInitScript(() => {
+    const on = EventSource.prototype.addEventListener;
+    EventSource.prototype.addEventListener = function (type, f) {
+      return on.call(this, type, (ev) => { if (!String(ev.data).includes("WizMote Status")) f(ev); });
+    };
+  });
+  let sent = false, filled;
+  const checked = new Promise((ok) => { filled = ok; });
+  await page.route("**/gameday/state*", async (route) => { if (sent) await checked; await route.continue(); });
+  await page.goto("/#display/effects");
+  const card = page.locator("#fxCard");
+  const effect = card.getByRole("combobox", { name: "Effect 1 in Party" });
+  const palette = card.getByRole("combobox", { name: "Palette 1 in Party" });
+  await patient(effect.locator("option")).toHaveText(["Drift"]);
+  await effect.focus();
+  // The same dropdown throughout: a redraw would put a new one in its place.
+  await effect.evaluate((s) => { s.dataset.mine = "1"; });
+  sent = true;
+  send();
+  // mock_device.py's Effect and Effect Palette, in the panel's order.
+  await patient(effect.locator("option")).toHaveText(["Matrix", "Metaballs", "DNA", "Fireworks", "Snow Fall", "Distortion Waves", "Drift", "Plasma Ball"]);
+  await patient(palette.locator("option")).toHaveText(["Default", "Rainbow", "Ocean", "Fire", "Red & Blue", "Party", "Sunset"]);
+  await expect(effect).toHaveValue("Drift");
+  await expect(palette).toHaveValue("Ocean");
+  await expect(effect).toBeFocused();
+  await expect(effect).toHaveAttribute("data-mine", "1");
+  filled();
+  await effect.selectOption("DNA");
+  await expect.poll(async () => (await lastFx(request))?.[0].fx[0]).toEqual({ e: "DNA", p: "Ocean", s: 128, i: 128, w: 15 });
+});
+
 // The focus stays in the dropdown, as Safari leaves it when a button is tapped.
 test.describe("effect playlists: a card that hasn't redrawn acts on what it shows", () => {
   const fx = (e) => ({ e, p: "Default", s: 128, i: 128, w: 15 });
