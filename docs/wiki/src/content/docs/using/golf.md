@@ -144,7 +144,7 @@ How many golfers each look shows:
 
 Until you pick, the look follows the panel size. Your pick stays through a restart, an update and a change of panel size.
 
-Where Broadcast shows four, a golfer you follow who is further down takes the last row, unless one you follow is already in the top four. A single 64x64 panel has no room for the flags, the holes or the red **LIVE**: names are cut to six letters or so, a lone leader has their holes as **TH12**, a golfer you follow keeps their own color on a gold row too, and during a tie that fills the table the count takes the whole top line.
+Where Broadcast shows four, a golfer you follow who is further down takes the last row, unless one you follow is already in the top four. On 128x64 and 192x64, a golfer alone in the lead has no flag or holes on their row. A single 64x64 panel has no room for the flags, the holes or the red **LIVE**: names are cut to six letters or so, a lone leader has their holes as **TH12**, a golfer you follow keeps their own color on a gold row too, and during a tie that fills the table the count takes the whole top line.
 
 On 128x128 and 256x64, Spotlight also has the leader's holes and today's round beside their place.
 

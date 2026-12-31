@@ -1360,6 +1360,32 @@ static void test_broadcast_small() {
   const GolfBoard ten = table_board(100, many, 12);
   LookPage narrow(64, 64, GolfPageLook::BROADCAST, ten);
   CHECK(reads8(narrow.at(1.0f), 5, 0, "12 TIED -10", kGolfGold));
+  // One you follow second keeps the last row for fourth place, though another is
+  // seventh. The followed one alone in the lead has his color.
+  std::vector<GolfRow> two = look_rows();
+  two[1] = row(2, 2, true, VALIMAKI, "Valimaki", "-13", "-4", 11, true);
+  two[4] = row(5, 5, false, GREYSERMAN, "Greyserman", "-11", "-2", 14);
+  two[6] = row(7, 7, false, KOEPKA, "Koepka", "-9", "-2", 4, true);
+  const GolfBoard both = table_board(100, two);
+  std::vector<GolfRow> top = look_rows();
+  top[0] = row(1, 1, false, VALIMAKI, "Valimaki", "-14", "-6", 12, true);
+  top[4] = row(5, 5, false, HOJGAARD, "Hojgaard", "-11", "-2", 14);
+  const GolfBoard mine = table_board(100, top);
+  for (int w : {128, 64}) {
+    const bool wide = w == 128;
+    LookPage pg(w, 64, GolfPageLook::BROADCAST, both);
+    const Pic &p = pg.at(1.0f);
+    save(p, wide ? "table_two_128" : "table_two_64");
+    CHECK_EQ(p.count(kGolferColours[1]), 0);
+    CHECK(p.count_in(kGolfWhite, wide ? 31 : 14, 53, wide ? 90 : 44, 63) > 30);  // KOIVUN
+    CHECK(p.count_in(kGolferColours[0], wide ? 31 : 14, 31, wide ? 90 : 44, 42) > 30);
+    LookPage lead(w, 64, GolfPageLook::BROADCAST, mine);
+    const Pic &q = lead.at(1.0f);
+    save(q, wide ? "table_mine_128" : "table_mine_64");
+    if (wide)
+      CHECK_EQ(q.count_in(kGolferColours[0], 0, 11, 1, 30), q.count(kGolferColours[0]));  // his edge
+    CHECK(q.count_in(kGolferColours[0], 0, 11, wide ? 1 : 60, wide ? 30 : 21) > 30);
+  }
   // A followed golfer far down has a wider place, clear of the name
   std::vector<GolfRow> down = look_rows();
   down[4] = row(5, 5, false, KOEPKA + 1, "Other", "-11", "-2", 14);
