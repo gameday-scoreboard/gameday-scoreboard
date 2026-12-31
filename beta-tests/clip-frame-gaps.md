@@ -1,0 +1,2 @@
+- try: Record your phone's screen, leaving it still for 2 seconds in the middle, and add it on the device page's **Pictures** tab. The GIF stands still for those 2 seconds too
+- bench: The same in Safari on an iPhone and in Firefox on a computer, and a 60 frames a second clip still moves smoothly

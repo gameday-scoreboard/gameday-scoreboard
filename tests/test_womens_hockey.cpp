@@ -291,6 +291,17 @@ static void test_pwhl_day() {
     CHECK(parse_strip_day(json, (uint8_t) League::PWHL, strip, now));
     CHECK(strip.size() == 2 && strip[0].state == (on ? StripState::LIVE : StripState::FINAL));
   }
+  // A period no game gets to adds no overtimes to those 4 hours.
+  JsonDocument wild;
+  deserializeJson(wild, json);
+  for (JsonObject ev : wild["events"].as<JsonArray>())
+    if (ev["id"] == "401935397")
+      ev["status"]["period"] = 20000;
+  std::string wild_json;
+  serializeJson(wild, wild_json);
+  live.clear();
+  CHECK(parse_live_games(wild_json, live, &next, &finals, &pending, nullptr, nullptr, 0, nullptr, false, over));
+  CHECK(live.empty());
 
   json = slurp("day_pwhl_20261223.json");
   live.clear(), finals.clear(), pending.clear(), strip.clear();

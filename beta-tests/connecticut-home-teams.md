@@ -1,0 +1,1 @@
+- try: Near Hartford or New Haven, CT? Go through setup again and type your town under Where's home?. The home teams start with the Connecticut Sun, then the New York and Boston teams.

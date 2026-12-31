@@ -1,0 +1,2 @@
+- try: Open the Pictures tab, unplug the panel and plug it back in with the page still open. When the page connects again, your pictures are still listed and nothing says the list is out of date.
+- bench: On weak Wi-Fi, restore a backup, forget a network and delete a few pictures. When the panel doesn't answer, the page says it may have been done, and the list is right once the panel is back.

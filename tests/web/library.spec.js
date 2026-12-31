@@ -258,6 +258,106 @@ test("a picture deleted without the answer arriving leaves the list", async ({ p
   await expect(page.locator("#libCount")).toHaveText("Yours (0)");
 });
 
+for (const status of [0, 500]) test("several pictures deleted without the answer arriving leave the list, though the first read after it " + (status ? "gets a " + status : "fails"), async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "One" }, { n: "Two" }, { n: "Three" }] });
+  await page.clock.install();
+  await page.goto("/#pictures");
+  await expect(page.locator("#libCount")).toHaveText("Yours (3)");
+  await stopClock(page);
+  let gone = 0, reads = 0;
+  await page.route("**/gameday/library?delete=*", async (route) => { await route.fetch(); gone++; });  // and no answer
+  await page.route("**/gameday/library?_=*", (route) => (reads++ ? route.fallback() : status ? route.fulfill({ status, body: "" }) : route.abort()));
+  await page.locator("#libSelect").click();
+  await page.getByRole("checkbox", { name: /One/ }).click();
+  await page.getByRole("checkbox", { name: /Three/ }).click();
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#libDel").click();
+  await expect.poll(() => gone).toBe(1);
+  await page.clock.fastForward(31000);
+  await expect(page.locator("#toast")).toHaveText("The panel didn't answer. Check the list before you try again.");
+  await expect.poll(async () => { await page.clock.runFor(1000); return page.locator("#libCount").textContent(); }, { timeout: 20000 }).toBe("Yours (1)");
+  expect(reads).toBe(2);
+});
+
+test("the list is read again when the panel comes back, so a picture that got in as it dropped off shows", async ({ page, request }) => {
+  const isStream = (r) => new URL(r.url()).pathname === "/events";
+  const put = (library, fail) => request.post("/_reset", { data: { library, fail } });
+  await put({ present: true, items: [{ n: "Cheers" }] });
+  const opened = page.waitForResponse((r) => isStream(r) && r.status() === 200);
+  await page.goto("/#pictures");
+  await opened;
+  await expect(page.locator("#libCount")).toHaveText("Yours (1)");
+  // Its sheet is open the whole time, and shows what the panel has too.
+  await page.locator(".libtile").first().click();
+  const name = page.getByRole("dialog", { name: "Picture" }).locator("[data-n]");
+  await expect(name).toHaveValue("Cheers");
+  const ended = new Promise((ok) => {
+    for (const ev of ["requestfinished", "requestfailed"]) page.on(ev, (r) => isStream(r) && ok());
+  });
+  const kept = { present: true, items: [{ n: "Big win" }, { n: "Fireworks" }] };
+  await put(kept, ["events"]);
+  await ended;
+  await expect(page.locator("#libCount")).toHaveText("Yours (1)");
+  const back = page.waitForResponse((r) => isStream(r) && r.status() === 200);
+  await put(kept, []);
+  await back;
+  await expect(page.locator("#libCount")).toHaveText("Yours (2)");
+  await expect(name).toHaveValue("Big win");
+});
+
+test("a panel out of reach while the page opened still gets its Pictures tab once it's back", async ({ page, request }) => {
+  const put = (fail) => request.post("/_reset", { data: { library: { present: true, items: [{ n: "Fireworks" }] }, fail } });
+  await put(["events"]);
+  let away = true, reads = 0;
+  await page.route("**/gameday/library?_=*", (route) => { reads++; return away ? route.abort() : route.fallback(); });
+  await page.clock.install();
+  await page.goto("/");
+  // The page's three tries, all lost.
+  await expect.poll(async () => { await page.clock.runFor(1000); return reads; }, { timeout: 20000 }).toBe(3);
+  await page.clock.runFor(6000);
+  expect(reads).toBe(3);
+  await expect(page.locator("#tab-pictures")).toBeHidden();
+  away = false;
+  await put([]);
+  await expect.poll(async () => { await page.clock.runFor(1000); return page.locator("#tab-pictures").isVisible(); }, { timeout: 20000 }).toBe(true);
+});
+
+test("a list the panel never answers for is asked for again after half a minute", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }] });
+  let reads = 0;
+  await page.route("**/gameday/library?_=*", (route) => { if (reads++) return route.fallback(); });
+  await page.clock.install();
+  await page.goto("/");
+  await expect.poll(() => reads).toBe(1);
+  await page.clock.fastForward(31000);
+  await expect.poll(async () => { await page.clock.runFor(1000); return reads; }).toBe(2);
+  await expect(page.locator('.tabbar [data-tab="pictures"]')).toBeVisible();
+});
+
+test("a list read that times out after a later one got through doesn't call the list out of date", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "One" }, { n: "Two" }] });
+  await page.clock.install();
+  await page.goto("/#pictures");
+  await expect(page.locator("#libCount")).toHaveText("Yours (2)");
+  await stopClock(page);
+  let reads = 0;
+  // The read after the first delete is never answered.
+  await page.route("**/gameday/library?_=*", (route) => { if (reads++) return route.fallback(); });
+  page.on("dialog", (d) => d.accept());
+  const del = async (at) => {
+    await page.locator(".libtile").nth(at).click();
+    await page.getByRole("dialog", { name: "Picture" }).locator("[data-del]").click();
+  };
+  await del(0);
+  await expect.poll(() => reads).toBe(1);
+  await del(1);
+  await expect(page.locator("#libCount")).toHaveText("Yours (0)");
+  expect(reads).toBe(2);
+  await page.clock.fastForward(31000);
+  await page.clock.runFor(1000);
+  await expect(page.locator("#libNote")).toBeHidden();
+});
+
 test("a file name with an emoji at the 31st character is cut after it, never through it", async ({ page, request }) => {
   await reset(request, { present: true });
   await page.goto("/#pictures");
@@ -948,6 +1048,71 @@ test("a video clip becomes a GIF at the panel's size, with a start, a length and
   expect(item.ms).toBe(2000);
   await page.locator(".libtile").click();
   await expect(page.getByRole("dialog", { name: "Picture" }).locator("[data-kind]")).toHaveText("GIF, " + shown + " frames");
+});
+
+// The clip sheet's GIF as one letter for each tenth of a second: r, g or b, its strongest color.
+const gifTenths = (sheet) => sheet.locator("[data-gif]").evaluate(async (img) => {
+  const gif = new ImageDecoder({ type: "image/gif", data: await (await fetch(img.src)).arrayBuffer() });
+  await gif.tracks.ready;
+  let out = "";
+  for (let i = 0; i < gif.tracks.selectedTrack.frameCount; i++) {
+    const { image } = await gif.decode({ frameIndex: i });
+    const g = new OffscreenCanvas(1, 1).getContext("2d");
+    g.drawImage(image, 0, 0, 1, 1);
+    const px = [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    out += "rgb"[px.indexOf(Math.max(...px))].repeat(Math.round(image.duration / 100000));
+  }
+  return out;
+});
+
+test("a video with long gaps between its frames keeps each picture up until the next one", async ({ page, request }) => {
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await libShown(page);
+  // Three frames, as a screen recording has them: red at 0 s, green at 2 s, blue at 5 s.
+  await page.setInputFiles("#libFile", pic("gaps.webm", "video/webm"));
+  const sheet = page.getByRole("dialog", { name: "Video clip" });
+  const info = sheet.locator("[data-info]");
+  await expect(info).toHaveText(/ 3 s, 2 frames, \d+ KB$/);
+  expect(await gifTenths(sheet)).toBe("r".repeat(20) + "g".repeat(10));
+  // From 1.0 s, where the red one is up but has no time of its own.
+  await sheet.locator("[data-start]").fill("1");
+  await expect(sheet.locator("[data-at]")).toHaveText(/^1\.0 s of /);
+  await expect(info).toHaveText(/ 3 s, 2 frames, \d+ KB$/);
+  expect(await gifTenths(sheet)).toBe("r".repeat(10) + "g".repeat(20));
+});
+
+test("a video frame between two of the GIF's times is the one a gap after it keeps", async ({ page, request }) => {
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await libShown(page);
+  // Red at 0 s, green at 1.16 s, blue at 1.24 s, green at 3.5 s: green takes 1.2 s, and blue is up from then on.
+  await page.setInputFiles("#libFile", pic("gap-after-two.webm", "video/webm"));
+  const sheet = page.getByRole("dialog", { name: "Video clip" });
+  await expect(sheet.locator("[data-info]")).toHaveText(/ 3 s, \d+ frames, \d+ KB$/);
+  // A slow browser can skip the green one, so 1.2 s may be blue.
+  expect(await gifTenths(sheet)).toMatch(/^r{12}[gb]b{17}$/);
+});
+
+test("a video that never starts playing still becomes a GIF, and a frame that shows late adds no picture", async ({ page, request }) => {
+  // Says it plays and stays where it is, so the page seeks to each time instead.
+  // The frame it waited for shows at the last of those times, 2.9 s.
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = () => Promise.resolve();
+    HTMLVideoElement.prototype.requestVideoFrameCallback = function (shown) {
+      this.addEventListener("seeked", () => { if (this.currentTime > 2.85) shown(0, { mediaTime: this.currentTime }); });
+    };
+  });
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await libShown(page);
+  await page.setInputFiles("#libFile", pic("gaps.webm", "video/webm"));
+  const sheet = page.getByRole("dialog", { name: "Video clip" });
+  await expect(sheet.locator("[data-info]")).toHaveText(/ s, 2 frames, \d+ KB$/);
+  const tenths = await gifTenths(sheet);
+  expect(tenths).toHaveLength(30);
+  // A seek can hand over the new frame a tenth late.
+  expect(tenths).toMatch(/^r{20,21}g+$/);
 });
 
 test("an upright clip on a wide panel says a sideways one fits better, and can still be added", async ({ page, request }) => {

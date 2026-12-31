@@ -35,7 +35,9 @@ namespace esphome::improv_ble {
 
 class ImprovBLEComponent {
  public:
-  void set_restore_networks(std::function<bool()> &&restore) { this->restore_networks_ = std::move(restore); }
+  void set_restore_networks(std::function<wifi_list::HandedBack()> &&restore) {
+    this->restore_networks_ = std::move(restore);
+  }
   void set_on_saved(void (*on_saved)()) { this->on_saved_ = on_saved; }
   void set_setup_mode(bool setup) { this->setup_mode_ = setup; }
   void set_has_saved_network(bool) {}
@@ -111,7 +113,8 @@ class ImprovBLEComponent {
     this->failed_ssid_ = this->connecting_.get_ssid().str();
     const wifi_list::GoBack back = wifi_list::go_back(
         this->setup_mode_, !this->restore_.get_ssid().empty(),
-        [this]() { return this->restore_networks_ && this->restore_networks_(); }, [this]() { return this->unsaved; });
+        [this]() { return this->restore_networks_ ? this->restore_networks_() : wifi_list::HandedBack::NOTHING; },
+        [this]() { return this->unsaved; });
     this->typed_.app_failed();
     if (back.live == wifi_list::LiveList::BEFORE)
       w->set_sta(this->restore_);
@@ -150,7 +153,7 @@ class ImprovBLEComponent {
   wifi::WiFiAP last_connected_;
   bool setup_mode_{false};
   bool joined_since_{false};
-  std::function<bool()> restore_networks_;
+  std::function<wifi_list::HandedBack()> restore_networks_;
   void (*on_saved_)(){nullptr};
 };
 
