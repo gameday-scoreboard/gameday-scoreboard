@@ -184,40 +184,39 @@ static void trouble() {
 // Two panels with the same saved name start together: each asks before the
 // other answers, so both find it free.
 static void together() {
-  OwnAddress a, b;  // a has the lower IP address
+  OwnAddress a, b;
   for (OwnAddress *p : {&a, &b}) {
     addr_copy(p->saved, "den");
     ask(*p, 0);
     check(addr_heard(*p, false, 2000) == AddrStep::ANSWER, "both find it free");
-    addr_answers(*p, 2000);
-    check(is(addr_to_ask(*p, 2000 + kAddrCheckMs - 1), "") && is(addr_to_ask(*p, 2000 + kAddrCheckMs), "den"),
-          "each asks once more a few seconds after it began to answer");
-    ask(*p, 2000 + kAddrCheckMs);
   }
-  check(addr_heard(b, true, 9000, false) == AddrStep::GIVE_UP && !b.answering && is(b.saved, "den") &&
-            is(addr_note(b), "taken"),
-        "the higher address gives the name up, and says so");
-  check(is(addr_to_ask(b, 9000 + FIVE_MIN - 1), "") && is(addr_to_ask(b, 9000 + FIVE_MIN), "den"),
+  // a draws the shortest wait there is, 5 s, and b the longest, just under 35
+  addr_answers(a, 2000, 30000);
+  addr_answers(b, 2000, 29999);
+  check(!addr_check_due(a, 6999) && addr_check_due(a, 7000), "one asks again after 5 s");
+  check(!addr_check_due(b, 36998) && addr_check_due(b, 36999), "the other just short of 35 s");
+  addr_check(a);
+  check(!a.answering && is(addr_to_ask(a, 7000), "den"), "it stops answering while it asks, or it hears nobody");
+  ask(a, 7000);
+  check(addr_heard(a, true, 9000) == AddrStep::NOTHING && is(a.saved, "den") && is(addr_note(a), "taken"),
+        "it hears the other, leaves the name to it and says so");
+  check(is(addr_to_ask(a, 9000 + FIVE_MIN - 1), "") && is(addr_to_ask(a, 9000 + FIVE_MIN), "den"),
         "and asks again in five minutes, as for any taken name");
-  check(addr_heard(a, true, 9000, true) == AddrStep::NOTHING && a.answering && is(addr_note(a), ""),
-        "the lower one goes on answering");
-  check(is(addr_to_ask(a, 9000 + 2 * FIVE_MIN), ""), "and doesn't ask again");
-
-  // Nobody else has it
-  OwnAddress c;
-  addr_copy(c.saved, "den");
-  addr_answers(c, 0xFFFFFF00u);
-  check(is(addr_to_ask(c, 0xFFFFFF00u + kAddrCheckMs), "den"), "past the clock's turn too");
-  ask(c, 0xFFFFFF00u + kAddrCheckMs);
-  check(addr_heard(c, false, 2000) == AddrStep::NOTHING && c.answering && is(addr_to_ask(c, 1000000), ""), "free: once is enough");
-  // A new name asked for meanwhile goes first, and the answer for it isn't the check's.
-  addr_answers(c, 0);
-  addr_want(c, "scoreboard", NAME);
-  ask(c, kAddrCheckMs);
-  check(is(c.asked, "scoreboard") && addr_heard(c, true, 9000) == AddrStep::NOTHING && c.answering,
-        "another name being taken doesn't take this one off");
-  addr_left(c);
-  check(!c.check_due, "off the network there is nothing to check");
+  addr_check(b);
+  ask(b, 37000);
+  check(addr_heard(b, false, 39000) == AddrStep::ANSWER, "the other hears nobody and goes on answering");
+  addr_answers(b, 39000, 0);
+  check(is(addr_note(b), "") && !addr_check_due(b, 39000 + 10 * FIVE_MIN), "and doesn't ask a third time");
+  addr_left(b);
+  addr_answers(b, 0xFFFFFF00u, 0);
+  check(!addr_check_due(b, 0xFFFFFF00u + 4999) && addr_check_due(b, 0xFFFFFF00u + 5000),
+        "on another network it asks again, past the clock's turn too");
+  // A new name the owner is waiting on goes first.
+  addr_want(b, "scoreboard", NAME);
+  check(!addr_check_due(b, 0xFFFFFF00u + 5000), "not while a new name is checked");
+  ask(b, 6000);
+  addr_heard(b, true, 8000);
+  check(addr_check_due(b, 8000), "but once that is known to be taken");
 }
 
 // mDNS had no memory to take a name off.
@@ -226,10 +225,10 @@ static void not_dropped() {
   check(is(addr_to_drop(a), ""), "nothing to take off");
   addr_copy(a.gone, "den");  // renamed from den
   addr_copy(a.saved, "scoreboard");
-  addr_answers(a, 0);
+  addr_answers(a, 0, 0);
   check(is(addr_to_drop(a), "den"), "the name before is still to go");
   addr_copy(a.saved, "den");  // and back again before it went
-  addr_answers(a, 0);
+  addr_answers(a, 0, 0);
   check(is(addr_to_drop(a), "") && a.gone[0] == '\0', "the name it answers to again stays");
   addr_copy(a.gone, "attic");  // checked, then the flash didn't take it
   a.unsaved = true;
