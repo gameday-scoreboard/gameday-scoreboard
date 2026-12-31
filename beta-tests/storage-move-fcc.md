@@ -1,0 +1,2 @@
+- try: On a Waveshare panel with no Pictures tab, restart it and tap Show on panel under FCC information on the Device tab. The FCC pages finish before it says Adding picture storage.
+- try: Reset Wi-Fi and leave the panel alone. After 15 minutes it restarts and is back on your Wi-Fi.

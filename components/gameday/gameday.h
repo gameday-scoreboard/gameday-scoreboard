@@ -1002,8 +1002,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool keep_playing() const {
     return ::espn::keep_in_play(this->keep_up(), this->keep_.running, millis() - this->keep_.changed_ms.load());
   }
-  // The factory check covers the screen, banners too (pages/qc.yaml). Main loop only.
-  void set_qc_up(bool up) { this->qc_up_ = up; }
+  // The factory check (pages/qc.yaml) or the FCC information (pages/regulatory.yaml)
+  // covers the screen, banners too. Main loop only.
+  void set_covered(bool covered) { this->covered_ = covered; }
   bool keep_remote(uint8_t button);
   void keep_busy(bool busy) { this->keep_.busy = busy; }
   // The controller the build is for (gameday-common.yaml, ${variant}):
@@ -3575,7 +3576,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ESPPreferenceObject update_mark_pref_;
   ::espn::UpdateMark update_mark_{};
   bool update_installing_{false};  // the update entity is installing, mark written
-  bool qc_up_{false};              // set_qc_up()
+  bool covered_{false};            // set_covered()
   bool storage_move_said_{false};  // the screen says the storage area is being added
   uint32_t storage_move_ms_{0};    // say_ms_ of that banner
   // "Update ready" on the ticker (update_nudge.h), looked at with the above.

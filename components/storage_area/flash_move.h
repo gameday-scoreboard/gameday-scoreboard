@@ -105,6 +105,15 @@ inline MovePlan plan_move(const uint8_t *now, const uint8_t *to, uint32_t run_of
   return MovePlan::COPY;
 }
 
+// Which of the two it would be, by the running slot alone: for a start that
+// couldn't read the map in flash. to is part of the firmware, so it's there.
+inline MovePlan plan_by_slot(const uint8_t *to, uint32_t run_offset) {
+  TableEntry first;
+  if (!table_find(to, 0, 0x10, first))
+    return MovePlan::REFUSED;
+  return run_offset == first.offset ? MovePlan::WRITE : MovePlan::COPY;
+}
+
 // The note in NVS that counts this build's tries at the move: the build in
 // the upper 24 bits, the tries it has begun in the lower 8. A move that keeps
 // failing or losing its power stops after kMoveTries, and the next firmware
