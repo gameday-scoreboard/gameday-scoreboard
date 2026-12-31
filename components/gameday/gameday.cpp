@@ -11783,17 +11783,20 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
                         this->wake_wxp_);
   // The owner's rotation (rotation.h): its rows as rots= takes them, whether
   // it is on, the row up now (from 1, 0 none), whether a game has the panel
-  // from it, whether a row is kept up until play, and how many rows it can have.
+  // from it, whether a row is kept up until play, why the screen isn't what was
+  // asked for (rot_wait_word), and how many rows it can have.
   char rots[::espn::kRotTextMax];
   int rot_row = 0;
   bool rot_game = false;
   bool rot_held = false;
-  this->rot_state_(rots, sizeof(rots), rot_row, rot_game, rot_held);
+  const char *rot_wait = "";
+  this->rot_state_(rots, sizeof(rots), rot_row, rot_game, rot_held, rot_wait);
   doc["rots"] = (char *) rots;
   doc["rot"] = this->rotating();
   doc["rotrow"] = rot_row;
   doc["rotgame"] = rot_game;
   doc["rothold"] = rot_held;
+  doc["rotwait"] = rot_wait;
   doc["rotrows"] = ::espn::kRotRows;
 #if defined(USE_UPDATE)
   // Left out where nothing can be installed (the demo build), so the page

@@ -2654,7 +2654,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void rot_hand_pick_(const char *who, bool board = false, bool page_change = false);
   void rot_moving_(bool on);
   void rot_game_(bool game);
-  void rot_state_(char *text, size_t cap, int &row, bool &game, bool &held) const;
+  void rot_state_(char *text, size_t cap, int &row, bool &game, bool &held, const char *&wait) const;
+  bool rot_loading_() const;
   bool rot_pictures_() const;  // on, with a picture in it
   bool rot_off_board_() const;  // on, with no turn for the Scoreboard
   uint32_t rot_left_ms_() const;

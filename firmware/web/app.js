@@ -4082,8 +4082,15 @@ const homeColleges = (state) => {
       return Object.assign({ rots: rotText(rows.concat([{ k, s: ROT_WORDS[k] ? 60 : 20 }]), doc) }, rotSaved(doc).length > 1 ? {} : { rot: 1 });
     });
   };
+  // How often, and how many times, a tapped picture still loading is looked at.
+  const ROT_LOOK_MS = 700;
+  const ROT_LOOKS = 12;
+  let rotTap = 0;  // the last tap on a row, or on play: only that one's answer is told
+  let rotTapped = "";  // what that row shows
   // A row up at once, until play.
   const rotKeep = async (i, k) => {
+    const mine = ++rotTap;
+    rotTapped = k;
     // The only one stays up anyway, but for a game that has the panel.
     if (rotRows().length < 2 && !(rotOn() && S.rotgame && !S.rotrow)) return rotSaved().length && !rotOn() ? setGD({ rot: 1 }, { rotrow: 1 }) : undefined;
     rotSeen = 0;
@@ -4091,17 +4098,28 @@ const homeColleges = (state) => {
     if (!ok) return;
     // The panel answers before it does it, and leaves it undone when the row
     // was taken out, or the list stopped, since this page's last read.
-    const kept = (doc) => doc.rothold && (rotSaved(doc)[doc.rotrow - 1] || {}).k === k;
+    const kept = (doc) => doc.rothold && doc.rotwait !== "failed" && (rotSaved(doc)[doc.rotrow - 1] || {}).k === k;
     let doc = await panelNow();
     if (doc && !kept(doc)) {  // a busy panel gets a second look
       await pause(1500);
       doc = await panelNow();
     }
-    if (!doc) return;
-    toast(kept(doc) ? rotName(k) + " stays up until you press play"
+    // Keep score is over the list, and the picture is read once it's put away.
+    const scoring = (doc) => !!doc.keep && doc.keep.on;
+    // A library picture is read first, and one that can't be is passed over.
+    for (let n = 0; doc && kept(doc) && doc.rotwait === "loading" && !scoring(doc) && mine === rotTap && n < ROT_LOOKS; n++) {
+      await pause(ROT_LOOK_MS);
+      doc = await panelNow();
+    }
+    if (!doc || mine !== rotTap) return;
+    toast(kept(doc) && scoring(doc) ? rotName(k) + " is up once the game you're keeping score of is over"
+      : kept(doc) ? rotName(k) + (doc.rotwait === "loading" ? " is still loading. It stays up once it's there, until you press play." : " stays up until you press play")
+      : doc.rotwait === "failed" ? rotName(k) + " couldn't be loaded, so it isn't up. Try again, or upload it again."
+      : doc.rothold && doc.rotgame && !doc.rotrow ? "Your game has the panel. " + rotName(k) + " is back after the final."
       : "Your list just changed, so " + rotName(k) + " isn't kept up. Try again.");
   };
   $("#rotPlay").onclick = () => {
+    rotTap++;
     if (!rotOn()) return setGD({ rot: 1 }, { rotrow: 1 });
     if (S.rothold) {
       rotSeen = -1;  // its time starts now
@@ -4158,6 +4176,11 @@ const homeColleges = (state) => {
   const rotNext = () => {
     const rows = rotRows();
     if (S.keep && S.keep.on) return rotOn() && rows.length > 1 ? "Waits until the game you're keeping score of is over" : "The game you're keeping score of has the panel";
+    // No row can go up: every picture in it was deleted, or won't load. Effects
+    // is only off for as long as the panel has something to say.
+    if (rotOn() && !S.rotrow && !S.rotgame && (S.rotwait === "nothing" || S.rotwait === "failed")) return rows.some((r) => r.k === "effects") ? "Effects comes back in a moment" : "Nothing in your list can show. Add something else.";
+    // One that wouldn't load is tried again each minute.
+    if (rotAlone(rows) && S.rotwait === "loading") return "Loading the picture";
     if (rotAlone(rows) && !S.rothold && !(S.rotgame && !S.rotrow)) return "The only one in your list, so it stays up";
     if (!rotOn()) return "Your list isn't playing. Press play to start it.";
     if (S.rotgame && !S.rotrow) return "Your list goes on after the final";
@@ -4327,7 +4350,7 @@ const homeColleges = (state) => {
       };
       mk("▲", "Move up", () => swap(i - 1), i === 0);
       mk("▼", "Move down", () => swap(i + 1), i === rows.length - 1);
-      mk("✕", "Take out", () => edit((all) => all.filter((_, k) => k !== i), (at) => (at === i ? -1 : at > i ? at - 1 : at)), rows.length === 1);
+      mk("✕", "Take out", () => (r.k === rotTapped && rotTap++, edit((all) => all.filter((_, k) => k !== i), (at) => (at === i ? -1 : at > i ? at - 1 : at))), rows.length === 1);
       row.append(shot, what, mv, el("u"));
       host.appendChild(row);
     });
