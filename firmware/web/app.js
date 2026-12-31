@@ -3577,6 +3577,7 @@ const homeColleges = (state) => {
   const WX_OWN = { 1: ["Pirate Weather", "https://pirateweather.net/"], 2: ["Tomorrow.io", "https://www.tomorrow.io/weather-api/"] };
   const wxOwnName = () => (WX_OWN[S.wxsrc] || ["Your source"])[0];
   const wxKey = $("#wxKey");
+  let wxKeyFor;  // the source the box is showing for
   const postWxKey = () => {
     const v = wxKey.value.trim();
     if (!v) return;
@@ -3610,6 +3611,9 @@ const homeColleges = (state) => {
     $("#wxSrcCard").hidden = S.wxsrc === undefined;  // firmware from before the setting
     wxSrcPick();
     $("#wxKeyBox").hidden = !S.wxsrc;
+    // Another page or the app can change the source under a key half typed
+    if (S.wxsrc !== wxKeyFor) wxKey.value = "";
+    wxKeyFor = S.wxsrc;
     $("#wxKeyNew").hidden = !!S.wxkey_set;
     $("#wxKeySet").hidden = !S.wxkey_set;
     $("#wxKeyName").textContent = wxOwnName();
@@ -7567,10 +7571,11 @@ const homeColleges = (state) => {
     } catch (_) {}
     if (w && w.want && Date.now() - w.at < 10 * 60 * 1000 && !landedAs(w.want)(S))
       toast("The panel restarted without that change. Try again.");
-    else if (w && w.want && w.want.addr && !ownDone(S, w.want.addr) && Date.now() - w.at < 10 * 60 * 1000)
+    else if (w && w.want && w.want.addr !== undefined && !ownDone(S, w.want.addr) && Date.now() - w.at < 10 * 60 * 1000)
       ownOutcome(w.want.addr, false).then((end) => {
         if (end === "taken") toast("Something else on your Wi-Fi uses " + w.want.addr + ".local, so that address wasn't restored.");
-        else if (end !== "ok") toast("The restored address isn't working yet. Look under Name and address.");
+        else if (end !== "ok") toast(w.want.addr ? "The restored address isn't working yet. Look under Name and address."
+          : "The panel kept its own address. Remove it under Name and address.");
         fetchState(true);
       });
   };
@@ -7722,7 +7727,7 @@ const homeColleges = (state) => {
       if (typeof doc.big === "string" && took("big")) want.big = doc.big;
       if (typeof doc.serpentine === "boolean" && took("serpentine")) want.serpentine = doc.serpentine;
       const size = want.panels !== undefined && (!S || want.panels !== shapeOf(S));
-      if (moves && addr) want.addr = addr;
+      if (moves) want.addr = addr;  // "" takes the owner's address away
       if (here) {
         waitAtHome(ownUrl(S.name), "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page opens again at " + S.name + ".local when the panel is back.", want);
         toBoard();

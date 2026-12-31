@@ -3584,6 +3584,25 @@ test("weather: Pirate Weather with a key, which is never shown", async ({ page, 
   await expect(page.locator("#wxKeyBox")).toBeHidden();
 });
 
+// The box is one for both sources: a key typed for one isn't saved as the other's.
+test("weather: a key half typed goes when another page changes the source", async ({ page, request }) => {
+  await reset(request, { town: "75019", wxon: true, wxsrc: 1 });
+  await page.goto("/");
+  await open(page, "display/weather");
+  const key = page.locator("#wxKey");
+  await key.fill("pirate-half-typed");
+  await request.post("/gameday/set?town=75028");
+  await request.post("/_push?name=" + encodeURIComponent("Game Status"));
+  await expect(page.locator("#town")).toHaveValue("75028");
+  await expect(key).toHaveValue("pirate-half-typed");  // any other change leaves it
+  await request.post("/gameday/set?wxsrc=2");
+  await request.post("/_push?name=" + encodeURIComponent("Game Status"));
+  await expect(page.locator('label[for="wxKey"]')).toContainText("Tomorrow.io key");
+  await expect(key).toHaveValue("");
+  await page.locator("#wxKeySave").click();
+  expect((await deviceState(request)).wxkey_set).toBe(false);
+});
+
 // Each says whose forecast is up only when that is so.
 const WX_PLACE = { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, unit: "F" };
 const WX_READ = { ...WX_PLACE, read: 200, read_s: 60, temp: 71, hi: 81, lo: 61, code: 3, cond: "Cloudy", night: false, src: "nws", nws: 200, days: [] };

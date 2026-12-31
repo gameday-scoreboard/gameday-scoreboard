@@ -141,6 +141,15 @@ for (const [what, fail, addr, says] of [
     expect(new URL(page.url()).search).toBe("");
   });
 
+// The backup has no address of its own, and the flash refuses to forget the one here.
+test("a restore that couldn't take the owner's address away says so after the restart", async ({ page, request, baseURL }) => {
+  await reset(request, { addr: "den" }, ["addrnosave"]);
+  await openRow(page, baseURL, "backup");
+  await restore(page, { addr: "", panels: 1 });
+  await expect(page.locator("#toast")).toHaveText("The panel kept its own address. Remove it under Name and address.", { timeout: 40000 });
+  expect((await state(request)).addr).toBe("den");
+});
+
 test("a page at an address another page took away moves to the original one", async ({ page, request, baseURL }) => {
   await reset(request, { addr: "den" });
   await openRow(page, at(baseURL, "den.local"), "name");
