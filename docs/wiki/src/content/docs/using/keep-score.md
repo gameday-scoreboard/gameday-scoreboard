@@ -16,7 +16,7 @@ Keep score turns the panel into the scoreboard for a game of your own: cornhole 
 You can run it two ways, and both at once: from the [device page](/using/device-page/#keep-score) on any phone, or with a [WiZmote](/using/remote/). Two phones and the remote all change the same score, and two people tapping **Round done** at the same moment end one round. The iPhone app doesn't have it.
 
 :::note[Coming in the next app update]
-On Android, the Game Day app runs Keep score too, with everything the device page has. It shows on a panel whose firmware has Keep score.
+On Android, the Game Day app runs Keep score too, with everything the device page's scorekeeper has. It shows on a panel whose firmware has Keep score.
 :::
 
 ## Start a game
