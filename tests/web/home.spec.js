@@ -49,6 +49,7 @@ test("nearest metro: every case in home_cases.json", async ({ page, request }) =
       return m ? { metro: m.name, teams: m.teams } : { metro: null, teams: [] };
     }, [c.lat, c.lon]);
     expect({ ...got, teams: seen(got.teams) }, c.city).toEqual({ metro: c.metro, teams: seen(c.teams) });
+    if (c.first && seen([c.first]).length) expect(got.teams[0], c.city).toBe(c.first);
   }
 });
 

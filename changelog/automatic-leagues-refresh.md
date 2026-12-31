@@ -1,0 +1,1 @@
+- fix: 🏀 With no favorites, **Back to automatic** in Live games goes back to the Top 25 college basketball games right away, where the old list could stay up for hours, and the page says which leagues the panel follows

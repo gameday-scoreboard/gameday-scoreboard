@@ -1640,6 +1640,14 @@ void test_no_team() {
     SCHECK(!no_team_default(m, false), "mode %u is a choice", (unsigned) m);
 }
 
+// What Live games reads with this list and these favorites.
+static LiveReads live_reads(LeagueMask mask, const std::vector<uint8_t> &fav_leagues) {
+  LeagueMask favs = 0;
+  for (uint8_t l : fav_leagues)
+    favs |= league_bit(l);
+  return {live_leagues(mask, fav_leagues), live_every_league(mask, favs)};
+}
+
 // A change to Live games' leagues restarts the scan only when it changes what
 // the scan reads.
 void test_live_scan_changed() {
@@ -1649,27 +1657,40 @@ void test_live_scan_changed() {
   uint16_t ncaa = (uint16_t) (1u << (uint8_t) League::NCAA);
   uint16_t nfl_only = (uint16_t) (1u << nfl);
   // No favorites, list on auto (every league), then set to college only.
-  SCHECK(live_scan_changed(live, live_leagues(0, none), live_leagues(ncaa, none)), "auto every league to college");
-  SCHECK(live_scan_changed(live, live_leagues(0, none), live_leagues(nfl_only, none)),
+  SCHECK(live_scan_changed(live, live_reads(0, none), live_reads(ncaa, none)), "auto every league to college");
+  SCHECK(live_scan_changed(live, live_reads(0, none), live_reads(nfl_only, none)),
          "auto every league to an explicit NFL");
   // An NFL favorite, list on auto (NFL), then set to NFL by hand.
-  SCHECK(!live_scan_changed(live, live_leagues(0, {nfl}), live_leagues(nfl_only, none)),
+  SCHECK(!live_scan_changed(live, live_reads(0, {nfl}), live_reads(nfl_only, none)),
          "auto NFL to an explicit NFL reads the same league");
   // A new panel tapped over to Live games reads what it was reading.
-  SCHECK(!live_scan_changed(live, no_team_leagues(), live_leagues(0, none)),
+  SCHECK(!live_scan_changed(live, LiveReads{no_team_leagues(), true}, live_reads(0, none)),
          "no team picked to Live games with nothing picked");
-  SCHECK(!live_scan_changed(live, live_leagues(ncaa, none), live_leagues(ncaa, none)), "same list");
+  SCHECK(!live_scan_changed(live, live_reads(ncaa, none), live_reads(ncaa, none)), "same list");
   // On auto a new favorite in another league adds that league.
-  SCHECK(live_scan_changed(live, live_leagues(0, {nfl}), live_leagues(0, {nfl, (uint8_t) League::NHL})),
+  SCHECK(live_scan_changed(live, live_reads(0, {nfl}), live_reads(0, {nfl, (uint8_t) League::NHL})),
          "auto, a favorite added in a new league");
-  SCHECK(!live_scan_changed(live, live_leagues(0, {nfl}), live_leagues(0, {nfl, nfl})),
+  SCHECK(!live_scan_changed(live, live_reads(0, {nfl}), live_reads(0, {nfl, nfl})),
          "auto, a favorite added in a league already followed");
-  SCHECK(!live_scan_changed(live, live_leagues(ncaa, none), live_leagues(ncaa, {(uint8_t) League::NHL})),
+  SCHECK(!live_scan_changed(live, live_reads(ncaa, none), live_reads(ncaa, {(uint8_t) League::NHL})),
          "an explicit list ignores a new favorite");
+  // The leagues automatic reads with no favorites, picked by hand: the same
+  // list, but college basketball goes from the Top 25 to all of Division I.
+  const LeagueMask by_hand = live_mask_from_keys("nfl,ncaa,mlb,mls,epl,nwsl,nba,wnba,mcbb,wcbb,nhl,wcvb,mchk");
+  SCHECK(live_leagues(by_hand, none) == live_leagues(0, none), "picked by hand, the same leagues as automatic");
+  SCHECK(live_scan_changed(live, live_reads(by_hand, none), live_reads(0, none)), "back to automatic, the Top 25");
+  SCHECK(live_scan_changed(live, live_reads(0, none), live_reads(by_hand, none)), "picked by hand, all of Division I");
+  // With favorites automatic reads all of Division I too.
+  SCHECK(!live_scan_changed(live, live_reads(league_bit(League::MCBB), none), live_reads(0, {(uint8_t) League::MCBB})),
+         "back to automatic with a college basketball favorite reads the same games");
+  // Either list is the same read when no college basketball is in it.
+  SCHECK(!live_scan_changed(live, LiveReads{{League::NFL}, true}, LiveReads{{League::NFL}, false}),
+         "no college basketball, no other list");
   // Modes that don't read the list never restart for it.
   for (uint8_t m : {(uint8_t) Mode::LIVE_NFL, (uint8_t) Mode::LIVE_NCAA, (uint8_t) Mode::LIVE_ANY,
                     (uint8_t) Mode::FAVORITES})
-    SCHECK(!live_scan_changed(m, live_leagues(0, none), live_leagues(ncaa, none)),
+    SCHECK(!live_scan_changed(m, live_reads(0, none), live_reads(ncaa, none)) &&
+               !live_scan_changed(m, live_reads(by_hand, none), live_reads(0, none)),
            "mode %u ignores Live games' list", (unsigned) m);
 }
 
