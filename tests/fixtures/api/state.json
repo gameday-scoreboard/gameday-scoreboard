@@ -373,6 +373,7 @@
   "update_failed": "2026.10.2",
   "update_important": true,
   "update_shown": 1793142120,
+  "storage_move": "restart",
   "unverified": [
     "scores",
     "updates"

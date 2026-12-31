@@ -1,0 +1,1 @@
+- fix: 📍 A town the panel couldn't start looking up, short on memory at that moment, is tried again by itself. **Weather** and **Flights** waited for it until you typed the town again or restarted the panel

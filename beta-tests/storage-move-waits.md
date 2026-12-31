@@ -1,0 +1,2 @@
+- try: On a Waveshare panel with no Pictures tab, turn your router off and join the panel's hotspot with your phone. It doesn't say Adding picture storage, or restart for it, until you leave.
+- bench: A move that fails says to restart, the last failed try says the next update tries again, and Home on the device page says the same until then.

@@ -1,0 +1,1 @@
+- try: On a 64x64 or 128x64 panel, watch the Golf page's Leaderboard through the final round. When the lead changes, the new leader rolls up into the strip once, and the old leader never comes back after them.
