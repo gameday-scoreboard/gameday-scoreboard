@@ -1392,6 +1392,7 @@ const homeColleges = (state) => {
   let curRow = "";  // the row whose page is open, "" for the list
   // What a tab does when it opens: the Pictures tab builds its grid then.
   const paneOpens = {};
+  let mirrorBack = null;  // draws the live picture when Home comes back, once the page is set up
   let offerLeft = null;  // Team up's card goes once it has said its piece
   const tabName = (k) => (PAGE.tabs.find((t) => t[0] === k) || ["", ""])[1];
   const ROWS = {};  // by address: the row, its button, its page
@@ -1567,6 +1568,7 @@ const homeColleges = (state) => {
     if (left === "teams/live" && here() !== left) leaveLive();
     if (left === "teams/playlists" && here() !== left) leaveLists();
     drawRows();
+    if (mirrorBack) mirrorBack();
     paintBack();
     paintTabs();
   };
@@ -1805,6 +1807,7 @@ const homeColleges = (state) => {
     finding = null;
     $("#panes").hidden = false;
     $("#finder").hidden = true;
+    if (mirrorBack) mirrorBack();
     $("#findOpen").setAttribute("aria-expanded", "false");
     scrollTo(0, y);
   };
@@ -2522,7 +2525,7 @@ const homeColleges = (state) => {
   // board says which effect is playing instead. A dark panel (Panel on off,
   // or the night's screen-off) draws nothing, and the answer is
   // {"drawn":"dark"} in place of the last lit picture: the board says so.
-  const mirror = { want: false, ms: PAGE.live.page, seq: "", timer: 0, busy: false, gone: false, lost: 0, shown: false, stale: false, dark: false, since: 0, buf: null, w: 0, h: 0 };
+  const mirror = { want: false, ms: PAGE.live.page, seq: "", timer: 0, busy: false, gone: false, lost: 0, shown: false, stale: false, due: false, dark: false, since: 0, buf: null, w: 0, h: 0 };
   // A change on its way to the panel, or not read back yet.
   const saving = () => stateTimerPost || stateAgain || Object.keys(held).length > 0;
   const mirrorDark = (dark) => {
@@ -2547,7 +2550,10 @@ const homeColleges = (state) => {
   // than 384 CSS pixels for a square screen.
   const mirrorDraw = () => {
     const { buf, w, h } = mirror;
-    if (!buf) return;
+    // With another page open the board has no width to size the picture by,
+    // so it is drawn when Home comes back (mirrorBack).
+    mirror.due = !!buf && !$("#board").clientWidth;
+    if (!buf || mirror.due) return;
     // An LED is a whole number of the screen's own pixels, so they all match.
     // One with no room for that (a 256 wide panel on a phone) shrinks to fit.
     const room = Math.max(160, $("#board").clientWidth - 16);
@@ -2599,6 +2605,9 @@ const homeColleges = (state) => {
       }
     }
   };
+  // Home is back: a picture that came meanwhile, or a new window size, is drawn
+  // before a finger can land on the old one.
+  mirrorBack = () => { if (mirror.due) mirrorDraw(); };
   // Two reads in a row with no answer: the picture is an old one, and says so.
   // A live picture's score is only as new as the panel's last read of it.
   const mirrorSay = () => {

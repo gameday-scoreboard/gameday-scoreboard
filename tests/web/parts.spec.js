@@ -69,6 +69,57 @@ for (const [device, use] of [["phone", { viewport: { width: 390, height: 844 }, 
   });
 }
 
+// The picture is sized by Home's width, which is nothing while another page is open.
+for (const [what, waits] of [["a read that lands after the tap", true], ["a window made narrower on another page", false]]) {
+  test(`the picture is full size as soon as Back comes home, after ${what}`, async ({ page, request }) => {
+    await live(request, { panels: 3, rows: 1 }, { screen: "192x64" });
+    let hold = false, held, letGo;
+    const caught = new Promise((r) => { held = r; });
+    const free = new Promise((r) => { letGo = r; });
+    await page.route("**/gameday/screen?*", async (route) => {
+      if (!hold) return route.continue();
+      hold = false;
+      // A frame the page hasn't seen, so it is drawn.
+      const url = new URL(route.request().url());
+      url.searchParams.set("seq", "");
+      const response = await route.fetch({ url: url.href });
+      expect(response.status()).toBe(200);
+      held();
+      await free;
+      await route.fulfill({ response });
+    });
+    await page.goto("/");
+    const mirror = page.locator("#mirror");
+    await expect(mirror).toBeVisible();
+    await expect(names(page)).toHaveCount(4);
+    const full = await mirror.evaluate((c) => c.clientWidth);
+    expect(full).toBeGreaterThan(300);
+    if (waits) {
+      hold = true;
+      await caught;
+    }
+    await page.locator("#part-display-field").click();
+    await expect(page.locator("#page-display-field")).toBeVisible();
+    if (waits) {
+      // The page asks for the next picture only once it's done with this one,
+      // and it asks for none with this page open, so the answer is the signal.
+      const done = page.waitForResponse((r) => r.url().includes("/gameday/screen"));
+      letGo();
+      await (await done).finished();
+    } else {
+      await page.evaluate(() => { window.resized = new Promise((r) => addEventListener("resize", () => r(true), { once: true })); });
+      await page.setViewportSize({ width: 1270, height: 720 });
+      await page.evaluate(() => window.resized);
+    }
+    // The page's own turn to take it in, before Back.
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))));
+    // Read in the same turn Home comes back in, so no later picture can mend it.
+    const back = page.evaluate(() => new Promise((r) => addEventListener("popstate", () => r(document.querySelector("#mirror").clientWidth), { once: true })));
+    await page.goBack();
+    expect(await back).toBe(full);
+  });
+}
+
 // A Layout saved on a bigger screen stays saved on a size without one, where the panel draws the one game.
 for (const [panels, parts] of [[2, 4], [3, 4], [4, 3]]) {
   test(`Game + other scores saved on ${64 * panels}x64 gives ${parts} parts`, async ({ page, request }) => {
