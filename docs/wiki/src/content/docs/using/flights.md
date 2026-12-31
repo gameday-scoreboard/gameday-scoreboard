@@ -161,7 +161,7 @@ Out of the box, Flights needs nothing from you: the panel reads the planes every
 
 ### Get an adsb.lol key
 
-A key is a long code that adsb.lol emails you. It's free. adsb.lol is run by volunteers who read each request themselves, so the key can take a while to arrive.
+A key is a long code from adsb.lol. It's free. adsb.lol is run by volunteers who read each request themselves, so the key can take a while to arrive.
 
 1. Open adsb.lol's [Request a key](https://www.adsb.lol/request) form.
 2. Type your **Name** and **email**. Outlook, Hotmail and Live addresses often don't get adsb.lol's emails, so use another address if you have one.
@@ -170,12 +170,14 @@ A key is a long code that adsb.lol emails you. It's free. adsb.lol is run by vol
 5. Under **What will you use it for?**, say it in your own words. For example: "A small display at home, a personal project, that shows the planes flying near my house."
 6. Under **How are you complying with the ODbL 1.0 licensing terms?**, say how the data is used. That question is about giving adsb.lol credit and not keeping its data to yourself. For example: "It only shows the planes on a screen at home. It doesn't save or share the data, and adsb.lol is credited as the source."
 7. Tick the box that says you understand how your details are used. Leave the box about commercial or organisational use unticked for a panel at home.
-8. Press **Send request**.
-9. Check your email. adsb.lol sends a message to confirm your address: open it and confirm within 24 hours, or the request is dropped.
-10. When the key comes by email, copy it.
-11. Open the panel's device page, or the phone app, and go to **Flights**. Under **Where the planes come from**, paste the key into **adsb.lol key**.
+8. Press **Send request**. A **Thank you** page opens. Keep it open for the next two steps.
+9. Under **Verify your email**, press **Send the verification email**. Your email app opens a new message that is already filled in: send it as it is. It has to come from the same email address you typed in the form. If nothing opens, write a new email yourself to the address shown on that page, with the subject `verify`.
+10. Under **Check it later**, copy the link and save it somewhere. It shows how your request is doing.
+11. adsb.lol emails you a confirmation link. Open that email and press the link within 24 hours, or the request is dropped.
+12. Wait for the key. adsb.lol emails you a login link when it's ready. Open it and copy the key from the page.
+13. Open the panel's device page, or the phone app, and go to **Flights**. Under **Where the planes come from**, paste the key into **adsb.lol key**.
 
-The panel now reads every 90 seconds. The box shows **Key saved** and never shows the key again, and a [settings backup](/using/backup/) leaves it out, so keep the email.
+The panel now reads every 90 seconds. The box shows **Key saved** and never shows the key again, and a [settings backup](/using/backup/) leaves it out, so keep the key somewhere safe.
 
 With a key, adsb.lol allows 1,000 reads a day in place of 500. Every panel you paste the key into shares them, so with more than one panel on Flights, still raise **Read adsb.lol every** as in [More than one panel](#more-than-one-panel). The panel reads twice as often as that row says.
 
