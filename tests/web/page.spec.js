@@ -10799,6 +10799,60 @@ test("the list: another phone's change stays when this one adds or moves, and a 
   await expect(page.locator("#toast")).toHaveText("Flights stays up until you press play");
 });
 
+test("the list: with every picture in it deleted, or none that loads, it says nothing can show", async ({ page, request }) => {
+  const NOTHING = "Nothing in your list can show. Add something else.";
+  for (const [rots, more] of [["lib:999|20", { rotwait: "nothing" }], ["lib:998|20,lib:999|20", { rotwait: "nothing" }],
+    ["lib:999|20,weather|60", { rotwait: "failed", rothold: true }]]) {
+    // Off at the reset, so the mock puts no row up; the push has it on with none up.
+    await reset(request, { rots: "Mine=" + rots, rotgame: true, rot: true, ...more });
+    await page.goto("/");
+    await rotDeck(page, "Your game has the panel", "Your list goes on after the final");
+    await page.route("**/gameday/state*", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), rotgame: false } });
+    });
+    await page.reload();
+    await rotDeck(page, "Scoreboard", NOTHING);
+    await expect(page.locator("#rotPlay")).toBeHidden();
+    await page.unroute("**/gameday/state*");
+  }
+});
+
+test("the list: a tapped picture is said to stay up once it has loaded, and one that can't be loaded says so", async ({ page, request }) => {
+  await request.post("/_reset", { data: { state: { rot: true, rots: "Mine=weather|60,lib:7|20" },
+    library: { present: true, items: [{ id: 7, n: "Buddy", k: "gif", w: 128, h: 64, f: 4, b: 900 }] } } });
+  // The panel's answers after the tap, the last one for good.
+  let answers = [];
+  let looks = 0;
+  await page.route("**/gameday/state*", async (route) => {
+    const response = await route.fetch();
+    const doc = await response.json();
+    if (doc.rothold && answers.length) {
+      Object.assign(doc, answers[0]);
+      looks++;
+      if (answers.length > 1) answers.shift();
+    }
+    await route.fulfill({ response, json: doc });
+  });
+  const said = page.locator("#toast");
+  const tap = async (...next) => {
+    answers = next;
+    looks = 0;
+    await page.getByRole("button", { name: "Keep Buddy up" }).click();
+  };
+  const LOADING = { rotwait: "loading" };
+  await page.goto("/");
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Buddy/20");
+  await tap(LOADING, LOADING, LOADING, { rotwait: "" });
+  await expect(said).toHaveText("Buddy stays up until you press play");
+  expect(looks).toBeGreaterThan(3);
+  await page.getByRole("button", { name: "Play the list" }).click();
+  await expect.poll(async () => (await deviceState(request)).rothold).toBe(false);
+  await settled(page);
+  await tap(LOADING, LOADING, { rotwait: "failed", rothold: false, rotrow: 1 });
+  await expect(said).toHaveText("Buddy couldn't be loaded, so it isn't up. Try again, or upload it again.");
+});
+
 test("the list: a picture added while it plays without the Scoreboard isn't promised a turn between games", async ({ page, request }) => {
   const add = async (rots, note) => {
     await reset(request, { rot: true, rots });

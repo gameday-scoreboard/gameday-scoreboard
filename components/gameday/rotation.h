@@ -385,6 +385,18 @@ inline bool rot_bad(const RotBad &b, uint8_t row, uint32_t now) {
   return row < kRotRows && ((b.rows >> row) & 1u) && now - b.ms[row] < kRotBadMs;
 }
 
+// What the state says when the screen isn't what the list or a tap asked for:
+// "loading" while the picture of the row up is still being read, "failed" when
+// the row to keep up (held, RotStore::held) is a picture that wouldn't come up,
+// "nothing" when no row can go up, else "".
+inline const char *rot_wait_word(const RotPlay &p, uint8_t held, const RotBad &bad, uint32_t now, bool loading) {
+  if (held != 0 && rot_bad(bad, (uint8_t) (held - 1), now))
+    return "failed";
+  if (p.up)
+    return loading ? "loading" : "";
+  return p.started && !p.left && !p.game ? "nothing" : "";
+}
+
 // One step, a few times a second.
 inline RotDo rot_step(const RotList &l, RotPlay &p, const RotIn &in) {
   const uint32_t dt = in.now - p.tick_ms;

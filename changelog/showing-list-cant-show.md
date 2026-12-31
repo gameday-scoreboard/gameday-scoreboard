@@ -1,0 +1,1 @@
+- fix: 🖼️ **Choose what to show** says so when a picture you tap can't be loaded, or when nothing in your list can show

@@ -4065,6 +4065,9 @@ const homeColleges = (state) => {
       return Object.assign({ rots: rotText(rows.concat([{ k, s: ROT_WORDS[k] ? 60 : 20 }]), doc) }, rotSaved(doc).length > 1 ? {} : { rot: 1 });
     });
   };
+  // How often, and how many times, a tapped picture still loading is looked at.
+  const ROT_LOOK_MS = 700;
+  const ROT_LOOKS = 12;
   // A row up at once, until play.
   const rotKeep = async (i, k) => {
     // The only one stays up anyway, but for a game that has the panel.
@@ -4074,14 +4077,20 @@ const homeColleges = (state) => {
     if (!ok) return;
     // The panel answers before it does it, and leaves it undone when the row
     // was taken out, or the list stopped, since this page's last read.
-    const kept = (doc) => doc.rothold && (rotSaved(doc)[doc.rotrow - 1] || {}).k === k;
+    const kept = (doc) => doc.rothold && doc.rotwait !== "failed" && (rotSaved(doc)[doc.rotrow - 1] || {}).k === k;
     let doc = await panelNow();
     if (doc && !kept(doc)) {  // a busy panel gets a second look
       await pause(1500);
       doc = await panelNow();
     }
+    // A library picture is read first, and one that can't be is passed over.
+    for (let n = 0; doc && kept(doc) && doc.rotwait === "loading" && n < ROT_LOOKS; n++) {
+      await pause(ROT_LOOK_MS);
+      doc = await panelNow();
+    }
     if (!doc) return;
-    toast(kept(doc) ? rotName(k) + " stays up until you press play"
+    toast(kept(doc) ? rotName(k) + (doc.rotwait === "loading" ? " is still loading. It stays up once it's there, until you press play." : " stays up until you press play")
+      : doc.rotwait === "failed" ? rotName(k) + " couldn't be loaded, so it isn't up. Try again, or upload it again."
       : "Your list just changed, so " + rotName(k) + " isn't kept up. Try again.");
   };
   $("#rotPlay").onclick = () => {
@@ -4141,6 +4150,8 @@ const homeColleges = (state) => {
   const rotNext = () => {
     const rows = rotRows();
     if (S.keep && S.keep.on) return rotOn() && rows.length > 1 ? "Waits until the game you're keeping score of is over" : "The game you're keeping score of has the panel";
+    // No row can go up: every picture in it was deleted, or won't load.
+    if (rotOn() && !S.rotrow && !S.rotgame && (S.rotwait === "nothing" || S.rotwait === "failed")) return "Nothing in your list can show. Add something else.";
     if (rotAlone(rows) && !S.rothold && !(S.rotgame && !S.rotrow)) return "The only one in your list, so it stays up";
     if (!rotOn()) return "Your list isn't playing. Press play to start it.";
     if (S.rotgame && !S.rotrow) return "Your list goes on after the final";
