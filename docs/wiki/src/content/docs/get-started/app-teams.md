@@ -60,11 +60,7 @@ When your favorites cover more than one sport, **Playing** also lists **All foot
 - **When favorites play**: how early a favorite's game takes the panel, how long it stays after the final, and what happens when two play at once.
 - **Live games**: the leagues it follows, **Switch every**, **Pick the best game** and **Favorites take over**. With **Pick the best game** on, the panel follows the closest game with the least time left and moves only at a break in play; off, a random game. Choosing leagues here doesn't change the panel's mode. See [Modes](/using/modes/).
 
-On Android, minus on **Switch every** keeps going below 1 minute to 45, 30, 15, 10 and 5 seconds, the same times the device page's list has.
-
-:::note[Coming in the next app update]
-On iPhone, **Switch every** goes under a minute too. Until then the iPhone app goes down to 1 minute, and a panel set to seconds on the device page shows 1 minute in the app.
-:::
+In both apps, minus on **Switch every** keeps going below 1 minute to 45, 30, 15, 10 and 5 seconds, the same times the device page's list has.
 
 :::note[Coming in the next app update]
 On iPhone, **Sync with my TV** is on the **Teams** tab once the panel runs firmware with it, for a TV that runs behind the scores. Right after any play on your TV, tap **My TV just showed it**. The app names the play it matched, and **Scores wait** shows how many seconds the panel holds the game back. If it matched another play, tap **Wrong play?** and pick yours, or **Not here yet** to wait for it. You can also move **Scores wait** by hand, up to 90 seconds, and **Turn off** ends it. See [Sync with my TV](/using/modes/#sync-with-my-tv).
