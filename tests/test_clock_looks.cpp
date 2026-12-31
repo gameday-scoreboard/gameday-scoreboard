@@ -747,7 +747,7 @@ static ClkNow with_wx(ClkNow t, int temp, uint8_t icon) {
   return t;
 }
 constexpr uint8_t kCloud = kClkWxCloud, kSun = kClkWxSun, kMoon = kClkWxMoon, kPart = kClkWxPart, kRain = kClkWxRain,
-                  kSnow = kClkWxSnow, kStorm = kClkWxStorm;
+                  kSnow = kClkWxSnow, kStorm = kClkWxStorm, kPartNight = kClkWxPartNight;
 
 // Every icon, and the widest and narrowest temperatures a town has: a look
 // coming up covers the page before, and nothing lands outside the picture.
@@ -756,8 +756,8 @@ static void test_weather_bounds() {
   for (const auto &z : kSizes)
     for (uint8_t look = 0; look < kClkLooks; look++) {
       Screen a(z[0], z[1], 0x0000), b(z[0], z[1], 0xFFFF);
-      for (int i = 0; i < 56; i++) {
-        ClkNow t = with_wx(when(i * 1543 + i, i * 37 % 1000), kTemps[i % 7], (uint8_t) (i % 8));
+      for (int i = 0; i < 63; i++) {
+        ClkNow t = with_wx(when(i * 1543 + i, i * 37 % 1000), kTemps[i % 7], (uint8_t) (i % 9));
         t.wday = i % 7;
         t.month = i % 12 + 1;
         t.mday = i % 31 + 1;
@@ -841,6 +841,25 @@ static void test_weather_rules() {
     clk_weather(t, true, true, true, -7, kSun, kMoon);
     CHECK(t.icon == at.icon && t.temp == -7 && t.wx, "%d:%02d: icon %d, %d degrees", at.h, at.m, (int) t.icon, t.temp);
   }
+  // Partly cloudy has the sun behind its cloud by day and the moon by night
+  ClkNow part = when(hms(23, 0, 0));
+  part.sun(446, 1046);
+  clk_weather(part, true, true, true, 40, kPart, kPart);
+  CHECK(part.icon == kPartNight, "partly cloudy at 11 PM is icon %d", (int) part.icon);
+  part = when(hms(15, 0, 0));
+  part.sun(446, 1046);
+  clk_weather(part, true, true, true, 40, kPart, kPart);
+  CHECK(part.icon == kPart, "partly cloudy at 3 PM is icon %d", (int) part.icon);
+  // and no sun's yellow is in the night's picture, at any size
+  for (const auto &z : kSizes) {
+    Screen s(z[0], z[1], 0);
+    clk_draw(s.f, s.k, (uint8_t) ClkLook::DIGITAL, with_wx(when(hms(23, 0, 0)), 40, kPartNight));
+    int yellow = 0;
+    for (int y = 0; y < z[1]; y++)
+      for (int x = 0; x < z[0]; x++)
+        yellow += red(s.at(x, y)) > 240 && blue(s.at(x, y)) < 60;
+    CHECK(yellow == 0, "%dx%d: %d pixels of sun at 11 PM", z[0], z[1], yellow);
+  }
   // With no sunrise or sunset in the forecast the looks draw by 6:30 and 6:30
   ClkNow t = when(hms(6, 29, 0));
   clk_weather(t, true, true, true, 40, kRain, kRain);
@@ -896,6 +915,33 @@ static void test_weather_place() {
   clk_draw(wx.f, wx.k, (uint8_t) ClkLook::DIGITAL, with_wx(t, 71, kSun));
   int x = 0, y = 0;
   CHECK(alone.differs(wx, x, y) == 0, "Digital with Show date off has weather on it");
+}
+
+// The two lines that end at the screen's last column, with the widest
+// temperature. Nothing draws past the picture, so a line that is too wide is
+// cut and no other test sees it: here the degree ring has to be whole.
+// 64 wide, Digital: "WED 23" in the 5 px font (30), 3 px, the 10 px icon,
+// 2 px, "104" (15) and a 3 px ring: 63 wide from x 1, at row 51. The ring is
+// at 61 to 63, rows 51 to 53, with a hole, and column 0 is empty.
+// 192x64, Old scoreboard: the icon, 2 px, "104" in the 8 px font (24) and a
+// 4 px ring with no corners, at 188 to 191 and rows 47 to 50.
+static void test_weather_edges() {
+  Screen s(64, 64, 0);
+  clk_draw(s.f, s.k, (uint8_t) ClkLook::DIGITAL, with_wx(when(hms(12, 38, 0)), 104, kCloud));
+  for (int y = 51; y <= 53; y++)
+    for (int x = 61; x <= 63; x++)
+      CHECK((s.at(x, y) != 0) == !(x == 62 && y == 52), "64 wide: the degree ring at %d,%d is %04x", x, y, s.at(x, y));
+  for (int y = 51; y < 59; y++)
+    CHECK(s.at(0, y) == 0, "64 wide: the line starts before x 1, at row %d", y);
+  CHECK(s.at(1, 51) != 0 || s.at(1, 52) != 0 || s.at(1, 53) != 0, "64 wide: the W doesn't start at x 1");
+  Screen b(192, 64, 0), off(192, 64, 0);
+  clk_draw(b.f, b.k, (uint8_t) ClkLook::BULBS, with_wx(when(hms(12, 38, 0)), 104, kCloud));
+  clk_draw(off.f, off.k, (uint8_t) ClkLook::BULBS, when(hms(12, 38, 0)));
+  for (int y = 47; y <= 50; y++)
+    for (int x = 188; x <= 191; x++) {
+      const bool corner = (x == 188 || x == 191) && (y == 47 || y == 50), hole = x > 188 && x < 191 && y > 47 && y < 50;
+      CHECK((b.at(x, y) != off.at(x, y)) == !(corner || hole), "192 wide bulbs: the degree ring at %d,%d", x, y);
+    }
 }
 
 // Ballpark sky with the town's weather: gray under cloud at noon where a clear
@@ -1020,6 +1066,7 @@ int main() {
   test_weather_changes();
   test_weather_off();
   test_weather_rules();
+  test_weather_edges();
   test_weather_place();
   test_sky_weather();
   test_sky_falls();

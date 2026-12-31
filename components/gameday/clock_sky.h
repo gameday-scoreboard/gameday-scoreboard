@@ -116,7 +116,7 @@ inline void clk_sky_back(ClkFrame &f, const ClkSkyLay &l, const ClkNow &t) {
     clk_disc(f, cx + 1.3f * s, cy + 1.2f * s, 1.1f * s, 0xBAB8AE);
   }
   // Clouds: heaps of round puffs, a shade darker underneath
-  if (cover || (t.wx && t.icon == kClkWxPart)) {
+  if (cover || (t.wx && (t.icon == kClkWxPart || t.icon == kClkWxPartNight))) {
     const int n = cover ? f.w / (int) (18 * s) + 2 : f.w / (int) (44 * s) + 1;
     const uint32_t lit = clk_mix_rgb(0x20283C, rain ? 0x7C8696 : 0xE4EAF2, day), under = clk_mix_rgb(0x141A2A, rain ? 0x505A6C : 0xA4B0C4, day);
     for (int pass = 0; pass < 2; pass++)
@@ -150,13 +150,18 @@ inline void clk_sky_fall(ClkFrame &f, const ClkSkyLay &l, const ClkNow &t) {
   const int s = f.h >= 128 ? 2 : 1;
   const bool snow = t.icon == kClkWxSnow;
   const int n = f.w * f.h / (snow ? 90 : 75) / s;
-  const float step = (float) (t.ms % 1000000u) / 50.0f;
+  // Its sway comes round every 2.6 s
+  const float sway0 = (float) (t.ms % 2600u) / 2600.0f * 6.2831853f;
   for (int i = 0; i < n; i++) {
     const float x = clk_hash(i, 21) * (float) (f.w + 12), at = clk_hash(i, 33) * (float) f.h;
     const float fall = snow ? 0.7f + 0.5f * clk_hash(i, 3) : 3.4f + 1.2f * clk_hash(i, 3);
-    const float to = at + step * fall * (float) s, y = to - floorf(to / (float) f.h) * (float) f.h;
+    // How far it has fallen, in 256ths of a pixel, round and round the
+    // screen's height: whole numbers, so it runs on for as long as millis() does
+    const uint32_t speed = (uint32_t) (fall * (float) s * 256), span = (uint32_t) f.h * 256;
+    const uint32_t fell = (uint32_t) ((uint64_t) t.ms * speed / kClkFallMs % span);
+    const float to = at + (float) fell / 256.0f, y = to >= (float) f.h ? to - (float) f.h : to;
     if (snow) {
-      const float sway = 1.6f * (float) s * sinf(step * 0.12f + (float) i);
+      const float sway = 1.6f * (float) s * sinf(sway0 + (float) i);
       for (int j = 0; j < s * s; j++)
         clk_fall_px(f, l, (int) (x + sway) + j % s, (int) y + j / s, 0xF4F8FF, 1);
     } else {

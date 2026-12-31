@@ -285,7 +285,7 @@ struct ClkNow {
   // The date and AM or PM as one number, for a look to see that they changed
   int day() const { return ((this->month * 32 + this->mday) * 7 + this->wday) * 2 + (this->hour >= 12); }
   // The weather as one number, -1 for none
-  int wx_key() const { return this->wx ? (this->temp + 1000) * 8 + this->icon : -1; }
+  int wx_key() const { return this->wx ? (this->temp + 1000) * 16 + this->icon : -1; }
 };
 
 inline const char *clk_day(int wday) {
@@ -307,10 +307,10 @@ inline void clk_date(char *out, size_t n, const ClkNow &t, bool full = false) {
 
 // ---- The weather beside the date -------------------------------------------
 
-// A small picture for each WxIcon (weather.h), 10 across and 8 down, one
-// letter a color: y the sun, m the moon, w a cloud, g its shade, b rain, s
-// snow, o lightning
-inline constexpr const char *kClkWx[8][8] = {
+// A small picture for each WxIcon (weather.h), and a ninth for a partly
+// cloudy night, 10 across and 8 down, one letter a color: y the sun, m the
+// moon, w a cloud, g its shade, b rain, s snow, o lightning
+inline constexpr const char *kClkWx[9][8] = {
     {"...www....", "..wwwww...", ".wwwwwwww.", "wwwwwwwwww", "wwwwwwwwww", ".gggggggg.", "..........", ".........."},
     {"....y.....", ".y..y..y..", "...yyy....", "..yyyyy...", "yyyyyyyyy.", "..yyyyy...", ".y.yyy.y..", "....y....."},
     {"...mmm....", "..mm......", ".mmm......", ".mmm......", ".mmmm...m.", "..mmmmmm..", "...mmmm...", ".........."},
@@ -319,16 +319,19 @@ inline constexpr const char *kClkWx[8][8] = {
     {"...www....", ".wwwwwww..", "wwwwwwwwww", ".gggggggg.", "..........", ".b..b..b..", "b..b..b...", ".........."},
     {"...www....", ".wwwwwww..", "wwwwwwwwww", ".gggggggg.", "..........", ".s...s..s.", "...s...s..", ".s...s...."},
     {"...www....", ".wwwwwww..", "wwwwwwwwww", ".ggggoggg.", "....oo....", "...oooo...", "....oo....", "....o....."},
+    {"......mmm.", ".....mm...", ".....mm...", "..wwwmm...", ".wwwwwmmm.", "wwwwwwww..", "wwwwwwww..", ".gggggg..."},
 };
 constexpr int kClkWxW = 10, kClkWxH = 8;
 // weather.h's WxIcon by number, for the looks, which don't include it
 // (gameday.cpp checks each against it)
 constexpr uint8_t kClkWxCloud = 0, kClkWxSun = 1, kClkWxMoon = 2, kClkWxPart = 3, kClkWxFog = 4, kClkWxRain = 5,
                   kClkWxSnow = 6, kClkWxStorm = 7;
+// Partly cloudy after dark, with the moon behind the cloud: the looks' own
+constexpr uint8_t kClkWxPartNight = 8;
 // ink: every part in one color, for a look with one of its own (0 for the
 // weather's colors)
 inline void clk_wx_icon(ClkFrame &f, int x0, int y0, uint8_t icon, int scale, uint32_t ink) {
-  if (icon >= 8)
+  if (icon > kClkWxPartNight)
     return;
   for (int y = 0; y < kClkWxH * scale; y++)
     for (int x = 0; x < kClkWxW * scale; x++) {
@@ -396,7 +399,10 @@ inline void clk_weather(ClkNow &t, bool on, bool place, bool fresh, int temp, ui
   t.wx = on && place && fresh;
   t.temp = temp;
   const int minute = t.hour * 60 + t.minute;
-  t.icon = minute < t.sunrise || minute >= t.sunset ? night_icon : day_icon;
+  const bool night = minute < t.sunrise || minute >= t.sunset;
+  t.icon = night ? night_icon : day_icon;
+  if (night && t.icon == kClkWxPart)
+    t.icon = kClkWxPartNight;
 }
 
 // The 64 wide screen's line: "WED 23" and the weather, which takes AM or PM's

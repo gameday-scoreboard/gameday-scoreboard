@@ -3892,7 +3892,8 @@ void GamedayComponent::loop() {
   // Weather page does, or a picked page's forecast runs out of date; it also
   // reads it until it has the town's height, which one reply gives.
   const bool wx_new = this->wx_new_town_due_();
-  // The Clock's Ballpark sky reads it for the sunrise and sunset.
+  // The Clock reads it too: for its Weather switch, and Ballpark sky for
+  // the sunrise and sunset.
   const bool page_wx = this->fl_wants_wx_() || this->clock_wants_wx_();
   if ((!paused || wx_new || this->wxp_on_ || page_wx) && network::is_connected() &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
@@ -9029,7 +9030,7 @@ bool GamedayComponent::wx_shown_() const {
   // live game (its bottom row has the score; the read is one small one each
   // half hour, and waits for a gap between ESPN's). A new town's first
   // forecast goes during a live game too (weather.h wx_live_holds).
-  // Flights and the Clock's Ballpark sky read it too (fl_wants_wx_,
+  // Flights and the Clock (its Weather switch, or Ballpark sky) read it too (fl_wants_wx_,
   // clock_wants_wx_).
   return (this->weather_on() || this->wxp_on_ || this->fl_wants_wx_() || this->clock_wants_wx_() ||
           this->walk_home_up_()) &&

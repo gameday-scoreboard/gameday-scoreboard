@@ -2022,8 +2022,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Flights is up and needs the forecast: the owner picked the weather for
   // an empty sky, or the town's height isn't known yet.
   bool fl_wants_wx_() const { return this->fl_on_ && (this->fl_.empty == 1 || !this->fl_home_known_()); }
-  // The Clock page's Ballpark sky is up with no forecast to take today's
-  // sunrise and sunset from: one read gives it two days of them.
+  // The Clock page is up and needs the forecast: its Weather switch is on,
+  // which keeps the half hourly reads going as the Weather page does, or
+  // Ballpark sky has no forecast to take today's sunrise and sunset from
+  // (one read gives it two days of them).
   bool clock_wants_wx_() const;
   // The town's height above sea level, from its forecast, for how high a
   // plane is in the owner's sky. Saved with the coordinates it is for, so a
