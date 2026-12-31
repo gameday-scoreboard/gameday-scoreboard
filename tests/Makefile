@@ -34,6 +34,8 @@ TEST_PROGRAMS += build/test_team_up
 TEST_PROGRAMS += build/test_hook_send
 # Sync with my TV (tv_delay.h).
 TEST_PROGRAMS += build/test_tv_delay
+# Which copy of a setting ESPHome moved wins (moved_settings.h).
+TEST_PROGRAMS += build/test_moved_settings
 # saved_networks.cpp against ESPHome 2026.12's station list, sized as
 # components/saved_networks/__init__.py asks.
 TEST_PROGRAMS += build/test_saved_networks_slots
@@ -151,6 +153,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_team_up
 	./build/test_hook_send
 	./build/test_tv_delay
+	./build/test_moved_settings
 	./build/test_frame_guard
 	./build/test_read_pace
 	./build/test_reply_end
@@ -414,6 +417,11 @@ build/test_hook_send: test_hook_send.cpp ../components/gameday/hook_send.h $(wil
 build/test_tv_delay: test_tv_delay.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_tv_delay.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# Which copy of a setting ESPHome moved wins (moved_settings.h).
+build/test_moved_settings: test_moved_settings.cpp ../components/gameday/moved_settings.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_moved_settings.cpp -o $@ $(LDFLAGS)
 
 # The UFC page (ufc.h, ufc_page.h) on scoreboards recorded on fight night
 # and before a card, and the bout board's frames at both widths.
