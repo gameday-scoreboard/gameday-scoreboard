@@ -623,12 +623,10 @@ jobs:
             echo "::warning::main is at v$v and the latest release is $tag, so this beta reaches the site with the v$v release, not now."
             echo "waits=yes" >> "$GITHUB_OUTPUT"
           fi
-          # Until this change reaches main, main's site.yml has no from_beta
-          # input and refuses the run. The files are stored either way, and
-          # the next release's deploy publishes them.
+          # The files are stored by now. This isn't a beta held back (waits):
+          # the job that posts it fails when the site never gets it.
           if ! gh workflow run site.yml --ref main -f from_beta=true; then
-            echo "::warning::main's Site workflow doesn't take beta publishes yet, so this beta goes live with the next release."
-            echo "waits=yes" >> "$GITHUB_OUTPUT"
+            echo "::warning::main's Site workflow didn't start, so the site doesn't have this beta. Run this job again."
           fi
 
   announce-beta:
@@ -684,7 +682,7 @@ jobs:
             sleep 30
           done
           if [ "$live" != "$BETA" ] && [ "$WAITS" = yes ]; then
-            echo "::notice::$BETA reaches the site with the next release, so nothing is posted now. To post it then, run this job again."
+            echo "::notice::$BETA was held back for a release and the site offers ${live:-no beta this could read}, so nothing is posted. Run this job again once the site has it."
             exit 0
           fi
           if [ "$live" != "$BETA" ]; then
