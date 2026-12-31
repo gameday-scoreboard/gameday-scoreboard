@@ -505,8 +505,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   std::vector<League> own_live_leagues_() const;
   // Live games over every league because nothing narrows it: no team picked
   // (no_team_default), or Live games' own list on auto with no favorites
-  // (live_every_league). Men's college basketball is the Top 25 slate then.
+  // (live_every_league). College basketball is the Top 25 slate then.
   bool every_league_() const;
+  ::espn::LiveReads live_reads_() const { return {this->live_leagues_(), this->every_league_()}; }
   ::espn::LeagueMask fav_league_bits_() const;  // the favorites' leagues, a bit per League; builds no list
   bool today_only() const { return (this->prefs7_.flags & FAV7_TODAY) != 0; }
   bool jump_to_action() const { return (this->prefs7_.flags & FAV7_JUMP) != 0; }
@@ -1002,8 +1003,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool keep_playing() const {
     return ::espn::keep_in_play(this->keep_up(), this->keep_.running, millis() - this->keep_.changed_ms.load());
   }
-  // The factory check covers the screen, banners too (pages/qc.yaml). Main loop only.
-  void set_qc_up(bool up) { this->qc_up_ = up; }
+  // The factory check (pages/qc.yaml) or the FCC information (pages/regulatory.yaml)
+  // covers the screen, banners too. Main loop only.
+  void set_covered(bool covered) { this->covered_ = covered; }
   bool keep_remote(uint8_t button);
   void keep_busy(bool busy) { this->keep_.busy = busy; }
   // The controller the build is for (gameday-common.yaml, ${variant}):
@@ -1033,8 +1035,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The whole list at once, in priority order (the page's favs= key).
   // restore: the list is a backup's, with no button-only team in it (solo_after_favs).
   void set_favorites_(const std::vector<std::pair<uint8_t, uint32_t>> &list, bool restore = false);
-  // live_before: live_leagues_() from before the change.
-  void favorites_changed_(bool first_pick, const std::vector<League> &live_before);
+  // live_before: live_reads_() from before the change.
+  void favorites_changed_(bool first_pick, const ::espn::LiveReads &live_before);
   // The favorites in list order, empty slots included, for playlists.h.
   std::vector<::espn::TeamRef> fav_refs_all_() const;
   // Moves each playlist's teams to where the favorites list put them (before:
@@ -3335,8 +3337,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void board_changed_(bool board_cleared);
   ::espn::JobKind job_kind_() const;
   bool fav_listed_(const ::espn::Team *team) const;  // a favorite, on Favorite teams
-  // Restarts the board when Live games now scans other leagues than before.
-  bool live_leagues_changed_(const std::vector<League> &before);
+  // Restarts the board when Live games now scans other games than before.
+  bool live_leagues_changed_(const ::espn::LiveReads &before);
   // A game poll came back clean: clear the miss count and start the clock over.
   void mark_good_poll_() {
     this->misses_ = 0;
@@ -3575,7 +3577,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ESPPreferenceObject update_mark_pref_;
   ::espn::UpdateMark update_mark_{};
   bool update_installing_{false};  // the update entity is installing, mark written
-  bool qc_up_{false};              // set_qc_up()
+  bool covered_{false};            // set_covered()
   bool storage_move_said_{false};  // the screen says the storage area is being added
   uint32_t storage_move_ms_{0};    // say_ms_ of that banner
   // "Update ready" on the ticker (update_nudge.h), looked at with the above.
@@ -3943,6 +3945,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   using RecapLeagues = std::array<RecapLeague, ::espn::kGameLeagueCount>;
   RecapLeagues &recap_walks_{psram_object<RecapLeagues>()};
   uint32_t recap_key_{0};  // which games the finals and walks were read for (sport_list_finals_key)
+  bool recap_top25_{false};  // college basketball's finals and walks are the Top 25's (every_league_)
   void recap_follow_list_();  // before each job: drops them when that changes
   bool recap_job_(Job &j, int64_t tnow);  // fills j with the next walk step, if any
   void apply_recap_job_();

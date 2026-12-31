@@ -70,6 +70,8 @@ The panel checks the whole file before it changes anything. If a setting in it h
 
 **That backup is too big for the panel to take** means the file is bigger than the panel takes, about 20 KB. A backup the panel saved always fits, even with every favorite, playlist and effect playlist slot full, so this usually means the file was edited or wasn't saved by a panel.
 
+**The panel didn't answer, so the backup may have been restored** means the panel may have the settings, but its answer got lost, usually on weak Wi-Fi. The page reads the panel again, so look at a few settings. If they aren't the ones from your file, restore it again. Doing it twice does no harm.
+
 **This backup is from newer firmware** means the file came from a panel on a release that saves backups differently. [Update the panel](/using/updates/), then restore it.
 
 ## When something is left out

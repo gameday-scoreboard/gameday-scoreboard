@@ -1,0 +1,1 @@
+- bench: Wi-Fi out: send a wrong password from the app, then save the right network on the hotspot page 28 seconds later. The page says Joining, not Couldn't join, and the panel joins it.

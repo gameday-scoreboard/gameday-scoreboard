@@ -46,6 +46,7 @@
 #include <improv.h>
 
 // GAMEDAY: begin
+#include "app_handover.h"
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
 #include "esphome/components/saved_networks/fix_step.h"
 #include "esphome/components/saved_networks/lost_reason.h"
@@ -129,9 +130,10 @@ class ImprovBLEComponent final : public Component,
   void resume_advertising();
   // Called after a failed handover to hand the Wi-Fi component every saved
   // network again (components/saved_networks), not just the one put back.
-  // It returns false when it left the live list alone (nothing saved), and
-  // the network put back becomes the list.
-  void set_restore_networks(std::function<bool()> &&restore) { this->restore_networks_ = std::move(restore); }
+  // With NOTHING handed back the network put back becomes the list.
+  void set_restore_networks(std::function<wifi_list::HandedBack()> &&restore) {
+    this->restore_networks_ = std::move(restore);
+  }
   // Called once a handover has joined and been saved, which leaves the Wi-Fi
   // component with that network alone (components/saved_networks). A plain
   // pointer: 4 bytes of internal RAM, where a std::function takes 16.
@@ -229,7 +231,7 @@ class ImprovBLEComponent final : public Component,
   char unsaved_ssid_[wifi::SSID_BUFFER_SIZE]{};  // see unsaved_ssid()
   uint32_t failed_ms_{0};            // see failed_ms()
   std::string failed_ssid_;          // see failed_ssid()
-  std::function<bool()> restore_networks_;  // see set_restore_networks()
+  std::function<wifi_list::HandedBack()> restore_networks_;  // see set_restore_networks()
   void (*on_saved_)(){nullptr};      // see set_on_saved()
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
   // Why the panel can't get back on (components/saved_networks/lost_reason.h),

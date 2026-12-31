@@ -1,0 +1,1 @@
+- fix: 🧭 Setup around Hartford and New Haven offers the New York and Boston teams with the Sun, and Green Bay the Brewers and Bucks with the Packers
