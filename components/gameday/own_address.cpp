@@ -133,8 +133,6 @@ static bool answer_to(const char *name, uint32_t ip) {
 void GamedayComponent::addr_tick_() {
 #ifdef USE_MDNS
   OwnAddr &own = this->own_addr_;
-  if (!::espn::addr_drop_again(own.a, stop_answering))
-    return;
   const uint32_t now = millis();
   // panels_self_ writes it, on this loop. 0 until mDNS has started and the
   // panel is on a network.
@@ -151,7 +149,8 @@ void GamedayComponent::addr_tick_() {
     if (answered)
       this->rebuild_state_(&this->last_fields_);
   }
-  if (ip == 0)
+  // After the check above, so a search from before the network went is still void.
+  if (!::espn::addr_drop_again(own.a, stop_answering) || ip == 0)
     return;
   if (own.search == nullptr) {
     const char *ask = ::espn::addr_to_ask(own.a, now);
