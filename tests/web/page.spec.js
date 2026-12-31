@@ -11038,6 +11038,24 @@ test("the list: a tapped picture is said to stay up once it has loaded, and one 
   }
   await settled(page);
   expect((await heard.jsonValue()).filter((t) => t.includes("Buddy"))).toEqual([]);
+  // A game takes the panel while it loads, and one they keep score of is over it
+  await tap(LOADING, { rotwait: "", rotgame: true, rotrow: 0 });
+  await expect(said).toHaveText("Your game has the panel. Buddy is back after the final.");
+  await tap({ rotwait: "loading", keep: { on: true } });
+  await expect(said).toHaveText("Buddy is up once the game you're keeping score of is over");
+  // Taken out while it loads: they know
+  await tap(LOADING);
+  await expect.poll(() => looks).toBeGreaterThan(1);
+  await page.evaluate((all) => { all.length = 0; }, heard);
+  await page.getByRole("button", { name: "Take out Buddy" }).click();
+  await expect.poll(() => rotRows(page)).toMatch(/^Weather/);
+  for (let n = 0; n < 2; n++) {
+    const read = page.waitForResponse("**/gameday/state*");
+    await push(request);
+    await read;
+  }
+  await settled(page);
+  expect((await heard.jsonValue()).filter((t) => t.includes("Buddy"))).toEqual([]);
 });
 
 test("the list: a picture added while it plays without the Scoreboard isn't promised a turn between games", async ({ page, request }) => {
