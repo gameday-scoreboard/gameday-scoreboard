@@ -18,14 +18,19 @@
 
 namespace espn {
 
-// PSRAM first, internal RAM only if PSRAM is full. Aborts on failure, as
-// operator new does with exceptions off.
-inline void *psram_alloc(size_t size) {
+// PSRAM first, internal RAM only if PSRAM is full. nullptr with no room, for
+// a caller that can do without.
+inline void *psram_try_alloc(size_t size) {
 #ifdef ESP_PLATFORM
-  void *p = heap_caps_malloc_prefer(size, 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT);
+  return heap_caps_malloc_prefer(size, 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT);
 #else
-  void *p = malloc(size);
+  return malloc(size);
 #endif
+}
+
+// The same, but aborts on failure, as operator new does with exceptions off.
+inline void *psram_alloc(size_t size) {
+  void *p = psram_try_alloc(size);
   if (p == nullptr)
     abort();
   return p;
@@ -64,11 +69,7 @@ class PsBytes {
     this->reset();
     if (n == 0)
       return false;
-#ifdef ESP_PLATFORM
-    this->p_ = static_cast<unsigned char *>(heap_caps_malloc_prefer(n, 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT));
-#else
-    this->p_ = static_cast<unsigned char *>(malloc(n));
-#endif
+    this->p_ = static_cast<unsigned char *>(psram_try_alloc(n));
     this->n_ = this->p_ != nullptr ? n : 0;
     return this->p_ != nullptr;
   }

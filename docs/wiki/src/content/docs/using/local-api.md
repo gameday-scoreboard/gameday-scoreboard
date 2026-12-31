@@ -235,7 +235,9 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | Key | Values | Sets |
 | --- | --- | --- |
 | `flrad` | `0` to `4` | **Within**: 5, 10, 15, 25 or 50 miles (10, 15, 25, 40 or 80 km). |
-| `fllook` | `0` to `4` | **Look** on Flights: `0` takes turns, `1` radar, `2` out the window, `3` flight board, `4` the trip. |
+| `fllooks` | Any of `radar`, `around`, `board`, `trip`, `tilted`, `ride`, `night`, `globe` | **Looks** on Flights, at least one. Two or more take turns. |
+| `fllook` | `0` to `8` | One Flights look alone, in the order above, or `0` for all of them. |
+| `flside` | `0` one plane, `1` closest planes | **Beside the radar**. |
 | `flrare` | `0` on Flights, `1` off, `2` take the panel | **Rare planes**. |
 | `flkind` | `0` notable, `1` military | **Which planes**. |
 | `flempty` | `0` look farther out, `1` weather, `2` clock | **When the sky is empty**. |
