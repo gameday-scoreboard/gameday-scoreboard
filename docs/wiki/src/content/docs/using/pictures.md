@@ -102,7 +102,7 @@ Under the preview, the sheet says the GIF's size in pixels, its length, frames a
 
 A video taken sideways fits a wide panel better than an upright one. If yours is upright and your panel is wider than it is tall, a line under the preview says so; you can still add it.
 
-The GIF has 10 frames a second and up to 256 colors for the whole clip. A GIF can be up to 1 MB; if one comes out bigger, the sheet says so, and a shorter length fixes it. The device page reads the video with your browser, so it takes any video your browser can play. If it can't play one, the sheet says so: try another browser, or save the video as an MP4.
+The GIF has 10 frames a second and up to 256 colors for the whole clip. Where the picture stands still for a while, as in a screen recording, the GIF holds it for as long as the video does. A GIF can be up to 1 MB; if one comes out bigger, the sheet says so, and a shorter length fixes it. The device page reads the video with your browser, so it takes any video your browser can play. If it can't play one, the sheet says so: try another browser, or save the video as an MP4.
 
 :::note[Coming in the next app update]
 On iPhone, the app's **Pictures** tab adds a video clip too. Tap **+** and pick a video from your photos, and a **Video clip** screen opens with the same **Starts at**, **Length** and **Fill the screen**, plus a name. The phone makes the GIF the same way the device page does, so a clip comes out the same from either. Tap **Add to panel** to send it. A Live Photo goes as a photo.
