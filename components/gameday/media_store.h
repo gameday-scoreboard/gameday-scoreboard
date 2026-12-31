@@ -88,6 +88,8 @@ class MediaStore {
   int try_next_turn(uint32_t after, const ::espn::LibNow &now, ::espn::LibItem &out) const;
   // The next picture with `rule` on after `after` (lib_next_with), the same way.
   int try_next_with(uint32_t after, uint8_t rule, ::espn::LibItem &out) const;
+  // The next picture whose time of day is `minute` (lib_time_next), the same way.
+  int try_time_next(uint32_t after, uint16_t minute, ::espn::LibItem &out) const;
   // Main loop: the file of a picture try_find() or try_next_turn() gave,
   // as uploaded, into out in PSRAM, all at once. Takes no lock. False,
   // with out empty, when PSRAM has no block that big free or it couldn't

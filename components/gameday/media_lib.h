@@ -44,7 +44,7 @@ enum LibRule : uint8_t {
 // The rules this build plays, the only ones a set may turn on. The list
 // (GET /gameday/library) sends it as "rules", so a page or an app shows a
 // switch only for a rule the panel plays.
-constexpr uint8_t kLibRulesPlayed = LIB_BETWEEN | LIB_WIN | LIB_MORNING | LIB_DATE;
+constexpr uint8_t kLibRulesPlayed = LIB_BETWEEN | LIB_WIN | LIB_MORNING | LIB_TIME | LIB_DATE;
 
 // One picture in the library, as kept in its index file (media_store.cpp).
 struct LibItem {
@@ -178,6 +178,7 @@ struct LibNow {
   uint8_t month{0};      // the local date: 1 to 12
   uint8_t day{0};        // 1 to 31
   bool morning{false};   // game day morning: a favorite plays later today (lib_game_morning)
+  uint16_t minute{0};    // the local time, as the minute of the day: 0 to 1439
 };
 
 // Game day morning's hours, local: from 6 AM until noon.
@@ -309,11 +310,55 @@ struct LibWin {
   }
 };
 
+// A time of day: at its minute (LibItem::tod) the picture comes up once,
+// each day. kLibMinutes is the minutes in a day.
+constexpr uint16_t kLibMinutes = 24 * 60;
+
+// The index of the first picture after the one whose id is `after` whose
+// time of day is `minute`, or -1 past the last of them: two pictures on
+// the same minute come up one after the other, in the list's order, and
+// the minute's turn ends there. An `after` of 0, or of a picture since
+// deleted, starts from the top.
+inline int lib_time_next(const LibItem *items, int n, uint32_t after, uint16_t minute) {
+  int start = -1;
+  for (int i = 0; i < n && after != 0; i++)
+    if (items[i].id == after) {
+      start = i;
+      break;
+    }
+  for (int j = start + 1; j < n; j++)
+    if ((items[j].rules & LIB_TIME) && items[j].tod == minute)
+      return j;
+  return -1;
+}
+
+// Which minute's pictures are coming up. Main loop only.
+struct LibTime {
+  int32_t at{-1};      // the day and minute last taken: day * kLibMinutes + minute
+  uint16_t minute{0};  // the minute whose pictures are due
+  uint32_t after{0};   // the last of them put up, 0 before the first
+  bool due{false};
+
+  // Each tick with the clock set: a new minute's pictures become due. `day`
+  // is any number that changes at midnight. While one minute's pictures
+  // are still coming up, the minutes that pass meanwhile are let go.
+  void tick(uint16_t day, uint16_t minute_now) {
+    const int32_t now = (int32_t) day * kLibMinutes + minute_now;
+    if (this->due || now == this->at)
+      return;
+    this->at = now;
+    this->minute = minute_now;
+    this->after = 0;
+    this->due = true;
+  }
+};
+
 // A change to a picture, from POST /gameday/library?set=ID: each field
 // only when the request carries it.
 struct LibChange {
   const char *name{nullptr};
-  bool has_rules{false}, has_date{false};
+  bool has_rules{false}, has_date{false}, has_tod{false};
+  uint16_t tod{0};  // A time of day's minute of the day
   uint8_t rules{0}, month{0}, day{0};
 };
 
@@ -330,6 +375,22 @@ inline bool lib_parse_byte(const char *s, uint8_t &out) {
   if (n == 0 || v > 255)
     return false;
   out = (uint8_t) v;
+  return true;
+}
+
+// A set's t: a whole number in up to four decimal digits, or false. The
+// minutes a day has are lib_change's to check.
+inline bool lib_parse_minute(const char *s, uint16_t &out) {
+  unsigned v = 0;
+  int n = 0;
+  for (; s[n] != '\0'; n++) {
+    if (s[n] < '0' || s[n] > '9' || n == 4)
+      return false;
+    v = v * 10 + (unsigned) (s[n] - '0');
+  }
+  if (n == 0)
+    return false;
+  out = (uint16_t) v;
   return true;
 }
 
@@ -353,6 +414,14 @@ inline bool lib_change(LibItem &it, const LibChange &c, const char **why) {
     }
     it.month = c.month;
     it.day = c.day;
+  }
+  if (c.has_tod) {
+    if (c.tod >= kLibMinutes) {
+      it = was;
+      *why = "That time isn't one. Pick an hour and a minute.";
+      return false;
+    }
+    it.tod = c.tod;
   }
   if ((it.rules & LIB_DATE) && it.day == 0) {
     it = was;
@@ -380,9 +449,9 @@ inline int lib_head_json(char *buf, size_t size, bool present, size_t used, size
 inline int lib_item_json(char *buf, size_t size, const LibItem &it, const char *kind, bool first) {
   return snprintf(buf, size,
                   "%s{\"id\":%u,\"n\":\"%s\",\"k\":\"%s\",\"w\":%u,\"h\":%u,\"f\":%u,\"b\":%u,\"ms\":%u,\"r\":%u,"
-                  "\"m\":%u,\"d\":%u}",
+                  "\"m\":%u,\"d\":%u,\"t\":%u}",
                   first ? "" : ",", (unsigned) it.id, it.name, kind, it.w, it.h, it.frames, (unsigned) it.bytes,
-                  (unsigned) it.loop_ms, it.rules, it.month, it.day);
+                  (unsigned) it.loop_ms, it.rules, it.month, it.day, it.tod);
 }
 
 }  // namespace espn

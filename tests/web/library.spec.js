@@ -672,7 +672,7 @@ test("After your team wins is a switch on the sheet, and its pictures get a row 
   await page.locator(".libtile").nth(1).click();
   const sheet = page.getByRole("dialog", { name: "Picture" });
   // The switches in the order of the rules the panel plays.
-  await expect(sheet.locator("[data-rules] .ctl > label")).toHaveText([/^Between games/, /^After your team wins/, /^Game day morning/, /^On a date/, /^Date/]);
+  await expect(sheet.locator("[data-rules] .ctl > label")).toHaveText([/^Between games/, /^After your team wins/, /^Game day morning/, /^A time of day/, /^Time/, /^On a date/, /^Date/]);
   const won = sheet.getByRole("switch", { name: "After your team wins" });
   await expect(won).toHaveAttribute("aria-checked", "false");
   await won.click();
@@ -700,6 +700,65 @@ test("After your team wins is a switch on the sheet, and its pictures get a row 
   await page.locator(".libtile").nth(1).click();
   await expect(sheet.getByRole("switch", { name: "After your team wins" })).toHaveCount(0);
   await expect(sheet.getByRole("switch", { name: "Game day morning" })).toBeVisible();
+});
+
+test("A time of day is a switch with a time on the sheet, and its pictures get a row in What plays when", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Happy hour" }, { n: "Lunch", r: 8, t: 720 }] });
+  await page.clock.setFixedTime(new Date("2026-12-24T16:59:30-06:00"));
+  await page.goto("/#pictures");
+  const tiles = page.locator(".libtile .libwhat");
+  await expect(tiles.nth(2)).toHaveText("12:00 PM");
+  await page.locator(".libtile").nth(1).click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  const timed = sheet.getByRole("switch", { name: "A time of day" });
+  const time = sheet.getByLabel("Time", { exact: true });
+  await expect(timed).toHaveAttribute("aria-checked", "false");
+  await expect(time).toBeHidden();
+  // Turned on, it starts a minute from now: 5:00 PM is minute 1020.
+  await timed.click();
+  await expect(timed).toHaveAttribute("aria-checked", "true");
+  await expect(time).toHaveValue("17:00");
+  await expect(tiles.nth(1)).toHaveText("Between games, 5:00 PM");
+  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "9", t: "1020" });
+  // Another time goes alone, and midnight and noon read as on a clock.
+  await time.fill("00:05");
+  await time.blur();
+  await expect(tiles.nth(1)).toHaveText("Between games, 12:05 AM");
+  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", t: "5" });
+  await expect.poll(async () => (await libDoc(request)).items[1]).toMatchObject({ r: 9, t: 5 });
+  // Off and on again keeps the time it had.
+  await timed.click();
+  await expect(time).toBeHidden();
+  await expect(tiles.nth(1)).toHaveText("Between games");
+  await timed.click();
+  await expect(time).toHaveValue("00:05");
+  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "9" });
+  await page.keyboard.press("Escape");
+  await tab(page, "display");
+  await tab(page, "pictures");
+  await expect(page.locator("#whenList label")).toHaveText([/^Between games\s*Fireworks, Happy hour$/, /^A time of day\s*12:05 AM: Happy hour, 12:00 PM: Lunch$/]);
+
+  // A time the panel refuses says so and the box goes back.
+  await page.locator(".libtile").nth(1).click();
+  await page.route("**/gameday/library?set=*", (route) => route.fulfill({ status: 400, json: { error: "That time isn't one. Pick an hour and a minute." } }));
+  await time.fill("09:30");
+  await time.blur();
+  await expect(page.locator("#toast")).toHaveText("That time isn't one. Pick an hour and a minute.");
+  await expect(time).toHaveValue("00:05");
+  await page.unroute("**/gameday/library?set=*");
+
+  // Firmware from before the rule: no switch and no time, and a picture with only it on says Not playing.
+  await page.route("**/gameday/library?_=*", async (route) => {
+    const j = await (await route.fetch()).json();
+    j.rules = 23;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(j) });
+  });
+  await page.goto("/#pictures");
+  await page.reload();
+  await expect(tiles.nth(2)).toHaveText("Not playing");
+  await page.locator(".libtile").nth(2).click();
+  await expect(sheet.getByRole("switch", { name: "A time of day" })).toHaveCount(0);
+  await expect(sheet.getByLabel("Time", { exact: true })).toHaveCount(0);
 });
 
 test("a panel without play rules shows no switches, and a refused rule leaves the switch as it was", async ({ page, request }) => {

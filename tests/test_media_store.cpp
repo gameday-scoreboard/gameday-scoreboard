@@ -779,6 +779,86 @@ static void test_win() {
   CHECK(r.step(0xFFFFF000u + 10 * 1000, false) == Step::SHOW);
 }
 
+// A time of day: the pictures on a minute come up once each, in the list's
+// order, and a new minute's are due once.
+static void test_time() {
+  auto timed = [](uint32_t id, uint8_t rules, uint16_t tod) {
+    LibItem it = item(id, rules);
+    it.tod = tod;
+    return it;
+  };
+  // 5:00 PM is minute 1020, 7:30 AM is 450.
+  LibItem items[5] = {timed(80, LIB_BETWEEN, 1020), timed(81, LIB_TIME, 1020), timed(82, LIB_TIME, 450),
+                      timed(83, LIB_TIME | LIB_BETWEEN, 1020), timed(84, LIB_TIME, 0)};
+  CHECK(lib_time_next(items, 5, 0, 1020) == 1);   // not 80: its time is kept, its rule is off
+  CHECK(lib_time_next(items, 5, 81, 1020) == 3);  // the next one on the same minute
+  CHECK(lib_time_next(items, 5, 83, 1020) == -1);  // and the minute is done: no going round
+  CHECK(lib_time_next(items, 5, 0, 450) == 2);
+  CHECK(lib_time_next(items, 5, 0, 0) == 4);       // midnight is a time
+  CHECK(lib_time_next(items, 5, 0, 1021) == -1);
+  CHECK(lib_time_next(items, 5, 999, 1020) == 1);  // the last one shown since deleted: from the top
+  CHECK(lib_time_next(items, 0, 0, 1020) == -1);
+  // It takes no turn between games by itself.
+  CHECK(lib_next_turn(items + 1, 1, 0, on(3, 9)) == -1);
+
+  LibTime t;
+  CHECK(!t.due);
+  t.tick(100, 1019);
+  CHECK(t.due && t.minute == 1019 && t.after == 0);  // the first minute the clock is set
+  t.due = false;                                      // nothing on it
+  t.tick(100, 1019);
+  CHECK(!t.due);  // the same minute, once
+  t.tick(100, 1020);
+  CHECK(t.due && t.minute == 1020);
+  t.after = 81;  // one up, the next waits for it
+  t.tick(100, 1021);
+  CHECK(t.due && t.minute == 1020 && t.after == 81);  // the minute rolls over while they come up
+  t.due = false;
+  t.tick(100, 1021);
+  CHECK(t.due && t.minute == 1021 && t.after == 0);
+  t.due = false;
+  // The same minute the next day is due again.
+  t.tick(101, 1021);
+  CHECK(t.due && t.minute == 1021);
+
+  // A set's t.
+  uint16_t m = 7;
+  CHECK(lib_parse_minute("0", m) && m == 0);
+  CHECK(lib_parse_minute("1439", m) && m == 1439);
+  CHECK(lib_parse_minute("0450", m) && m == 450);
+  CHECK(lib_parse_minute("9999", m) && m == 9999);  // lib_change refuses it
+  m = 7;
+  for (const char *bad : {"", "-1", "+5", "17:00", "5pm", "12345", " 5", "5 ", "1e3"})
+    CHECK(!lib_parse_minute(bad, m) && m == 7);
+  LibItem it = item(1, LIB_BETWEEN);
+  const char *why = nullptr;
+  LibChange c;
+  c.has_rules = true;
+  c.rules = LIB_TIME;
+  c.has_tod = true;
+  c.tod = 1020;
+  CHECK(lib_change(it, c, &why) && it.rules == LIB_TIME && it.tod == 1020);
+  c.tod = 1439;
+  CHECK(lib_change(it, c, &why) && it.tod == 1439);
+  c.tod = 0;
+  CHECK(lib_change(it, c, &why) && it.tod == 0);
+  // A time a day doesn't have is refused, the rule and the name with it.
+  it.tod = 1020;
+  c.tod = 1440;
+  c.rules = LIB_BETWEEN;
+  c.name = "Other";
+  CHECK(!lib_change(it, c, &why) && std::strstr(why, "time isn't one") != nullptr);
+  CHECK(it.rules == LIB_TIME && it.tod == 1020 && std::strcmp(it.name, "Other") != 0);
+  // The rule off keeps the time for when it comes back on, and the list sends it.
+  LibChange off;
+  off.has_rules = true;
+  off.rules = 0;
+  CHECK(lib_change(it, off, &why) && it.rules == 0 && it.tod == 1020);
+  char buf[256];
+  lib_item_json(buf, sizeof(buf), it, "png", true);
+  CHECK(std::strstr(buf, "\"t\":1020}") != nullptr);
+}
+
 static void test_rule_order() {
   // 20 and 23 take turns between games, 21 is dated Dec 25, 22 is dated
   // Dec 25 and takes turns between games too, 24 is dated Jul 4 only.
@@ -911,7 +991,7 @@ static void test_change() {
   e.day = 1;
   CHECK(lib_change(it, e, &why) && it.month == 1 && it.day == 1);
   // A rule this build doesn't play is refused, the rest of the change too.
-  const uint8_t unplayed[] = {LIB_TIME, LIB_PIN, 64, 128, 255};
+  const uint8_t unplayed[] = {LIB_PIN, 64, 128, 255};
   for (uint8_t r : unplayed) {
     LibChange u;
     u.has_rules = true;
@@ -1411,6 +1491,19 @@ static void test_try_lookups() {
   CHECK(s.try_next_with(0, LIB_WIN, it) == 1 && it.id == ib && it.rules == LIB_WIN);
   CHECK(s.try_next_with(ib, LIB_WIN, it) == 1 && it.id == ib);  // one alone has every win
   CHECK(s.try_next_turn(ib, kNoClock, it) == 1 && it.id == ia);  // and B has no turn between games now
+  // A time of day: A at 5 PM, saved and found on that minute only.
+  CHECK(s.try_time_next(0, 1020, it) == 0);
+  LibChange at5;
+  at5.has_rules = true;
+  at5.rules = LIB_BETWEEN | LIB_TIME;
+  at5.has_tod = true;
+  at5.tod = 1020;
+  CHECK(s.change(ia, at5, &why) == MediaStore::Change::SAVED);
+  CHECK(s.try_time_next(0, 1020, it) == 1 && it.id == ia && it.tod == 1020);
+  CHECK(s.try_time_next(ia, 1020, it) == 0);
+  CHECK(s.try_time_next(0, 1021, it) == 0);
+  at5.tod = 1440;
+  CHECK(s.change(ia, at5, &why) == MediaStore::Change::REFUSED);
   {
     std::lock_guard<std::mutex> held(s.lock());
     LibItem untouched;
@@ -1418,6 +1511,7 @@ static void test_try_lookups() {
     CHECK(s.try_find(ia, untouched) == -1 && untouched.id == 7);
     CHECK(s.try_next_turn(0, kNoClock, untouched) == -1 && untouched.id == 7);
     CHECK(s.try_next_with(0, LIB_WIN, untouched) == -1 && untouched.id == 7);
+    CHECK(s.try_time_next(0, 1020, untouched) == -1 && untouched.id == 7);
     CHECK(s.count() == 2);  // count() takes no lock
   }
   s.remove(ia);
@@ -1877,6 +1971,7 @@ int main() {
   test_turns();
   test_rule_order();
   test_win();
+  test_time();
   test_morning();
   test_change();
   test_parse_rules();

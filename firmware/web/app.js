@@ -6526,6 +6526,10 @@ const homeColleges = (state) => {
     if (won.length) row("After your team wins", won, card && !card.on ? "Off: " + wonNames + ". Turn on Show between games above." : wonNames);
     const morning = items.filter((it) => libRules(it) & (L.rules || 1) & 4);
     if (morning.length) row("Game day morning", morning, turns(morning.map((it) => it.n).join(", ")));
+    // Over the board like Show now at its minute, so a message doesn't hold it either.
+    const timed = items.filter((it) => libRules(it) & (L.rules || 1) & 8).sort((x, y) => x.t - y.t);
+    const timedNames = timed.map((it) => libTime(it) + ": " + it.n).join(", ");
+    if (timed.length) row("A time of day", timed, card && !card.on ? "Off: " + timedNames + ". Turn on Show between games above." : timedNames);
     const dated = items.filter((it) => libRules(it) & 16).sort((x, y) => x.m - y.m || x.d - y.d);
     if (dated.length) row("On a date", dated, turns(dated.map((it) => libDate(it) + ": " + it.n).join(", ")));
     const idle = items.filter((it) => !(libRules(it) & (L.rules || 1)));
@@ -6655,15 +6659,19 @@ const homeColleges = (state) => {
     { bit: 1, name: "Between games", hint: "Takes turns with your cards between games." },
     { bit: 2, name: "After your team wins", hint: "Comes up once after the final when one of your teams wins." },
     { bit: 4, name: "Game day morning", hint: "Takes turns from 6 AM to noon on a day one of your favorites plays, until kickoff." },
+    { bit: 8, name: "A time of day", hint: "Comes up once a day, at the time you pick." },
     { bit: 16, name: "On a date", hint: "Has every turn between games that day, each year." },
   ];
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const libRules = (it) => (it.r === undefined ? 1 : it.r);
   const libDate = (it) => MONTHS[it.m - 1] + " " + it.d;
+  // A time of day's t, the minute of the day: "5:00 PM", and "17:00" for a time input.
+  const libTime = (it) => { const t = it.t || 0, h = Math.floor(t / 60); return (h % 12 || 12) + ":" + String(t % 60).padStart(2, "0") + (h < 12 ? " AM" : " PM"); };
+  const libClock = (t) => String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
   // A tile's line: the rules it plays by, or Not playing.
   const libPlays = (it) => {
     const r = libRules(it) & (L.rules || 1);
-    const said = LIB_RULES.filter((x) => r & x.bit).map((x) => (x.bit === 16 ? libDate(it) : x.name));
+    const said = LIB_RULES.filter((x) => r & x.bit).map((x) => (x.bit === 16 ? libDate(it) : x.bit === 8 ? libTime(it) : x.name));
     return said.length ? said.join(", ") : "Not playing";
   };
   const libMB = (b) => (b / 1048576).toFixed(1) + " MB";
@@ -6846,6 +6854,7 @@ const homeColleges = (state) => {
       <label class="fl">Name<input class="field" maxlength="31" data-n></label>
       <div class="actions"><button class="btn primary" data-play>Show now</button></div>
       <div data-rules${rules.length ? "" : " hidden"}><div class="sub">When it plays</div>${rules.map((x) => `<div class="ctl"><label>${x.name}<small>${x.hint}</small></label><button class="sw" role="switch" data-r${x.bit} aria-label="${x.name}"></button></div>`
+        + (x.bit === 8 ? `<div class="ctl" data-trow><label>Time</label><input class="field" type="time" data-t aria-label="Time"></div>` : "")
         + (x.bit === 16 ? `<div class="ctl" data-drow><label>Date</label><span><select data-m aria-label="Month"></select> <select data-d aria-label="Day"></select></span></div>` : "")).join("")}
       <p class="hint" data-none>Not playing: it comes up only when you tap Show now.</p></div>
       <div class="actions"><button class="btn danger" data-del>Delete</button></div>`, () => q("n").blur());
@@ -6862,6 +6871,10 @@ const homeColleges = (state) => {
       if (document.activeElement !== q("n")) q("n").value = p.n;
       for (const x of rules) setOn(q("r" + x.bit), !!(libRules(p) & x.bit), "aria-checked");
       q("none").hidden = !!(libRules(p) & ((L && L.rules) || 0));
+      if (q("t")) {
+        q("trow").hidden = !(libRules(p) & 8);
+        if (document.activeElement !== q("t")) q("t").value = libClock(p.t || 0);
+      }
       if (!q("m")) return;
       q("drow").hidden = !(libRules(p) & 16);
       const m = p.m || new Date().getMonth() + 1;
@@ -6919,10 +6932,21 @@ const homeColleges = (state) => {
         const now = new Date();  // the day of the tap: the change may wait past midnight
         save((p) => {
           const r = on ? libRules(p) | x.bit : libRules(p) & ~x.bit;
+          // A time of day starts a minute from now until another time is picked
+          // (midnight is 0, as is no time yet), so the owner sees it come up.
+          if (x.bit === 8 && on && !p.t) return { r, t: (now.getHours() * 60 + now.getMinutes() + 1) % 1440 };
           // On a date starts on today until another day is picked.
           if (x.bit !== 16 || !on || p.d) return { r };
           return { r, m: now.getMonth() + 1, d: now.getDate() };
         });
+      };
+    }
+    if (q("t")) {
+      q("t").onchange = () => {
+        const [h, m] = q("t").value.split(":").map(Number);
+        // A cleared box is no time: back to the one it has.
+        if (!(h >= 0 && m >= 0)) { q("t").value = libClock(shown().t || 0); return; }
+        save(() => ({ t: h * 60 + m }));
       };
     }
     if (q("m")) {

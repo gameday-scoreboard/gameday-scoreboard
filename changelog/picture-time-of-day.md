@@ -1,0 +1,1 @@
+- new: ⏰ A picture on the **Pictures** tab can play at **A time of day**: turn it on under **When it plays**, pick a time, and it comes up once a day at that minute

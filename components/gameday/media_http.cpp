@@ -326,7 +326,8 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
   if (query.has("set")) {
     const uint32_t id = query.id("set");
     // Each field only when the request carries it: name, r (the rules,
-    // LibRule switches), m and d (On a date's month and day).
+    // LibRule switches), m and d (On a date's month and day), t (A time
+    // of day's minute of the day).
     ::espn::LibChange c;
     if (query.has("r")) {
       c.has_rules = true;
@@ -339,6 +340,13 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
       c.has_date = true;
       if (!::espn::lib_parse_byte(query.get("m"), c.month) || !::espn::lib_parse_byte(query.get("d"), c.day)) {
         request->send(400, "application/json", "{\"error\":\"m and d are a month and a day, as numbers\"}");
+        return;
+      }
+    }
+    if (query.has("t")) {
+      c.has_tod = true;
+      if (!::espn::lib_parse_minute(query.get("t"), c.tod)) {
+        request->send(400, "application/json", "{\"error\":\"t is a time of day, in minutes from 0 to 1439\"}");
         return;
       }
     }

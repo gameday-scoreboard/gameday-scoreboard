@@ -46,6 +46,7 @@ struct GamedayComponent::LibView {
   uint16_t load_pieces{0};
   uint32_t load_max_us{0};  // the longest piece, for the log
   ::espn::LibWin win;       // After your team wins: the win a picture waits to follow
+  ::espn::LibTime time;     // A time of day: the minute whose pictures are coming up
 };
 
 namespace {
@@ -439,6 +440,7 @@ void GamedayComponent::library_tick_() {
     ln.clock_ok = t.is_valid();
     ln.month = t.month;
     ln.day = t.day_of_month;
+    ln.minute = (uint16_t) (t.hour * 60 + t.minute);
     // Game day morning follows the favorites: their entries are the main
     // loop's (favorites.h), and a button-only team counts only while its
     // button is in use.
@@ -454,6 +456,31 @@ void GamedayComponent::library_tick_() {
           break;
         }
       }
+  }
+  // A time of day: at its minute by the panel's clock the picture comes up
+  // over the board like Show now, once. A minute that finds a game on, the
+  // screen dark or another page up is let go, as is one with Show between
+  // games off: the picture waits for the next day.
+  if (ln.clock_ok)
+    v->time.tick((uint16_t) (ln.month * 32 + ln.day), ln.minute);
+  if (v->time.due) {
+    LibItem timed;
+    const int has = this->media_->try_time_next(v->time.after, v->time.minute, timed);
+    if (has < 0)
+      return;
+    if (has == 0) {
+      v->time.due = false;
+    } else if (!this->card_on(::espn::Card::PICTURE) || !this->card_between_(now, true)) {
+      v->time.due = false;
+      ESP_LOGI(TAG, "A time of day: %02u:%02u found the screen busy or Show between games off, \"%s\" waits a day",
+               v->time.minute / 60, v->time.minute % 60, timed.name);
+    } else {
+      v->time.after = timed.id;
+      ESP_LOGI(TAG, "A time of day: %02u:%02u, \"%s\" (%u)", v->time.minute / 60, v->time.minute % 60, timed.name,
+               (unsigned) timed.id);
+      this->library_now_(timed.id);
+      return;
+    }
   }
   LibItem next;
   const int any = this->media_->try_next_turn(v->last_id, ln, next);

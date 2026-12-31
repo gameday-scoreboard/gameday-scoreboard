@@ -753,7 +753,7 @@ def add_picture(raw):
 # The picture library (/gameday/library): None is firmware without it (404).
 LIB = {"doc": None, "files": {}, "next": 100}
 LIB_MAX = 1024 * 1024
-LIB_PLAYED = 1 | 2 | 4 | 16  # kLibRulesPlayed in media_lib.h: Between games, After your team wins, Game day morning, On a date
+LIB_PLAYED = 1 | 2 | 4 | 8 | 16  # kLibRulesPlayed in media_lib.h: all but Pin as the idle screen
 LIB_DAYS = [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 PICS = REPO / "tests" / "fixtures" / "pictures"
 
@@ -769,7 +769,7 @@ def lib_reset(conf):
     LIB["showing"] = 0
     for it in conf.get("items", []) if doc["present"] else []:
         item = {"id": LIB["next"], "n": "Picture", "k": "gif", "w": 128, "h": 64, "f": 4, "b": 0, "ms": 400,
-                "r": 1, "m": 0, "d": 0}
+                "r": 1, "m": 0, "d": 0, "t": 0}
         item.update(it)
         raw = (PICS / ("box_d2.gif" if item["k"] == "gif" else "blue.png")).read_bytes()
         item["b"] = len(raw)
@@ -800,6 +800,12 @@ def lib_rules(item, q):
         if not (1 <= m <= 12 and 1 <= d <= LIB_DAYS[m]):
             return "That date isn't one. Pick a month and a day in it."
         item["m"], item["d"] = m, d
+    if "t" in q:
+        if not (q["t"].isascii() and q["t"].isdigit()) or len(q["t"]) > 4:
+            return "t is a time of day, in minutes from 0 to 1439"
+        if int(q["t"]) > 1439:
+            return "That time isn't one. Pick an hour and a minute."
+        item["t"] = int(q["t"])
     if item.get("r", 0) & 16 and not item.get("d"):
         return "Pick a date for On a date."
     if "name" in q:
@@ -828,7 +834,7 @@ def lib_add(raw, q):
     if doc["used"] + len(raw) > doc["total"]:
         return 400, {"error": "The library has no room for that file. Delete a picture or two first."}
     item = {"id": LIB["next"], "n": "Picture", "k": kind, "w": w, "h": h, "f": frames, "b": len(raw), "ms": ms,
-            "r": 1, "m": 0, "d": 0}
+            "r": 1, "m": 0, "d": 0, "t": 0}
     why = lib_rules(item, {"name": q["name"]} if "name" in q else {})
     if why:
         return 400, {"error": why}
@@ -3166,7 +3172,10 @@ def selftest():
           and lib_post(b"", {"play": "999"})[0] == 404
           and lib_post(b"", {"set": str(j["id"]), "r": "17"})[0] == 400 and item["r"] == 1
           and lib_post(b"", {"set": str(j["id"]), "r": "17", "m": "2", "d": "30"})[0] == 400
-          and lib_post(b"", {"set": str(j["id"]), "r": "8"})[0] == 400 and item["r"] == 1
+          and lib_post(b"", {"set": str(j["id"]), "r": "32"})[0] == 400 and item["r"] == 1
+          and lib_post(b"", {"set": str(j["id"]), "r": "9", "t": "1020"})[0] == 200 and (item["r"], item["t"]) == (9, 1020)
+          and lib_post(b"", {"set": str(j["id"]), "t": "1440"})[0] == 400 and lib_post(b"", {"set": str(j["id"]), "t": "5pm"})[0] == 400
+          and item["t"] == 1020
           and lib_post(b"", {"set": str(j["id"]), "r": "3"})[0] == 200 and item["r"] == 3
           and lib_post(b"", {"set": str(j["id"]), "r": "x", "name": "Other"})[0] == 400 and item["n"] != "Other"
           and lib_post(b"", {"set": str(j["id"]), "r": "0"})[0] == 200 and item["r"] == 0

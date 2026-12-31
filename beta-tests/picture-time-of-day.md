@@ -1,0 +1,2 @@
+- try: On the device page's **Pictures** tab, tap a picture and turn on **A time of day**. It comes up on the panel within a minute. Set a time later today and it comes up then, once
+- bench: A picture timed for a minute with a live game on is skipped and plays the next day
