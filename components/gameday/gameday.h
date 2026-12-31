@@ -3154,9 +3154,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t games_away{0};
     uint8_t games_league{0};
     const char *games_comp{nullptr};
-    // A football game's scores for What did I miss (catchup.h), read into catchup
     // A stadium's flyover file (stadium_screen.cpp), read into fly_.read
     bool need_fly{false};
+    // A football game's scores for What did I miss (catchup.h), read into catchup
     bool need_catchup{false};
     bool catchup_ok{false};
     bool catch_home{false};

@@ -166,6 +166,19 @@ static void test_keep_holds_one() {
   CHECK(k.held() == kAtt);
   k.tick(true, kKick - 30, kAtt);
   CHECK(k.held() == 0);
+  // A file that was whole and still wouldn't draw: not read again for six
+  // hours, as a stadium with none. Another stadium is still asked for.
+  {
+    FlyKeep bad;
+    PsBytes b4;
+    bad.take(kAtt, kKick + 900, b4, stand_in(b4));
+    bad.drop();
+    CHECK(bad.none(kAtt, 5000) == kFlyNoneMs);
+    CHECK(!bad.due(kAtt, 5000 + 60000));
+    CHECK(!bad.due(kAtt, 5000 + kFlyNoneMs - 1));
+    CHECK(bad.due(kAtt, 5000 + kFlyNoneMs));
+    CHECK(bad.due(3874, 5000 + 60000));
+  }
   // Switched off: gone at once
   PsBytes b2;
   k.take(kAtt, kKick + 900, b2, stand_in(b2));

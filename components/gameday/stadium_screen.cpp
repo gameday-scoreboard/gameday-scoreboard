@@ -97,6 +97,13 @@ void GamedayComponent::run_fly_job_() {
     ESP_LOGW(TAG, "No answer for stadium %u's file", (unsigned) r.venue);
     return;
   }
+  // The loop gave up on this task while it waited for the server, and may
+  // have started another read into fly_.read since: nothing is written there.
+  const FetchSlot *slot = this->my_slot_();
+  if (slot != nullptr && slot->abort.load()) {
+    container->end();
+    return;
+  }
   r.status = container->status_code;
   const size_t size = container->content_length;
   if (container->status_code != 200) {
@@ -109,6 +116,7 @@ void GamedayComponent::run_fly_job_() {
   } else {
     ::espn::ReadPace pace(millis());
     this->bound_read_(pace);
+    pace.tighten_limit(millis(), ::espn::kFlyReadLimitMs);
     size_t got = 0;
     while (got < size) {
       const size_t ask = pace.ask(millis(), std::min<size_t>(size - got, 4096));
@@ -118,7 +126,9 @@ void GamedayComponent::run_fly_job_() {
       pace.got(n, millis());
       got += (size_t) n;
     }
-    if (got != size)
+    if (pace.aborted())
+      r.bytes.reset();
+    else if (got != size)
       ESP_LOGW(TAG, "The stadium file stopped at %u of %u bytes", (unsigned) got, (unsigned) size);
     else if (!::espn::fly_open(r.file, r.bytes.data(), (uint32_t) size))  // the checksum: here, not on the main loop
       ESP_LOGW(TAG, "The stadium file of %u bytes is damaged, or not for this screen", (unsigned) size);
@@ -248,11 +258,11 @@ void GamedayComponent::fly_draw_(uint32_t now) {
   show.left_rgb = 0xE1E1E1;
   show.right_rgb = 0xFFB000;
   if (!::espn::fly_draw(*s.work, *file, f, show)) {
-    // A picture that doesn't unpack: the file goes, and the next try waits
-    // as after a read that failed.
+    // A picture that doesn't unpack in a file whose checksum was right: the
+    // file goes, and it isn't read again for hours, as a stadium with none.
     ESP_LOGW(TAG, "Stadium %u: a picture in its file doesn't unpack, the board is back", (unsigned) s.game.venue);
     s.keep.drop();
-    s.keep.failed(s.game.venue, 0, false, 0, now, random_uint32());
+    s.keep.none(s.game.venue, now);
     s.up = false;
     this->fly_down_();
     return;

@@ -29,10 +29,17 @@ constexpr int64_t kFlyShowS = 5 * 60;
 constexpr int64_t kFlyLateS = 15 * 60;
 // The wait before asking again for a stadium the server has no file for.
 constexpr uint32_t kFlyNoneMs = 6u * 60 * 60 * 1000;
+// A server that trickles a file out is cut off after this long, well inside
+// the time the loop gives a fetch task, so the board's own read never waits
+// long behind a stadium. A file is about 250 KB: half a second at home.
+constexpr uint32_t kFlyReadLimitMs = 30000;
 constexpr size_t kFlyNameMax = 24;
 
 // Every stadium file's address starts with this root, which ends in a slash.
-// A bench build points it at a server of its own (set_fly_root). Pass a
+// The server sends each file whole, with its length (Content-Length) and
+// no content encoding: an answer without a length is taken as no file.
+// A bench build points it at a server of its own (set_fly_root; nothing in
+// the firmware calls it). Pass a
 // string literal or text that is never freed: only the pointer is kept. The
 // main loop sets it, the fetch task reads it, and the atomic guards it.
 inline std::atomic<const char *> g_fly_root{"https://maps.gameday-scoreboard.com/stadium/v1/"};
@@ -150,19 +157,25 @@ class FlyKeep {
   // Returns the wait before the next try for this stadium, in ms.
   uint32_t failed(uint32_t venue, int status, bool refused, uint32_t retry_after_ms, uint32_t now_ms,
                   uint32_t rnd) {
-    if (status == 404) {
-      None &n = this->none_[this->none_next_++ % kNone];
-      n.venue = venue;
-      n.ms = now_ms;
-      return kFlyNoneMs;
-    }
+    if (status == 404)
+      return this->none(venue, now_ms);
     this->fail_ms_ = now_ms == 0 ? 1 : now_ms;
     this->wait_ms_ = this->fail_.fail(refused, retry_after_ms, rnd);
     return this->wait_ms_;
   }
 
+  // No file for this stadium, or one whose checksum is right and whose
+  // pictures don't unpack, which another read wouldn't mend: it isn't asked
+  // for again for kFlyNoneMs. Returns that wait.
+  uint32_t none(uint32_t venue, uint32_t now_ms) {
+    None &n = this->none_[this->none_next_++ % kNone];
+    n.venue = venue;
+    n.ms = now_ms;
+    return kFlyNoneMs;
+  }
+
  private:
-  // The stadiums the server said it has no file for, the last few.
+  // The stadiums with no file to use, the last few.
   struct None {
     uint32_t venue{0}, ms{0};
   };
