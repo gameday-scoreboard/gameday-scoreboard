@@ -66,6 +66,14 @@ constexpr int kGolfSlots = 3;
 // withdrawal or a disqualification; ESPN doesn't say which.
 enum class GolfGone : uint8_t { NO, CUT, LEFT };
 
+// "-11", "E", "+4"
+inline void golf_par_text(char *out, size_t n, int to_par) {
+  if (to_par == 0)
+    snprintf(out, n, "E");
+  else
+    snprintf(out, n, "%+d", to_par);
+}
+
 struct GolfRow {
   uint16_t pos{0};       // the document's order: 1 is the leader
   uint16_t place{0};     // the place shown: golfers on the same score share one; 0 before a score
@@ -78,6 +86,7 @@ struct GolfRow {
   char today[6]{};       // the current round's, the same way; "" when there is none yet
   uint8_t thru{0};       // holes finished in the current round, 0 when the document has none
   bool favorite{false};  // the owner follows this golfer
+  bool in_playoff{false};  // in the playoff being played (GolfBoard::playoff), which lists no holes: thru stays 0
   // The country, each round to par and every hole's strokes (golf_scores.h),
   // as far as the document has them: the LPGA's and the DP World Tour's
   // list no holes.
@@ -114,6 +123,7 @@ struct GolfBoard {
   int64_t next_epoch{0};  // on a final kept between events: the next event's start
   int64_t read_epoch{0};  // the clock at the last good read
   uint16_t field{0};     // competitors in the document
+  uint16_t lead_n{0};    // golfers in first place, the ones past the rows too
   uint32_t event_id{0};  // ESPN's id for the event, for its leaderboard read
   // From the event's leaderboard, read once an event (the scoreboard
   // document has no course): ESPN's id for the host course and how many

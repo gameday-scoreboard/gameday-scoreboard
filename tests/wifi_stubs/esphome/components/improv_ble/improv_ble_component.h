@@ -15,12 +15,21 @@
 #include "app_handover.h"
 #include "esp_wifi.h"
 #include "esphome/components/wifi/wifi_component.h"
+#include "fix_step.h"
 #include "lost_reason.h"
 #include "setup_network.h"
 
 namespace esphome::improv {
 enum State { STATE_STOPPED, STATE_AWAITING_AUTHORIZATION, STATE_AUTHORIZED, STATE_PROVISIONING, STATE_PROVISIONED };
 }  // namespace esphome::improv
+
+namespace esphome::esp32_ble_server {
+struct BLEServer {
+  uint32_t clients{0};
+  uint32_t get_connected_client_count() const { return this->clients; }
+};
+inline BLEServer *global_ble_server = nullptr;
+}  // namespace esphome::esp32_ble_server
 
 namespace esphome::improv_ble {
 
@@ -32,6 +41,8 @@ class ImprovBLEComponent {
   void set_has_saved_network(bool) {}
   void remember_sta(const wifi::WiFiAP &ap) { this->last_connected_ = ap; }
   improv::State get_improv_state() const { return this->state_; }
+  bool press_open(uint32_t now) const { return this->pressed_until != 0 && now < this->pressed_until; }
+  uint32_t pressed_until{0};
   // What each scan off Wi-Fi told the advert (lost_reason.h), counted.
   void note_lost_scan(bool seen, bool hidden) {
     (seen ? this->scans_seen : hidden ? this->scans_only_hidden : this->scans_not_seen)++;
@@ -43,15 +54,24 @@ class ImprovBLEComponent {
   // joins out of the advert (lost_reason.h), and how many tries began. A
   // restart ends one too. tried: the name a try started on, which its
   // "didn't join" names (the station list can be blank by its end).
-  void set_trying_unsaved(bool trying, const char *ssid = nullptr) {
-    if (trying)
+  // again: the last try began with the name and password of the one going.
+  void set_trying_unsaved(bool trying, const char *ssid = nullptr, bool again = false) {
+    this->again = trying && again;
+    if (trying) {
       this->unsaved_tries++;
+      this->typed_.start(again);
+    } else if (this->unsaved) {
+      this->typed_.over();
+    }
     if (trying && ssid != nullptr)
       this->tried = ssid;
     this->unsaved = trying;
   }
+  // The network the last "didn't join" was about, as the panel picks it.
+  const std::string &failed_ssid() const { return this->typed_.named ? this->tried : this->failed_ssid_; }
   bool unsaved{false};
   int unsaved_tries{0};
+  bool again{false};
   std::string tried;
   // Stepped by the test: only the driver's events reach it on the panel.
   uint8_t lost_state{0};
@@ -60,6 +80,8 @@ class ImprovBLEComponent {
   // A restart: all of this is in RAM. The counters above are the test's.
   void restart() {
     this->unsaved = false;
+    this->typed_ = {};
+    this->failed_ssid_.clear();
     this->setup_mode_ = false;
     this->joined_since_ = false;
     this->last_connected_ = {};
@@ -86,9 +108,11 @@ class ImprovBLEComponent {
       this->state_ = improv::STATE_PROVISIONED;
       return;
     }
+    this->failed_ssid_ = this->connecting_.get_ssid().str();
     const wifi_list::GoBack back = wifi_list::go_back(
         this->setup_mode_, !this->restore_.get_ssid().empty(),
         [this]() { return this->restore_networks_ && this->restore_networks_(); }, [this]() { return this->unsaved; });
+    this->typed_.app_failed();
     if (back.live == wifi_list::LiveList::BEFORE)
       w->set_sta(this->restore_);
     else if (back.live == wifi_list::LiveList::SETUP)
@@ -119,6 +143,8 @@ class ImprovBLEComponent {
 
  protected:
   improv::State state_{improv::STATE_AUTHORIZED};
+  wifi_list::HandTyped typed_;
+  std::string failed_ssid_;
   wifi::WiFiAP connecting_;
   wifi::WiFiAP restore_;
   wifi::WiFiAP last_connected_;

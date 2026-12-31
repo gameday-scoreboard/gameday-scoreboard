@@ -583,6 +583,14 @@ static void move_plan() {
   check(move_tries(move_note(build, kMoveTries), build + 1) == 0, "another build starts over");
   check(move_limit(MovePlan::COPY) == kMoveTries, "a copy gets all the tries but the table's own");
   check(kMoveTries < move_limit(MovePlan::WRITE), "a copy on the last try leaves one for the table");
+  // What a move that stopped tells the owner: a restart tries again, or only
+  // the next update does. Six tries, and a seventh for the table alone.
+  check(move_may_try(0, build, MovePlan::COPY), "a panel that hasn't tried may");
+  check(move_may_try(move_note(build, 5), build, MovePlan::COPY), "a copy that failed five times gets a sixth");
+  check(!move_may_try(move_note(build, 6), build, MovePlan::COPY), "a copy that failed six times waits for an update");
+  check(move_may_try(move_note(build, 6), build, MovePlan::WRITE), "the table gets a seventh");
+  check(!move_may_try(move_note(build, 7), build, MovePlan::WRITE), "and no eighth");
+  check(move_may_try(move_note(build, 7), build + 1, MovePlan::WRITE), "the next update starts over");
 }
 
 int main() {

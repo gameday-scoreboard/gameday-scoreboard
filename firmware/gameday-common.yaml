@@ -400,6 +400,10 @@ font:
     id: spleen_24
     size: 24
     glyphs: " !&'()+-.0123456789:?ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    # "Connected" on a 128x128 screen's setup (pages/boot.yaml).
+    extras:
+      - file: "https://github.com/fcambus/spleen/raw/refs/tags/2.1.0/spleen-12x24.bdf"
+        glyphs: 'cdenot'
   # The countdown card's big digits on a wide board (gameday-live.yaml), the
   # weather card's temperature ("71°", "-4°", weather.h), and a Smart board
   # with one or two rows (pages/smart_board.yaml), so every panel glyph.
@@ -705,16 +709,10 @@ script:
                 facts.has_network = w->has_sta();
                 facts.ever_connected = id(gd_ever_connected);
                 facts.switching = id(gd_networks).switching();
-                facts.app =
-                    (improv_ble::global_improv_component != nullptr &&
-                     improv_ble::global_improv_component->get_improv_state() ==
-                         improv::STATE_PROVISIONING) ||
-                    (esp32_ble_server::global_ble_server != nullptr &&
-                     esp32_ble_server::global_ble_server->get_connected_client_count() > 0);
-                facts.pressed = improv_ble::global_improv_component != nullptr &&
-                                improv_ble::global_improv_component->press_open(millis());
-                wifi_sta_list_t hotspot{};
-                facts.hotspot = esp_wifi_ap_get_sta_list(&hotspot) == ESP_OK && hotspot.num > 0;
+                const auto at = saved_networks::at_setup();
+                facts.app = at.app;
+                facts.pressed = at.pressed;
+                facts.hotspot = at.hotspot;
                 facts.playing = id(gameday_ctl).keep_playing();
                 #ifdef USE_STORAGE_AREA
                 facts.moving = storage_area::moving();

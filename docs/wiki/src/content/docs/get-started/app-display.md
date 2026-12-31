@@ -76,7 +76,13 @@ On iPhone and Android, the line that says when the forecast was last read also s
 On Android, it has the device page's **Bottom line** too, under **Degrees**: **Takes turns**, **Stay on high and low**, **Stay on rain and wind**, **Stay on the next hours**, **Stay on humidity** or **Stay on sunset** (see [Keep the line on one thing](/using/weather/#keep-the-line-on-one-thing)). **Weather look**, under that, picks how the Weather page draws the weather: **Sky**, **Big picture**, **Day ahead** or **Take turns** (see [Pick a look](/using/weather/#pick-a-look)). Each shows once the panel runs firmware with the setting.
 
 :::note[Coming in the next app update]
+On Android, **Weather look** also has **Posters**, one reading at a time, as big as fits (see [Pick a look](/using/weather/#pick-a-look)). So does **Look** on **Home** when the panel is on **Weather**. It shows once the panel runs firmware with Posters, and the demo panel has it too.
+:::
+
+:::note[Coming in the next app update]
 On iPhone, **Weather** has **Bottom line** and **Weather look** too.
+
+**Weather look** there also has **Posters**, one reading at a time, as big as fits (see [Pick a look](/using/weather/#pick-a-look)). So does **Look** on **Home** when the panel is on **Weather**. It shows once the panel runs firmware with Posters, and the demo panel has it too.
 :::
 
 :::note[Coming in the next app update]
@@ -95,6 +101,10 @@ On iPhone, the **Pictures** tab's **+** takes a video too. A video opens **Video
 
 :::note[Coming in the next app update]
 On Android, a panel with a [picture library](/using/pictures/#the-picture-library) gets a fifth tab too, **Pictures**, between **Teams** and **Display**: the library's pictures in tiles, **Add** to pick one from your phone's photos, which opens a fit screen for a photo and sends a GIF as it is, and **Select** to delete several. Tap a picture for **Show now**, **Edit fit** (a photo only), **When it plays**, **Rename** and **Delete picture**. **Edit fit** starts from the whole photo while the phone you added it from still has it, else from the picture on the panel. Once the library has a picture, **Pictures** under **Between games** on the **Display** tab hides. A panel without the library keeps four tabs and that Pictures page.
+:::
+
+:::note[Coming in the next app update]
+On Android, **Add** on the **Pictures** tab takes a video too, with the same **Video clip** screen: **Starts at**, **Length**, **Fill the screen** and a name under the GIF as the panel will show it. Tap **Add to panel** to send it. See [Add a video clip](/using/pictures/#add-a-video-clip).
 :::
 
 :::note[Coming in the next app update]

@@ -49,12 +49,20 @@ inline int clamp_say_secs(int secs) {
   return secs <= 0 ? kSayDefaultSecs : secs > kSaySecsMax ? kSaySecsMax : secs;
 }
 
-// Whether the banner that went up at `at` (millis()) for secs seconds is
-// still up at now. Once they have passed, `on` goes false and stays so: the
+// How long the banner stays up in ms: the seconds asked for, or one pass of a
+// text that rolls (board_text.h; 0 stands still) when that takes longer, so
+// its last line is shown.
+inline uint32_t say_hold_ms(int secs, uint32_t roll_ms) {
+  const uint32_t ms = (uint32_t) secs * 1000u;
+  return roll_ms > ms ? roll_ms : ms;
+}
+
+// Whether the banner that went up at `at` (millis()) for hold_ms is still up
+// at now. Once that has passed, `on` goes false and stays so: the
 // sum alone would put it back up 49.7 days later, when millis() comes round
 // to `at` again.
-inline bool say_up(bool &on, uint32_t now, uint32_t at, int secs) {
-  if (on && now - at >= (uint32_t) secs * 1000u)
+inline bool say_up(bool &on, uint32_t now, uint32_t at, uint32_t hold_ms) {
+  if (on && now - at >= hold_ms)
     on = false;
   return on;
 }
@@ -369,6 +377,26 @@ inline MsgTurn msg_turn(bool on, bool between, bool shown, uint32_t since_ms, in
   if (every == 0 || since_ms >= (uint32_t) every * 60u * 1000u)
     return MsgTurn::SHOW;
   return MsgTurn::NONE;
+}
+
+// Whether the card, on, keeps After the game's Flights, Weather or Smart board
+// down: on Whenever no game is on, with something to show. from and n are the
+// entries on hand; failed, the last read of the list didn't work. Past the
+// first entries a window can be empty for a moment, at the end of a file, with
+// the top about to be read again. A list that has never loaded doesn't count,
+// so the picked page is up in place of an empty board.
+inline bool msg_covers(int every, uint32_t from, uint32_t n, bool failed) {
+  return every == 0 && (n > 0 || (from > 0 && !failed));
+}
+
+// Whether a list that isn't on hand is read behind that page, where the card
+// has no turns to read it in: at once the first time, then kMsgRetryMs after a
+// failed read (fail_ms), or kMsgRefreshMs after one that found it empty
+// (list_ms). Both are how long ago, UINT32_MAX for never.
+inline bool msg_read_behind(int every, bool covers, uint32_t fail_ms, uint32_t list_ms) {
+  if (every != 0 || covers)
+    return false;
+  return fail_ms != UINT32_MAX ? fail_ms >= kMsgRetryMs : list_ms >= kMsgRefreshMs;
 }
 
 }  // namespace espn

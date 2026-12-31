@@ -16,11 +16,11 @@ The panel draws letters, numbers, punctuation and accented letters like Ã© and Ã
 
 ## Show a message now
 
-On the device page's Home tab, tap **Show a message** under **Do something now**. Type your words, set **Seconds on screen** (10 unless you change it, up to 600), and press **Show**. **Take down** clears it early. A banner holds 200 characters, where an accented letter counts as two and a curly quote as three, and emoji are left out. The box counts down the last 50, and **Show** asks you to shorten one that is too long.
+On the device page's Home tab, tap **Show a message** under **Do something now**. Type your words, set **Seconds on screen** (10 unless you change it, up to 600), and press **Show**. **Take down** clears it early. A message too long for the screen rolls up, and stays until its last line has been shown, even when that takes longer than the seconds you set. A banner holds 200 characters, where an accented letter counts as two and a curly quote as three, and emoji are left out. The box counts down the last 50, and **Show** asks you to shorten one that is too long.
 
 A banner covers everything, the clock page included, but it doesn't turn the panel on: if the panel is off, nobody sees it. It is never saved, so a restart clears it.
 
-From Home Assistant, set the panel's **Message** text entity, which shows the banner for 10 seconds, or call the **show_message** action with the text and the seconds. See [Home Assistant](/using/home-assistant/#messages).
+From Home Assistant, set the panel's **Message** text entity, which shows the banner for 10 seconds (longer when a long text needs it), or call the **show_message** action with the text and the seconds. See [Home Assistant](/using/home-assistant/#messages).
 
 Anything else on your network can show one too, with a web request to the panel:
 
@@ -43,13 +43,15 @@ The app calls it **Message between games** too.
 | Show it | What happens |
 | --- | --- |
 | **Every 2 minutes** (and the other times) | The card takes the board for about 10 seconds, then the scoreboard comes back until the next turn. Starts at every 2 minutes. |
-| **Whenever no game is on** | The card holds the board between games, moving to the next page every 10 seconds. Your pictures, the news, the weather and the other cards don't come up while it does. Good for a panel on a wall of names. |
+| **Whenever no game is on** | The card holds the board between games, moving to the next page every 10 seconds. Your pictures, the news, the weather and the other cards don't come up while it does, and neither does the page or effect **After the final** is set to. Good for a panel on a wall of names. |
 
 Each turn shows up to four entries. With more than that, the next turn picks up where the last one stopped, and after the last entry it starts again at the top.
 
 The card never covers a live game or a score celebration.
 
-It also waits while a [golf round](/using/golf/#the-golf-page), a [race](/using/f1/), a [bout](/using/ufc/) or [two or four games](/using/games-on-screen/) have the screen, while you're [keeping score](/using/keep-score/), and while **After the final** has Flights, Weather or the Smart board up. Your list keeps its place: the next turn picks up where the last one stopped.
+It also waits while a [golf round](/using/golf/#the-golf-page), a [race](/using/f1/), a [bout](/using/ufc/) or [two or four games](/using/games-on-screen/) have the screen, while you're [keeping score](/using/keep-score/), and, with a time picked under **Show it**, while **After the final** has Flights, Weather or the Smart board up. Your list keeps its place: the next turn picks up where the last one stopped.
+
+On **Whenever no game is on**, your message wins over the page picked under [**After the final**](/using/brightness-and-clock/#after-the-final), and the device page says so there. When the message is a list from a web address and the panel hasn't been able to load it, that page shows in place of an empty board. A list that loaded before stays up when a later read fails. The panel tries the list again every 5 minutes, and your message takes over once it loads.
 
 The card makes way for the panel's own trouble line. When three reads from ESPN in a row fail, when the Wi-Fi wants a sign-in, or when the panel has no internet, the board says so in place of your message, on **Whenever no game is on** too. Your message comes back by itself once the trouble clears: right away on **Whenever no game is on**, at its next turn otherwise. See [Panel messages](/help/panel-messages/) for what each line means.
 
