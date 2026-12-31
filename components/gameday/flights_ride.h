@@ -550,6 +550,7 @@ inline void ride_words(F1Frame &f, const FlScene &s, const RideLay &a) {
     if (f.w == 256 && x + 14 + f1_text_w(w.alt, F1Font::F8) + f1_text_w(w.speed, F1Font::F8) > f.w) flr_tight(w.alt);
     vr(f, x, 45, p), f1_text(f, x + 10, 43, w.alt, kFlWhite);
     if (f.w == 256) f1_text(f, f.w - 1, 43, w.speed, kFlLight, F1Font::F8, F1Align::RIGHT);
+    if (w.overhead && f1_text_w(w.where, F1Font::F8) > room) snprintf(w.where, sizeof(w.where), "Over in %ds", w.secs);
     f1_text(f, x, 54, w.where, w.last_rgb);
   }
 }

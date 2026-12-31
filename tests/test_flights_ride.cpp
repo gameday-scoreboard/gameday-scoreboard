@@ -143,6 +143,21 @@ int main() {
           stray += g_px[y * f.w + a.w] != 0;
         CHECK(stray == 0);
       }
+    // About to pass overhead: every word ends on the screen, the longest countdown too
+    for (int secs : {7, 45, 120, 179}) {
+      Scene over = sc;
+      over.s.sky = &over.sky, over.s.route = &over.route;
+      over.s.cpa.km = 0.1f, over.s.cpa.secs = (float) secs;
+      fl_draw_look(FlLook::RIDE, f, over.s);
+      int off = 0;
+      for (int k = 0; k < f.nt; k++) {
+        const int left = f.t[k].x, w = f1_text_w(f.t[k].s, f.t[k].font);
+        if (left >= 0 && left + w <= f.w) continue;
+        off++;
+        printf("%dx%d, %d s: \"%s\" runs from %d to %d\n", f.w, f.h, secs, f.t[k].s, left, left + w);
+      }
+      CHECK(off == 0);
+    }
     // A quiet sky says so
     CHECK(text(f, "Quiet sky") == nullptr);
     sc.s.quiet = true;
