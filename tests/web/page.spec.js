@@ -5550,6 +5550,25 @@ test("a panel with no time says it refused to take it from a server it couldn't 
   await expect(page.locator("#trustName")).toHaveText("Couldn't verify the update server");
 });
 
+test("a panel that couldn't add its picture storage says so, and what tries again", async ({ page, request }) => {
+  await reset(request, { storage_move: undefined });
+  await page.goto("/");
+  await expect(page.locator("#hTemp")).toHaveText("47 C");
+  await expect(page.locator("#noStore")).toBeHidden();
+
+  await reset(request, { storage_move: "restart" });
+  await page.reload();
+  await expect(page.locator("#noStore")).toBeVisible();
+  await expect(page.locator("#noStore .name")).toHaveText("Picture storage wasn't added");
+  await expect(page.locator("#noStoreText")).toContainText("unplug the panel and plug it back in. It tries again");
+
+  await reset(request, { storage_move: "update" });
+  await page.reload();
+  await expect(page.locator("#noStore")).toBeVisible();
+  await expect(page.locator("#noStoreText")).toContainText("It tries again after its next update.");
+  await expect(page.locator("#noStoreText")).not.toContainText("Reboot");
+});
+
 test("Check for updates says so when the panel couldn't verify the update server", async ({ page, request }) => {
   const fw = { id: "update/Firmware", domain: "update", name: "Firmware", state: "NO UPDATE", summary: "", release_url: "",
     value: "2026.10.0", current_version: "2026.10.0" };
