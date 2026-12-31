@@ -39,10 +39,12 @@ inline float quick_lat(float z) {  // asin without a division, within a hundredt
   const float a = std::min(1.0f, fabsf(z)), d = quick_sqrt(1 - a) * (89.99613f + a * (-12.15326f + a * (4.25484f - a * 1.07311f)));
   return z < 0 ? d - 90 : 90 - d;
 }
-inline bool is_land(V3 p) {
+// far: without the islands too small to see on a whole globe
+inline bool is_land(V3 p, bool far = false) {
   const float la = quick_lat(p.z), lo = quick_atan2(p.y, p.x);
   const int r = std::min(359, std::max(0, (int) ((90 - la) * 2))), c = std::min(719, std::max(0, (int) ((lo + 180) * 2)));
-  return kFtLand[r * 90 + (c >> 3)] >> (7 - (c & 7)) & 1;
+  if (!(kFtLand[r * 90 + (c >> 3)] >> (7 - (c & 7)) & 1)) return false;
+  return !far || !(kFtIslets[(r >> 2) * 23 + (c >> 5)] >> (7 - (c >> 2 & 7)) & 1);
 }
 // Where the globe goes on a screen: the box it is clipped to, from the top left,
 // its middle, and its radius when the whole of it shows. A round one keeps to
@@ -63,17 +65,21 @@ inline GlobeView globe_view(V3 c, float R) { const V3 E = unit(cross({0, 0, 1}, 
 // The ball itself. Looking up what is at a pixel is the slow part, so every
 // other pixel of every other row is looked up, and one between them only when
 // those around it differ. One beside a coast or the globe's edge is looked up
-// up to twice more to smooth it.
+// up to twice more to smooth it. An island of a pixel or two falls between
+// lookups on one frame and not the next, so it would blink as the globe turns:
+// small islands wait until the globe is close in, and land with fewer than three
+// pixels of it together is sea.
 enum : uint8_t { G_SPACE, G_AIR, G_SEA, G_LAND, G_ICE };
 inline void globe_ball(Lit &l, const GlobeBox &b, const GlobeView &v, V3 sun) {
   const V3 sl = {dot(sun, v.E), dot(sun, v.U), dot(sun, v.c)};
   const float edge = b.round && v.R > b.r ? b.r * b.r / (v.R * v.R) : 1.0f, air = edge * 1.10f;
+  const bool far = v.R < 64;  // a pixel is over 100 km
   auto what = [&](float X, float Y, float &Z) -> uint8_t {
     const float r2 = X * X + Y * Y; Z = 0;
     if (r2 > edge) return r2 < air ? G_AIR : G_SPACE;
     Z = quick_sqrt(1 - r2);
     const V3 g = {X * v.E.x + Y * v.U.x + Z * v.c.x, X * v.E.y + Y * v.U.y + Z * v.c.y, Y * v.U.z + Z * v.c.z};
-    return !is_land(g) ? G_SEA : fabsf(g.z) > 0.927f ? G_ICE : G_LAND;
+    return !is_land(g, far) ? G_SEA : fabsf(g.z) > 0.927f ? G_ICE : G_LAND;
   };
   static const uint8_t kRgb[5][3] = {{0, 0, 0}, {14, 50, 110}, {10, 60, 170}, {50, 190, 70}, {200, 215, 230}};
   const float inv = 1 / v.R; const bool near = v.R > b.r * 1.1f;
@@ -83,7 +89,7 @@ inline void globe_ball(Lit &l, const GlobeBox &b, const GlobeView &v, V3 sun) {
   auto at = [&](int x, int y) { return what((x - b.cx) * inv, (b.cy - y) * inv, Z); };
   auto even = [&](int y) {
     uint8_t *r = row(y); r[-2] = at(-2, y); int16_t *sun = suns[y >> 1 & 1]; const float Y = (b.cy - y) * inv;
-    for (int x = 0; x <= b.w; x += 2) {
+    for (int x = 0; x <= b.w + 1; x += 2) {  // past the box, as the one after its last is read
       r[x] = at(x, y);
       sun[x >> 1] = (int16_t) (std::min(1.0f, std::max(0.36f, ((x - b.cx) * inv * sl.x + Y * sl.y + Z * sl.z) * 3 + 0.35f)) * (0.45f + 0.55f * Z) * 256);
       r[x - 1] = r[x - 2] == r[x] ? r[x] : at(x - 1, y);
@@ -91,7 +97,7 @@ inline void globe_ball(Lit &l, const GlobeBox &b, const GlobeView &v, V3 sun) {
   };
   auto odd = [&](int y) {  // the rows above and below it are in
     uint8_t *r = row(y); const uint8_t *up = row(y - 1), *dn = row(y + 1);
-    for (int x = -1; x < b.w; x += 2) {
+    for (int x = -1; x <= b.w; x += 2) {
       const uint8_t k = up[x];
       const bool same = k == up[x - 1] && k == up[x + 1] && k == dn[x - 1] && k == dn[x] && k == dn[x + 1];
       r[x] = same ? k : at(x, y); r[x + 1] = up[x + 1] == dn[x + 1] ? up[x + 1] : at(x + 1, y);
@@ -104,8 +110,13 @@ inline void globe_ball(Lit &l, const GlobeBox &b, const GlobeView &v, V3 sun) {
     const float Y = (b.cy - y) * inv; uint8_t *out = l.c[y * l.w];
     const int16_t *s0 = suns[y >> 1 & 1], *s1 = y & 1 ? suns[(y + 1) >> 1 & 1] : s0;
     for (int x = 0; x < b.w; x++, out += 3) {
-      const uint8_t k = me[x]; const float X = (x - b.cx) * inv; int sum[3], day = 256, over = 8;
-      const bool plain = k == up[x] && k == dn[x] && k == me[x - 1] && k == me[x + 1];
+      uint8_t k = me[x]; const float X = (x - b.cx) * inv; int sum[3], day = 256, over = 8;
+      bool plain = k == up[x] && k == dn[x] && k == me[x - 1] && k == me[x + 1];
+      if (!plain && k >= G_SEA) {
+        int land = 0, off = 0;
+        for (const uint8_t *q : {up, me, dn}) for (int i = -1; i <= 1; i++) land += q[x + i] >= G_LAND, off += q[x + i] <= G_AIR;
+        if (land < 3) k = G_SEA, plain = off == 0;
+      }
       if (plain && k == G_SPACE) continue;
       if (!plain || k > G_AIR) day = (s0[x >> 1] + s0[(x + 1) >> 1] + s1[x >> 1] + s1[(x + 1) >> 1]) >> 2;
       if (plain) {

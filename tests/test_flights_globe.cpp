@@ -238,7 +238,43 @@ static void test_hard() {
       }
 }
 
+// Islands of a pixel or two blinked green in the Pacific while the globe turned
+// (seen on a panel): hardly any speck of land may stand alone in open sea.
+static void test_no_specks() {
+  using namespace espn::flt;
+  int specks[2] = {}, land = 0;
+  for (const auto &z : kSizes) {
+    F1Frame f = frame(z[0], z[1]);
+    Lit &l = *lit(f);
+    const GlobeBox b = globe_box(f.w, f.h);
+    for (int step = 0; step < 240; step++) {
+      const V3 mid = vec(30, 130 + step * 0.5f);
+      memset(l.c, 0, (size_t) l.w * l.h * 3);
+      globe_ball(l, b, globe_view(mid, b.r * (step % 2 ? 1.0f : 1.6f)), mid);
+      auto not_sea = [&](int x, int y) {  // greener than the sea's own blue
+        const uint8_t *q = l.c[y * l.w + x];
+        return q[1] * 2 > q[2];
+      };
+      for (int y = 1; y < b.h - 1; y++)
+        for (int x = 1; x < b.w - 1; x++) {
+          const float dx = x - b.cx, dy = y - b.cy;
+          if (dx * dx + dy * dy > b.r * b.r * 0.8f || !not_sea(x, y)) continue;
+          int n = 0;
+          for (int i = 0; i < 49; i++) {
+            const int u = x + i % 7 - 3, v = y + i / 7 - 3;
+            n += u >= 0 && v >= 0 && u < b.w && v < b.h && not_sea(u, v);
+          }
+          land++, specks[step % 2] += n < 3;
+        }
+    }
+  }
+  printf("specks %d whole, %d close in, of %d\n", specks[1], specks[0], land);
+  CHECK(land > 100000);
+  CHECK(specks[0] + specks[1] < 40);  // 403 before the fix; scraps of bigger coasts are left
+}
+
 int main() {
+  test_no_specks();
   test_land();
   test_sizes();
   test_no_route();
