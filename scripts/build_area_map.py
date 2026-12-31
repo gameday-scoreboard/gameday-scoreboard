@@ -401,7 +401,10 @@ def sea(coast, frame):
     votes = []
     for f in faces:
         prepare(f)
-        votes.append(sum(sign * d[contains_xy(f, *(mid + sign * off).T)].sum() for sign in (1, -1)))
+        w, s, e, n = f.bounds
+        near = ((mid > (w - 0.01, s - 0.01)) & (mid < (e + 0.01, n + 0.01))).all(axis=1)
+        m, o, long = mid[near], off[near], d[near]
+        votes.append(sum(sign * long[contains_xy(f, *(m + sign * o).T)].sum() for sign in (1, -1)))
     return [f for f, v in zip(faces, votes) if v > 0]
 
 
@@ -439,14 +442,14 @@ def water(lakes, coast, frame):
     # the room of every lake, and rivers() draws it as a line. Lake by lake,
     # because shapely's time for thousands at once goes by their number squared
     everything = [p for g in everything for p in polys_of(g.buffer(-0.06, ROUND).buffer(0.06, ROUND))]
-    steps = ((0.05, 0.10), (0.08, 0.25), (0.12, 0.6), (0.2, 1.5))
+    steps = ((0.05, 0.10), (0.08, 0.25), (0.12, 0.6), (0.2, 1.5), (0.3, 3), (0.45, 5), (0.7, 8), (1, 12))
     for tol, least in steps:
-        shapes = []
+        shapes, room, lost = [], WATER_BYTES, 0
         # The north has thousands of lakes in one map. The ones too small for this
         # step go before the slow smoothing, and a step far over the room is skipped
-        everything = [p for p in everything if p.area > least / 2]
+        everything = [p.simplify(tol / 5) for p in everything if p.area > least / 2]
         rough = len(get_coordinates([p.simplify(tol) for p in everything]))
-        if tol != steps[-1][0] and 4 * rough > 3 * WATER_BYTES:
+        if tol < 0.2 and 4 * rough > 3 * WATER_BYTES:
             continue
         # Islands and gaps too small to see go with the detail
         smooth = [q for g in joined([p.buffer(tol / 2, ROUND) for p in everything])
@@ -455,13 +458,17 @@ def water(lakes, coast, frame):
             if p.area < least:
                 continue
             p = Polygon(p.exterior, [r for r in p.interiors if Polygon(r).area >= least])
-            for q in whole(p):
-                pts = units(list(q.exterior.coords)[:-1])
-                if len(pts) > 2:
-                    shapes.append((0, pts))
-        if size(shapes) <= WATER_BYTES:
+            parts = [(0, pts) for pts in (units(list(q.exterior.coords)[:-1]) for q in whole(p)) if len(pts) > 2]
+            # All of a lake or none of it: a sea with a piece missing ends at a straight line
+            if size(parts) <= room:
+                shapes += parts
+                room -= size(parts)
+            else:
+                lost = max(lost, p.area)
+        # Small lakes can be left out from here on, but nothing you'd miss
+        if not lost or tol >= 0.2 and lost < 10:
             break
-    return fit(shapes, WATER_BYTES)
+    return shapes
 
 
 def rivers(elements, flat, frame, wet):
