@@ -37,8 +37,8 @@ import urllib.request
 import zlib
 
 import numpy as np
-from shapely import contains_xy, from_wkb, get_coordinates, prepare
-from shapely.geometry import LineString, MultiPoint, MultiPolygon, Point, Polygon, box
+from shapely import STRtree, contains_xy, from_wkb, get_coordinates, prepare
+from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import linemerge, nearest_points, polygonize, unary_union
 
 OVERPASS = (os.environ["OVERPASS_URL"],) if os.environ.get("OVERPASS_URL") else (
@@ -415,23 +415,43 @@ def whole(poly):
             for p in polys_of(poly.intersection(side)) for q in whole(p)]
 
 
+def joined(shapes):
+    """The polygons with the ones that touch made one, the rest left as they are."""
+    polys = [p for g in shapes for p in polys_of(g)]
+    group = list(range(len(polys)))
+
+    def top(i):
+        while group[i] != i:
+            group[i] = i = group[group[i]]
+        return i
+
+    for a, b in STRtree(polys).query(polys, "intersects").T.tolist():
+        group[top(a)] = top(b)
+    sets = {}
+    for i, p in enumerate(polys):
+        sets.setdefault(top(i), []).append(p)
+    return [p for v in sets.values() for p in (v if len(v) == 1 else polys_of(unary_union(v)))]
+
+
 def water(lakes, coast, frame):
-    everything = unary_union([valid(inside(g, frame)) for g in lakes] + sea(coast, frame))
+    everything = joined([valid(inside(g, frame)) for g in lakes] + sea(coast, frame))
     # Water under 120 m across goes: a narrow river's winding banks would take
-    # the room of every lake, and rivers() draws it as a line
-    everything = everything.buffer(-0.06, ROUND).buffer(0.06, ROUND)
+    # the room of every lake, and rivers() draws it as a line. Lake by lake,
+    # because shapely's time for thousands at once goes by their number squared
+    everything = [p for g in everything for p in polys_of(g.buffer(-0.06, ROUND).buffer(0.06, ROUND))]
     steps = ((0.05, 0.10), (0.08, 0.25), (0.12, 0.6), (0.2, 1.5))
     for tol, least in steps:
         shapes = []
         # The north has thousands of lakes in one map. The ones too small for this
         # step go before the slow smoothing, and a step far over the room is skipped
-        everything = MultiPolygon([p for p in polys_of(everything) if p.area > least / 2])
-        rough = len(get_coordinates(everything.simplify(tol)))
+        everything = [p for p in everything if p.area > least / 2]
+        rough = len(get_coordinates([p.simplify(tol) for p in everything]))
         if tol != steps[-1][0] and 4 * rough > 3 * WATER_BYTES:
             continue
         # Islands and gaps too small to see go with the detail
-        smooth = everything.buffer(tol / 2, ROUND).buffer(-tol / 2, ROUND).simplify(tol)
-        for p in sorted(polys_of(smooth), key=lambda g: -g.area):
+        smooth = [q for g in joined([p.buffer(tol / 2, ROUND) for p in everything])
+                  for q in polys_of(g.buffer(-tol / 2, ROUND).simplify(tol))]
+        for p in sorted(smooth, key=lambda g: -g.area):
             if p.area < least:
                 continue
             p = Polygon(p.exterior, [r for r in p.interiors if Polygon(r).area >= least])
