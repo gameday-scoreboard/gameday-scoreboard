@@ -47,12 +47,15 @@ bool GamedayComponent::catchup_board_() {
 }
 
 // Live games, or two favorites on Alternate, taking turns so fast that they
-// would only cut a replay short. A game that keeps the board isn't.
-bool GamedayComponent::catchup_brief_() const {
+// would only cut a replay short: ENDS. A game that keeps the board STAYS. Back
+// from minutes away it is UNKNOWN until the next scan, and the replay waits.
+::espn::LiveTurn GamedayComponent::catchup_turn_() const {
   uint32_t switch_ms = 0;  // less what the next scan takes, so not the turn's length
   if (this->live_mode_())
-    return this->live_switch_s_() < ::espn::kCatchTurnS && this->live_turn_ends_(millis(), switch_ms);
-  return this->rotate_s() < ::espn::kCatchTurnS && this->alt_flip_in_ms_() != UINT32_MAX;
+    return this->live_switch_s_() < ::espn::kCatchTurnS ? this->live_turn_(millis(), switch_ms)
+                                                        : ::espn::LiveTurn::STAYS;
+  return this->rotate_s() < ::espn::kCatchTurnS && this->alt_flip_in_ms_() != UINT32_MAX ? ::espn::LiveTurn::ENDS
+                                                                                         : ::espn::LiveTurn::STAYS;
 }
 
 void GamedayComponent::catchup_tick_() {
@@ -103,7 +106,7 @@ void GamedayComponent::catchup_tick_() {
     p.good_ms = p.board_ms;
     ::espn::CatchSaw from;
     const ::espn::CatchLook l = this->catchup_look_();
-    if (p.when.read(l, now, from) && this->catchup_on() && !this->catchup_brief_()) {
+    if (p.when.read(l, now, from) && this->catchup_on() && this->catchup_turn_() != ::espn::LiveTurn::ENDS) {
       ESP_LOGI(TAG, "What did I miss: %d-%d now, %d-%d seen", l.us, l.them, from.us, from.them);
       ::espn::reset_in_place(p.up);
       p.up.event = l.event;
@@ -120,7 +123,7 @@ void GamedayComponent::catchup_tick_() {
     ESP_LOGI(TAG, "What did I miss: no replay, the moment passed");
     p.step = CatchPage::Step::IDLE;
   } else if (p.step == CatchPage::Step::PLAY && now - p.due_ms >= ::espn::kCatchBoardMs &&
-             p.splash_ms == 0) {
+             p.splash_ms == 0 && this->catchup_turn_() != ::espn::LiveTurn::UNKNOWN) {
     p.step = CatchPage::Step::IDLE;
     this->catchup_play_();
   }
@@ -201,7 +204,7 @@ void GamedayComponent::catchup_play_() {
     return;
   }
   // Asked again: a second favorite's game can be found after the first is up
-  if (this->catchup_brief_()) {
+  if (this->catchup_turn_() == ::espn::LiveTurn::ENDS) {
     ESP_LOGI(TAG, "What did I miss: no replay, games take turns too fast");
     return;
   }

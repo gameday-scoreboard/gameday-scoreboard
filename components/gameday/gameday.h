@@ -2403,7 +2403,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   CatchPage &catch_{psram_object<CatchPage>()};
   bool catchup_board_();
   ::espn::CatchLook catchup_look_() const;
-  bool catchup_brief_() const;
+  ::espn::LiveTurn catchup_turn_() const;
   void catchup_tick_();
   void catchup_games_();
   void catchup_splash_(uint32_t ms);
@@ -3214,7 +3214,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   const ::espn::GameLeaders *leaders_card_() const;
   // And it fits before a Live games switch on the plain timer.
   bool leaders_fit_(uint32_t now) const;
-  bool live_turn_ends_(uint32_t now, uint32_t &switch_ms) const;
+  ::espn::LiveTurn live_turn_(uint32_t now, uint32_t &switch_ms) const;
   // The league of the game on the board: the followed live game's, the shown
   // favorite's, else favorite #1's.
   League board_league_() const;

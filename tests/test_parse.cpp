@@ -919,11 +919,19 @@ static void test_best_game() {
   CHECK(leaders_fit(1000, 60000));       // 1 minute just after a switch
   CHECK(!leaders_fit(50000, 60000));     // 10 s before it: on the next visit
   CHECK(!leaders_fit(70000, 60000));     // overdue
-  CHECK(live_turn_ends(false, false, false, false));  // somebody else's game, on the timer
-  CHECK(live_turn_ends(false, true, true, false));    // a favorite on Alternate
-  CHECK(!live_turn_ends(false, false, true, false));  // Pick the best game: at a break
-  CHECK(!live_turn_ends(true, true, false, false));   // a favorite held by Stick
-  CHECK(!live_turn_ends(false, false, false, true));  // the only game on: the switch keeps it
+  // held, on_fav, Pick the best game, a scan under a minute old, its games
+  CHECK(live_turn(false, false, false, true, 3) == LiveTurn::ENDS);   // somebody else's game, on the timer
+  CHECK(live_turn(false, true, true, true, 2) == LiveTurn::ENDS);     // two favorites on Alternate
+  CHECK(live_turn(false, false, true, true, 3) == LiveTurn::STAYS);   // Pick the best game: at a break
+  CHECK(live_turn(true, true, false, true, 2) == LiveTurn::STAYS);    // a favorite held by Stick
+  CHECK(live_turn(false, true, false, true, 1) == LiveTurn::STAYS);   // the only favorite on: the switch keeps it
+  CHECK(live_turn(false, false, false, true, 1) == LiveTurn::STAYS);  // the only game on
+  // Back from minutes away the list is too old to say, whatever it had
+  CHECK(live_turn(false, true, false, false, 1) == LiveTurn::UNKNOWN);
+  CHECK(live_turn(false, false, false, false, 0) == LiveTurn::UNKNOWN);
+  CHECK(live_turn(false, true, false, false, 2) == LiveTurn::UNKNOWN);
+  CHECK(live_turn(true, true, false, false, 0) == LiveTurn::STAYS);   // held: no scan needed
+  CHECK(live_turn(false, false, true, false, 0) == LiveTurn::STAYS);
 
   // A scan that picks the game already on the board keeps it, last read and
   // all, Pick the best game on or off. Seen from the away side (id 7).

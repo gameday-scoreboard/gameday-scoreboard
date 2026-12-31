@@ -4336,23 +4336,22 @@ bool GamedayComponent::leaders_due_() const {
 // visit with room, and the switch isn't late for it.
 bool GamedayComponent::leaders_fit_(uint32_t now) const {
   uint32_t switch_ms = 0;
-  return !this->live_turn_ends_(now, switch_ms) ||
+  return this->live_turn_(now, switch_ms) == ::espn::LiveTurn::STAYS ||
          ::espn::leaders_fit(now - this->live_turn_since_(now), switch_ms);
 }
 
 // Live games gives the board to another game switch_ms into this one's turn.
-// False while this one stays (best_game.h live_turn_ends).
-bool GamedayComponent::live_turn_ends_(uint32_t now, uint32_t &switch_ms) const {
+// STAYS while this one does (best_game.h live_turn).
+::espn::LiveTurn GamedayComponent::live_turn_(uint32_t now, uint32_t &switch_ms) const {
   if (!this->live_mode_() || this->live_fallback_ || this->live_started_ms_ == 0 || this->away_ms_ != 0)
-    return false;
+    return ::espn::LiveTurn::STAYS;
   bool on_fav = this->take_over_() && this->live_fav_ >= 0;
   bool held = on_fav && this->prefs4_.collide == 0;
-  const int others = on_fav ? this->rot_.list_favs : (int) this->rot_.list.size();
-  const bool stays = others < 2 &&
-                     ::espn::rotate_list_fresh(now, this->rot_.list_ms, this->rotate_s(),
+  const int games = on_fav ? this->rot_.list_favs : (int) this->rot_.list.size();
+  const bool fresh = ::espn::rotate_list_fresh(now, this->rot_.list_ms, this->rotate_s(),
                                                this->rot_.list_gen == this->generation_);
   switch_ms = this->rotate_switch_ms_(held, on_fav);
-  return ::espn::live_turn_ends(held, on_fav, this->best_game(), stays);
+  return ::espn::live_turn(held, on_fav, this->best_game(), fresh, games);
 }
 
 League GamedayComponent::board_league_() const {

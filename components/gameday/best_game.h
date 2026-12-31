@@ -243,11 +243,17 @@ inline bool rotate_due(uint32_t elapsed_ms, uint32_t switch_ms, bool held, bool 
 inline bool rotate_on_timer(bool held, bool on_fav, bool best) { return !held && (on_fav || !best); }
 
 // Whether Live games gives the board to another game by itself when this one's
-// turn is up. stays: the last scan (rotate_list_fresh) found no other game, or
-// for a favorite's no other favorite's (live_fav_games), so the switch keeps
-// this one.
-inline bool live_turn_ends(bool held, bool on_fav, bool best, bool stays) {
-  return !stays && rotate_on_timer(held, on_fav, best);
+// turn is up. fresh: the last scan is new enough to say (rotate_list_fresh).
+// It isn't after minutes away from the board, until the next switch scans.
+// games: how many that scan found, or for a favorite's how many favorites'
+// (live_fav_games). With one, the switch keeps it.
+enum class LiveTurn : uint8_t { STAYS, ENDS, UNKNOWN };
+inline LiveTurn live_turn(bool held, bool on_fav, bool best, bool fresh, int games) {
+  if (!rotate_on_timer(held, on_fav, best))
+    return LiveTurn::STAYS;
+  if (!fresh)
+    return LiveTurn::UNKNOWN;
+  return games < 2 ? LiveTurn::STAYS : LiveTurn::ENDS;
 }
 
 // How long the next read may wait so a Switch every that runs on the plain
@@ -344,7 +350,7 @@ inline bool pick_awaits_read(bool picked, bool board_valid, uint32_t picked_ms, 
 // logged on bench panels in December 2026 took 0.25 to 10 s, 0.9 s at the
 // median and under 4.8 s for 9 in 10, so the read gets 5 s. Off the plain
 // timer the switch waits for a break, and the read goes as before
-// (live_turn_ends).
+// (live_turn).
 constexpr uint32_t kLeadersRoomMs = 15u * 1000;
 inline bool leaders_fit(uint32_t elapsed_ms, uint32_t switch_ms) {
   uint32_t left = elapsed_ms >= switch_ms ? 0 : switch_ms - elapsed_ms;
