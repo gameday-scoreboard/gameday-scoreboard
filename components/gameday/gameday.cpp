@@ -10690,7 +10690,7 @@ void GamedayComponent::start_f1_job_(F1Data &d, uint8_t kind) {
       j.f1_comp = d.week.s[s].comp;
       // A board's week is a run of races, each an event of its own
       j.f1_event = ::espn::kRacingBoards && !d.week.series->sessions ? j.f1_comp : d.week.event;
-      ::espn::f1_begin(d.race, j.f1_comp, d.week.s[s].kind);
+      ::espn::f1_begin(d.race, d.ps, j.f1_comp, d.week.s[s].kind);
       // A bigger screen, or three in a row with its tower, shows every car's
       // gap at once, whatever scenes are picked
       const uint8_t scenes = d.every ? ::espn::kF1AllScenes : d.prefs.scenes;

@@ -1,0 +1,2 @@
+- try: Watch the F1 track map during an overtake or pit stop. Cars that change places keep gliding and leave a fading trail in their own color.
+- bench: Replay a race on Big track and Timing tower. When several cars change places at once, each keeps its trail and the gold outline follows the new leader.
