@@ -13,10 +13,10 @@ Keep score turns the panel into the scoreboard for a game of your own: cornhole 
 <div><img src="/keep-score/win.png" alt="The panel showing Sam wins, 11 to 8, over confetti" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><small>The win</small></div>
 </div>
 
-You can run it two ways, and both at once: from the [device page](/using/device-page/#keep-score) on any phone, or with a [WiZmote](/using/remote/). Two phones and the remote all change the same score, and two people tapping **Round done** at the same moment end one round. The iPhone app doesn't have it.
+You can run it two ways, and both at once: from the [device page](/using/device-page/#keep-score) on any phone, or with a [WiZmote](/using/remote/). Two phones and the remote all change the same score, and two people tapping **Round done** at the same moment end one round.
 
 :::note[Coming in the next app update]
-On Android, the Game Day app runs Keep score too, with everything the device page's scorekeeper has. It shows on a panel whose firmware has Keep score.
+On iPhone and Android, the Game Day app runs Keep score too, with everything the device page's scorekeeper has. It shows on a panel whose firmware has Keep score.
 :::
 
 ## Start a game
@@ -29,7 +29,7 @@ On the device page's Home tab, under **Do something now**:
 4. Tap **Start the game**.
 
 :::note[Coming in the next app update]
-In the Android app, **Keep score** is on **Home**, with **Show a message**. The steps are the same.
+In the app, **Keep score** is on **Home**, by the message box. The steps are the same.
 :::
 
 For a game that isn't in the list, tap **Anything else** and answer **What's the game called?**, like Darts, up to 12 letters. The panel shows the name when the game has no end, and the game is in the list under its own name next time. Next time you can also skip all of this: **Cornhole again**, at the top of the list, starts the last game with the same two sides.
