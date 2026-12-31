@@ -807,6 +807,11 @@ static void test_win() {
   CHECK(again.step(5000 + kLibWinRetryMs, false) == Step::SHOW);
   again.put_back(5000 + kLibWinRetryMs);
   CHECK(again.step(1000 + kLibWinAfterMs + kLibWinGiveUpMs, false) == Step::DROP && again.pending == 0);
+  // The dropped win's hold goes with it: a win weeks later, when the
+  // clock's wrap would make that hold look ahead, has its picture on time.
+  CHECK(!again.held);
+  CHECK(again.won(42, 0x90000000u));
+  CHECK(again.step(0x90000000u + kLibWinAfterMs, false) == Step::SHOW);
   // Put back ahead of a newer win, which keeps its place behind it.
   LibWin order;
   CHECK(order.won(51, 1000) && order.won(52, 2000));
@@ -815,14 +820,16 @@ static void test_win() {
   CHECK(order.pending == 2 && order.due[0] == 1000 + kLibWinAfterMs && order.due[1] == 2000 + kLibWinAfterMs);
 
   // Whose win it is. On the board of a followed team, that team's; with
-  // both sides favorites, either's; on a Live games board that follows no
-  // side, the winner being a favorite decides. A tie is nobody's.
+  // both sides favorites, either's, in Live games by the winner being a
+  // favorite; on a Live games board that follows no side, the winner being
+  // a favorite decides. A tie is nobody's.
   CHECK(lib_win_ours(true, false, false, 3, false));
   CHECK(!lib_win_ours(true, false, false, -3, false));  // the followed team lost
   CHECK(!lib_win_ours(true, false, false, 0, false));
   CHECK(!lib_win_ours(false, false, false, 3, false));  // the game goes on, or was over already
   CHECK(lib_win_ours(true, false, true, -3, false));    // the other favorite won
   CHECK(!lib_win_ours(true, false, true, 0, false));
+  CHECK(lib_win_ours(true, false, false, -3, true));  // Live games, Favorites take over: the other favorite won
   CHECK(lib_win_ours(true, true, false, 3, true));      // Live games: a favorite won, on either side
   CHECK(lib_win_ours(true, true, false, -3, true));
   CHECK(!lib_win_ours(true, true, false, 3, false));    // nobody's team

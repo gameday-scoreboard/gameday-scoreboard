@@ -279,12 +279,13 @@ inline int lib_next_with(const LibItem *items, int n, uint32_t after, uint8_t ru
 // read ends the game that was on (ends_game). margin: the followed side's
 // points less the other's (celeb_margin). On a neutral board, Live games
 // with nobody's side, it is the winner being a favorite that counts
-// (winner_fav), as for the win screen under a sport's page. rival: both
-// sides are favorites, so either one's win is the owner's.
+// (winner_fav), as for the win screen under a sport's page. On a board
+// with a side, that side's win counts, and so does the other side's when
+// it is a favorite too (rival in Favorite teams, winner_fav in Live games).
 inline bool lib_win_ours(bool ended, bool neutral, bool rival, int margin, bool winner_fav) {
   if (!ended || margin == 0)
     return false;
-  return neutral ? winner_fav : rival || margin > 0;
+  return neutral ? winner_fav : rival || margin > 0 || winner_fav;
 }
 
 // One picture for each win, the pictures with the rule on taking the wins
@@ -359,13 +360,19 @@ struct LibWin {
     this->hold_ms = now_ms + retry_ms;
     this->held = true;
   }
-  void clear() { this->pending = 0; }
+  void clear() {
+    this->pending = 0;
+    this->held = false;
+  }
 
  protected:
   void shift_() {
     for (int i = 1; i < this->pending; i++)
       this->due[i - 1] = this->due[i];
-    this->pending--;
+    // No win left to try again: a hold kept past here would stop a win
+    // weeks later, once the clock's wrap makes its time look ahead.
+    if (--this->pending == 0)
+      this->held = false;
   }
 };
 

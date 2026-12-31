@@ -436,7 +436,7 @@ void GamedayComponent::library_tick_() {
         ESP_LOGI(TAG, "After your team wins: \"%s\" (%u)", won.name, (unsigned) won.id);
         return;
       case ::espn::LibWin::Step::DROP:
-        ESP_LOGI(TAG, "After your team wins: the screen stayed busy for 10 minutes, no picture");
+        ESP_LOGI(TAG, "After your team wins: no picture within 10 minutes of the win, the screen was busy or it didn't load");
         break;
       default:
         break;
