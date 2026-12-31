@@ -38,7 +38,7 @@ import zlib
 
 import numpy as np
 from shapely import contains_xy, from_wkb, get_coordinates, prepare
-from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
+from shapely.geometry import LineString, MultiPoint, MultiPolygon, Point, Polygon, box
 from shapely.ops import linemerge, nearest_points, polygonize, unary_union
 
 OVERPASS = (os.environ["OVERPASS_URL"],) if os.environ.get("OVERPASS_URL") else (
@@ -420,8 +420,15 @@ def water(lakes, coast, frame):
     # Water under 120 m across goes: a narrow river's winding banks would take
     # the room of every lake, and rivers() draws it as a line
     everything = everything.buffer(-0.06, ROUND).buffer(0.06, ROUND)
-    for tol, least in ((0.05, 0.10), (0.08, 0.25), (0.12, 0.6), (0.2, 1.5)):
+    steps = ((0.05, 0.10), (0.08, 0.25), (0.12, 0.6), (0.2, 1.5))
+    for tol, least in steps:
         shapes = []
+        # The north has thousands of lakes in one map. The ones too small for this
+        # step go before the slow smoothing, and a step far over the room is skipped
+        everything = MultiPolygon([p for p in polys_of(everything) if p.area > least / 2])
+        rough = len(get_coordinates(everything.simplify(tol)))
+        if tol != steps[-1][0] and 4 * rough > 3 * WATER_BYTES:
+            continue
         # Islands and gaps too small to see go with the detail
         smooth = everything.buffer(tol / 2, ROUND).buffer(-tol / 2, ROUND).simplify(tol)
         for p in sorted(polys_of(smooth), key=lambda g: -g.area):
