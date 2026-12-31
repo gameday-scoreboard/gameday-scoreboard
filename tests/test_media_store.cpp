@@ -886,6 +886,63 @@ static void test_time() {
   CHECK(std::strstr(buf, "\"t\":1020}") != nullptr);
 }
 
+// Pin as the idle screen: a pinned picture keeps the picture card while the
+// screen is idle, and several take turns.
+static void test_pin() {
+  LibItem items[4] = {item(90, LIB_BETWEEN), item(91, LIB_PIN), item(92, LIB_PIN | LIB_BETWEEN), item(93, LIB_WIN)};
+  CHECK(lib_next_with(items, 4, 0, LIB_PIN) == 1);
+  CHECK(lib_next_with(items, 4, 91, LIB_PIN) == 2);
+  CHECK(lib_next_with(items, 4, 92, LIB_PIN) == 1);
+  CHECK(lib_next_with(items, 2, 91, LIB_PIN) == 1);  // one alone comes round to itself
+  CHECK(lib_next_with(items, 1, 0, LIB_PIN) == -1);
+  CHECK(lib_next_turn(items + 1, 1, 0, kNoClock) == -1);  // pinned only: no turn of its own
+
+  LibPinIn in;
+  CHECK(lib_pin_step(in) == LibPin::TURNS);  // nothing pinned
+  in.pinned = true;
+  CHECK(lib_pin_step(in) == LibPin::TURNS);  // Show between games off
+  in.on = true;
+  CHECK(lib_pin_step(in) == LibPin::HOLD);   // a game on
+  in.shown = true;                           // a turn's picture is up when the game starts: not the pin's to take down
+  CHECK(lib_pin_step(in) == LibPin::HOLD);
+  in.shown = false;
+  in.idle = true;
+  in.next_id = 91;
+  CHECK(lib_pin_step(in) == LibPin::SHOW);
+  // Up: it stays for its time, and alone it stays for another.
+  in.up = in.shown = true;
+  in.shown_id = 91;
+  in.page_ms = 10000;
+  in.up_ms = 9999;
+  CHECK(lib_pin_step(in) == LibPin::KEEP);
+  in.up_ms = 10000;
+  CHECK(lib_pin_step(in) == LibPin::AGAIN);
+  // A second one pinned has the next stint.
+  in.next_id = 92;
+  CHECK(lib_pin_step(in) == LibPin::SHOW);
+  in.up_ms = 500;
+  CHECK(lib_pin_step(in) == LibPin::KEEP);
+  // A game, a page or another card takes the screen: down, then it waits.
+  in.idle = false;
+  CHECK(lib_pin_step(in) == LibPin::DOWN);
+  in.shown = false;
+  CHECK(lib_pin_step(in) == LibPin::HOLD);
+  // Show now went over it and is done (the card's picture is gone): back up.
+  in.idle = true;
+  CHECK(lib_pin_step(in) == LibPin::SHOW);
+  // Unpinned, or Show between games off, while it is up: down, and the turns go on.
+  in.shown = true;
+  in.pinned = false;
+  CHECK(lib_pin_step(in) == LibPin::DOWN);
+  in.pinned = true;
+  in.on = false;
+  CHECK(lib_pin_step(in) == LibPin::DOWN);
+  in.shown = false;
+  CHECK(lib_pin_step(in) == LibPin::HOLD);  // one tick to forget it was up
+  in.up = false;
+  CHECK(lib_pin_step(in) == LibPin::TURNS);
+}
+
 static void test_rule_order() {
   // 20 and 23 take turns between games, 21 is dated Dec 25, 22 is dated
   // Dec 25 and takes turns between games too, 24 is dated Jul 4 only.
@@ -1018,7 +1075,7 @@ static void test_change() {
   e.day = 1;
   CHECK(lib_change(it, e, &why) && it.month == 1 && it.day == 1);
   // A rule this build doesn't play is refused, the rest of the change too.
-  const uint8_t unplayed[] = {LIB_PIN, 64, 128, 255};
+  const uint8_t unplayed[] = {64, 128, 255};
   for (uint8_t r : unplayed) {
     LibChange u;
     u.has_rules = true;
@@ -1076,7 +1133,7 @@ static void test_change_saved() {
     const char *why = nullptr;
     CHECK(s.change(ia, c, &why) == MediaStore::Change::SAVED);
     CHECK(s.change(ia + 1, c, &why) == MediaStore::Change::NO_PICTURE);
-    c.rules = LIB_PIN;
+    c.rules = 64;  // no rule has this bit
     CHECK(s.change(ia, c, &why) == MediaStore::Change::REFUSED);
     // Oct 31 only: no turn before the clock is set or on another day.
     LibItem next;
@@ -1999,6 +2056,7 @@ int main() {
   test_rule_order();
   test_win();
   test_time();
+  test_pin();
   test_morning();
   test_change();
   test_parse_rules();

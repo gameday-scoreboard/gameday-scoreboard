@@ -1,0 +1,1 @@
+- new: 📌 A picture on the **Pictures** tab can be **pinned as the idle screen**: it stays up between games in place of the cards, and several pinned pictures take turns

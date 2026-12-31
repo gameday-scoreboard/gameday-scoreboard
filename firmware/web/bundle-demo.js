@@ -5950,6 +5950,8 @@ const timedNames = timed.map((it) => libTime(it) + ": " + it.n).join(", ");
 if (timed.length) row("A time of day", timed, card && !card.on ? "Off: " + timedNames + ". Turn on Show between games above." : timedNames);
 const dated = items.filter((it) => libRules(it) & 16).sort((x, y) => x.m - y.m || x.d - y.d);
 if (dated.length) row("On a date", dated, turns(dated.map((it) => libDate(it) + ": " + it.n).join(", ")));
+const pins = items.filter((it) => libRules(it) & (L.rules || 1) & 32);
+if (pins.length) row("Idle screen", pins, turns(pins.map((it) => it.n).join(", ")) + (pins.length > 1 ? ". They take turns." : ""));
 const idle = items.filter((it) => !(libRules(it) & (L.rules || 1)));
 if (idle.length) row("Not playing", idle, idle.map((it) => it.n).join(", ") + ". Only Show now puts them up.");
 };
@@ -6065,6 +6067,7 @@ const LIB_RULES = [
 { bit: 4, name: "Game day morning", hint: "Takes turns from 6 AM to noon on a day one of your favorites plays, until kickoff." },
 { bit: 8, name: "A time of day", hint: "Comes up once a day, at the time you pick." },
 { bit: 16, name: "On a date", hint: "Has every turn between games that day, each year." },
+{ bit: 32, name: "Pin as the idle screen", hint: "Stays up between games, in place of the cards and the other pictures' turns." },
 ];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const libRules = (it) => (it.r === undefined ? 1 : it.r);

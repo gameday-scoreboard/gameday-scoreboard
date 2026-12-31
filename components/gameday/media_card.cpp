@@ -47,6 +47,8 @@ struct GamedayComponent::LibView {
   uint32_t load_max_us{0};  // the longest piece, for the log
   ::espn::LibWin win;       // After your team wins: the win a picture waits to follow
   ::espn::LibTime time;     // A time of day: the minute whose pictures are coming up
+  uint32_t pin_id{0};       // Pin as the idle screen: the pinned picture whose stint came last
+  bool pin_up{false};       // the picture card's picture is a pinned one, up as the idle screen
 };
 
 namespace {
@@ -108,8 +110,10 @@ static bool decode(PictureCard &card, const LibItem &it, ::espn::PsBytes &file) 
 bool GamedayComponent::library_show_(const LibItem &it) {
   LibView *v = this->lib_view_;
   this->pic_since_ms_ = millis();
-  v->prev_id = v->last_id;
-  v->last_id = it.id;
+  if (!v->pin_up) {  // a pinned picture leaves the turns where they were
+    v->prev_id = v->last_id;
+    v->last_id = it.id;
+  }
   v->load_now = false;
   v->load_pieces = 0;
   v->load_max_us = 0;
@@ -405,7 +409,8 @@ void GamedayComponent::library_tick_() {
     if (!v->load_now && !(between && this->card_on(::espn::Card::PICTURE) && !this->rot_pictures_())) {
       ESP_LOGI(TAG, "Picture %u: its turn ended before it loaded", (unsigned) v->load.it.id);
       v->load.clear();
-      v->last_id = v->prev_id;
+      if (!v->pin_up)
+        v->last_id = v->prev_id;
     }
     return;
   }
@@ -485,6 +490,48 @@ void GamedayComponent::library_tick_() {
       this->library_now_(timed.id);
       return;
     }
+  }
+  // Pin as the idle screen: a pinned picture has the picture card for as
+  // long as it is between games, in place of the turns, and the other cards
+  // wait for the picture card as they always do. Several pinned ones take
+  // turns, a stint each. A message that holds the board keeps it, and Show
+  // now, a win's picture or a timed one goes over the pin and it comes back.
+  LibItem pin;
+  const int pinned = this->media_->try_next_with(v->pin_id, ::espn::LIB_PIN, pin);
+  if (pinned < 0)
+    return;
+  ::espn::LibPinIn pi;
+  pi.pinned = pinned > 0;
+  pi.on = this->card_on(::espn::Card::PICTURE) && !this->rot_pictures_();
+  pi.idle = between && !this->msg_covers_();
+  pi.up = v->pin_up;
+  pi.shown = this->pic_shown_;
+  pi.up_ms = now - this->pic_since_ms_;
+  pi.page_ms = this->pictures_.page_ms();
+  pi.next_id = pin.id;
+  pi.shown_id = this->pic_shown_ ? this->pictures_.shown_id() : 0;
+  switch (::espn::lib_pin_step(pi)) {
+    case ::espn::LibPin::TURNS:
+      break;
+    case ::espn::LibPin::KEEP:
+      return;
+    case ::espn::LibPin::AGAIN:
+      this->pic_since_ms_ = now;
+      return;
+    case ::espn::LibPin::HOLD:
+      v->pin_up = false;
+      return;
+    case ::espn::LibPin::DOWN:
+      v->pin_up = false;
+      ESP_LOGI(TAG, "Idle screen: down, %s", pi.pinned && pi.on ? "something else has the board" : "nothing pinned now");
+      this->library_hide_();
+      return;
+    case ::espn::LibPin::SHOW:
+      v->pin_up = true;
+      v->pin_id = pin.id;
+      ESP_LOGI(TAG, "Idle screen: \"%s\" (%u)", pin.name, (unsigned) pin.id);
+      this->library_show_(pin);
+      return;
   }
   LibItem next;
   const int any = this->media_->try_next_turn(v->last_id, ln, next);

@@ -38,13 +38,13 @@ enum LibRule : uint8_t {
   LIB_MORNING = 4,  // takes turns from 6 AM to noon on a day a favorite plays, before kickoff
   LIB_TIME = 8,     // at a time of day (tod), once a day
   LIB_DATE = 16,    // takes turns, first, all day on a date (month, day)
-  LIB_PIN = 32,     // stays up between games, as the idle screen
+  LIB_PIN = 32,     // stays up between games, as the idle screen, in place of the cards and the turns
 };
 
 // The rules this build plays, the only ones a set may turn on. The list
 // (GET /gameday/library) sends it as "rules", so a page or an app shows a
 // switch only for a rule the panel plays.
-constexpr uint8_t kLibRulesPlayed = LIB_BETWEEN | LIB_WIN | LIB_MORNING | LIB_TIME | LIB_DATE;
+constexpr uint8_t kLibRulesPlayed = LIB_BETWEEN | LIB_WIN | LIB_MORNING | LIB_TIME | LIB_DATE | LIB_PIN;
 
 // One picture in the library, as kept in its index file (media_store.cpp).
 struct LibItem {
@@ -325,6 +325,42 @@ struct LibWin {
     return Step::SHOW;
   }
 };
+
+// Pin as the idle screen: what the picture card does this tick.
+enum class LibPin : uint8_t {
+  TURNS,  // nothing pinned: the pictures take their turns
+  HOLD,   // one is pinned, and a game, a page, another card or a message that holds the board has the screen
+  DOWN,   // the pinned picture comes down: for one of those, or it isn't pinned any more
+  KEEP,   // it stays up
+  AGAIN,  // the only one pinned: its time is up, and it stays for another
+  SHOW,   // put next_id up
+};
+struct LibPinIn {
+  bool pinned{false};   // a picture has the rule on
+  bool on{false};       // Show between games
+  bool idle{false};     // between games with no other card up
+  bool up{false};       // the picture card's picture went up as the idle screen
+  bool shown{false};    // the picture card is up
+  uint32_t up_ms{0};    // for how long
+  uint32_t page_ms{0};  // its time on screen (lib_page_ms)
+  uint32_t next_id{0};  // the next pinned picture after the last one up (lib_next_with)
+  uint32_t shown_id{0};
+};
+// A pinned picture has the picture card for as long as the screen is idle,
+// in place of the turns. Several pinned ones take turns, a stint each.
+inline LibPin lib_pin_step(const LibPinIn &in) {
+  if (!in.pinned || !in.on)
+    return !in.up ? LibPin::TURNS : in.shown ? LibPin::DOWN : LibPin::HOLD;
+  if (!in.idle)
+    return in.up && in.shown ? LibPin::DOWN : LibPin::HOLD;
+  if (in.up && in.shown) {
+    if (in.up_ms < in.page_ms)
+      return LibPin::KEEP;
+    if (in.next_id == in.shown_id)
+      return LibPin::AGAIN;
+  }
+  return LibPin::SHOW;
+}
 
 // A time of day: at its minute (LibItem::tod) the picture comes up once,
 // each day. kLibMinutes is the minutes in a day.
