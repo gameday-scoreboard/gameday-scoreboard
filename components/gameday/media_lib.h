@@ -232,6 +232,16 @@ inline bool lib_in_turns(const LibItem &it, const LibNow &now) {
   return (it.rules & LIB_BETWEEN) || ((it.rules & LIB_MORNING) && now.morning) || lib_date_today(it, now);
 }
 
+// Where the picture whose id is `after` is in the list, or -1: 0 is no
+// picture, and one since deleted isn't there. The searches for the next
+// picture start past it, so -1 starts them from the top.
+inline int lib_index_of(const LibItem *items, int n, uint32_t after) {
+  for (int i = 0; i < n && after != 0; i++)
+    if (items[i].id == after)
+      return i;
+  return -1;
+}
+
 // The index of the next picture to take its turn between games after the
 // one whose id is `after`, going round the end, or -1 when none takes
 // turns. An `after` the list doesn't hold (0, or a picture since deleted)
@@ -241,12 +251,7 @@ inline bool lib_in_turns(const LibItem &it, const LibNow &now) {
 // day morning, the pictures with Game day morning on join the turns of the
 // ones on Between games.
 inline int lib_next_turn(const LibItem *items, int n, uint32_t after, const LibNow &now) {
-  int start = -1;
-  for (int i = 0; i < n && after != 0; i++)
-    if (items[i].id == after) {
-      start = i;
-      break;
-    }
+  const int start = lib_index_of(items, n, after);
   for (int pass = 0; pass < 2; pass++)
     for (int k = 1; k <= n; k++) {
       const int j = (start + k) % n;
@@ -260,12 +265,7 @@ inline int lib_next_turn(const LibItem *items, int n, uint32_t after, const LibN
 // `after`, going round the end, or -1 when none has it. An `after` the list
 // doesn't hold (0, or a picture since deleted) starts from the top.
 inline int lib_next_with(const LibItem *items, int n, uint32_t after, uint8_t rule) {
-  int start = -1;
-  for (int i = 0; i < n && after != 0; i++)
-    if (items[i].id == after) {
-      start = i;
-      break;
-    }
+  const int start = lib_index_of(items, n, after);
   for (int k = 1; k <= n; k++) {
     const int j = (start + k) % n;
     if (items[j].rules & rule)
@@ -276,36 +276,52 @@ inline int lib_next_with(const LibItem *items, int n, uint32_t after, uint8_t ru
 
 // After your team wins: one picture for each win, the pictures with the
 // rule on taking the wins in turn. The picture waits for the win's own show
-// to end (busy), and a win it couldn't follow within kLibWinGiveUpMs is
-// let go: a picture long after the final would come from nowhere.
+// to end (busy), and wins that couldn't be followed within kLibWinGiveUpMs
+// are let go: a picture long after the final would come from nowhere.
 constexpr uint32_t kLibWinAfterMs = 3 * 1000;         // after the read that ended the game, at the soonest
 constexpr uint32_t kLibWinGiveUpMs = 10 * 60 * 1000;  // of waiting past that
+constexpr uint8_t kLibWinQueue = 4;                   // wins waiting at once, as WinTurns holds
 struct LibWin {
-  uint32_t event{0};    // the last game a win was taken for, once however often its final is read
+  // The last finals taken, or passed over because nobody saw them, so each
+  // counts once however often its final is read or drawn again.
+  uint32_t seen[kLibWinQueue]{};
+  uint8_t seen_at{0};
+  uint8_t pending{0};   // wins whose picture hasn't come up yet
   uint32_t last_id{0};  // the picture the last win had
-  uint32_t due_ms{0};   // when the picture may come up
-  bool waiting{false};
+  uint32_t due_ms{0};   // when the next picture may come up
 
   // The owner's team won the game `event_id` (ESPN's number; 0 is no game).
-  // False for a win already taken.
-  bool won(uint32_t event_id, uint32_t now_ms, uint32_t after_ms = kLibWinAfterMs) {
-    if (event_id == 0 || event_id == this->event)
+  // show: somebody could see the final; without it the win is only
+  // remembered. False for a win already taken, or one with no picture due.
+  bool won(uint32_t event_id, uint32_t now_ms, bool show = true, uint32_t after_ms = kLibWinAfterMs) {
+    if (event_id == 0)
       return false;
-    this->event = event_id;
-    this->due_ms = now_ms + after_ms;
-    this->waiting = true;
+    for (uint32_t e : this->seen)
+      if (e == event_id)
+        return false;
+    this->seen[this->seen_at++ % kLibWinQueue] = event_id;
+    if (!show)
+      return false;
+    if (this->pending < kLibWinQueue)
+      this->pending++;
+    this->due_ms = now_ms + after_ms;  // the newest win's own show comes first
     return true;
   }
   enum class Step : uint8_t { WAIT, SHOW, DROP };
   // What to do this tick. busy: the win's show, a live game or another
-  // picture has the screen. SHOW and DROP end the wait.
+  // picture has the screen. SHOW takes one win; DROP lets them all go, also
+  // when the first tick past the limit finds the screen free.
   Step step(uint32_t now_ms, bool busy) {
-    if (!this->waiting || (int32_t) (now_ms - this->due_ms) < 0)
+    if (this->pending == 0 || (int32_t) (now_ms - this->due_ms) < 0)
       return Step::WAIT;
-    if (busy && now_ms - this->due_ms < kLibWinGiveUpMs)
+    if (now_ms - this->due_ms >= kLibWinGiveUpMs) {
+      this->pending = 0;
+      return Step::DROP;
+    }
+    if (busy)
       return Step::WAIT;
-    this->waiting = false;
-    return busy ? Step::DROP : Step::SHOW;
+    this->pending--;
+    return Step::SHOW;
   }
 };
 

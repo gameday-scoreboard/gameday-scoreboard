@@ -772,9 +772,36 @@ static void test_win() {
   CHECK(w.step(due + kLibWinGiveUpMs - 1, true) == Step::WAIT);
   CHECK(w.step(due + kLibWinGiveUpMs, true) == Step::DROP);
   CHECK(w.step(due + kLibWinGiveUpMs + 1, false) == Step::WAIT);
+  // Past the limit with no tick in between (a picture in the owner's list
+  // had the screen): the first tick finds it free, and the win is still let go.
+  LibWin late;
+  CHECK(late.won(9, 1000));
+  CHECK(late.step(1000 + kLibWinAfterMs + kLibWinGiveUpMs + 5000, false) == Step::DROP);
+  CHECK(late.step(1000 + kLibWinAfterMs + kLibWinGiveUpMs + 6000, false) == Step::WAIT);
+  // Two favorites win before the first picture is up: a picture each, and
+  // the second win's own show is waited for too.
+  LibWin two;
+  CHECK(two.won(11, 1000));
+  CHECK(two.won(12, 3000));
+  CHECK(!two.won(11, 3500) && two.pending == 2);  // the first one drawn again after the second
+  CHECK(two.step(1000 + kLibWinAfterMs, false) == Step::WAIT);
+  CHECK(two.step(3000 + kLibWinAfterMs, false) == Step::SHOW);
+  CHECK(two.step(3000 + kLibWinAfterMs + 12000, false) == Step::SHOW);
+  CHECK(two.step(3000 + kLibWinAfterMs + 24000, false) == Step::WAIT);
+  // No more wait at once than kLibWinQueue.
+  LibWin many;
+  for (uint32_t e = 21; e <= 26; e++)
+    CHECK(many.won(e, 1000));
+  CHECK(many.pending == kLibWinQueue);
+  // A final nobody saw (the screen dark, a page picked) is remembered and
+  // brings no picture, nor when it is drawn again with the screen back on.
+  LibWin dark;
+  CHECK(!dark.won(31, 1000, false));
+  CHECK(!dark.won(31, 2000, true) && dark.pending == 0);
+  CHECK(dark.step(10 * 1000, false) == Step::WAIT);
   // A longer wait for the plain final, and the millisecond clock going round.
   LibWin r;
-  CHECK(r.won(7, 0xFFFFF000u, 10 * 1000));
+  CHECK(r.won(7, 0xFFFFF000u, true, 10 * 1000));
   CHECK(r.step(0xFFFFFFFFu, false) == Step::WAIT);
   CHECK(r.step(0xFFFFF000u + 10 * 1000, false) == Step::SHOW);
 }

@@ -144,13 +144,16 @@ void GamedayComponent::library_hide_() {
 
 // The owner's team won the game on the board (emit_): a picture with After
 // your team wins on comes up once the win's own show is over (library_tick_).
-void GamedayComponent::library_won_(const std::string &event_id) {
+// seen: somebody could see the final. One read with the screen dark or a
+// page picked is only remembered, so a later redraw of it brings no picture.
+void GamedayComponent::library_won_(const std::string &event_id, bool seen) {
   LibView *v = this->lib_view_;
-  if (v == nullptr || !this->library_playing_())
+  if (v == nullptr)
     return;
   // With Celebrations off the plain final has the board first.
   const bool off = this->celebrations() == ::espn::CelebLevel::OFF;
-  if (v->win.won(::espn::spot_event(event_id), millis(), off ? ::espn::kPlainFinalMs : ::espn::kLibWinAfterMs))
+  if (v->win.won(::espn::spot_event(event_id), millis(), seen && this->library_playing_(),
+                 off ? ::espn::kPlainFinalMs : ::espn::kLibWinAfterMs))
     ESP_LOGI(TAG, "After your team wins: event %s, a picture follows the win", event_id.c_str());
 }
 
@@ -408,7 +411,7 @@ void GamedayComponent::library_tick_() {
   // After your team wins: over the board like Show now, for the picture's
   // time, once the win's show is over and no game is on. It plays in the
   // picture card's place, so Show between games has to be on.
-  if (v->win.waiting) {
+  if (v->win.pending != 0) {
     const bool busy = !this->card_between_(now, true) || this->sport_.wins.n != 0 || this->walk_off_win_ms_ != 0;
     LibItem won;
     const int any = busy ? 0 : this->media_->try_next_with(v->win.last_id, ::espn::LIB_WIN, won);
@@ -418,6 +421,7 @@ void GamedayComponent::library_tick_() {
       case ::espn::LibWin::Step::SHOW:
         if (any == 0 || !this->card_on(::espn::Card::PICTURE)) {
           ESP_LOGI(TAG, "After your team wins: %s", any == 0 ? "no picture has it on" : "Show between games is off");
+          v->win.pending = 0;  // nor for any other win waiting
           break;
         }
         v->win.last_id = won.id;
@@ -425,7 +429,7 @@ void GamedayComponent::library_tick_() {
         this->library_now_(won.id);
         return;
       case ::espn::LibWin::Step::DROP:
-        ESP_LOGI(TAG, "After your team wins: the screen stayed busy, no picture for this win");
+        ESP_LOGI(TAG, "After your team wins: the screen stayed busy for 10 minutes, no picture");
         break;
       default:
         break;
