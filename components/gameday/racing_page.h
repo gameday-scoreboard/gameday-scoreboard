@@ -465,6 +465,16 @@ struct F1PageState {
   uint32_t look_ms{0};
 };
 
+// f1_begin, and the dots with it: the same drivers come back in the next
+// session, and theirs would start from where the last one left them.
+inline void f1_begin(F1Race &r, F1PageState &ps, RacingId comp, F1Kind kind) {
+  if (r.comp != comp) {
+    for (F1Glide &g : ps.car)
+      g = F1Glide{};
+  }
+  f1_begin(r, comp, kind);
+}
+
 // The page select moved to or from F1 because the panel did it (the boot's
 // restore), not somebody's pick: pages/f1.yaml's callback skips it.
 // sin(a) to within 0.06, from two parabolas: enough for a 3 pixel wave, and
@@ -648,9 +658,10 @@ inline void f1_track_map(F1Frame &f, const F1PageIn &in, F1PageState &ps, bool t
     float d = target - g.frac;
     d -= std::floor(d + 0.5f);
     if (g.frac < 0 || std::fabs(d) > 0.25f)
-      g.frac = target - std::floor(target);
+      g.frac = target;
     else
       g.frac += d * 0.35f;
+    g.frac -= std::floor(g.frac);  // back over the start line it would go under 0, which means not drawn yet
     ps.fit.at(g.frac, lx[i], ly[i]);
   }
   // Side by side: from the front, a car on top of the car ahead steps off

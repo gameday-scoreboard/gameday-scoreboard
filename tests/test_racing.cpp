@@ -1405,6 +1405,43 @@ static void test_track_back_to_front() {
   }
 }
 
+// A dot that slips back over the start line keeps gliding.
+static void test_track_start_line() {
+  F1Race r = field(2);
+  r.lap_ms = 1000;
+  r.lap_len_ms = 100000;
+  const int32_t gaps[] = {-1, 1000};
+  read_all(r, 1000, gaps);
+  F1PageState ps;
+  draw_track_frame(r, ps, 3000);  // the leader at .02, the second at .01
+  CHECK(std::fabs(ps.car[1].frac - .01f) < 0.00001f);
+  const int32_t back[] = {-1, 7000};
+  read_all(r, 3000, back);
+  draw_track_frame(r, ps, 3000);  // toward -.05: 35% of the .06, to -.011
+  CHECK(std::fabs(ps.car[1].frac - .989f) < 0.00001f);
+  draw_track_frame(r, ps, 3000);  // 35% of the .039 left, not all of it
+  CHECK(std::fabs(ps.car[1].frac - .97535f) < 0.00001f);
+}
+
+// The next session has the same drivers: no dot or trail comes along. The
+// same session read again keeps them.
+static void test_track_next_session() {
+  F1Race r = field(3);
+  r.comp = 7;
+  r.lap_ms = 1000;
+  r.lap_len_ms = 100000;
+  F1PageState ps;
+  draw_track_frame(r, ps, 21000);
+  draw_track_frame(r, ps, 21000);
+  f1_begin(r, ps, 7, F1Kind::RACE);
+  CHECK_EQ((int) r.n, 3);
+  CHECK(ps.car[0].id == 100 && ps.car[0].nt > 0);
+  f1_begin(r, ps, 8, F1Kind::RACE);
+  CHECK_EQ((int) r.n, 0);
+  for (const F1Glide &g : ps.car)
+    CHECK(g.id == 0 && g.frac < 0 && g.nt == 0);
+}
+
 static void test_director() {
   F1Race r = field(10);
   int32_t gaps[10] = {-1, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000};
@@ -2042,6 +2079,8 @@ int main() {
   test_track_split();
   test_track_swap();
   test_track_back_to_front();
+  test_track_start_line();
+  test_track_next_session();
   test_director();
   test_overtake_rules();
   test_schedule();
