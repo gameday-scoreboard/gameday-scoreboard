@@ -8793,7 +8793,13 @@ test("clock page: Weather is a switch for every look, and asks for the town", as
   await expect(row).toBeVisible();
   expect((await deviceState(request)).clkwx).toBe(true);
   // With a town there is nothing to ask
-  await reset(request, { clklook: 0, clkwx: true, town: "Coppell" });
+  // A town the lookup didn't find has no weather either
+  await reset(request, { clklook: 0, clkwx: true, town: "Xyzzyville", wx: { place: "", lookup: 200, read: 0, wait_s: 0 } });
+  await page.reload();
+  await expect(row.locator(".sw")).toHaveAttribute("aria-checked", "true");
+  await expect(town).toBeVisible();
+  // With a town found there is nothing to ask
+  await reset(request, { clklook: 0, clkwx: true, town: "Coppell", wx: { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 200, wait_s: 0 } });
   await page.reload();
   await expect(row.locator(".sw")).toHaveAttribute("aria-checked", "true");
   await expect(town).toBeHidden();

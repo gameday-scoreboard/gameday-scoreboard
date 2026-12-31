@@ -321,6 +321,10 @@ inline constexpr const char *kClkWx[8][8] = {
     {"...www....", ".wwwwwww..", "wwwwwwwwww", ".ggggoggg.", "....oo....", "...oooo...", "....oo....", "....o....."},
 };
 constexpr int kClkWxW = 10, kClkWxH = 8;
+// weather.h's WxIcon by number, for the looks, which don't include it
+// (gameday.cpp checks each against it)
+constexpr uint8_t kClkWxCloud = 0, kClkWxSun = 1, kClkWxMoon = 2, kClkWxPart = 3, kClkWxFog = 4, kClkWxRain = 5,
+                  kClkWxSnow = 6, kClkWxStorm = 7;
 // ink: every part in one color, for a look with one of its own (0 for the
 // weather's colors)
 inline void clk_wx_icon(ClkFrame &f, int x0, int y0, uint8_t icon, int scale, uint32_t ink) {
@@ -381,6 +385,18 @@ inline void clk_wx_line(ClkFrame &f, int cx, int y, const char *s, const ClkNow 
   const int w = clk_text_w(s, font) + gap + clk_wx_w(t, font);
   clk_text(f, cx - w / 2, y, s, rgb, font);
   clk_wx(f, cx - w / 2 + clk_text_w(s, font) + gap, y, t, rgb, font, ink);
+}
+
+// Whether the looks have weather to show, and which: the switch on, a town
+// the lookup found, and a forecast new enough to show. Without all three a
+// look keeps its layout without weather. A clear sky's icon is the moon's
+// before the sunrise the looks draw by (ClkNow::sun, set first) and from its
+// sunset on.
+inline void clk_weather(ClkNow &t, bool on, bool place, bool fresh, int temp, uint8_t day_icon, uint8_t night_icon) {
+  t.wx = on && place && fresh;
+  t.temp = temp;
+  const int minute = t.hour * 60 + t.minute;
+  t.icon = minute < t.sunrise || minute >= t.sunset ? night_icon : day_icon;
 }
 
 // The 64 wide screen's line: "WED 23" and the weather, which takes AM or PM's

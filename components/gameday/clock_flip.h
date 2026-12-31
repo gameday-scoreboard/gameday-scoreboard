@@ -114,13 +114,12 @@ inline uint32_t clk_flip(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
       clk_text(f, 0, 52, s, kText, ClkFont::F8);
       clk_text(f, 54, 52, t.ampm(), kText, ClkFont::F8);
     } else if (f.h >= 128) {
-      clk_text_mid(f, 64, 88, clk_day(t.wday), kText, ClkFont::F16);
       if (t.wx) {
-        clk_rect(f, 0, 84, f.w - 1, f.h - 1, 0);
         snprintf(s, sizeof(s), "%.3s %s %d %s", clk_day(t.wday), clk_month(t.month), t.mday, t.ampm());
         clk_text_mid(f, 64, 87, s, kText, ClkFont::F16);
         clk_wx_big(f, 64, 108, t, kText);
       } else {
+        clk_text_mid(f, 64, 88, clk_day(t.wday), kText, ClkFont::F16);
         snprintf(s, sizeof(s), "%s %d  %s", clk_month(t.month), t.mday, t.ampm());
         clk_text_mid(f, 64, 107, s, kText, ClkFont::F16);
       }

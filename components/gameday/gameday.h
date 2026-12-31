@@ -1886,13 +1886,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   int wx_status_{-1};         // the last forecast read's status, 0 no answer, -1 none yet
   // millis() of the last good forecast read, 0 = none this boot. Written by
   // the main loop; the web server task reads it for the ages (ages_json_).
-  // The weather the Clock's looks show (clock_now), worked out once a second.
-  // The main loop's alone.
+  uint32_t wx_read_ms_{0};
+  // The forecast's temperature and weather code for the Clock's looks
+  // (clock_now), copied out once a second. The main loop's alone.
   uint32_t clk_wx_ms_{0};  // when; 0 not yet
   int16_t clk_wx_temp_{0};
   uint8_t clk_wx_code_{0};
-  bool clk_wx_on_{false};
-  uint32_t wx_read_ms_{0};
   bool wx_reread_{false};     // read the forecast again now: a new day, or a new time zone
   // Written by the main loop; the web server task reads both for the ages
   // (ages_json_, wx_wait_s_).

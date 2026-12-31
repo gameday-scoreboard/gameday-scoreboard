@@ -101,14 +101,12 @@ inline uint32_t clk_bulbs(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
       if (t.wx) {
         clk_date(s, sizeof(s), t);
         clk_text_mid(f, 64, 14, s, kClkPaint, ClkFont::F16);
+        clk_wx_line(f, 64, 98, t.ampm(), t, kClkPaint, ClkFont::F16, 0);
       } else {
         clk_text_mid(f, 64, 14, clk_day(t.wday), kClkPaint, ClkFont::F16);
-      }
-      snprintf(s, sizeof(s), "%s %d  %s", clk_month(t.month), t.mday, t.ampm());
-      if (t.wx)
-        clk_wx_line(f, 64, 98, t.ampm(), t, kClkPaint, ClkFont::F16, 0);
-      else
+        snprintf(s, sizeof(s), "%s %d  %s", clk_month(t.month), t.mday, t.ampm());
         clk_text_mid(f, 64, 98, s, kClkPaint, ClkFont::F16);
+      }
       clk_rect(f, 10, 32, f.w - 11, 32, 0x6A6650);
       clk_rect(f, 10, 93, f.w - 11, 93, 0x6A6650);
     } else if (f.w < 192) {

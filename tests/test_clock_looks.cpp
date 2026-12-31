@@ -746,8 +746,8 @@ static ClkNow with_wx(ClkNow t, int temp, uint8_t icon) {
   t.icon = icon;
   return t;
 }
-// weather.h's WxIcon
-constexpr uint8_t kCloud = 0, kSun = 1, kPart = 3, kRain = 5, kSnow = 6, kStorm = 7;
+constexpr uint8_t kCloud = kClkWxCloud, kSun = kClkWxSun, kMoon = kClkWxMoon, kPart = kClkWxPart, kRain = kClkWxRain,
+                  kSnow = kClkWxSnow, kStorm = kClkWxStorm;
 
 // Every icon, and the widest and narrowest temperatures a town has: a look
 // coming up covers the page before, and nothing lands outside the picture.
@@ -818,6 +818,38 @@ static void test_weather_changes() {
       }
       CHECK(s.margin_kept(), "%s %dx%d drew outside the picture as the weather changed", kNames[look], z[0], z[1]);
     }
+}
+
+// What clock_now() gives the looks. Weather needs all three: the switch on,
+// a town the lookup found, and a forecast new enough to show. Dec 23 in
+// Dallas: sunrise 7:26 AM (446), sunset 5:26 PM (1046). A clear sky is the
+// moon's up to 7:25 AM and from 5:26 PM, the sun's between.
+static void test_weather_rules() {
+  for (int i = 0; i < 8; i++) {
+    const bool on = i & 1, place = i & 2, fresh = i & 4;
+    ClkNow t = when(hms(12, 0, 0));
+    clk_weather(t, on, place, fresh, 55, kSun, kMoon);
+    CHECK(t.wx == (i == 7), "switch %d, town found %d, forecast fresh %d: weather is %d", on, place, fresh, t.wx);
+  }
+  static const struct {
+    int h, m;
+    uint8_t icon;
+  } kTimes[] = {{0, 0, kMoon}, {7, 25, kMoon}, {7, 26, kSun}, {12, 0, kSun}, {17, 25, kSun}, {17, 26, kMoon}, {23, 59, kMoon}};
+  for (const auto &at : kTimes) {
+    ClkNow t = when(hms(at.h, at.m, 30));
+    t.sun(446, 1046);
+    clk_weather(t, true, true, true, -7, kSun, kMoon);
+    CHECK(t.icon == at.icon && t.temp == -7 && t.wx, "%d:%02d: icon %d, %d degrees", at.h, at.m, (int) t.icon, t.temp);
+  }
+  // With no sunrise or sunset in the forecast the looks draw by 6:30 and 6:30
+  ClkNow t = when(hms(6, 29, 0));
+  clk_weather(t, true, true, true, 40, kRain, kRain);
+  CHECK(t.icon == kRain, "rain is rain by night too");
+  clk_weather(t, true, true, true, 40, kSun, kMoon);
+  CHECK(t.icon == kMoon, "6:29 AM with no sunrise known is icon %d", (int) t.icon);
+  t = when(hms(6, 30, 0));
+  clk_weather(t, true, true, true, 40, kSun, kMoon);
+  CHECK(t.icon == kSun, "6:30 AM with no sunrise known is icon %d", (int) t.icon);
 }
 
 // With the switch off, a temperature and an icon left in the time change
@@ -987,6 +1019,7 @@ int main() {
   test_weather_bounds();
   test_weather_changes();
   test_weather_off();
+  test_weather_rules();
   test_weather_place();
   test_sky_weather();
   test_sky_falls();

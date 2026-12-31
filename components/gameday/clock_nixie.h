@@ -110,14 +110,13 @@ inline void clk_nixie_back(ClkFrame &f, const ClkNixieLay &l, const ClkNow &t) {
   } else if (f.h >= 128) {
     const int y0 = l.y0 + l.th;
     clk_nixie_case(f, y0);
-    clk_text_mid(f, 64, y0 + 7, clk_day(t.wday), kText, ClkFont::F16);
-    snprintf(s, sizeof(s), "%s %d %s", clk_month(t.month), t.mday, t.ampm());
     if (t.wx) {
-      clk_rect(f, 16, y0 + 7, f.w - 17, f.h - 7, 0x0A0503);
       clk_date(s, sizeof(s), t);
       clk_text_mid(f, 64, y0 + 7, s, kText, ClkFont::F16);
       clk_wx_line(f, 64, y0 + 24, t.ampm(), t, kText, ClkFont::F16, kText);
     } else {
+      clk_text_mid(f, 64, y0 + 7, clk_day(t.wday), kText, ClkFont::F16);
+      snprintf(s, sizeof(s), "%s %d %s", clk_month(t.month), t.mday, t.ampm());
       clk_text_mid(f, 64, y0 + 24, s, kText, ClkFont::F16);
     }
   } else if (t.wx && f.w < 256) {

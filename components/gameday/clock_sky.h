@@ -67,8 +67,8 @@ inline void clk_sky_back(ClkFrame &f, const ClkSkyLay &l, const ClkNow &t) {
   // The sky, dark blue to day blue, warm near the ground at both ends
   const uint32_t top = clk_mix_rgb(0x01030E, 0x0E4C9C, day), bottom = clk_mix_rgb(0x060C26, 0x4E9AD0, day);
   // Gray under a cover of cloud, darker with rain in it
-  const bool rain = t.wx && (t.icon == 5 || t.icon == 7), snow = t.wx && t.icon == 6;
-  const bool cover = rain || snow || (t.wx && (t.icon == 0 || t.icon == 4));
+  const bool rain = t.wx && (t.icon == kClkWxRain || t.icon == kClkWxStorm), snow = t.wx && t.icon == kClkWxSnow;
+  const bool cover = rain || snow || (t.wx && (t.icon == kClkWxCloud || t.icon == kClkWxFog));
   if (cover)
     low *= 0.25f;
   for (int y = 0; y < f.h; y++) {
@@ -116,7 +116,7 @@ inline void clk_sky_back(ClkFrame &f, const ClkSkyLay &l, const ClkNow &t) {
     clk_disc(f, cx + 1.3f * s, cy + 1.2f * s, 1.1f * s, 0xBAB8AE);
   }
   // Clouds: heaps of round puffs, a shade darker underneath
-  if (cover || (t.wx && t.icon == 3)) {
+  if (cover || (t.wx && t.icon == kClkWxPart)) {
     const int n = cover ? f.w / (int) (18 * s) + 2 : f.w / (int) (44 * s) + 1;
     const uint32_t lit = clk_mix_rgb(0x20283C, rain ? 0x7C8696 : 0xE4EAF2, day), under = clk_mix_rgb(0x141A2A, rain ? 0x505A6C : 0xA4B0C4, day);
     for (int pass = 0; pass < 2; pass++)
@@ -130,8 +130,8 @@ inline void clk_sky_back(ClkFrame &f, const ClkSkyLay &l, const ClkNow &t) {
   }
 }
 
-// Rain, snow or a storm falling: WxIcon's RAIN, SNOW and STORM
-inline bool clk_sky_falls(const ClkNow &t) { return t.wx && t.icon >= 5 && t.icon <= 7; }
+// Rain, snow or a storm falling
+inline bool clk_sky_falls(const ClkNow &t) { return t.wx && (t.icon == kClkWxRain || t.icon == kClkWxSnow || t.icon == kClkWxStorm); }
 constexpr uint32_t kClkFallMs = 50;  // between two frames of it
 
 // One pixel of it, in the sky only: behind the stands, and never on the
@@ -148,7 +148,7 @@ inline void clk_sky_fall(ClkFrame &f, const ClkSkyLay &l, const ClkNow &t) {
   if (!clk_sky_falls(t))
     return;
   const int s = f.h >= 128 ? 2 : 1;
-  const bool snow = t.icon == 6;
+  const bool snow = t.icon == kClkWxSnow;
   const int n = f.w * f.h / (snow ? 90 : 75) / s;
   const float step = (float) (t.ms % 1000000u) / 50.0f;
   for (int i = 0; i < n; i++) {

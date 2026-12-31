@@ -3680,7 +3680,7 @@ $("#clkCtls").hidden = S.clklook === undefined;  // firmware from before the loo
 clkLook();
 $("#clkDateRow").hidden = S.clkdate === undefined || S.clklook !== 0;  // Digital's own
 $("#clkWxRow").hidden = S.clkwx === undefined;  // firmware from before the switch
-$("#clkTown").hidden = !S.clkwx || !!S.town;  // on with no town, the looks have no weather to show
+$("#clkTown").hidden = !S.clkwx || !!(S.wx && S.wx.place);  // on with no town found, the looks have no weather to show
 const turns = $(".showcard").classList.contains("turns");
 const box = $("#pageTown");
 const uses = turns ? rotSaved().some((r) => r.k === "weather" || (r.k === "flights" && !!S.fl)) : wx || fl;

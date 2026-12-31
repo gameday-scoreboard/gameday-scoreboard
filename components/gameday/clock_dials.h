@@ -172,9 +172,8 @@ inline void clk_wall_back(ClkFrame &f, ClkKeep &k, const ClkNow &t, const ClkDia
   if (f.w < 192) {
     clk_calendar(f, k, t, x0 + 10, 2, 44, t.wx ? 47 : 60);
     if (t.wx) {
-      char d[4];
-      snprintf(d, sizeof(d), "%.3s", clk_day(t.wday));
-      clk_wx_line(f, x0 + 32, 51, d, t, 0xD8D0B8, ClkFont::F12, 0);
+      snprintf(s, sizeof(s), "%.3s", clk_day(t.wday));
+      clk_wx_line(f, x0 + 32, 51, s, t, 0xD8D0B8, ClkFont::F12, 0);
     }
     return;
   }

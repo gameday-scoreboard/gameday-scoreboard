@@ -9170,23 +9170,24 @@ bool GamedayComponent::clock_now(::espn::ClkNow &t) {
   // The weather, worked out once a second: the page asks 20 times in one, and
   // the forecast with the station's reading in it is a big thing to copy.
   const uint32_t ms = millis();
-  if (this->clk_wx_ms_ == 0 || ms - this->clk_wx_ms_ >= 1000) {
+  // The one the Weather card shows: none with no town found, before the first
+  // read, or once the last good read is too old (kWxFreshMs)
+  const bool on = this->wake_.clock_wx != 0, fresh = this->wx_fresh_();
+  if (on && fresh && (this->clk_wx_ms_ == 0 || ms - this->clk_wx_ms_ >= 1000)) {
     this->clk_wx_ms_ = ms == 0 ? 1 : ms;
-    // The one the Weather card shows: none with no town, before the first
-    // read, or once the last good read is too old (kWxFreshMs)
-    this->clk_wx_on_ = this->wake_.clock_wx != 0 && this->wx_place_known_() && this->wx_fresh_();
-    if (this->clk_wx_on_) {
-      const ::espn::WxForecast w = this->wx_now_();
-      this->clk_wx_temp_ = (int16_t) ::espn::wx_deg(w.t10, this->wx_fahrenheit_());
-      this->clk_wx_code_ = w.code;
-    }
+    const ::espn::WxForecast w = this->wx_now_();
+    this->clk_wx_temp_ = (int16_t) ::espn::wx_deg(w.t10, this->wx_fahrenheit_());
+    this->clk_wx_code_ = w.code;
   }
-  t.wx = this->clk_wx_on_;
-  t.temp = this->clk_wx_temp_;
-  // The moon for a clear sky once the sun the look draws has set
-  static_assert((int) ::espn::WxIcon::STORM == 7, "clock_ink.h's kClkWx has a picture for each WxIcon, in its order");
-  const int minute = now.hour * 60 + now.minute;
-  t.icon = (uint8_t) ::espn::wx_icon(this->clk_wx_code_, minute < t.sunrise || minute >= t.sunset);
+  using ::espn::WxIcon;
+  static_assert((uint8_t) WxIcon::CLOUD == ::espn::kClkWxCloud && (uint8_t) WxIcon::SUN == ::espn::kClkWxSun &&
+                    (uint8_t) WxIcon::MOON == ::espn::kClkWxMoon && (uint8_t) WxIcon::PART == ::espn::kClkWxPart &&
+                    (uint8_t) WxIcon::FOG == ::espn::kClkWxFog && (uint8_t) WxIcon::RAIN == ::espn::kClkWxRain &&
+                    (uint8_t) WxIcon::SNOW == ::espn::kClkWxSnow && (uint8_t) WxIcon::STORM == ::espn::kClkWxStorm,
+                "clock_ink.h names each WxIcon by its number, and kClkWx has their pictures in that order");
+  ::espn::clk_weather(t, on, this->wx_place_known_(), fresh, this->clk_wx_temp_,
+                      (uint8_t) ::espn::wx_icon(this->clk_wx_code_, false),
+                      (uint8_t) ::espn::wx_icon(this->clk_wx_code_, true));
   return true;
 }
 

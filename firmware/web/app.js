@@ -3939,7 +3939,7 @@ const homeColleges = (state) => {
     clkLook();
     $("#clkDateRow").hidden = S.clkdate === undefined || S.clklook !== 0;  // Digital's own
     $("#clkWxRow").hidden = S.clkwx === undefined;  // firmware from before the switch
-    $("#clkTown").hidden = !S.clkwx || !!S.town;  // on with no town, the looks have no weather to show
+    $("#clkTown").hidden = !S.clkwx || !!(S.wx && S.wx.place);  // on with no town found, the looks have no weather to show
     // While the list goes round, the box is there only to ask: for a list
     // with the Weather or Flights in it and no town, or one the panel guessed.
     const turns = $(".showcard").classList.contains("turns");
