@@ -505,7 +505,7 @@ void GamedayComponent::library_tick_() {
         case ::espn::LibTime::Step::LATE:
           ESP_LOGI(TAG, "A time of day: %s had no free screen for %d minutes (%s), \"%s\" waits a day", at,
                    (int) ::espn::kLibTimeLate,
-                   busy ? "a game, another page, a dark screen or Show between games off" : "another picture was up",
+                   busy ? "the board was busy or Show between games off" : "another picture was up",
                    timed.name);
           break;
         default:
