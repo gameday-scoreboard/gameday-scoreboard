@@ -1,2 +1,1 @@
 - fix: 🏈 The **Game leaders** card still gets its halftime turn when **Keep score**, a picture or a dark screen covered the board
-- summary: The Game leaders card keeps its halftime turn when something else was on the screen, plus small fixes to weather, scoring plays and rare planes.
