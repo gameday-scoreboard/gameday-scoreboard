@@ -12622,11 +12622,12 @@ static void test_kickoff_weather() {
   CHECK(wx_read_may_start(true, true, true));  // a picked page reads no ESPN
 
   // A live game holds the forecast until it ends, but not the place's first
-  // one, nor the Weather page's (12/5: a town typed mid-game had its place
-  // and no weather until the final).
+  // one, nor a page's that shows the weather: the Weather page, or the Clock
+  // with its weather (12/5: a town typed mid-game had its place and no weather
+  // until the final).
   CHECK(wx_live_holds(true, false, false));   // a later forecast, mid-game
   CHECK(!wx_live_holds(true, false, true));   // the new town's first
-  CHECK(!wx_live_holds(true, true, false));   // the Weather page up
+  CHECK(!wx_live_holds(true, true, false));   // a page with the weather up
   CHECK(!wx_live_holds(false, false, false)); // no game live
 }
 

@@ -3,3 +3,4 @@
 - try: Turn Weather off again. The temperature and the picture go away and each Look is as it was.
 - bench: Weather on every look on real 64x64, 128x128, 192x64 and 256x64 screens, below zero and over 100 degrees, with nothing cut off.
 - bench: Free memory holds steady overnight with Ballpark sky up and rain forced.
+- bench: With Weather on, keep the Clock up from a playlist through a favorite's live game for over half an hour. The temperature and the sky keep updating, and the weather stays on the clock.

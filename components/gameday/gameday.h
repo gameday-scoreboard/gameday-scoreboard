@@ -1920,6 +1920,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
                                  this->wx_waiting_());
   }
   bool wx_shown_() const;    // the same, with the clock set or not
+  bool wx_live_held_() const;  // a followed live game holds the read back (weather.h wx_live_holds)
   bool wx_waiting_() const;  // a failed lookup or forecast read waits to try again
   bool wx_forecast_due_() const;
   // The weather stations' reports (weather_station.h), read between

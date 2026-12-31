@@ -9069,8 +9069,16 @@ bool GamedayComponent::wx_shown_() const {
   // clock_wants_wx_).
   return (this->weather_on() || this->wxp_on_ || this->fl_wants_wx_() || this->clock_wants_wx_() ||
           this->walk_home_up_()) &&
-         this->wx_place_known_() && !this->demo_playing_() &&
-         !::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0);
+         this->wx_place_known_() && !this->demo_playing_() && !this->wx_live_held_();
+}
+
+bool GamedayComponent::wx_live_held_() const {
+  // The Clock with its weather counts as a page up the way the Weather page
+  // does: from a playlist, or kept up over a game, it is on screen while a
+  // followed game is live, and its temperature and sky would stand still
+  // until the final and come off after three hours (kWxFreshMs).
+  return ::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_ || this->clock_wants_wx_(),
+                               this->wx_read_ms_ == 0);
 }
 
 bool GamedayComponent::clock_wants_wx_() const {
@@ -11953,8 +11961,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
       JsonObject wt = wx["trouble"].to<JsonObject>();
       put_trouble(wt, wx_trouble, this->net_.net(), this->wx_wait_s_());
     }
-    if (this->weather_on() &&
-        ::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0))
+    if (this->weather_on() && this->wx_live_held_())
       wx["held"] = true;
     if (this->nws_here_() && this->nws_.status != -1)
       wx["nws"] = this->nws_.status;
