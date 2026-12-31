@@ -730,6 +730,14 @@ static const F1Text *tower_text(const Page &p, const char *s) {
   return nullptr;
 }
 
+// The safety car border's pixels down the right edge of a 192x64 page.
+static int side_yellow(const Page &p) {
+  int n = 0;
+  for (int y = 0; y < 64; y++)
+    n += p.px[y * 192 + 191] == f1_565(kF1Yellow);
+  return n;
+}
+
 static void test_three_wide() {
   F1Frame probe;
   probe.w = 192;
@@ -789,7 +797,20 @@ static void test_three_wide() {
           CHECK(t.y >= 2 && t.y + f1_cell_h(t.font) <= 62 && t.x + f1_text_w(t.s, t.font) <= 190);
       }
     }
+    a.r.flag = F1Flag::GREEN;
+    a.draw();
+    CHECK_EQ(side_yellow(a), 0);
   }
+  // A moment under a safety car has no border at any size, this one included
+  Page mo(192, 64, 14);
+  mo.r.flag = F1Flag::SC;
+  mo.d.playing.kind = F1MomentKind::OVERTAKE;
+  mo.d.playing.a = mo.r.car[2].id;
+  mo.d.playing.b = mo.r.car[3].id;
+  CHECK(mo.draw() == F1Screen::MOMENT);
+  CHECK_EQ(side_yellow(mo), 0);
+  CHECK(mo.px[0] != f1_565(kF1Yellow));
+
   // The tower: place, colour bar, code (yours in yellow), gap in seconds
   Page p(192, 64, 14);
   gaps(p.r, {800, 2400, 5100, 9000, 12300, 20000});
