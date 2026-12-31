@@ -312,6 +312,25 @@ static void test_quiet() {
   CHECK(blue(px(f, 64, 20)) < 14);
 }
 
+// An emergency's call sign is red, in the sky and in the words, for the
+// card's plane too.
+static void test_emergency() {
+  Scene sc;
+  scene(sc, 1);
+  sc.sky.p[0].emergency = true;
+  const char *name = plane_label(sc.sky.p[0]);
+  for (const auto &z : kSizes) {
+    const F1Frame f = draw(z, sc, lroundf(sc.sky.p[0].brg_deg), kNoon);
+    int n = 0;
+    for (int i = 0; i < f.nt; i++)
+      if (strcmp(f.t[i].s, name) == 0) {
+        n++;
+        CHECK(f.t[i].rgb == kFlRed);
+      }
+    CHECK(n >= 1);
+  }
+}
+
 // A plane's name stays off the planes above it; the one the words are about
 // keeps its name.
 static void test_names() {
@@ -396,6 +415,7 @@ int main() {
   test_polaris();
   test_turn();
   test_quiet();
+  test_emergency();
   test_words();
   test_side();
   test_names();

@@ -306,7 +306,7 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
         if (q != i) room = room && (tx > cx + half || tx + ww < cx - half || ty > cy + half / 3 || ty + 8 < cy - half / 2);
       }
       if (!room) continue;
-      f1_text(f, tx, ty, w, rgb_of(s, i)); box[n][0] = tx, box[n][1] = ww, box[n++][2] = ty;
+      f1_text(f, tx, ty, w, name_rgb(s, i)); box[n][0] = tx, box[n][1] = ww, box[n++][2] = ty;
     }
   }
 
@@ -324,14 +324,14 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
   } else alt_text(alt, sizeof alt, p, s.metric);
   if (best == s.card && s.route != nullptr) snprintf(rt, sizeof rt, "%s > %s", s.route->from, s.route->to);
   if (f.w < 128) {
-    f1_text(f, 1, 46, plane_label(p), rgb_of(s, best)); vr(f, 56, 48, p);
+    f1_text(f, 1, 46, plane_label(p), name_rgb(s, best)); vr(f, 56, 48, p);
     if (p.ground) snprintf(t, sizeof t, "On ground %s", w8); else if (up >= 70) strcpy(t, "Straight up");
     const bool look = s.look_ms / 3000 % 2 == 0; f1_text(f, 1, 55, look ? t : alt, look ? kFlCyan : kFlWhite);
     return;
   }
   flr_tight(alt);
   if (f.h >= 128) {
-    f1_text(f, 1, 0, plane_label(p), rgb_of(s, best), F1Font::F12);
+    f1_text(f, 1, 0, plane_label(p), name_rgb(s, best), F1Font::F12);
     f1_text(f, 128, 0, rt[0] ? rt : p.type, kFlWhite, F1Font::F12, F1Align::RIGHT);
   } else if (f.w >= 192) {
     f1_text(f, 84, 56, rt[0] ? rt : p.type, kFlLight);

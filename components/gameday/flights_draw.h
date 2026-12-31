@@ -23,6 +23,8 @@ inline uint32_t mix(uint32_t a, uint32_t b, float k) {
 }
 inline uint32_t tone(const Plane &p) { int v = vrate_dir(p.vrate_fpm); return p.emergency ? kFlRed : v > 0 ? UP : v < 0 ? DOWN : LEVEL; }
 inline uint32_t rgb_of(const FlScene &s, int i) { return i == s.card ? kFlGold : tone(s.sky->p[i]); }
+// Its call sign, red in an emergency even on the card's plane
+inline uint32_t name_rgb(const FlScene &s, int i) { return s.sky->p[i].emergency ? kFlRed : rgb_of(s, i); }
 constexpr float kHeavy = 1.18f;  // how much longer a heavy one is drawn
 inline bool heavy(const Plane &p) { return !strncmp(p.type, "B77", 3) || !strncmp(p.type, "B78", 3) || !strncmp(p.type, "A35", 3) || !strncmp(p.type, "A38", 3); }
 
