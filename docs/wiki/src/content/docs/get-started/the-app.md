@@ -99,6 +99,10 @@ What you reach for during a game. On iPhone this is the **Board**.
 - The mode, **Favorite teams** ("Only the teams you pick") or **Live games** ("Games on right now, in leagues you pick"), with the one switch that goes with it: **Only today's games** for Favorite teams, the leagues for Live games. The line under them says why the panel shows what it does, like "None of your teams are playing. Showing their next games." With no favorites it offers **Add a team**. On iPhone, with playlists, it has **Playing**; on Android **Playing** is in **Teams > Favorites**.
 - On Android, **Message**: type a few words and tap **Show**, and they cross the panel as a banner for 10 seconds, over whatever it shows. On iPhone the banner is in **Customize**, with the message card. See [Your own messages](/using/messages/).
 
+:::note[Coming in the next app update]
+On Android, **Keep score** is on **Home** too: the panel becomes the scoreboard for your own game, like cornhole or ping-pong, and the phone keeps the score. See [Keep score](/using/keep-score/). While a game is on, the top of **Home** says **Keeping score**, with the score and **Back to the game**. It shows once the panel's firmware has Keep score. The demo panel can play a game too.
+:::
+
 The panel's name is at the top. Tap it to switch to another panel, to add one, or, with two or more, to manage them.
 
 On Android, that menu starts with **Rename**. Type the new name and tap **Save**; leave the box empty to go back to the panel's own name. The name is the panel's **Nickname**, so every phone and the device page show it.
