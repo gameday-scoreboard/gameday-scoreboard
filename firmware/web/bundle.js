@@ -474,7 +474,7 @@ teams: [
 { name: "Other games", rows: [
 { id: "live", name: "Live games", icon: "live", say: "What the panel shows when Home is set to Live games.", words: "leagues sport random best game any switch rotate " + leagueWords, cards: ["liveCard"] },
 { id: "f1", name: "F1", icon: "flag", say: "What the panel shows on race weekends.", words: "formula race track driver", cards: ["f1Card"] },
-{ id: "golf", name: "Golf", icon: "golf", say: "What the panel shows during a tournament.", words: "pga lpga leaderboard course", cards: ["golfpCard"] },
+{ id: "golf", name: "Golf", icon: "golf", say: "What the panel shows during a tournament.", words: "pga lpga leaderboard course look spotlight broadcast", cards: ["golfpCard"] },
 { id: "ufc", name: "UFC", icon: "ufc", say: "Fight cards and the fighters you follow.", words: "fight fighter bout mma", cards: ["ufcCard"] },
 ] },
 { name: "More than one panel", rows: [
@@ -933,6 +933,12 @@ document.body.innerHTML = `
 </div>
 <div class="card" id="golfpCard" hidden>
 <div class="cbody">
+<div id="golfLookRow">
+<div class="pgsub">Look</div>
+<div class="looktiles" id="golfLookChips" role="group" aria-label="Golf look"></div>
+<p class="hint" id="golfLookHint"></p>
+</div>
+<div class="pgsub">Scenes</div>
 <p class="hint">Pick the scenes the Golf page shows. One stays on screen; more take turns.</p>
 <div class="ctl"><label>Leaderboard<small>Who leads and who's close behind, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
 <div class="ctl"><label>Your golfer<small>The first golfer you follow, while they are on the PGA Tour leaderboard: their place, score and today's round.</small></label><button class="sw" data-golfp="golfer" aria-label="Your golfer"></button></div>
@@ -1532,6 +1538,7 @@ const wide = matchMedia("(min-width: 900px)");
 let curPane = "";
 let curRow = "";  // the row whose page is open, "" for the list
 const paneOpens = {};
+let mirrorBack = null;  // draws the live picture when Home comes back, once the page is set up
 let offerLeft = null;  // Team up's card goes once it has said its piece
 const tabName = (k) => (PAGE.tabs.find((t) => t[0] === k) || ["", ""])[1];
 const ROWS = {};  // by address: the row, its button, its page
@@ -1691,6 +1698,7 @@ if (paneOpens[tab]) paneOpens[tab]();
 if (left === "teams/live" && here() !== left) leaveLive();
 if (left === "teams/playlists" && here() !== left) leaveLists();
 drawRows();
+if (mirrorBack) mirrorBack();
 paintBack();
 paintTabs();
 };
@@ -1904,6 +1912,7 @@ const y = finding.y;
 finding = null;
 $("#panes").hidden = false;
 $("#finder").hidden = true;
+if (mirrorBack) mirrorBack();
 $("#findOpen").setAttribute("aria-expanded", "false");
 scrollTo(0, y);
 };
@@ -2054,7 +2063,7 @@ return lbText(m);
 },
 flrad: Number, flface: Number, fllook: Number, fllooks: String, flside: Number, flempty: Number, fliss: (v) => v === "1", flevery: Number, flrx: String,
 flrare: Number, flkind: Number,
-golfscenes: String, golfmoments: (v) => v === "1",
+golfscenes: String, golflook: Number, golfmoments: (v) => v === "1",
 ufccards: String, ufcfighters: String,
 f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(), f1look: Number,
 live: (v) => v.split(",").filter(Boolean),
@@ -2464,7 +2473,7 @@ const e = ents[byName[name]];
 return e ? (e.value ?? e.state ?? "") : "";
 };
 const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather" };
-const mirror = { want: false, ms: PAGE.live.page, seq: "", timer: 0, busy: false, gone: false, lost: 0, shown: false, stale: false, dark: false, since: 0, buf: null, w: 0, h: 0 };
+const mirror = { want: false, ms: PAGE.live.page, seq: "", timer: 0, busy: false, gone: false, lost: 0, shown: false, stale: false, due: false, dark: false, since: 0, buf: null, w: 0, h: 0 };
 const saving = () => stateTimerPost || stateAgain || Object.keys(held).length > 0;
 const mirrorDark = (dark) => {
 if (dark === mirror.dark) return;
@@ -2486,7 +2495,8 @@ rowsSoon();
 };
 const mirrorDraw = () => {
 const { buf, w, h } = mirror;
-if (!buf) return;
+mirror.due = !!buf && !$("#board").clientWidth;
+if (!buf || mirror.due) return;
 const room = Math.max(160, $("#board").clientWidth - 16);
 const dpr = window.devicePixelRatio || 1;
 const fit = Math.min(room / w, PAGE.picture / h, 8);
@@ -2533,6 +2543,7 @@ g.fill();
 }
 }
 };
+mirrorBack = () => { if (mirror.due) mirrorDraw(); };
 const mirrorSay = () => {
 const old = !!S && !$("#board").classList.contains("away") && (S.captive || (S.misses || 0) >= 3);
 $("#mirrorTag").classList.toggle("old", mirror.lost > 1 || old);
@@ -3368,6 +3379,7 @@ town.onkeydown = (e) => { if (e.key === "Enter") postTown(); };
 const WX_OWN = { 1: ["Pirate Weather", "https://pirateweather.net/"], 2: ["Tomorrow.io", "https://www.tomorrow.io/weather-api/"] };
 const wxOwnName = () => (WX_OWN[S.wxsrc] || ["Your source"])[0];
 const wxKey = $("#wxKey");
+let wxKeyFor;  // the source the box is showing for
 const postWxKey = () => {
 const v = wxKey.value.trim();
 if (!v) return;
@@ -3399,6 +3411,8 @@ fillBox(town, S.town || "");
 $("#wxSrcCard").hidden = S.wxsrc === undefined;  // firmware from before the setting
 wxSrcPick();
 $("#wxKeyBox").hidden = !S.wxsrc;
+if (S.wxsrc !== wxKeyFor) wxKey.value = "";
+wxKeyFor = S.wxsrc;
 $("#wxKeyNew").hidden = !!S.wxkey_set;
 $("#wxKeySet").hidden = !S.wxkey_set;
 $("#wxKeyName").textContent = wxOwnName();
@@ -3496,6 +3510,8 @@ fl5: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBM
 fl6: "data:image/png;base64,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",
 fl7: "data:image/png;base64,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",
 fl8: "data:image/png;base64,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",
+golf1: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAJ1BMVEX////m4ub/sgDNys20trQ5xkEpiSkQWRD/KCn2HBgQTBAAGAgAAACHhywtAAABpElEQVR42u3WPW7DIBQAYF/hjRZMWXOODlW7eutWyVOGTo3UEzB48YjaE2QjK5O3DByq/Ab8kxhMGmcowsayxBd4vJek4JmtuBVA6XLgmar5SwUNmMaBM8QAkB85l6N+Hw2orkY12VwMDQFC3M0BLW3LEECpANCypd+xAJlaAS1DgOkYpAFtuAWmJrhVDAHiAXVZoNQAc0GEPsDmAChNEOXRTQLqvQf4GHDHiOB8jD0ARQAyGXuJJD9VJRGaSqQh8JJaCGMgcpoN32rAaAsGXA9wD7cFtpnAcXuXFfjjXAsYf6k+EHDcLAGq6qmqcn4b84G311xA5AHZ/w82ma0Qme2vgP3X4bCfun3Wdf1e/wQAFrgDASCwEB1grMY5gBqgESeiAdeF7tHAqZFEswzY2RXIqwDwgN7IVeCj0DE4A2YLzrBhiAIIaewKBlsQaStIBuwxOsAHUe5eLl52+RALyDNUx7gokXZ5mVhHAOsX0yrV6EsxrRqhCxMpBbDVGBZTNNBLZWwBvZE54GI16gyOiMG1akwDJqoxCrhYjaYg04D/anTtF1xTLAjZ9yMpAAAAAElFTkSuQmCC",
+golf2: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAXVBMVEXm5ubm4ub/ygD/sgB7eXtBQEr/KClKNABBNABBMABBLAAQMKw5LAA5KAAxKAAxJADeHCkxIAApIAAYGCAIIFIIHEoIGEGsFBAIFDkIEBgAEDEAECkADCkADCAAAADzq4Z5AAADUElEQVR42u2YfXviIAzAw+h8q85tvem0d37/j3mEhJdQWltrj/1xEQKhPk9+Ekizwa/CAl+FBQG0xq6/SKNBz5RSRj3R2Yr0aoWzFc3gdNLYnDIDj6eTwoaf2WI8rXBgi5s14ftbYyOlcbAGisKGn9mCADiwxc0uegDrGx/jnAGUskotBYAGXK8am1FXp7Qdr1dlm+0zBQFwYMuusAlt22ptetvamW690SrbbH+SGA6v2ITfhQX+FBbQhQXWhQXWgmcZJ+d+WcNGAGwWkQGADWwFwHYRGQDY/hiA240BLARN7ELW3m7Zjr4/FkAppwhgx/4JYLfDTiqaGkVLOzm6dbfYI9K/ANjBnv0TwH6PnZSb0iIt7eXo1t1ij0j/DsBO9gyg/xnAOQughwD25CV+/jjAuQNwEACHA3ZSfqrZJiNMg+0We4S3ngIvAQ45AJ0AHPQwgB4B0NkBBjrAmwB4Y9NMcMqKbWtEU7b993ulC+Anb3AUAEc0bT/iVCgaoynb/vu9MgBwJIDbjS9i5JDAYkea555UfH8cQDgLAsDLcREZSMVH+BAAH4vIAMAHfAqAz0VkAODzBwAUFrgVFmgKCwK8ShHPFXVzd61StNKwwU9HSu4MOACbHoxmAAB4N90DpLqJ9D2Ayqv4pewyYtgB5dqTAarKqUZkY2oS4NUDvJPwTmcBfDge3YFzdwcGQpBgyJMwAcBVZB4jDcHEM9A8vgO5ENiDmL0FMwAqjL9VjayM00M4eA1DIEL4bVDuR2DMNSybiIqn4kthQYDkDIjnirqJtVXWxIHXJ0nuDDiAOBWblbquMRFZbxfvLujLBIAKeyUBQioOOxBSMQJAbdIA8M+dBYC+qV1yqVgAvAaAsAP8CQAhHON3IAGIUrEE8CEAEv9LeR+8T/VoCDqpOA0BA/DLKAAkTicCVOkh7AkBp+LMLZgBYLIw9uQMqO4hHLyGQtMZeOY1LJuI/lfF917H/hWclGHPfB1HiYgB6vrF5KK6tyBR06riKgXI14RqNICaWBVXTbcqzpTlEcALSR4gLovG7sCYqpiyUGcHfPRVcBp2YMQZoJKw6lbFnZqwNwTN3DMw6u8CAdAkNe8MAPrx6RlQ7p/Go6riHMBT/zgtKn8BKDIYzHvRh4sAAAAASUVORK5CYII=",
 };
 const lookTiles = (host, opts, get, post) => {
 host.textContent = "";
@@ -3578,10 +3594,7 @@ const wxpUnit = chipRow($("#wxpUnitChips"), [[0, "Auto"], [1, "°F"], [2, "°C"]
 const wxpLine = chipRow($("#wxpLineChips"), [[0, "Takes turns"], [1, "High and low"], [2, "Rain and wind"], [3, "Next hours"], [4, "Humidity"], [5, "Sunset"]],
 () => S.wxline || 0, (v) => setGD({ wxline: v }));
 const wxSrcPick = chipRow($("#wxSrcChips"), [[0, "The usual sources"], [1, "Pirate Weather"], [2, "Tomorrow.io"]],
-() => S.wxsrc || 0, (v) => {
-wxKey.value = "";  // one box for both: a key typed for one never goes to the other
-setGD({ wxsrc: v });
-});
+() => S.wxsrc || 0, (v) => setGD({ wxsrc: v }));
 const flLookHome = lookTiles($("#flLookChips"),
 FL_LOOKS.map(([k, label, pic]) => [k, label, [pic]]),
 () => (S.fllooks || "").split(","), (k) => {
@@ -3822,22 +3835,37 @@ if (rows.length >= rotMax()) return full;
 return Object.assign({ rots: rotText(rows.concat([{ k, s: ROT_WORDS[k] ? 60 : 20 }]), doc) }, rotSaved(doc).length > 1 ? {} : { rot: 1 });
 });
 };
+const ROT_LOOK_MS = 700;
+const ROT_LOOKS = 12;
+let rotTap = 0;  // the last tap on a row, or on play: only that one's answer is told
+let rotTapped = "";  // what that row shows
 const rotKeep = async (i, k) => {
+const mine = ++rotTap;
+rotTapped = k;
 if (rotRows().length < 2 && !(rotOn() && S.rotgame && !S.rotrow)) return rotSaved().length && !rotOn() ? setGD({ rot: 1 }, { rotrow: 1 }) : undefined;
 rotSeen = 0;
 const ok = await setGD(Object.assign(rotOn() ? {} : { rot: 1 }, { rothold: i + 1 + ":" + k }), { rotrow: i + 1 });
 if (!ok) return;
-const kept = (doc) => doc.rothold && (rotSaved(doc)[doc.rotrow - 1] || {}).k === k;
+const kept = (doc) => doc.rothold && doc.rotwait !== "failed" && (rotSaved(doc)[doc.rotrow - 1] || {}).k === k;
 let doc = await panelNow();
 if (doc && !kept(doc)) {  // a busy panel gets a second look
 await pause(1500);
 doc = await panelNow();
 }
-if (!doc) return;
-toast(kept(doc) ? rotName(k) + " stays up until you press play"
+const scoring = (doc) => !!doc.keep && doc.keep.on;
+for (let n = 0; doc && kept(doc) && doc.rotwait === "loading" && !scoring(doc) && mine === rotTap && n < ROT_LOOKS; n++) {
+await pause(ROT_LOOK_MS);
+doc = await panelNow();
+}
+if (!doc || mine !== rotTap) return;
+toast(kept(doc) && scoring(doc) ? rotName(k) + " is up once the game you're keeping score of is over"
+: kept(doc) ? rotName(k) + (doc.rotwait === "loading" ? " is still loading. It stays up once it's there, until you press play." : " stays up until you press play")
+: doc.rotwait === "failed" ? rotName(k) + " couldn't be loaded, so it isn't up. Try again, or upload it again."
+: doc.rothold && doc.rotgame && !doc.rotrow ? "Your game has the panel. " + rotName(k) + " is back after the final."
 : "Your list just changed, so " + rotName(k) + " isn't kept up. Try again.");
 };
 $("#rotPlay").onclick = () => {
+rotTap++;
 if (!rotOn()) return setGD({ rot: 1 }, { rotrow: 1 });
 if (S.rothold) {
 rotSeen = -1;  // its time starts now
@@ -3892,6 +3920,8 @@ let rotWasDark = false;
 const rotNext = () => {
 const rows = rotRows();
 if (S.keep && S.keep.on) return rotOn() && rows.length > 1 ? "Waits until the game you're keeping score of is over" : "The game you're keeping score of has the panel";
+if (rotOn() && !S.rotrow && !S.rotgame && (S.rotwait === "nothing" || S.rotwait === "failed")) return rows.some((r) => r.k === "effects") ? "Effects comes back in a moment" : "Nothing in your list can show. Add something else.";
+if (rotAlone(rows) && S.rotwait === "loading") return "Loading the picture";
 if (rotAlone(rows) && !S.rothold && !(S.rotgame && !S.rotrow)) return "The only one in your list, so it stays up";
 if (!rotOn()) return "Your list isn't playing. Press play to start it.";
 if (S.rotgame && !S.rotrow) return "Your list goes on after the final";
@@ -4041,7 +4071,7 @@ rotGoes = null;
 };
 mk("▲", "Move up", () => swap(i - 1), i === 0);
 mk("▼", "Move down", () => swap(i + 1), i === rows.length - 1);
-mk("✕", "Take out", () => edit((all) => all.filter((_, k) => k !== i), (at) => (at === i ? -1 : at > i ? at - 1 : at)), rows.length === 1);
+mk("✕", "Take out", () => (r.k === rotTapped && rotTap++, edit((all) => all.filter((_, k) => k !== i), (at) => (at === i ? -1 : at > i ? at - 1 : at))), rows.length === 1);
 row.append(shot, what, mv, el("u"));
 host.appendChild(row);
 });
@@ -4264,9 +4294,19 @@ if (!on.size) return toast("Keep at least one scene on.");
 setGD({ golfscenes: GOLF_SCENES.filter((k) => on.has(k)).join(",") });
 };
 });
+const GOLF_LOOKS = ["", "The leader stands out and the rest race for the pin.", "A table like a golf broadcast's."];
+const golfLookNow = () => S.golflook || (S.golfpage && S.golfpage.look) || 0;
+const golfLook = lookTiles($("#golfLookChips"),
+[[1, "Spotlight", [LOOK_PICS.golf1]], [2, "Broadcast", [LOOK_PICS.golf2]]],
+golfLookNow, (v) => setGD({ golflook: v }));
 const renderGolfPage = () => {
 $("#golfpCard").hidden = !S.golfscenes;
 if (!S.golfscenes) return;
+$("#golfLookRow").hidden = S.golflook === undefined;
+if (S.golflook !== undefined) {
+golfLook();
+$("#golfLookHint").textContent = GOLF_LOOKS[golfLookNow()] || "";
+}
 const picked = golfPicked();
 document.querySelectorAll(".sw[data-golfp]").forEach((sw) => setOn(sw, picked.includes(sw.dataset.golfp), "aria-checked"));
 };
@@ -4780,6 +4820,13 @@ return at < 0 && fx.length === shown.length && fx[j] && fx[j].e === shown[j].e ?
 const waitText = (w) => (w < 60 ? w + " s" : w < 3600 ? w / 60 + " min" : w / 3600 + (w === 3600 ? " hour" : " hours"));
 const fxOptions = (name) => { const e = ents[byName[name]]; return (e && e.option) || []; };
 const fxMade = () => S && S.fxlists !== undefined;
+const fxFill = (host) => host.querySelectorAll("select[data-names]").forEach((s) => {
+const names = fxOptions(s.dataset.names);
+if (s.options.length > 1 || !names.length) return;
+const v = s.value, held = s.options[0] || null, at = names.indexOf(v);
+names.forEach((o, k) => { if (k !== at) s.insertBefore(el("option", null, o), k < at ? held : null); });
+s.value = v;
+});
 let fxSig = "";
 const renderFxLists = () => {
 $("#fxCard").hidden = !fxMade();
@@ -4795,8 +4842,9 @@ if (document.activeElement !== pick) pick.value = String(S.fxlist || 0);
 const sig = JSON.stringify(fxLists()) + "|" + (S.fxlist || 0) + "|" + fxOptions("Effect").length + "|" +
 fxOptions("Effect Palette").length + "|" + JSON.stringify(remoteTargets()) + "|" + remotePaired;
 const host = $("#fxListCtls");
-if (sig === fxSig || (document.activeElement && host.contains(document.activeElement) &&
-document.activeElement.matches("input, select"))) return;
+if (sig === fxSig) return;
+if (document.activeElement && host.contains(document.activeElement) &&
+document.activeElement.matches("input, select")) return fxFill(host);
 fxSig = sig;
 host.innerHTML = "";
 const ls = fxLists();
@@ -4886,8 +4934,9 @@ shown = shown.map((x, k) => (k === j ? Object.assign({}, x, patch) : x));
 };
 const top = el("div", "fxrow");
 top.appendChild(el("span", "fxnum", String(j + 1)));
-top.appendChild(sel("Effect", effects, e.e, (v) => set({ e: v })));
-top.appendChild(sel("Palette", palettes, e.p, (v) => set({ p: v })));
+const names = (s, entity) => { s.dataset.names = entity; return s; };
+top.appendChild(names(sel("Effect", effects, e.e, (v) => set({ e: v })), "Effect"));
+top.appendChild(names(sel("Palette", palettes, e.p, (v) => set({ p: v })), "Effect Palette"));
 r.appendChild(top);
 const slide = (label, key) => {
 const row = el("div", "fxrow fxslide");
@@ -5970,6 +6019,9 @@ const turns = (names) => card && !card.on ? "Off: " + names + ". Turn on Show be
 : msgHolds() ? names + ". The message card holds the board between games, so they wait for it." : names;
 const between = items.filter((it) => libRules(it) & 1);
 if (between.length) row("Between games", between, turns(between.map((it) => it.n).join(", ")));
+const won = items.filter((it) => libRules(it) & (L.rules || 1) & 2);
+const wonNames = won.map((it) => it.n).join(", ");
+if (won.length) row("After your team wins", won, card && !card.on ? "Off: " + wonNames + ". Turn on Show between games above." : wonNames);
 const morning = items.filter((it) => libRules(it) & (L.rules || 1) & 4);
 if (morning.length) row("Game day morning", morning, turns(morning.map((it) => it.n).join(", ")));
 const dated = items.filter((it) => libRules(it) & 16).sort((x, y) => x.m - y.m || x.d - y.d);
@@ -6085,6 +6137,7 @@ const libOn = () => !!(L && L.present);
 let libKnown = false;   // the panel answered for it, with a library or that it has none
 const LIB_RULES = [
 { bit: 1, name: "Between games", hint: "Takes turns with your cards between games." },
+{ bit: 2, name: "After your team wins", hint: "Comes up once after the final when one of your teams wins." },
 { bit: 4, name: "Game day morning", hint: "Takes turns from 6 AM to noon on a day one of your favorites plays, until kickoff." },
 { bit: 16, name: "On a date", hint: "Has every turn between games that day, each year." },
 ];
@@ -6864,11 +6917,15 @@ try {
 w = JSON.parse(sessionStorage.getItem(WANT_KEY) || "null");
 sessionStorage.removeItem(WANT_KEY);
 } catch (_) {}
-if (w && w.want && Date.now() - w.at < 10 * 60 * 1000 && !landedAs(w.want)(S))
+const want = w && Date.now() - w.at < 10 * 60 * 1000 ? w.want : null;
+if (!want) return;
+if (!landedAs(want)(S))
 toast("The panel restarted without that change. Try again.");
-else if (w && w.want && w.want.addr && !ownDone(S, w.want.addr) && Date.now() - w.at < 10 * 60 * 1000)
-ownOutcome(w.want.addr, false).then((end) => {
-if (end === "taken") toast("Something else on your Wi-Fi uses " + w.want.addr + ".local, so that address wasn't restored.");
+else if (want.addr === "" && S.addr)
+toast("The panel kept its own address. Remove it under Name and address.");
+else if (want.addr && !ownDone(S, want.addr))
+ownOutcome(want.addr, false).then((end) => {
+if (end === "taken") toast("Something else on your Wi-Fi uses " + want.addr + ".local, so that address wasn't restored.");
 else if (end !== "ok") toast("The restored address isn't working yet. Look under Name and address.");
 fetchState(true);
 });
@@ -6996,7 +7053,7 @@ if (typeof doc.panels === "number" && took("panels")) want.panels = (doc.rows ||
 if (typeof doc.big === "string" && took("big")) want.big = doc.big;
 if (typeof doc.serpentine === "boolean" && took("serpentine")) want.serpentine = doc.serpentine;
 const size = want.panels !== undefined && (!S || want.panels !== shapeOf(S));
-if (moves && addr) want.addr = addr;
+if (moves) want.addr = addr;  // "" takes the owner's address away
 if (here) {
 waitAtHome(ownUrl(S.name), "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page opens again at " + S.name + ".local when the panel is back.", want);
 toBoard();
@@ -7010,7 +7067,7 @@ if (moves) {
 const end = await ownOutcome(addr, here);
 if (here && (end === "ok" || !end)) { location.replace(ownUrl((end && addr) || S.name) + "/" + location.hash); return; }
 backupNote(note + (end === "taken" ? " Something else on your Wi-Fi uses " + addr + ".local, so its address wasn't restored."
-: end === "unsaved" ? " The panel couldn't save its address."
+: end === "unsaved" ? (addr ? " The panel couldn't save its address." : " The panel kept its own address. Remove it under Name and address.")
 : !end ? " The panel hasn't confirmed its address yet. Look under Name and address in a minute." : ""));
 }
 toast("Settings restored");
@@ -9681,6 +9738,7 @@ if (def.onValue) def.onValue(ents[e.id].value);
 }
 if (name === "Select Page" || name === "Effect" || /^Smart board row [1-4]$/.test(name || "")) renderPage();
 if ((name === "Effect" || name === "Effect Palette") && S) renderRemote();
+if ((name === "Effect" || name === "Effect Palette") && e.option && S) renderFxLists();
 switch (name) {
 case "Game Status": if (!first) scheduleState(150, false); break;
 case "Effect playlist": if (!first && S && S.fxlists !== undefined) scheduleState(150, false); break;

@@ -1,0 +1,1 @@
+- fix: 🏁 **F1** drops the sponsors from the Spanish, Hungarian and Dutch Grand Prix names and shows **BARCELONA-CATALUNYA GP** without cutting off the ending

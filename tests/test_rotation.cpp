@@ -65,6 +65,7 @@ static void test_text() {
     return all;
   };
   CHECK_TEXT(left_out("A=standings|30,clock|30,lib:0|20,;=x|1;B=clock|30"), "standings|30/lib:0|20/B/");
+  CHECK_TEXT(left_out("Mine=wether|60,clock|30"), "wether|60/");
   CHECK_TEXT(left_out(full), "");
   CHECK_TEXT(left_out(""), "");
   CHECK_TEXT(text_of(from("")), "");
@@ -226,6 +227,50 @@ static void test_bad() {
   CHECK(!rot_bad(RotBad{}, 0, 5));  // nothing failed in the first minute
   rot_bad_set(bad, kRotRows, 0);    // no such row
   CHECK(!rot_bad(bad, kRotRows, 0));
+}
+
+// What the state says while a tapped picture loads, when it won't, and when
+// nothing in the list can go up.
+static void test_wait_word() {
+  Panel a("A=lib:1|20,weather|10");
+  RotBad bad;
+  auto word = [&](bool loading) { return rot_wait_word(a.p, a.in.keep, bad, a.in.now, loading); };
+  CHECK_TEXT(word(false), "");  // before the first row
+  a.keep(0);
+  CHECK_TEXT(word(true), "loading");
+  CHECK_TEXT(word(false), "");
+  // It won't load: said at once, and while the others take turns
+  rot_bad_set(bad, 0, a.in.now);
+  CHECK_TEXT(word(false), "failed");
+  a.in.can = 0b10;
+  a.run(1);
+  CHECK(a.on == 1);
+  CHECK_TEXT(word(false), "failed");
+  a.in.now += 60 * 1000;  // tried again after a minute
+  CHECK_TEXT(word(true), "loading");
+  // One nobody asked to keep up is passed over without a word
+  rot_bad_set(bad, 0, a.in.now);
+  a.play();
+  CHECK_TEXT(word(false), "");
+  // Every picture deleted, kept up or not
+  Panel b("A=lib:1|20,lib:2|20");
+  auto none = [&]() { return std::string(rot_wait_word(b.p, b.in.keep, RotBad{}, b.in.now, false)); };
+  b.in.can = 0;
+  b.run(1);
+  CHECK(b.on == -1);
+  CHECK_TEXT(none(), "nothing");
+  b.in.keep = 1;
+  b.run(1);
+  CHECK_TEXT(none(), "nothing");
+  // A game that has the panel isn't that
+  b.in.game = true;
+  b.run(1);
+  CHECK_TEXT(none(), "");
+  // Nor is the moment after the row up is taken out
+  Panel c("A=weather|10,clock|10,flights|10");
+  c.run(1);
+  c.edit("A=clock|10,flights|10");
+  CHECK_TEXT(rot_wait_word(c.p, 0, RotBad{}, c.in.now, false), "");
 }
 
 static void test_hold() {
@@ -697,6 +742,7 @@ int main() {
   test_saved();
   test_order();
   test_bad();
+  test_wait_word();
   test_hold();
   test_game();
   test_show_now();

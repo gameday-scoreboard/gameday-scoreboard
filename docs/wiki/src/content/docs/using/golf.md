@@ -1,6 +1,6 @@
 ---
 title: "Golf"
-description: "PGA Tour, LPGA and DP World Tour golf leaderboards between games, and a Golf page with the race to the flag, the day's movers and your golfer."
+description: "PGA Tour, LPGA and DP World Tour golf leaderboards between games, and a Golf page in two looks, Spotlight and Broadcast, with the day's movers and your golfer."
 sidebar:
   order: 9.5
 ---
@@ -118,11 +118,43 @@ It shows the tours you picked on the **Golf leaderboard** card and the tours of 
 
 While the page is up, the panel reads the leaderboard as often as it does for the card: every five minutes while a round is being played.
 
+### Picking a look
+
+The leaderboard has two looks. Pick one under **Look** in **Golf** on the device page's Teams tab. It works on any panel size, and the panel shows it right away.
+
+- **Spotlight**: the leader stands out on a strip of course, as on the [card between games](#what-it-looks-like), and the rest race for the pin. Each has a fairway with their surname and score, and their ball sits as far from the pin as they are strokes behind; a golfer tied for the lead has their ball at the pin. When golfers tie for the lead, the one who got there first keeps the strip.
+
+  When scores change between two reads, you see it happen: a new leader rolls up into the strip and the old one drops into a lane, a birdie lights the golfer's name gold and a bogey flashes their score blue.
+- **Broadcast**: a table like the one on a golf broadcast. A bar along the top has the tournament's name, the round and a red **LIVE** while it's being played. Under it, each golfer has a row with their place, country flag, name, how many holes they've finished (**F** when the round is done; the LPGA and DP World Tour don't send it) and their total, on red under par and blue over. A golfer you follow has their name in their own color and an edge of it on the row. On a gold row the name is gold, and the edge stays.
+
+  A golfer alone in the lead gets a taller gold row, with their name and total in big type. During a tie for the lead the rows are all the same height, and every golfer tied has a gold row marked **T1**. When the tie fills the table, only the **T1** marks are gold and the top says how many there are, like **8 TIED AT -6**.
+
+  When scores change between two reads, the rows roll to the new order, the taller row slides open or closed, and each total that changed blinks for a few seconds.
+
+In both looks, scores that come in while the leaderboard is up wait for its next turn, so you see each change once. Two parts show them right away: the list beside the leaderboard on a 192x64 panel, and **Movers today** after it in Broadcast on 128x128 and 256x64.
+
+How many golfers each look shows:
+
+| Panel size | Spotlight | Broadcast | Starts on |
+| --- | --- | --- | --- |
+| 64x64 | Top three | Four | Spotlight |
+| 128x64 and 192x64 | Top three | Four | Spotlight |
+| 128x128 | Top six | Six | Broadcast |
+| 256x64 | Top six | Five, or six during a tie for the lead | Broadcast |
+
+Until you pick, the look follows the panel size. Your pick stays through a restart, an update and a change of panel size.
+
+Where Broadcast shows four, a golfer you follow who is further down takes the last row, unless one you follow is already in the top four. On 128x64 and 192x64, a golfer alone in the lead has no flag or holes on their row. A single 64x64 panel has no room for the flags, the holes or the red **LIVE**: names are cut to six letters or so, a lone leader has their holes as **TH12**, a golfer you follow keeps their own color on a gold row too, and during a tie that fills the table the count takes the whole top line.
+
+On 128x128 and 256x64, Spotlight also has the leader's holes and today's round beside their place.
+
+Look changes the leaderboard. The other scenes and the short films are the same in both.
+
 ### Picking the scenes
 
 The scenes are picked in **Golf** on the device page's Teams tab, which has a switch for each scene:
 
-- **Leaderboard**: the leader on a strip of course, as on the [card between games](#what-it-looks-like), with second and third racing under it. Each has a fairway with their surname and score, and their ball sits as far from the pin as they are strokes behind; a golfer tied for the lead has their ball at the pin. When scores change between two reads, you see it happen: a new leader rolls up into the strip and the old one drops into a lane, a birdie lights the golfer's name gold and a bogey flashes their score blue. When golfers tie for the lead, the one who got there first keeps the strip. Scores that come in while the leaderboard is up on a 64x64 or 128x64 panel wait for its next turn, so you see each change once. On a 192x64 panel they wait too, while the list beside it shows them right away.
+- **Leaderboard**: who leads and who's close behind, in the [look you picked](#picking-a-look).
 
   In the final round, **How they got here** follows: the top five's places after each round drawn as lines climbing to where they stand now, with how many places each has climbed since round 1.
 
@@ -139,20 +171,14 @@ Turn on one scene and it stays on screen. Turn on more and they take turns: the 
 
 A golfer from a country the panel has no flag for gets a gray box. Places moved start in round 2, once there's a round to compare with.
 
-A single 64x64 panel shows the same scenes with shorter names: five letters on the **Leaderboard**, with each fairway under its golfer's name and score. Its course map shows the 18 holes side by side, never the whole course at once: on a course the panel has a map of, each is that hole's real shape.
+A single 64x64 panel shows the same scenes with shorter names: five letters on the Spotlight **Leaderboard**, with each fairway under its golfer's name and score. Its course map shows the 18 holes side by side, never the whole course at once: on a course the panel has a map of, each is that hole's real shape.
 
 ### On a 256x64 or 128x128 screen
 
 On a [bigger screen](/using/panel-sizes/) every scene and film fills the whole screen, and the scenes take turns as they do on one panel:
 
-- On the 128x128 square, the leaderboard is a table with the top six, laid out as below. **How they got here** runs down the whole height, with each name in bigger letters at the end of its line and the places climbed under it. **Movers today** lists the top five in bigger letters, each with a bigger arrow, the places moved and the total. **Your golfer** has the name, place and total in letters twice the size and the flag three times, and the scorecard's two rows of nine with each hole's strokes twice the size. The **Course map** spreads the course across the screen, with the leader and your golfer under it in bigger letters (two rows of nine taller holes when the course isn't known). The **Hole cam** plays the hole on the whole screen.
-- On the 256x64 strip, the leaderboard is the same table in two columns: the top five while one golfer leads, the top six during a tie. **How they got here** spreads across the screen, with each golfer's flag, name and places climbed at the end of their line. **Movers today** puts the top five in two columns, in bigger letters. **Your golfer** runs the name, flag, place and total along the top in big letters, with today's round and the hole they're on between them, and all 18 holes of the scorecard in one row under them. The **Course map** puts all 18 holes side by side under their numbers, with the leader's hole and your golfer's marked in their colors and the two of them along the top. The **Hole cam** plays the whole hole across the strip, and the green close-up keeps its shape in the middle.
-
-The leaderboard on these two looks like the one on a golf broadcast. A bar along the top has the tournament's name, the round and a red **LIVE** while it's being played. Under it, each golfer has a row with their place, country flag, name, how many holes they've finished (**F** when the round is done; the LPGA and DP World Tour don't send it) and their total, on red under par and blue over. A golfer you follow has their name in their own color and an edge of it on the row. On a gold row the name is gold, and the edge stays.
-
-A golfer alone in the lead gets a taller gold row, with their name and total in big type. During a tie for the lead the rows are all the same height, and every golfer tied has a gold row marked **T1**. When six or more are tied, only the **T1** marks are gold and the top says how many there are, like **8 TIED AT -6**.
-
-When scores change between two reads, the rows roll to the new order the next time the leaderboard comes round, the taller row slides open or closed, and each total that changed blinks for a few seconds.
+- On the 128x128 square, the leaderboard shows the top six in either [look](#picking-a-look). **How they got here** runs down the whole height, with each name in bigger letters at the end of its line and the places climbed under it. **Movers today** lists the top five in bigger letters, each with a bigger arrow, the places moved and the total. **Your golfer** has the name, place and total in letters twice the size and the flag three times, and the scorecard's two rows of nine with each hole's strokes twice the size. The **Course map** spreads the course across the screen, with the leader and your golfer under it in bigger letters (two rows of nine taller holes when the course isn't known). The **Hole cam** plays the hole on the whole screen.
+- On the 256x64 strip, Broadcast is a table in two columns, and Spotlight has the leader on the left and the race on the right. **How they got here** spreads across the screen, with each golfer's flag, name and places climbed at the end of their line. **Movers today** puts the top five in two columns, in bigger letters. **Your golfer** runs the name, flag, place and total along the top in big letters, with today's round and the hole they're on between them, and all 18 holes of the scorecard in one row under them. The **Course map** puts all 18 holes side by side under their numbers, with the leader's hole and your golfer's marked in their colors and the two of them along the top. The **Hole cam** plays the whole hole across the strip, and the green close-up keeps its shape in the middle.
 
 On both screens, **Movers today** shows the total without today's round, and the message **No scores right now, trying again** sits in the middle of the screen in bigger letters. The short films (a hole in one, a new leader, the cut line and the rest) play on the whole screen too; on the square the leaderboard films (a new leader, the cut line, the back nine) have taller rows in bigger letters.
 
@@ -182,7 +208,7 @@ The hole films need the PGA Tour's hole-by-hole scores; so does the back nine, w
 
 ### When the leaderboard can't be read
 
-The page keeps the last leaderboard it has. When that one is over an hour old during a round, it says **No scores right now, trying again** and keeps trying.
+The page keeps the last leaderboard it has. When that one is over an hour old during a round, the Scoreboard goes back to your teams. The panel keeps trying, and the page comes back with the first read that works.
 
 Before a tournament, between rounds and in a week without one, the page isn't up, and the Scoreboard shows your teams as usual.
 

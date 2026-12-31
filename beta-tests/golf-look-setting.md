@@ -1,0 +1,4 @@
+- try: While a golf round is being played and the Golf page is up, open Golf on the device page's Teams tab and tap the other Look. The leaderboard changes right away.
+- try: Pick a Look, then unplug the panel and plug it back in. The Golf page comes back in the look you picked.
+- try: On Broadcast with one or two panels, follow a golfer who is outside the top four, with none of the golfers you follow in it. They have the last row, in their own color.
+- bench: On a MoonHub75 panel, both looks at 128x64, and the pick after a restart.

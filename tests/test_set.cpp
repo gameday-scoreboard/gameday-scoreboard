@@ -146,6 +146,7 @@ struct Settings {
 #endif
   // The golf page (golf_settings.h): its scenes as bits.
   int golfscenes{kGolfAllScenes};
+  int golflook{0};
   bool golfmoments{true};
   UfcFollow ufc{};
   int msgevery{kMsgEveryDefault};
@@ -331,6 +332,7 @@ void load(Settings &s, JsonObjectConst o) {
   if (o["fliss"].is<bool>())
     s.fliss = o["fliss"].as<bool>();
   num("f1look", s.f1look);
+  num("golflook", s.golflook);
   if (o["flrx"].is<const char *>())
     s.flrx = o["flrx"].as<const char *>();
   if (o["f1scenes"].is<const char *>())
@@ -791,6 +793,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::INDYCAR_DRIVER: board_driver_from(op.text, s.racer[board_at(SportUp::INDYCAR)]); break;
 #endif
     case SetKind::GOLF_SCENES: s.golfscenes = op.mask; break;
+    case SetKind::GOLF_LOOK: s.golflook = op.value; break;
     case SetKind::GOLF_MOMENTS: s.golfmoments = op.on; break;
     case SetKind::UFC_CARDS: s.ufc.cards = (uint8_t) op.value; break;
     case SetKind::UFC_FIGHTERS: ufc_fighters_from(op.text, s.ufc); break;
@@ -1037,6 +1040,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
     char scenes[48];
     golf_scenes_text((uint8_t) s.golfscenes, scenes, sizeof(scenes));
     doc["golfscenes"] = scenes;
+    doc["golflook"] = s.golflook;
     doc["golfmoments"] = s.golfmoments;
     char fighters[kUfcFightersText];
     ufc_fighters_text(s.ufc, fighters, sizeof(fighters));
@@ -1434,6 +1438,10 @@ void test_parse_set() {
   SCHECK(!parse_set("golfscenes", "board,map", op, kFavMax), "golfscenes refuses an unknown scene");
   SCHECK(parse_set("golfscenes", "course,board", op, kFavMax) && op.mask == 0x05, "golfscenes the course map");
   SCHECK(parse_set("golfscenes", "holecam", op, kFavMax) && op.mask == 0x08, "golfscenes the hole cam alone");
+  SCHECK(parse_set("golflook", "2", op, kFavMax) && op.kind == SetKind::GOLF_LOOK && op.value == 2, "golflook 2 Broadcast");
+  SCHECK(parse_set("golflook", "0", op, kFavMax) && op.value == 0, "golflook 0 not picked");
+  SCHECK(!parse_set("golflook", "3", op, kFavMax), "golflook past the last is refused");
+  SCHECK(!parse_set("golflook", "spotlight", op, kFavMax), "golflook takes no name");
   SCHECK(parse_set("golfmoments", "0", op, kFavMax) && op.kind == SetKind::GOLF_MOMENTS && !op.on, "golfmoments 0");
 
   // What the UFC page follows
@@ -1799,6 +1807,21 @@ void test_playlists() {
   SCHECK(list_place_after({"A", "B"}, {"A", "B"}, 0) == 0 && list_place_after({"A"}, {"A"}, 2) == 0 &&
              list_place_after({"A"}, {"A"}, -1) == 0 && list_place_after({}, {}, 1) == 0,
          "none, and numbers that aren't a playlist");
+  // Posting the playlists again: an edit of the one playing, or a pick
+  SCHECK(!lists_pick({"A", "B"}, {"A", "B"}, 1, -1), "its teams or sports changed");
+  SCHECK(!lists_pick({"A", "B", "C"}, {"A", "B", c_now_d}, 3, 3), "renamed, with list= naming it again");
+  SCHECK(!lists_pick({"A", "B", "C"}, {"A", "B", c_now_d}, 3, -1), "renamed, with no list=");
+  SCHECK(!lists_pick({"A", "B"}, {"A", "C"}, 2, -1), "renamed by an app that doesn't say so, with no list=");
+  SCHECK(!lists_pick({"A", "B"}, {"B", "A"}, 1, 2), "moved, with list= following it");
+  SCHECK(!lists_pick({"A", "B"}, {"B"}, 1, -1) && !lists_pick({"A", "B"}, {"B"}, 1, 0), "deleted while it played");
+  SCHECK(!lists_pick({"A"}, {"A", "B"}, 0, 0) && !lists_pick({"A"}, {"A", "B"}, 0, -1), "every favorite goes on playing");
+  SCHECK(!lists_pick({"A", "B"}, {"A"}, 1, 2), "list= names no playlist, so A goes on playing");
+  SCHECK(!lists_pick({"A"}, {"A"}, -1, -1), "a sport row goes on playing");
+  SCHECK(lists_pick({"A", "B"}, {"A", "B"}, 1, 2), "list= names another one");
+  SCHECK(lists_pick({"A", "B"}, {"A", "B"}, 1, 0), "list=0 picks every favorite");
+  SCHECK(lists_pick({"A"}, {"A"}, 0, 1), "every favorite played, and list= starts one");
+  SCHECK(lists_pick({"A"}, {"A"}, -1, 0) && lists_pick({"A"}, {"A"}, -1, 1), "from a sport row to list=");
+  SCHECK(lists_pick({"A"}, {"B"}, 1, 1, true), "a backup's playlist in the same place is another one");
   SCHECK(list_name_clean("Hoops\xff\xc3") == "Hoops", "bytes that aren't UTF-8 go");
 
   std::vector<TeamRef> favs = {{(uint8_t) League::NFL, 6}, {(uint8_t) League::NBA, 6}, {(uint8_t) League::NHL, 25}};
