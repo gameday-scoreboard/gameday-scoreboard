@@ -275,21 +275,37 @@ inline int lib_next_with(const LibItem *items, int n, uint32_t after, uint8_t ru
   return -1;
 }
 
-// After your team wins: one picture for each win, the pictures with the
-// rule on taking the wins in turn. The picture waits for the win's own show
-// to end (busy), and wins that couldn't be followed within kLibWinGiveUpMs
-// are let go: a picture long after the final would come from nowhere.
+// After your team wins: whether a read is a win of the owner's. ended: the
+// read ends the game that was on (ends_game). margin: the followed side's
+// points less the other's (celeb_margin). On a neutral board, Live games
+// with nobody's side, it is the winner being a favorite that counts
+// (winner_fav), as for the win screen under a sport's page. rival: both
+// sides are favorites, so either one's win is the owner's.
+inline bool lib_win_ours(bool ended, bool neutral, bool rival, int margin, bool winner_fav) {
+  if (!ended || margin == 0)
+    return false;
+  return neutral ? winner_fav : rival || margin > 0;
+}
+
+// One picture for each win, the pictures with the rule on taking the wins
+// in turn. A picture waits for the newest win's own show to end (busy),
+// and a win that couldn't be followed within kLibWinGiveUpMs is let go: a
+// picture long after the final would come from nowhere.
 constexpr uint32_t kLibWinAfterMs = 3 * 1000;         // after the read that ended the game, at the soonest
 constexpr uint32_t kLibWinGiveUpMs = 10 * 60 * 1000;  // of waiting past that
+constexpr uint32_t kLibWinRetryMs = 5 * 1000;         // before a picture that didn't load is tried again
 constexpr uint8_t kLibWinQueue = 4;                   // wins waiting at once, as WinTurns holds
 struct LibWin {
   // The last finals taken, or passed over because nobody saw them, so each
   // counts once however often its final is read or drawn again.
   uint32_t seen[kLibWinQueue]{};
   uint8_t seen_at{0};
-  uint8_t pending{0};   // wins whose picture hasn't come up yet
-  uint32_t last_id{0};  // the picture the last win had
-  uint32_t due_ms{0};   // when the next picture may come up
+  uint8_t pending{0};            // wins whose picture hasn't come up yet
+  uint32_t due[kLibWinQueue]{};  // when each one's picture may come up, the oldest first
+  uint32_t last_id{0};           // the picture the last win had
+  uint32_t taken_due{0};         // the due time of the win SHOW took, for put_back
+  uint32_t hold_ms{0};           // no picture before this, after a put_back
+  bool held{false};
 
   // The owner's team won the game `event_id` (ESPN's number; 0 is no game).
   // show: somebody could see the final; without it the win is only
@@ -304,25 +320,52 @@ struct LibWin {
     if (!show)
       return false;
     if (this->pending < kLibWinQueue)
-      this->pending++;
-    this->due_ms = now_ms + after_ms;  // the newest win's own show comes first
+      this->due[this->pending++] = now_ms + after_ms;
     return true;
   }
   enum class Step : uint8_t { WAIT, SHOW, DROP };
   // What to do this tick. busy: the win's show, a live game or another
-  // picture has the screen. SHOW takes one win; DROP lets them all go, also
-  // when the first tick past the limit finds the screen free.
+  // picture has the screen. SHOW takes the oldest win, once the newest
+  // one's own show has had its start. DROP: wins past their limit were let
+  // go, each by its own time, also when this tick finds the screen free.
   Step step(uint32_t now_ms, bool busy) {
-    if (this->pending == 0 || (int32_t) (now_ms - this->due_ms) < 0)
-      return Step::WAIT;
-    if (now_ms - this->due_ms >= kLibWinGiveUpMs) {
-      this->pending = 0;
-      return Step::DROP;
+    bool dropped = false;
+    while (this->pending != 0 && (int32_t) (now_ms - this->due[0]) >= (int32_t) kLibWinGiveUpMs) {
+      this->shift_();
+      dropped = true;
     }
+    if (dropped)
+      return Step::DROP;
+    if (this->pending == 0 || (int32_t) (now_ms - this->due[this->pending - 1]) < 0)
+      return Step::WAIT;
+    if (this->held && (int32_t) (now_ms - this->hold_ms) < 0)
+      return Step::WAIT;
+    this->held = false;
     if (busy)
       return Step::WAIT;
-    this->pending--;
+    this->taken_due = this->due[0];
+    this->shift_();
     return Step::SHOW;
+  }
+  // The picture SHOW was for didn't start to load: its win waits again, by
+  // its own limit, and is tried after retry_ms.
+  void put_back(uint32_t now_ms, uint32_t retry_ms = kLibWinRetryMs) {
+    if (this->pending < kLibWinQueue) {
+      for (int i = this->pending; i > 0; i--)
+        this->due[i] = this->due[i - 1];
+      this->due[0] = this->taken_due;
+      this->pending++;
+    }
+    this->hold_ms = now_ms + retry_ms;
+    this->held = true;
+  }
+  void clear() { this->pending = 0; }
+
+ protected:
+  void shift_() {
+    for (int i = 1; i < this->pending; i++)
+      this->due[i - 1] = this->due[i];
+    this->pending--;
   }
 };
 

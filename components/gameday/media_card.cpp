@@ -159,7 +159,7 @@ void GamedayComponent::library_won_(const std::string &event_id, bool seen) {
   const bool off = this->celebrations() == ::espn::CelebLevel::OFF;
   if (v->win.won(::espn::spot_event(event_id), millis(), seen && this->library_playing_(),
                  off ? ::espn::kPlainFinalMs : ::espn::kLibWinAfterMs))
-    ESP_LOGI(TAG, "After your team wins: event %s, a picture follows the win", event_id.c_str());
+    ESP_LOGI(TAG, "After your team wins: event %s, a win to follow", event_id.c_str());
 }
 
 bool GamedayComponent::show_now_up() const { return this->lib_view_ != nullptr && this->lib_view_->now_id != 0; }
@@ -175,13 +175,13 @@ bool GamedayComponent::show_now_up() const { return this->lib_view_ != nullptr &
 // rot: for a row of the owner's rotation, which keeps it up for the row's
 // time. A tap on the picture a row has up, or on its way, makes it Show
 // now's own.
-void GamedayComponent::library_now_(uint32_t id, bool rot) {
+bool GamedayComponent::library_now_(uint32_t id, bool rot) {
   LibView *v = this->lib_view_;
   if (v == nullptr)
-    return;
+    return false;
   if (v->load.active() && v->load_now && v->load.it.id == id) {
     v->load_rot = rot;
-    return;  // another tap on the picture on its way
+    return true;  // another tap on the picture on its way
   }
   if (id == v->now_id) {
     // Up already: its time starts again, with no second read. Any other
@@ -191,7 +191,7 @@ void GamedayComponent::library_now_(uint32_t id, bool rot) {
     v->now_rot = rot;
     v->over.front(!rot);
     ESP_LOGI(TAG, "Show now: %u again, for %u s", (unsigned) id, (unsigned) (this->pictures_.page_ms() / 1000));
-    return;
+    return true;
   }
   LibItem it;
   const int found = this->media_->try_find(id, it);
@@ -200,13 +200,11 @@ void GamedayComponent::library_now_(uint32_t id, bool rot) {
     // unless a later tap has asked for another picture by then. The
     // rotation asks again itself.
     uint32_t none = 0;
-    if (!rot)
-      this->now_want_.compare_exchange_strong(none, id);
-    return;
+    return !rot && this->now_want_.compare_exchange_strong(none, id);
   }
   if (found == 0) {
     ESP_LOGW(TAG, "Show now: picture %u is gone", (unsigned) id);
-    return;
+    return false;
   }
   // The last tap wins: a load going, Show now's or a turn's, gives way, and
   // its block is freed before this one is taken. A turn's picture keeps its
@@ -220,8 +218,10 @@ void GamedayComponent::library_now_(uint32_t id, bool rot) {
   v->load_rot = rot;
   v->load_pieces = 0;
   v->load_max_us = 0;
-  if (!this->media_->load_start(it, v->load))
-    ESP_LOGW(TAG, "Picture %u didn't load", (unsigned) id);
+  if (this->media_->load_start(it, v->load))
+    return true;
+  ESP_LOGW(TAG, "Picture %u didn't load", (unsigned) id);
+  return false;
 }
 
 // Show now's file is in v->load. False when the list is busy: the file
@@ -427,12 +427,18 @@ void GamedayComponent::library_tick_() {
       case ::espn::LibWin::Step::SHOW:
         if (any == 0 || !this->card_on(::espn::Card::PICTURE)) {
           ESP_LOGI(TAG, "After your team wins: %s", any == 0 ? "no picture has it on" : "Show between games is off");
-          v->win.pending = 0;  // nor for any other win waiting
+          v->win.clear();  // nor for any other win waiting
+          break;
+        }
+        if (!this->library_now_(won.id)) {
+          // Its file didn't start to load: the win waits and tries again,
+          // within its own limit, with the same picture.
+          v->win.put_back(now);
+          ESP_LOGW(TAG, "After your team wins: \"%s\" (%u) didn't load, trying again", won.name, (unsigned) won.id);
           break;
         }
         v->win.last_id = won.id;
         ESP_LOGI(TAG, "After your team wins: \"%s\" (%u)", won.name, (unsigned) won.id);
-        this->library_now_(won.id);
         return;
       case ::espn::LibWin::Step::DROP:
         ESP_LOGI(TAG, "After your team wins: the screen stayed busy for 10 minutes, no picture");
@@ -484,10 +490,13 @@ void GamedayComponent::library_tick_() {
       ESP_LOGI(TAG, "A time of day: %02u:%02u found the screen busy or Show between games off, \"%s\" waits a day",
                v->time.minute / 60, v->time.minute % 60, timed.name);
     } else {
-      v->time.after = timed.id;
-      ESP_LOGI(TAG, "A time of day: %02u:%02u, \"%s\" (%u)", v->time.minute / 60, v->time.minute % 60, timed.name,
-               (unsigned) timed.id);
-      this->library_now_(timed.id);
+      v->time.after = timed.id;  // one that doesn't load is passed over: the minute's next picture is tried
+      if (this->library_now_(timed.id))
+        ESP_LOGI(TAG, "A time of day: %02u:%02u, \"%s\" (%u)", v->time.minute / 60, v->time.minute % 60, timed.name,
+                 (unsigned) timed.id);
+      else
+        ESP_LOGW(TAG, "A time of day: %02u:%02u, \"%s\" (%u) didn't load, it waits a day", v->time.minute / 60,
+                 v->time.minute % 60, timed.name, (unsigned) timed.id);
       return;
     }
   }
