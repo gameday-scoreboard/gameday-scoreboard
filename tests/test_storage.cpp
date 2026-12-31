@@ -552,21 +552,23 @@ static void move_plan() {
   t = now;
   put(t, 2, 0, 0x10, 0x20000, 0xFB0000);
   check(plan(t, to, 0x20000, len, flash) == MovePlan::REFUSED, "a first slot at another place");
-  // A partition of the builder's own, with files in it: a SPIFFS one after two
-  // smaller slots, and one put between the settings and the end.
-  t = now;
-  put(t, 2, 0, 0x10, 0x10000, 0xA00000);
-  put(t, 3, 0, 0x11, 0xA10000, 0xA00000);
-  check(plan(t, to, 0x10000, len, flash) == MovePlan::WRITE, "smaller slots with nothing else in the map");
+  // A partition of the builder's own, in the room two smaller slots leave
+  // before the settings.
+  Table small = now;
+  put(small, 2, 0, 0x10, 0x10000, 0xA00000);
+  put(small, 3, 0, 0x11, 0xA10000, 0xA00000);
+  check(plan(small, to, 0x10000, len, flash) == MovePlan::WRITE, "smaller slots with nothing else in the map");
+  t = small;
   put(t, 5, 1, 0x82, 0x1410000, 0x100000);
   check(plan(t, to, 0x10000, len, flash) == MovePlan::REFUSED, "a file system the move doesn't know");
+  t = small;
   put(t, 5, 1, 0x02, 0x1410000, 0x10000);
   check(plan(t, to, 0x10000, len, flash) == MovePlan::REFUSED, "a second partition of settings");
-  t = now;
-  put(t, 5, 0, 0x12, 0x1FF0000, 0x10000);
+  t = small;
+  put(t, 5, 0, 0x12, 0x1410000, 0x100000);
   check(plan(t, to, 0x10000, len, flash) == MovePlan::REFUSED, "a third firmware slot");
-  t = now;
-  put(t, 5, 0x40, 0x00, 0x1FF0000, 0x10000);
+  t = small;
+  put(t, 5, 0x40, 0x00, 0x1410000, 0x10000);
   check(plan(t, to, 0x10000, len, flash) == MovePlan::REFUSED, "a type of partition the builder made up");
   // Whether this start is known to be good.
   check(!start_good(true, true, 10 * kGoodStartMs), "still to be marked good, however long it has run");

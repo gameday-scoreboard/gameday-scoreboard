@@ -4,8 +4,9 @@
 // Moves a panel on the older flash map to the one with the storage area, by
 // itself, once. An update over Wi-Fi writes only a firmware slot, so without
 // this the map changes only over USB. It starts when the firmware has run
-// well for a minute (ESPHome's safe mode marks it good), after the screen has
-// said to keep the panel plugged in.
+// well for a minute (ESPHome's safe mode marks it good), or for three where
+// there is no such mark to read (start_good), after the screen has said to
+// keep the panel plugged in.
 //
 //  1. Running from the second slot: the firmware is copied into the first,
 //     checked, and the panel restarts into the copy. The old map and the
