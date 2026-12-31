@@ -19,6 +19,10 @@ namespace espn {
 static constexpr size_t kAddrMax = 31;
 // How often a saved name that something else on the network has is tried again.
 static constexpr uint32_t kAddrRetryMs = 5 * 60 * 1000;
+// How long after the panel starts to answer to a name it asks once more. Two
+// panels that start together both find the name free, and the other's search
+// is over by then.
+static constexpr uint32_t kAddrCheckMs = 5 * 1000;
 
 // Lower case, with the spaces around it and a typed ".local" taken off.
 inline std::string addr_clean(const std::string &typed) {
@@ -62,11 +66,30 @@ struct OwnAddress {
   bool answering{false};        // the panel answers to saved
   bool unsaved{false};          // the flash didn't take the last change, so saved stands
   uint32_t taken_ms{0};         // when saved_taken was last found
+  bool check_due{false};        // it answers to saved, and is to ask once more (kAddrCheckMs)
+  uint32_t answer_ms{0};        // when it began to
+  char gone[kAddrMax + 1]{};    // a name mDNS had no memory to take off, "" for none
 };
 
 inline void addr_copy(char (&to)[kAddrMax + 1], const char *from) {
   strncpy(to, from, kAddrMax);
   to[kAddrMax] = '\0';
+}
+
+// The panel answers to saved from now on.
+inline void addr_answers(OwnAddress &a, uint32_t now) {
+  a.answering = true;
+  a.saved_taken = false;
+  a.check_due = true;
+  a.answer_ms = now;
+}
+
+// The name to take off again, "" for none. One the panel answers to once more
+// stays.
+inline const char *addr_to_drop(OwnAddress &a) {
+  if (a.answering && strcmp(a.gone, a.saved) == 0)
+    a.gone[0] = '\0';
+  return a.gone;
 }
 
 // What the device page and the apps are told, about wanted while there is
@@ -104,8 +127,10 @@ inline const char *addr_to_ask(const OwnAddress &a, uint32_t now) {
   if (a.wanted[0] != '\0' && !a.wanted_taken && !a.unsaved)
     return a.wanted;
   // The saved name, before the panel answers to it: after a start, and again
-  // now and then while something else has it.
-  if (a.answering || (a.saved_taken && now - a.taken_ms < kAddrRetryMs))
+  // now and then while something else has it. And once after it began to.
+  if (a.answering)
+    return a.check_due && now - a.answer_ms >= kAddrCheckMs ? a.saved : "";
+  if (a.saved_taken && now - a.taken_ms < kAddrRetryMs)
     return "";
   return a.saved;
 }
@@ -114,6 +139,7 @@ inline const char *addr_to_ask(const OwnAddress &a, uint32_t now) {
 // is to be asked again, as after a start.
 inline void addr_left(OwnAddress &a) {
   a.answering = false;
+  a.check_due = false;
   a.saved_taken = false;
 }
 
@@ -130,16 +156,28 @@ enum class AddrStep : uint8_t {
   NOTHING,  // taken, or the answer was for a name nobody wants any more
   ANSWER,   // answer to saved
   SAVE,     // save wanted and answer to it in place of the one before
+  GIVE_UP,  // another device answers to saved too, and keeps it
 };
 
-// The search for asked is over. taken: another device answered.
-inline AddrStep addr_heard(OwnAddress &a, bool taken, uint32_t now) {
+// The search for asked is over. taken: another device answered. first: this
+// panel's IP address is below that one's, so of two that began to answer
+// together it is the one that goes on.
+inline AddrStep addr_heard(OwnAddress &a, bool taken, uint32_t now, bool first = false) {
   if (a.wanted[0] != '\0' && strcmp(a.asked, a.wanted) == 0) {
     a.wanted_taken = taken;
     return taken ? AddrStep::NOTHING : AddrStep::SAVE;
   }
-  if (a.saved[0] == '\0' || a.answering || strcmp(a.asked, a.saved) != 0)
+  if (a.saved[0] == '\0' || strcmp(a.asked, a.saved) != 0 || (a.answering && !a.check_due))
     return AddrStep::NOTHING;
+  if (a.answering) {
+    a.check_due = false;
+    if (!taken || first)
+      return AddrStep::NOTHING;
+    a.answering = false;
+    a.saved_taken = true;
+    a.taken_ms = now;
+    return AddrStep::GIVE_UP;
+  }
   a.saved_taken = taken;
   a.taken_ms = now;
   return taken ? AddrStep::NOTHING : AddrStep::ANSWER;

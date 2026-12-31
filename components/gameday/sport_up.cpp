@@ -303,8 +303,8 @@ void GamedayComponent::sport_tick_() {
         continue;
       const ::espn::GolfBoard &b = this->golf_->board[s];
       ::espn::GolfLook tour;
-      for (::espn::GolfLook *g : {&golf, &tour})
-        ::espn::golf_look(*g, b, live, dark, this->golf_->read_ms[s], now, t);
+      ::espn::golf_look(tour, b, live, dark, this->golf_->read_ms[s], now, t);
+      golf.add(tour);
       if (!tour.on)
         continue;
       if (p.held.holds(::espn::kHeldGolf + s, ::espn::golf_round_id(b), now))

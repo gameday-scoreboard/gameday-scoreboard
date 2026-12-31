@@ -1603,6 +1603,15 @@ static void test_reads_stop() {
   CHECK(!dark.on && !dark.due && !dark.known);
   golf_look(none, GolfBoard{}, false, false, 0, ms, kNow);
   CHECK(!none.on && !none.known);
+  // Two tours together (sport_up.cpp): what either one has, and known only
+  // when both are
+  GolfLook all, one;
+  golf_look(one, golf_board(true, true, 9, GolfGone::NO), false, false, ms, ms, kNow);
+  CHECK(one.on && one.due && one.known);
+  all.add(one);
+  CHECK(all.on && all.due && all.known && all.fresh == one.fresh && all.mine == one.mine);
+  all.add(none);
+  CHECK(all.on && all.due && !all.known && all.fresh == one.fresh && all.mine == one.mine);
 
   UfcFollow f;
   memset(&f, 0, sizeof f);

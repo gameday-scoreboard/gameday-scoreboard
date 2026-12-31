@@ -9165,6 +9165,8 @@ const homeColleges = (state) => {
   // A restart that takes away the address this page is open at: wait for the
   // panel at home, its original one, and open the page there. Another address's
   // answer can't be read, but that one came is enough. want goes along (checkWant).
+  // After five minutes the line says how else to get there: a phone or a
+  // network can fail to find .local names. It goes on asking.
   const waitAtHome = (home, line, want) => {
     stopped = true;
     if (es) { es.close(); es = null; }
@@ -9183,6 +9185,10 @@ const homeColleges = (state) => {
           return;
         }
       } catch (_) { sawDown = true; }
+      if (Date.now() - started >= 5 * 60 * 1000 && restart === line) {
+        const ip = $("#ip").textContent.trim();
+        showRestart("This page can't reach the panel at " + new URL(home).host + ". Open " + (/^\d+(\.\d+){3}$/.test(ip) ? "http://" + ip : "its IP address") + " instead, or open the panel in the app.");
+      }
       setTimeout(probe, 2000);
     };
     setTimeout(probe, 3000);

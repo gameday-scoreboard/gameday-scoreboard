@@ -181,12 +181,69 @@ static void trouble() {
   check(e.wanted[0] == '\0', "a kept name that is saved already, or no good, is dropped");
 }
 
+// Two panels with the same saved name start together: each asks before the
+// other answers, so both find it free.
+static void together() {
+  OwnAddress a, b;  // a has the lower IP address
+  for (OwnAddress *p : {&a, &b}) {
+    addr_copy(p->saved, "den");
+    ask(*p, 0);
+    check(addr_heard(*p, false, 2000) == AddrStep::ANSWER, "both find it free");
+    addr_answers(*p, 2000);
+    check(is(addr_to_ask(*p, 2000 + kAddrCheckMs - 1), "") && is(addr_to_ask(*p, 2000 + kAddrCheckMs), "den"),
+          "each asks once more a few seconds after it began to answer");
+    ask(*p, 2000 + kAddrCheckMs);
+  }
+  check(addr_heard(b, true, 9000, false) == AddrStep::GIVE_UP && !b.answering && is(b.saved, "den") &&
+            is(addr_note(b), "taken"),
+        "the higher address gives the name up, and says so");
+  check(is(addr_to_ask(b, 9000 + FIVE_MIN - 1), "") && is(addr_to_ask(b, 9000 + FIVE_MIN), "den"),
+        "and asks again in five minutes, as for any taken name");
+  check(addr_heard(a, true, 9000, true) == AddrStep::NOTHING && a.answering && is(addr_note(a), ""),
+        "the lower one goes on answering");
+  check(is(addr_to_ask(a, 9000 + 2 * FIVE_MIN), ""), "and doesn't ask again");
+
+  // Nobody else has it
+  OwnAddress c;
+  addr_copy(c.saved, "den");
+  addr_answers(c, 0xFFFFFF00u);
+  check(is(addr_to_ask(c, 0xFFFFFF00u + kAddrCheckMs), "den"), "past the clock's turn too");
+  ask(c, 0xFFFFFF00u + kAddrCheckMs);
+  check(addr_heard(c, false, 2000) == AddrStep::NOTHING && c.answering && is(addr_to_ask(c, 1000000), ""), "free: once is enough");
+  // A new name asked for meanwhile goes first, and the answer for it isn't the check's.
+  addr_answers(c, 0);
+  addr_want(c, "scoreboard", NAME);
+  ask(c, kAddrCheckMs);
+  check(is(c.asked, "scoreboard") && addr_heard(c, true, 9000) == AddrStep::NOTHING && c.answering,
+        "another name being taken doesn't take this one off");
+  addr_left(c);
+  check(!c.check_due, "off the network there is nothing to check");
+}
+
+// mDNS had no memory to take a name off.
+static void not_dropped() {
+  OwnAddress a;
+  check(is(addr_to_drop(a), ""), "nothing to take off");
+  addr_copy(a.gone, "den");  // renamed from den
+  addr_copy(a.saved, "scoreboard");
+  addr_answers(a, 0);
+  check(is(addr_to_drop(a), "den"), "the name before is still to go");
+  addr_copy(a.saved, "den");  // and back again before it went
+  addr_answers(a, 0);
+  check(is(addr_to_drop(a), "") && a.gone[0] == '\0', "the name it answers to again stays");
+  addr_copy(a.gone, "attic");  // checked, then the flash didn't take it
+  a.unsaved = true;
+  check(is(addr_to_drop(a), "attic"), "one that wasn't saved is to go too");
+}
+
 int main() {
   names();
   saving();
   removing();
   starting();
   trouble();
+  together();
+  not_dropped();
   printf("own_address: %d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }

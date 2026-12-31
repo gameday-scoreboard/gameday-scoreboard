@@ -1,0 +1,4 @@
+- try: Turn on Play the scores you missed and set Switch every to 15 seconds, with Stick with a favorite on and your team playing. Turn the panel off and on in the second half. The replay still runs.
+- try: With Weather Posters up on a wide panel, let the forecast change through the day. After a stretch with only the weather now, the posters start again from the first one.
+- bench: Two panels saved with the same own address, restarted together. After about 10 seconds only one answers to it, and the other's page says something else is using it.
+- bench: Rare planes take the panel on, Flights up while the Space Station is overhead. A rare plane heard then still takes the panel later.

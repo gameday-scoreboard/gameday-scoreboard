@@ -69,11 +69,11 @@ void GamedayComponent::rare_tick_() {
   const uint64_t now64 = millis_64();
   const auto kind = (::espn::FlRareKind) this->fl_.kind;
   const bool fresh = this->fl_read_ms_ != 0 && now - this->fl_read_ms_ < ::espn::kFlStaleMs;
-  if (this->fl_on_ && fresh) {
-    // On the Flights page a rare plane has its banner there: that was its turn.
-    const int card = this->fl_card_index_();
-    if (card >= 0 && ::espn::plane_rare(d.sky.p[card], kind) != ::espn::FlRare::NONE)
-      ::espn::rare_saw(v.take, d.sky.p[card].hex, now64);
+  // On the Flights page a rare plane has its banner there: that was its turn.
+  if (d.bannered[0] != '\0') {
+    if (this->fl_on_)
+      ::espn::rare_saw(v.take, d.bannered, now64);
+    d.bannered[0] = '\0';
   }
 
   const auto *nets = saved_networks::global_saved_networks;

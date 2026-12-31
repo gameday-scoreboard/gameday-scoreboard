@@ -46,10 +46,13 @@ bool GamedayComponent::catchup_board_() {
   return l;
 }
 
-// Live games, or two favorites on Alternate, taking turns faster than a replay
-// would only cut it short.
+// Live games, or two favorites on Alternate, taking turns so fast that they
+// would only cut a replay short. A game that keeps the board isn't.
 bool GamedayComponent::catchup_brief_() const {
-  return this->rotate_s() < ::espn::kCatchTurnS && (this->live_mode_() || this->alt_flip_in_ms_() != UINT32_MAX);
+  uint32_t switch_ms = 0;  // less what the next scan takes, so not the turn's length
+  if (this->live_mode_())
+    return this->live_switch_s_() < ::espn::kCatchTurnS && this->live_turn_ends_(millis(), switch_ms);
+  return this->rotate_s() < ::espn::kCatchTurnS && this->alt_flip_in_ms_() != UINT32_MAX;
 }
 
 void GamedayComponent::catchup_tick_() {

@@ -8261,6 +8261,10 @@ location.replace(home + "/?want=" + encodeURIComponent(JSON.stringify({ want, at
 return;
 }
 } catch (_) { sawDown = true; }
+if (Date.now() - started >= 5 * 60 * 1000 && restart === line) {
+const ip = $("#ip").textContent.trim();
+showRestart("This page can't reach the panel at " + new URL(home).host + ". Open " + (/^\d+(\.\d+){3}$/.test(ip) ? "http://" + ip : "its IP address") + " instead, or open the panel in the app.");
+}
 setTimeout(probe, 2000);
 };
 setTimeout(probe, 3000);

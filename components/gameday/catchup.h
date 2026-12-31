@@ -364,6 +364,10 @@ inline CatchAt catch_at(int n, uint32_t ms) {
   return a;
 }
 
+// How long the score takes to count up to the done-th of n scores: half the
+// time a score that only ticks past has, so it gets there before the next.
+inline uint32_t catch_count_ms(int n, int done) { return done > n - kCatchNamed ? 400 : kCatchQuickMs / 2; }
+
 // Seconds of play gone, 15 minutes to a quarter and to an overtime. An overtime
 // with no clock counts as its end.
 inline int catch_secs(int period, int left) {

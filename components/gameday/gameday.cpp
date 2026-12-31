@@ -1151,11 +1151,9 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   uint16_t active_mask = was_active ? this->prefs9_.mask[this->prefs9_.active - 1] : 0;
   std::vector<::espn::TeamRef> favs = this->fav_refs_all_();
   std::vector<std::string> old_names;
-  std::vector<::espn::ListName> new_names;
   for (uint8_t n = 1; n <= this->prefs9_.count; n++)
     old_names.push_back(this->list_name_(n));
-  for (size_t n = 0; n < std::min(lists.size(), (size_t) ::espn::kListMax); n++)
-    new_names.push_back(lists[n].posted);
+  const std::vector<::espn::ListName> new_names = ::espn::lists_posted(lists);
   // A WizMote button set to a renamed playlist follows it to its new name.
   bool btn_moved = false;
   for (auto &b : this->prefs11_.btn) {
@@ -1178,7 +1176,8 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   for (uint8_t n = 0; n < ::espn::kListMax; n++) {
     p10.opt[n] = n < p.count ? lists[n].opt : ::espn::ListOpt{};
     p12.mark[n] = n < p.count ? lists[n].mark : 0;
-    leagues.lists[n] = n < p.count ? ::espn::list_leagues_after(lists, n, old_names, this->leagues_.lists, restore) : 0;
+    leagues.lists[n] =
+        n < p.count ? ::espn::list_leagues_after(lists[n], old_names, new_names, this->leagues_.lists, restore) : 0;
   }
   for (uint8_t n = 0; n < p.count; n++) {
     strncpy(p.name[n], lists[n].name.c_str(), ::espn::kListNameMax);
@@ -4335,15 +4334,23 @@ bool GamedayComponent::leaders_due_() const {
 // before the switch (best_game.h leaders_fit). Otherwise the read waits for a
 // visit with room, and the switch isn't late for it.
 bool GamedayComponent::leaders_fit_(uint32_t now) const {
+  uint32_t switch_ms = 0;
+  return !this->live_turn_ends_(now, switch_ms) ||
+         ::espn::leaders_fit(now - this->live_turn_since_(now), switch_ms);
+}
+
+// Live games gives the board to another game switch_ms into this one's turn.
+// False while this one stays (best_game.h live_turn_ends).
+bool GamedayComponent::live_turn_ends_(uint32_t now, uint32_t &switch_ms) const {
   if (!this->live_mode_() || this->live_fallback_ || this->live_started_ms_ == 0 || this->away_ms_ != 0)
-    return true;
+    return false;
   bool on_fav = this->take_over_() && this->live_fav_ >= 0;
   bool held = on_fav && this->prefs4_.collide == 0;
   const bool stays = this->rot_.list.size() < 2 &&
                      ::espn::rotate_list_fresh(now, this->rot_.list_ms, this->rotate_s(),
                                                this->rot_.list_gen == this->generation_);
-  return ::espn::leaders_fit(::espn::rotate_on_timer(held, on_fav, this->best_game()), now - this->live_turn_since_(now),
-                             this->rotate_switch_ms_(held, on_fav), stays);
+  switch_ms = this->rotate_switch_ms_(held, on_fav);
+  return ::espn::live_turn_ends(held, on_fav, this->best_game(), stays);
 }
 
 League GamedayComponent::board_league_() const {
@@ -10502,6 +10509,8 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
   if (this->fl_.rare != (uint8_t) ::espn::FlRareMode::OFF && strcmp(sky.p[card].hex, this->fl_data_.card) == 0 &&
       ::espn::fl_rare_banner_on(now, this->fl_data_.card_ms, this->fl_on_ms_))
     s.rare = ::espn::plane_rare(sky.p[card], (::espn::FlRareKind) this->fl_.kind);
+  if (s.rare != ::espn::FlRare::NONE)
+    memcpy(this->fl_data_.bannered, this->fl_data_.card, sizeof(this->fl_data_.bannered));
   ::espn::fl_draw_look(::espn::fl_look_now(this->fl_.look, s.ms, route != nullptr), f, s);
   return true;
 }

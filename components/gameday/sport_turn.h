@@ -360,6 +360,14 @@ struct GolfLook {
   bool known{true};   // every tour was read lately enough to tell, on a dark screen
   bool fresh{false};  // on, by a leaderboard that isn't old (kGolfOldSecs)
   bool mine{false};   // due, by one that isn't
+
+  void add(const GolfLook &tour) {
+    this->on = this->on || tour.on;
+    this->due = this->due || tour.due;
+    this->known = this->known && tour.known;
+    this->fresh = this->fresh || tour.fresh;
+    this->mine = this->mine || tour.mine;
+  }
 };
 // live: by the Golf chip, not the followed golfers. ok_ms and now_ms: as for
 // sport_read_known. now: the clock.
