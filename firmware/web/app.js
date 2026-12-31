@@ -2190,18 +2190,22 @@ const homeColleges = (state) => {
     return "The panel didn't keep " + what + (skipped.length > 1 ? " and " + (skipped.length - 1) + " more" : "");
   };
   let savedAt = 0;  // when the panel last answered a save
-  // again: what the second try does, null when this is it.
+  // again: what the second try does, null when this is it. True once saved,
+  // false when it isn't, null when the panel took it but the rest of its
+  // answer got lost.
   const postSet = async (params, again = () => postSet(params, null)) => {
-    let why = "";
+    let why = "", took = false;
     try {
       const [url, opts] = setRequest(params);
-      const r = await fetchIn(url, opts, async (r) => ({
-        ok: r.ok,
-        status: r.status,
-        no: r.status === 409 && (await r.json().catch(() => ({}))),
-        skipped: r.ok && url === "/gameday/settings" ? (await jsonOf(r)).skipped || [] : [],
-      }));
-      if (r.ok) savedAt = Date.now();
+      const r = await fetchIn(url, opts, async (r) => {
+        if (r.ok) { took = true; savedAt = Date.now(); }
+        return {
+          ok: r.ok,
+          status: r.status,
+          no: r.status === 409 && (await r.json().catch(() => ({}))),
+          skipped: r.ok && url === "/gameday/settings" ? (await jsonOf(r)).skipped || [] : [],
+        };
+      });
       // False shows the panel's own values again and keeps a "saved" toast away.
       if (r.skipped.length) {
         toast(leftOut(r.skipped));
@@ -2223,7 +2227,7 @@ const homeColleges = (state) => {
       return again();
     }
     toast("Device did not respond (" + why + "). Try again.");
-    return false;
+    return took ? null : false;
   };
   // Settings post. Posts go one at a time, in tap order, so a slow one (or its
   // retry) never lands after a later one. The device applies them on its main
@@ -2320,7 +2324,7 @@ const homeColleges = (state) => {
     }
     const ok = await sent;
     const k = whole(params);
-    if (ok && k && !twice) lastWhole = { k, was: doc[k] };  // a second try noted its own
+    if (ok !== false && k && !twice) lastWhole = { k, was: doc[k] };  // a second try noted its own
     return ok;
   };
   const stillReading = () => toast("Still reading the panel's settings. Try again in a moment.");
@@ -6686,9 +6690,10 @@ const homeColleges = (state) => {
     fetchIn("/gameday/library?" + qs(Object.assign({ set: id }, change)), { method: "POST" }, async (r) =>
       r.ok ? "" : (await r.json().catch(() => ({}))).error || "The panel answered " + r.status + "."
     ).catch(() => NO_ANSWER);
+  let libAsks = 0, libGot = 0;  // list reads sent, and the newest one answered
   // tries: how many more times to ask when the panel doesn't answer.
   const libLoad = async (tries = 0) => {
-    const saves = libSaves;
+    const saves = libSaves, ask = ++libAsks;
     try {
       // Behind the tiles' files on the panel's one-at-a-time web server, so it
       // gets the longer limit. Firmware older than the library has no such route.
@@ -6696,11 +6701,13 @@ const homeColleges = (state) => {
         async (r) => ({ r, j: r.ok ? await r.json() : null }), SLOW_MS);
       if (!r.ok && r.status !== 404) throw new Error("HTTP " + r.status);
       // Asked before a change was in, so it may not have it: that change reads its own.
-      if (saves !== libSaves) return;
+      if (saves !== libSaves || ask < libGot) return;
+      libGot = ask;
       L = j && j.present ? j : null;
       if (j) libUnsure.clear();
       libKnown = r.ok || r.status === 404;
     } catch (_) {
+      if (ask < libGot) return;  // a later read got through
       if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
       // The tiles on the page may be ones just deleted: say so.
       if (L) { if ($("#libNote").textContent !== LATE) libNote(LIB_STALE); libRender(); }
@@ -6850,10 +6857,9 @@ const homeColleges = (state) => {
       for (let i = 1; i <= days; i++) q("d").appendChild(new Option(i, i));
       q("d").value = String(Math.min(days, p.d || new Date().getDate()));
     };
-    const read = () => libLoad().then(() => libSync());
     // The list, but no longer than an answer gets: a panel that has gone
     // doesn't hold the changes in line, and a late list still shows.
-    const readFor = () => Promise.race([read(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
+    const readFor = () => Promise.race([libLoad(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
     // A change shows at the tap. The panel takes all the rules as one number,
     // so changes go one at a time, each worked out from what the panel kept
     // of the ones before: a second tap that beats the first one's answer
@@ -6884,7 +6890,7 @@ const homeColleges = (state) => {
         if (why === NO_ANSWER) { libUnsure.add(id); await readFor(); }
         libWaiting = libWaiting.filter((w) => w !== mine);
         libSync();
-        if (why !== NO_ANSWER) read();
+        if (why !== NO_ANSWER) libLoad();
       });
     };
     q("n").onchange = () => {

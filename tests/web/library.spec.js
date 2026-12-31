@@ -283,7 +283,9 @@ test("the list is read again when the panel comes back, so a picture that got in
   const isStream = (r) => new URL(r.url()).pathname === "/events";
   const put = (library, fail) => request.post("/_reset", { data: { library, fail } });
   await put({ present: true, items: [{ n: "Cheers" }] });
+  const opened = page.waitForResponse((r) => isStream(r) && r.status() === 200);
   await page.goto("/#pictures");
+  await opened;
   await expect(page.locator("#libCount")).toHaveText("Yours (1)");
   // Its sheet is open the whole time, and shows what the panel has too.
   await page.locator(".libtile").first().click();
@@ -330,6 +332,29 @@ test("a list the panel never answers for is asked for again after half a minute"
   await page.clock.fastForward(31000);
   await expect.poll(async () => { await page.clock.runFor(1000); return reads; }).toBe(2);
   await expect(page.locator('.tabbar [data-tab="pictures"]')).toBeVisible();
+});
+
+test("a list read that times out after a later one got through doesn't call the list out of date", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "One" }, { n: "Two" }] });
+  await page.clock.install();
+  await page.goto("/#pictures");
+  await expect(page.locator("#libCount")).toHaveText("Yours (2)");
+  let reads = 0;
+  // The read after the first delete is never answered.
+  await page.route("**/gameday/library?_=*", (route) => { if (reads++) return route.fallback(); });
+  page.on("dialog", (d) => d.accept());
+  const del = async (at) => {
+    await page.locator(".libtile").nth(at).click();
+    await page.getByRole("dialog", { name: "Picture" }).locator("[data-del]").click();
+  };
+  await del(0);
+  await expect.poll(() => reads).toBe(1);
+  await del(1);
+  await expect(page.locator("#libCount")).toHaveText("Yours (0)");
+  expect(reads).toBe(2);
+  await page.clock.fastForward(31000);
+  await page.clock.runFor(1000);
+  await expect(page.locator("#libNote")).toBeHidden();
 });
 
 test("a file name with an emoji at the 31st character is cut after it, never through it", async ({ page, request }) => {

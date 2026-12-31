@@ -8157,6 +8157,36 @@ test("a playlist save whose answer drops after its 200 isn't made twice, though 
   expect((await (await request.get("/gameday/settings")).json()).lists.map((l) => l.n)).toEqual(["Sundays", "Playlist 2"]);
 });
 
+test("a tap right after a playlist save whose answer drops after its 200 doesn't undo that save", async ({ page, request }) => {
+  await reset(request, { lists: [{ n: "Sundays", f: [0] }] });
+  const before = await deviceState(request);
+  await dropBody(page, "/gameday/settings");
+  await page.goto("/");
+  await tab(page, "teams");
+  await open(page, "teams/playlists");
+  const box = page.locator("#listCtls .plist").first();
+  const only = box.getByRole("switch", { name: "Only this list's games Sundays" });
+  await expect(only).toHaveAttribute("aria-checked", "false");
+  // The panel answers a save before it applies it: two reads after it still have the old list.
+  let old = 2;
+  await page.route("**/gameday/state?_=*", async (route) => {
+    if (old && (await page.evaluate(() => window.dropped))) { old--; return route.fulfill({ json: before }); }
+    return route.fallback();
+  });
+  // Both taps before the first one's answer.
+  await page.evaluate(() => {
+    document.querySelector('[aria-label="Only this list\'s games Sundays"]').click();
+    const today = document.querySelector('[aria-label="Only today\'s games Sundays"]');
+    today.value = "1";
+    today.dispatchEvent(new Event("change"));
+  });
+  const kept = async () => { const [l] = (await (await request.get("/gameday/settings")).json()).lists; return [l.only, l.today]; };
+  await expect.poll(async () => (await kept())[1], { timeout: 15000 }).toBe(true);
+  expect(await kept()).toEqual([true, true]);
+  expect(old).toBe(0);
+  await expect(only).toHaveAttribute("aria-checked", "true");
+});
+
 test("Keep score: a tap whose answer drops after its 200 keeps the game up, with the panel's score", async ({ page, request }) => {
   await reset(request, {});
   await request.post("/gameday/keep", { form: { do: "start", game: "pingpong", left: "Sam", right: "Alex" } });

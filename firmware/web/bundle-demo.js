@@ -2209,16 +2209,18 @@ return "The panel didn't keep " + what + (skipped.length > 1 ? " and " + (skippe
 };
 let savedAt = 0;  // when the panel last answered a save
 const postSet = async (params, again = () => postSet(params, null)) => {
-let why = "";
+let why = "", took = false;
 try {
 const [url, opts] = setRequest(params);
-const r = await fetchIn(url, opts, async (r) => ({
+const r = await fetchIn(url, opts, async (r) => {
+if (r.ok) { took = true; savedAt = Date.now(); }
+return {
 ok: r.ok,
 status: r.status,
 no: r.status === 409 && (await r.json().catch(() => ({}))),
 skipped: r.ok && url === "/gameday/settings" ? (await jsonOf(r)).skipped || [] : [],
-}));
-if (r.ok) savedAt = Date.now();
+};
+});
 if (r.skipped.length) {
 toast(leftOut(r.skipped));
 return false;
@@ -2237,7 +2239,7 @@ await new Promise((res) => setTimeout(res, 500));
 return again();
 }
 toast("Device did not respond (" + why + "). Try again.");
-return false;
+return took ? null : false;
 };
 let setQueue = Promise.resolve();
 const redraw = () => {
@@ -2307,7 +2309,7 @@ return !params;
 }
 const ok = await sent;
 const k = whole(params);
-if (ok && k && !twice) lastWhole = { k, was: doc[k] };  // a second try noted its own
+if (ok !== false && k && !twice) lastWhole = { k, was: doc[k] };  // a second try noted its own
 return ok;
 };
 const stillReading = () => toast("Still reading the panel's settings. Try again in a moment.");
@@ -6083,17 +6085,20 @@ const libSet = (id, change) =>
 fetchIn("/gameday/library?" + qs(Object.assign({ set: id }, change)), { method: "POST" }, async (r) =>
 r.ok ? "" : (await r.json().catch(() => ({}))).error || "The panel answered " + r.status + "."
 ).catch(() => NO_ANSWER);
+let libAsks = 0, libGot = 0;  // list reads sent, and the newest one answered
 const libLoad = async (tries = 0) => {
-const saves = libSaves;
+const saves = libSaves, ask = ++libAsks;
 try {
 const { r, j } = await fetchIn("/gameday/library?_=" + Date.now(), { cache: "no-store" },
 async (r) => ({ r, j: r.ok ? await r.json() : null }), SLOW_MS);
 if (!r.ok && r.status !== 404) throw new Error("HTTP " + r.status);
-if (saves !== libSaves) return;
+if (saves !== libSaves || ask < libGot) return;
+libGot = ask;
 L = j && j.present ? j : null;
 if (j) libUnsure.clear();
 libKnown = r.ok || r.status === 404;
 } catch (_) {
+if (ask < libGot) return;  // a later read got through
 if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
 if (L) { if ($("#libNote").textContent !== LATE) libNote(LIB_STALE); libRender(); }
 return;
@@ -6229,8 +6234,7 @@ q("d").textContent = "";
 for (let i = 1; i <= days; i++) q("d").appendChild(new Option(i, i));
 q("d").value = String(Math.min(days, p.d || new Date().getDate()));
 };
-const read = () => libLoad().then(() => libSync());
-const readFor = () => Promise.race([read(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
+const readFor = () => Promise.race([libLoad(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
 const save = (change) => {
 const mine = { id, change };
 libWaiting.push(mine);
@@ -6253,7 +6257,7 @@ if (libWaiting.includes(mine)) toast(why || "Saved");
 if (why === NO_ANSWER) { libUnsure.add(id); await readFor(); }
 libWaiting = libWaiting.filter((w) => w !== mine);
 libSync();
-if (why !== NO_ANSWER) read();
+if (why !== NO_ANSWER) libLoad();
 });
 };
 q("n").onchange = () => {
