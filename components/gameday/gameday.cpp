@@ -4392,7 +4392,7 @@ const ::espn::GameLeaders *GamedayComponent::leaders_card_() const {
 bool GamedayComponent::board_in_view_() {
   return this->showing_now_() == ::espn::Showing::BOARD && this->sport_page_() == ::espn::SportUp::NONE &&
          !this->screen_dark() && !this->walk_open() && !this->keep_up() && !this->over_page_up() &&
-         !this->preview_on() && !this->qc_up_;
+         !this->preview_on() && !this->covered_;
 }
 
 ::espn::BoardCard GamedayComponent::board_card(uint8_t ready) {
