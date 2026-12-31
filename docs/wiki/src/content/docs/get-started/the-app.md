@@ -164,6 +164,7 @@ On Android, **Choose what to show** is [your own list](/using/rotation/) of scre
 - **Add** opens small pictures of your [pictures](/using/pictures/) and the screens. Tap one to put it at the end of the list, then **Done**. The list starts playing with the first one you add.
 - Under each name, pick how long it stays up, from 5 seconds to an hour. The arrows move it, and **✕** takes it out.
 - Tap a picture in the list to put it on the panel and keep it there until you press play. The pause button keeps up whatever is on now.
+- If the picture you tapped can't be loaded, like a damaged file, the app says it **couldn't be loaded, so it isn't up**. Tap it again, or upload it again. When nothing in the list can show, like after you delete every picture in it, the line above the list says **Nothing in your list can show. Add something else.**
 - Above the list is what's on the panel now and what comes next. While one screen stays up, its settings, like **Look**, are under the list.
 - **Games take over** is at the bottom: one of your games takes the panel from the list near its start, and the list goes on after the final.
 
