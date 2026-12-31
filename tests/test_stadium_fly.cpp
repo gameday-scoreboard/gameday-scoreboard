@@ -276,6 +276,18 @@ static void test_cars_keep_to_the_road() {
     CHECK(at(f, x, 27) == plain(kRoad));
 }
 
+// The line under the picture, letter by letter from the 5x8 font's table: the
+// left words from x 1, the right ones ending a pixel short of the edge.
+static bool says(const F1Frame &f, int x, const char *s, uint32_t rgb) {
+  for (; *s != '\0'; s++, x += 5)
+    for (int r = 0; r < 8; r++)
+      for (int k = 0; k < 5; k++) {
+        const bool on = kSpleen5x8[*s - kPixelFontFirst][r] & (0x80 >> k);
+        if (at(f, x + k, 56 + r) != (on ? f1_565(rgb) : 0))
+          return false;
+      }
+  return true;
+}
 static void test_words() {
   const Bytes b = good();
   FlyFile file;
@@ -287,13 +299,20 @@ static void test_words() {
   s.left_rgb = 0xFFB000;
   g_work->frame = -1;
   CHECK(fly_draw(*g_work, file, f, s));
-  CHECK(f.nt == 2);
-  CHECK(strcmp(f.t[0].s, "NYG @ DAL") == 0 && f.t[0].x == 1 && f.t[0].y == 56 && f.t[0].rgb == 0xFFB000);
-  // Five letters of five pixels, ending at the right edge
-  CHECK(strcmp(f.t[1].s, "12:30") == 0 && f.t[1].x == 127 - 25 && f.t[1].y == 56 && f.t[1].rgb == 0xFFFFFF);
-  s.left = s.right = nullptr;
-  CHECK(fly_draw(*g_work, file, f, s));
   CHECK(f.nt == 0);
+  CHECK(says(f, 1, "NYG @ DAL", 0xFFB000));
+  CHECK(says(f, 127 - 25, "12:30", 0xFFFFFF));
+  CHECK(at(f, 60, 60) == 0);  // between them
+  // A letter the font doesn't have
+  s.left = "\x01";
+  s.right = nullptr;
+  CHECK(fly_draw(*g_work, file, f, s));
+  CHECK(says(f, 1, "?", 0xFFB000));
+  s.left = nullptr;
+  CHECK(fly_draw(*g_work, file, f, s));
+  for (int y = 55; y < 64; y++)
+    for (int x = 0; x < 128; x++)
+      CHECK(at(f, x, y) == 0);
 }
 
 // A screen narrower than the picture shows its middle.

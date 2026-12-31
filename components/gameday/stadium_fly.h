@@ -33,6 +33,7 @@
 #include <cstring>
 
 #include "miniz.h"
+#include "pixel_font.h"
 #include "racing_page.h"
 
 namespace espn {
@@ -189,6 +190,18 @@ inline void traffic(F1Frame &f, int h, const FlyFile &s, const uint8_t *base, co
   }
 }
 
+// A line in the 5x8 font, painted into the frame with its top left at x, y.
+inline void words(F1Frame &f, int x, int y, const char *s, uint32_t rgb) {
+  for (; *s != '\0'; s++, x += 5) {
+    const char ch = *s < kPixelFontFirst || *s > kPixelFontLast ? '?' : *s;
+    const uint8_t *rows = kSpleen5x8[ch - kPixelFontFirst];
+    for (int r = 0; r < 8; r++)
+      for (int k = 0; k < 5; k++)
+        if (rows[r] & (0x80 >> k))
+          f1_px(f, x + k, y + r, rgb);
+  }
+}
+
 }  // namespace fly_detail
 
 // Everything a file says about itself is checked here, so the drawing can
@@ -248,7 +261,7 @@ struct FlyShow {
   uint32_t ms{0};          // since the fly-in began
   uint32_t now{0};         // a clock that keeps going, for the cars
   uint32_t light{0xFFFFFF};  // the stadium's own light: a team's color
-  const char *left{nullptr}, *right{nullptr};  // the line under the picture
+  const char *left{nullptr}, *right{nullptr};  // the line under the picture, painted in the 5x8 font
   uint32_t left_rgb{0xFFFFFF}, right_rgb{0xFFFFFF};
 };
 
@@ -316,8 +329,10 @@ inline bool fly_draw(FlyWork &w, const FlyFile &file, F1Frame &f, const FlyShow 
     }
   }
   traffic(f, h, file, base, eye, sx, sy, show.now);
-  f1_text(f, 1, f.h - 8, show.left, show.left_rgb);
-  f1_text(f, f.w - 1, f.h - 8, show.right, show.right_rgb, F1Font::F8, F1Align::RIGHT);
+  if (show.left != nullptr)
+    words(f, 1, f.h - 8, show.left, show.left_rgb);
+  if (show.right != nullptr)
+    words(f, f.w - 1 - 5 * (int) strlen(show.right), f.h - 8, show.right, show.right_rgb);
   return true;
 }
 
