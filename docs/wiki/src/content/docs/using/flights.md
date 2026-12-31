@@ -171,7 +171,7 @@ A key is a long code from adsb.lol. It's free. adsb.lol is run by volunteers who
 6. Under **How are you complying with the ODbL 1.0 licensing terms?**, say how the data is used. That question is about giving adsb.lol credit and not keeping its data to yourself. For example: "It only shows the planes on a screen at home. It doesn't save or share the data, and adsb.lol is credited as the source."
 7. Tick the box that says you understand how your details are used. Leave the box about commercial or organisational use unticked for a panel at home.
 8. Press **Send request**. A **Thank you** page opens. Keep it open for the next two steps.
-9. Under **Verify your email**, press **Send the verification email**. Your email app opens a new message that is already filled in: send it as it is. It has to come from the same email address you typed in the form. If nothing opens, write a new email yourself to the address shown on that page, with the subject `verify`.
+9. Under **Verify your email**, press **Send the verification email**. Your email app opens a new message that is already filled in: send it as it is. In Gmail the message stays on screen after it sends, with **Message sent** in the corner: that is all it does, so close that tab. The email has to come from the same email address you typed in the form. If nothing opens, write a new email yourself to the address shown on that page, with the subject `verify`.
 10. Under **Check it later**, copy the link and save it somewhere. It shows how your request is doing.
 11. adsb.lol emails you a confirmation link. Open that email and press the link within 24 hours, or the request is dropped.
 12. Wait for the key. adsb.lol emails you a login link when it's ready. Open it and copy the key from the page.
