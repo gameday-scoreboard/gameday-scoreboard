@@ -11726,7 +11726,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // The stadium whose flyover file the panel holds (ESPN's number, 0 for
   // none), and whether the flyover is on the screen.
   doc["stadium_id"] = this->fly_.keep.held();
-  doc["stadium_up"] = this->fly_.up;
+  doc["stadium_up"] = this->fly_.shown;
   doc["best"] = this->best_game();
   doc["bootaddr"] = this->show_boot_address();
   doc["countdown"] = this->countdown_on();

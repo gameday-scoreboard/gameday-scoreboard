@@ -29,9 +29,12 @@ static constexpr uint32_t kParkedMs = 120;
 void GamedayComponent::fly_tick_() {
   FlyScreen &s = this->fly_;
   const uint32_t now = millis();
-  if (now - s.look_ms >= kLookMs) {
+  const GameSnapshot &g = this->game_;
+  // A look at once when the board turns to another game while the stadium is
+  // up, so no picture is drawn with one game's stadium and the other's words.
+  const bool turned = s.up && (!g.valid || g.venue_id != s.game.venue || g.kickoff_epoch != s.game.kickoff);
+  if (turned || now - s.look_ms >= kLookMs) {
     s.look_ms = now;
-    const GameSnapshot &g = this->game_;
     s.game.venue = g.valid ? g.venue_id : 0;
     s.game.kickoff = g.valid && !g.time_tbd ? g.kickoff_epoch : 0;
     s.game.nfl = g.valid && this->board_league_() == League::NFL;
@@ -61,8 +64,10 @@ void GamedayComponent::fly_tick_() {
   }
   if (s.up)
     this->fly_draw_(now);
-  // /gameday/state says which stadium is held and whether it is up
-  const uint32_t stated = s.keep.held() * 2 + (s.up ? 1 : 0);
+  // /gameday/state says which stadium is held and whether its picture is on
+  // the screen: not while something else has it, or the screen is dark.
+  s.shown = s.up && s.box != nullptr && !s.busy && !this->screen_dark();
+  const uint32_t stated = s.keep.held() * 2 + (s.shown ? 1 : 0);
   if (stated != s.stated) {
     s.stated = stated;
     this->rebuild_state_(&this->last_fields_);
@@ -77,6 +82,7 @@ void GamedayComponent::start_fly_job_() {
   s.read.bytes.reset();
   s.read.file = ::espn::FlyFile{};
   s.read.ok = false;
+  s.read.bad = false;
   s.read.status = 0;
   s.read.wait_ms = 0;
   s.read.venue = s.want;
@@ -111,6 +117,7 @@ void GamedayComponent::run_fly_job_() {
       r.wait_ms = ::espn::parse_retry_after_ms(container->get_response_header("retry-after"));
   } else if (size < (size_t) ::espn::kFlyHead + 4 || size > ::espn::kFlyMaxBytes) {
     ESP_LOGW(TAG, "Not a stadium file: %u bytes", (unsigned) size);
+    r.bad = size != 0;  // no length given is the server's answer this time, not the file
   } else if (!r.bytes.alloc(size)) {
     ESP_LOGW(TAG, "No memory for a stadium file of %u bytes", (unsigned) size);
   } else {
@@ -130,9 +137,10 @@ void GamedayComponent::run_fly_job_() {
       r.bytes.reset();
     else if (got != size)
       ESP_LOGW(TAG, "The stadium file stopped at %u of %u bytes", (unsigned) got, (unsigned) size);
-    else if (!::espn::fly_open(r.file, r.bytes.data(), (uint32_t) size))  // the checksum: here, not on the main loop
+    else if (!::espn::fly_open(r.file, r.bytes.data(), (uint32_t) size)) {  // the checksum: here, not on the main loop
       ESP_LOGW(TAG, "The stadium file of %u bytes is damaged, or not for this screen", (unsigned) size);
-    else
+      r.bad = true;
+    } else
       r.ok = true;
   }
   container->end();
@@ -143,7 +151,13 @@ void GamedayComponent::apply_fly_job_() {
   FlyScreen::Read &r = s.read;
   if (!r.ok) {
     r.bytes.reset();
-    this->fly_failed_();
+    if (r.bad) {
+      // The server's file itself is wrong, and another read wouldn't mend it
+      ESP_LOGW(TAG, "Stadium %u: its file can't be used, the board as always", (unsigned) r.venue);
+      s.keep.none(r.venue, millis());
+    } else {
+      this->fly_failed_();
+    }
     return;
   }
   // The game moved on, or the flyover was switched off, while it was read

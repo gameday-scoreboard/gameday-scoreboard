@@ -1369,6 +1369,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
       ::espn::PsBytes bytes;
       ::espn::FlyFile file;  // of bytes, when ok
       bool ok{false};
+      bool bad{false};  // it came whole and isn't a file this screen can use
       int status{0};
       uint32_t wait_ms{0};  // the server's Retry-After
     } read;
@@ -1377,6 +1378,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     int64_t epoch{0};      // the time then, 0 with no clock
     uint32_t want{0};      // the stadium to hold now (fly_wanted)
     bool up{false};        // the flyover has the screen
+    bool shown{false};     // and its picture is on it (stadium_up in the state)
     uint32_t stated{0};    // held and up as /gameday/state last said them
     bool busy{false};      // a held button, the FCC information or setup has it
     uint32_t look_ms{0}, asked_ms{0}, frame_ms{0}, px_tried_ms{0};
