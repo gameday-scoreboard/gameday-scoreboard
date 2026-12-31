@@ -413,6 +413,17 @@ static void test_refuses_broken_files() {
     roads.resize(13, std::vector<int>{0, 0, 32767, 0});
     CHECK(!opens(make(kCams, {picture(0, false)}, roads)));
   }
+  // More road points than any stadium's, however short the roads: 1,000 are
+  // let in (4 roads of 250), 1,001 are not.
+  {
+    std::vector<int> r250;
+    for (int i = 0; i < 250; i++)
+      r250.push_back(i), r250.push_back(0);
+    std::vector<std::vector<int>> roads(4, r250);
+    CHECK(opens(make(kCams, {picture(0, false)}, roads)));
+    roads.push_back({0, 0});
+    CHECK(!opens(make(kCams, {picture(0, false)}, roads)));
+  }
   // 201 roads with room for them all in the file are still too many
   {
     std::vector<std::vector<int>> roads(201, std::vector<int>{0, 0, 100, 100});
@@ -475,6 +486,16 @@ static void test_bad_picture() {
   const Bytes small = make(kCams, {half_pic});
   CHECK(fly_open(file, small.data(), (uint32_t) small.size()));
   CHECK(!fly_draw(*g_work, file, f, s));
+  // And one byte too many: the unpacking stops at the end of its buffer
+  // (the address sanitizer build would say if it didn't)
+  Bytes long_pic = picture(0, false);
+  long_pic.push_back(7);
+  const Bytes big = make(kCams, {long_pic});
+  CHECK(fly_open(file, big.data(), (uint32_t) big.size()));
+  f = frame(128, 64);
+  CHECK(!fly_draw(*g_work, file, f, s));
+  CHECK(g_work->frame == -1);
+  CHECK(at(f, 5, 5) == 0x1234);
 }
 
 // Color numbers and light levels past the ends of their tables are brought
