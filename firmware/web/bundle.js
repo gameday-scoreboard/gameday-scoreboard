@@ -3366,6 +3366,7 @@ town.onkeydown = (e) => { if (e.key === "Enter") postTown(); };
 const WX_OWN = { 1: ["Pirate Weather", "https://pirateweather.net/"], 2: ["Tomorrow.io", "https://www.tomorrow.io/weather-api/"] };
 const wxOwnName = () => (WX_OWN[S.wxsrc] || ["Your source"])[0];
 const wxKey = $("#wxKey");
+let wxKeyFor;  // the source the box is showing for
 const postWxKey = () => {
 const v = wxKey.value.trim();
 if (!v) return;
@@ -3397,6 +3398,8 @@ fillBox(town, S.town || "");
 $("#wxSrcCard").hidden = S.wxsrc === undefined;  // firmware from before the setting
 wxSrcPick();
 $("#wxKeyBox").hidden = !S.wxsrc;
+if (S.wxsrc !== wxKeyFor) wxKey.value = "";
+wxKeyFor = S.wxsrc;
 $("#wxKeyNew").hidden = !!S.wxkey_set;
 $("#wxKeySet").hidden = !S.wxkey_set;
 $("#wxKeyName").textContent = wxOwnName();
@@ -3571,10 +3574,7 @@ const wxpUnit = chipRow($("#wxpUnitChips"), [[0, "Auto"], [1, "°F"], [2, "°C"]
 const wxpLine = chipRow($("#wxpLineChips"), [[0, "Takes turns"], [1, "High and low"], [2, "Rain and wind"], [3, "Next hours"], [4, "Humidity"], [5, "Sunset"]],
 () => S.wxline || 0, (v) => setGD({ wxline: v }));
 const wxSrcPick = chipRow($("#wxSrcChips"), [[0, "The usual sources"], [1, "Pirate Weather"], [2, "Tomorrow.io"]],
-() => S.wxsrc || 0, (v) => {
-wxKey.value = "";  // one box for both: a key typed for one never goes to the other
-setGD({ wxsrc: v });
-});
+() => S.wxsrc || 0, (v) => setGD({ wxsrc: v }));
 const flLookHome = lookTiles($("#flLookChips"),
 [[1, "Radar", [FL_LOOKS[0]]], [2, "Out the window", [FL_LOOKS[1]]], [3, "Flight board", [FL_LOOKS[2]]], [4, "The trip", [FL_LOOKS[3]]], [0, "Take turns", FL_LOOKS]],
 () => S.fllook || 0, (v) => setGD({ fllook: v }));
@@ -6869,11 +6869,15 @@ try {
 w = JSON.parse(sessionStorage.getItem(WANT_KEY) || "null");
 sessionStorage.removeItem(WANT_KEY);
 } catch (_) {}
-if (w && w.want && Date.now() - w.at < 10 * 60 * 1000 && !landedAs(w.want)(S))
+const want = w && Date.now() - w.at < 10 * 60 * 1000 ? w.want : null;
+if (!want) return;
+if (!landedAs(want)(S))
 toast("The panel restarted without that change. Try again.");
-else if (w && w.want && w.want.addr && !ownDone(S, w.want.addr) && Date.now() - w.at < 10 * 60 * 1000)
-ownOutcome(w.want.addr, false).then((end) => {
-if (end === "taken") toast("Something else on your Wi-Fi uses " + w.want.addr + ".local, so that address wasn't restored.");
+else if (want.addr === "" && S.addr)
+toast("The panel kept its own address. Remove it under Name and address.");
+else if (want.addr && !ownDone(S, want.addr))
+ownOutcome(want.addr, false).then((end) => {
+if (end === "taken") toast("Something else on your Wi-Fi uses " + want.addr + ".local, so that address wasn't restored.");
 else if (end !== "ok") toast("The restored address isn't working yet. Look under Name and address.");
 fetchState(true);
 });
@@ -7001,7 +7005,7 @@ if (typeof doc.panels === "number" && took("panels")) want.panels = (doc.rows ||
 if (typeof doc.big === "string" && took("big")) want.big = doc.big;
 if (typeof doc.serpentine === "boolean" && took("serpentine")) want.serpentine = doc.serpentine;
 const size = want.panels !== undefined && (!S || want.panels !== shapeOf(S));
-if (moves && addr) want.addr = addr;
+if (moves) want.addr = addr;  // "" takes the owner's address away
 if (here) {
 waitAtHome(ownUrl(S.name), "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page opens again at " + S.name + ".local when the panel is back.", want);
 toBoard();
@@ -7015,7 +7019,7 @@ if (moves) {
 const end = await ownOutcome(addr, here);
 if (here && (end === "ok" || !end)) { location.replace(ownUrl((end && addr) || S.name) + "/" + location.hash); return; }
 backupNote(note + (end === "taken" ? " Something else on your Wi-Fi uses " + addr + ".local, so its address wasn't restored."
-: end === "unsaved" ? " The panel couldn't save its address."
+: end === "unsaved" ? (addr ? " The panel couldn't save its address." : " The panel kept its own address. Remove it under Name and address.")
 : !end ? " The panel hasn't confirmed its address yet. Look under Name and address in a minute." : ""));
 }
 toast("Settings restored");
