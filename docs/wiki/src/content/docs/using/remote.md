@@ -92,7 +92,7 @@ The rest of the choices:
 The Game Day app has all of these choices except **Keep score**, the sports with **All NFL live games** and **Another NFL team...** included.
 
 :::note[Coming in the next app update]
-On Android, the app has **Keep score** too, once the panel runs firmware with it.
+On iPhone and Android, the app has **Keep score** too, once the panel runs firmware with it.
 :::
 
 :::note[Coming in the next app update]

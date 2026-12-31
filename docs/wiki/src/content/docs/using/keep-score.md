@@ -79,7 +79,7 @@ Cornhole and horseshoes against a clock finish the round first. If the clock run
 The remote's buttons already do other things, so Keep score gets one of the four numbered buttons, the one you pick: on the device page's Device tab, open **Remote** and set a button to **Keep score**. Press it to start a new game, of the kind you last played, with the same names.
 
 :::note[Coming in the next app update]
-On Android, you can set the button in the app too: **Device > Remote**.
+On iPhone and Android, you can set the button in the app too: **Device > Remote**.
 :::
 
 For the first few seconds the screen shows what each button does. Until the game ends:
