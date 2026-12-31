@@ -1659,6 +1659,8 @@ static void test_reads_stop_page() {
     for (bool game : {false, true}) {
       SportTurn t;
       t.since_ms = ms(0);
+      SportHeld held;
+      uint8_t golf_held = 0;
       int up_fresh = 0, up_old = 0, up_back = 0;
       for (int s = 0; s < 100 * 60; s++) {
         const int64_t read = s < kBack * 60 ? std::min(s, kCut * 60) : s;
@@ -1672,17 +1674,20 @@ static void test_reads_stop_page() {
           golf_look(g, b, false, false, ms(read), ms(s), now);
           golf_note(on, true, g.known, g.on, g.due, g.mine, g.fresh);
           CHECK(g.on);  // After the game still waits for it
-          want = sport_want(t.up, false, golf_stays(g.fresh, t.up == SportUp::GOLF, false, false), false);
+          const bool free = golf_free(held, 0, b, g, ms(s), golf_held);
+          want = sport_want(t.up, false, golf_stays(free, t.up == SportUp::GOLF, false, false), false);
         } else if (c.sport == SportUp::F1) {
           sport_note(on, kLiveF1, true, true, f1_holds(race, now, true), f1_due(race, now, 15, true), true,
                      race_fresh(race, no_round, ms(read), 0, ms(s), now));
           CHECK((on.on & kLiveF1) != 0);
-          want = sport_want(t.up, f1_session_id(race, now, true) != 0 && sport_shows(on, kLiveF1), false, false);
+          want = sport_want(t.up, sport_free(held, kHeldF1, f1_session_id(race, now, true), on, kLiveF1, ms(s)), false,
+                            false);
         } else {
           sport_note(on, kLiveUfc, true, true, ufc_on_for(bout, f, 0), ufc_due(bout, f, 0, now, 15), true,
                      sport_fresh(ms(read), ms(s)));
           CHECK((on.on & kLiveUfc) != 0);
-          want = sport_want(t.up, false, false, ufc_on_for(bout, f, 0) && sport_shows(on, kLiveUfc));
+          want = sport_want(t.up, false, false,
+                            sport_free(held, kHeldUfc, ufc_held_id(bout, f, 0, false), on, kLiveUfc, ms(s)));
         }
         sport_step(t, want, game, ms(s), sport_turn_ms(60));
         const bool up = t.up == c.sport;
@@ -1703,7 +1708,8 @@ static void test_reads_stop_page() {
   const F1Weekend over = weekend(F1Kind::RACE, F1State::POST, kNow - 6000);
   SportsOn on;
   sport_note(on, kLiveF1, true, true, f1_holds(over, kNow, true), 0, true, false);
-  CHECK(f1_session_id(over, kNow, true) != 0 && sport_shows(on, kLiveF1));
+  SportHeld none;
+  CHECK(sport_free(none, kHeldF1, f1_session_id(over, kNow, true), on, kLiveF1, 1));
   // One tour's failing reads leave another's round up, and only that one
   GolfBoard old = golf_board(true, true, 9, GolfGone::NO), other = old;
   old.read_epoch = kNow - kGolfOldSecs - 1;
@@ -1711,7 +1717,22 @@ static void test_reads_stop_page() {
   GolfLook a, b;
   golf_look(a, old, false, false, 1, 1, kNow);
   golf_look(b, other, false, false, 1, 1, kNow);
-  CHECK(a.on && !a.fresh && b.on && b.fresh);
+  uint8_t taken = 0;
+  CHECK(!golf_free(none, 0, old, a, 1, taken) && golf_free(none, 1, other, b, 1, taken) && taken == 0);
+  // A press while the reads have stopped still holds the round and the race
+  // off once they work again
+  SportHeld press;
+  press.press(1, false, 0);
+  CHECK(!golf_free(press, 0, old, a, 2, taken) && taken == 1);
+  const uint64_t id = f1_session_id(race, kNow, true);
+  SportsOn stopped;
+  stopped.on = stopped.old = kLiveF1;
+  CHECK(!sport_free(press, kHeldF1, id, stopped, kLiveF1, 2));
+  const uint32_t later = 2 + kPressLookMs;
+  taken = 0;
+  CHECK(!golf_free(press, 0, other, b, later, taken) && taken == 1);
+  CHECK(!sport_free(press, kHeldF1, id, SportsOn{}, kLiveF1, later));
+  CHECK(sport_free(none, kHeldF1, id, SportsOn{}, kLiveF1, later));
 }
 
 // A panel the wake lit for a followed golfer, with After the game on Turn off:

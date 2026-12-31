@@ -410,9 +410,10 @@ inline void sport_note(SportsOn &s, uint8_t bit, bool shown, bool known, bool on
 // Whether the Scoreboard may have the sport's page up: not for a race or a bout
 // whose last good read is too old, which would keep the owner's teams off with
 // a page that has nothing to show. Its reads go on with the page down, and the
-// first that works brings it back. A race's result isn't on, so it is never
-// old. Golf asks each tour (GolfLook::fresh): one's failing reads don't take
-// another's round down.
+// first that works brings it back: for a race the weekend's, since its live
+// timing is read only with the page up. A result the weekend has read isn't on,
+// so it is never old. One that only the timing has goes with the weekend's old
+// reads: nothing would say when its hours are over.
 inline bool sport_shows(const SportsOn &s, uint8_t bit) { return (s.old & bit) == 0; }
 
 // sport_note for golf, whose followed golfers can be on several tours. on:
@@ -520,10 +521,29 @@ struct SportHeld {
   }
 };
 
+// Whether a race or a bout may have the screen: one is on (id, 0 for none), no
+// press took it down, and its reads haven't stopped. The press is asked first:
+// it holds off what was on, also when its reads come back later.
+inline bool sport_free(SportHeld &h, uint8_t place, uint64_t id, const SportsOn &s, uint8_t bit, uint32_t ms) {
+  return id != 0 && !h.holds(place, id, ms) && sport_shows(s, bit);
+}
+
 // What tells one round from the next for SportHeld, a playoff being part of
 // the round it follows.
 inline uint64_t golf_round_id(const GolfBoard &b) {
   return ((uint64_t) b.event_id << 8) | (uint8_t) (b.playoff && b.round > 1 ? b.round - 1 : b.round) | (1ull << 63);
+}
+// sport_free for one tour's round. tour: that tour's own look, so one's failing
+// reads don't take another's round down. held: the tours a press took down.
+inline bool golf_free(SportHeld &h, uint8_t slot, const GolfBoard &b, const GolfLook &tour, uint32_t ms,
+                      uint8_t &held) {
+  if (!tour.on)
+    return false;
+  if (h.holds(kHeldGolf + slot, golf_round_id(b), ms)) {
+    held |= (uint8_t) (1u << slot);
+    return false;
+  }
+  return tour.fresh;
 }
 // And one race weekend's session from the next.
 inline uint64_t f1_session_id(const F1Weekend &w, int64_t now, bool follows_driver) {
