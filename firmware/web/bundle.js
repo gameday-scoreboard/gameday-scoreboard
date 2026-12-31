@@ -1525,6 +1525,7 @@ const wide = matchMedia("(min-width: 900px)");
 let curPane = "";
 let curRow = "";  // the row whose page is open, "" for the list
 const paneOpens = {};
+let mirrorBack = null;  // draws the live picture when Home comes back, once the page is set up
 let offerLeft = null;  // Team up's card goes once it has said its piece
 const tabName = (k) => (PAGE.tabs.find((t) => t[0] === k) || ["", ""])[1];
 const ROWS = {};  // by address: the row, its button, its page
@@ -1684,6 +1685,7 @@ if (paneOpens[tab]) paneOpens[tab]();
 if (left === "teams/live" && here() !== left) leaveLive();
 if (left === "teams/playlists" && here() !== left) leaveLists();
 drawRows();
+if (mirrorBack) mirrorBack();
 paintBack();
 paintTabs();
 };
@@ -1897,6 +1899,7 @@ const y = finding.y;
 finding = null;
 $("#panes").hidden = false;
 $("#finder").hidden = true;
+if (mirrorBack) mirrorBack();
 $("#findOpen").setAttribute("aria-expanded", "false");
 scrollTo(0, y);
 };
@@ -2457,7 +2460,7 @@ const e = ents[byName[name]];
 return e ? (e.value ?? e.state ?? "") : "";
 };
 const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather" };
-const mirror = { want: false, ms: PAGE.live.page, seq: "", timer: 0, busy: false, gone: false, lost: 0, shown: false, stale: false, dark: false, since: 0, buf: null, w: 0, h: 0 };
+const mirror = { want: false, ms: PAGE.live.page, seq: "", timer: 0, busy: false, gone: false, lost: 0, shown: false, stale: false, due: false, dark: false, since: 0, buf: null, w: 0, h: 0 };
 const saving = () => stateTimerPost || stateAgain || Object.keys(held).length > 0;
 const mirrorDark = (dark) => {
 if (dark === mirror.dark) return;
@@ -2479,7 +2482,8 @@ rowsSoon();
 };
 const mirrorDraw = () => {
 const { buf, w, h } = mirror;
-if (!buf) return;
+mirror.due = !!buf && !$("#board").clientWidth;
+if (!buf || mirror.due) return;
 const room = Math.max(160, $("#board").clientWidth - 16);
 const dpr = window.devicePixelRatio || 1;
 const fit = Math.min(room / w, PAGE.picture / h, 8);
@@ -2526,6 +2530,7 @@ g.fill();
 }
 }
 };
+mirrorBack = () => { if (mirror.due) mirrorDraw(); };
 const mirrorSay = () => {
 const old = !!S && !$("#board").classList.contains("away") && (S.captive || (S.misses || 0) >= 3);
 $("#mirrorTag").classList.toggle("old", mirror.lost > 1 || old);
