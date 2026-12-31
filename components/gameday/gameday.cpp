@@ -1147,7 +1147,8 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   const ::espn::LeagueMask sport_was = this->sport_list_();
   const std::vector<::espn::TeamRef> sport_teams_was = this->sport_list_teams_();
   std::string active_name = this->list_name_(this->prefs9_.active);
-  bool was_active = this->prefs9_.active != 0;
+  const uint8_t active_was = this->prefs9_.active;
+  bool was_active = active_was != 0;
   uint16_t active_mask = was_active ? this->prefs9_.mask[this->prefs9_.active - 1] : 0;
   std::vector<::espn::TeamRef> favs = this->fav_refs_all_();
   std::vector<std::string> old_names;
@@ -1232,7 +1233,11 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   }
   if ((sport_was != 0 || sport_now != 0) &&
       (sport_was != sport_now || this->sport_list_teams_() != sport_teams_was || (active != 0) != was_active)) {
-    this->set_active_list_(active, false);
+    // An edit of the playlist playing leaves a dark panel dark. list= naming
+    // another one to play is a pick, which lights it.
+    const bool edited = ::espn::list_place_after(old_names, new_names, active_was, restore) == active;
+    this->wake_owner_pick_();
+    this->set_active_list_(active, false, !edited);
     return;
   }
   // A rename alone plays the same teams, so the board stays as it is.
