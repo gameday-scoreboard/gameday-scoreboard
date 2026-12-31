@@ -8324,13 +8324,17 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   this->team_score_(celeb);  // Team up: the other panels celebrate it too
 #ifdef USE_STORAGE_AREA
   // After your team wins (media_lib.h): a library picture follows the win
-  // of the side the board follows, or of either side when both are
-  // favorites. A final read with the screen dark or a page picked is one
+  // of the side the board follows, of either side when both are favorites,
+  // or of a favorite on a Live games board that follows nobody's side. A final read with the screen dark or a page picked is one
   // nobody saw: it is only remembered, so this running again for a redraw
   // brings no picture for it later.
-  if (!neutral && ::espn::ends_game(this->prev_, g) &&
-      (rival ? ::espn::celeb_margin(g) != 0 : ::espn::celeb_team_won(g)))
-    this->library_won_(g.event_id, !this->standby_ && this->showing_ != ::espn::Showing::PICKED);
+  {
+    const uint32_t won_id = ::espn::celeb_team_won(g) ? g.team_id : g.opp_id;
+    if (::espn::lib_win_ours(::espn::ends_game(this->prev_, g), neutral, rival, ::espn::celeb_margin(g),
+                             neutral && this->games_fav_((uint8_t) this->board_league_(), won_id, won_id) !=
+                                            ::espn::kTileNotFav))
+      this->library_won_(g.event_id, !this->standby_ && this->showing_ != ::espn::Showing::PICKED);
+  }
 #endif
   // One of two or four games up may have been read to its end before the
   // board's own read, or be read after it: one win screen for both.
