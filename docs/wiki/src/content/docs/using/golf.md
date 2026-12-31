@@ -131,7 +131,7 @@ The leaderboard has two looks. Pick one under **Look** in **Golf** on the device
 
   When scores change between two reads, the rows roll to the new order, the taller row slides open or closed, and each total that changed blinks for a few seconds.
 
-In both looks, scores that come in while the leaderboard is up wait for its next turn, so you see each change once. Two parts show them right away: the list beside the leaderboard on a 192x64 panel, and **Movers today** after it in Broadcast on 128x128 and 256x64.
+In both looks, scores that come in while the leaderboard is up wait for its next turn, so you see each change once. Some parts show them right away: the list beside the leaderboard on a 192x64 panel, and **How they got here** and **Movers today** after it in Broadcast on 128x128 and 256x64.
 
 How many golfers each look shows:
 
