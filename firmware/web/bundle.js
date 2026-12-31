@@ -6834,13 +6834,15 @@ try {
 w = JSON.parse(sessionStorage.getItem(WANT_KEY) || "null");
 sessionStorage.removeItem(WANT_KEY);
 } catch (_) {}
-if (w && w.want && Date.now() - w.at < 10 * 60 * 1000 && !landedAs(w.want)(S))
+const want = w && Date.now() - w.at < 10 * 60 * 1000 ? w.want : null;
+if (!want) return;
+if (!landedAs(want)(S))
 toast("The panel restarted without that change. Try again.");
-else if (w && w.want && w.want.addr === "" && S.addr && Date.now() - w.at < 10 * 60 * 1000)
+else if (want.addr === "" && S.addr)
 toast("The panel kept its own address. Remove it under Name and address.");
-else if (w && w.want && w.want.addr && !ownDone(S, w.want.addr) && Date.now() - w.at < 10 * 60 * 1000)
-ownOutcome(w.want.addr, false).then((end) => {
-if (end === "taken") toast("Something else on your Wi-Fi uses " + w.want.addr + ".local, so that address wasn't restored.");
+else if (want.addr && !ownDone(S, want.addr))
+ownOutcome(want.addr, false).then((end) => {
+if (end === "taken") toast("Something else on your Wi-Fi uses " + want.addr + ".local, so that address wasn't restored.");
 else if (end !== "ok") toast("The restored address isn't working yet. Look under Name and address.");
 fetchState(true);
 });
@@ -6982,7 +6984,7 @@ if (moves) {
 const end = await ownOutcome(addr, here);
 if (here && (end === "ok" || !end)) { location.replace(ownUrl((end && addr) || S.name) + "/" + location.hash); return; }
 backupNote(note + (end === "taken" ? " Something else on your Wi-Fi uses " + addr + ".local, so its address wasn't restored."
-: end === "unsaved" ? " The panel couldn't save its address."
+: end === "unsaved" ? (addr ? " The panel couldn't save its address." : " The panel kept its own address. Remove it under Name and address.")
 : !end ? " The panel hasn't confirmed its address yet. Look under Name and address in a minute." : ""));
 }
 toast("Settings restored");

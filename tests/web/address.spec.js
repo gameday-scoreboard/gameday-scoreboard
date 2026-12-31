@@ -107,6 +107,10 @@ test("a restored address something else has is said, and one that is free isn't"
   await expect(page.locator("#favAdd")).toBeEnabled();
   await restore(page, { addr: "garage" });
   await expect(page.locator("#bkNote")).toHaveText("Restored. The panel couldn't save its address.");
+  // A backup without one, so there was nothing to save: the old one stays.
+  await restore(page, { addr: "" });
+  await expect(page.locator("#bkNote")).toHaveText("Restored. The panel kept its own address. Remove it under Name and address.");
+  expect((await state(request)).addr).toBe("den");
 });
 
 test("a backup that takes away the address the page is open at moves the page", async ({ page, request, baseURL }) => {
