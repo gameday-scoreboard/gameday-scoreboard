@@ -1921,8 +1921,12 @@ const homeColleges = (state) => {
   // about 50 KB a second, so weak Wi-Fi has room to finish.
   const SLOW_MS = 30000;
   const sendMs = (bytes) => SLOW_MS + bytes / 8;
-  // For fetchIn's read: the answer with its JSON, {} when it has none.
-  const withJson = async (r) => ({ ok: r.ok, status: r.status, j: await r.json().catch(() => ({})) });
+  // An answer's JSON; {} for a refusal without one. A 200 whose body never
+  // arrives throws as no answer does: the panel took that post, so nothing
+  // sends it again by itself.
+  const jsonOf = (r) => r.json().catch(() => { if (r.ok) throw new DOMException("no answer", "AbortError"); return {}; });
+  // For fetchIn's read: the answer with its JSON.
+  const withJson = async (r) => ({ ok: r.ok, status: r.status, j: await jsonOf(r) });
   // The panel takes one request at a time, so one the page gave up on may
   // still go through: the owner looks before doing it again.
   const LATE = "The panel didn't answer. Check the list before you try again.";
@@ -2189,18 +2193,22 @@ const homeColleges = (state) => {
     return "The panel didn't keep " + what + (skipped.length > 1 ? " and " + (skipped.length - 1) + " more" : "");
   };
   let savedAt = 0;  // when the panel last answered a save
-  // again: what the second try does, null when this is it.
+  // again: what the second try does, null when this is it. True once saved,
+  // false when it isn't, null when the panel took it but the rest of its
+  // answer got lost.
   const postSet = async (params, again = () => postSet(params, null)) => {
-    let why = "";
+    let why = "", took = false;
     try {
       const [url, opts] = setRequest(params);
-      const r = await fetchIn(url, opts, async (r) => ({
-        ok: r.ok,
-        status: r.status,
-        no: r.status === 409 && (await r.json().catch(() => ({}))),
-        skipped: r.ok && url === "/gameday/settings" ? (await r.json().catch(() => ({}))).skipped || [] : [],
-      }));
-      if (r.ok) savedAt = Date.now();
+      const r = await fetchIn(url, opts, async (r) => {
+        if (r.ok) { took = true; savedAt = Date.now(); }
+        return {
+          ok: r.ok,
+          status: r.status,
+          no: r.status === 409 && (await r.json().catch(() => ({}))),
+          skipped: r.ok && url === "/gameday/settings" ? (await jsonOf(r)).skipped || [] : [],
+        };
+      });
       // False shows the panel's own values again and keeps a "saved" toast away.
       if (r.skipped.length) {
         toast(leftOut(r.skipped));
@@ -2222,7 +2230,7 @@ const homeColleges = (state) => {
       return again();
     }
     toast("Device did not respond (" + why + "). Try again.");
-    return false;
+    return took ? null : false;
   };
   // Settings post. Posts go one at a time, in tap order, so a slow one (or its
   // retry) never lands after a later one. The device applies them on its main
@@ -2319,7 +2327,7 @@ const homeColleges = (state) => {
     }
     const ok = await sent;
     const k = whole(params);
-    if (ok && k && !twice) lastWhole = { k, was: doc[k] };  // a second try noted its own
+    if (ok !== false && k && !twice) lastWhole = { k, was: doc[k] };  // a second try noted its own
     return ok;
   };
   const stillReading = () => toast("Still reading the panel's settings. Try again in a moment.");
@@ -3093,7 +3101,7 @@ const homeColleges = (state) => {
   };
   $("#liveAuto").onclick = () => {
     liveKept.clear();
-    setGD({ live: "" }).then((ok) => { if (ok) toast("Leagues follow your favorites"); });
+    setGD({ live: "" }).then((ok) => { if (ok) toast(noFavs() ? "Back to a new panel's leagues until you add a team" : "Leagues follow your favorites"); });
   };
   const everyText = (s) => (s < 60 ? s + " seconds" : s > 60 ? s / 60 + " minutes" : "minute");
   const renderLiveBar = () => {
@@ -5922,7 +5930,7 @@ const homeColleges = (state) => {
       let why;
       try {
         const r = await fetchIn("/gameday/keep", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: qs(typeof params === "function" ? params() : params) },
-          async (a) => ({ ok: a.ok, status: a.status, body: await a.json().catch(() => ({})) }));
+          async (a) => ({ ok: a.ok, status: a.status, body: await jsonOf(a) }));
         if (r.ok) { keepTaps++; keepTake(r.body, true); return true; }
         why = r.body.error || "The panel didn't take that (HTTP " + r.status + ")";
       } catch (e) {
@@ -6702,19 +6710,24 @@ const homeColleges = (state) => {
     fetchIn("/gameday/library?" + qs(Object.assign({ set: id }, change)), { method: "POST" }, async (r) =>
       r.ok ? "" : (await r.json().catch(() => ({}))).error || "The panel answered " + r.status + "."
     ).catch(() => NO_ANSWER);
+  let libAsks = 0, libGot = 0;  // list reads sent, and the newest one answered
   // tries: how many more times to ask when the panel doesn't answer.
   const libLoad = async (tries = 0) => {
-    const saves = libSaves;
+    const saves = libSaves, ask = ++libAsks;
     try {
-      const r = await fetch("/gameday/library?_=" + Date.now(), { cache: "no-store" });
-      // Firmware older than the library has no such route.
-      const j = r.ok ? await r.json() : null;
+      // Behind the tiles' files on the panel's one-at-a-time web server, so it
+      // gets the longer limit. Firmware older than the library has no such route.
+      const { r, j } = await fetchIn("/gameday/library?_=" + Date.now(), { cache: "no-store" },
+        async (r) => ({ r, j: r.ok ? await r.json() : null }), SLOW_MS);
+      if (!r.ok && r.status !== 404) throw new Error("HTTP " + r.status);
       // Asked before a change was in, so it may not have it: that change reads its own.
-      if (saves !== libSaves) return;
+      if (saves !== libSaves || ask < libGot) return;
+      libGot = ask;
       L = j && j.present ? j : null;
       if (j) libUnsure.clear();
       libKnown = r.ok || r.status === 404;
     } catch (_) {
+      if (ask < libGot) return;  // a later read got through
       if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
       // The tiles on the page may be ones just deleted: say so.
       if (L) { if ($("#libNote").textContent !== LATE) libNote(LIB_STALE); libRender(); }
@@ -6728,6 +6741,7 @@ const homeColleges = (state) => {
     rowsSoon();
     if (S) { renderPics(); renderCards(); renderRotation(); }
     libRender();
+    libSync();
   };
   const libRender = () => {
     if (!L) return;
@@ -6813,8 +6827,8 @@ const homeColleges = (state) => {
     libRender();
     // Some may have gone before a failed save: the list comes back from the
     // panel either way.
-    libLoad();
-    if (j.error) { toast(j.error); return; }
+    libLoad(j.late ? 2 : 0);
+    if (j.error) { toast(j.late ? LATE : j.error); return; }
     toast("Deleted " + plural(j.deleted ?? ids.length, "picture"));
   };
   // A sheet over the page; Escape, the backdrop or close() takes it down.
@@ -6863,10 +6877,9 @@ const homeColleges = (state) => {
       for (let i = 1; i <= days; i++) q("d").appendChild(new Option(i, i));
       q("d").value = String(Math.min(days, p.d || new Date().getDate()));
     };
-    const read = () => libLoad().then(() => libSync());
     // The list, but no longer than an answer gets: a panel that has gone
     // doesn't hold the changes in line, and a late list still shows.
-    const readFor = () => Promise.race([read(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
+    const readFor = () => Promise.race([libLoad(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
     // A change shows at the tap. The panel takes all the rules as one number,
     // so changes go one at a time, each worked out from what the panel kept
     // of the ones before: a second tap that beats the first one's answer
@@ -6897,7 +6910,7 @@ const homeColleges = (state) => {
         if (why === NO_ANSWER) { libUnsure.add(id); await readFor(); }
         libWaiting = libWaiting.filter((w) => w !== mine);
         libSync();
-        if (why !== NO_ANSWER) read();
+        if (why !== NO_ANSWER) libLoad();
       });
     };
     q("n").onchange = () => {
@@ -7121,27 +7134,35 @@ const homeColleges = (state) => {
     v.addEventListener("seeked", done);
     v.currentTime = t;
   });
-  // Calls grab() for the frame on screen at each of n times a tenth of a
-  // second apart from `from`, and resolves when done or when stop() turns
-  // true. Plays the clip and takes frames as they show, which costs the
-  // clip's own length; a seek per frame decodes from the last key frame
-  // every time (about half a second a frame for a 1080p clip in Chrome), so
-  // it is only for a browser that can't say when a frame shows, or a play
-  // that stalls.
-  const clipFrames = async (v, from, n, grab, stop) => {
+  // Calls grab() for each of n times a tenth of a second apart from `from`,
+  // with the picture for that time drawn by draw(), and resolves when done or
+  // when stop() turns true. A frame stands for the times up to half a step
+  // before and after it; in a longer gap, as a screen recording has while
+  // nothing moves, the frame before it stays up. Plays the clip and takes
+  // frames as they show, which costs the clip's own length; a seek per frame
+  // decodes from the last key frame every time (about half a second a frame for
+  // a 1080p clip in Chrome), so it is only for a browser that can't say when a
+  // frame shows, or a play that stalls.
+  const clipFrames = async (v, from, n, draw, grab, stop) => {
     await clipSeek(v, from);
+    draw();
     let i = 0;
     if (v.requestVideoFrameCallback) {
       await new Promise((ok) => {
-        let quiet = 0;
-        const end = () => { clearInterval(watch); v.pause(); ok(); };
+        let quiet = 0, over = false;
+        const end = () => { over = true; clearInterval(watch); v.pause(); ok(); };
         // Played muted, a phone may still refuse; then no frame comes.
         const watch = setInterval(() => { if (++quiet > 3) end(); }, 1000);
         const shown = (_, meta) => {
+          // The seeks below show frames too, after a play that stalled.
+          if (over) return;
           quiet = 0;
           if (stop()) { end(); return; }
-          // This frame stands for every time up to halfway to the next one.
-          while (i < n && meta.mediaTime + 0.5 / CLIP_FPS >= from + i / CLIP_FPS) { grab(i / n); i++; }
+          // The frame before is still the one drawn. Every frame is drawn, grabbed
+          // or not, since a gap may follow it.
+          for (; i < n && from + i / CLIP_FPS < meta.mediaTime - 0.5 / CLIP_FPS; i++) grab(i / n);
+          draw();
+          for (; i < n && from + i / CLIP_FPS <= meta.mediaTime + 0.5 / CLIP_FPS; i++) grab(i / n);
           if (i >= n || v.ended) end();
           else v.requestVideoFrameCallback(shown);
         };
@@ -7151,7 +7172,7 @@ const homeColleges = (state) => {
     }
     for (; i < n && !stop() && from + i / CLIP_FPS < v.duration; i++) {
       await clipSeek(v, from + i / CLIP_FPS);
-      if (!stop()) grab(i / n);
+      if (!stop()) { draw(); grab(i / n); }
     }
   };
   // The clip sheet: where the clip starts, how long it runs and whether it
@@ -7232,8 +7253,9 @@ const homeColleges = (state) => {
       const g = c.getContext("2d", { willReadFrequently: true });
       g.imageSmoothingQuality = "high";
       const frames = [];
-      await clipFrames(v, from, Math.max(1, Math.round(Math.min(secs, dur || secs) * CLIP_FPS)), (done) => {
+      await clipFrames(v, from, Math.max(1, Math.round(Math.min(secs, dur || secs) * CLIP_FPS)), () => {
         g.drawImage(v, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, w, h);
+      }, (done) => {
         frames.push(g.getImageData(0, 0, w, h).data);
         info("Making the GIF... " + Math.round(done * 100) + "%");
       }, () => mine !== turn);
@@ -7686,7 +7708,9 @@ const homeColleges = (state) => {
     try {
       r = await fetchIn("/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body }, withJson, sendMs(body.length));
     } catch (_) {
-      toast("Device did not respond. Try again.");
+      // The panel takes the backup before it answers.
+      backupNote("The panel didn't answer, so the backup may have been restored. Check the settings, or restore it again.");
+      scheduleState(APPLY_MS + 100);
       return;
     }
     const j = r.j;
@@ -9501,6 +9525,12 @@ const homeColleges = (state) => {
         try {
           const r = await fetchIn("/gameday/wifi?forget=" + encodeURIComponent(n.ssid), { method: "POST" }, withJson);
           const j = r.ok ? r.j : null;
+          // Not on the panel's list: an earlier try took it off and its answer got lost.
+          if (r.status === 404) {
+            toast("Forgot " + n.ssid);
+            if (n.connected && others.length) followMove(); else loadNetworks(2);
+            return;
+          }
           if (!j) toast("Could not forget " + n.ssid);
           else if (j.moving) {
             toast("Forgot " + n.ssid + ". Moving to " + (others.length > 1 ? "the next saved network" : next) + " now");
@@ -9658,12 +9688,14 @@ const homeColleges = (state) => {
         continue;
       }
       if (!j.scanning) break;
+      asked = true;  // it's looking, so only its answer got lost
     }
     if (run !== scanRun) return;
     again.disabled = false;
     if (j) renderNetworks(j);
     if (!j || (!asked && !othersNear(j).length)) return scanMsg("The panel didn't answer. Type the network's name below, or look again.");
     renderNearby(j);
+    if (!asked) scanMsg("The panel didn't answer, so this list may be from an earlier look. Look again, or type the network's name below.");
   };
   const openNetForm = (open) => {
     $("#netForm").hidden = !open;
@@ -11645,7 +11677,7 @@ const homeColleges = (state) => {
   };
   offerLeft = () => { offer.said = ""; offer.picking = false; renderOffer(); };
 
-  let streamOpened = false;  // the event stream has opened once this page load
+  let streamTried = false;  // the event stream has opened or failed once this page load
   const connect = () => {
     if (es) es.close();
     streamAt = Date.now();
@@ -11663,19 +11695,20 @@ const homeColleges = (state) => {
     es.addEventListener("state", (ev) => {
       try { onState(JSON.parse(ev.data)); } catch (_) {}
     });
-    // A stream that opens again follows a restart or a move to another
-    // network, either of which can change the saved networks list.
+    // A stream that opens after an earlier try follows a restart, a move to
+    // another network or a drop: the saved networks may have changed, and a
+    // picture sent or deleted as the panel dropped off may be in or gone.
     es.onopen = () => {
       setConn(true);
       answered();
       // At page open the first read is usually still on its way.
       if (Date.now() - stateLanded > 1000) fetchState();
-      if (streamOpened) loadNetworks(2);
-      streamOpened = true;
+      if (streamTried) { loadNetworks(2); libLoad(2); }
+      streamTried = true;
     };
     // A dropped stream is often only a phone waking up; ask the panel before
     // saying it's gone.
-    es.onerror = () => { setConn(false); fetchState(); };
+    es.onerror = () => { streamTried = true; setConn(false); fetchState(); };
   };
   connect();
   pans.start((askedPans || "").split(","), [libRead, fetchState(), loadNetworks(3)]);

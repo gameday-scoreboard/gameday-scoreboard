@@ -1,0 +1,2 @@
+- try: With no favorites, on Live games, tap a league under More leagues, then Back to automatic. The page says the panel is back to a new panel's leagues, and it looks for games again right away.
+- bench: With no favorites, pick by hand the leagues automatic follows, then go back. The panel scans again both times, and college basketball goes between all of Division I and the Top 25.

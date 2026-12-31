@@ -591,6 +591,10 @@ static void move_plan() {
   check(move_may_try(move_note(build, 6), build, MovePlan::WRITE), "the table gets a seventh");
   check(!move_may_try(move_note(build, 7), build, MovePlan::WRITE), "and no eighth");
   check(move_may_try(move_note(build, 7), build + 1, MovePlan::WRITE), "the next update starts over");
+  // A start that couldn't read the map tells the two apart by its own slot.
+  check(plan_by_slot(to.data(), 0x10000) == MovePlan::WRITE, "map not read, in the first slot: the table is next");
+  check(plan_by_slot(to.data(), 0xFD0000) == MovePlan::COPY, "map not read, in the second slot: the copy is next");
+  check(plan_by_slot(Table(kTableBytes, 0xFF).data(), 0x10000) == MovePlan::REFUSED, "no first slot in the build's map");
 }
 
 int main() {
