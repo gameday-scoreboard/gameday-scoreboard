@@ -4386,10 +4386,23 @@ const ::espn::GameLeaders *GamedayComponent::leaders_card_() const {
     return turns.up.card;  // game_ is the next game already, the board still the last one
   if (!this->game_.event_id.empty() && this->leaders_card_() == nullptr)
     ready &= ~::espn::board_bit(::espn::CARD_LEADERS);
+  const uint32_t now = millis();
+  ::espn::BoardOver over;
+  over.showing = this->showing_;
+  over.page = this->sport_page_();
+  over.dark = this->standby_ || this->screen_dark();
+  over.keep = this->keep_up();
+#ifdef USE_LVGL
+  over.leaving = PageChanger::get().holding();
+#endif
+  over.overlay = this->over_page_up() || this->preview_on() || ::espn::walk_shown(this->walk_.walk) ||
+                 this->say_up_(now) || this->night_bye_up() || this->rot_slot_up_() || this->catch_.start_ms != 0 ||
+                 (this->fx_covers_ != nullptr && this->fx_covers_());
+  over.card = this->countdown_shown_ != ::espn::CountdownCard::NONE || this->msg_shown_ || this->gdcard_shown_ ||
+              this->news_shown_ || this->season_shown_ || this->pic_shown_ || this->list_card_up_();
   const ::espn::BoardCard card =
       turns.show(::espn::card_event(this->game_.event_id), this->game_.state == GameState::POST, ready,
-                 this->final_up(), this->fav_turn_ending_(), this->countdown_shown_ != ::espn::CountdownCard::NONE,
-                 millis());
+                 this->final_up(), this->fav_turn_ending_(), ::espn::board_covered(over), now);
   if (turns.leaders != 0) {
     this->leaders_.turn_taken(turns.leaders);
     turns.leaders = 0;
