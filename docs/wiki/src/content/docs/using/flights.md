@@ -173,7 +173,7 @@ A key is a long code from adsb.lol. It's free. adsb.lol is run by volunteers who
 8. Press **Send request**. A **Thank you** page opens. Keep it open for the next two steps.
 9. Under **Verify your email**, press **Send the verification email**. Your email app opens a new message that is already filled in: send it as it is. In Gmail the message stays on screen after it sends, with **Message sent** in the corner: that is all it does, so close that tab. The email has to come from the same email address you typed in the form. If nothing opens, write a new email yourself to the address shown on that page, with the subject `verify`.
 10. Under **Check it later**, copy the link and save it somewhere. It shows how your request is doing.
-11. Within a minute or so, adsb.lol emails you back with the subject **verify your adsb.lol request**. Open it and press the link in it within 24 hours, or the request is deleted. If it doesn't come, look in your spam folder.
+11. Within a minute or so, adsb.lol emails you back with the subject **verify your adsb.lol request**. Open it and press the link in it within 24 hours, or the request is deleted. If it doesn't come, look in your spam folder. A page that says **email verified** opens: your request is now waiting for someone at adsb.lol to read it, and there is nothing more to do today.
 12. Wait for the key. adsb.lol emails you a login link when it's ready. Open it and copy the key from the page.
 13. Open the panel's device page, or the phone app, and go to **Flights**. Under **Where the planes come from**, paste the key into **adsb.lol key**.
 
