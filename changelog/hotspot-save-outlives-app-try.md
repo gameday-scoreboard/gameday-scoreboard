@@ -1,1 +1,1 @@
-- fix: 📶 After **Reset Wi-Fi**, or while your Wi-Fi is down, a network you save on the panel's **Game Day** hotspot page is no longer dropped when the one the app sent before it doesn't work. In an outage the page could say **Couldn't join** before the panel had tried it
+- fix: 📶 While your Wi-Fi is down, a network you save on the panel's **Game Day** hotspot page is no longer dropped when the one the app sent before it doesn't work. The page could say **Couldn't join** before the panel had tried it

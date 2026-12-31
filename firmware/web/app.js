@@ -244,7 +244,7 @@ const homeColleges = (state) => {
     // teamOffer comes up seconds after the page does, so it goes under the
     // picture: above it, it would move the picture from under a finger.
     home: {
-      left: ["trouble", "keepBar", "guard", "trust", "boardBox", "teamOffer", "nightbar", "showCard"],
+      left: ["trouble", "keepBar", "guard", "trust", "noStore", "boardBox", "teamOffer", "nightbar", "showCard"],
       right: ["doCard", "followCard", "upBox"],
     },
     // Home's buttons: name, icon and the line under it.
@@ -615,6 +615,9 @@ const homeColleges = (state) => {
     <div class="teambar guardbar" id="trust" role="status" hidden>
       <div class="cur"><div><div class="name" id="trustName"></div><div class="lg"><span id="trustText"></span>
         <a href="https://docs.gameday-scoreboard.com/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server" target="_blank" rel="noopener">What to do</a></div></div></div>
+    </div>
+    <div class="teambar guardbar" id="noStore" role="status" hidden>
+      <div class="cur"><div><div class="name">Picture storage wasn't added</div><div class="lg" id="noStoreText"></div></div></div>
     </div>
     <div class="teambar nightbar" id="nightbar" role="status" hidden>
       <div class="cur"><div><div class="name" id="nightName"></div><div class="lg" id="nightText"></div></div></div>
@@ -5731,6 +5734,12 @@ const homeColleges = (state) => {
         (S.update_check === "failed") !== fwUnreached || unverified("updates") !== fwUnverified || (S.version || "") !== fwStateVer) && ents[byName["Firmware"]])
       renderUpdate(ents[byName["Firmware"]]);
     renderTrust();
+    // An older Waveshare panel couldn't make room for the picture library:
+    // "restart" tries again, or only the next "update" does.
+    $("#noStore").hidden = !S.storage_move;
+    $("#noStoreText").textContent = "The panel works as before, without a Pictures tab. " + (S.storage_move === "restart"
+      ? "Tap Reboot under Restart or reset on the Device tab, or unplug the panel and plug it back in. It tries again about a minute later."
+      : "It tries again after its next update.");
     $("#ticker").textContent = S.status || "";
     $("#play").textContent = game && game.lp && !playSaid(game, S.status) ? "Last play: " + game.lp : "";
     renderMsg();

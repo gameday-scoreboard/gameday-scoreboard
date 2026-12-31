@@ -3109,6 +3109,48 @@ static void test_a_phone_ends_the_panels_own_try() {
   CHECK(p.wifi.disconnects == before + 1);
 }
 
+// Who holds the restart for lost Wi-Fi and the move to the storage area: each
+// of the app, a press and a phone on the hotspot, and nobody else.
+static void test_at_setup() {
+  using saved_networks::at_setup;
+  Panel p;
+  p.boot();
+  CHECK(!at_setup().any());
+
+  // With the hotspot up and nobody on it, then a phone, then the phone gone.
+  radio_mode = WIFI_MODE_APSTA;
+  CHECK(!at_setup().any());
+  hotspot_phones = 1;
+  CHECK(at_setup().hotspot && at_setup().any());
+  CHECK(!at_setup().app && !at_setup().pressed);
+  hotspot_phones = 0;
+  CHECK(!at_setup().any());
+  // The hotspot down: the driver's list can't be read, whatever it held.
+  hotspot_phones = 1;
+  radio_mode = WIFI_MODE_STA;
+  CHECK(!at_setup().any());
+  hotspot_phones = 0;
+
+  // The top button, until its time is up.
+  p.app.pressed_until = fake_clock::now_ms + 180000;
+  CHECK(at_setup().pressed && at_setup().any() && !at_setup().app);
+  p.run(180000);
+  CHECK(!at_setup().any());
+
+  // The app connected, then handing over a network after its link dropped.
+  esp32_ble_server::BLEServer ble;
+  esp32_ble_server::global_ble_server = &ble;
+  CHECK(!at_setup().any());
+  ble.clients = 1;
+  CHECK(at_setup().app && at_setup().any());
+  ble.clients = 0;
+  p.app.send("Home", "password");
+  CHECK(at_setup().app);
+  p.app.give_up();
+  CHECK(!at_setup().any());
+  esp32_ble_server::global_ble_server = nullptr;
+}
+
 int main() {
   test_a_save_keeps_to_one_access_point();
   test_a_save_gives_up_a_silent_access_point();
@@ -3188,6 +3230,7 @@ int main() {
   test_new_panel_hotspot_save_during_the_apps_try();
   test_link_down_as_the_apps_try_runs_out();
   test_hotspot_open_for_setup();
+  test_at_setup();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

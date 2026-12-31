@@ -23,6 +23,14 @@ namespace esphome::improv {
 enum State { STATE_STOPPED, STATE_AWAITING_AUTHORIZATION, STATE_AUTHORIZED, STATE_PROVISIONING, STATE_PROVISIONED };
 }  // namespace esphome::improv
 
+namespace esphome::esp32_ble_server {
+struct BLEServer {
+  uint32_t clients{0};
+  uint32_t get_connected_client_count() const { return this->clients; }
+};
+inline BLEServer *global_ble_server = nullptr;
+}  // namespace esphome::esp32_ble_server
+
 namespace esphome::improv_ble {
 
 class ImprovBLEComponent {
@@ -35,6 +43,8 @@ class ImprovBLEComponent {
   void set_has_saved_network(bool) {}
   void remember_sta(const wifi::WiFiAP &ap) { this->last_connected_ = ap; }
   improv::State get_improv_state() const { return this->state_; }
+  bool press_open(uint32_t now) const { return this->pressed_until != 0 && now < this->pressed_until; }
+  uint32_t pressed_until{0};
   // What each scan off Wi-Fi told the advert (lost_reason.h), counted.
   void note_lost_scan(bool seen, bool hidden) {
     (seen ? this->scans_seen : hidden ? this->scans_only_hidden : this->scans_not_seen)++;
