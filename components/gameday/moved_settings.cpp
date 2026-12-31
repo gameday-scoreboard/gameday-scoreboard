@@ -152,10 +152,11 @@ void settle_moved_settings(EntityBase *screen, EntityBase *scroll, text::Text *r
       erased = true;
       ESP_LOGI(TAG, "Setting %u was changed on an older release: taking that value", (unsigned) i);
     } else if (err == ESP_ERR_NVS_NOT_FOUND) {
-      // Right for a panel that never ran a build with the new keys. One that
-      // has marks did, so its newer copy should be there: if it isn't,
-      // ESPHome may have changed how it names these keys.
-      if (has_seen)
+      // Right for a panel that never ran a build with the new keys, and for
+      // a setting that had no old copy at the last start (ESPHome copied
+      // nothing). One that had an old copy then got its newer one from it:
+      // if that isn't there, ESPHome may have changed how it names the keys.
+      if (has_seen && seen.mark[i] != 0)
         ESP_LOGW(TAG, "Setting %u has no newer copy under key %s: check the key names against ESPHome", (unsigned) i,
                  name);
     } else {

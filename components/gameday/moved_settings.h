@@ -64,6 +64,10 @@ inline bool saved_under_old_keys(const char *idf_ver) {
 //  - no mark yet (the first start on firmware that keeps one): the old copy
 //    wins when the panel came from a build that saved under the old keys,
 //    since that build was showing it.
+// The value is taken as it stands. A ticker speed set on a release from
+// before v2026.12.0, on the old 1 to 10 scale, comes over unconverted: the
+// one-time move to 1 to 20 (scroll_scale.cpp) has already run, and nothing
+// here says which release wrote the old copy.
 inline bool old_copy_wins(bool has_seen, uint32_t seen, uint32_t old_mark, bool from_old_keys) {
   if (old_mark == 0)
     return false;
