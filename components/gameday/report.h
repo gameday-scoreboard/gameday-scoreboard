@@ -58,7 +58,7 @@ inline bool host_is(const char *host, size_t n, const char *domain) {
 }
 
 // A link ends only at a byte no saved address can hold (msg_url_ok, hook_url_ok): a space or a control
-// character. Quotes and < > are allowed in one, and scrub_name() writes "<wifi>" into one whose host is the
+// character. Quotes and < > are allowed in one, and scrub_names() writes "<wifi>" into one whose host is the
 // network's name, so stopping there left the rest of the address, a sharing key too, in the report.
 inline bool url_stop(char c) { return (unsigned char) c <= 0x20 || c == 0x7F; }
 inline bool quote_mark(char c) { return c == '"' || c == '\'' || c == '<' || c == '>'; }
@@ -139,13 +139,9 @@ inline size_t mac_at(const char *s, size_t len) {
   return 17;
 }
 
-// Nothing that could be the middle of a number, word or address before s[at].
-inline bool starts_token(const char *s, size_t at) {
-  if (at == 0)
-    return true;
-  const char c = s[at - 1];
-  return !is_alnum(c) && c != '.' && c != ':';
-}
+// Whether a number, word or address can start after c.
+inline bool ends_token(char c) { return !is_alnum(c) && c != '.' && c != ':'; }
+inline bool starts_token(const char *s, size_t at) { return at == 0 || ends_token(s[at - 1]); }
 
 // ESPHome's Wi-Fi warnings name the network as ssid='...' (wifi_component's
 // "Disconnected ssid='%.*s' bssid=... reason='...'"), a network that may be
@@ -176,61 +172,116 @@ inline size_t ssid_at(const char *s, size_t len, size_t *name_at) {
   return quote - K;
 }
 
-}  // namespace report_detail
-
-// Replaces each copy of name in s[0, len), except one that runs into a link's
-// "http://": scrub_patterns() finds the link by it, and takes it out whole.
-// Right after ssid=' the name is a name whatever it looks like: one such as
-// http://x' bssid=Home would otherwise be cut at its own "' bssid=".
-// Returns the new length.
-inline size_t scrub_name(char *s, size_t len, const char *name) {
-  if (s == nullptr || name == nullptr)
-    return len;
-  const size_t n = strlen(name);
-  if (n < 3 || n > len)
-    return len;
-  size_t w = 0, r = 0;
-  while (r < len) {
-    // What was copied last: s[r - 6] itself may be written over by now
-    const bool named = w >= 6 && memcmp(s + w - 6, "ssid='", 6) == 0 && r + n <= len && memcmp(s + r, name, n) == 0 &&
-                       (r + n == len || s[r + n] == '\'');
-    const size_t scheme = named ? 0 : report_detail::scheme_at(s + r, len - r);
-    if (scheme > 0) {
-      memmove(s + w, s + r, scheme);
-      w += scheme;
-      r += scheme;
-      continue;
-    }
-    bool found = named || (r + n <= len && memcmp(s + r, name, n) == 0);
-    for (size_t i = 1; i < n && found && !named; i++)
-      found = report_detail::scheme_at(s + r + i, len - r - i) == 0;
-    if (found) {
-      if (n >= 6) {
-        memcpy(s + w, "<wifi>", 6);
-        w += 6;
-      } else {
-        memset(s + w, '*', n);
-        w += n;
-      }
-      r += n;
-      continue;
-    }
-    s[w++] = s[r++];
-  }
-  return w;
+// One of 256 marks for a name's first three bytes, to tell most places in the
+// log from the start of a name without going through the names.
+inline uint8_t start_mark(const char *s) {
+  return (uint8_t) ((uint8_t) s[0] * 31 + (uint8_t) s[1] * 7 + (uint8_t) s[2]);
 }
 
-// scrub_name() for each name in a list, the longest first: with "Home" taken out
-// before "Home' bssid=Loft", the second one's end would stay. each(f) calls
-// f(const char *) with every name, and is called once for each length.
-template<typename F> inline size_t scrub_names(char *s, size_t len, F each) {
-  for (size_t n = 32; n >= 3; n--) {  // an SSID is 32 bytes at most
-    each([&](const char *name) {
-      if (name != nullptr && strlen(name) == n)
-        len = scrub_name(s, len, name);
-    });
+// Writes what stands for n bytes of names at out: never more than n.
+inline size_t put_name(char *out, size_t n) {
+  if (n < 6) {
+    memset(out, '*', n);
+    return n;
   }
-  return len;
+  memcpy(out, "<wifi>", 6);
+  return 6;
+}
+
+}  // namespace report_detail
+
+// Takes every network name out of s[0, len): the ones each(f) gives, calling
+// f(const char *) with every name, and whatever stands in ssid='...'. All are
+// looked for in the text as it was logged, and names that overlap go as one, so
+// no name can hide another: not "Home" the start of "Home' bssid=Loft", nor a
+// network named like the log's own words ("Disconnected ssid='A") the name
+// after them. An address that a name overlaps goes with it: scrub_patterns()
+// wouldn't know what is left of it.
+// A name that runs into a link's "http://" stays: scrub_patterns() finds the
+// link by it, and takes it out whole. Right after ssid=' the name is a name
+// whatever it looks like, http://x included.
+// each() runs once for the marks, then where a name may start. Returns the new
+// length.
+template<typename F> inline size_t scrub_names(char *s, size_t len, F each) {
+  using namespace report_detail;
+  if (s == nullptr)
+    return 0;
+  uint32_t marks[8]{};
+  each([&](const char *name) {
+    if (name != nullptr && strlen(name) >= 3)
+      marks[start_mark(name) / 32] |= 1u << (start_mark(name) % 32);
+  });
+  // Written up to w, which is never past r, so s from r on is still as logged.
+  size_t w = 0, r = 0;
+  size_t from = 0, to = 0;                   // the names being passed over, none when equal
+  size_t ssid_from = SIZE_MAX, ssid_to = 0;  // the last ssid='...'
+  size_t addr_from = 0, addr_to = 0;         // the last address
+  char last = ' ';                           // the byte before r, as logged
+  auto cover = [&](size_t end) {
+    if (from == to) {
+      from = to = r;
+      if (r < addr_to) {
+        w -= r - addr_from;  // copied as it was, so take it back
+        from = addr_from;
+        end = end > addr_to ? end : addr_to;
+      }
+    }
+    if (end > to)
+      to = end;
+  };
+  while (r < len) {
+    if (from != to && r == to) {
+      w += put_name(s + w, to - from);
+      from = to;
+    }
+    if (ends_token(last)) {
+      const size_t mac = mac_at(s + r, len - r), addr = mac > 0 ? mac : ipv4_at(s + r, len - r);
+      if (addr > 0) {
+        addr_from = r;
+        addr_to = r + addr;
+        if (from != to)
+          cover(addr_to);
+      }
+    }
+    const bool in_ssid = r == ssid_from;
+    if (in_ssid && ssid_to > r)
+      cover(ssid_to);
+    size_t name_at = 0;
+    const size_t ssid = ssid_at(s + r, len - r, &name_at);
+    if (name_at > 0) {
+      ssid_from = r + name_at;
+      ssid_to = ssid_from + ssid;
+    }
+    const size_t scheme = in_ssid ? 0 : scheme_at(s + r, len - r);
+    if (scheme == 0 && len - r >= 3 && (marks[start_mark(s + r) / 32] >> (start_mark(s + r) % 32) & 1) != 0) {
+      size_t longest = 0;
+      each([&](const char *name) {
+        const size_t n = name != nullptr ? strlen(name) : 0;
+        if (n < 3 || n <= longest || n > len - r || memcmp(s + r, name, n) != 0)
+          return;
+        const bool whole = in_ssid && (r + n == len || s[r + n] == '\'');
+        for (size_t i = 1; i < n && !whole; i++)
+          if (scheme_at(s + r + i, len - r - i) > 0)
+            return;
+        longest = n;
+      });
+      if (longest > 0)
+        cover(r + longest);
+    }
+    size_t step = scheme > 0 ? scheme : 1;
+    if (from != to) {
+      step = step < to - r ? step : to - r;
+    }
+    last = s[r + step - 1];
+    if (from == to) {
+      memmove(s + w, s + r, step);
+      w += step;
+    }
+    r += step;
+  }
+  if (from != to)
+    w += put_name(s + w, to - from);
+  return w;
 }
 
 // Takes addresses and links out of s[0, len). Returns the new length.

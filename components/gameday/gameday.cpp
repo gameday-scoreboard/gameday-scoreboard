@@ -12096,16 +12096,19 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // The golf page (golf_page.h): the scenes picked, "board,golfer", and
   // golfpage, what the page is doing. on: it is up on a lit screen, so its
   // tours are read. scene: the scene on screen, "board", "golfer", "course" or "holecam", ""
-  // for a message (no scores yet, the event not started).
+  // for a message (no scores yet, the event not started). look: the look the
+  // leaderboard has on this screen, golflook's 1 or 2, also when that is 0.
   {
     char scenes[48];
     ::espn::golf_scenes_text(this->golf_page_.prefs.scenes, scenes, sizeof(scenes));
     doc["golfscenes"] = (const char *) scenes;
+    doc["golflook"] = this->golf_page_.prefs.look;
     doc["golfmoments"] = this->golf_page_.prefs.moments_off == 0;
     JsonObject gp = doc["golfpage"].to<JsonObject>();
     gp["on"] = this->golf_page_.on;
     const ::espn::GolfScene sc = this->golf_page_.ps.scene;
     gp["scene"] = this->golf_page_.on && sc != ::espn::GolfScene::COUNT ? ::espn::golf_scene_key(sc) : "";
+    gp["look"] = (int) this->golf_look_();
   }
   // The game events (ha_events.h): the webhook's address, "" for none, the
   // reminder's lead in minutes, whether flash took the two, and with an
@@ -15165,6 +15168,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
     racer[i] = this->boards_.of[i].driver;
 #endif
   uint8_t golf_scenes = 0;  // the golf page's scenes, 0 for no change
+  int golf_look = -1;       // its look, -1 for no change
   int golf_moments = -1;   // the golf page's moments on (1) or off (0), -1 for no change
   ::espn::UfcFollow ufc = this->ufc_.follow;
   // list= with lists= names the playlist playing after the change (a rename
@@ -15587,6 +15591,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
       case ::espn::SetKind::GOLF_SCENES:
         golf_scenes = (uint8_t) op.mask;
         break;
+      case ::espn::SetKind::GOLF_LOOK:
+        golf_look = op.value;
+        break;
       case ::espn::SetKind::GOLF_MOMENTS:
         golf_moments = op.on ? 1 : 0;
         break;
@@ -15622,6 +15629,8 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
 #endif
   if (golf_scenes != 0)
     this->set_golf_scenes_(golf_scenes);
+  if (golf_look >= 0)
+    this->set_golf_look_((uint8_t) golf_look);
   if (golf_moments >= 0)
     this->set_golf_moments_(golf_moments == 1);
   this->set_ufc_follow_(ufc);

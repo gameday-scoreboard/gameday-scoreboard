@@ -3623,6 +3623,27 @@ test("weather: Pirate Weather with a key, which is never shown", async ({ page, 
   await expect(page.locator("#wxKeyBox")).toBeHidden();
 });
 
+// The box is one for both sources: a key typed for one isn't saved as the other's.
+test("weather: a key half typed goes when another page changes the source", async ({ page, request }) => {
+  await reset(request, { town: "75019", wxon: true, wxsrc: 1 });
+  await page.goto("/");
+  await open(page, "display/weather");
+  const key = page.locator("#wxKey");
+  await key.fill("pirate-half-typed");
+  await request.post("/gameday/set?town=75028");
+  await request.post("/_push?name=" + encodeURIComponent("Game Status"));
+  await expect(page.locator("#town")).toHaveValue("75028");
+  await expect(key).toHaveValue("pirate-half-typed");  // any other change leaves it
+  await page.locator("#wxSrcChips").getByRole("button", { name: "Pirate Weather", exact: true }).click();
+  await expect(key).toHaveValue("pirate-half-typed");  // and so does a tap on the source it's for
+  await request.post("/gameday/set?wxsrc=2");
+  await request.post("/_push?name=" + encodeURIComponent("Game Status"));
+  await expect(page.locator('label[for="wxKey"]')).toContainText("Tomorrow.io key");
+  await expect(key).toHaveValue("");
+  await page.locator("#wxKeySave").click();
+  expect((await deviceState(request)).wxkey_set).toBe(false);
+});
+
 // Each says whose forecast is up only when that is so.
 const WX_PLACE = { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, unit: "F" };
 const WX_READ = { ...WX_PLACE, read: 200, read_s: 60, temp: 71, hi: 81, lo: 61, code: 3, cond: "Cloudy", night: false, src: "nws", nws: 200, days: [] };
@@ -9308,6 +9329,34 @@ test("golf page: scene switches post the scenes in the panel's order and keep on
   await expect(page.locator("#toast")).toHaveText("Keep at least one scene on.");
   expect((await deviceState(request)).golfscenes).toBe("course");
   await expect(sw("Course map")).toHaveAttribute("aria-checked", "true");
+});
+
+test("golf page: Look shows the screen's own until one is picked", async ({ page, request }) => {
+  // Nobody has picked: 128x64 starts on Spotlight, 128x128 and 256x64 on Broadcast
+  for (const [panels, rows, start, other, value] of [[2, 1, "Spotlight", "Broadcast", 2], [2, 2, "Broadcast", "Spotlight", 1], [4, 1, "Broadcast", "Spotlight", 1]]) {
+    await reset(request, { panels, rows, golflook: 0 });
+    await page.goto("/");
+    await tab(page, "teams");
+    await open(page, "teams/golf");
+    const looks = page.locator("#golfLookChips .looktile");
+    await expect(looks).toHaveText(["Spotlight", "Broadcast"]);
+    await expect(page.locator("#golfLookChips .looktile.on")).toHaveText(start);
+    await looks.filter({ hasText: other }).click();
+    await expectSet(request, { golflook: String(value) });
+    await expect.poll(async () => (await deviceState(request)).golflook).toBe(value);
+    await expect(page.locator("#golfLookChips .looktile.on")).toHaveText(other);
+    await expect(page.locator("#golfLookHint")).toHaveText(
+      other === "Broadcast" ? "A table like a golf broadcast's." : "The leader stands out and the rest race for the pin.");
+  }
+});
+
+test("golf page: no Look on firmware without it", async ({ page, request }) => {
+  await reset(request, { golflook: null });
+  await page.goto("/");
+  await tab(page, "teams");
+  await open(page, "teams/golf");
+  await expect(page.locator("#golfpCard").getByRole("switch", { name: "Leaderboard", exact: true })).toBeVisible();
+  await expect(page.locator("#golfLookRow")).toBeHidden();
 });
 
 // f1 as the firmware sends it, with what a test changes.

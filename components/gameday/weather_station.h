@@ -227,10 +227,14 @@ inline bool read_station(JsonObjectConst o, float lat, float lon, int64_t now, W
     s.gust10 = (int16_t) lroundf(gust * 18.52f);  // knots
   // Miles, as a number or as "10+"
   const char *far = o["visib"].as<const char *>();
-  const float miles = far != nullptr ? strtof(far, nullptr) : o["visib"] | NAN;
-  if (miles >= 0.0f && miles <= 100.0f && (far == nullptr || (far[0] >= '0' && far[0] <= '9')))
+  char *end = nullptr;
+  const float miles = far != nullptr ? strtof(far, &end) : o["visib"] | NAN;
+  const bool more = far != nullptr && strcmp(end, "+") == 0;
+  // Text that is more than its number, like "1/2", isn't read as the start of it
+  if (miles >= 0.0f && miles <= 100.0f && (far == nullptr || (far[0] >= '0' && far[0] <= '9' && (more || *end == '\0')))) {
     s.sight = (int16_t) lroundf(miles * 160.9344f);
-  s.sight_more = far != nullptr && strchr(far, '+') != nullptr;
+    s.sight_more = more;
+  }
   int cover = wx_cover(o["cover"].as<const char *>());
   for (JsonObjectConst layer : o["clouds"].as<JsonArrayConst>())
     cover = std::max(cover, wx_cover(layer["cover"].as<const char *>()));

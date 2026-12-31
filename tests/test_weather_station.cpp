@@ -123,6 +123,30 @@ static void test_clouds() {
     CHECK_EQ((int) nearest("[" + report("KAAA", now - 60, 40, -100, k.rest) + "]", now).code, k.code);
 }
 
+// How far the station sees, in hundredths of a kilometer: a number, a number
+// as text or "10+". The start of any other text isn't the distance.
+static void test_sight() {
+  const int64_t now = 1800000000;
+  const int none = WxStation{}.sight;
+  const struct {
+    const char *visib;
+    int sight;  // the mile is 1.609344 km
+    bool more;
+  } kSights[] = {
+      {"\"10+\"", 1609, true},  {"\"6+\"", 966, true},      {"\"3\"", 483, false},     {"0.25", 40, false},
+      {"\"0.5\"", 80, false},   {"0", 0, false},            {"\"1/2\"", none, false},  {"\"0unknown\"", none, false},
+      {"\"1 1/2\"", none, false}, {"\"10++\"", none, false}, {"\"10+SM\"", none, false}, {"\"+10\"", none, false},
+      {"\"\"", none, false},      {"\"+\"", none, false},    {"null", none, false},      {"\"M\"", none, false},
+  };
+  for (const auto &k : kSights) {
+    const std::string rest = std::string("\"temp\":20,\"cover\":\"CLR\",\"visib\":") + k.visib;
+    const WxStation s = nearest("[" + report("KAAA", now - 60, 40, -100, rest.c_str()) + "]", now);
+    CHECK(s.valid);
+    CHECK_EQ((int) s.sight, k.sight);
+    CHECK_EQ(s.sight_more, k.more);
+  }
+}
+
 static void test_which_station() {
   // The Gulf coast on 2026-12-22 at 10:14 PM Central, as the service sent it.
   // Kenner, Louisiana is beside New Orleans airport (KMSY), whose newest
@@ -290,6 +314,7 @@ static void test_shown() {
 int main() {
   test_weather_groups();
   test_clouds();
+  test_sight();
   test_which_station();
   test_url();
   test_reads();

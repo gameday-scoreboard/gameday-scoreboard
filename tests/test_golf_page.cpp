@@ -938,6 +938,78 @@ static void test_broadcast_change() {
     CHECK_EQ(sq.at(8.0f).lit(0, 81, 127, 127), 0);  // three golfers, nobody under them
   }
   {
+    // Another read with the same scores, before the turn that plays the change
+    // or in the middle of it (a favorites edit asks for one): every frame is
+    // the one the page draws without it.
+    GolfBoard repeat = solo;
+    repeat.read_epoch = 500;
+    for (bool square : {true, false})
+      for (float lands : {5.0f, 3.85f}) {
+        const bool waiting = lands == 5.0f;
+        TablePage once(square, tie), twice(square, tie);
+        once.read(solo, 3.0f);
+        twice.read(solo, 3.0f);
+        if (waiting)
+          CHECK(twice.read(repeat, lands).px == once.at(lands).px);
+        once.next_turn();
+        twice.next_turn();
+        for (float t : {1.0f, 3.6f, 3.85f, 4.1f, 6.0f, 6.3f, 8.0f}) {
+          const Pic want = once.at(t);
+          if (!waiting && t == lands)
+            twice.read(repeat, t);
+          CHECK(twice.at(t).px == want.px);
+        }
+        once.next_turn();
+        twice.next_turn();
+        CHECK(twice.at(3.85f).px == once.at(3.85f).px);  // played once, not again
+        const Pic still = twice.at(3.85f);
+        CHECK(still.px == twice.at(8.0f).px);
+      }
+    // The same in the middle of the roll when the read brings a golfer from far
+    // down, as following one does, and when the next read has let them go
+    GolfBoard more = solo;
+    more.read_epoch = 500;
+    more.rows.push_back(row(30, 30, false, KOEPKA, "Koepka", "+2", "E", 9));
+    for (bool square : {true, false}) {
+      TablePage once(square, tie), twice(square, tie);
+      once.read(solo, 3.0f);
+      twice.read(solo, 3.0f);
+      once.next_turn();
+      twice.next_turn();
+      twice.read(more, 3.85f);
+      CHECK(twice.p.px == once.at(3.85f).px);
+      GolfBoard less = solo;
+      less.read_epoch = 600;
+      twice.read(less, 3.9f);
+      CHECK(twice.p.px == once.at(3.9f).px);
+      CHECK(twice.at(6.0f).px == once.at(6.0f).px);
+      // One who comes in on the table is a change of its own
+      more.rows.back() = row(1, 1, false, KOEPKA, "Koepka", "-20", "-9", 9);
+      more.read_epoch = 700;
+      twice.read(more, 6.1f);
+      CHECK(twice.ps.change);
+      more.rows.back() = row(30, 30, false, KOEPKA, "Koepka", "+2", "E", 9);
+      more.read_epoch = 500;
+      twice.in.board = &solo;
+    }
+  }
+  {
+    // Two reads before the turn that plays them: Li gets to -11 first and Penge
+    // joins at the next read, so Li keeps first place though Penge began ahead
+    GolfPageState ps;
+    const GolfBoard one = table_board(100, {row(1, 1, false, PENGE, "Penge", "-10", "-2", 5),
+                                            row(2, 2, false, LI, "Li", "-9", "-1", 5)});
+    const GolfBoard two = table_board(200, {row(1, 1, false, LI, "Li", "-11", "-3", 7),
+                                            row(2, 2, false, PENGE, "Penge", "-10", "-2", 6)});
+    const GolfBoard three = table_board(300, {row(1, 1, true, PENGE, "Penge", "-11", "-3", 7),
+                                              row(2, 1, true, LI, "Li", "-11", "-3", 8)});
+    for (const GolfBoard *b : {&one, &two, &three})
+      espn::detail::golf_take_read(ps, *b);
+    CHECK(ps.change);
+    CHECK_EQ(ps.now[ps.order[0]].id, (uint32_t) LI);
+    CHECK_EQ(ps.before[ps.order_before[0]].id, (uint32_t) PENGE);  // what the table still shows
+  }
+  {
     TablePage st(false, tie);
     const Pic even = st.at(1.0f);
     save(even, "table_tie_strip");
@@ -1002,6 +1074,7 @@ static void test_broadcast_big_tie() {
   nine.lead_n = 9;
   espn::detail::golf_take_read(ps, nine);
   CHECK(ps.change);
+  ps.change = false;  // its turn played it
   std::swap(nine.rows[0], nine.rows[4]);
   nine.read_epoch = 300;
   espn::detail::golf_take_read(ps, nine);
@@ -1115,7 +1188,12 @@ static void test_broadcast_reads() {
   b.rows[2].gone = GolfGone::LEFT;
   espn::detail::golf_take_read(ps, b);
   CHECK(ps.change);
+  // The same rows again: the change still waits, and once played doesn't come back
   b.read_epoch = 300;
+  espn::detail::golf_take_read(ps, b);
+  CHECK(ps.change);
+  ps.change = false;
+  b.read_epoch = 400;
   espn::detail::golf_take_read(ps, b);
   CHECK(!ps.change);
 }
@@ -1191,6 +1269,313 @@ static void test_broadcast_words() {
     CHECK_EQ(p.at(1, square ? 24 : 15), ::golf::race_565(kGolfGold));
     CHECK(reads8(p, 28, square ? 40 : 36, "FINISHED", kGolfWhite));
   }
+}
+
+// ---- The Look setting (golf_settings.h golf_look_now) ------------------------
+
+// A turn of the leaderboard alone in a look on a w x h screen
+struct LookPage {
+  GolfPageState ps;
+  Pic p;
+  GolfCanvas c;
+  GolfPageIn in;
+  LookPage(int w, int h, GolfPageLook look, GolfBoard &&first) = delete;
+  LookPage(int w, int h, GolfPageLook look, const GolfBoard &first) : p(w, h), c(p.canvas()) {
+    this->in = page_in(first, nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD);
+    this->in.look = (uint8_t) look;
+    this->at(0);
+  }
+  const Pic &at(float s) {
+    this->in.now_ms = (this->ps.since_ms != 0 ? this->ps.since_ms : 1000) + (uint32_t) (s * 1000 + 0.5f);
+    golf_draw(this->c, this->in, this->ps);
+    return this->p;
+  }
+  void play(const GolfBoard &b) {
+    this->in.board = &b;
+    this->at(9.0f);
+    this->at(15.6f);
+  }
+};
+
+// The top seven of a round, Hojgaard a stroke clear; Valimaki is followed
+static std::vector<GolfRow> look_rows() {
+  return {row(1, 1, false, HOJGAARD, "Hojgaard", "-14", "-6", 12), row(2, 2, true, GREYSERMAN, "Greyserman", "-13", "-4", 11),
+          row(3, 2, true, THORBJORNSEN, "Thorbjornsen", "-13", "-3", 12), row(4, 4, false, KOIVUN, "Koivun", "-12", "-2", 10),
+          row(5, 5, false, VALIMAKI, "Valimaki", "-11", "-2", 14, true), row(6, 6, false, LI, "Li", "-10", "-3", 9),
+          row(7, 7, false, PENGE, "Penge", "-9", "-2", 4)};
+}
+
+static void test_look_pick() {
+  const struct {
+    int w, h;
+    GolfPageLook start;
+  } kScreens[] = {{64, 64, GolfPageLook::SPOTLIGHT},
+                  {128, 64, GolfPageLook::SPOTLIGHT},
+                  {192, 64, GolfPageLook::SPOTLIGHT},
+                  {256, 64, GolfPageLook::BROADCAST},
+                  {128, 128, GolfPageLook::BROADCAST}};
+  const GolfBoard b = table_board(100, look_rows());
+  for (const auto &s : kScreens) {
+    CHECK(golf_look_now(0, s.w, s.h) == s.start);
+    CHECK(golf_look_now(1, s.w, s.h) == GolfPageLook::SPOTLIGHT);
+    CHECK(golf_look_now(2, s.w, s.h) == GolfPageLook::BROADCAST);
+    CHECK(golf_look_now(3, s.w, s.h) == s.start);  // a byte no pick writes
+    // Nobody picked: the page draws the start look, and the other one differs
+    const GolfPageLook other =
+        s.start == GolfPageLook::BROADCAST ? GolfPageLook::SPOTLIGHT : GolfPageLook::BROADCAST;
+    LookPage none(s.w, s.h, GolfPageLook::AUTO, b), same(s.w, s.h, s.start, b), not_it(s.w, s.h, other, b);
+    CHECK(none.at(3.0f).px == same.at(3.0f).px);
+    CHECK(none.p.px != not_it.at(3.0f).px);
+    // Picked while the movers are up: the leaderboard is back at its start at
+    // the next frame, in the new look
+    none.at(10.0f);
+    none.in.look = (uint8_t) other;
+    golf_draw(none.c, none.in, none.ps);
+    CHECK_EQ(none.ps.since_ms, none.in.now_ms);
+    CHECK(none.p.px == not_it.at(0.0f).px);
+    CHECK(none.at(3.0f).px == not_it.at(3.0f).px);
+  }
+  // Picked over another scene with the leaderboard switched off: that scene stays
+  LookPage golfer(128, 64, GolfPageLook::SPOTLIGHT, b);
+  golfer.in.scenes = 1u << (uint8_t) GolfScene::GOLFER;
+  golfer.at(16.0f);
+  CHECK(golfer.ps.scene == GolfScene::GOLFER);
+  const uint32_t began = golfer.ps.since_ms;
+  golfer.in.look = (uint8_t) GolfPageLook::BROADCAST;
+  golfer.at(2.0f);
+  CHECK(golfer.ps.scene == GolfScene::GOLFER);
+  CHECK_EQ(golfer.ps.since_ms, began);
+  // A read that waits to be played in the look before isn't played in the new one
+  GolfBoard later = table_board(400, look_rows());
+  snprintf(later.rows[1].score, sizeof(later.rows[1].score), "-12");
+  LookPage pend(128, 128, GolfPageLook::BROADCAST, b);
+  pend.in.board = &later;
+  pend.at(2.0f);
+  CHECK(pend.ps.change);
+  pend.in.look = (uint8_t) GolfPageLook::SPOTLIGHT;
+  pend.at(3.0f);
+  CHECK(!pend.ps.change && !pend.ps.playing);
+}
+
+// The table on a 128 x 64 screen and a single panel: four golfers
+static void test_broadcast_small() {
+  const uint16_t gold = ::golf::race_565(kGolfGold), gold_row = ::golf::race_565(kGolfTableGold),
+                 red = ::golf::race_565(kGolfTableUnder), grey = ::golf::race_565(kGolfTableLevel);
+  const GolfBoard solo = table_board(100, look_rows());
+  std::vector<GolfRow> level = look_rows();
+  for (int i = 0; i < 3; i++) {
+    level[i].place = 1;
+    level[i].tied = true;
+    snprintf(level[i].score, sizeof(level[i].score), "-14");
+  }
+  const GolfBoard tie = table_board(400, level);
+  std::vector<GolfRow> many = level;
+  for (GolfRow &r : many) {
+    r.place = 1;
+    r.tied = true;
+    snprintf(r.score, sizeof(r.score), "-6");
+  }
+  for (int w : {128, 64}) {
+    const bool wide = w == 128;
+    LookPage pg(w, 64, GolfPageLook::BROADCAST, solo);
+    const Pic one = pg.at(1.0f);
+    save(one, wide ? "table_solo_128" : "table_solo_64");
+    CHECK_EQ(one.count(kGolfRed) > 0, wide);  // LIVE has no room on one panel
+    // The taller row under the bar's gold line at y 10 or 9, then three rows
+    CHECK_EQ(one.at(w - 1, wide ? 10 : 9), gold);
+    CHECK_EQ(one.at(wide ? 1 : 0, wide ? 12 : 22), gold);
+    CHECK_EQ(one.at(wide ? 13 : 11, wide ? 29 : 31), gold);
+    CHECK_EQ(one.at(wide ? 100 : 37, wide ? 12 : 21), red);
+    CHECK_EQ(one.at(wide ? 126 : 63, wide ? 29 : 31), red);
+    for (int i = 0; i < 3; i++) {
+      CHECK_EQ(one.at(wide ? 3 : 0, wide ? 33 + i * 11 : 34 + i * 10), grey);
+      CHECK_EQ(one.at(wide ? 107 : 46, wide ? 33 + i * 11 : 34 + i * 10), red);
+    }
+    // Koivun, fourth, gives the last row to Valimaki, whom you follow, fifth
+    CHECK(one.count_in(kGolferColours[0], wide ? 31 : 14, 53, wide ? 90 : 44, 63) > 30);
+    CHECK_EQ(one.count_in(kGolferColours[0], 0, 54, 1, 63), wide ? 20 : 0);  // his edge
+    if (!wide)
+      CHECK(reads8(one, 15, 23, "TH12", kGolfWhite));
+    // Three level: the row closes, half way at 3.85 s, and three gold rows
+    pg.play(tie);
+    CHECK_EQ(pg.at(3.6f).at(wide ? 1 : 0, wide ? 12 : 22), gold);
+    save(pg.at(3.85f), wide ? "table_closing_128" : "table_closing_64");
+    const Pic three = pg.at(8.0f);
+    save(three, wide ? "table_tie_128" : "table_tie_64");
+    for (int i = 0; i < 4; i++) {
+      const int y = (wide ? 12 : 11) + i * 13, chip = wide ? 3 : 0;
+      CHECK_EQ(three.at(chip, y + 1) == gold, i < 3);
+      CHECK_EQ(three.at(chip + (wide ? 15 : 12), y) == gold_row, i < 3);
+      CHECK_EQ(three.lit(0, y + 12, w - 1, y + 12), 0);  // a dark line under each
+    }
+    // Up when a read lands, it keeps its rows through all three parts, until its next turn
+    LookPage wait(w, 64, GolfPageLook::BROADCAST, solo);
+    LookPage still(w, 64, GolfPageLook::BROADCAST, solo);
+    wait.at(6.0f);
+    still.at(6.0f);
+    wait.in.board = &tie;
+    for (float t : {8.0f, 11.0f, 14.5f}) {
+      CHECK(wait.at(t).px == still.at(t).px);
+      CHECK(wait.ps.held);
+    }
+    // Eight and twelve level: gold places alone, and how many at the top
+    for (int n : {8, 12}) {
+      const GolfBoard full = table_board(100, many, (uint16_t) n);
+      LookPage f(w, 64, GolfPageLook::BROADCAST, full);
+      const Pic &p = f.at(1.0f);
+      save(p, wide ? (n == 8 ? "table_full_128" : "table_full12_128") : n == 8 ? "table_full_64" : "table_full12_64");
+      CHECK_EQ(p.count(kGolfTableGold), 0);
+      CHECK_EQ(p.at(wide ? 3 : 0, wide ? 13 : 12), gold);
+      const char *want = n == 8 ? "8 TIED AT -6" : "12 TIED AT -6";  // 59 and 64 px
+      const int tw = golf_text_w(want) - 1;
+      CHECK(reads8(p, wide ? 127 - tw : (64 - tw) / 2, wide ? 1 : 0, want, kGolfGold));
+      CHECK_EQ(p.count(kGolfRed), 0);
+    }
+  }
+  // Fourteen letters are too wide for one panel, so "AT" goes
+  for (GolfRow &r : many)
+    snprintf(r.score, sizeof(r.score), "-10");
+  const GolfBoard ten = table_board(100, many, 12);
+  LookPage narrow(64, 64, GolfPageLook::BROADCAST, ten);
+  CHECK(reads8(narrow.at(1.0f), 5, 0, "12 TIED -10", kGolfGold));
+  // One you follow second keeps the last row for fourth place, though another is
+  // seventh. The followed one alone in the lead has his color.
+  std::vector<GolfRow> two = look_rows();
+  two[1] = row(2, 2, true, VALIMAKI, "Valimaki", "-13", "-4", 11, true);
+  two[4] = row(5, 5, false, GREYSERMAN, "Greyserman", "-11", "-2", 14);
+  two[6] = row(7, 7, false, KOEPKA, "Koepka", "-9", "-2", 4, true);
+  const GolfBoard both = table_board(100, two);
+  std::vector<GolfRow> top = look_rows();
+  top[0] = row(1, 1, false, VALIMAKI, "Valimaki", "-14", "-6", 12, true);
+  top[4] = row(5, 5, false, HOJGAARD, "Hojgaard", "-11", "-2", 14);
+  const GolfBoard mine = table_board(100, top);
+  for (int w : {128, 64}) {
+    const bool wide = w == 128;
+    LookPage pg(w, 64, GolfPageLook::BROADCAST, both);
+    const Pic &p = pg.at(1.0f);
+    save(p, wide ? "table_two_128" : "table_two_64");
+    CHECK_EQ(p.count(kGolferColours[1]), 0);
+    CHECK(p.count_in(kGolfWhite, wide ? 31 : 14, 53, wide ? 90 : 44, 63) > 30);  // KOIVUN
+    CHECK(p.count_in(kGolferColours[0], wide ? 31 : 14, 31, wide ? 90 : 44, 42) > 30);
+    LookPage lead(w, 64, GolfPageLook::BROADCAST, mine);
+    const Pic &q = lead.at(1.0f);
+    save(q, wide ? "table_mine_128" : "table_mine_64");
+    if (wide)
+      CHECK_EQ(q.count_in(kGolferColours[0], 0, 11, 1, 30), q.count(kGolferColours[0]));  // his edge
+    CHECK(q.count_in(kGolferColours[0], 0, 11, wide ? 1 : 60, wide ? 30 : 21) > 30);
+  }
+  // A followed golfer far down has a wider place, clear of the name
+  std::vector<GolfRow> down = look_rows();
+  down[4] = row(5, 5, false, KOEPKA + 1, "Other", "-11", "-2", 14);
+  down[6] = row(45, 105, true, VALIMAKI, "Valimaki", "+3", "+1", 14, true);
+  const GolfBoard far = table_board(100, down);
+  for (int w : {128, 64}) {
+    LookPage pg(w, 64, GolfPageLook::BROADCAST, far);
+    const Pic &p = pg.at(1.0f);
+    save(p, w == 128 ? "table_t105_128" : "table_t105_64");
+    CHECK(reads8(p, w == 128 ? 3 : 0, w == 128 ? 55 : 54, "T105", kGolfWhite));
+    CHECK_EQ(p.count_in(kGolferColours[0], w == 128 ? 2 : 0, 54, w == 128 ? 23 : 20, 63), 0);
+    CHECK_EQ(p.at(w - 2, 55), ::golf::race_565(kGolfTableOver));
+  }
+}
+
+// The Spotlight on the square and the strip: the leader's strip of course and
+// five lanes
+static void test_spotlight_big() {
+  const uint16_t ball = ::golf::race_565(::golf::kRaceBall);
+  std::vector<GolfRow> rows = look_rows();
+  for (GolfRow &r : rows) {
+    r.scores.start_hole = 1;
+    r.scores.current_round = 4;
+  }
+  const GolfBoard first = table_board(100, rows);
+  // Greyserman birdies twice to lead, Hojgaard second; Penge passes Li
+  std::vector<GolfRow> next = rows;
+  std::swap(next[0], next[1]);
+  next[0].place = 1;
+  next[0].tied = false;
+  snprintf(next[0].score, sizeof(next[0].score), "-15");
+  next[1].place = 2;
+  next[1].tied = false;
+  std::swap(next[5], next[6]);
+  snprintf(next[5].score, sizeof(next[5].score), "-11");
+  const GolfBoard second = table_board(400, next);
+  for (bool square : {true, false}) {
+    const int w = square ? 128 : 256, h = square ? 128 : 64, hw = square ? 128 : 122, hh = square ? 56 : 64;
+    const int x0 = square ? 0 : 124, y0 = square ? 59 : 3, pitch = square ? 14 : 12;
+    const int cup = square ? 102 : 230, by = square ? 5 : 4;  // a level ball's left edge, and its top in the lane
+    auto at_lane = [&](const Pic &p, int lane, int behind) {
+      return p.at(cup - 5 * behind, y0 + lane * pitch + by) == ball && p.at(cup - 5 * behind + 2, y0 + lane * pitch + by + 2) == ball;
+    };
+    LookPage pg(w, h, GolfPageLook::SPOTLIGHT, first);
+    const Pic one = pg.at(3.0f);
+    save(one, square ? "spot_square" : "spot_strip");
+    // The gold line under the leader, or beside
+    CHECK_EQ(one.count_in(kGolfGold, square ? 0 : 122, square ? 56 : 0, square ? 127 : 122, square ? 56 : 63), square ? 128 : 64);
+    CHECK_EQ(one.at(square ? 64 : 123, square ? 57 : 32), 0);
+    // -14 in 16 x 32: its minus is two rows of 12, ten rows down
+    CHECK_EQ(one.count_in(kGolfRed, hw - 49, hh - 14, hw - 34, hh - 13), 24);
+    CHECK(reads8(one, 27, square ? 18 : 20, "THRU 12", kGolfTableGrey));
+    CHECK(reads8(one, 27, square ? 26 : 29, "TODAY -6", kGolfWhite));
+    CHECK(one.count_in(kGolfWhite, 8, 4, 20, 16) > 5);  // the 13th on the flag
+    // Second to sixth: one, one, two, three and four strokes back
+    const int back[] = {1, 1, 2, 3, 4};
+    for (int i = 0; i < 5; i++) {
+      CHECK(at_lane(one, i, back[i]));
+      CHECK_EQ(one.lit(x0, y0 + i * pitch, x0 + 1, y0 + i * pitch + 10), 0);  // the places clear the edge
+    }
+    CHECK(one.count_in(kGolferColours[0], x0 + 15, y0 + 3 * pitch, x0 + 80, y0 + 4 * pitch - 1) > 40);  // Valimaki
+    // The change: the old order to 3.6 s, both leaders at 4.5, the new one after
+    pg.play(second);
+    CHECK(at_lane(pg.at(3.5f), 0, 1));
+    save(pg.at(4.5f), square ? "spot_square_change" : "spot_strip_change");
+    save(pg.at(5.7f), square ? "spot_square_glint" : "spot_strip_glint");
+    const Pic two = pg.at(8.0f);
+    save(two, square ? "spot_square_after" : "spot_strip_after");
+    // Hojgaard one back, Thorbjornsen two, Koivun three, Valimaki and Penge four
+    const int after[] = {1, 2, 3, 4, 4};
+    for (int i = 0; i < 5; i++)
+      CHECK(at_lane(two, i, after[i]));
+    CHECK(two.count_in(kGolfWhite, 27, 5, 105, 14) > one.count_in(kGolfWhite, 27, 5, 105, 14));  // GREYSERMAN is longer
+    // Up when a read lands, it keeps its rows, the leader's strip too, until its next turn
+    LookPage wait(w, h, GolfPageLook::SPOTLIGHT, first);
+    wait.at(6.0f);
+    wait.in.board = &second;
+    LookPage still(w, h, GolfPageLook::SPOTLIGHT, first);
+    CHECK(wait.at(8.0f).px == still.at(8.0f).px);
+    CHECK(wait.ps.held);
+    // A page that opens on the second read has the same picture
+    LookPage fresh(w, h, GolfPageLook::SPOTLIGHT, second);
+    CHECK(fresh.at(8.0f).px == two.px);
+    // Nothing of the leader over the line at any moment of the change
+    for (float t = 3.5f; t < 7.2f; t += 0.1f) {
+      const Pic &p = pg.at(t);
+      CHECK_EQ(p.count_in(kGolfGold, square ? 0 : 122, square ? 56 : 0, square ? 127 : 122, square ? 56 : 63), square ? 128 : 64);
+      CHECK_EQ(p.lit(123, 0, square ? 0 : 123, 63), 0);
+    }
+  }
+  // A tie at the top: T1 on the leader, and a golfer level at the pin. A tour
+  // with no holes has no number on the flag and no THRU line.
+  std::vector<GolfRow> tie = look_rows();
+  tie[0].tied = tie[1].tied = true;
+  tie[1].place = 1;
+  snprintf(tie[1].score, sizeof(tie[1].score), "-14");
+  for (GolfRow &r : tie)
+    r.thru = 0;
+  const GolfBoard level = table_board(100, tie);
+  LookPage pg(128, 128, GolfPageLook::SPOTLIGHT, level);
+  const Pic &p = pg.at(3.0f);
+  save(p, "spot_square_tie");
+  CHECK_EQ(p.count_in(kGolfGold, 28, 37, 37, 37), 10);  // the T's bar
+  CHECK(p.count_in(kGolfGold, 39, 37, 50, 51) > 15);    // the 1
+  CHECK_EQ(p.at(102, 64), ball);
+  CHECK(reads8(p, 27, 18, "TODAY -6", kGolfWhite));
+  CHECK_EQ(p.count_in(kGolfWhite, 6, 3, 22, 17), 0);
+  // One golfer, and one too far back for the lane: the ball waits at its start
+  const GolfBoard far = table_board(100, {row(1, 1, false, LI, "Li", "-14", "-6", 12), row(2, 2, false, PENGE, "Penge", "+2", "E", 3)});
+  LookPage two(256, 64, GolfPageLook::SPOTLIGHT, far);
+  CHECK_EQ(two.at(3.0f).at(206, 7), ball);
+  CHECK_EQ(two.p.lit(124, 15, 255, 63), 0);
 }
 
 // How many share the lead, counted in ESPN's recorded documents: the final has
@@ -3811,6 +4196,9 @@ int main(int argc, char **argv) {
   test_recorded();
   test_broadcast_change();
   test_broadcast_big_tie();
+  test_look_pick();
+  test_broadcast_small();
+  test_spotlight_big();
   test_broadcast_reads();
   test_broadcast_words();
   test_lead_count();

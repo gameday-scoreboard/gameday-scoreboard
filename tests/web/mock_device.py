@@ -416,8 +416,9 @@ INITIAL = {
     # The golf page (golf_page.h): the scenes picked in the panel's order, and
     # golfpage, what the page is doing: rebuilt by state_doc().
     "golfscenes": "board,golfer,course,holecam",
+    "golflook": 0,
     "golfmoments": True,
-    "golfpage": {"on": False, "scene": ""},
+    "golfpage": {"on": False, "scene": "", "look": 1},
     # The UFC page (ufc.h): what the owner follows (ufc_settings.h), and ufc,
     # what it is doing, rebuilt by state_doc() while it is up.
     "ufccards": "main", "ufcfighters": "",
@@ -1418,6 +1419,11 @@ def state_doc():
         light = next(e for e in ENTITIES if e["domain"] == "light")
         gp["on"] = board_has("golf", light)
         gp["scene"] = STATE["golfscenes"].split(",")[0] if gp["on"] else ""
+        # golf_settings.h golf_look_now: the pick, or the screen's
+        if "golflook" in STATE:
+            gp["look"] = STATE["golflook"] or (2 if STATE.get("panels", 1) >= 4 or STATE.get("rows", 1) > 1 else 1)
+        else:
+            gp.pop("look", None)
     ufc = STATE.get("ufc")
     if ufc is not None:
         light = next(e for e in ENTITIES if e["domain"] == "light")
@@ -2299,6 +2305,9 @@ def apply_set(kv):
             words = v.split(",")
             if v and all(w in GOLF_SCENES for w in words) and len(set(words)) == len(words):
                 STATE["golfscenes"] = ",".join(w for w in GOLF_SCENES if w in words)
+        elif k == "golflook":
+            if whole_int(v) and 0 <= int(v) <= 2:
+                STATE["golflook"] = int(v)
         elif k == "f1moments":
             STATE["f1moments"] = v == "1"
         elif k == "f1look":
@@ -2760,7 +2769,7 @@ def import_settings(doc):
             lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
                       "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5), "wxlook": (0, 4), "wxsrc": (0, 2), "clklook": (0, 6),
-                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 4), "flrare": (0, 2 if "watch" in STATE.get("fl", {}) else 1), "flkind": (0, 1), "flempty": (0, 2), "f1look": (0, 2), "gameslook": (0, 2),
+                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 4), "flrare": (0, 2 if "watch" in STATE.get("fl", {}) else 1), "flkind": (0, 1), "flempty": (0, 2), "f1look": (0, 2), "golflook": (0, 2), "gameslook": (0, 2),
                       "list": (0, LIMITS["kListMax"]), "fxlist": (0, LIMITS["kFxListMax"])}.get(k, (None, None))
             if k in ranges:
                 lo, hi = LIMITS[ranges[k][0]], LIMITS[ranges[k][1]]

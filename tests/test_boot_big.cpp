@@ -63,7 +63,7 @@ static Drawn draw(const Size &z, const BootLines &l, int layout, bool fits, cons
   Drawn d;
   const char *words[4];
   for (int i = 0; i < 4; i++) {
-    d.line[i] = boot_text(z.shape, l.line[i]);
+    d.line[i] = boot_text(z.shape, layout, i, l.line[i]);
     words[i] = d.line[i].c_str();
   }
   d.qr = l.qr;
@@ -283,6 +283,23 @@ static void test_long_names() {
     }
     off(z, screen(OffWifi::CONNECTING), 0, longest, "connecting, the longest name", false);
     off(z, screen(OffWifi::WAITING), 0, longest, "waiting, the longest name", false);
+  }
+  // A line break in a name is a space, as on 128x64: every screen reads as it
+  // does with the space, whatever the panel's own longer lines do.
+  for (const Size &z : {SQUARE, STRIP, THREE}) {
+    std::vector<std::pair<OffWifiScreen, std::string>> screens;
+    for (uint8_t step : {1, 2, 4, 5, 7})
+      screens.push_back({fix(step, true), "step " + std::to_string(step)});
+    for (OffWifi what : {OffWifi::CONNECTING, OffWifi::WAITING, OffWifi::TYPED_JOINING, OffWifi::CANT_JOIN})
+      screens.push_back({screen(what), "screen " + std::to_string((int) what)});
+    for (const auto &s : screens) {
+      const std::string what = s.second + ", a line break in the name";
+      const Drawn plain = off(z, s.first, 0, "Home WiFi", what), broken = off(z, s.first, 0, "Home\nWiFi", what);
+      for (int i = 0; i < 4; i++)
+        check(broken.line[i] == plain.line[i], std::string(z.name) + " " + what);
+    }
+    const Drawn back = on(z, OnWifi::BACK_ON, false, 0, "back on, a line break in the name", "Home\nWiFi");
+    check(back.line[1] == (z.h == 128 ? "Home WiFi" : "Back on Home WiFi"), "back on, a line break in the name");
   }
   // Two bytes a letter in UTF-8, one on the screen.
   int lines;
