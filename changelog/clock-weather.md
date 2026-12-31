@@ -1,0 +1,1 @@
+- new: 🌦️ **Weather** in **Clock settings** puts the temperature and the sky beside the date on every clock look, and **Ballpark sky** clouds over, rains or snows when your town does

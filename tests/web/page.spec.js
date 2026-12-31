@@ -8581,6 +8581,7 @@ const SWITCHES = {
   holidayfx: { at: "display/after", state: { after: "effects" } },
   takeover: { at: "teams/play", state: { town: "Coppell" } },
   clkdate: { at: "display/clock" },
+  clkwx: { at: "display/clock" },
   fliss: { at: "display/flights", state: { town: "75019", wxon: true, wx: { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 0, wait_s: 0 } } },
   down: { at: "display/line" },
   count: { at: "display/line", state: ALL_SPORTS },
@@ -8770,6 +8771,38 @@ test("clock page: Show date is Digital's own switch", async ({ page, request }) 
   await page.reload();
   await expect(page.locator("#clkCtls")).toBeVisible();
   await expect(row).toBeHidden();
+});
+
+test("clock page: Weather is a switch for every look, and asks for the town", async ({ page, request }) => {
+  await reset(request, { clklook: 0, town: "" });
+  await page.goto("/");
+  await open(page, "display/clock");
+  const row = page.locator("#clkWxRow"), town = page.locator("#clkTown"), looks = page.locator("#clkLookChips .chip");
+  await expect(row).toBeVisible();
+  await expect(row.locator("label")).toContainText("Weather");
+  await expect(row.locator(".sw")).toHaveAttribute("aria-checked", "false");
+  await expect(town).toBeHidden();
+  await row.locator(".sw").click();
+  await expectSet(request, { clkwx: "1" });
+  await expect(row.locator(".sw")).toHaveAttribute("aria-checked", "true");
+  // On with no town: it says where to set one
+  await expect(town).toBeVisible();
+  await expect(town).toContainText("Set your town in Weather first");
+  // Every look has it
+  await looks.nth(4).click();
+  await expect(row).toBeVisible();
+  expect((await deviceState(request)).clkwx).toBe(true);
+  // With a town there is nothing to ask
+  await reset(request, { clklook: 0, clkwx: true, town: "Coppell" });
+  await page.reload();
+  await expect(row.locator(".sw")).toHaveAttribute("aria-checked", "true");
+  await expect(town).toBeHidden();
+  // Firmware with the looks and not the switch
+  await reset(request, { clklook: 0, clkwx: null });
+  await page.reload();
+  await expect(page.locator("#clkCtls")).toBeVisible();
+  await expect(row).toBeHidden();
+  await expect(town).toBeHidden();
 });
 
 test("clock page: Look shows when the page opens on it before the settings are read", async ({ page, request }) => {

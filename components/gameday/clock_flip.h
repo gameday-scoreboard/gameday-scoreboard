@@ -108,23 +108,38 @@ inline uint32_t clk_flip(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
     char s[24];
     clk_date(s, sizeof(s), t);
     constexpr uint32_t kText = 0xB4B0A6;
-    if (f.w < 128) {
+    if (f.w < 128 && t.wx) {
+      clk_wx_narrow(f, 52, t, kText, 0);
+    } else if (f.w < 128) {
       clk_text(f, 0, 52, s, kText, ClkFont::F8);
       clk_text(f, 54, 52, t.ampm(), kText, ClkFont::F8);
     } else if (f.h >= 128) {
       clk_text_mid(f, 64, 88, clk_day(t.wday), kText, ClkFont::F16);
-      snprintf(s, sizeof(s), "%s %d  %s", clk_month(t.month), t.mday, t.ampm());
-      clk_text_mid(f, 64, 107, s, kText, ClkFont::F16);
+      if (t.wx) {
+        clk_rect(f, 0, 84, f.w - 1, f.h - 1, 0);
+        snprintf(s, sizeof(s), "%.3s %s %d %s", clk_day(t.wday), clk_month(t.month), t.mday, t.ampm());
+        clk_text_mid(f, 64, 87, s, kText, ClkFont::F16);
+        clk_wx_big(f, 64, 108, t, kText);
+      } else {
+        snprintf(s, sizeof(s), "%s %d  %s", clk_month(t.month), t.mday, t.ampm());
+        clk_text_mid(f, 64, 107, s, kText, ClkFont::F16);
+      }
     } else if (f.w < 256) {
       clk_date(s, sizeof(s), t, f.w >= 192);
       clk_text(f, 2, 52, s, kText, ClkFont::F12);
       clk_text(f, f.w - 14, 52, t.ampm(), kText, ClkFont::F12);
+      if (t.wx)
+        clk_wx(f, f.w < 192 ? 75 : 120, 52, t, kText, ClkFont::F12, 0);
     } else {
       snprintf(s, sizeof(s), "%.3s", clk_day(t.wday));
-      clk_text_mid(f, 228, 4, s, kText, ClkFont::F16);
+      // Three lines beside the cards, or four with the weather
+      const int y = t.wx ? 0 : 4, dy = t.wx ? 16 : 20;
+      clk_text_mid(f, 228, y, s, kText, ClkFont::F16);
       snprintf(s, sizeof(s), "%s %d", clk_month(t.month), t.mday);
-      clk_text_mid(f, 228, 24, s, kText, ClkFont::F16);
-      clk_text_mid(f, 228, 44, t.ampm(), kText, ClkFont::F16);
+      clk_text_mid(f, 228, y + dy, s, kText, ClkFont::F16);
+      clk_text_mid(f, 228, y + 2 * dy, t.ampm(), kText, ClkFont::F16);
+      if (t.wx)
+        clk_wx_mid(f, 228, 48, t, kText, ClkFont::F16, 0);
     }
     k.back_key = day;
     for (int i = 0; i < 3; i++) {

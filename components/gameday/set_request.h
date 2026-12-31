@@ -53,7 +53,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "msgevery", "best",   "jump",   "banner",  "leaders", "night",
                                     "nightstart", "nightend", "nightscreen", "nightlevel", "favtake",
                                     "nick",   "addr",   "lists",    "list",   "sport",   "tourney", "hook",    "pregame",
-                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "wxsrc",   "wxkey",   "clklook", "clkdate", "flrad",   "flface",  "fllook",  "flrare", "flkind", "flempty", "fliss", "flrx",
+                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "wxsrc",   "wxkey",   "clklook", "clkdate", "clkwx", "flrad",   "flface",  "fllook",  "flrare", "flkind", "flempty", "fliss", "flrx",
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "takeover", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
@@ -673,6 +673,7 @@ enum class SetKind : uint8_t {
   WXKEY,        // text, the owner's key for the source picked; "" for none, and nothing with the usual ones
   CLOCK_LOOK,   // value, the Clock page's look: a ClkLook (clock_look.h), 0 digital
   CLOCK_DATE,   // on, Digital's small line with the date and AM or PM (clock_digital.h)
+  CLOCK_WX,     // on, the weather beside the date on the Clock page's looks (clock_ink.h)
   LEADERBOARDS, // value, the leaderboard leagues picked, a bit per League; named, the leagues the request sets (leaderboards.h)
   FL_RADIUS,    // value, the Flights page's distance step, 0 to kFlRadiusSteps - 1 (flights.h)
   FL_FACE,      // value, kept and ignored: the window's way (0 any, 1 to 8 for N to NW); the card's plane is the highest now (flights.h pick_card)
@@ -1242,6 +1243,8 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
   }
   if (k == "clkdate")
     return on(SetKind::CLOCK_DATE);
+  if (k == "clkwx")
+    return on(SetKind::CLOCK_WX);
   if (k == "flrad") {
     op.kind = SetKind::FL_RADIUS;
     return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kFlRadiusSteps;

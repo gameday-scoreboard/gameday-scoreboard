@@ -738,6 +738,229 @@ static void test_sun_path() {
   }
 }
 
+// ---- The weather beside the date -------------------------------------------
+
+static ClkNow with_wx(ClkNow t, int temp, uint8_t icon) {
+  t.wx = true;
+  t.temp = temp;
+  t.icon = icon;
+  return t;
+}
+// weather.h's WxIcon
+constexpr uint8_t kCloud = 0, kSun = 1, kPart = 3, kRain = 5, kSnow = 6, kStorm = 7;
+
+// Every icon, and the widest and narrowest temperatures a town has: a look
+// coming up covers the page before, and nothing lands outside the picture.
+static void test_weather_bounds() {
+  static const int kTemps[] = {-40, -5, 0, 7, 71, 104, 120};
+  for (const auto &z : kSizes)
+    for (uint8_t look = 0; look < kClkLooks; look++) {
+      Screen a(z[0], z[1], 0x0000), b(z[0], z[1], 0xFFFF);
+      for (int i = 0; i < 56; i++) {
+        ClkNow t = with_wx(when(i * 1543 + i, i * 37 % 1000), kTemps[i % 7], (uint8_t) (i % 8));
+        t.wday = i % 7;
+        t.month = i % 12 + 1;
+        t.mday = i % 31 + 1;
+        a.fill(0x0000);
+        b.fill(0xFFFF);
+        a.k.fresh = b.k.fresh = true;
+        const uint32_t next = clk_draw(a.f, a.k, look, t);
+        clk_draw(b.f, b.k, look, t);
+        CHECK(next >= 1 && next <= 1000, "%s %dx%d with weather asks for a frame in %u ms", kNames[look], z[0], z[1],
+              (unsigned) next);
+        int x = 0, y = 0;
+        const int n = a.differs(b, x, y);
+        CHECK(n == 0, "%s %dx%d, %d degrees and icon %d: %d pixels of the page before, first %d,%d", kNames[look], z[0],
+              z[1], t.temp, (int) t.icon, n, x, y);
+      }
+      CHECK(a.margin_kept() && b.margin_kept(), "%s %dx%d draws outside the picture with weather", kNames[look], z[0], z[1]);
+    }
+}
+
+// The forecast lands partway through a minute, the temperature gets wider
+// and narrower, the sky changes, the forecast runs out: after each, the
+// picture is the one a look just come up would draw, and with the weather it
+// is not the one without.
+static void test_weather_changes() {
+  static const struct {
+    bool wx;
+    int temp;
+    uint8_t icon;
+    const char *what;
+  } kSteps[] = {{true, 71, kSun, "the forecast arrives"},    {true, 104, kSun, "a wider temperature"},
+                {true, 7, kSun, "a narrower one"},            {true, 7, kRain, "rain"},
+                {true, 7, kSnow, "snow"},                     {true, -12, kCloud, "cloud, below zero"},
+                {false, -12, kCloud, "the forecast runs out"}, {true, 68, kPart, "and comes back"},
+                {false, 0, 0, "the switch goes off"}};
+  for (const auto &z : kSizes)
+    for (uint8_t look = 0; look < kClkLooks; look++) {
+      Screen s(z[0], z[1], 0x1234);
+      run(s, look, hms(15, 7, 20), 2900);
+      int at = 0;
+      for (const auto &step : kSteps) {
+        // 1.35 s apart, so each lands inside a second and some inside a flip
+        at += 1350;
+        ClkNow t = when(hms(15, 7, 23) + at / 1000, at % 1000);
+        if (step.wx)
+          t = with_wx(t, step.temp, step.icon);
+        clk_draw(s.f, s.k, look, t);
+        Screen fresh(z[0], z[1], 0x4321), plain(z[0], z[1], 0x4321);
+        clk_draw(fresh.f, fresh.k, look, t);
+        int x = 0, y = 0;
+        const int n = s.differs(fresh, x, y);
+        CHECK(n == 0, "%s %dx%d, %s: %d pixels are not a fresh drawing's, first %d,%d", kNames[look], z[0], z[1],
+              step.what, n, x, y);
+        ClkNow off = t;
+        off.wx = false;
+        clk_draw(plain.f, plain.k, look, off);
+        CHECK((s.differs(plain, x, y) != 0) == step.wx, "%s %dx%d, %s: the weather is %s the picture", kNames[look],
+              z[0], z[1], step.what, step.wx ? "not in" : "still in");
+      }
+      CHECK(s.margin_kept(), "%s %dx%d drew outside the picture as the weather changed", kNames[look], z[0], z[1]);
+    }
+}
+
+// With the switch off, a temperature and an icon left in the time change
+// nothing: the looks draw what they drew before there was weather.
+static void test_weather_off() {
+  for (const auto &z : kSizes)
+    for (uint8_t look = 0; look < kClkLooks; look++) {
+      Screen a(z[0], z[1], 0), b(z[0], z[1], 0);
+      ClkNow t = when(hms(9, 5, 20), 300);
+      clk_draw(a.f, a.k, look, t);
+      t.temp = 104;
+      t.icon = kStorm;
+      clk_draw(b.f, b.k, look, t);
+      int x = 0, y = 0;
+      CHECK(a.differs(b, x, y) == 0, "%s %dx%d: weather that is off moved %d pixels", kNames[look], z[0], z[1],
+            a.differs(b, x, y));
+    }
+}
+
+// Digital on 128x64, 71 degrees and sun at 12:38 on Wednesday, Dec 23. The
+// line is "WED DEC 23 PM" in the 6 px font (78), 5 px, the 10 px icon, 2 px
+// and "71" with a 3 px ring (15): 110 wide, so from x 9 at row 51. The icon is
+// at 92 to 101, rows 53 to 60, and its fifth row is sun from edge to edge but
+// for the last pixel. The ring is at 116 to 118, rows 52 to 54, with a hole.
+static void test_weather_place() {
+  Screen s(128, 64, 0);
+  clk_draw(s.f, s.k, (uint8_t) ClkLook::DIGITAL, with_wx(when(hms(12, 38, 0)), 71, kSun));
+  for (int x = 92; x <= 100; x++)
+    CHECK(red(s.at(x, 57)) > 240 && green(s.at(x, 57)) > 170 && blue(s.at(x, 57)) < 60, "no sun at %d,57: %04x", x,
+          s.at(x, 57));
+  CHECK(s.at(101, 57) == 0 && s.at(91, 57) == 0, "the sun is wider than its icon");
+  for (int y = 52; y <= 54; y++)
+    for (int x = 116; x <= 118; x++)
+      CHECK((s.at(x, y) != 0) == !(x == 117 && y == 53), "the degree ring at %d,%d is %04x", x, y, s.at(x, y));
+  CHECK(s.at(115, 53) == 0 && s.at(119, 53) == 0 && s.at(117, 51) == 0, "something beside the degree ring");
+  // Nothing past the ring, nor before the W
+  for (int y = 51; y < 63; y++)
+    CHECK(s.at(8, y) == 0 && s.at(119, y) == 0, "the line is wider than it should be at row %d", y);
+  // Show date off: the time alone, so no weather either
+  Screen alone(128, 64, 0), wx(128, 64, 0);
+  ClkNow t = when(hms(12, 38, 0));
+  t.date = false;
+  clk_draw(alone.f, alone.k, (uint8_t) ClkLook::DIGITAL, t);
+  clk_draw(wx.f, wx.k, (uint8_t) ClkLook::DIGITAL, with_wx(t, 71, kSun));
+  int x = 0, y = 0;
+  CHECK(alone.differs(wx, x, y) == 0, "Digital with Show date off has weather on it");
+}
+
+// Ballpark sky with the town's weather: gray under cloud at noon where a clear
+// day is blue, no stars under cloud at night, and a clear day's sky is the
+// one it has without the weather.
+static bool is_white(uint16_t c) { return c == 0xFFFF; }
+static void test_sky_weather() {
+  const uint8_t sky = (uint8_t) ClkLook::SKY;
+  for (const auto &z : kSizes) {
+    Screen clear(z[0], z[1], 0), cloud(z[0], z[1], 0), plain(z[0], z[1], 0);
+    const ClkNow noon = when(hms(12, 38, 0));
+    clk_draw(clear.f, clear.k, sky, with_wx(noon, 71, kSun));
+    clk_draw(cloud.f, cloud.k, sky, with_wx(noon, 71, kCloud));
+    clk_draw(plain.f, plain.k, sky, noon);
+    // The row under the digits, between them and the stands, has no cloud's puff in it
+    const int row = z[1] >= 128 ? 62 : 43, x0 = z[0] / 2;
+    const uint16_t a = clear.at(x0, row), b = cloud.at(x0, row);
+    CHECK(blue(a) - red(a) > 60, "%dx%d: a clear noon's sky is %04x", z[0], z[1], a);
+    CHECK(blue(b) - red(b) < (blue(a) - red(a)) / 2 && red(b) > 60, "%dx%d: a cloudy noon's sky is %04x", z[0], z[1], b);
+    int same = 0, all = 0;
+    for (int y = 0; y < row; y++)
+      for (int x = 0; x < z[0]; x++, all++)
+        same += clear.at(x, y) == plain.at(x, y);
+    CHECK(same == all, "%dx%d: a clear sky with weather differs from the sky without in %d pixels", z[0], z[1], all - same);
+    // Midnight: stars are near white specks on a clear sky's top rows
+    Screen stars(z[0], z[1], 0), none(z[0], z[1], 0);
+    const ClkNow night = when(hms(23, 38, 0));
+    clk_draw(stars.f, stars.k, sky, with_wx(night, 40, kSun));
+    clk_draw(none.f, none.k, sky, with_wx(night, 40, kCloud));
+    int lit = 0, under = 0;
+    // The rows above the digits; under a cover the puffs are there, dark
+    // A star is one pixel brighter than those at both its sides
+    const auto speck = [](const Screen &p, int x, int y) {
+      return green(p.at(x, y)) > green(p.at(x - 1, y)) + 12 && green(p.at(x, y)) > green(p.at(x + 1, y)) + 12;
+    };
+    for (int y = 0; y < 5; y++)
+      for (int x = 1; x + 1 < z[0]; x++) {
+        lit += speck(stars, x, y);
+        under += speck(none, x, y);
+      }
+    CHECK(lit > 0 && under == 0, "%dx%d: %d stars on a clear night's top rows, %d under cloud", z[0], z[1], lit, under);
+  }
+}
+
+// Rain, snow and a storm move: a frame every 50 ms, each unlike the last,
+// only in the sky (the stands, the sign and the digits' white stay as they
+// are), and across a minute's turn the picture is still a fresh drawing's.
+// Cloud and sun stand still until the minute.
+static void test_sky_falls() {
+  const uint8_t sky = (uint8_t) ClkLook::SKY;
+  for (const auto &z : kSizes)
+    for (const uint8_t icon : {kRain, kSnow, kStorm}) {
+      Screen s(z[0], z[1], 0), was(z[0], z[1], 0);
+      const int ground = z[0] < 128 ? 47 : z[1] >= 128 ? 94 : 46;  // clk_sky_lay's, the stands' top in the middle
+      int white = -1;
+      for (int i = 0; i < 40; i++) {
+        const ClkNow t = with_wx(when(hms(15, 7, 10) + i / 20, i % 20 * 50), 38, icon);
+        const uint32_t next = clk_draw(s.f, s.k, sky, t);
+        CHECK(next == 50, "%dx%d icon %d asks for its next frame in %u ms", z[0], z[1], (int) icon, (unsigned) next);
+        int n = 0, low = 0, w = 0;
+        for (int y = 0; y < z[1]; y++)
+          for (int x = 0; x < z[0]; x++) {
+            const bool moved = s.at(x, y) != was.at(x, y);
+            n += moved;
+            low += moved && y >= ground;
+            w += is_white(s.at(x, y));
+          }
+        if (i > 0) {
+          CHECK(n > 0, "%dx%d icon %d: frame %d is the frame before", z[0], z[1], (int) icon, i);
+          CHECK(low == 0, "%dx%d icon %d: frame %d moved %d pixels in the stands", z[0], z[1], (int) icon, i, low);
+          CHECK(w == white, "%dx%d icon %d: frame %d has %d white pixels, the digits had %d", z[0], z[1], (int) icon, i, w, white);
+        }
+        white = w;
+        for (int y = 0; y < z[1]; y++)
+          for (int x = 0; x < z[0]; x++)
+            was.f.px[y * was.f.stride + x] = s.at(x, y);
+      }
+      // On through 3:07 to 3:08
+      for (int ms = 2000; ms <= 52000; ms += 50)
+        clk_draw(s.f, s.k, sky, with_wx(when(hms(15, 7, 10) + ms / 1000, ms % 1000), 38, icon));
+      Screen fresh(z[0], z[1], 0x4321);
+      clk_draw(fresh.f, fresh.k, sky, with_wx(when(hms(15, 8, 2)), 38, icon));
+      int x = 0, y = 0;
+      const int n = s.differs(fresh, x, y);
+      CHECK(n == 0, "%dx%d icon %d past the minute: %d pixels are not a fresh drawing's, first %d,%d", z[0], z[1],
+            (int) icon, n, x, y);
+      CHECK(s.margin_kept(), "%dx%d icon %d drew outside the picture", z[0], z[1], (int) icon);
+    }
+  Screen s(128, 64, 0);
+  for (const uint8_t icon : {kCloud, kSun, kPart}) {
+    s.k.fresh = true;
+    clk_draw(s.f, s.k, sky, with_wx(when(hms(15, 7, 10)), 38, icon));
+    const uint32_t next = clk_draw(s.f, s.k, sky, with_wx(when(hms(15, 7, 10), 50), 38, icon));
+    CHECK(next == 950, "icon %d, with nothing falling, asks for a frame in %u ms", (int) icon, (unsigned) next);
+  }
+}
+
 int main() {
   test_bounds();
   test_nothing_left();
@@ -761,6 +984,12 @@ int main() {
   test_digits();
   test_reads();
   test_sun_path();
+  test_weather_bounds();
+  test_weather_changes();
+  test_weather_off();
+  test_weather_place();
+  test_sky_weather();
+  test_sky_falls();
   printf("clock looks: %d checks, %d failed\n", checked, failed);
   return failed == 0 ? 0 : 1;
 }

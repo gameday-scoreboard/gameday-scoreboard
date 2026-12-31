@@ -393,7 +393,7 @@ INITIAL = {
     "hook": "", "pregame": 15, "hooksaved": True,
     # The weather card (weather.h): the town, the switch and the degrees (0
     # auto, 1 F, 2 C); wx once a town is set.
-    "town": "", "wxon": False, "wxunit": 0, "wxline": 0, "wxlook": 1, "wxsrc": 0, "wxkey_set": False, "clklook": 0, "clkdate": True,
+    "town": "", "wxon": False, "wxunit": 0, "wxline": 0, "wxlook": 1, "wxsrc": 0, "wxkey_set": False, "clklook": 0, "clkdate": True, "clkwx": False,
     # The Weather page (weather_page.h) is up on a lit screen: rebuilt by
     # state_doc().
     "wxpage": False,
@@ -2249,6 +2249,8 @@ def apply_set(kv):
                 STATE["clklook"] = int(v)
         elif k == "clkdate":
             STATE["clkdate"] = v == "1"
+        elif k == "clkwx":
+            STATE["clkwx"] = v == "1"
         elif k == "flrad":
             if whole_int(v) and 0 <= int(v) < len(FL_RADIUS_MI):
                 STATE["flrad"] = int(v)

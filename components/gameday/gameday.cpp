@@ -4801,9 +4801,9 @@ void GamedayComponent::set_wake_(const ::espn::WakePrefs &p) {
   this->wake_ = p;
   this->wake_pref_.save(&this->wake_);
   this->sync_prefs_();
-  ESP_LOGI(TAG, "Game-day wake: %s, %u min before the start; after the game: %s; holiday effects %s; clock look %u, date %s",
+  ESP_LOGI(TAG, "Game-day wake: %s, %u min before the start; after the game: %s; holiday effects %s; clock look %u, date %s, weather %s",
            p.on ? "on" : "off", (unsigned) p.lead, ::espn::after_word(p.after), p.noholiday ? "off" : "on",
-           (unsigned) ::espn::clk_look_from_saved(p.clock_look), p.clock_nodate ? "off" : "on");
+           (unsigned) ::espn::clk_look_from_saved(p.clock_look), p.clock_nodate ? "off" : "on", p.clock_wx ? "on" : "off");
   this->wake_tick_();
   this->rebuild_state_(&this->last_fields_);
 }
@@ -9038,10 +9038,14 @@ bool GamedayComponent::wx_shown_() const {
 }
 
 bool GamedayComponent::clock_wants_wx_() const {
-  // A valid forecast's first day is today (wx_day_tick_). After a change of
+  // With its Weather switch on the Clock reads the forecast the way the
+  // Weather page does. Without it only Ballpark sky needs one, for the sun: a
+  // valid forecast's first day is today (wx_day_tick_), and after a change of
   // time zone its sunrise and sunset are the old zone's until it is read again.
-  if (this->standby_ || this->clock_look() != (uint8_t) ::espn::ClkLook::SKY ||
-      (this->wx_forecast_.valid && !this->wx_reread_))
+  if (this->standby_)
+    return false;
+  if (this->wake_.clock_wx == 0 && (this->clock_look() != (uint8_t) ::espn::ClkLook::SKY ||
+                                    (this->wx_forecast_.valid && !this->wx_reread_)))
     return false;
   const FxState *f = this->fx_state_;
   if (f == nullptr || f->page == nullptr)
@@ -9145,10 +9149,10 @@ void GamedayComponent::weather_view(::espn::WxPageView &v, int w, int h) const {
   ::espn::wx_page_compose(in, this->wx_now_(), v);
 }
 
-// The time for the Clock page's looks (clock_looks.h), with what two of them
-// follow: when the sun rises and sets, and Digital's Show date.
-// False until the clock is set.
-bool GamedayComponent::clock_now(::espn::ClkNow &t) const {
+// The time for the Clock page's looks (clock_looks.h), with what they
+// follow: when the sun rises and sets, Digital's Show date, and the weather
+// when its switch is on. False until the clock is set.
+bool GamedayComponent::clock_now(::espn::ClkNow &t) {
   const ESPTime now = this->time_->now();
   if (!now.is_valid())
     return false;
@@ -9163,6 +9167,26 @@ bool GamedayComponent::clock_now(::espn::ClkNow &t) const {
   const int32_t day = ::espn::wx_days_from_civil(now.year, now.month, now.day_of_month) - f.day0;
   const bool known = f.valid && day >= 0 && day < (int32_t) ::espn::kWxSunDays;
   t.sun(known ? f.sunrise[day] : ::espn::kWxNoSun, known ? f.sunset[day] : ::espn::kWxNoSun);
+  // The weather, worked out once a second: the page asks 20 times in one, and
+  // the forecast with the station's reading in it is a big thing to copy.
+  const uint32_t ms = millis();
+  if (this->clk_wx_ms_ == 0 || ms - this->clk_wx_ms_ >= 1000) {
+    this->clk_wx_ms_ = ms == 0 ? 1 : ms;
+    // The one the Weather card shows: none with no town, before the first
+    // read, or once the last good read is too old (kWxFreshMs)
+    this->clk_wx_on_ = this->wake_.clock_wx != 0 && this->wx_place_known_() && this->wx_fresh_();
+    if (this->clk_wx_on_) {
+      const ::espn::WxForecast w = this->wx_now_();
+      this->clk_wx_temp_ = (int16_t) ::espn::wx_deg(w.t10, this->wx_fahrenheit_());
+      this->clk_wx_code_ = w.code;
+    }
+  }
+  t.wx = this->clk_wx_on_;
+  t.temp = this->clk_wx_temp_;
+  // The moon for a clear sky once the sun the look draws has set
+  static_assert((int) ::espn::WxIcon::STORM == 7, "clock_ink.h's kClkWx has a picture for each WxIcon, in its order");
+  const int minute = now.hour * 60 + now.minute;
+  t.icon = (uint8_t) ::espn::wx_icon(this->clk_wx_code_, minute < t.sunrise || minute >= t.sunset);
   return true;
 }
 
@@ -11857,6 +11881,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["wxkey_set"] = this->wx_own_.saved.has_key();  // never the key itself
   doc["clklook"] = this->clock_look();
   doc["clkdate"] = this->wake_.clock_nodate == 0;
+  doc["clkwx"] = this->wake_.clock_wx != 0;
   // Every leaderboard sport's leagues, "golf:pga,lpga", and the leagues the
   // page and the apps draw as chips. lbleagues has its own key so the backup
   // never copies the list (settings_doc.h settings_from_state).
@@ -15503,6 +15528,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::CLOCK_DATE:
         wake.clock_nodate = op.on ? 0 : 1;
+        break;
+      case ::espn::SetKind::CLOCK_WX:
+        wake.clock_wx = op.on ? 1 : 0;
         break;
       case ::espn::SetKind::FL_RADIUS:
         fl.rad = (uint8_t) op.value;

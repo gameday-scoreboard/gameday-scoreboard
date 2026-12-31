@@ -91,27 +91,46 @@ inline uint32_t clk_bulbs(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
       clk_text_mid(f, cx, 35, s, kClkPaint, font);
       snprintf(s, sizeof(s), "%d", t.mday);
       clk_text_mid(f, cx, 45, s, kClkPaint, font);
+      if (t.wx) {
+        // Between AM or PM and the day, the icon over the temperature
+        clk_wx_icon(f, cx - kClkWxW / 2, 13, t.icon, 1, 0);
+        clk_temp(f, cx - clk_temp_w(t.temp, font) / 2, 23, t.temp, kClkPaint, font);
+      }
     } else if (f.h >= 128) {
       // The day over the time and the date under it, ruled off in paint
-      clk_text_mid(f, 64, 14, clk_day(t.wday), kClkPaint, ClkFont::F16);
+      if (t.wx) {
+        clk_date(s, sizeof(s), t);
+        clk_text_mid(f, 64, 14, s, kClkPaint, ClkFont::F16);
+      } else {
+        clk_text_mid(f, 64, 14, clk_day(t.wday), kClkPaint, ClkFont::F16);
+      }
       snprintf(s, sizeof(s), "%s %d  %s", clk_month(t.month), t.mday, t.ampm());
-      clk_text_mid(f, 64, 98, s, kClkPaint, ClkFont::F16);
+      if (t.wx)
+        clk_wx_line(f, 64, 98, t.ampm(), t, kClkPaint, ClkFont::F16, 0);
+      else
+        clk_text_mid(f, 64, 98, s, kClkPaint, ClkFont::F16);
       clk_rect(f, 10, 32, f.w - 11, 32, 0x6A6650);
       clk_rect(f, 10, 93, f.w - 11, 93, 0x6A6650);
     } else if (f.w < 192) {
       clk_date(s, sizeof(s), t);
       clk_text(f, 4, 48, s, kClkPaint, ClkFont::F12);
       clk_text(f, f.w - 16, 48, t.ampm(), kClkPaint, ClkFont::F12);
+      if (t.wx)
+        clk_wx(f, 70, 48, t, kClkPaint, ClkFont::F12, 0);
     } else {
       const int x0 = l.x0 + (4 * l.step + l.gap) * l.pitch, cx = x0 + (f.w - x0) / 2 - 1;
-      clk_text_mid(f, cx, 4, t.ampm(), kClkPaint, ClkFont::F16);
+      // Three lines beside the time, or four with the weather
+      const int y = t.wx ? 0 : 4, dy = t.wx ? 15 : 0;
+      clk_text_mid(f, cx, y, t.ampm(), kClkPaint, ClkFont::F16);
       snprintf(s, sizeof(s), "%.3s", clk_day(t.wday));
-      clk_text_mid(f, cx, 23, s, kClkPaint, ClkFont::F16);
+      clk_text_mid(f, cx, t.wx ? dy : 23, s, kClkPaint, ClkFont::F16);
       if (f.w < 256)
         snprintf(s, sizeof(s), "%d", t.mday);
       else
         snprintf(s, sizeof(s), "%s %d", clk_month(t.month), t.mday);
-      clk_text_mid(f, cx, 41, s, kClkPaint, ClkFont::F16);
+      clk_text_mid(f, cx, t.wx ? 2 * dy : 41, s, kClkPaint, ClkFont::F16);
+      if (t.wx)
+        clk_wx_mid(f, cx, 3 * dy, t, kClkPaint, ClkFont::F16, 0);
     }
     if (!l.stacked) {
       const int x = f.h >= 128 ? l.x0 + 2 * l.step * l.pitch - l.pitch / 2

@@ -11229,17 +11229,23 @@ static void test_wake() {
     bad.after = 7;
     bad.clock_look = 7;
     bad.clock_nodate = 4;
+    bad.clock_wx = 9;
     wake_sanitize(bad);
     CHECK_EQ((int) bad.on, 1);
     CHECK_EQ((int) bad.lead, 15);
     CHECK_EQ((int) bad.after, 0);
     CHECK_EQ((int) bad.clock_look, 0);
     CHECK_EQ((int) bad.clock_nodate, 1);
+    CHECK_EQ((int) bad.clock_wx, 1);
   }
   // Nobody has picked a look, on a new panel or with a blob from before there
   // were any: Ballpark sky. Every pick, Digital too, comes back as it was.
   CHECK_EQ((int) clk_look_from_saved(p.clock_look), (int) ClkLook::SKY);
   CHECK_EQ((int) clk_look_from_saved(WakePrefs{}.clock_look), (int) ClkLook::SKY);
+  // The Clock's Weather is off until somebody turns it on, on a new panel and
+  // with a blob from before the switch, whose byte was a spare 0
+  CHECK_EQ((int) p.clock_wx, 0);
+  CHECK_EQ((int) WakePrefs{}.clock_wx, 0);
   for (uint8_t look = 0; look < kClkLooks; look++) {
     WakePrefs picked = wake_defaults();
     picked.clock_look = clk_look_saved(look);

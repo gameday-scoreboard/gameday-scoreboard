@@ -26,7 +26,12 @@ struct ClkNixieLay {
   int base;     // the base's height
 };
 
-inline ClkNixieLay clk_nixie_lay(const ClkFrame &f) {
+inline ClkNixieLay clk_nixie_lay(const ClkFrame &f, bool wx) {
+  // Shorter tubes over a line of text
+  if (wx && f.w == 128 && f.h < 128)
+    return {4, 29, 54, 1, 0, 10, 4};
+  if (wx && f.w == 192)
+    return {6, 28, 54, 1, 0, 11, 4};
   if (f.w < 128)
     return {4, 15, 54, 0, 0, 4, 4};
   if (f.h >= 128)
@@ -96,7 +101,9 @@ inline void clk_nixie_back(ClkFrame &f, const ClkNixieLay &l, const ClkNow &t) {
       memcpy(f.px + y * f.stride + clk_nixie_x(l, i), f.px + y * f.stride + x0, (size_t) (l.tw - 1) * 2);
   constexpr uint32_t kText = 0xE07018, kSoft = 0x9C4A10;
   char s[24];
-  if (f.w < 128) {
+  if (f.w < 128 && t.wx) {
+    clk_wx_narrow(f, 56, t, kText, kText);
+  } else if (f.w < 128) {
     clk_date(s, sizeof(s), t);
     clk_text(f, 1, 56, s, kText, ClkFont::F8);
     clk_text(f, 54, 56, t.ampm(), kSoft, ClkFont::F8);
@@ -105,17 +112,33 @@ inline void clk_nixie_back(ClkFrame &f, const ClkNixieLay &l, const ClkNow &t) {
     clk_nixie_case(f, y0);
     clk_text_mid(f, 64, y0 + 7, clk_day(t.wday), kText, ClkFont::F16);
     snprintf(s, sizeof(s), "%s %d %s", clk_month(t.month), t.mday, t.ampm());
-    clk_text_mid(f, 64, y0 + 24, s, kText, ClkFont::F16);
+    if (t.wx) {
+      clk_rect(f, 16, y0 + 7, f.w - 17, f.h - 7, 0x0A0503);
+      clk_date(s, sizeof(s), t);
+      clk_text_mid(f, 64, y0 + 7, s, kText, ClkFont::F16);
+      clk_wx_line(f, 64, y0 + 24, t.ampm(), t, kText, ClkFont::F16, kText);
+    } else {
+      clk_text_mid(f, 64, y0 + 24, s, kText, ClkFont::F16);
+    }
+  } else if (t.wx && f.w < 256) {
+    clk_date(s, sizeof(s), t, f.w >= 192);
+    clk_text(f, 1, 56, s, kText, ClkFont::F8);
+    clk_text(f, f.w - 10, 56, t.ampm(), kSoft, ClkFont::F8);
+    clk_wx(f, f.w < 192 ? 70 : 120, 56, t, kText, ClkFont::F8, kText);
   } else if (f.w < 256) {
     // Between the hour and the minute, under the colon
     clk_text(f, clk_nixie_x(l, 1) + l.tw, 55, t.ampm(), kSoft, ClkFont::F8);
   } else {
     const int cx = 231;
     snprintf(s, sizeof(s), "%.3s", clk_day(t.wday));
-    clk_text_mid(f, cx, 2, s, kText, ClkFont::F16);
+    // Three lines beside the tubes, or four with the weather
+    const int y = t.wx ? 0 : 2, dy = t.wx ? 16 : 22;
+    clk_text_mid(f, cx, y, s, kText, ClkFont::F16);
     snprintf(s, sizeof(s), "%s %d", clk_month(t.month), t.mday);
-    clk_text_mid(f, cx, 24, s, kText, ClkFont::F16);
-    clk_text_mid(f, cx, 46, t.ampm(), kSoft, ClkFont::F16);
+    clk_text_mid(f, cx, y + dy, s, kText, ClkFont::F16);
+    clk_text_mid(f, cx, y + 2 * dy, t.ampm(), kSoft, ClkFont::F16);
+    if (t.wx)
+      clk_wx_mid(f, cx, 48, t, kText, ClkFont::F16, kText);
   }
 }
 
@@ -155,7 +178,7 @@ constexpr uint32_t kClkNixieFade = 260;   // one digit into the next
 constexpr uint32_t kClkNixieRun = 1800;   // the run through the digits on the hour
 
 inline uint32_t clk_nixie(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
-  const ClkNixieLay l = clk_nixie_lay(f);
+  const ClkNixieLay l = clk_nixie_lay(f, t.wx);
   const int glass = l.th - l.base, day = t.day();
   const bool fresh = k.fresh;
   if (fresh) {
