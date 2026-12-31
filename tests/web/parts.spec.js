@@ -70,7 +70,8 @@ for (const [device, use] of [["phone", { viewport: { width: 390, height: 844 }, 
 }
 
 // The picture is sized by Home's width, which is nothing while another page is open.
-for (const [what, waits] of [["a read that lands after the tap", true], ["a window made narrower on another page", false]]) {
+const NARROW = { width: 1000, height: 720 };  // under the 1100 pixels Home fills: an LED goes from 3 pixels to 2
+for (const [what, waits, search] of [["a read that lands after the tap", true], ["a window made narrower on another page", false], ["a window made narrower in the search", false, true]]) {
   test(`the picture is full size as soon as Back comes home, after ${what}`, async ({ page, request }) => {
     await live(request, { panels: 3, rows: 1 }, { screen: "192x64" });
     let hold = false, held, letGo;
@@ -92,14 +93,25 @@ for (const [what, waits] of [["a read that lands after the tap", true], ["a wind
     const mirror = page.locator("#mirror");
     await expect(mirror).toBeVisible();
     await expect(names(page)).toHaveCount(4);
-    const full = await mirror.evaluate((c) => c.clientWidth);
+    const width = () => mirror.evaluate((c) => c.clientWidth);
+    let full = await width();
     expect(full).toBeGreaterThan(300);
+    if (!waits) {
+      // What the narrower window makes of it with Home open.
+      const wide = full, was = page.viewportSize();
+      await page.setViewportSize(NARROW);
+      await expect.poll(width).toBeLessThan(wide);
+      full = await width();
+      expect(full).toBeGreaterThan(300);
+      await page.setViewportSize(was);
+      await expect.poll(width).toBe(wide);
+    }
     if (waits) {
       hold = true;
       await caught;
     }
-    await page.locator("#part-display-field").click();
-    await expect(page.locator("#page-display-field")).toBeVisible();
+    await page.locator(search ? "#findOpen" : "#part-display-field").click();
+    await expect(page.locator(search ? "#finder" : "#page-display-field")).toBeVisible();
     if (waits) {
       // The page asks for the next picture only once it's done with this one,
       // and it asks for none with this page open, so the answer is the signal.
@@ -108,7 +120,7 @@ for (const [what, waits] of [["a read that lands after the tap", true], ["a wind
       await (await done).finished();
     } else {
       await page.evaluate(() => { window.resized = new Promise((r) => addEventListener("resize", () => r(true), { once: true })); });
-      await page.setViewportSize({ width: 1270, height: 720 });
+      await page.setViewportSize(NARROW);
       await page.evaluate(() => window.resized);
     }
     // The page's own turn to take it in, before Back.
