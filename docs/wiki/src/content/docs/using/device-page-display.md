@@ -131,5 +131,9 @@ The settings for the screens you add under **Choose what to show** on Home. Each
 - **Smart board**: the words and color of its four rows, **Row 1** to **Row 4**, with **Edit** or **Add** on each. Home Assistant usually fills them, and writes over a row you change here at its next update. See [Smart board](/using/smart-board/#the-rows).
 
 :::note[Coming in the next app update]
-The Game Day app gets the Clock's **Look**, **Show date** and **Weather** too. Until then, set them on the device page.
+The Game Day app gets the Clock's **Look** and **Show date** too. Until then, set them on the device page.
+:::
+
+:::note[Coming in the next app update]
+The Game Day app gets the Clock's **Weather** switch too. Until then, turn it on on the device page.
 :::
