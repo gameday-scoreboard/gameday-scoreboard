@@ -105,10 +105,12 @@ class FlyKeep {
   }
   uint32_t held() const { return this->file_.ok() ? this->venue_ : 0; }
 
-  // Every look: the file goes once its game's time is over (now is past
-  // `until`), or with the flyover switched off.
-  void tick(bool on, int64_t now) {
-    if (this->file_.ok() && (!on || (now != 0 && now >= this->until_)))
+  // Every look: the file goes with the flyover switched off, once its game
+  // is on the board and has started (started: the stadium of a game on the
+  // board that is no longer before its start, 0 for none), and at the latest
+  // when its game's time is over (now is past `until`).
+  void tick(bool on, int64_t now, uint32_t started = 0) {
+    if (this->file_.ok() && (!on || (now != 0 && now >= this->until_) || started == this->venue_))
       this->drop();
   }
   void drop() {

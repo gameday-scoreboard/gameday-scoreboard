@@ -45,7 +45,7 @@ void GamedayComponent::fly_tick_() {
     const bool fits = false;
 #endif
     const uint32_t held = s.keep.held();
-    s.keep.tick(on, s.epoch);
+    s.keep.tick(on, s.epoch, s.game.nfl && !s.game.pre ? s.game.venue : 0);
     if (held != 0 && s.keep.held() == 0)
       ESP_LOGI(TAG, "Stadium %u: its file is let go", (unsigned) held);
     s.want = ::espn::fly_wanted(on, fits, s.game, s.epoch);

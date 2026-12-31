@@ -156,6 +156,16 @@ static void test_keep_holds_one() {
   CHECK(k.held() == 0);
   CHECK(k.file(kAtt) == nullptr);
   CHECK(k.due(3874, 3000));
+  // Its game started: gone, whatever the clock says. Another stadium's game
+  // starting leaves it.
+  PsBytes b3;
+  k.take(kAtt, kKick + 900, b3, stand_in(b3));
+  k.tick(true, kKick - 30, 3874);
+  CHECK(k.held() == kAtt);
+  k.tick(true, kKick - 30, 0);
+  CHECK(k.held() == kAtt);
+  k.tick(true, kKick - 30, kAtt);
+  CHECK(k.held() == 0);
   // Switched off: gone at once
   PsBytes b2;
   k.take(kAtt, kKick + 900, b2, stand_in(b2));
