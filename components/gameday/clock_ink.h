@@ -341,7 +341,10 @@ inline void clk_wx_icon(ClkFrame &f, int x0, int y0, uint8_t icon, int scale, ui
       uint32_t rgb = c == 'y' ? 0xFFC020 : c == 'm' ? 0xE6E4D4 : c == 'w' ? 0xD8DEE8 : c == 'g' ? 0x8A94A8
                      : c == 'b' ? 0x3C9CFF : c == 's' ? 0xFFFFFF : 0xFFE040;
       if (ink != 0)
-        rgb = c == 'g' ? clk_mix_rgb(ink, 0, 0.45f) : c == 'y' && icon != 1 ? clk_mix_rgb(ink, 0, 0.55f) : ink;
+        rgb = c == 'g' ? clk_mix_rgb(ink, 0, 0.45f)
+                       : (c == 'y' && icon != kClkWxSun) || (c == 'm' && icon == kClkWxPartNight)
+                             ? clk_mix_rgb(ink, 0, 0.55f)  // behind the cloud: dimmer, or the two are one shape
+                             : ink;
       clk_px(f, x0 + x, y0 + y, rgb);
     }
 }

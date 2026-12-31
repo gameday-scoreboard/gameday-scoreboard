@@ -917,6 +917,35 @@ static void test_weather_place() {
   CHECK(alone.differs(wx, x, y) == 0, "Digital with Show date off has weather on it");
 }
 
+// A look with one color of its own (Nixie tubes, Night dial) draws the whole
+// icon in it. The sun or moon behind a cloud is dimmer than the cloud, or the
+// two are one shape; alone, each is at full strength. Pure green ink, so the
+// green channel is the strength: 255 for the cloud, 255 x 0.45 = 115 behind it
+// and 255 x 0.55 = 140 for the cloud's shade. From kClkWx's rows: the top row
+// of both partly cloudy pictures has the sun or moon at column 6, the cloud is
+// at column 2 of row 3 and its shade at column 1 of row 7; the moon alone
+// starts at column 3 of row 0 and the sun alone at column 4.
+static void test_weather_one_color() {
+  const uint32_t ink = 0x00FF00;
+  for (const uint8_t icon : {kPart, kPartNight}) {
+    Screen s(16, 8, 0);
+    clk_wx_icon(s.f, 0, 0, icon, 1, ink);
+    CHECK(green(s.at(6, 0)) > 100 && green(s.at(6, 0)) < 130, "icon %d: behind the cloud is %04x", (int) icon, s.at(6, 0));
+    CHECK(green(s.at(2, 3)) > 240, "icon %d: the cloud is %04x", (int) icon, s.at(2, 3));
+    CHECK(green(s.at(1, 7)) > 125 && green(s.at(1, 7)) < 155, "icon %d: the shade is %04x", (int) icon, s.at(1, 7));
+    CHECK(red(s.at(6, 0)) == 0 && blue(s.at(6, 0)) == 0, "icon %d: another color than the look's", (int) icon);
+  }
+  Screen moon(16, 8, 0), sun(16, 8, 0), own(16, 8, 0);
+  clk_wx_icon(moon.f, 0, 0, kMoon, 1, ink);
+  CHECK(green(moon.at(3, 0)) > 240, "the moon alone is %04x", moon.at(3, 0));
+  clk_wx_icon(sun.f, 0, 0, kSun, 1, ink);
+  CHECK(green(sun.at(4, 0)) > 240, "the sun alone is %04x", sun.at(4, 0));
+  // No ink: the weather's own colors, the moon cream (E6E4D4) and the cloud pale blue (D8DEE8)
+  clk_wx_icon(own.f, 0, 0, kPartNight, 1, 0);
+  CHECK(red(own.at(6, 0)) > 220 && blue(own.at(6, 0)) < 220, "the moon in its own color is %04x", own.at(6, 0));
+  CHECK(blue(own.at(2, 3)) > 220, "the cloud in its own color is %04x", own.at(2, 3));
+}
+
 // The two lines that end at the screen's last column, with the widest
 // temperature. Nothing draws past the picture, so a line that is too wide is
 // cut and no other test sees it: here the degree ring has to be whole.
@@ -1068,6 +1097,7 @@ int main() {
   test_weather_rules();
   test_weather_edges();
   test_weather_place();
+  test_weather_one_color();
   test_sky_weather();
   test_sky_falls();
   printf("clock looks: %d checks, %d failed\n", checked, failed);
