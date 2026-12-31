@@ -481,6 +481,17 @@ int MediaStore::try_next_turn(uint32_t after, const ::espn::LibNow &now, LibItem
   return 1;
 }
 
+int MediaStore::try_next_with(uint32_t after, uint8_t rule, LibItem &out) const {
+  std::unique_lock<std::mutex> guard(this->lock_, std::try_to_lock);
+  if (!guard.owns_lock())
+    return -1;
+  const int k = ::espn::lib_next_with(this->items_, this->count_, after, rule);
+  if (k < 0)
+    return 0;
+  out = this->items_[k];
+  return 1;
+}
+
 bool MediaStore::read(const LibItem &it, ::espn::PsBytes &out) {
   out.reset();
   Load load;

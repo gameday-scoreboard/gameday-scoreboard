@@ -1,0 +1,1 @@
+- try: On the device page's Home, tap a part of the live picture, then Back, and tap another part right away, a few times over. The picture is full size each time and the part you tapped opens.

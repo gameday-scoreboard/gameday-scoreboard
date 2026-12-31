@@ -4,8 +4,9 @@
 // The golf "leaderboard, made big": the clock its three parts share, and
 // where the climb's lines go, with no drawing in it.
 //
-// - The race: golf_spotlight.h draws it on a 64 x 64 or 128 x 64 screen and
-//   golf_broadcast.h on a bigger one.
+// - The race, in the owner's look (golf_settings.h): golf_spotlight.h draws
+//   the Spotlight on a 64 x 64 or 128 x 64 screen and golf_spotlight_big.h on
+//   a bigger one, golf_broadcast.h the Broadcast table on all of them.
 // - How they got here: the place after each round as a climbing line
 //   (climb_y).
 // - Movers today: the places each golfer moved since the round started.

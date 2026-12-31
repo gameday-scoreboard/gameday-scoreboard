@@ -297,7 +297,7 @@ void GamedayComponent::sport_tick_() {
     const uint8_t slots = this->golf_watch_slots_();
     ::espn::GolfLook golf;
     golf.known = this->golf_ != nullptr;
-    bool golf_free = false;  // a round is on that no press took down
+    bool golf_free = false;  // a round may have the screen
     for (uint8_t s = 0; s < ::espn::kGolfSlots && this->golf_ != nullptr; s++) {
       if ((slots & (1u << s)) == 0)
         continue;
@@ -305,12 +305,7 @@ void GamedayComponent::sport_tick_() {
       ::espn::GolfLook tour;
       for (::espn::GolfLook *g : {&golf, &tour})
         ::espn::golf_look(*g, b, live, dark, this->golf_->read_ms[s], now, t);
-      if (!tour.on)
-        continue;
-      if (p.held.holds(::espn::kHeldGolf + s, ::espn::golf_round_id(b), now))
-        p.golf_held |= (uint8_t) (1u << s);
-      else
-        golf_free = true;
+      golf_free = ::espn::golf_free(p.held, s, b, tour, now, p.golf_held) || golf_free;
     }
     const uint32_t held = this->ufc_held_();
     const bool bout = ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held), ufc_shown = this->ufc_follows_();
@@ -323,11 +318,13 @@ void GamedayComponent::sport_tick_() {
     for (const BoardData &d : this->boards_.of)
       racing(d.series().chip, d, this->board_follows_(d), d.driver.id != 0);
 #endif
-    // What a press took down is still on for After the game, which waits for it
+    // What a press took down is still on for After the game, which waits for it,
+    // and so is one whose reads have stopped (sport_shows)
     const uint64_t f1_id = ::espn::f1_session_id(this->f1_data_.week, t, this->f1_follows_());
-    const bool f1_free = f1_id != 0 && !p.held.holds(::espn::kHeldF1, f1_id, now);
-    ufc = ufc && !p.held.holds(::espn::kHeldUfc,
-                               ::espn::ufc_held_id(this->ufc_.card, this->ufc_.follow, held, live), now);
+    const bool f1_free = ::espn::sport_free(p.held, ::espn::kHeldF1, f1_id, p.on, ::espn::kLiveF1, now);
+    ufc = ufc && ::espn::sport_free(p.held, ::espn::kHeldUfc,
+                                    ::espn::ufc_held_id(this->ufc_.card, this->ufc_.follow, held, live), p.on,
+                                    ::espn::kLiveUfc, now);
     if (board) {
       // The races noted as on above, less the ones the press took down: those
       // cut no film short
@@ -337,8 +334,9 @@ void GamedayComponent::sport_tick_() {
       for (uint8_t i = 0; i < ::espn::kBoards; i++) {
         const BoardData &d = this->boards_.of[i];
         race = race || ((p.on.on & d.series().chip) != 0 &&
-                        !p.held.holds(::espn::kHeldBoards + i,
-                                      ::espn::f1_session_id(d.week, t, this->board_follows_(d)), now));
+                        ::espn::sport_free(p.held, ::espn::kHeldBoards + i,
+                                           ::espn::f1_session_id(d.week, t, this->board_follows_(d)), p.on,
+                                           d.series().chip, now));
       }
 #endif
       const bool film = golf_was_on && slots != 0 &&

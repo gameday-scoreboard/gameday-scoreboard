@@ -34,6 +34,8 @@ TEST_PROGRAMS += build/test_team_up
 TEST_PROGRAMS += build/test_hook_send
 # Sync with my TV (tv_delay.h).
 TEST_PROGRAMS += build/test_tv_delay
+# Which copy of a setting ESPHome moved wins (moved_settings.h).
+TEST_PROGRAMS += build/test_moved_settings
 # saved_networks.cpp against ESPHome 2026.12's station list, sized as
 # components/saved_networks/__init__.py asks.
 TEST_PROGRAMS += build/test_saved_networks_slots
@@ -159,6 +161,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_team_up
 	./build/test_hook_send
 	./build/test_tv_delay
+	./build/test_moved_settings
 	./build/test_frame_guard
 	./build/test_read_pace
 	./build/test_reply_end
@@ -422,6 +425,11 @@ build/test_hook_send: test_hook_send.cpp ../components/gameday/hook_send.h $(wil
 build/test_tv_delay: test_tv_delay.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_tv_delay.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# Which copy of a setting ESPHome moved wins (moved_settings.h).
+build/test_moved_settings: test_moved_settings.cpp ../components/gameday/moved_settings.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_moved_settings.cpp -o $@ $(LDFLAGS)
 
 # The UFC page (ufc.h, ufc_page.h) on scoreboards recorded on fight night
 # and before a card, and the bout board's frames at both widths.
@@ -910,7 +918,10 @@ FUZZ_ENGINE = fuzz_main.cpp
 FUZZ_DEPS = fuzz_main.cpp
 endif
 PARSER_SRCS = $(filter-out test_parse.cpp golden_football.cpp test_set.cpp,$(SRCS))
-FUZZ_RUN = -max_total_time=$(FUZZ_TIME) -timeout=10 -rss_limit_mb=2048 -artifact_prefix=build/ -print_final_stats=1
+# -timeout stops an input that hangs. It is clock time, so it is far past what
+# the slowest input needs (half a second alone) for a machine busy with other
+# work.
+FUZZ_RUN = -max_total_time=$(FUZZ_TIME) -timeout=60 -rss_limit_mb=2048 -artifact_prefix=build/ -print_final_stats=1
 # The longest input each target tries. libFuzzer's own default is its
 # largest seed (at least 4 KB), short of what the panel takes: a settings
 # backup up to kSettingsMaxBytes (20 KB), a picture up to kPicMaxBytes

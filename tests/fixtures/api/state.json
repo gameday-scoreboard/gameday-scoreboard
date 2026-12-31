@@ -294,10 +294,12 @@
   "f1driver": "NOR",
   "f1look": 0,
   "golfscenes": "board,golfer,course,holecam",
+  "golflook": 0,
   "golfmoments": true,
   "golfpage": {
     "on": false,
-    "scene": ""
+    "scene": "",
+    "look": 1
   },
   "ufccards": "main",
   "ufcfighters": "4285679:Israel Adesanya",
@@ -368,6 +370,7 @@
   "rotrow": 2,
   "rotgame": false,
   "rothold": false,
+  "rotwait": "",
   "rotrows": 16,
   "autoupd": false,
   "beta": false,

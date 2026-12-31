@@ -417,8 +417,9 @@ INITIAL = {
     # The golf page (golf_page.h): the scenes picked in the panel's order, and
     # golfpage, what the page is doing: rebuilt by state_doc().
     "golfscenes": "board,golfer,course,holecam",
+    "golflook": 0,
     "golfmoments": True,
-    "golfpage": {"on": False, "scene": ""},
+    "golfpage": {"on": False, "scene": "", "look": 1},
     # The UFC page (ufc.h): what the owner follows (ufc_settings.h), and ufc,
     # what it is doing, rebuilt by state_doc() while it is up.
     "ufccards": "main", "ufcfighters": "",
@@ -428,7 +429,7 @@ INITIAL = {
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",
     # wake.h: Game-day wake, After the game, and what it is doing now ("", "asleep", "clock")
     "wake": False, "wakelead": 15, "after": "scoreboard", "holidayfx": True, "takeover": True, "takeback": "", "wake_now": "",
-    "rots": "", "rot": False, "rotrow": 0, "rotgame": False, "rothold": False, "rotrows": LIMITS["kRotRows"],
+    "rots": "", "rot": False, "rotrow": 0, "rotgame": False, "rothold": False, "rotwait": "", "rotrows": LIMITS["kRotRows"],
     "misses": 0, "captive": False, "stale_s": 4, "fallback": False, "recap": False, "espn_kb": 412, "espn_reads": 23,
     # GamedayComponent::health_json_(), added at the end of each read.
     "health": {"up": 7260, "start": "restart", "boots": 2, "fault": "crash", "fault_ago": 90000,
@@ -754,7 +755,7 @@ def add_picture(raw):
 # The picture library (/gameday/library): None is firmware without it (404).
 LIB = {"doc": None, "files": {}, "next": 100}
 LIB_MAX = 1024 * 1024
-LIB_PLAYED = 1 | 4 | 16  # kLibRulesPlayed in media_lib.h: Between games, Game day morning, On a date
+LIB_PLAYED = 1 | 2 | 4 | 16  # kLibRulesPlayed in media_lib.h: Between games, After your team wins, Game day morning, On a date
 LIB_DAYS = [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 PICS = REPO / "tests" / "fixtures" / "pictures"
 
@@ -1413,6 +1414,11 @@ def state_doc():
         light = next(e for e in ENTITIES if e["domain"] == "light")
         gp["on"] = board_has("golf", light)
         gp["scene"] = STATE["golfscenes"].split(",")[0] if gp["on"] else ""
+        # golf_settings.h golf_look_now: the pick, or the screen's
+        if "golflook" in STATE:
+            gp["look"] = STATE["golflook"] or (2 if STATE.get("panels", 1) >= 4 or STATE.get("rows", 1) > 1 else 1)
+        else:
+            gp.pop("look", None)
     ufc = STATE.get("ufc")
     if ufc is not None:
         light = next(e for e in ENTITIES if e["domain"] == "light")
@@ -2304,6 +2310,9 @@ def apply_set(kv):
             words = v.split(",")
             if v and all(w in GOLF_SCENES for w in words) and len(set(words)) == len(words):
                 STATE["golfscenes"] = ",".join(w for w in GOLF_SCENES if w in words)
+        elif k == "golflook":
+            if whole_int(v) and 0 <= int(v) <= 2:
+                STATE["golflook"] = int(v)
         elif k == "f1moments":
             STATE["f1moments"] = v == "1"
         elif k == "f1look":
@@ -2765,7 +2774,7 @@ def import_settings(doc):
             lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
                       "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5), "wxlook": (0, 4), "wxsrc": (0, 2), "clklook": (0, 6),
-                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, len(FL_LOOKS)), "flside": (0, 1), "flrare": (0, 2 if "watch" in STATE.get("fl", {}) else 1), "flkind": (0, 1), "flempty": (0, 2), "f1look": (0, 2), "gameslook": (0, 2),
+                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, len(FL_LOOKS)), "flside": (0, 1), "flrare": (0, 2 if "watch" in STATE.get("fl", {}) else 1), "flkind": (0, 1), "flempty": (0, 2), "f1look": (0, 2), "golflook": (0, 2), "gameslook": (0, 2),
                       "list": (0, LIMITS["kListMax"]), "fxlist": (0, LIMITS["kFxListMax"])}.get(k, (None, None))
             if k in ranges:
                 lo, hi = LIMITS[ranges[k][0]], LIMITS[ranges[k][1]]
@@ -3177,7 +3186,8 @@ def selftest():
           and lib_post(b"", {"play": "999"})[0] == 404
           and lib_post(b"", {"set": str(j["id"]), "r": "17"})[0] == 400 and item["r"] == 1
           and lib_post(b"", {"set": str(j["id"]), "r": "17", "m": "2", "d": "30"})[0] == 400
-          and lib_post(b"", {"set": str(j["id"]), "r": "2"})[0] == 400
+          and lib_post(b"", {"set": str(j["id"]), "r": "8"})[0] == 400 and item["r"] == 1
+          and lib_post(b"", {"set": str(j["id"]), "r": "3"})[0] == 200 and item["r"] == 3
           and lib_post(b"", {"set": str(j["id"]), "r": "x", "name": "Other"})[0] == 400 and item["n"] != "Other"
           and lib_post(b"", {"set": str(j["id"]), "r": "0"})[0] == 200 and item["r"] == 0
           and lib_post(b"", {"set": str(j["id"]), "r": "1"})[0] == 200 and item["r"] == 1

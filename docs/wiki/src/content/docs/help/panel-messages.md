@@ -141,7 +141,7 @@ These show in place of the page, under its name, like **GOLF**, **UFC**, **Weath
 | **No tournament this week**, **No race on the calendar** or **No fight card listed right now** | There's nothing to show yet. | Nothing. |
 | **The bouts aren't listed yet** | The card is announced without its fights. | Wait. |
 | **No race data right now, trying again** | The F1 page can't read the race calendar. | Check the internet connection. |
-| **No scores right now, trying again** | The Golf page can't read the leaderboard, and the last one it has is over an hour old during a round. | Check the internet connection. The page catches up once a read works. See [Golf](/using/golf/#when-the-leaderboard-cant-be-read). |
+| **No scores right now, trying again** | The Golf page can't read the leaderboard, and the last one it has is over an hour old during a round. The Scoreboard goes back to your teams a few seconds later at most. | Check the internet connection. The page catches up once a read works. See [Golf](/using/golf/#when-the-leaderboard-cant-be-read). |
 | **Waiting for timing** | A session is on, and the F1 page has no timing for it yet. | Wait. |
 | **No timing right now, trying again** | A session is on, and the F1 page hasn't had a good read of the timing for two minutes. | Wait. The timing comes back by itself. See [F1](/using/f1/#what-it-cant-show). |
 | **No fight data right now, trying again** | The UFC page can't read the fight card, or its reads have stopped working. | Check the internet connection. The page catches up once a read works. |
