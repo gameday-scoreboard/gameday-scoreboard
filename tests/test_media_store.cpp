@@ -733,9 +733,6 @@ static void test_turns() {
   CHECK(lib_next_turn(items, 0, 0, kNoClock) == -1);
 }
 
-// Which picture has the turn when two rules match: a picture dated today
-// takes every turn that day, ahead of the ones that take turns between
-// games, and dated pictures share the day among themselves.
 // After your team wins: the pictures with the rule on take the wins in turn,
 // one a win, after the win's show.
 static void test_win() {
@@ -788,6 +785,49 @@ static void test_win() {
   CHECK(two.step(3000 + kLibWinAfterMs, false) == Step::SHOW);
   CHECK(two.step(3000 + kLibWinAfterMs + 12000, false) == Step::SHOW);
   CHECK(two.step(3000 + kLibWinAfterMs + 24000, false) == Step::WAIT);
+  // Each win has its own limit: one that waited 10 minutes behind a game is
+  // let go when a second win comes, and only the second gets a picture.
+  LibWin old;
+  CHECK(old.won(11, 1000));
+  for (uint32_t t = 10000; t <= 600000; t += 10000)
+    CHECK(old.step(t, true) == Step::WAIT);
+  CHECK(old.won(12, 601000));
+  CHECK(old.step(605000, false) == Step::DROP && old.pending == 1);
+  CHECK(old.step(605250, false) == Step::SHOW);
+  CHECK(old.step(605500, false) == Step::WAIT);
+  // A picture that didn't start to load: its win waits again and is tried
+  // after kLibWinRetryMs, not every tick, and still only within its limit.
+  LibWin again;
+  CHECK(again.won(41, 1000));
+  CHECK(again.step(5000, false) == Step::SHOW);
+  again.put_back(5000);
+  CHECK(again.pending == 1);
+  CHECK(again.step(5250, false) == Step::WAIT);
+  CHECK(again.step(5000 + kLibWinRetryMs - 1, false) == Step::WAIT);
+  CHECK(again.step(5000 + kLibWinRetryMs, false) == Step::SHOW);
+  again.put_back(5000 + kLibWinRetryMs);
+  CHECK(again.step(1000 + kLibWinAfterMs + kLibWinGiveUpMs, false) == Step::DROP && again.pending == 0);
+  // Put back ahead of a newer win, which keeps its place behind it.
+  LibWin order;
+  CHECK(order.won(51, 1000) && order.won(52, 2000));
+  CHECK(order.step(6000, false) == Step::SHOW);
+  order.put_back(6000, 1000);
+  CHECK(order.pending == 2 && order.due[0] == 1000 + kLibWinAfterMs && order.due[1] == 2000 + kLibWinAfterMs);
+
+  // Whose win it is. On the board of a followed team, that team's; with
+  // both sides favorites, either's; on a Live games board that follows no
+  // side, the winner being a favorite decides. A tie is nobody's.
+  CHECK(lib_win_ours(true, false, false, 3, false));
+  CHECK(!lib_win_ours(true, false, false, -3, false));  // the followed team lost
+  CHECK(!lib_win_ours(true, false, false, 0, false));
+  CHECK(!lib_win_ours(false, false, false, 3, false));  // the game goes on, or was over already
+  CHECK(lib_win_ours(true, false, true, -3, false));    // the other favorite won
+  CHECK(!lib_win_ours(true, false, true, 0, false));
+  CHECK(lib_win_ours(true, true, false, 3, true));      // Live games: a favorite won, on either side
+  CHECK(lib_win_ours(true, true, false, -3, true));
+  CHECK(!lib_win_ours(true, true, false, 3, false));    // nobody's team
+  CHECK(!lib_win_ours(true, true, false, 0, true));
+  CHECK(!lib_win_ours(false, true, false, 3, true));
   // No more wait at once than kLibWinQueue.
   LibWin many;
   for (uint32_t e = 21; e <= 26; e++)
@@ -886,6 +926,9 @@ static void test_time() {
   CHECK(std::strstr(buf, "\"t\":1020}") != nullptr);
 }
 
+// Which picture has the turn when two rules match: a picture dated today
+// takes every turn that day, ahead of the ones that take turns between
+// games, and dated pictures share the day among themselves.
 static void test_rule_order() {
   // 20 and 23 take turns between games, 21 is dated Dec 25, 22 is dated
   // Dec 25 and takes turns between games too, 24 is dated Jul 4 only.
