@@ -46,6 +46,9 @@ constexpr uint32_t kFlyFrameMs = 90;  // a picture of the fly-in stays up this l
 constexpr int kFlyMaxFrames = 400, kFlyMaxRoads = 200;
 // The four files made so far are 201 to 273 KB; nothing bigger is taken.
 constexpr uint32_t kFlyMaxBytes = 600 * 1024;
+// All of a file's roads end to end, in the file's own units. Drawing the
+// traffic takes time in step with it. The four files have 629 to 1,112.
+constexpr float kFlyMaxRoadLen = 4000;
 
 // A file as fly_open found it. Points into the file's bytes, which the caller
 // keeps for as long as this is used.
@@ -55,6 +58,7 @@ struct FlyFile {
   int frames{0}, roads{0};
   const uint8_t *pal{nullptr}, *len{nullptr}, *road{nullptr}, *tab{nullptr};
   float look[3]{};
+  uint32_t crc{0};  // the file's own checksum: tells one file's pictures from another's
   bool ok() const { return this->d != nullptr; }
 };
 
@@ -63,7 +67,8 @@ struct FlyFile {
 struct FlyWork {
   uint8_t pic[kFlyW * kFlyH * 2];  // color numbers, then light levels
   tinfl_decompressor inflate;
-  int frame{-1};  // the picture in pic, -1 for none
+  int frame{-1};    // the picture in pic, -1 for none
+  uint32_t crc{0};  // the checksum of the file it came from
 };
 
 namespace fly_detail {
@@ -226,6 +231,15 @@ inline bool fly_open(FlyFile &f, const uint8_t *d, uint32_t n) {
   at = (at + roads + 3) & ~3U;
   if (at + pts * 4 + frames * 16 + 4 > n)
     return false;
+  // The traffic's work is bounded here too: a file can't ask for more road
+  // than a panel draws cars on in a frame's time.
+  float road_len = 0;
+  const uint8_t *q = d + at;
+  for (int j = 0; j < roads; q += len[j] * 4, j++)
+    for (int i = 0; i + 1 < len[j]; i++)
+      road_len += hypotf((float) (i16(q + i * 4 + 4) - i16(q + i * 4)), (float) (i16(q + i * 4 + 6) - i16(q + i * 4 + 2))) * .01f;
+  if (road_len > kFlyMaxRoadLen)
+    return false;
   const uint8_t *tab = d + at + pts * 4;
   for (int i = 0; i < frames; i++) {
     const uint8_t *e = tab + i * 16;
@@ -245,6 +259,7 @@ inline bool fly_open(FlyFile &f, const uint8_t *d, uint32_t n) {
   f.frames = frames;
   f.roads = roads;
   f.n = n;
+  f.crc = u32(d + n - 4);
   f.d = d;
   return true;
 }
@@ -273,7 +288,7 @@ inline bool fly_draw(FlyWork &w, const FlyFile &file, F1Frame &f, const FlyShow 
     return false;
   const int frame = fly_frame(file, show.ms);
   const uint8_t *e = file.tab + frame * 16;
-  if (frame != w.frame) {
+  if (frame != w.frame || file.crc != w.crc) {
     w.frame = -1;
     tinfl_init(&w.inflate);
     size_t in = u32(e + 12), out = sizeof(w.pic);
@@ -289,6 +304,7 @@ inline bool fly_draw(FlyWork &w, const FlyFile &file, F1Frame &f, const FlyShow 
         w.pic[kFlyW * kFlyH + i] = kFlyLevels - 1;
     }
     w.frame = frame;
+    w.crc = file.crc;
   }
   f.nt = 0;
   const int h = std::min(f.h - 9, kFlyH), W = std::min(f.w, kFlyW);
@@ -300,7 +316,9 @@ inline bool fly_draw(FlyWork &w, const FlyFile &file, F1Frame &f, const FlyShow 
   const Eye eye = eye_of(p, file.look, 29, kFlyW, kFlyH);
   const int sx = (kFlyW - W) / 2, sy = (kFlyH + 1) / 2 - (h + 1) / 2;
   // The stadium's light breathes slowly
-  const float k = 1.12f + .08f * sinf(show.now * .0016f);
+  // In double: a float holds a clock weeks old only to a quarter second,
+  // and the light would step.
+  const float k = 1.12f + .08f * (float) sin(show.now * .0016);
   uint32_t lit[kFlyLevels][3], own[kFlyLevels];  // own: how much of the picture stays under it, in 256ths
   for (int g = 0; g < kFlyLevels; g++) {
     own[g] = (uint32_t) (256 * (1 - .75f * clamp01(g / 15.0f * k * 1.5f)));

@@ -270,7 +270,6 @@ static void test_cars_keep_to_the_road() {
   CHECK(fly_open(file, none.data(), (uint32_t) none.size()));
   CHECK(file.roads == 0);
   F1Frame f = frame(128, 64);
-  g_work->frame = -1;
   CHECK(fly_draw(*g_work, file, f, parked(0)));
   for (int x = 0; x < kFlyW; x++)
     CHECK(at(f, x, 27) == plain(kRoad));
@@ -297,7 +296,6 @@ static void test_words() {
   s.left = "NYG @ DAL";
   s.right = "12:30";
   s.left_rgb = 0xFFB000;
-  g_work->frame = -1;
   CHECK(fly_draw(*g_work, file, f, s));
   CHECK(f.nt == 0);
   CHECK(says(f, 1, "NYG @ DAL", 0xFFB000));
@@ -321,7 +319,6 @@ static void test_narrow_screen() {
   FlyFile file;
   CHECK(fly_open(file, b.data(), (uint32_t) b.size()));
   F1Frame f = frame(64, 64);
-  g_work->frame = -1;
   CHECK(fly_draw(*g_work, file, f, parked()));
   CHECK(at(f, 31, 5) == plain(12));
   CHECK(at(f, 32, 5) == plain(22));
@@ -376,6 +373,46 @@ static void test_refuses_broken_files() {
     if (opens(c))
       printf("FAIL: let in %s\n", p.what), failures++;
   }
+  // The smallest file there is: one road of two points, two cameras, and
+  // pictures of no bytes at its end, so the picture table ends where the
+  // checksum starts. One more point claimed than the file holds, or 255 of
+  // them, puts the table past the end.
+  {
+    Bytes t{'G', 'D', 'F', '2'};
+    put16(t, kFlyW), put16(t, kFlyH), put16(t, 2), put16(t, 1);
+    for (int i = 0; i < 3; i++)
+      put16(t, 0);
+    t.resize(kFlyHead, 9);
+    const size_t len_at = t.size();
+    t.push_back(2);
+    while (t.size() % 4)
+      t.push_back(0);
+    for (int v : {-100, 0, 100, 0})
+      put16(t, v);
+    const uint32_t end = (uint32_t) t.size() + 32;
+    for (int i = 0; i < 2; i++) {
+      put16(t, 0), put16(t, -10000 + i * 1000), put16(t, 6000), put16(t, 0);
+      put32(t, end), put32(t, 0);
+    }
+    put32(t, 0);
+    seal(t);
+    CHECK(t.size() == 212 + 8 + 32 + 4);  // 210 of header, the length and a spare byte, two points, two cameras, the checksum
+    CHECK(opens(t));
+    for (int claimed : {3, 4, 255}) {
+      Bytes c = t;
+      c[len_at] = (uint8_t) claimed;
+      seal(c);
+      CHECK(!opens(c));
+    }
+  }
+  // Roads longer end to end than any stadium's: the traffic would take too
+  // long to draw. 12 roads of 327.67 units are 3,932; 13 are 4,260.
+  {
+    std::vector<std::vector<int>> roads(12, std::vector<int>{0, 0, 32767, 0});
+    CHECK(opens(make(kCams, {picture(0, false)}, roads)));
+    roads.resize(13, std::vector<int>{0, 0, 32767, 0});
+    CHECK(!opens(make(kCams, {picture(0, false)}, roads)));
+  }
   // 201 roads with room for them all in the file are still too many
   {
     std::vector<std::vector<int>> roads(201, std::vector<int>{0, 0, 100, 100});
@@ -405,7 +442,6 @@ static void test_fewest_and_most() {
   CHECK(fly_open(f, most.data(), (uint32_t) most.size()));
   CHECK(f.frames == 400 && fly_ms(f) == 399 * 90);
   F1Frame fr = frame(128, 64);
-  g_work->frame = -1;
   FlyShow s;
   s.ms = 399 * 90;
   CHECK(fly_draw(*g_work, f, fr, s));
@@ -427,7 +463,6 @@ static void test_bad_picture() {
   F1Frame f = frame(128, 64);
   FlyShow s;
   s.ms = 90;
-  g_work->frame = -1;
   CHECK(!fly_draw(*g_work, file, f, s));
   CHECK(at(f, 5, 5) == 0x1234);
   CHECK(g_work->frame == -1);
@@ -439,7 +474,6 @@ static void test_bad_picture() {
   half_pic.resize(kN);
   const Bytes small = make(kCams, {half_pic});
   CHECK(fly_open(file, small.data(), (uint32_t) small.size()));
-  g_work->frame = -1;
   CHECK(!fly_draw(*g_work, file, f, s));
 }
 
@@ -451,7 +485,6 @@ static void test_numbers_past_the_end() {
   FlyFile file;
   CHECK(fly_open(file, b.data(), (uint32_t) b.size()));
   F1Frame f = frame(128, 64);
-  g_work->frame = -1;
   FlyShow s = parked();
   s.light = 0xFFFFFF;
   CHECK(fly_draw(*g_work, file, f, s));
@@ -461,7 +494,6 @@ static void test_numbers_past_the_end() {
     q[i] = 0xFF;
   const Bytes c = make(kCams, {q}, {});
   CHECK(fly_open(file, c.data(), (uint32_t) c.size()));
-  g_work->frame = -1;
   CHECK(fly_draw(*g_work, file, f, s));
   CHECK(at(f, 64, 20) == plain(63));
 }
@@ -475,11 +507,13 @@ static void test_changed_at_random() {
   uint32_t r = 12345;
   auto next = [&r]() { return r = r * 1664525u + 1013904223u; };
   int let_in = 0;
-  for (int i = 0; i < 4000; i++) {
+  for (int i = 0; i < 5000; i++) {
     Bytes c = b;
     const int n = 1 + next() % 3;
+    // The last thousand change the packed pictures: the unpacking's own
+    // failures, and whatever a picture that still unpacks holds
     for (int k = 0; k < n; k++)
-      c[next() % head] = (uint8_t) (next() >> 24);
+      c[i < 4000 ? next() % head : head + next() % (b.size() - 4 - head)] = (uint8_t) (next() >> 24);
     seal(c);
     FlyFile file;
     if (!fly_open(file, c.data(), (uint32_t) c.size()))
@@ -490,11 +524,10 @@ static void test_changed_at_random() {
       FlyShow s;
       s.ms = ms;
       s.now = next();
-      g_work->frame = -1;
       fly_draw(*g_work, file, f, s);
     }
   }
-  CHECK(let_in > 100);  // a change to a color or a road's point is still a file
+  CHECK(let_in > 1100);  // a change to a color, a road's point or a picture's bytes is still a file
 }
 
 int main() {
