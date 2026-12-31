@@ -3540,6 +3540,7 @@ void GamedayComponent::loop() {
   this->keep_tick_();
   this->fx_between_tick_();  // after the cards' ticks, so a card's turn takes the screen at once
   this->fl_tick_();
+  this->area_tick_();
   this->sport_tick_();
   this->f1_tick_(this->f1_data_, ::espn::SportUp::F1);
 #if RACING_BOARDS()
@@ -3640,6 +3641,8 @@ void GamedayComponent::loop() {
           this->season_entry_(this->job_.season_league, this->job_.season_id, true)->fail_ms = this->gave_up_ms_;
         if (this->job_.need_champ && this->champ_ != nullptr)
           this->champ_->fail_ms = this->gave_up_ms_;
+        if (this->job_.need_area)
+          this->area_failed_();
         if (this->job_.need_fl == 2) {
           this->fl_fail_ms_ = this->gave_up_ms_;
           this->fl_backoff_ms_ = this->fl_fail_.fail(false, 0, random_uint32());
@@ -3842,6 +3845,14 @@ void GamedayComponent::loop() {
   if (this->champ_ != nullptr && this->champ_->read_due && !paused && !side_wait && network::is_connected() &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     this->start_champ_job_();
+    return;
+  }
+  // The map of the owner's area, once a start: in the gaps between the
+  // board's polls, before the pages that draw it ask for their own reads.
+  if (this->area_due_() && network::is_connected() &&
+      ::espn::sport_read_may_start(paused, side_wait, this->strip_quiet_ms_()) &&
+      (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
+    this->start_area_job_();
     return;
   }
   // The Flights page's reads, only while it is up on a lit screen, one at a
@@ -5888,7 +5899,7 @@ void GamedayComponent::board_changed_(bool board_cleared) {
 
 ::espn::JobKind GamedayComponent::job_kind_() const {
   const Job &j = this->job_;
-  if (j.need_msg || j.need_top25 || j.need_strip || j.need_news || j.need_wx != 0 || j.need_fl != 0 ||
+  if (j.need_msg || j.need_top25 || j.need_strip || j.need_news || j.need_wx != 0 || j.need_fl != 0 || j.need_area ||
       j.need_f1 != 0 || j.need_ufc || j.need_games || j.need_clock || j.need_champ || j.need_catchup)
     return ::espn::JobKind::SIDE;
   if (j.need_season)
@@ -7297,6 +7308,10 @@ void GamedayComponent::run_job_() {
     this->run_wx_job_();
     return;
   }
+  if (j.need_area) {
+    this->run_area_job_();
+    return;
+  }
   if (j.need_fl != 0) {
     this->run_fl_job_();
     return;
@@ -7524,6 +7539,10 @@ void GamedayComponent::apply_job_() {
   }
   if (j.need_wx != 0) {
     this->apply_wx_job_();  // a forecast is the same whatever the board follows
+    return;
+  }
+  if (j.need_area) {
+    this->apply_area_job_();
     return;
   }
   if (j.need_fl != 0) {
@@ -10010,10 +10029,29 @@ void GamedayComponent::load_fl_() {
     memset(this->fl_.rx, 0, sizeof(this->fl_.rx));
   if (!::espn::fl_text_ok(this->fl_.key))
     memset(this->fl_.key, 0, sizeof(this->fl_.key));
+  PrefsFlLooks &l = this->fl_looks_;
+  this->fl_looks_pref_ = global_preferences->make_preference<PrefsFlLooks>(fnv1_hash("gameday_fl_looks_v1"));
+  if (!this->fl_looks_pref_.load(&l))
+    l = PrefsFlLooks{};
+  l.looks = ::espn::fl_looks_loaded(l.looks, this->fl_.look);
+  if (l.side >= ::espn::kFlSides)
+    l.side = 0;
   FlData &d = this->fl_data_;
   d.home_pref = global_preferences->make_preference<PrefsHome>(fnv1_hash("gameday_home_v1"));
   if (!d.home_pref.load(&d.home) || !::espn::wx_elev_ok(d.home.elev_m))
     d.home = PrefsHome{0, 0, ::espn::kWxNoFact};
+}
+
+void GamedayComponent::set_fl_looks_(const PrefsFlLooks &p) {
+  if (memcmp(&p, &this->fl_looks_, sizeof(p)) == 0)
+    return;
+  this->fl_looks_ = p;
+  char looks[::espn::kFlLooksText];
+  ::espn::fl_looks_text(p.looks, looks, sizeof(looks));
+  ESP_LOGI(TAG, "Flights: looks %s; beside the radar %s", looks, p.side == 0 ? "one plane" : "the closest planes");
+  this->fl_looks_pref_.save(&this->fl_looks_);
+  this->sync_prefs_();
+  this->rebuild_state_(&this->last_fields_);
 }
 
 bool GamedayComponent::fl_home_known_() const {
@@ -10059,14 +10097,11 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
   }
   char radius[16];
   this->fl_radius_text_(radius, sizeof(radius));
-  static const char *const kLooks[::espn::kFlLookPicks] = {"taking turns", "radar", "out the window", "flight board",
-                                                                    "the trip"};
   static const char *const kEmpty[::espn::kFlEmptyPicks] = {"looks farther out", "shows the weather",
                                                             "shows the clock"};
   static const char *const kRare[] = {"off", "on Flights, notable", "on Flights, military", "take the panel, notable",
                                       "take the panel, military"};
-  ESP_LOGI(TAG, "Flights: within %s, look %s, rare planes %s; an empty sky %s; the Space Station %s", radius,
-           kLooks[this->fl_.look],
+  ESP_LOGI(TAG, "Flights: within %s, rare planes %s; an empty sky %s; the Space Station %s", radius,
            kRare[this->fl_.rare == (uint8_t) ::espn::FlRareMode::OFF ? 0 : this->fl_.rare + 1 + this->fl_.kind],
            kEmpty[this->fl_.empty], this->fl_.no_iss ? "off" : "on");
   this->fl_pref_.save(&this->fl_);
@@ -10512,6 +10547,23 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
     ::espn::fl_iss(f, iss, quiet);
     return true;
   }
+  // The rest of the scene, the same near and far, and the look whose turn it is
+  const auto draw = [&](::espn::FlScene &s) {
+    s.cpa = ::espn::plane_cpa(sky.p[s.card]);
+    s.metric = in.metric;
+    s.side = this->fl_looks_.side;
+    s.home_lat = this->wx_.lat;
+    s.home_lon = this->wx_.lon;
+    s.map = this->area_map_();  // asked for every frame: a new town drops the old one
+    s.ms = now - this->fl_on_ms_;
+    if (this->clock_set_()) {
+      const ESPTime t = this->time_->now();
+      s.hour = (int8_t) t.hour;
+      s.utc = t.timestamp;
+    }
+    const ::espn::FlLook look = ::espn::fl_draw_turn(this->fl_looks_.looks, f, s);
+    ::espn::wxp_flags().pace.posters = ::espn::fl_look_moves(look);
+  };
   ::espn::fl_compose(in, sky, card, route, v);
   if (v.screen == ::espn::FlScreen::MESSAGE && in.home && in.fresh && sky.n == 0) {
     // No plane within the distance: what the owner picked for an empty sky
@@ -10548,9 +10600,8 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
       s.route = route_for(0);
       s.radius_km = far_km;
       s.radius = far;
-      s.metric = in.metric;
-      s.ms = now - this->fl_on_ms_;
-      ::espn::fl_quiet(f, s, far);
+      s.quiet = true;
+      draw(s);
       return true;
     }
   }
@@ -10560,19 +10611,14 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
   s.sky = &sky;
   s.card = (uint8_t) card;
   s.route = route;
-  s.cpa = ::espn::plane_cpa(sky.p[card]);
   s.radius_km = this->fl_radius_km_();
   s.radius = radius;
-  s.metric = in.metric;
-  s.ms = now - this->fl_on_ms_;
-  if (this->clock_set_())
-    s.hour = (int8_t) this->time_->now().hour;
   // A rare plane's banner for its first 20 s on the card, counted from when
   // the page came up if it took the card while another page showed.
   if (this->fl_.rare != (uint8_t) ::espn::FlRareMode::OFF && strcmp(sky.p[card].hex, this->fl_data_.card) == 0 &&
       ::espn::fl_rare_banner_on(now, this->fl_data_.card_ms, this->fl_on_ms_))
     s.rare = ::espn::plane_rare(sky.p[card], (::espn::FlRareKind) this->fl_.kind);
-  ::espn::fl_draw_look(::espn::fl_look_now(this->fl_.look, s.ms, route != nullptr), f, s);
+  draw(s);
   return true;
 }
 
@@ -12028,10 +12074,18 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // when one may or flrare isn't 2. iss_up: the Space Station's elevation from home in whole
   // degrees, -90 with no fresh position or fliss off; the page shows it
   // over 10. flempty: an empty sky's page, 0 looks farther out, 1 the
-  // weather, 2 the clock. fliss: whether the Space Station shows.
+  // weather, 2 the clock. fliss: whether the Space Station shows. fllooks:
+  // the looks that take turns; fllook, from before it, the one picked or 0.
+  // flside: beside the radar, 0 one plane in full, 1 the closest planes.
   doc["flrad"] = this->fl_.rad;
   doc["flface"] = this->fl_.face;
   doc["fllook"] = this->fl_.look;
+  {
+    char looks[::espn::kFlLooksText];
+    ::espn::fl_looks_text(this->fl_looks_.looks, looks, sizeof(looks));
+    doc["fllooks"] = looks;
+  }
+  doc["flside"] = this->fl_looks_.side;
   doc["flrare"] = this->fl_.rare;
   doc["flkind"] = this->fl_.kind;
   doc["flempty"] = this->fl_.empty;
@@ -15194,6 +15248,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
   ::espn::NightPrefs night = this->night_;
   ::espn::WakePrefs wake = this->wake_;
   PrefsFl fl = this->fl_;
+  PrefsFlLooks fl_looks = this->fl_looks_;
   PrefsWxSrc wx_src = this->wx_own_.saved;
   PrefsF1 f1 = this->f1_data_.prefs;
 #if RACING_BOARDS()
@@ -15590,7 +15645,15 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         fl.face = (uint8_t) op.value;
         break;
       case ::espn::SetKind::FL_LOOK:
+        fl_looks.looks = ::espn::fl_looks_of_pick((uint8_t) op.value);
         fl.look = (uint8_t) op.value;
+        break;
+      case ::espn::SetKind::FL_LOOKS:
+        fl_looks.looks = (uint8_t) op.mask;
+        fl.look = ::espn::fl_pick_of_looks(fl_looks.looks);
+        break;
+      case ::espn::SetKind::FL_SIDE:
+        fl_looks.side = (uint8_t) op.value;
         break;
       case ::espn::SetKind::FL_RARE:
         fl.rare = (uint8_t) op.value;
@@ -15658,6 +15721,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
   this->set_night_(night);
   this->set_wake_(wake);
   this->set_fl_(fl);
+  this->set_fl_looks_(fl_looks);
   this->set_wx_src_(wx_src);
   this->set_f1_(f1);
 #if RACING_BOARDS()

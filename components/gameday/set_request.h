@@ -18,6 +18,7 @@
 #include "fav_names.h"
 #include "golf.h"
 #include "flights.h"
+#include "flights_settings.h"
 #include "hook.h"
 #include "leaderboards.h"
 #include "league_mask.h"
@@ -53,7 +54,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "msgevery", "best",   "jump",   "banner",  "leaders", "night",
                                     "nightstart", "nightend", "nightscreen", "nightlevel", "favtake",
                                     "nick",   "addr",   "lists",    "list",   "sport",   "tourney", "hook",    "pregame",
-                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "wxsrc",   "wxkey",   "clklook", "clkdate", "clkwx", "flrad",   "flface",  "fllook",  "flrare", "flkind", "flempty", "fliss", "flrx",
+                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "wxsrc",   "wxkey",   "clklook", "clkdate", "clkwx", "flrad",   "flface",  "fllook",  "fllooks", "flside", "flrare", "flkind", "flempty", "fliss", "flrx",
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "takeover", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
@@ -677,7 +678,9 @@ enum class SetKind : uint8_t {
   LEADERBOARDS, // value, the leaderboard leagues picked, a bit per League; named, the leagues the request sets (leaderboards.h)
   FL_RADIUS,    // value, the Flights page's distance step, 0 to kFlRadiusSteps - 1 (flights.h)
   FL_FACE,      // value, kept and ignored: the window's way (0 any, 1 to 8 for N to NW); the card's plane is the highest now (flights.h pick_card)
-  FL_LOOK,      // value, the Flights page's look: 0 they take turns, 1 radar, 2 out the window, 3 flight board (flights_looks.h)
+  FL_LOOK,      // value, one Flights look alone, or 0 for every look (flights_settings.h fl_looks_of_pick)
+  FL_LOOKS,     // mask, the Flights looks that take turns (flights_settings.h fl_looks_from); at least one
+  FL_SIDE,      // value, beside the Flights radar: 0 one plane in full, 1 the closest planes
   FL_RARE,      // value, what rare planes do: 0 jump to the card on Flights with a banner, 1 off (flights.h FlRareMode)
   FL_KIND,      // value, which planes are rare: 0 notable ones and military, 1 military only (flights.h FlRareKind)
   FL_EMPTY,     // value, the Flights page with no plane within its distance: 0 looks farther out, 1 the weather, 2 the clock
@@ -1261,6 +1264,16 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
   if (k == "fllook") {
     op.kind = SetKind::FL_LOOK;
     return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kFlLookPicks;
+  }
+  if (k == "fllooks") {
+    // "night,radar": the look words in any order, at least one
+    op.kind = SetKind::FL_LOOKS;
+    op.mask = fl_looks_from(v.c_str());
+    return op.mask != 0;
+  }
+  if (k == "flside") {
+    op.kind = SetKind::FL_SIDE;
+    return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kFlSides;
   }
   if (k == "flrare") {
     op.kind = SetKind::FL_RARE;

@@ -8710,7 +8710,7 @@ const flTown = { town: "75019", wxon: true, wx: { place: "Coppell, Texas", lat: 
 const flDoc = (o) => Object.assign({ on: false, src: "adsblol", n: 0, heard: 0, read_s: -1, wait_s: 0, err: "none", place: "", radius: "" }, o);
 
 test("flights: no card or After the game choice on firmware without the Flights page", async ({ page, request }) => {
-  await reset(request, { flrad: null, flface: null, fllook: null, flrare: null, flkind: null, flrx: null, flkey_set: null, fl: null });
+  await reset(request, { flrad: null, flface: null, fllook: null, fllooks: null, flside: null, flrare: null, flkind: null, flrx: null, flkey_set: null, fl: null });
   await page.goto("/");
   await tab(page, "display");
   await open(page, "device/name");
@@ -9025,16 +9025,35 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await expect(page.locator("#ptPlace b")).toHaveText("Planes near Coppell, Texas");
   await expect(page.locator("#ptPlace small")).toHaveText("The same town as Weather and your home teams.");
   const looks = page.locator("#flLookChips .looktile");
-  await expect(looks).toHaveText(["Radar", "Out the window", "Flight board", "The trip", "Take turns"]);
+  await expect(looks).toHaveText(["Radar", "All around you", "Flight board", "The trip", "Tilted radar", "Ride along", "Night map", "Globe"]);
   await open(page, "display/flights");
-  await looks.nth(2).click();
-  await expectSet(request, { fllook: "3" });
-  await looks.nth(3).click();
-  await expectSet(request, { fllook: "4" });
+  // Every look is on until one is tapped off
+  await expect(page.locator("#flLookChips .looktile.on")).toHaveCount(8);
+  await looks.nth(1).click();
+  await expectSet(request, { fllooks: "radar,board,trip,tilted,ride,night,globe" });
+  await expect(looks.nth(1)).toHaveAttribute("aria-pressed", "false");
+  // What is beside the radar is asked only while the radar is on
+  const side = page.locator("#flSideChips .chip");
+  await expect(side).toHaveText(["One plane", "Closest planes"]);
+  await side.nth(1).click();
+  await expectSet(request, { flside: "1" });
+  await looks.nth(0).click();
+  await expectSet(request, { fllooks: "board,trip,tilted,ride,night,globe" });
+  await expect(page.locator("#flSideChips")).toBeHidden();
+  // The last look stays on
+  await reset(request, Object.assign({}, flTown, { fllooks: "trip" }));
+  await page.goto("/");
   await open(page, "display/flights");
   await expect(page.locator("#flLookChips .looktile.on")).toHaveText("The trip");
-  // Take turns shows all four pictures in turn
-  await expect(looks.nth(4).locator("img")).toHaveAttribute("data-pics", /^(\S+ ){3}\S+$/);
+  await looks.nth(3).click();
+  await expect(page.locator("#toast")).toHaveText("Keep at least one look on.");
+  expect((await deviceState(request)).fllooks).toBe("trip");
+  await looks.nth(6).click();
+  await expectSet(request, { fllooks: "trip,night" });
+  // A look turned off from another phone meanwhile stays off
+  await request.post("/gameday/set", { form: { fllooks: "trip,board,globe" } });
+  await looks.nth(6).click();
+  await expect.poll(async () => (await deviceState(request)).fllooks).toBe("board,trip,globe");
   const within = page.locator("#flRadChips .chip");
   await expect(within).toHaveText(["5 mi", "10 mi", "15 mi", "25 mi", "50 mi"]);
   await expect(page.locator("#flRadChips .chip.on")).toHaveText("10 mi");
@@ -9169,7 +9188,7 @@ test("flights: a receiver address typed and not saved yet outlasts a setting cha
   await rx.fill("192.168.1.50");
   await open(page, "display/flights");
   await page.locator("#flLookChips .looktile").nth(3).click();
-  await expectSet(request, { fllook: "4" });
+  await expectSet(request, { fllooks: "radar,around,board,tilted,ride,night,globe" });
   await expect(rx).toHaveValue("192.168.1.50");
 
   await reset(request, flTown, ["set"]);

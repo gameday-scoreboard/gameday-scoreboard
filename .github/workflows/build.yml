@@ -786,6 +786,11 @@ jobs:
           python3 scripts/build_f1_circuits.py --selftest
           python3 scripts/build_race_tracks.py --selftest
           python3 scripts/version_folders.py --selftest
+      # Apart from the others because it needs shapely
+      - name: Area map script selftest
+        run: |
+          pip install --quiet --retries 5 --break-system-packages shapely==2.2.0
+          python3 scripts/build_area_map.py --selftest
       - name: Golf hole shapes header matches its data
         run: python3 scripts/build_golf_holes.py --check
       - name: F1 circuit outlines header matches its data
