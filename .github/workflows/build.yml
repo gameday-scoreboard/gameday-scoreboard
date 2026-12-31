@@ -619,13 +619,15 @@ jobs:
           git fetch -q --depth=1 origin main
           v=$(git show origin/main:firmware/gameday-common.yaml | sed -n 's/^  version: "\(.*\)"$/\1/p' | head -n1)
           tag=$(gh release view --json tagName --jq .tagName)
+          waits=
           if [ "v$v" != "$tag" ]; then
+            waits=yes
             echo "::warning::main is at v$v and the latest release is $tag, so this beta reaches the site with the v$v release, not now."
             echo "waits=yes" >> "$GITHUB_OUTPUT"
           fi
-          # The files are stored by now. This isn't a beta held back (waits):
-          # the job that posts it fails when the site never gets it.
-          if ! gh workflow run site.yml --ref main -f from_beta=true; then
+          # The files are stored by now. A beta that isn't held back needs this
+          # deploy: the job that posts it fails when the site never gets it.
+          if ! gh workflow run site.yml --ref main -f from_beta=true && [ -z "$waits" ]; then
             echo "::warning::main's Site workflow didn't start, so the site doesn't have this beta. Run this job again."
           fi
 
@@ -672,13 +674,14 @@ jobs:
             exit 0
           fi
           # publish-beta only starts the site's deploy, which takes a few minutes.
-          # When it held the beta back for a release, one look is enough: it is
-          # there already only when this job is run again after that release.
+          # When it held the beta back for a release, five minutes is enough: the
+          # release was on its way out, or this job is run again after it.
           live=
           deadline=$((SECONDS + 1200))
+          if [ "$WAITS" = yes ]; then deadline=$((SECONDS + 300)); fi
           while [ "$SECONDS" -lt "$deadline" ]; do
             live=$(curl -fsS -m 20 https://install.gameday-scoreboard.com/firmware/waveshare-beta/manifest.json | jq -r .version || true)
-            if [ "$live" = "$BETA" ] || [ "$WAITS" = yes ]; then break; fi
+            if [ "$live" = "$BETA" ]; then break; fi
             sleep 30
           done
           if [ "$live" != "$BETA" ] && [ "$WAITS" = yes ]; then
