@@ -55,6 +55,10 @@ script:
                   - delay: !lambda 'return espn::kRegPageMs;'
                   - lambda: 'id(reg_step)++;'
             - script.execute: reg_stop
+          else:
+            # Asked for again under the factory check: this run ended the one
+            # that would have taken the screen down.
+            - script.execute: reg_stop
 
   # reg_show's loop sees reg_active go false and ends at its next page.
   - id: reg_stop
