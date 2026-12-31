@@ -1003,6 +1003,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool keep_playing() const {
     return ::espn::keep_in_play(this->keep_up(), this->keep_.running, millis() - this->keep_.changed_ms.load());
   }
+  // The factory check covers the screen, banners too (pages/qc.yaml). Main loop only.
+  void set_qc_up(bool up) { this->qc_up_ = up; }
   bool keep_remote(uint8_t button);
   void keep_busy(bool busy) { this->keep_.busy = busy; }
   // The controller the build is for (gameday-common.yaml, ${variant}):
@@ -1192,10 +1194,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_msg_(const std::string *text, const std::string *url, int every);
   void msg_reset_();    // a new text or address: back to the top, up soon
   void msg_tick_();     // main loop: the card's turns and the reads they need
-  // Whether a card may be up now; message: the message card, which an effect
-  // between games steps aside for (sport_turn.h, card_turns).
-  bool card_between_(uint32_t now, bool message = false) const;
-  bool board_between_(uint32_t now, bool message = false) const;  // card_between_, the Game Day card aside
+  // The card has the board between games, over Flights, Weather and the Smart board
+  bool msg_covers_() const;
+  // Whether a card may be up now; over_fx: the message card or a picture, which
+  // an effect between games steps aside for (sport_turn.h, card_turns).
+  bool card_between_(uint32_t now, bool over_fx = false) const;
+  bool board_between_(uint32_t now, bool over_fx = false) const;  // card_between_, the Game Day card aside
   void msg_show_(const std::string &page);
   std::string say_text_;
   int say_secs_{::espn::kSayDefaultSecs};
@@ -1888,6 +1892,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t wx_fail_ms_{0};    // millis() of the last failed read or lookup, 0 = none since
   uint32_t wx_backoff_ms_{0}; // the wait that failure started (poll_timing.h, the weather's own run)
   ::espn::Backoff wx_fail_;
+  // A lookup no task could start for, and its wait (0 = none). Apart from
+  // wx_fail_ms_, which says the weather service didn't answer. Main loop only.
+  uint32_t wx_unstarted_ms_{0};
+  uint32_t wx_unstarted_wait_ms_{0};
   uint32_t wx_wait_s_() const;  // left on the weather's wait, 0 for none
   bool wx_fresh_() const;  // the forecast is new enough to show
   // A weather read or lookup failed at `at` (millis()): start the wait.
@@ -2332,9 +2340,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Scoreboard has up of the three, and how to put a page up.
   struct SportPick {
     ::espn::SportTurn turn;
+    ::espn::SportHeld held;  // what a press on the remote keeps off the screen. Main loop only.
     uint32_t tick_ms{0};
     bool golf_on{false};  // Golf was on at the last look (golf_stays)
     bool golf_mine{false};  // and kept a dimmed night bright (golf_brightens). Main loop only.
+    uint8_t golf_held{0};      // tours whose round a press took down, left out of the page while another's is up
+    bool after_moving{false};  // After the game is changing the page itself. Main loop only.
     void (*show)(uint8_t sport){nullptr};
     bool (*board_shown)(){nullptr};
     ::espn::PrefsLiveSports live{};  // the chips in Live games, saved
@@ -2372,6 +2383,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool f1_follows_() const;    // F1 is followed in this mode
   bool ufc_follows_() const;   // UFC is followed in this mode
   bool ufc_chip_() const;      // by the Live games chip, so every bout counts
+  void sport_press_(bool golf, uint8_t fav);  // the remote put the Scoreboard up for its button
+  void sport_unhold_();        // a pick anywhere else: what the press held off can come back
+  bool press_alone_();         // the pressed favorite's game has the board to itself
   void sport_put_(::espn::SportUp was);  // the page of what is up now, after `was`
   // fav_base_since_ and live_started_ms_ less the time a sport hid the board (turn_since)
   int64_t fav_turn_since_(int64_t now_epoch) const;
@@ -3591,6 +3605,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ESPPreferenceObject update_mark_pref_;
   ::espn::UpdateMark update_mark_{};
   bool update_installing_{false};  // the update entity is installing, mark written
+  bool qc_up_{false};              // set_qc_up()
   bool storage_move_said_{false};  // the screen says the storage area is being added
   uint32_t storage_move_ms_{0};    // say_ms_ of that banner
   // "Update ready" on the ticker (update_nudge.h), looked at with the above.

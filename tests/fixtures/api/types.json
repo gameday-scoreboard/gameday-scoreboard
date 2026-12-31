@@ -400,6 +400,7 @@
     "tourneys[].n": "string",
     "stale_s": "int",
     "status": "string",
+    "storage_move": "string",
     "today": "bool",
     "top25": "bool",
     "tz": "int",

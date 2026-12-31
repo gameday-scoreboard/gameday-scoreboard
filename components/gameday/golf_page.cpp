@@ -172,7 +172,8 @@ uint8_t GamedayComponent::golf_page_slots_() const {
     failed[s] = this->golf_->fail_ms[s] != 0;
   const bool clock = this->clock_set_() && this->time_ != nullptr;
   const int64_t epoch = clock ? (int64_t) this->time_->now().timestamp : 0;
-  return ::espn::golf_page_pick(this->golf_->board, failed, this->golf_page_slots_(), clock, epoch);
+  return ::espn::golf_page_pick(this->golf_->board, failed, this->golf_page_slots_() & ~this->sport_.golf_held,
+                                clock, epoch);
 }
 
 // Whether the golf page is up on a lit screen (only then are its tours

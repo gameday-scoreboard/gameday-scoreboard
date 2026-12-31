@@ -244,7 +244,7 @@ const homeColleges = (state) => {
     // teamOffer comes up seconds after the page does, so it goes under the
     // picture: above it, it would move the picture from under a finger.
     home: {
-      left: ["trouble", "keepBar", "guard", "trust", "boardBox", "teamOffer", "nightbar", "showCard"],
+      left: ["trouble", "keepBar", "guard", "trust", "noStore", "boardBox", "teamOffer", "nightbar", "showCard"],
       right: ["doCard", "followCard", "upBox"],
     },
     // Home's buttons: name, icon and the line under it.
@@ -615,6 +615,9 @@ const homeColleges = (state) => {
     <div class="teambar guardbar" id="trust" role="status" hidden>
       <div class="cur"><div><div class="name" id="trustName"></div><div class="lg"><span id="trustText"></span>
         <a href="https://docs.gameday-scoreboard.com/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server" target="_blank" rel="noopener">What to do</a></div></div></div>
+    </div>
+    <div class="teambar guardbar" id="noStore" role="status" hidden>
+      <div class="cur"><div><div class="name">Picture storage wasn't added</div><div class="lg" id="noStoreText"></div></div></div>
     </div>
     <div class="teambar nightbar" id="nightbar" role="status" hidden>
       <div class="cur"><div><div class="name" id="nightName"></div><div class="lg" id="nightText"></div></div></div>
@@ -5750,6 +5753,12 @@ const homeColleges = (state) => {
         (S.update_check === "failed") !== fwUnreached || unverified("updates") !== fwUnverified || (S.version || "") !== fwStateVer) && ents[byName["Firmware"]])
       renderUpdate(ents[byName["Firmware"]]);
     renderTrust();
+    // An older Waveshare panel couldn't make room for the picture library:
+    // "restart" tries again, or only the next "update" does.
+    $("#noStore").hidden = !S.storage_move;
+    $("#noStoreText").textContent = "The panel works as before, without a Pictures tab. " + (S.storage_move === "restart"
+      ? "Tap Reboot under Restart or reset on the Device tab, or unplug the panel and plug it back in. It tries again about a minute later."
+      : "It tries again after its next update.");
     $("#ticker").textContent = S.status || "";
     $("#play").textContent = game && game.lp && !playSaid(game, S.status) ? "Last play: " + game.lp : "";
     renderMsg();
@@ -6444,6 +6453,11 @@ const homeColleges = (state) => {
             : S.after === "flights" ? "Once the final has been up a while, the panel shows the planes near your town until your next game is close."
               : S.after === "weather" ? "Once the final has been up a while, the panel shows the weather for your town until your next game is close."
                 : "The final score, then your next game.";
+    if (msgHolds() && S.after !== "off" && S.after !== "scoreboard") {
+      const names = { clock: "the clock", smartboard: "the Smart board", effects: "the effect", flights: "Flights", weather: "the weather" };
+      $("#afterHint").textContent = "Your message is covering " + (names[S.after] || "this page") + ": it's set to show whenever no game is on. To see "
+        + (names[S.after] || "the page") + ", change Show it under Message between games to a time, like Every 2 minutes.";
+    }
     if (rotOn() && S.after !== "off") $("#afterHint").textContent = "Your list is playing, so it goes on between games in place of this.";
   };
   $("#wakeLead").onchange = () => {
@@ -7155,6 +7169,7 @@ const homeColleges = (state) => {
     const [sh, close, q] = libLayer("Video clip", `<div class="lhead"><h3>Video clip</h3><button class="btn" data-x>Cancel</button></div>
       <div class="libimg big" style="--ar:${ar}"><img alt="The GIF as the panel will show it" data-gif></div>
       <p class="hint" data-info>Opening the clip...</p>
+      <p class="hint" data-upright hidden>This video is upright and your panel is wide, so only part of it shows, or it has black sides. A video taken sideways fits better.</p>
       <label class="fl">Starts at <span data-at>0.0 s</span><input type="range" class="cliprange" min="0" max="0" step="0.1" value="0" data-start></label>
       <label class="fl">Length<select class="field" data-len>${CLIP_LENS.map((s) => `<option value="${s}">${s} s</option>`).join("")}</select></label>
       <div class="ctl"><label>Fill the screen<small>Crops the clip to the panel's shape. Off, all of it shows, with black at the sides.</small></label><button class="sw" role="switch" aria-checked="false" aria-label="Fill the screen" data-fill></button></div>
@@ -7213,7 +7228,8 @@ const homeColleges = (state) => {
       // the clip is drawn as big as fits, as a still picture is.
       const [maxW, maxH] = libFit();
       const fill = q("fill").classList.contains("on");
-      const vw = v.videoWidth, vh = v.videoHeight;
+      const vw = v.videoWidth, vh = v.videoHeight;  // as it plays, a phone's rotation applied
+      q("upright").hidden = !(vh > vw && ((S && S.panels) || 2) > ((S && S.rows) || 1));
       const s = Math.min(maxW / vw, maxH / vh);
       const w = fill ? maxW : Math.max(1, Math.round(vw * s)), h = fill ? maxH : Math.max(1, Math.round(vh * s));
       const cut = fill ? Math.min(vw / maxW, vh / maxH) : 0;
