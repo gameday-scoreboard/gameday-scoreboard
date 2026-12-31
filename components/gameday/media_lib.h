@@ -336,12 +336,7 @@ constexpr uint16_t kLibMinutes = 24 * 60;
 // the minute's turn ends there. An `after` of 0, or of a picture since
 // deleted, starts from the top.
 inline int lib_time_next(const LibItem *items, int n, uint32_t after, uint16_t minute) {
-  int start = -1;
-  for (int i = 0; i < n && after != 0; i++)
-    if (items[i].id == after) {
-      start = i;
-      break;
-    }
+  const int start = lib_index_of(items, n, after);
   for (int j = start + 1; j < n; j++)
     if ((items[j].rules & LIB_TIME) && items[j].tod == minute)
       return j;
