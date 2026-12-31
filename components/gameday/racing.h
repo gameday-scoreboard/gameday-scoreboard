@@ -270,35 +270,42 @@ inline void f1_code(char out[4], const char *short_name, const char *display_nam
   out[o] = '\0';
 }
 
-// A Grand Prix's name as the page shows it: capitals, "Grand Prix" kept,
-// the sponsor in front dropped. Words come off the front while the place is
-// longer than 14 letters, or starts with an airline's or a cruise line's
-// word ("Qatar Airways Qatar Grand Prix" is QATAR GRAND PRIX).
+// The calendar's places take one or two words. Keep both for places like
+// Las Vegas, even when the sponsor in front is new.
 inline void f1_gp_name(char *dst, size_t n, const char *label) {
   char up[64];
   detail::f1_upper(up, sizeof(up), label != nullptr ? label : "");
   char *gp = strstr(up, " GRAND PRIX");
+  const bool grand_prix = gp != nullptr;
   if (gp == nullptr)
     gp = strstr(up, " GP");
-  const char *tail = gp != nullptr ? (gp[1] == 'G' && gp[2] == 'P' ? " GP" : " GRAND PRIX") : "";
-  if (gp != nullptr)
-    *gp = '\0';
+  if (gp == nullptr) {
+    snprintf(dst, n, "%s", up);
+    return;
+  }
+  *gp = '\0';
   const char *place = up;
   auto first_is = [](const char *s, const char *w) {
     const size_t k = strlen(w);
     return strncmp(s, w, k) == 0 && (s[k] == ' ' || s[k] == '\0');
   };
-  while (gp != nullptr) {
+  while (true) {
     const char *sp = strchr(place, ' ');
     if (sp == nullptr)
       break;
     const bool sponsor = first_is(place, "AIRWAYS") || first_is(place, "AIRLINES") || first_is(place, "AIR") ||
                          first_is(place, "CRUISES") || first_is(place, "1");
-    if (strlen(place) <= 14 && !sponsor)
+    const bool prefix = grand_prix && (strchr(sp + 1, ' ') != nullptr || first_is(place, "HEUER") ||
+                                       first_is(place, "AWS") || first_is(place, "HEINEKEN"));
+    if (strlen(place) <= 14 && !sponsor && !prefix)
       break;
     place = sp + 1;
   }
-  snprintf(dst, n, "%s%s", place, gp != nullptr ? tail : "");
+  const size_t len = strlen(place);
+  if (grand_prix && len + sizeof(" GP") > n)
+    snprintf(dst, n, "%s", n >= sizeof("GP") ? "GP" : "");
+  else
+    snprintf(dst, n, "%s%s", place, grand_prix && len + sizeof(" GRAND PRIX") <= n ? " GRAND PRIX" : " GP");
 }
 
 // "FP1", "QUALIFYING", "SPRINT", "RACE": the session as the page names it.

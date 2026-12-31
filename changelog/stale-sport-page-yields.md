@@ -1,0 +1,1 @@
+- fix: 📡 When a golf round, a race or a bout can't be read for a while, the Scoreboard goes back to your teams, where its page stayed up saying it was trying again

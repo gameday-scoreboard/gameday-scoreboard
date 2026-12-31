@@ -182,7 +182,7 @@ The hole films need the PGA Tour's hole-by-hole scores; so does the back nine, w
 
 ### When the leaderboard can't be read
 
-The page keeps the last leaderboard it has. When that one is over an hour old during a round, it says **No scores right now, trying again** and keeps trying.
+The page keeps the last leaderboard it has. When that one is over an hour old during a round, the Scoreboard goes back to your teams. The panel keeps trying, and the page comes back with the first read that works.
 
 Before a tournament, between rounds and in a week without one, the page isn't up, and the Scoreboard shows your teams as usual.
 

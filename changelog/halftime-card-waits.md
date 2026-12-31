@@ -1,0 +1,1 @@
+- fix: 📊 Open the **Clock** or another page at halftime and the **Game leaders** card waits for you to come back, where its one turn was used up out of sight
