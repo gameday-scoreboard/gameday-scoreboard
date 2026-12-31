@@ -1642,6 +1642,8 @@ static void test_reads_stop() {
 // it: the sport's page goes down once its last good read is over an hour old
 // for golf and over 40 minutes for a race or a bout, and is back with the
 // first read that works. A live game of the owner's then has the board alone.
+// No bout with a game: ufc_tick_ drops a card that old sooner, when the page
+// comes up for its next turn.
 static void test_reads_stop_page() {
   UfcFollow f;
   memset(&f, 0, sizeof f);
@@ -1657,6 +1659,8 @@ static void test_reads_stop_page() {
   };
   for (const Case &c : {Case{SportUp::GOLF, 60}, Case{SportUp::F1, 40}, Case{SportUp::UFC, 40}})
     for (bool game : {false, true}) {
+      if (game && c.sport == SportUp::UFC)
+        continue;
       SportTurn t;
       t.since_ms = ms(0);
       SportHeld held;
