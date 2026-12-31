@@ -6978,7 +6978,9 @@ const homeColleges = (state) => {
           const r = on ? libRules(p) | x.bit : libRules(p) & ~x.bit;
           // A time of day starts a minute from now until another time is picked
           // (midnight is 0, as is no time yet), so the owner sees it come up.
-          if (x.bit === 8 && on && !p.t) return { r, t: (now.getHours() * 60 + now.getMinutes() + 1) % 1440 };
+          // Late in a minute it is the one after: the panel looks at each
+          // minute once, and the save could land after the next has begun.
+          if (x.bit === 8 && on && !p.t) return { r, t: (now.getHours() * 60 + now.getMinutes() + (now.getSeconds() >= 50 ? 2 : 1)) % 1440 };
           // On a date starts on today until another day is picked.
           if (x.bit !== 16 || !on || p.d) return { r };
           return { r, m: now.getMonth() + 1, d: now.getDate() };

@@ -386,7 +386,7 @@ A Waveshare panel with a storage area keeps a [picture library](/using/pictures/
 | `GET /gameday/library?file=<id>` | Downloads the picture as it was uploaded. |
 | `POST /gameday/library?name=<name>` with a GIF or PNG as the body | Adds a picture. Answers its `id`. |
 | `POST /gameday/library?play=<id>` | Shows the picture now, over whatever is up. While the screen is dark it answers `400` and says why. |
-| `POST /gameday/library?set=<id>&name=<name>` | Renames a picture. `r` sets when it shows: `1` between games, `4` game-day mornings, `16` on a date, added together, or `0` for none. `m` and `d` set that date's month and day, and go together, like `?set=12&r=16&m=12&d=25`. `16` needs a date, sent with it or already saved. Send only what you want changed. |
+| `POST /gameday/library?set=<id>&name=<name>` | Renames a picture. `r` sets when it shows: `1` between games, `2` after your team wins, `4` game-day mornings, `8` at a time of day, `16` on a date, added together, or `0` for none. `m` and `d` set that date's month and day, and go together, like `?set=12&r=16&m=12&d=25`. `16` needs a date, sent with it or already saved. `t` sets the time of day as the minute of the day, `0` to `1439`, like `?set=12&r=8&t=1020` for 5:00 PM; a larger one answers `400`. Send only what you want changed. |
 | `POST /gameday/library?delete=<id>,<id>` | Deletes pictures. |
 
 ```sh

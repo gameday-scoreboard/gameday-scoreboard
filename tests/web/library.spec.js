@@ -702,6 +702,17 @@ test("After your team wins is a switch on the sheet, and its pictures get a row 
   await expect(sheet.getByRole("switch", { name: "Game day morning" })).toBeVisible();
 });
 
+test("A time of day turned on late in a minute starts two minutes on, so the panel hasn't passed it", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }] });
+  await page.clock.setFixedTime(new Date("2026-12-24T23:58:55-06:00"));
+  await page.goto("/#pictures");
+  await page.locator(".libtile").nth(0).click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  await sheet.getByRole("switch", { name: "A time of day" }).click();
+  // 11:58:55 PM: not 11:59 but midnight, which is minute 0.
+  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "100", r: "9", t: "0" });
+});
+
 test("A time of day is a switch with a time on the sheet, and its pictures get a row in What plays when", async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Happy hour" }, { n: "Lunch", r: 8, t: 720 }] });
   await page.clock.setFixedTime(new Date("2026-12-24T16:59:30-06:00"));
