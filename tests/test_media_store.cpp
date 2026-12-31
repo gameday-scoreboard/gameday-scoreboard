@@ -891,6 +891,14 @@ static void test_time() {
   t.tick(100, 1021);
   CHECK(t.due && t.minute == 1021 && t.after == 0);
   t.due = false;
+  // A minute's pictures held up by another picture have kLibTimeLate
+  // minutes, also over midnight; after that the rest wait a day.
+  LibTime held;
+  held.tick(12 * 32 + 24, 1438);
+  CHECK(held.due && !held.late(12 * 32 + 24, 1438) && !held.late(12 * 32 + 24, 1439));
+  CHECK(!held.late(12 * 32 + 25, 2));  // 4 minutes on
+  CHECK(held.late(12 * 32 + 25, 3));
+  CHECK(held.late(12 * 32 + 25, 1438));
   // The same minute the next day is due again.
   t.tick(101, 1021);
   CHECK(t.due && t.minute == 1021);

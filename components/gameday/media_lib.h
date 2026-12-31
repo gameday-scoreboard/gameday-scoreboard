@@ -394,6 +394,7 @@ inline int lib_time_next(const LibItem *items, int n, uint32_t after, uint16_t m
 }
 
 // Which minute's pictures are coming up. Main loop only.
+constexpr int32_t kLibTimeLate = 5;  // minutes a minute's pictures have to come up in
 struct LibTime {
   int32_t at{-1};      // the day and minute last taken: day * kLibMinutes + minute
   uint16_t minute{0};  // the minute whose pictures are due
@@ -411,6 +412,13 @@ struct LibTime {
     this->minute = minute_now;
     this->after = 0;
     this->due = true;
+  }
+  // The due minute's pictures have had their time: another picture held
+  // the screen past kLibTimeLate, so the ones left wait a day and don't
+  // come up from nowhere. A month's end counts as late too.
+  bool late(uint16_t day, uint16_t minute_now) const {
+    const int32_t gone = (int32_t) day * kLibMinutes + minute_now - this->at;
+    return gone < 0 || gone >= kLibTimeLate;
   }
 };
 

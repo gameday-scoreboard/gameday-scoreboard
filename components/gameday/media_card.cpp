@@ -409,11 +409,17 @@ void GamedayComponent::library_tick_() {
     }
     return;
   }
+  // What keeps a picture from coming up over the board by a rule: a game
+  // on, the screen dark or a page picked, or a win whose show is waiting or
+  // up.
+  auto over_busy = [this, now]() {
+    return !this->card_between_(now, true) || this->sport_.wins.n != 0 || this->walk_off_win_ms_ != 0;
+  };
   // After your team wins: over the board like Show now, for the picture's
   // time, once the win's show is over and no game is on. It plays in the
   // picture card's place, so Show between games has to be on.
   if (v->win.pending != 0) {
-    const bool busy = !this->card_between_(now, true) || this->sport_.wins.n != 0 || this->walk_off_win_ms_ != 0;
+    const bool busy = over_busy();
     LibItem won;
     const int any = busy ? 0 : this->media_->try_next_with(v->win.last_id, ::espn::LIB_WIN, won);
     if (any < 0)
@@ -470,9 +476,11 @@ void GamedayComponent::library_tick_() {
   // A time of day: at its minute by the panel's clock the picture comes up
   // over the board like Show now, once. A minute that finds a game on, the
   // screen dark or another page up is let go, as is one with Show between
-  // games off: the picture waits for the next day.
+  // games off: the picture waits for the next day. So does one whose
+  // minute went by under another picture (LibTime::late).
+  const uint16_t day = (uint16_t) (ln.month * 32 + ln.day);
   if (ln.clock_ok)
-    v->time.tick((uint16_t) (ln.month * 32 + ln.day), ln.minute);
+    v->time.tick(day, ln.minute);
   if (v->time.due) {
     LibItem timed;
     const int has = this->media_->try_time_next(v->time.after, v->time.minute, timed);
@@ -480,7 +488,11 @@ void GamedayComponent::library_tick_() {
       return;
     if (has == 0) {
       v->time.due = false;
-    } else if (!this->card_on(::espn::Card::PICTURE) || !this->card_between_(now, true)) {
+    } else if (ln.clock_ok && v->time.late(day, ln.minute)) {
+      v->time.due = false;
+      ESP_LOGI(TAG, "A time of day: %02u:%02u went by under another picture, \"%s\" waits a day", v->time.minute / 60,
+               v->time.minute % 60, timed.name);
+    } else if (!this->card_on(::espn::Card::PICTURE) || over_busy()) {
       v->time.due = false;
       ESP_LOGI(TAG, "A time of day: %02u:%02u found the screen busy or Show between games off, \"%s\" waits a day",
                v->time.minute / 60, v->time.minute % 60, timed.name);

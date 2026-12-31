@@ -6101,6 +6101,15 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const libRules = (it) => (it.r === undefined ? 1 : it.r);
 const libDate = (it) => MONTHS[it.m - 1] + " " + it.d;
 const libTime = (it) => { const t = it.t || 0, h = Math.floor(t / 60); return (h % 12 || 12) + ":" + String(t % 60).padStart(2, "0") + (h < 12 ? " AM" : " PM"); };
+const libPanelClock = (now) => {
+const zone = (TZS.find((z) => z[0] === (S && S.tz_name)) || [])[1];
+try {
+const at = {};
+for (const x of new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" }).formatToParts(now)) at[x.type] = Number(x.value);
+if (zone && at.hour >= 0 && at.minute >= 0) return { h: at.hour, m: at.minute, s: at.second || 0 };
+} catch (_) {}
+return { h: now.getHours(), m: now.getMinutes(), s: now.getSeconds() };
+};
 const libClock = (t) => String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
 const libPlays = (it) => {
 const r = libRules(it) & (L.rules || 1);
@@ -6261,7 +6270,7 @@ const [, close, q] = libLayer("Picture", `<div class="lhead"><h3>Picture</h3><bu
 + (x.bit === 8 ? `<div class="ctl" data-trow><label>Time</label><input class="field" type="time" data-t aria-label="Time"></div>` : "")
 + (x.bit === 16 ? `<div class="ctl" data-drow><label>Date</label><span><select data-m aria-label="Month"></select> <select data-d aria-label="Day"></select></span></div>` : "")).join("")}
 <p class="hint" data-none>Not playing: it comes up only when you tap Show now.</p></div>
-<div class="actions"><button class="btn danger" data-del>Delete</button></div>`, () => q("n").blur());
+<div class="actions"><button class="btn danger" data-del>Delete</button></div>`, () => { q("n").blur(); if (q("t")) q("t").blur(); });
 q("x").onclick = close;
 q("kind").textContent = it.k === "gif" && it.f > 1 ? "GIF, " + it.f + " frames" : it.k.toUpperCase();
 if (q("m")) MONTHS.forEach((m, i) => q("m").appendChild(new Option(m, i + 1)));
@@ -6325,18 +6334,25 @@ const on = !(libRules(shown()) & x.bit);
 const now = new Date();  // the day of the tap: the change may wait past midnight
 save((p) => {
 const r = on ? libRules(p) | x.bit : libRules(p) & ~x.bit;
-if (x.bit === 8 && on && !p.t) return { r, t: (now.getHours() * 60 + now.getMinutes() + (now.getSeconds() >= 50 ? 2 : 1)) % 1440 };
+if (x.bit === 8 && on && !p.t) { const c = libPanelClock(now); return { r, t: (c.h * 60 + c.m + (c.s >= 50 ? 2 : 1)) % 1440 }; }
 if (x.bit !== 16 || !on || p.d) return { r };
 return { r, m: now.getMonth() + 1, d: now.getDate() };
 });
 };
 }
 if (q("t")) {
-q("t").onchange = () => {
+let tWait = 0;
+const tBack = () => { q("t").value = libClock(shown().t || 0); };
+const tSend = () => {
+clearTimeout(tWait);
+tWait = 0;
 const [h, m] = q("t").value.split(":").map(Number);
-if (!(h >= 0 && m >= 0)) { q("t").value = libClock(shown().t || 0); return; }
-save(() => ({ t: h * 60 + m }));
+if (!(h >= 0 && m >= 0)) return tBack();
+if (h * 60 + m !== (shown().t || 0)) save(() => ({ t: h * 60 + m }));
 };
+q("t").onchange = () => { clearTimeout(tWait); tWait = setTimeout(tSend, 1000); };
+q("t").onblur = () => { if (tWait) tSend(); else if (!libWaiting.length) tBack(); };
+q("t").onkeydown = (ev) => { if (ev.key === "Enter") q("t").blur(); };
 }
 if (q("m")) {
 q("m").onchange = () => {

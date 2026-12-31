@@ -6711,6 +6711,17 @@ const homeColleges = (state) => {
   const libDate = (it) => MONTHS[it.m - 1] + " " + it.d;
   // A time of day's t, the minute of the day: "5:00 PM", and "17:00" for a time input.
   const libTime = (it) => { const t = it.t || 0, h = Math.floor(t / 60); return (h % 12 || 12) + ":" + String(t % 60).padStart(2, "0") + (h < 12 ? " AM" : " PM"); };
+  // The hour, minute and second on the panel's clock: in its zone when
+  // that isn't the browser's, as with one picked by hand.
+  const libPanelClock = (now) => {
+    const zone = (TZS.find((z) => z[0] === (S && S.tz_name)) || [])[1];
+    try {
+      const at = {};
+      for (const x of new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" }).formatToParts(now)) at[x.type] = Number(x.value);
+      if (zone && at.hour >= 0 && at.minute >= 0) return { h: at.hour, m: at.minute, s: at.second || 0 };
+    } catch (_) {}
+    return { h: now.getHours(), m: now.getMinutes(), s: now.getSeconds() };
+  };
   const libClock = (t) => String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
   // A tile's line: the rules it plays by, or Not playing.
   const libPlays = (it) => {
@@ -6901,7 +6912,7 @@ const homeColleges = (state) => {
         + (x.bit === 8 ? `<div class="ctl" data-trow><label>Time</label><input class="field" type="time" data-t aria-label="Time"></div>` : "")
         + (x.bit === 16 ? `<div class="ctl" data-drow><label>Date</label><span><select data-m aria-label="Month"></select> <select data-d aria-label="Day"></select></span></div>` : "")).join("")}
       <p class="hint" data-none>Not playing: it comes up only when you tap Show now.</p></div>
-      <div class="actions"><button class="btn danger" data-del>Delete</button></div>`, () => q("n").blur());
+      <div class="actions"><button class="btn danger" data-del>Delete</button></div>`, () => { q("n").blur(); if (q("t")) q("t").blur(); });
     q("x").onclick = close;
     q("kind").textContent = it.k === "gif" && it.f > 1 ? "GIF, " + it.f + " frames" : it.k.toUpperCase();
     if (q("m")) MONTHS.forEach((m, i) => q("m").appendChild(new Option(m, i + 1)));
@@ -6980,7 +6991,8 @@ const homeColleges = (state) => {
           // (midnight is 0, as is no time yet), so the owner sees it come up.
           // Late in a minute it is the one after: the panel looks at each
           // minute once, and the save could land after the next has begun.
-          if (x.bit === 8 && on && !p.t) return { r, t: (now.getHours() * 60 + now.getMinutes() + (now.getSeconds() >= 50 ? 2 : 1)) % 1440 };
+          // By the panel's clock: its zone may be one picked by hand.
+          if (x.bit === 8 && on && !p.t) { const c = libPanelClock(now); return { r, t: (c.h * 60 + c.m + (c.s >= 50 ? 2 : 1)) % 1440 }; }
           // On a date starts on today until another day is picked.
           if (x.bit !== 16 || !on || p.d) return { r };
           return { r, m: now.getMonth() + 1, d: now.getDate() };
@@ -6988,12 +7000,24 @@ const homeColleges = (state) => {
       };
     }
     if (q("t")) {
-      q("t").onchange = () => {
+      // Some browsers say "change" at each edit that leaves a whole time, so
+      // the save waits a second for the typing to end, and leaving the box
+      // sends it at once.
+      let tWait = 0;
+      const tBack = () => { q("t").value = libClock(shown().t || 0); };
+      const tSend = () => {
+        clearTimeout(tWait);
+        tWait = 0;
         const [h, m] = q("t").value.split(":").map(Number);
         // A cleared box is no time: back to the one it has.
-        if (!(h >= 0 && m >= 0)) { q("t").value = libClock(shown().t || 0); return; }
-        save(() => ({ t: h * 60 + m }));
+        if (!(h >= 0 && m >= 0)) return tBack();
+        if (h * 60 + m !== (shown().t || 0)) save(() => ({ t: h * 60 + m }));
       };
+      q("t").onchange = () => { clearTimeout(tWait); tWait = setTimeout(tSend, 1000); };
+      // Left with nothing to send and no save on its way: a time the panel
+      // refused while the box had the focus goes back to the saved one.
+      q("t").onblur = () => { if (tWait) tSend(); else if (!libWaiting.length) tBack(); };
+      q("t").onkeydown = (ev) => { if (ev.key === "Enter") q("t").blur(); };
     }
     if (q("m")) {
       q("m").onchange = () => {
