@@ -3492,13 +3492,14 @@ void GamedayComponent::loop() {
 #ifdef USE_STORAGE_AREA
   // A panel moving to the flash map with the storage area (storage_move.cpp).
   // Said again if another banner took its place or its time ran out. It waits
-  // for a lit screen with no factory check on it, and for setup, somebody
-  // fixing its Wi-Fi, a change of network or a game somebody keeps score of
-  // to end: it restarts the panel, and that gives the hotspot a new password.
+  // for a lit screen with no factory check or FCC information on it, and for
+  // setup, somebody fixing its Wi-Fi, a change of network or a game somebody
+  // keeps score of to end: it restarts the panel, and that gives the hotspot a
+  // new password.
   if (storage_area::move_waiting()) {
     auto *nets = saved_networks::global_saved_networks;
     storage_area::hold_move(
-        this->screen_dark() || this->qc_up_ || this->keep_playing() ||
+        this->screen_dark() || this->covered_ || this->keep_playing() ||
         (nets != nullptr && (nets->count() == 0 || nets->in_setup() || nets->switching())) ||
         saved_networks::at_setup().any());
   }
