@@ -1996,7 +1996,8 @@ clearTimeout(timer);
 };
 const SLOW_MS = 30000;
 const sendMs = (bytes) => SLOW_MS + bytes / 8;
-const withJson = async (r) => ({ ok: r.ok, status: r.status, j: await r.json().catch(() => ({})) });
+const jsonOf = (r) => r.json().catch(() => { if (r.ok) throw new DOMException("no answer", "AbortError"); return {}; });
+const withJson = async (r) => ({ ok: r.ok, status: r.status, j: await jsonOf(r) });
 const LATE = "The panel didn't answer. Check the list before you try again.";
 const whyNot = (e) => (e.name === "AbortError" ? "no answer" : e.message || "network");
 const post = async (id, action, params, attempt = 0) => {
@@ -2211,16 +2212,18 @@ return "The panel didn't keep " + what + (skipped.length > 1 ? " and " + (skippe
 };
 let savedAt = 0;  // when the panel last answered a save
 const postSet = async (params, again = () => postSet(params, null)) => {
-let why = "";
+let why = "", took = false;
 try {
 const [url, opts] = setRequest(params);
-const r = await fetchIn(url, opts, async (r) => ({
+const r = await fetchIn(url, opts, async (r) => {
+if (r.ok) { took = true; savedAt = Date.now(); }
+return {
 ok: r.ok,
 status: r.status,
 no: r.status === 409 && (await r.json().catch(() => ({}))),
-skipped: r.ok && url === "/gameday/settings" ? (await r.json().catch(() => ({}))).skipped || [] : [],
-}));
-if (r.ok) savedAt = Date.now();
+skipped: r.ok && url === "/gameday/settings" ? (await jsonOf(r)).skipped || [] : [],
+};
+});
 if (r.skipped.length) {
 toast(leftOut(r.skipped));
 return false;
@@ -2239,7 +2242,7 @@ await new Promise((res) => setTimeout(res, 500));
 return again();
 }
 toast("Device did not respond (" + why + "). Try again.");
-return false;
+return took ? null : false;
 };
 let setQueue = Promise.resolve();
 const redraw = () => {
@@ -2309,7 +2312,7 @@ return !params;
 }
 const ok = await sent;
 const k = whole(params);
-if (ok && k && !twice) lastWhole = { k, was: doc[k] };  // a second try noted its own
+if (ok !== false && k && !twice) lastWhole = { k, was: doc[k] };  // a second try noted its own
 return ok;
 };
 const stillReading = () => toast("Still reading the panel's settings. Try again in a moment.");
@@ -5393,7 +5396,7 @@ keepChain = keepChain.then(async () => {
 let why;
 try {
 const r = await fetchIn("/gameday/keep", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: qs(typeof params === "function" ? params() : params) },
-async (a) => ({ ok: a.ok, status: a.status, body: await a.json().catch(() => ({})) }));
+async (a) => ({ ok: a.ok, status: a.status, body: await jsonOf(a) }));
 if (r.ok) { keepTaps++; keepTake(r.body, true); return true; }
 why = r.body.error || "The panel didn't take that (HTTP " + r.status + ")";
 } catch (e) {
@@ -6089,16 +6092,20 @@ const libSet = (id, change) =>
 fetchIn("/gameday/library?" + qs(Object.assign({ set: id }, change)), { method: "POST" }, async (r) =>
 r.ok ? "" : (await r.json().catch(() => ({}))).error || "The panel answered " + r.status + "."
 ).catch(() => NO_ANSWER);
+let libAsks = 0, libGot = 0;  // list reads sent, and the newest one answered
 const libLoad = async (tries = 0) => {
-const saves = libSaves;
+const saves = libSaves, ask = ++libAsks;
 try {
-const r = await fetch("/gameday/library?_=" + Date.now(), { cache: "no-store" });
-const j = r.ok ? await r.json() : null;
-if (saves !== libSaves) return;
+const { r, j } = await fetchIn("/gameday/library?_=" + Date.now(), { cache: "no-store" },
+async (r) => ({ r, j: r.ok ? await r.json() : null }), SLOW_MS);
+if (!r.ok && r.status !== 404) throw new Error("HTTP " + r.status);
+if (saves !== libSaves || ask < libGot) return;
+libGot = ask;
 L = j && j.present ? j : null;
 if (j) libUnsure.clear();
 libKnown = r.ok || r.status === 404;
 } catch (_) {
+if (ask < libGot) return;  // a later read got through
 if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
 if (L) { if ($("#libNote").textContent !== LATE) libNote(LIB_STALE); libRender(); }
 return;
@@ -6111,6 +6118,7 @@ if (!L && curPane === "pictures") showPane("board");
 rowsSoon();
 if (S) { renderPics(); renderCards(); renderRotation(); }
 libRender();
+libSync();
 };
 const libRender = () => {
 if (!L) return;
@@ -6187,8 +6195,8 @@ if (r.error) break;
 }
 libPick = null;
 libRender();
-libLoad();
-if (j.error) { toast(j.error); return; }
+libLoad(j.late ? 2 : 0);
+if (j.error) { toast(j.late ? LATE : j.error); return; }
 toast("Deleted " + plural(j.deleted ?? ids.length, "picture"));
 };
 const libLayer = (label, html, leave) => {
@@ -6233,8 +6241,7 @@ q("d").textContent = "";
 for (let i = 1; i <= days; i++) q("d").appendChild(new Option(i, i));
 q("d").value = String(Math.min(days, p.d || new Date().getDate()));
 };
-const read = () => libLoad().then(() => libSync());
-const readFor = () => Promise.race([read(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
+const readFor = () => Promise.race([libLoad(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
 const save = (change) => {
 const mine = { id, change };
 libWaiting.push(mine);
@@ -6257,7 +6264,7 @@ if (libWaiting.includes(mine)) toast(why || "Saved");
 if (why === NO_ANSWER) { libUnsure.add(id); await readFor(); }
 libWaiting = libWaiting.filter((w) => w !== mine);
 libSync();
-if (why !== NO_ANSWER) read();
+if (why !== NO_ANSWER) libLoad();
 });
 };
 q("n").onchange = () => {
@@ -6939,7 +6946,8 @@ let r;
 try {
 r = await fetchIn("/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body }, withJson, sendMs(body.length));
 } catch (_) {
-toast("Device did not respond. Try again.");
+backupNote("The panel didn't answer, so the backup may have been restored. Check the settings, or restore it again.");
+scheduleState(APPLY_MS + 100);
 return;
 }
 const j = r.j;
@@ -8529,6 +8537,11 @@ b.disabled = true;
 try {
 const r = await fetchIn("/gameday/wifi?forget=" + encodeURIComponent(n.ssid), { method: "POST" }, withJson);
 const j = r.ok ? r.j : null;
+if (r.status === 404) {
+toast("Forgot " + n.ssid);
+if (n.connected && others.length) followMove(); else loadNetworks(2);
+return;
+}
 if (!j) toast("Could not forget " + n.ssid);
 else if (j.moving) {
 toast("Forgot " + n.ssid + ". Moving to " + (others.length > 1 ? "the next saved network" : next) + " now");
@@ -8667,12 +8680,14 @@ j = null;
 continue;
 }
 if (!j.scanning) break;
+asked = true;  // it's looking, so only its answer got lost
 }
 if (run !== scanRun) return;
 again.disabled = false;
 if (j) renderNetworks(j);
 if (!j || (!asked && !othersNear(j).length)) return scanMsg("The panel didn't answer. Type the network's name below, or look again.");
 renderNearby(j);
+if (!asked) scanMsg("The panel didn't answer, so this list may be from an earlier look. Look again, or type the network's name below.");
 };
 const openNetForm = (open) => {
 $("#netForm").hidden = !open;
@@ -10449,7 +10464,7 @@ renderPans();
 };
 offerLeft = () => { offer.said = ""; offer.picking = false; renderOffer(); };
 
-let streamOpened = false;  // the event stream has opened once this page load
+let streamTried = false;  // the event stream has opened or failed once this page load
 const connect = () => {
 if (es) es.close();
 streamAt = Date.now();
@@ -10471,10 +10486,10 @@ es.onopen = () => {
 setConn(true);
 answered();
 if (Date.now() - stateLanded > 1000) fetchState();
-if (streamOpened) loadNetworks(2);
-streamOpened = true;
+if (streamTried) { loadNetworks(2); libLoad(2); }
+streamTried = true;
 };
-es.onerror = () => { setConn(false); fetchState(); };
+es.onerror = () => { streamTried = true; setConn(false); fetchState(); };
 };
 connect();
 pans.start((askedPans || "").split(","), [libRead, fetchState(), loadNetworks(3)]);
