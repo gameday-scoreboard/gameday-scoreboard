@@ -2258,7 +2258,7 @@ const homeColleges = (state) => {
   // the document has it already, or a text that says why it can't be made.
   // changeNow reads the panel right before the save, and again before a
   // second try, and makes the change to that.
-  const WHOLE = ["favs", "lists", "fxlists", "live", "livesp", "rots"];
+  const WHOLE = ["favs", "lists", "fxlists", "live", "livesp", "rots", "fllooks"];
   const WHOLE_READ = WHOLE.concat(["list", "fxlist", "live_auto", "rot", "rotrow", "rothold", "rotgame"]);
   let lastWhole = null;  // the last such save: {k, was: the panel's list before it}
   const favRefs = (doc) => (doc.favs || []).map(refKey);
@@ -3817,10 +3817,16 @@ const homeColleges = (state) => {
   const flLookHome = lookTiles($("#flLookChips"),
     FL_LOOKS.map(([k, label, pic]) => [k, label, [pic]]),
     () => (S.fllooks || "").split(","), (k) => {
-      const on = new Set((S.fllooks || "").split(",").filter(Boolean));
-      if (!on.delete(k)) on.add(k);
-      if (!on.size) return toast("Keep at least one look on.");
-      setGD({ fllooks: FL_LOOKS.map((l) => l[0]).filter((l) => on.has(l)).join(",") });
+      const list = (doc) => (doc.fllooks || "").split(",").filter(Boolean);
+      const want = !list(S).includes(k);
+      setGD((doc) => {
+        const on = new Set(list(doc));
+        if (on.has(k) === want) return null;
+        if (want) on.add(k);
+        else on.delete(k);
+        if (!on.size) return "Keep at least one look on.";
+        return { fllooks: FL_LOOKS.map((l) => l[0]).filter((l) => on.has(l)).join(",") };
+      });
     });
   const flSideHome = chipRow($("#flSideChips"), [[0, "One plane"], [1, "Closest planes"]], () => S.flside || 0, (v) => setGD({ flside: v }));
   // clock_look.h's numbers

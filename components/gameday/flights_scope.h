@@ -50,7 +50,7 @@ inline void dial(F1Frame &f, const Dial &d, uint32_t ms) {
 constexpr float kLeast = 7, kDot = 3;
 struct Mark {
   float x, y;
-  float len;  // nose to tail, kDot for a dot, 0 for one left out
+  float len;  // nose to tail as drawn, kDot for a dot, 0 for one left out
 };
 inline float gap_of(const Mark &a, const Mark &b) { return sqrtf((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); }
 
@@ -58,7 +58,7 @@ inline void marks(const FlScene &s, const Dial &d, Mark *m) {
   const int n = s.sky->n;
   for (int i = 0; i < n; i++) {
     const Plane &p = s.sky->p[i];
-    const float most = i == s.card ? d.big : d.len;
+    const float most = (i == s.card ? d.big : d.len) * (heavy(p) ? kHeavy : 1);
     // Inside the outer ring, wing tips and all
     const float out = std::min(s.radius_km > 0 ? p.dist_km / s.radius_km * d.r : 0.0f, d.r + 1 - most / 2);
     m[i] = {out * sinf(fl_rad(p.brg_deg)), -out * cosf(fl_rad(p.brg_deg)), std::isfinite(p.track) ? most : kDot};
@@ -109,6 +109,7 @@ inline void marks(const FlScene &s, const Dial &d, Mark *m) {
 
 inline void draw_marks(F1Frame &f, const FlScene &s, const Dial &d, const Mark *m) {
   auto xy = [&](int i, int &x, int &y) { x = d.cx + (int) lroundf(m[i].x); y = d.cy + (int) lroundf(m[i].y); };
+  auto size = [&](int i) { return m[i].len / (heavy(s.sky->p[i]) ? kHeavy : 1); };  // icon() grows a heavy one again
   int x, y;
   for (int i = s.sky->n - 1; i >= 0; i--) {  // every trail under every plane, and inside the ring
     if (m[i].len <= kDot) continue;
@@ -126,10 +127,10 @@ inline void draw_marks(F1Frame &f, const FlScene &s, const Dial &d, const Mark *
     if (i == s.card || m[i].len <= 0) continue;
     xy(i, x, y);
     if (m[i].len <= kDot) f1_disc(f, x, y, 1, rgb_of(s, i));
-    else icon(f, x, y, s.sky->p[i], rgb_of(s, i), m[i].len, s.ms);
+    else icon(f, x, y, s.sky->p[i], rgb_of(s, i), size(i), s.ms);
   }
   xy(s.card, x, y);
-  icon(f, x, y, s.sky->p[s.card], s.sky->p[s.card].emergency ? kFlRed : kFlGold, m[s.card].len, s.ms);
+  icon(f, x, y, s.sky->p[s.card], s.sky->p[s.card].emergency ? kFlRed : kFlGold, size(s.card), s.ms);
 }
 
 inline bool listed(const F1Frame &f, const char *name) {
@@ -234,6 +235,7 @@ inline void full(F1Frame &f, const FlScene &s) {
     f1_text(f, 68, big == F1Font::F16 ? 0 : 2, w.label, card_rgb(p), big);
     f1_text(f, 68, 16, w.sub, kFlWhite, flr_fit(w.sub, 60, F1Font::F12));
     flr_small_text(f, 68, 30, w.type, kFlLight);
+    if (78 + f1_text_w(w.alt, F1Font::F8) > f.w) flr_tight(w.alt);
     height(f, 68, 39, p, w.alt, kFlWhite);
     f1_text(f, 68, 47, w.speed, kFlLight);
     f1_text(f, 68, 55, w.where, w.last_rgb);

@@ -61,6 +61,8 @@ void GamedayComponent::start_area_job_() {
   this->job_.need_area = true;
   this->job_.area = this->area_.wanted();
   this->start_worker_();
+  if (!this->busy_)  // no task could start: wait as after a failed read
+    this->area_failed_();
 }
 
 // Worker task.

@@ -295,6 +295,15 @@ static void test_quiet() {
     CHECK(text(f, z[0] < 128 ? "30 mi" : "30mi") != nullptr);
     CHECK(text(f, "1,875") == nullptr);
   }
+  // A high plane's name goes under it, off the quiet sky's words
+  sc.sky.p[0].dist_km = 15.0f;
+  sc.sky.p[0].alt_ft = 35000;
+  for (const auto &z : kSizes) {
+    const F1Frame f = draw(z, sc, 0, kNoon);
+    const F1Text *q = text(f, "Quiet sky");
+    for (int i = 0; i < f.nt; i++)
+      CHECK(&f.t[i] == q || f.t[i].y >= q->y + 8 || f.t[i].y + 8 <= q->y || z[1] == 128);
+  }
   CHECK(fl_look_quiet(FlLook::AROUND));
   F1Frame f = frame(128, 64);
   ArView v;

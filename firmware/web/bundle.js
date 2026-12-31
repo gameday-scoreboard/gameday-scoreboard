@@ -2259,7 +2259,7 @@ const focusedBox = () => {
 const a = document.activeElement;
 return a && a.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") ? a : null;
 };
-const WHOLE = ["favs", "lists", "fxlists", "live", "livesp", "rots"];
+const WHOLE = ["favs", "lists", "fxlists", "live", "livesp", "rots", "fllooks"];
 const WHOLE_READ = WHOLE.concat(["list", "fxlist", "live_auto", "rot", "rotrow", "rothold", "rotgame"]);
 let lastWhole = null;  // the last such save: {k, was: the panel's list before it}
 const favRefs = (doc) => (doc.favs || []).map(refKey);
@@ -3579,10 +3579,16 @@ setGD({ wxsrc: v });
 const flLookHome = lookTiles($("#flLookChips"),
 FL_LOOKS.map(([k, label, pic]) => [k, label, [pic]]),
 () => (S.fllooks || "").split(","), (k) => {
-const on = new Set((S.fllooks || "").split(",").filter(Boolean));
-if (!on.delete(k)) on.add(k);
-if (!on.size) return toast("Keep at least one look on.");
-setGD({ fllooks: FL_LOOKS.map((l) => l[0]).filter((l) => on.has(l)).join(",") });
+const list = (doc) => (doc.fllooks || "").split(",").filter(Boolean);
+const want = !list(S).includes(k);
+setGD((doc) => {
+const on = new Set(list(doc));
+if (on.has(k) === want) return null;
+if (want) on.add(k);
+else on.delete(k);
+if (!on.size) return "Keep at least one look on.";
+return { fllooks: FL_LOOKS.map((l) => l[0]).filter((l) => on.has(l)).join(",") };
+});
 });
 const flSideHome = chipRow($("#flSideChips"), [[0, "One plane"], [1, "Closest planes"]], () => S.flside || 0, (v) => setGD({ flside: v }));
 const clkLook = chipRow($("#clkLookChips"),

@@ -121,6 +121,39 @@ static void test_sizes(const Map &dallas) {
   }
 }
 
+// Four letter airport codes, the longest names a plane has, and an emergency's
+// call sign, which is red on every size.
+static void test_words(const Map &dallas) {
+  for (auto &z : kSizes)
+    for (const char *type : {"CRJX", "DH8D", "K35R", "B737"})
+      for (int32_t alt : {4000, 41000}) {
+        Scene sc;
+        scene(sc);
+        at(sc, dallas, 32.96f, -96.99f);
+        Plane &p = sc.sky.p[0];
+        snprintf(p.type, sizeof(p.type), "%s", type);
+        snprintf(sc.route.from, sizeof(sc.route.from), "KSEE");
+        snprintf(sc.route.to, sizeof(sc.route.to), "KSMO");
+        p.alt_ft = alt;
+        p.emergency = true;
+        const F1Frame f = draw(z[0], z[1], sc.s);
+        CHECK(tidy(f));
+        const F1Text *name = text(f, "SWA1555");
+        CHECK(name != nullptr && name->rgb == kFlRed);
+      }
+  // The climb arrow stays off the route: the pixels between them are black
+  Scene sc;
+  scene(sc);
+  at(sc, dallas, 32.96f, -96.99f);
+  snprintf(sc.route.from, sizeof(sc.route.from), "KSEE");
+  snprintf(sc.route.to, sizeof(sc.route.to), "KSMO");
+  sc.sky.p[0].alt_ft = 4000;
+  const F1Frame f = draw(128, 64, sc.s);
+  for (int y = 56; y < 64; y++)
+    for (int x = 42; x < 87; x++)
+      CHECK(px(f, x, y) == 0);
+}
+
 // Water is where the map has it, north up and east to the right.
 static void test_places(const Map &dallas, const Map &bay) {
   Scene sc;
@@ -207,6 +240,7 @@ int main() {
   const Map dallas("fixtures/area_map/n330w0970.gdam"), bay("fixtures/area_map/n380w1225.gdam");
   test_zoom();
   test_sizes(dallas);
+  test_words(dallas);
   test_places(dallas, bay);
   test_again(dallas, bay);
   test_no_map();

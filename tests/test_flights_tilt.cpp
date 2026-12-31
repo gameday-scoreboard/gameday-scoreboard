@@ -206,6 +206,32 @@ static void test_corners() {
     }
 }
 
+// A plane at the near edge of the radar, on any heading, a heavy one too,
+// stays above the words below it.
+static void test_near_edge() {
+  Scene sc;
+  scene(sc, 1);
+  Plane &p = sc.sky.p[0];
+  snprintf(p.type, sizeof(p.type), "B77W");
+  p.dist_km = 16.0f;
+  p.alt_ft = kAltUnknown;
+  for (const Screen &k : kScreens) {
+    if (k.words_y >= k.h)
+      continue;
+    for (int track = 0; track < 360; track += 15)
+      for (int brg = 120; brg <= 240; brg += 10) {
+        p.track = (float) track;
+        p.brg_deg = (float) brg;
+        const F1Frame f = draw(k, sc.s);
+        int under = 0;
+        for (int y = k.words_y; y < k.h; y++)
+          for (int x = 0; x < k.w; x++)
+            under += px(f, x, y) != 0;
+        CHECK(under <= 12);  // the climb arrow's
+      }
+  }
+}
+
 // The same spot, sixteen times: the look's plane stays, the rest are lights.
 static void test_all_in_one_place() {
   Scene sc;
@@ -277,6 +303,7 @@ int main() {
   test_words();
   test_long_words();
   test_no_overlap();
+  test_near_edge();
   test_all_in_one_place();
   test_corners();
   test_sweep();

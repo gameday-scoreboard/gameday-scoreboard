@@ -47,7 +47,7 @@ struct NightGround {
   int w{0}, h{0}, zoom{-1};
   const AreaMap *map{nullptr};
   AreaId area;
-  uint32_t made{0};
+  uint32_t sum{0};
   float lat{0}, lon{0}, radius{0};  // radius: for the rings with no map
   uint16_t px[kLitMost];
 };
@@ -82,10 +82,11 @@ inline void night_lines(Lit &l, const AreaMap &m, AreaKind kind, int rank, const
   });
 }
 
-inline void night_draw_ground(Lit &l, const AreaMap &m, const AreaView &v) {
+// False when there was no memory to fill in the water.
+inline bool night_draw_ground(Lit &l, const AreaMap &m, const AreaView &v) {
   fill(l, 0);
   for (int y = 0; y < v.h; y++) for (int x = 0; x < v.w; x++) put(l, x, y, 0x040A12);
-  area_fill(m, AreaKind::WATER, v, [&](int x, int y) { put(l, x, y, 0x08264E); });
+  const bool wet = area_fill(m, AreaKind::WATER, v, [&](int x, int y) { put(l, x, y, 0x08264E); });
   night_lines(l, m, AreaKind::RIVER, 0, v, 0x0A2448);
   // Small roads only from close up: farther out they run together
   if (v.km_px < 0.3f) night_lines(l, m, AreaKind::ROAD, 4, v, 0x2A1A08);
@@ -111,6 +112,7 @@ inline void night_draw_ground(Lit &l, const AreaMap &m, const AreaView &v) {
     uint8_t *p = l.c[y * l.w + x];
     for (int i = 0; i < 3; i++) p[i] = (uint8_t) (p[i] * std::max(0.0f, k));
   }
+  return wet;
 }
 
 // 128x128: who and what top left, the route top right, the height bottom left,
@@ -159,18 +161,20 @@ inline void night_words(F1Frame &f, const FlScene &s, int mw, int mh) {
   if (f.h == 128) { night_corners(f, s); return; }
   const Plane &p = s.sky->p[s.card];
   const bool big = f.w == 256;
+  const uint32_t name = p.emergency ? kFlRed : kFlGold;
   FlrWords w = flr_words(s, big);
   if (mw < f.w) f1_rect(f, mw, 0, f.w - 1, f.h - 1, 0);
   else f1_rect(f, 0, mh, f.w - 1, f.h - 1, 0);
   if (f.w == 64) {
-    f1_text(f, 1, 46, w.label, kFlGold);
+    f1_text(f, 1, 46, w.label, name);
     vr(f, 56, 48, p);
     flr_small_text(f, 1, 55, w.sub, kFlWhite);
   } else {
     const int x = mw + 6, room = f.w - x;
     f1_rect(f, mw + 1, 1, mw + 2, 62, tone(p));
-    f1_text(f, x, 0, w.label, kFlGold, flr_fit(w.label, room, F1Font::F16));
+    f1_text(f, x, 0, w.label, name, flr_fit(w.label, room, F1Font::F16));
     f1_text(f, x, 16, w.sub, kFlWhite, flr_fit(w.sub, room, big ? F1Font::F16 : F1Font::F12));
+    if ((int) strlen(w.type) * 5 > room) plane_type_name(w.type, sizeof(w.type), p.type, false);
     flr_small_text(f, x, 33, w.type, kFlLight);
     vr(f, x, 45, p); f1_text(f, vrate_dir(p.vrate_fpm) ? x + 10 : x, 43, w.alt, kFlWhite);
     if (big) {
@@ -202,13 +206,14 @@ inline void night(F1Frame &f, const FlScene &s) {
   const bool mapped = s.map != nullptr && s.map->ok() && std::isfinite(s.home_lat) && std::isfinite(s.home_lon);
   const AreaMap *m = mapped ? s.map : nullptr;
   const bool same = g->w == f.w && g->h == f.h && g->map == m &&
-                    (m == nullptr ? g->radius == s.radius_km : (g->area == m->id() && g->made == m->made() && g->lat == s.home_lat && g->lon == s.home_lon));
+                    (m == nullptr ? g->radius == s.radius_km : (g->area == m->id() && g->sum == m->sum() && g->lat == s.home_lat && g->lon == s.home_lon));
   const int zoom = night_zoom(e[s.card], n[s.card], mw, mh, same ? g->zoom : -1);
   const float km = kNightZoom[zoom];
   AreaView v{0, 0, km, mw, mh};
   if (m != nullptr) v.e = m->east(s.home_lon), v.n = m->north(s.home_lat);
   if (!same || zoom != g->zoom) {
-    if (m != nullptr) night_draw_ground(l, *m, v);
+    bool whole = true;
+    if (m != nullptr) whole = night_draw_ground(l, *m, v);
     else {  // no map yet: a ring each quarter of the way out
       fill(l, 0);
       const float step = s.radius_km / 4 / km;
@@ -218,8 +223,8 @@ inline void night(F1Frame &f, const FlScene &s) {
       }
     }
     for (int i = 0; i < f.w * f.h; i++) g->px[i] = f1_565((uint32_t) l.c[i][0] << 16 | (uint32_t) l.c[i][1] << 8 | l.c[i][2]);
-    g->w = f.w; g->h = f.h; g->zoom = zoom; g->map = m; g->radius = s.radius_km;
-    if (m != nullptr) g->area = m->id(), g->made = m->made(), g->lat = s.home_lat, g->lon = s.home_lon;
+    g->w = f.w; g->h = f.h; g->zoom = whole ? zoom : -1; g->map = m; g->radius = s.radius_km;
+    if (m != nullptr) g->area = m->id(), g->sum = m->sum(), g->lat = s.home_lat, g->lon = s.home_lon;
   }
   for (int i = 0; i < f.w * f.h; i++) {
     const uint16_t c = g->px[i];

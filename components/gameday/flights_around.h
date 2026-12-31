@@ -78,7 +78,7 @@ inline ArFit ar_fit(const F1Frame &f) {
 // from north, and how big a place it is, 0 a village to 1 a city.
 struct ArPlace {
   float town[36]{}, big{0};
-  AreaId id; uint32_t made{0}; float lat{NAN}, lon{NAN};  // what it was worked out from
+  AreaId id; uint32_t sum{0}; float lat{NAN}, lon{NAN};  // what it was worked out from
 };
 struct ArView { float mid{0}; uint32_t ms{0}; bool on{false}; ArPlace place; };
 
@@ -120,9 +120,9 @@ inline ArLight ar_light(float sun_up) {
 // counted by the 2.5 km square: a square with any is built up.
 inline void ar_look_round(ArPlace &p, const FlScene &s) {
   const AreaMap *m = s.map != nullptr && s.map->ok() && std::isfinite(s.home_lat) && std::isfinite(s.home_lon) ? s.map : nullptr;
-  const AreaId id = m ? m->id() : AreaId{}; const uint32_t made = m ? m->made() : 0;
-  if (id == p.id && made == p.made && (m == nullptr || (p.lat == s.home_lat && p.lon == s.home_lon))) return;
-  p = ArPlace{}; p.id = id; p.made = made; p.lat = s.home_lat; p.lon = s.home_lon;
+  const AreaId id = m ? m->id() : AreaId{}; const uint32_t sum = m ? m->sum() : 0;
+  if (id == p.id && sum == p.sum && (m == nullptr || (p.lat == s.home_lat && p.lon == s.home_lon))) return;
+  p = ArPlace{}; p.id = id; p.sum = sum; p.lat = s.home_lat; p.lon = s.home_lon;
   if (m == nullptr) return;
   constexpr int kOut = 10; constexpr float kKm = 2.5f;  // squares each way, and their side
   bool on[2 * kOut + 1][2 * kOut + 1] = {};
@@ -291,7 +291,7 @@ inline void around_at(F1Frame &f, const FlScene &s, const ArView &v) {
   // Names in the sky: the plane the words are about, and others with room
   if (f.w >= 128) {
     int box[4][3], n = 0; const int most = f.w / 64;
-    const int over = f.h < 128 ? 0 : s.quiet ? 22 : 13;  // below the words at the top
+    const int over = f.h < 128 ? (s.quiet ? 8 : 0) : s.quiet ? 22 : 13;  // below the words at the top
     uint16_t done = 0;
     for (int t = 0; t < sky.n && n < most; t++) {
       int i = t == 0 ? best : -1; float d = 1e9f;

@@ -95,6 +95,38 @@ static void check_planes_apart() {
   }
 }
 
+// Two heavy planes side by side, as drawn: no pixel is in both.
+static void check_heavy_apart() {
+  static uint16_t one[256 * 128];
+  for (const auto &k : kSizes)
+    for (float km = 3.0f; km < 9; km += 0.5f) {
+      Scene sc;
+      scene(sc, 2);
+      for (int i = 0; i < 2; i++) {
+        sc.sky.p[i] = plane("UAL1", "B77W", i * km, 90, 90, 9000, 300, 0);
+        snprintf(sc.sky.p[i].hex, sizeof(sc.sky.p[i].hex), "a0000%d", i);
+      }
+      F1Frame f = frame(k[0], k[1]);
+      const flt::Dial d = flt::dial_for(f);
+      flt::Mark m[kSkyMax];
+      flt::marks(sc.s, d, m);
+      CHECK(m[1].len <= flt::kDot || (m[0].len + m[1].len) / 2 <= m[1].x - m[0].x + 0.02f);
+      if (m[1].len <= flt::kDot)
+        continue;
+      auto alone = [&](int i) {
+        f = frame(k[0], k[1]);
+        flt::icon(f, d.cx + lroundf(m[i].x), d.cy + lroundf(m[i].y), sc.sky.p[i], kFlGold, m[i].len / flt::kHeavy, 0);
+      };
+      alone(0);
+      memcpy(one, g_px, sizeof(one));
+      alone(1);
+      int both = 0;
+      for (int i = 0; i < f.w * f.h; i++)
+        both += one[i] != 0 && g_px[i] != 0;
+      CHECK(both <= 2);  // a nose on a tail, by rounding
+    }
+}
+
 // A plane with nothing near it is where it is, at full size: 2.0 / 16.09 * 30
 // is 3.7 pixels north.
 static void check_places() {
@@ -223,6 +255,7 @@ static void check_quiet() {
 
 int main() {
   srand(7);
+  check_heavy_apart();
   check_places();
   check_planes_apart();
   check_dial();

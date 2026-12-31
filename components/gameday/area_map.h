@@ -168,6 +168,8 @@ class AreaMap {
   AreaId id() const { return this->ok() ? area_of(this->lat_, this->lon_) : AreaId{}; }
   float lat() const { return this->lat_; }
   float lon() const { return this->lon_; }
+  // Its checksum: two maps made on the same day differ in it.
+  uint32_t sum() const { return this->ok() ? area_u32(this->p_ + 24) : 0; }
   uint32_t made() const { return this->ok() ? area_u32(this->p_ + 28) : 0; }
   // Kilometers from the center to the map's edge.
   float reach_e() const { return this->ok() ? (float) area_u16(this->p_ + 16) * this->km_ : 0; }

@@ -44,7 +44,7 @@ class AreaKeep {
   }
 
   // The map of the area wanted, or nullptr while there is none. The pointer
-  // stays good; look at ok(), id() and made() again before each use.
+  // stays good; look at ok(), id() and sum() again before each use.
   const AreaMap *map() const { return this->map_.ok() ? &this->map_ : nullptr; }
 
   // The area the town is in now, or one that isn't ok() with no town. A

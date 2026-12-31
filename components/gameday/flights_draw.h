@@ -23,6 +23,7 @@ inline uint32_t mix(uint32_t a, uint32_t b, float k) {
 }
 inline uint32_t tone(const Plane &p) { int v = vrate_dir(p.vrate_fpm); return p.emergency ? kFlRed : v > 0 ? UP : v < 0 ? DOWN : LEVEL; }
 inline uint32_t rgb_of(const FlScene &s, int i) { return i == s.card ? kFlGold : tone(s.sky->p[i]); }
+constexpr float kHeavy = 1.18f;  // how much longer a heavy one is drawn
 inline bool heavy(const Plane &p) { return !strncmp(p.type, "B77", 3) || !strncmp(p.type, "B78", 3) || !strncmp(p.type, "A35", 3) || !strncmp(p.type, "A38", 3); }
 
 // ---- The planes: shaded pictures of solid models, turned, sized and tinted -----
@@ -86,7 +87,7 @@ inline void rotor(F1Frame &f, float cx, float cy, float rx, float ry, uint32_t m
 // From above. len: nose to tail in pixels.
 inline void icon(F1Frame &f, float x, float y, const Plane &p, uint32_t rgb, float len, uint32_t ms, float squash = 1.0f) {
   if (!std::isfinite(p.track)) { f1_disc(f, lroundf(x), lroundf(y), 1, rgb); return; }
-  const uint8_t k = kind_of(p); if (k == SMALL) len *= 0.95f; if (heavy(p)) len *= 1.18f;
+  const uint8_t k = kind_of(p); if (k == SMALL) len *= 0.95f; if (heavy(p)) len *= kHeavy;
   const uint8_t *L = kFtTopL + k * 48 * 48, *A = kFtTopA + k * 48 * 48; const float t = fl_rad(p.track), c = cosf(t), s = sinf(t);
   picture(f, L, A, 48, 48, x, y, c, s, (len + 2.5f) / 46, 0, squash, true);
   picture(f, L, A, 48, 48, x, y, c, s, len / 46, rgb, squash, false);
@@ -155,9 +156,13 @@ inline void bar(F1Frame &f, const FlScene &s) {
   FlrWords w = flr_words(s);
   f1_rect(f, 0, 55, 127, 63, 0);
   flr_tight(w.sub); flr_tight(w.alt);
-  f1_text(f, 1, 56, w.label, kFlGold); f1_text(f, 42, 56, w.sub, kFlWhite);
+  const Plane &p = s.sky->p[s.card];
+  const int alt = 128 - f1_text_w(w.alt, F1Font::F8), end = 42 + (int) strlen(w.sub) * 5;
+  f1_text(f, 1, 56, w.label, p.emergency ? kFlRed : kFlGold);
   f1_text(f, 128, 56, w.alt, kFlWhite, F1Font::F8, F1Align::RIGHT);
-  vr(f, 128 - f1_text_w(w.alt, F1Font::F8) - 9, 58, s.sky->p[s.card]);
+  // Four letter airport codes leave no room for the arrow
+  if (end < alt) flr_small_text(f, 42, 56, w.sub, kFlWhite);
+  if (end < alt - 9) vr(f, alt - 9, 58, p);
 }
 
 }  // namespace flt

@@ -103,7 +103,7 @@ inline void tilt_icon(F1Frame &f, int cx, int cy, const Plane &p, uint32_t rgb, 
   if (kind == SMALL)
     len *= 0.95f;
   if (heavy(p))
-    len *= 1.18f;
+    len *= kHeavy;
   const uint8_t *L = kFtTopL + kind * kArt * kArt, *A = kFtTopA + kind * kArt * kArt;
   const float a = fl_rad(p.track), c = cosf(a), s = sinf(a);
   // Of the picture, for a pixel right and a pixel down: the plane's, then the dark edge's
@@ -183,6 +183,8 @@ inline void tilt_place(const FlScene &s, const Tilt &t, TiltPlane *o, const Tilt
             i == s.card ? (kBigIcon + 1) * t.grow / 1.1f : full};
     if (words != nullptr)
       tilt_clear(o[i], *words, t);
+    else  // the whole picture, dark edge and all, above the words
+      o[i].y = std::min(o[i].y, t.bottom - 1.5f - 0.543f * (o[i].len * (heavy(p) ? kHeavy : 1) + 2.5f) * t.squash);
   }
   // All that touch go one size down together, so a line of planes on approach stays alike
   uint32_t touch = 0;

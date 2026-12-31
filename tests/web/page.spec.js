@@ -8806,6 +8806,10 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   expect((await deviceState(request)).fllooks).toBe("trip");
   await looks.nth(6).click();
   await expectSet(request, { fllooks: "trip,night" });
+  // A look turned off from another phone meanwhile stays off
+  await request.post("/gameday/set", { form: { fllooks: "trip,board,globe" } });
+  await looks.nth(6).click();
+  await expect.poll(async () => (await deviceState(request)).fllooks).toBe("board,trip,globe");
   const within = page.locator("#flRadChips .chip");
   await expect(within).toHaveText(["5 mi", "10 mi", "15 mi", "25 mi", "50 mi"]);
   await expect(page.locator("#flRadChips .chip.on")).toHaveText("10 mi");
