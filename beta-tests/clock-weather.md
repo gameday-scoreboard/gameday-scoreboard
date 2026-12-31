@@ -1,5 +1,5 @@
-- try: With a town set for the weather, keep the Clock up, tap Clock settings and turn Weather on. Within a few seconds every Look shows the temperature and a small picture of the sky beside the date, and both match the Weather page.
-- try: On Ballpark sky with Weather on, watch on a day it rains or snows. Rain or snow falls behind the time, the time stays easy to read, and it stops when the weather clears.
+- try: With a town set for the weather, keep the Clock up and turn Weather on in Clock settings. Every Look shows the temperature and a picture of the sky by the date, the same as the Weather page.
+- try: With Weather on, watch Ballpark sky on a day it rains or snows. It falls behind the time, the time stays easy to read, and it stops when the weather clears.
 - try: Turn Weather off again. The temperature and the picture go away and each Look is as it was.
-- bench: Weather on every look on real 64x64, 128x128, 192x64 and 256x64 screens, with a temperature below zero and one over 100, and nothing cut off.
+- bench: Weather on every look on real 64x64, 128x128, 192x64 and 256x64 screens, below zero and over 100 degrees, with nothing cut off.
 - bench: Free memory holds steady overnight with Ballpark sky up and rain forced.
