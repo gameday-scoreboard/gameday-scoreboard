@@ -73,7 +73,7 @@ You can also turn it off and on with:
 - **ON** and **OFF** on a WiZmote
 - the panel's light in Home Assistant
 
-A few things turn a dark panel back on by themselves, since they mean someone wants to look at it: picking a team or a mode in the app, on the device page or in Home Assistant, a numbered button or **NIGHT** on the remote, and the brighter button on the remote, which brings back the brightness the panel had.
+A few things turn a dark panel back on by themselves, since they mean someone wants to look at it: picking a team or a mode in the app, on the device page or in Home Assistant, a numbered button or **NIGHT** on the remote, and the brighter button on the remote, which brings back the brightness the panel had. Editing the [playlist](/using/playlists/) that's playing doesn't: change its sports or teams and a panel that's off stays off.
 
 During the night schedule's hours, anything that turns the panel on also turns night mode off for the rest of the night, so it comes on at its normal brightness and stays on. [Night schedule](#night-schedule) lists them. Only **Turn on for the game** leaves the night setting in place.
 
