@@ -542,6 +542,9 @@ jobs:
     permissions:
       contents: write
       actions: write
+    outputs:
+      # "yes" when the site gets this beta only with the next release
+      waits: ${{ steps.site.outputs.waits }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -591,6 +594,7 @@ jobs:
             gh release create beta-firmware release/*.zip --prerelease --target "$GITHUB_SHA" --title "Beta $BETA" --notes "$notes"
           fi
       - name: Republish the site from main with the new beta
+        id: site
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -602,12 +606,14 @@ jobs:
           tag=$(gh release view --json tagName --jq .tagName)
           if [ "v$v" != "$tag" ]; then
             echo "::warning::main is at v$v and the latest release is $tag, so this beta reaches the site with the v$v release, not now."
+            echo "waits=yes" >> "$GITHUB_OUTPUT"
           fi
           # Until this change reaches main, main's site.yml has no from_beta
           # input and refuses the run. The files are stored either way, and
           # the next release's deploy publishes them.
           if ! gh workflow run site.yml --ref main -f from_beta=true; then
             echo "::warning::main's Site workflow doesn't take beta publishes yet, so this beta goes live with the next release."
+            echo "waits=yes" >> "$GITHUB_OUTPUT"
           fi
 
   announce-beta:
@@ -634,6 +640,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
           BETA: ${{ needs.notes.outputs.beta_version }}
+          WAITS: ${{ needs.publish-beta.outputs.waits }}
         run: |
           set -euo pipefail
           if [ -z "$WEBHOOK" ]; then
@@ -652,20 +659,32 @@ jobs:
             exit 0
           fi
           # publish-beta only starts the site's deploy, which takes a few minutes.
+          # When it held the beta back for a release, one look is enough: it is
+          # there already only when this job is run again after that release.
           live=
           deadline=$((SECONDS + 1200))
           while [ "$SECONDS" -lt "$deadline" ]; do
             live=$(curl -fsS -m 20 https://install.gameday-scoreboard.com/firmware/waveshare-beta/manifest.json | jq -r .version || true)
-            if [ "$live" = "$BETA" ]; then break; fi
+            if [ "$live" = "$BETA" ] || [ "$WAITS" = yes ]; then break; fi
             sleep 30
           done
+          if [ "$live" != "$BETA" ] && [ "$WAITS" = yes ]; then
+            echo "::notice::$BETA reaches the site with the next release, so nothing is posted now. To post it then, run this job again."
+            exit 0
+          fi
           if [ "$live" != "$BETA" ]; then
             echo "::error::The site still offers ${live:-no beta}, not $BETA, so nothing is posted. Run this job again once it does."
             exit 1
           fi
           python3 scripts/discord_post.py beta beta-notes.json > post.json
-          curl -sS --fail-with-body --retry 3 -H 'Content-Type: application/json' -d @post.json \
-            "$WEBHOOK?with_components=true&wait=true" > sent.json || { cat sent.json; exit 1; }
+          # Sent once. After a timeout or a server error Discord may have the
+          # post all the same, and curl's --retry would send it again.
+          if ! curl -sS --fail-with-body -m 60 -H 'Content-Type: application/json' -d @post.json \
+            "$WEBHOOK?with_components=true&wait=true" > sent.json; then
+            cat sent.json
+            echo "::error::Sending the post for $BETA failed. Look in the channel, and if it isn't there, run this job again."
+            exit 1
+          fi
           # Without wait=true Discord answers before it has saved the message.
           if ! jq -e .id sent.json > /dev/null; then
             echo "::error::Discord didn't say it saved the post for $BETA, so it isn't marked as posted. Look in the channel before running this job again."
