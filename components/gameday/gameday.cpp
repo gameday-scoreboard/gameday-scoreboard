@@ -4391,8 +4391,9 @@ const ::espn::GameLeaders *GamedayComponent::leaders_card_() const {
 // no sport's page in its place and nothing over all of it.
 bool GamedayComponent::board_in_view_() {
   return this->showing_now_() == ::espn::Showing::BOARD && this->sport_page_() == ::espn::SportUp::NONE &&
-         !this->screen_dark() && !this->walk_open() && !this->keep_up() && !this->over_page_up() &&
-         !this->preview_on() && !this->covered_;
+         !this->screen_dark() && !::espn::walk_shown(this->walk_.walk) && !this->keep_up() && !this->over_page_up() &&
+         !this->preview_on() && !this->covered_ && !this->say_up_(millis()) && !this->night_bye_up() &&
+         this->catch_.start_ms == 0;
 }
 
 ::espn::BoardCard GamedayComponent::board_card(uint8_t ready) {
