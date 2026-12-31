@@ -691,6 +691,30 @@ void test_timed_changes_leave_the_panel_off() {
   check("set_mode_", "owner_pick", 1);
 }
 
+// Posting the playlists plays the one playing again, and each way there passes
+// on whether that was an edit or a pick (playlists.h lists_pick, tested
+// in test_set): an edit leaves a dark panel dark.
+void test_playlist_edit_leaves_the_panel_off() {
+  const std::string body = function_body(strip_comments(slurp(kSource)), "void GamedayComponent::set_lists_(");
+  const std::vector<std::pair<std::string, size_t>> steps = {{"set_active_list_", 3}, {"restart_board_", 2}};
+  size_t found = 0;
+  for (const auto &[name, count] : steps)
+    for (const auto &args : calls_to(body, name)) {
+      found++;
+      SCHECK(args.size() == count && args.back() == "pick", "set_lists_'s %s call doesn't pass owner_pick pick",
+             name.c_str());
+    }
+  SCHECK(found >= 3, "the source scan found %zu of set_lists_'s 3 calls; update test_api.cpp", found);
+  // And the answer is lists_pick's, about this request (line breaks and spaces aside)
+  std::string packed;
+  for (const char c : body)
+    if (!std::isspace((unsigned char) c))
+      packed += c;
+  SCHECK(packed.find("pick=::espn::lists_pick(old_names,new_names,row_was?-1:active_was,keep,restore);") !=
+             std::string::npos,
+         "set_lists_ doesn't ask lists_pick about what played before and the request's list=");
+}
+
 // The schedule's flash writes in the order test_schedule_walk's power cuts
 // model: the mark before anything plays, the schedule's fields after the
 // last write that changes what plays (save_playing_, set_active_list_,
@@ -859,6 +883,7 @@ int main() {
   test_state();
   test_setters_rebuild_state();
   test_timed_changes_leave_the_panel_off();
+  test_playlist_edit_leaves_the_panel_off();
   test_schedule_writes_in_order();
   test_kept_state_is_saved();
   test_start_is_looked_at();

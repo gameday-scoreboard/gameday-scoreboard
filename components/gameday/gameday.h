@@ -81,6 +81,7 @@
 #include "catchup_draw.h"
 #include "screen_picture.h"
 #include "other_scores.h"
+#include "moved_settings.h"
 #include "scroll_speed.h"
 #include "health.h"
 #include "hook.h"
@@ -1059,7 +1060,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void save_playing_(uint8_t n, uint8_t row, uint8_t tourney);
   // Plays playlist n, sport row or tournament row tourney (one of them, or
   // none for every favorite). owner_pick as for restart_board_: false when a
-  // schedule or the end of a tournament row changes it.
+  // schedule, the end of a tournament row or an edit of the playlist playing
+  // changes it.
   void play_list_(uint8_t n, uint8_t row, bool announce, uint8_t tourney = 0, bool owner_pick = true);
   // t: 1 up, one of tourney_rows_(); refused (and logged) when not offered now.
   void set_tourney_row_(uint8_t t, bool announce);
@@ -1578,7 +1580,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool library_show_(const ::espn::LibItem &it);  // the picture card: starts reading its file
   void library_show_in_();                        // the card's file is in: puts it up
   void library_hide_();
-  void library_now_(uint32_t id, bool rot = false);  // Show now, or a row of the rotation: starts reading its file
+  void library_won_(const std::string &event_id, bool seen);  // the owner's team won: After your team wins
+  // Show now, or a row of the rotation: starts reading its file. False when
+  // nothing is on its way: the picture is gone, or its file didn't start to load.
+  bool library_now_(uint32_t id, bool rot = false);
   bool library_now_in_();           // Show now's file is in: puts it up
   void library_load_tick_();        // a piece of the file loading, each loop pass
   size_t library_load_held_() const;  // web server task: the block that load holds
@@ -2655,10 +2660,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void rot_hand_pick_(const char *who, bool board = false, bool page_change = false);
   void rot_moving_(bool on);
   void rot_game_(bool game);
-  void rot_state_(char *text, size_t cap, int &row, bool &game, bool &held) const;
+  void rot_state_(char *text, size_t cap, int &row, bool &game, bool &held, const char *&wait) const;
+  bool rot_loading_() const;
   bool rot_pictures_() const;  // on, with a picture in it
   bool rot_off_board_() const;  // on, with no turn for the Scoreboard
   uint32_t rot_left_ms_() const;
+  bool rot_slot_up_() const;  // one of the four pictures is up, over every page
   void rot_slot_down_();
   void rot_picture_back_();
   void rot_picture_down_();
@@ -3325,7 +3332,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Clears the board and scans again now, for a change in what the mode
   // follows. The caller starts the boot screen hold first. keep_cards false
   // drops the favorites' cards too, so nothing old shows. owner_pick false
-  // is the panel's own restart: no lighting a dark panel, no ending effects
+  // is the panel's own restart, or an edit of what plays: no lighting a dark panel, no ending effects
   // between games.
   void restart_board_(bool keep_cards = true, bool owner_pick = true);
   // Live games starting over: favorite #1's card the panel already read goes

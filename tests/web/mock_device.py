@@ -427,7 +427,7 @@ INITIAL = {
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",
     # wake.h: Game-day wake, After the game, and what it is doing now ("", "asleep", "clock")
     "wake": False, "wakelead": 15, "after": "scoreboard", "holidayfx": True, "takeover": True, "takeback": "", "wake_now": "",
-    "rots": "", "rot": False, "rotrow": 0, "rotgame": False, "rothold": False, "rotrows": LIMITS["kRotRows"],
+    "rots": "", "rot": False, "rotrow": 0, "rotgame": False, "rothold": False, "rotwait": "", "rotrows": LIMITS["kRotRows"],
     "misses": 0, "captive": False, "stale_s": 4, "fallback": False, "recap": False, "espn_kb": 412, "espn_reads": 23,
     # GamedayComponent::health_json_(), added at the end of each read.
     "health": {"up": 7260, "start": "restart", "boots": 2, "fault": "crash", "fault_ago": 90000,
@@ -753,7 +753,7 @@ def add_picture(raw):
 # The picture library (/gameday/library): None is firmware without it (404).
 LIB = {"doc": None, "files": {}, "next": 100}
 LIB_MAX = 1024 * 1024
-LIB_PLAYED = 1 | 4 | 16  # kLibRulesPlayed in media_lib.h: Between games, Game day morning, On a date
+LIB_PLAYED = 1 | 2 | 4 | 16  # kLibRulesPlayed in media_lib.h: Between games, After your team wins, Game day morning, On a date
 LIB_DAYS = [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 PICS = REPO / "tests" / "fixtures" / "pictures"
 
@@ -3166,7 +3166,8 @@ def selftest():
           and lib_post(b"", {"play": "999"})[0] == 404
           and lib_post(b"", {"set": str(j["id"]), "r": "17"})[0] == 400 and item["r"] == 1
           and lib_post(b"", {"set": str(j["id"]), "r": "17", "m": "2", "d": "30"})[0] == 400
-          and lib_post(b"", {"set": str(j["id"]), "r": "2"})[0] == 400
+          and lib_post(b"", {"set": str(j["id"]), "r": "8"})[0] == 400 and item["r"] == 1
+          and lib_post(b"", {"set": str(j["id"]), "r": "3"})[0] == 200 and item["r"] == 3
           and lib_post(b"", {"set": str(j["id"]), "r": "x", "name": "Other"})[0] == 400 and item["n"] != "Other"
           and lib_post(b"", {"set": str(j["id"]), "r": "0"})[0] == 200 and item["r"] == 0
           and lib_post(b"", {"set": str(j["id"]), "r": "1"})[0] == 200 and item["r"] == 1

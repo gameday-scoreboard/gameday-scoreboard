@@ -63,6 +63,8 @@ On iPhone, once the panel runs firmware with setup on its device page, the walkt
 
 Each choice goes to the panel as you make it, and **Skip** moves on and leaves that setting as it is. Past the first screen, **Back** at the bottom goes to the screen before, and **Close setup** leaves setup, like **Skip setup**, and gives the panel its own screen back. **You're all set** plays the panel's payoff: **ALL SET** with your teams' logos, then your next game. It says in a sentence what the panel does now and lists your teams' next games under **Your week**.
 
+**What you watch** lists the leagues by sport, and each sport names its leagues that are on, or says **Off**. Tap a sport to open it, then a league to turn it on or off in **Live games**. You can go straight to a league without answering first.
+
 **Where's home?** starts with **Use my location**, and **Type a city instead** under it. The iPhone asks to use your location only when you tap it, and the app fills in your town from it and sets the panel's timezone. Then it asks **Add all 5?** with the number of home teams it found; **Add all** adds them and **No thanks** leaves them out. If you say no to the location, or the phone can't tell where it is, the city box opens: type your city or town and tap **Find**, or **Next**, which goes on to the next screen once it's found. If there's no such place, the app says **Couldn't find** and the town, and tapping **Next** again goes on without one. The app doesn't send your location to the panel: it gets only the town, as a ZIP code in the US, and the timezone. To go through it later, open the **Device** tab and tap **Run setup again**.
 :::
 

@@ -1525,6 +1525,7 @@ const wide = matchMedia("(min-width: 900px)");
 let curPane = "";
 let curRow = "";  // the row whose page is open, "" for the list
 const paneOpens = {};
+let mirrorBack = null;  // draws the live picture when Home comes back, once the page is set up
 let offerLeft = null;  // Team up's card goes once it has said its piece
 const tabName = (k) => (PAGE.tabs.find((t) => t[0] === k) || ["", ""])[1];
 const ROWS = {};  // by address: the row, its button, its page
@@ -1684,6 +1685,7 @@ if (paneOpens[tab]) paneOpens[tab]();
 if (left === "teams/live" && here() !== left) leaveLive();
 if (left === "teams/playlists" && here() !== left) leaveLists();
 drawRows();
+if (mirrorBack) mirrorBack();
 paintBack();
 paintTabs();
 };
@@ -1897,6 +1899,7 @@ const y = finding.y;
 finding = null;
 $("#panes").hidden = false;
 $("#finder").hidden = true;
+if (mirrorBack) mirrorBack();
 $("#findOpen").setAttribute("aria-expanded", "false");
 scrollTo(0, y);
 };
@@ -2457,7 +2460,7 @@ const e = ents[byName[name]];
 return e ? (e.value ?? e.state ?? "") : "";
 };
 const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather" };
-const mirror = { want: false, ms: PAGE.live.page, seq: "", timer: 0, busy: false, gone: false, lost: 0, shown: false, stale: false, dark: false, since: 0, buf: null, w: 0, h: 0 };
+const mirror = { want: false, ms: PAGE.live.page, seq: "", timer: 0, busy: false, gone: false, lost: 0, shown: false, stale: false, due: false, dark: false, since: 0, buf: null, w: 0, h: 0 };
 const saving = () => stateTimerPost || stateAgain || Object.keys(held).length > 0;
 const mirrorDark = (dark) => {
 if (dark === mirror.dark) return;
@@ -2479,7 +2482,8 @@ rowsSoon();
 };
 const mirrorDraw = () => {
 const { buf, w, h } = mirror;
-if (!buf) return;
+mirror.due = !!buf && !$("#board").clientWidth;
+if (!buf || mirror.due) return;
 const room = Math.max(160, $("#board").clientWidth - 16);
 const dpr = window.devicePixelRatio || 1;
 const fit = Math.min(room / w, PAGE.picture / h, 8);
@@ -2526,6 +2530,7 @@ g.fill();
 }
 }
 };
+mirrorBack = () => { if (mirror.due) mirrorDraw(); };
 const mirrorSay = () => {
 const old = !!S && !$("#board").classList.contains("away") && (S.captive || (S.misses || 0) >= 3);
 $("#mirrorTag").classList.toggle("old", mirror.lost > 1 || old);
@@ -3361,6 +3366,7 @@ town.onkeydown = (e) => { if (e.key === "Enter") postTown(); };
 const WX_OWN = { 1: ["Pirate Weather", "https://pirateweather.net/"], 2: ["Tomorrow.io", "https://www.tomorrow.io/weather-api/"] };
 const wxOwnName = () => (WX_OWN[S.wxsrc] || ["Your source"])[0];
 const wxKey = $("#wxKey");
+let wxKeyFor;  // the source the box is showing for
 const postWxKey = () => {
 const v = wxKey.value.trim();
 if (!v) return;
@@ -3392,6 +3398,8 @@ fillBox(town, S.town || "");
 $("#wxSrcCard").hidden = S.wxsrc === undefined;  // firmware from before the setting
 wxSrcPick();
 $("#wxKeyBox").hidden = !S.wxsrc;
+if (S.wxsrc !== wxKeyFor) wxKey.value = "";
+wxKeyFor = S.wxsrc;
 $("#wxKeyNew").hidden = !!S.wxkey_set;
 $("#wxKeySet").hidden = !S.wxkey_set;
 $("#wxKeyName").textContent = wxOwnName();
@@ -3566,10 +3574,7 @@ const wxpUnit = chipRow($("#wxpUnitChips"), [[0, "Auto"], [1, "°F"], [2, "°C"]
 const wxpLine = chipRow($("#wxpLineChips"), [[0, "Takes turns"], [1, "High and low"], [2, "Rain and wind"], [3, "Next hours"], [4, "Humidity"], [5, "Sunset"]],
 () => S.wxline || 0, (v) => setGD({ wxline: v }));
 const wxSrcPick = chipRow($("#wxSrcChips"), [[0, "The usual sources"], [1, "Pirate Weather"], [2, "Tomorrow.io"]],
-() => S.wxsrc || 0, (v) => {
-wxKey.value = "";  // one box for both: a key typed for one never goes to the other
-setGD({ wxsrc: v });
-});
+() => S.wxsrc || 0, (v) => setGD({ wxsrc: v }));
 const flLookHome = lookTiles($("#flLookChips"),
 [[1, "Radar", [FL_LOOKS[0]]], [2, "Out the window", [FL_LOOKS[1]]], [3, "Flight board", [FL_LOOKS[2]]], [4, "The trip", [FL_LOOKS[3]]], [0, "Take turns", FL_LOOKS]],
 () => S.fllook || 0, (v) => setGD({ fllook: v }));
@@ -3794,22 +3799,37 @@ if (rows.length >= rotMax()) return full;
 return Object.assign({ rots: rotText(rows.concat([{ k, s: ROT_WORDS[k] ? 60 : 20 }]), doc) }, rotSaved(doc).length > 1 ? {} : { rot: 1 });
 });
 };
+const ROT_LOOK_MS = 700;
+const ROT_LOOKS = 12;
+let rotTap = 0;  // the last tap on a row, or on play: only that one's answer is told
+let rotTapped = "";  // what that row shows
 const rotKeep = async (i, k) => {
+const mine = ++rotTap;
+rotTapped = k;
 if (rotRows().length < 2 && !(rotOn() && S.rotgame && !S.rotrow)) return rotSaved().length && !rotOn() ? setGD({ rot: 1 }, { rotrow: 1 }) : undefined;
 rotSeen = 0;
 const ok = await setGD(Object.assign(rotOn() ? {} : { rot: 1 }, { rothold: i + 1 + ":" + k }), { rotrow: i + 1 });
 if (!ok) return;
-const kept = (doc) => doc.rothold && (rotSaved(doc)[doc.rotrow - 1] || {}).k === k;
+const kept = (doc) => doc.rothold && doc.rotwait !== "failed" && (rotSaved(doc)[doc.rotrow - 1] || {}).k === k;
 let doc = await panelNow();
 if (doc && !kept(doc)) {  // a busy panel gets a second look
 await pause(1500);
 doc = await panelNow();
 }
-if (!doc) return;
-toast(kept(doc) ? rotName(k) + " stays up until you press play"
+const scoring = (doc) => !!doc.keep && doc.keep.on;
+for (let n = 0; doc && kept(doc) && doc.rotwait === "loading" && !scoring(doc) && mine === rotTap && n < ROT_LOOKS; n++) {
+await pause(ROT_LOOK_MS);
+doc = await panelNow();
+}
+if (!doc || mine !== rotTap) return;
+toast(kept(doc) && scoring(doc) ? rotName(k) + " is up once the game you're keeping score of is over"
+: kept(doc) ? rotName(k) + (doc.rotwait === "loading" ? " is still loading. It stays up once it's there, until you press play." : " stays up until you press play")
+: doc.rotwait === "failed" ? rotName(k) + " couldn't be loaded, so it isn't up. Try again, or upload it again."
+: doc.rothold && doc.rotgame && !doc.rotrow ? "Your game has the panel. " + rotName(k) + " is back after the final."
 : "Your list just changed, so " + rotName(k) + " isn't kept up. Try again.");
 };
 $("#rotPlay").onclick = () => {
+rotTap++;
 if (!rotOn()) return setGD({ rot: 1 }, { rotrow: 1 });
 if (S.rothold) {
 rotSeen = -1;  // its time starts now
@@ -3864,6 +3884,8 @@ let rotWasDark = false;
 const rotNext = () => {
 const rows = rotRows();
 if (S.keep && S.keep.on) return rotOn() && rows.length > 1 ? "Waits until the game you're keeping score of is over" : "The game you're keeping score of has the panel";
+if (rotOn() && !S.rotrow && !S.rotgame && (S.rotwait === "nothing" || S.rotwait === "failed")) return rows.some((r) => r.k === "effects") ? "Effects comes back in a moment" : "Nothing in your list can show. Add something else.";
+if (rotAlone(rows) && S.rotwait === "loading") return "Loading the picture";
 if (rotAlone(rows) && !S.rothold && !(S.rotgame && !S.rotrow)) return "The only one in your list, so it stays up";
 if (!rotOn()) return "Your list isn't playing. Press play to start it.";
 if (S.rotgame && !S.rotrow) return "Your list goes on after the final";
@@ -4013,7 +4035,7 @@ rotGoes = null;
 };
 mk("▲", "Move up", () => swap(i - 1), i === 0);
 mk("▼", "Move down", () => swap(i + 1), i === rows.length - 1);
-mk("✕", "Take out", () => edit((all) => all.filter((_, k) => k !== i), (at) => (at === i ? -1 : at > i ? at - 1 : at)), rows.length === 1);
+mk("✕", "Take out", () => (r.k === rotTapped && rotTap++, edit((all) => all.filter((_, k) => k !== i), (at) => (at === i ? -1 : at > i ? at - 1 : at))), rows.length === 1);
 row.append(shot, what, mv, el("u"));
 host.appendChild(row);
 });
@@ -4750,6 +4772,13 @@ return at < 0 && fx.length === shown.length && fx[j] && fx[j].e === shown[j].e ?
 const waitText = (w) => (w < 60 ? w + " s" : w < 3600 ? w / 60 + " min" : w / 3600 + (w === 3600 ? " hour" : " hours"));
 const fxOptions = (name) => { const e = ents[byName[name]]; return (e && e.option) || []; };
 const fxMade = () => S && S.fxlists !== undefined;
+const fxFill = (host) => host.querySelectorAll("select[data-names]").forEach((s) => {
+const names = fxOptions(s.dataset.names);
+if (s.options.length > 1 || !names.length) return;
+const v = s.value, held = s.options[0] || null, at = names.indexOf(v);
+names.forEach((o, k) => { if (k !== at) s.insertBefore(el("option", null, o), k < at ? held : null); });
+s.value = v;
+});
 let fxSig = "";
 const renderFxLists = () => {
 $("#fxCard").hidden = !fxMade();
@@ -4765,8 +4794,9 @@ if (document.activeElement !== pick) pick.value = String(S.fxlist || 0);
 const sig = JSON.stringify(fxLists()) + "|" + (S.fxlist || 0) + "|" + fxOptions("Effect").length + "|" +
 fxOptions("Effect Palette").length + "|" + JSON.stringify(remoteTargets()) + "|" + remotePaired;
 const host = $("#fxListCtls");
-if (sig === fxSig || (document.activeElement && host.contains(document.activeElement) &&
-document.activeElement.matches("input, select"))) return;
+if (sig === fxSig) return;
+if (document.activeElement && host.contains(document.activeElement) &&
+document.activeElement.matches("input, select")) return fxFill(host);
 fxSig = sig;
 host.innerHTML = "";
 const ls = fxLists();
@@ -4856,8 +4886,9 @@ shown = shown.map((x, k) => (k === j ? Object.assign({}, x, patch) : x));
 };
 const top = el("div", "fxrow");
 top.appendChild(el("span", "fxnum", String(j + 1)));
-top.appendChild(sel("Effect", effects, e.e, (v) => set({ e: v })));
-top.appendChild(sel("Palette", palettes, e.p, (v) => set({ p: v })));
+const names = (s, entity) => { s.dataset.names = entity; return s; };
+top.appendChild(names(sel("Effect", effects, e.e, (v) => set({ e: v })), "Effect"));
+top.appendChild(names(sel("Palette", palettes, e.p, (v) => set({ p: v })), "Effect Palette"));
 r.appendChild(top);
 const slide = (label, key) => {
 const row = el("div", "fxrow fxslide");
@@ -5940,6 +5971,9 @@ const turns = (names) => card && !card.on ? "Off: " + names + ". Turn on Show be
 : msgHolds() ? names + ". The message card holds the board between games, so they wait for it." : names;
 const between = items.filter((it) => libRules(it) & 1);
 if (between.length) row("Between games", between, turns(between.map((it) => it.n).join(", ")));
+const won = items.filter((it) => libRules(it) & (L.rules || 1) & 2);
+const wonNames = won.map((it) => it.n).join(", ");
+if (won.length) row("After your team wins", won, card && !card.on ? "Off: " + wonNames + ". Turn on Show between games above." : wonNames);
 const morning = items.filter((it) => libRules(it) & (L.rules || 1) & 4);
 if (morning.length) row("Game day morning", morning, turns(morning.map((it) => it.n).join(", ")));
 const dated = items.filter((it) => libRules(it) & 16).sort((x, y) => x.m - y.m || x.d - y.d);
@@ -6055,6 +6089,7 @@ const libOn = () => !!(L && L.present);
 let libKnown = false;   // the panel answered for it, with a library or that it has none
 const LIB_RULES = [
 { bit: 1, name: "Between games", hint: "Takes turns with your cards between games." },
+{ bit: 2, name: "After your team wins", hint: "Comes up once after the final when one of your teams wins." },
 { bit: 4, name: "Game day morning", hint: "Takes turns from 6 AM to noon on a day one of your favorites plays, until kickoff." },
 { bit: 16, name: "On a date", hint: "Has every turn between games that day, each year." },
 ];
@@ -6834,11 +6869,15 @@ try {
 w = JSON.parse(sessionStorage.getItem(WANT_KEY) || "null");
 sessionStorage.removeItem(WANT_KEY);
 } catch (_) {}
-if (w && w.want && Date.now() - w.at < 10 * 60 * 1000 && !landedAs(w.want)(S))
+const want = w && Date.now() - w.at < 10 * 60 * 1000 ? w.want : null;
+if (!want) return;
+if (!landedAs(want)(S))
 toast("The panel restarted without that change. Try again.");
-else if (w && w.want && w.want.addr && !ownDone(S, w.want.addr) && Date.now() - w.at < 10 * 60 * 1000)
-ownOutcome(w.want.addr, false).then((end) => {
-if (end === "taken") toast("Something else on your Wi-Fi uses " + w.want.addr + ".local, so that address wasn't restored.");
+else if (want.addr === "" && S.addr)
+toast("The panel kept its own address. Remove it under Name and address.");
+else if (want.addr && !ownDone(S, want.addr))
+ownOutcome(want.addr, false).then((end) => {
+if (end === "taken") toast("Something else on your Wi-Fi uses " + want.addr + ".local, so that address wasn't restored.");
 else if (end !== "ok") toast("The restored address isn't working yet. Look under Name and address.");
 fetchState(true);
 });
@@ -6966,7 +7005,7 @@ if (typeof doc.panels === "number" && took("panels")) want.panels = (doc.rows ||
 if (typeof doc.big === "string" && took("big")) want.big = doc.big;
 if (typeof doc.serpentine === "boolean" && took("serpentine")) want.serpentine = doc.serpentine;
 const size = want.panels !== undefined && (!S || want.panels !== shapeOf(S));
-if (moves && addr) want.addr = addr;
+if (moves) want.addr = addr;  // "" takes the owner's address away
 if (here) {
 waitAtHome(ownUrl(S.name), "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page opens again at " + S.name + ".local when the panel is back.", want);
 toBoard();
@@ -6980,7 +7019,7 @@ if (moves) {
 const end = await ownOutcome(addr, here);
 if (here && (end === "ok" || !end)) { location.replace(ownUrl((end && addr) || S.name) + "/" + location.hash); return; }
 backupNote(note + (end === "taken" ? " Something else on your Wi-Fi uses " + addr + ".local, so its address wasn't restored."
-: end === "unsaved" ? " The panel couldn't save its address."
+: end === "unsaved" ? (addr ? " The panel couldn't save its address." : " The panel kept its own address. Remove it under Name and address.")
 : !end ? " The panel hasn't confirmed its address yet. Look under Name and address in a minute." : ""));
 }
 toast("Settings restored");
@@ -9655,6 +9694,7 @@ if (def.onValue) def.onValue(ents[e.id].value);
 }
 if (name === "Select Page" || name === "Effect" || /^Smart board row [1-4]$/.test(name || "")) renderPage();
 if ((name === "Effect" || name === "Effect Palette") && S) renderRemote();
+if ((name === "Effect" || name === "Effect Palette") && e.option && S) renderFxLists();
 switch (name) {
 case "Game Status": if (!first) scheduleState(150, false); break;
 case "Effect playlist": if (!first && S && S.fxlists !== undefined) scheduleState(150, false); break;

@@ -1,0 +1,3 @@
+- try: At halftime of a football or basketball game of yours, open the Clock page for a minute, then go back to the Scoreboard. The Game leaders card still comes up once.
+- bench: At a final with a message, a picture or the news between games on, the Game leaders card that was up under one has the rest of its turn after it.
+- try: At halftime, send the panel a one-minute message with Show a message in Home Assistant. The Game leaders card still comes up once after it.
