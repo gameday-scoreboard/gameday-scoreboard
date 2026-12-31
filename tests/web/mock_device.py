@@ -3166,7 +3166,8 @@ def selftest():
           and lib_post(b"", {"play": "999"})[0] == 404
           and lib_post(b"", {"set": str(j["id"]), "r": "17"})[0] == 400 and item["r"] == 1
           and lib_post(b"", {"set": str(j["id"]), "r": "17", "m": "2", "d": "30"})[0] == 400
-          and lib_post(b"", {"set": str(j["id"]), "r": "2"})[0] == 400
+          and lib_post(b"", {"set": str(j["id"]), "r": "8"})[0] == 400 and item["r"] == 1
+          and lib_post(b"", {"set": str(j["id"]), "r": "3"})[0] == 200 and item["r"] == 3
           and lib_post(b"", {"set": str(j["id"]), "r": "x", "name": "Other"})[0] == 400 and item["n"] != "Other"
           and lib_post(b"", {"set": str(j["id"]), "r": "0"})[0] == 200 and item["r"] == 0
           and lib_post(b"", {"set": str(j["id"]), "r": "1"})[0] == 200 and item["r"] == 1
