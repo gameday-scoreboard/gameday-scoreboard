@@ -420,6 +420,31 @@ static void test_event_live() {
   CHECK_EQ(dal.opp_record, std::string("3-2"));
   CHECK_EQ(dal.team_leader, std::string("Prescott 1,381 yds 9 TD"));
   CHECK_EQ(dal.opp_leader, std::string("Love 1,408 yds 10 TD"));
+  // ESPN's number for the stadium, which names its flyover file: Lambeau
+  // Field's, as ESPN's scoreboard gave it on 12/31/2026. It comes as text; a
+  // number is taken too, and anything else is no number at all.
+  CHECK_EQ(dal.venue_id, 3798u);
+  CHECK_EQ(nu.venue_id, 0u);  // a document with no number
+  {
+    const std::string raw = slurp("fixtures/event_nfl_pre_dal.json");
+    const std::string was = "\"id\":\"3798\",\"fullName\"";
+    CHECK(raw.find(was) != std::string::npos);
+    struct Form {
+      const char *id;
+      uint32_t want;
+    };
+    const Form kForms[] = {{"3798", 3798},        {"\"999999999\"", 999999999}, {"\"1000000000\"", 0}, {"\"37a8\"", 0},
+                           {"\"-3798\"", 0},    {"\"\"", 0},                  {"null", 0},             {"4294967295", 0},
+                           {"\" 3798\"", 0},    {"{\"a\":1}", 0},             {"\"0\"", 0}};
+    for (const Form &f : kForms) {
+      std::string doc = raw;
+      doc.replace(doc.find(was), was.size(), std::string("\"id\":") + f.id + ",\"fullName\"");
+      GameSnapshot g;
+      CHECK(parse_event_str(doc, Sport::FOOTBALL, 6, g, "401873007"));
+      CHECK_EQ(g.venue_id, f.want);
+      CHECK_EQ(g.venue, std::string("Lambeau Field"));
+    }
+  }
   // A 128-wide board shows the records under the logos; one 64-wide panel
   // has no room, so its ticker carries them
   TickerOptions wide;
