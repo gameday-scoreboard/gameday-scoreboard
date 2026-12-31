@@ -373,8 +373,17 @@ class ScoreLog {
 
   // The score is back where it was, or past it, by a play of its own: a touchdown taken
   // off and another on the next snap. After an old copy the last play is the
-  // one that was logged, or one that didn't score.
+  // one that was logged, one that didn't score, or the other side's score since.
   static bool scored_again_(const Game &g, const GameSnapshot &cur) {
+    const auto [team, opp] = scores_(*g.back, cur);
+    const bool ours = cur.team_score > team;
+    if (ours == (cur.opp_score > opp))
+      return false;  // one play scores for one side
+    if (cur.play_id == g.back->play && !g.back->entries.empty() &&
+        g.back->entries.back().abbr != (ours ? cur.team_abbr : cur.opp_abbr))
+      return false;
+    if (cur.play_team != 0 && cur.play_team == (ours ? cur.opp_id : cur.team_id))
+      return false;
     const auto total = [](const auto &s) { return (int64_t) s.team_score + s.opp_score; };
     const int64_t up = total(cur) - total(*g.back);
     return total(cur) >= total(*g.now) && cur.play_id != 0 && cur.play_id != g.now->play && up > 0 &&

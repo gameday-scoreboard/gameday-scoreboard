@@ -938,6 +938,78 @@ static void test_broadcast_change() {
     CHECK_EQ(sq.at(8.0f).lit(0, 81, 127, 127), 0);  // three golfers, nobody under them
   }
   {
+    // Another read with the same scores, before the turn that plays the change
+    // or in the middle of it (a favorites edit asks for one): every frame is
+    // the one the page draws without it.
+    GolfBoard repeat = solo;
+    repeat.read_epoch = 500;
+    for (bool square : {true, false})
+      for (float lands : {5.0f, 3.85f}) {
+        const bool waiting = lands == 5.0f;
+        TablePage once(square, tie), twice(square, tie);
+        once.read(solo, 3.0f);
+        twice.read(solo, 3.0f);
+        if (waiting)
+          CHECK(twice.read(repeat, lands).px == once.at(lands).px);
+        once.next_turn();
+        twice.next_turn();
+        for (float t : {1.0f, 3.6f, 3.85f, 4.1f, 6.0f, 6.3f, 8.0f}) {
+          const Pic want = once.at(t);
+          if (!waiting && t == lands)
+            twice.read(repeat, t);
+          CHECK(twice.at(t).px == want.px);
+        }
+        once.next_turn();
+        twice.next_turn();
+        CHECK(twice.at(3.85f).px == once.at(3.85f).px);  // played once, not again
+        const Pic still = twice.at(3.85f);
+        CHECK(still.px == twice.at(8.0f).px);
+      }
+    // The same in the middle of the roll when the read brings a golfer from far
+    // down, as following one does, and when the next read has let them go
+    GolfBoard more = solo;
+    more.read_epoch = 500;
+    more.rows.push_back(row(30, 30, false, KOEPKA, "Koepka", "+2", "E", 9));
+    for (bool square : {true, false}) {
+      TablePage once(square, tie), twice(square, tie);
+      once.read(solo, 3.0f);
+      twice.read(solo, 3.0f);
+      once.next_turn();
+      twice.next_turn();
+      twice.read(more, 3.85f);
+      CHECK(twice.p.px == once.at(3.85f).px);
+      GolfBoard less = solo;
+      less.read_epoch = 600;
+      twice.read(less, 3.9f);
+      CHECK(twice.p.px == once.at(3.9f).px);
+      CHECK(twice.at(6.0f).px == once.at(6.0f).px);
+      // One who comes in on the table is a change of its own
+      more.rows.back() = row(1, 1, false, KOEPKA, "Koepka", "-20", "-9", 9);
+      more.read_epoch = 700;
+      twice.read(more, 6.1f);
+      CHECK(twice.ps.change);
+      more.rows.back() = row(30, 30, false, KOEPKA, "Koepka", "+2", "E", 9);
+      more.read_epoch = 500;
+      twice.in.board = &solo;
+    }
+  }
+  {
+    // Two reads before the turn that plays them: Li gets to -11 first and Penge
+    // joins at the next read, so Li keeps first place though Penge began ahead
+    GolfPageState ps;
+    const GolfBoard one = table_board(100, {row(1, 1, false, PENGE, "Penge", "-10", "-2", 5),
+                                            row(2, 2, false, LI, "Li", "-9", "-1", 5)});
+    const GolfBoard two = table_board(200, {row(1, 1, false, LI, "Li", "-11", "-3", 7),
+                                            row(2, 2, false, PENGE, "Penge", "-10", "-2", 6)});
+    const GolfBoard three = table_board(300, {row(1, 1, true, PENGE, "Penge", "-11", "-3", 7),
+                                              row(2, 1, true, LI, "Li", "-11", "-3", 8)});
+    for (const GolfBoard *b : {&one, &two, &three})
+      espn::detail::golf_take_read(ps, *b);
+    CHECK(ps.change);
+    CHECK_EQ(ps.now[ps.order[0]].id, (uint32_t) LI);
+    CHECK_EQ(ps.before[ps.order_before[0]].id, (uint32_t) PENGE);  // what the table still shows
+  }
+  {
     TablePage st(false, tie);
     const Pic even = st.at(1.0f);
     save(even, "table_tie_strip");
@@ -1002,6 +1074,7 @@ static void test_broadcast_big_tie() {
   nine.lead_n = 9;
   espn::detail::golf_take_read(ps, nine);
   CHECK(ps.change);
+  ps.change = false;  // its turn played it
   std::swap(nine.rows[0], nine.rows[4]);
   nine.read_epoch = 300;
   espn::detail::golf_take_read(ps, nine);
@@ -1115,7 +1188,12 @@ static void test_broadcast_reads() {
   b.rows[2].gone = GolfGone::LEFT;
   espn::detail::golf_take_read(ps, b);
   CHECK(ps.change);
+  // The same rows again: the change still waits, and once played doesn't come back
   b.read_epoch = 300;
+  espn::detail::golf_take_read(ps, b);
+  CHECK(ps.change);
+  ps.change = false;
+  b.read_epoch = 400;
   espn::detail::golf_take_read(ps, b);
   CHECK(!ps.change);
 }
