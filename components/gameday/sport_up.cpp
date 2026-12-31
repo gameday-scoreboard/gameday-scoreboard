@@ -297,7 +297,7 @@ void GamedayComponent::sport_tick_() {
     const uint8_t slots = this->golf_watch_slots_();
     ::espn::GolfLook golf;
     golf.known = this->golf_ != nullptr;
-    bool golf_free = false;  // a round is on that no press took down
+    bool golf_free = false;  // a round is on, by a recent read, that no press took down
     for (uint8_t s = 0; s < ::espn::kGolfSlots && this->golf_ != nullptr; s++) {
       if ((slots & (1u << s)) == 0)
         continue;
@@ -309,7 +309,7 @@ void GamedayComponent::sport_tick_() {
         continue;
       if (p.held.holds(::espn::kHeldGolf + s, ::espn::golf_round_id(b), now))
         p.golf_held |= (uint8_t) (1u << s);
-      else
+      else if (tour.fresh)
         golf_free = true;
     }
     const uint32_t held = this->ufc_held_();
@@ -323,11 +323,15 @@ void GamedayComponent::sport_tick_() {
     for (const BoardData &d : this->boards_.of)
       racing(d.series().chip, d, this->board_follows_(d), d.driver.id != 0);
 #endif
-    // What a press took down is still on for After the game, which waits for it
+    // What a press took down is still on for After the game, which waits for it,
+    // and so is one whose reads have stopped (sport_shows). The press is asked
+    // first: it holds off what was on, also when its reads come back later.
     const uint64_t f1_id = ::espn::f1_session_id(this->f1_data_.week, t, this->f1_follows_());
-    const bool f1_free = f1_id != 0 && !p.held.holds(::espn::kHeldF1, f1_id, now);
+    const bool f1_free = f1_id != 0 && !p.held.holds(::espn::kHeldF1, f1_id, now) &&
+                         ::espn::sport_shows(p.on, ::espn::kLiveF1);
     ufc = ufc && !p.held.holds(::espn::kHeldUfc,
-                               ::espn::ufc_held_id(this->ufc_.card, this->ufc_.follow, held, live), now);
+                               ::espn::ufc_held_id(this->ufc_.card, this->ufc_.follow, held, live), now) &&
+          ::espn::sport_shows(p.on, ::espn::kLiveUfc);
     if (board) {
       // The races noted as on above, less the ones the press took down: those
       // cut no film short
@@ -336,7 +340,7 @@ void GamedayComponent::sport_tick_() {
 #if RACING_BOARDS()
       for (uint8_t i = 0; i < ::espn::kBoards; i++) {
         const BoardData &d = this->boards_.of[i];
-        race = race || ((p.on.on & d.series().chip) != 0 &&
+        race = race || ((p.on.on & d.series().chip) != 0 && ::espn::sport_shows(p.on, d.series().chip) &&
                         !p.held.holds(::espn::kHeldBoards + i,
                                       ::espn::f1_session_id(d.week, t, this->board_follows_(d)), now));
       }

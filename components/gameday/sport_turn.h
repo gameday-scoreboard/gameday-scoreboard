@@ -383,9 +383,9 @@ inline void golf_look(GolfLook &g, const GolfBoard &b, bool live, bool dark, uin
 // the session or bout, 0 for none due. Golf has no id to tell one golfer's
 // round from another's, so 1. mine: the one on has a driver, golfer or fighter
 // the owner follows, not only a chip. fresh: by a read recent enough to keep a
-// dimmed night bright and an update waiting. After the game and the wake don't
-// ask: a panel they turned off over failing reads wouldn't come back for the
-// rest of the race.
+// dimmed night bright, an update waiting and the page up (sport_shows). After
+// the game and the wake don't ask: a panel they turned off over failing reads
+// wouldn't come back for the rest of the race.
 static_assert(kLiveSportsAll < (1u << kSportBits), "a new sport needs a place in SportsOn::event");
 inline void sport_note(SportsOn &s, uint8_t bit, bool shown, bool known, bool on, uint64_t due,
                        bool mine, bool fresh = true) {
@@ -406,6 +406,14 @@ inline void sport_note(SportsOn &s, uint8_t bit, bool shown, bool known, bool on
     if (bit == (1u << i))
       s.event[i] = due;
 }
+
+// Whether the Scoreboard may have the sport's page up: not for a race or a bout
+// whose last good read is too old, which would keep the owner's teams off with
+// a page that has nothing to show. Its reads go on with the page down, and the
+// first that works brings it back. A race's result isn't on, so it is never
+// old. Golf asks each tour (GolfLook::fresh): one's failing reads don't take
+// another's round down.
+inline bool sport_shows(const SportsOn &s, uint8_t bit) { return (s.old & bit) == 0; }
 
 // sport_note for golf, whose followed golfers can be on several tours. on:
 // the page is up. known: every tour's read is recent. One tour's round can
