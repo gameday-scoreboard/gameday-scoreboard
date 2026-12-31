@@ -339,6 +339,7 @@ test("a list read that times out after a later one got through doesn't call the 
   await page.clock.install();
   await page.goto("/#pictures");
   await expect(page.locator("#libCount")).toHaveText("Yours (2)");
+  await stopClock(page);
   let reads = 0;
   // The read after the first delete is never answered.
   await page.route("**/gameday/library?_=*", (route) => { if (reads++) return route.fallback(); });
