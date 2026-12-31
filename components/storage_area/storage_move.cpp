@@ -85,15 +85,16 @@ static ota::UpdateLock g_lock;  // no update may start while the slots move
 static const char *const NVS_NAMESPACE = "storage";
 static const char *const NVS_KEY = "move";
 
-static uint32_t load_note() {
+// False when it couldn't be read, which isn't the same as no tries yet.
+static bool load_note(uint32_t &v) {
   nvs_handle_t h;
-  uint32_t v = 0;
-  if (nvs_open(NVS_NAMESPACE, NVS_READONLY, &h) != ESP_OK)
-    return 0;
-  if (nvs_get_u32(h, NVS_KEY, &v) != ESP_OK)
-    v = 0;
-  nvs_close(h);
-  return v;
+  v = 0;
+  esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READONLY, &h);
+  if (err == ESP_OK) {
+    err = nvs_get_u32(h, NVS_KEY, &v);
+    nvs_close(h);
+  }
+  return err == ESP_OK || err == ESP_ERR_NVS_NOT_FOUND;
 }
 
 static bool save_note(uint32_t v) {
@@ -126,8 +127,9 @@ static void free_copy() {
 
 // What tries p again, for a move that stopped or can't begin.
 static MoveStopped tries_again(MovePlan p) {
-  return move_may_try(load_note(), (uint32_t) App.get_build_time(), p) ? MoveStopped::NEXT_START
-                                                                       : MoveStopped::NEXT_UPDATE;
+  uint32_t note;
+  return !load_note(note) || move_may_try(note, (uint32_t) App.get_build_time(), p) ? MoveStopped::NEXT_START
+                                                                                    : MoveStopped::NEXT_UPDATE;
 }
 
 // Stops until the next start, with the panel as it was: on the old map,
@@ -165,7 +167,8 @@ static MovePlan plan(const esp_partition_t *run) {
 // back to the firmware in the other slot.
 static bool start_is_good(const esp_partition_t *run) {
   esp_ota_img_states_t img = ESP_OTA_IMG_UNDEFINED;
-  return esp_ota_get_state_partition(run, &img) != ESP_OK || img != ESP_OTA_IMG_PENDING_VERIFY;
+  const bool read = esp_ota_get_state_partition(run, &img) == ESP_OK;
+  return start_good(read, img == ESP_OTA_IMG_PENDING_VERIFY, millis());
 }
 
 enum class InFlash : uint8_t {
@@ -304,7 +307,9 @@ static void copy_some() {
 void StorageComponent::move_setup_() {
   g_table = this->table_;
   const esp_partition_t *run = esp_ota_get_running_partition();
-  const uint32_t note = load_note(), build = (uint32_t) App.get_build_time();
+  const uint32_t build = (uint32_t) App.get_build_time();
+  uint32_t note;
+  const bool counted = load_note(note);
   const MovePlan p = g_table == nullptr || run == nullptr ? MovePlan::REFUSED : plan(run);
   if (p == MovePlan::REFUSED) {
     ESP_LOGW(TAG, "This panel's flash map can't take a storage area over Wi-Fi, or couldn't be read");
@@ -316,6 +321,11 @@ void StorageComponent::move_setup_() {
     return;
   }
   g_plan = p;
+  if (!counted) {
+    ESP_LOGW(TAG, "Adding the storage area: couldn't read how often it was tried; the next start tries again");
+    g_stopped = MoveStopped::NEXT_START;
+    return;
+  }
   if (!move_may_try(note, build, p)) {
     ESP_LOGW(TAG, "Adding the storage area didn't work in %u tries; the next update tries again",
              move_tries(note, build));
@@ -331,7 +341,8 @@ static void begin() {
   const uint32_t build = (uint32_t) App.get_build_time();
   // Counted before anything is written, so a try that ends in a crash or a
   // power cut counts too.
-  if (!save_note(move_note(build, move_tries(load_note(), build) + 1))) {
+  uint32_t note;
+  if (!load_note(note) || !save_note(move_note(build, move_tries(note, build) + 1))) {
     fail("counting the try", ESP_FAIL);
     return;
   }
