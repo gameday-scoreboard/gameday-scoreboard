@@ -552,6 +552,30 @@ static void move_plan() {
   t = now;
   put(t, 2, 0, 0x10, 0x20000, 0xFB0000);
   check(plan(t, to, 0x20000, len, flash) == MovePlan::REFUSED, "a first slot at another place");
+  // A partition of the builder's own, in the room two smaller slots leave
+  // before the settings.
+  Table small = now;
+  put(small, 2, 0, 0x10, 0x10000, 0xA00000);
+  put(small, 3, 0, 0x11, 0xA10000, 0xA00000);
+  check(plan(small, to, 0x10000, len, flash) == MovePlan::WRITE, "smaller slots with nothing else in the map");
+  t = small;
+  put(t, 5, 1, 0x82, 0x1410000, 0x100000);
+  check(plan(t, to, 0x10000, len, flash) == MovePlan::REFUSED, "a file system the move doesn't know");
+  t = small;
+  put(t, 5, 1, 0x02, 0x1410000, 0x10000);
+  check(plan(t, to, 0x10000, len, flash) == MovePlan::REFUSED, "a second partition of settings");
+  t = small;
+  put(t, 5, 0, 0x12, 0x1410000, 0x100000);
+  check(plan(t, to, 0x10000, len, flash) == MovePlan::REFUSED, "a third firmware slot");
+  t = small;
+  put(t, 5, 0x40, 0x00, 0x1410000, 0x10000);
+  check(plan(t, to, 0x10000, len, flash) == MovePlan::REFUSED, "a type of partition the builder made up");
+  // Whether this start is known to be good.
+  check(!start_good(true, true, 10 * kGoodStartMs), "still to be marked good, however long it has run");
+  check(start_good(true, false, 0), "marked good, or it needs no mark");
+  check(!start_good(false, false, 30 * 1000), "no answer in the first minute: not yet");
+  check(!start_good(false, false, kGoodStartMs - 1), "no answer: not before three minutes");
+  check(start_good(false, false, kGoodStartMs), "no answer, and it ran for three minutes");
   // Six entries; the rest is 0xFF, which an erase leaves.
   check(table_used(to.data()) == 6 * kTableEntry, "the bytes a table uses");
   check(table_used(Table(kTableBytes, 0xFF).data()) == 0, "an erased table uses none");
