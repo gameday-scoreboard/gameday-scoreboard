@@ -8654,6 +8654,8 @@ const SWITCHES = {
   catchup: { at: "display/missed" },
   opp: { at: "display/celebrations" },
   bigplays: { at: "display/celebrations" },
+  stadium: { at: "display/celebrations" },
+  stadiumkick: { at: "display/celebrations" },
   countdown: { at: "display/turns", state: OLD_CARDS },
   gameleaders: { at: "display/turns", state: OLD_CARDS },
   top25: { at: "display/turns", state: OLD_CARDS },
@@ -8699,6 +8701,41 @@ for (const [key, row] of Object.entries(SWITCHES)) {
     await expect(sw).toHaveAttribute("aria-checked", String(was));
     // Each tap posted its own key alone, once.
     expect((await sets(request)).filter((q) => key in q)).toEqual([{ [key]: first }, { [key]: second }]);
+  });
+}
+
+// ---- 3D stadium flyover (components/gameday/stadium_keep.h) ---------------
+test("stadium flyover: off hides Before kickoff and keeps its pick", async ({ page, request }) => {
+  await reset(request, { stadium: true, stadiumkick: false, panels: 2, rows: 1 });
+  await page.goto("/");
+  await settingsIn(page);
+  await open(page, "display/celebrations");
+  const main = page.locator('.sw[data-set="stadium"]'), kick = page.locator('.sw[data-set="stadiumkick"]');
+  await expect(main).toHaveAttribute("aria-checked", "true");
+  await expect(kick).toBeVisible();
+  await expect(kick).toHaveAttribute("aria-checked", "false");
+  await main.click();
+  await expectSet(request, { stadium: "0" });
+  await expect(kick).toBeHidden();
+  expect((await deviceState(request)).stadiumkick).toBe(false);
+  await main.click();
+  await expectSet(request, { stadium: "1" });
+  await expect(kick).toBeVisible();
+  await expect(kick).toHaveAttribute("aria-checked", "false");
+  // Nothing was posted for the switch under it.
+  expect((await sets(request)).filter((q) => "stadiumkick" in q)).toEqual([]);
+});
+
+for (const [panels, rows, fits] of [[2, 1, true], [1, 1, false], [3, 1, false], [4, 1, false], [2, 2, false]]) {
+  test(`stadium flyover: ${panels} wide, ${rows} tall ${fits ? "has no size note" : "says which size it is for"}`, async ({ page, request }) => {
+    await reset(request, { panels, rows });
+    await page.goto("/");
+    await settingsIn(page);
+    await open(page, "display/celebrations");
+    await expect(page.locator('.sw[data-set="stadium"]')).toBeVisible();
+    const note = page.locator("#stadiumSize");
+    if (fits) await expect(note).toBeHidden();
+    else await expect(note).toHaveText("For a panel two modules wide (128x64). Other sizes show the scoreboard as always.");
   });
 }
 

@@ -1,6 +1,6 @@
 ---
 title: "Football: NFL and college"
-description: "What the panel shows for an NFL or college football game: the next-game card, the live board, the scoring splashes, halftime and the final."
+description: "What the panel shows for an NFL or college football game: the next-game card, the 3D stadium flyover before kickoff, the live board, the scoring splashes, halftime and the final."
 sidebar:
   order: 5
 ---
@@ -31,6 +31,28 @@ The day changes at midnight in the panel's timezone, so a game that read "Tomorr
 After the odds, the ticker also shows each team's passing leader for the season with yards and touchdowns, like "Prescott 1,381 yds 9 TD", when ESPN has one. Early in the season, before a team has a passing line, it shows the rushing or receiving leader instead. **Pre-game season leaders** on the device page turns them off.
 
 On a single 64x64 panel, which has no room for the records under the logos, the ticker shows both teams' records after the kickoff time, like "DAL 2-3, GB 3-2".
+
+## 3D stadium flyover
+
+Five minutes before an NFL kickoff, the panel leaves the next-game card and flies a camera over the city at night to the stadium the game is played in. The camera stops over the stadium and stays there until the game starts. The stadium glows in the home team's color (its second color when the first is too dark to light anything, like Dallas navy), cars move along the roads around it, and the line under the picture has the matchup and the minutes and seconds to kickoff, like "NYG @ DAL" and "4:59". When the game starts the scoreboard takes over.
+
+Each stadium's flyover is one small file, about a quarter of a megabyte, that the panel downloads from our server half an hour before kickoff and lets go when the game starts. Nothing is downloaded for a game the panel isn't about to show. The stadium follows the game, so a game moved to another stadium shows that one.
+
+The flyover plays:
+
+- for NFL games, on a panel two modules wide (128x64)
+- at stadiums that have a flyover: AT&T Stadium (Arlington), Arrowhead Stadium (Kansas City), U.S. Bank Stadium (Minneapolis) and Lumen Field (Seattle)
+- when the game on the board is the one about to kick off. With two favorites kicking off at the same time and taking turns on the board, the first one's stadium shows on its turns and the other game keeps its next-game card
+
+At any other stadium, on any other panel size, or when the file can't be downloaded, the panel shows the next-game card as always, with no message. A game ESPN still lists as not started 15 minutes after its kickoff time gets the card back too.
+
+The flyover waits for a setup walkthrough or a preview from the app to finish, and for the panel's address or Wi-Fi setup screen to go. While it is up, **Try it** and **Celebrate** say no, as they do on another page, and your message and pictures between games wait for the board.
+
+It gets out of the way when the panel has something to tell you. Another favorite scores: the stadium steps aside for the five seconds of the [Score banner](/using/favorites/). Wi-Fi drops: the Wi-Fi screen shows as usual. The panel can't read the scores: the board comes back with its line saying why. A banner you send to the panel shows over the stadium.
+
+**3D stadium flyover** under **Celebrations** on the device page's Display tab turns it off, and no stadium file is downloaded while it is off. **Before kickoff** under it is the flyover described here; it hides while the main switch is off and keeps its setting. Both are on to start.
+
+The streets and building outlines are map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/). The cars are decoration, not live traffic.
 
 ## During the game
 

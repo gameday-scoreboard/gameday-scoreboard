@@ -42,6 +42,8 @@
   "opp": true,
   "celebrate": 2,
   "bigplays": true,
+  "stadium": true,
+  "stadiumkick": true,
   "best": false,
   "bootaddr": true,
   "night": true,

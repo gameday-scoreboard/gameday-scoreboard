@@ -65,7 +65,7 @@ curl -X POST -d "" "http://PANEL-IP/gameday/set?panels=2x2"
 | `404`, `{"error":"unknown route"}` | The request went as a GET, which is what a browser's address bar sends, or the address has a typo. `/gameday/set` and `/gameday/action` only take a POST. | Use one of the commands above. Check the spelling after `/gameday/`. |
 | `400`, `{"error":"nothing to set"}` | The request named no key `/gameday/set` knows, like a misspelled key or one from the settings backup that isn't a set key. | Check the key against [the list below](#settings-gamedayset). |
 | `200`, `{"ok":true}`, but nothing changed | The key was right and its value wasn't: a word the panel doesn't have, a team it doesn't know or a number that isn't a whole number. The panel skips that one key and applies the rest. | Read the setting back from `/gameday/state` to see whether it took. |
-| `409`, with the reason in `why` | The panel can't do that right now, and nothing in the request was applied. Only `celebnow`, `rotgo` and `rothold` answer this way. `dark`: the screen is off. `celebnow` has three more: `off` (**Celebrations** is **Off**), `live` (a game is live on the board) and `page` (another page is up). | Fix what `why` names, then try again. Send your other settings in their own request. |
+| `409`, with the reason in `why` | The panel can't do that right now, and nothing in the request was applied. Only `celebnow`, `rotgo` and `rothold` answer this way. `dark`: the screen is off. `celebnow` has three more: `off` (**Celebrations** is **Off**), `live` (a game is live on the board) and `page` (another page is up, or the 3D stadium flyover has the screen). | Fix what `why` names, then try again. Send your other settings in their own request. |
 | `403`, `This panel doesn't answer to that name` | The address is a name with a dot in it that isn't the panel's own, like `scoreboard.lan`. | Use the panel's IP address or its `gameday-xxxxxx.local` name. |
 | `403` with no message, or `not from this network` | The request came from a web page that isn't the panel's own. | Send it from a script, a command or the device page. |
 | `Could not resolve host`, or another error saying the name wasn't found | The computer can't find `gameday-xxxxxx.local`. | Use the panel's IP address. |
@@ -208,7 +208,9 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `opp` | `1` or `0` | **Opponent scores too**. |
 | `celebrate` | `0` off, `1` subtle, `2` full | **Celebrations**. |
 | `bigplays` | `1` or `0` | **Big plays**. |
-| `celebnow` | A team, like `nfl:6`, or `panel` | Plays that team's score celebration now, like **Try it**. `panel` plays the panel's own. While the panel can't play one (Celebrations off, the screen dark, a live game up, or another page, a golf round, race or fight, or two or four games up in place of the board), it answers `409` with the reason. |
+| `stadium` | `1` or `0` | **3D stadium flyover**. |
+| `stadiumkick` | `1` or `0` | **Before kickoff** under **3D stadium flyover**. It keeps its value while `stadium` is `0`. |
+| `celebnow` | A team, like `nfl:6`, or `panel` | Plays that team's score celebration now, like **Try it**. `panel` plays the panel's own. While the panel can't play one (Celebrations off, the screen dark, a live game up, or another page, a golf round, race or fight, or two or four games up in place of the board, or the 3D stadium flyover before a kickoff), it answers `409` with the reason. |
 
 ### Between games
 

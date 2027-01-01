@@ -38,6 +38,12 @@ share their source under the same license.
   [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/),
   not GPLv3. Their runways are from [OurAirports](https://ourairports.com/data/),
   which is in the public domain.
+- **Stadium flyover data is ODbL.** The flyover files the panel downloads
+  for the 3D stadium flyover (`components/gameday/stadium_fly.h` reads
+  them) are pictures and road lines made from OpenStreetMap, (c)
+  OpenStreetMap contributors, and are under the
+  [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/),
+  not GPLv3. No file is in this repository.
 - **F1 circuit data is ODbL.** The circuit outlines in
   `scripts/data/f1/circuits.json` and `components/gameday/f1_circuits.h`
   come from OpenStreetMap, (c) OpenStreetMap contributors, and are under

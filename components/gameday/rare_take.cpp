@@ -88,7 +88,7 @@ void GamedayComponent::rare_tick_() {
   in.wifi = !network::is_connected() || (nets != nullptr && nets->in_setup()) ||
             ::espn::msg_trouble(misses, this->captive_,
                                 ::espn::clock_late(this->clock_set_(), this->since_join_ms_()));
-  in.busy = this->fl_on_ || this->keep_up() || this->preview_on() || ::espn::walk_shown(this->walk_.walk) ||
+  in.busy = this->fl_on_ || this->keep_up() || this->fly_covers() || this->preview_on() || ::espn::walk_shown(this->walk_.walk) ||
             (this->splash_ms_ != 0 && now - this->splash_ms_ < this->splash_hold_ms_);
 #ifdef USE_STORAGE_AREA
   in.busy = in.busy || this->library_tapped_();  // a picture row of the owner's list is a page like any other

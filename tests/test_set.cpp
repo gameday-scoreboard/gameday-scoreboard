@@ -91,6 +91,7 @@ struct Settings {
   bool bootaddr{true}, autoupd{false}, beta{false}, countdown{true}, top25{true}, news{false}, gameleaders{true};
   uint16_t cards_off{0};  // the Between games list's other cards (cards.h)
   bool field{true}, winbar{true}, spark{true}, bigplays{true};
+  bool stadium{true}, stadiumkick{true};  // 3D stadium flyover and its Before kickoff
   std::string cdname;
   uint32_t cdymd{0};
   TeamRef favs[16];
@@ -398,6 +399,8 @@ void load(Settings &s, JsonObjectConst o) {
   flag("winbar", s.winbar);
   flag("spark", s.spark);
   flag("bigplays", s.bigplays);
+  flag("stadium", s.stadium);
+  flag("stadiumkick", s.stadiumkick);
   flag("bootaddr", s.bootaddr);
   flag("autoupd", s.autoupd);
   flag("beta", s.beta);
@@ -666,6 +669,8 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::WINBAR: s.winbar = op.on; break;
     case SetKind::SPARK: s.spark = op.on; break;
     case SetKind::BIGPLAYS: s.bigplays = op.on; break;
+    case SetKind::STADIUM: s.stadium = op.on; break;
+    case SetKind::STADIUM_KICK: s.stadiumkick = op.on; break;
     case SetKind::FX_LISTS: {
       // set_fx_lists_: the one playing follows fx_after_edit and keeps its place.
       FxList before{};
@@ -972,6 +977,8 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["teamask"] = s.teamask;
   doc["spark"] = s.spark;
   doc["bigplays"] = s.bigplays;
+  doc["stadium"] = s.stadium;
+  doc["stadiumkick"] = s.stadiumkick;
   doc["bootaddr"] = s.bootaddr;
   doc["autoupd"] = s.autoupd;
   doc["beta"] = s.beta;

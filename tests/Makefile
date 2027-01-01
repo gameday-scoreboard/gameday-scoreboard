@@ -82,6 +82,8 @@ TEST_PROGRAMS += build/test_png
 # the address sanitizer, which stops on a file that sends the drawing outside
 # its memory.
 TEST_PROGRAMS += build/test_stadium_fly build/test_stadium_fly_asan
+# Which stadium's file is read and when the flyover is up (stadium_keep.h).
+TEST_PROGRAMS += build/test_stadium_keep
 # The PWHL and women's college hockey.
 TEST_PROGRAMS += build/test_womens_hockey
 # The soccer leagues past MLS, the Premier League and the NWSL.
@@ -170,6 +172,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_read_pace
 	./build/test_stadium_fly
 	./build/test_stadium_fly_asan
+	./build/test_stadium_keep
 	./build/test_reply_end
 	./build/test_forwarded_read
 	./build/test_cert_trust
@@ -658,6 +661,9 @@ STADIUM_FLY_DEPS = test_stadium_fly.cpp miniz.c $(wildcard ../components/gameday
 build/test_stadium_fly: $(STADIUM_FLY_DEPS) build/miniz.o
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_stadium_fly.cpp build/miniz.o -o $@ $(LDFLAGS)
+build/test_stadium_keep: test_stadium_keep.cpp build/miniz.o $(addprefix ../components/gameday/,stadium_keep.h stadium_fly.h poll_timing.h psram.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all test_stadium_keep.cpp build/miniz.o -o $@
 build/test_stadium_fly_asan: $(STADIUM_FLY_DEPS)
 	@mkdir -p build
 	$(CC) -O1 -g -fno-omit-frame-pointer -fsanitize=address -c miniz.c -o build/miniz_stadium_asan.o

@@ -244,6 +244,9 @@ struct GameSnapshot {
   std::string drive;
   int8_t team_win_pct{-1};
   std::string odds, over_under, tv, venue;
+  // ESPN's number for the venue, 0 when it gives none: the name of the
+  // stadium's flyover file (stadium_keep.h).
+  uint32_t venue_id{0};
   // The last play's details, for the scoring log (score_log.h): ESPN's play
   // type ("Rushing Touchdown", "Field Goal Good"), its points, its yards, the
   // side's team id and the first player named ("J. Grier").

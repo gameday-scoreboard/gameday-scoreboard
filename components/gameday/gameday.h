@@ -90,6 +90,7 @@
 #include "last_live.h"
 #include "leaderboards.h"
 #include "keep_score.h"
+#include "stadium_keep.h"
 #include "league_prefs.h"
 #include "line_score.h"
 #include "live_scan.h"
@@ -566,6 +567,19 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // What did I miss: the scores since the owner last looked, played over a
   // live football game (catchup.h), off by default.
   bool catchup_on() const { return (this->prefs8_.ticker & TICK8_CATCHUP) != 0; }
+  // 3D stadium flyover (stadium_keep.h): the main switch, and Before kickoff
+  // under it, which keeps its pick while the main one is off. Both on by
+  // default, so a set bit is off.
+  bool fly_on() const { return (this->prefs8_.ticker & TICK8_NOFLY) == 0; }
+  bool fly_kickoff() const { return (this->prefs8_.ticker & TICK8_NOFLYKICK) == 0; }
+  void set_fly(bool on) { this->set_ticker8_(TICK8_NOFLY, !on); }
+  void set_fly_kickoff(bool on) { this->set_ticker8_(TICK8_NOFLYKICK, !on); }
+  // The flyover is up (stadium_screen.cpp): not over the button's screens,
+  // the FCC information or setup, as Keep score (gameday-common.yaml).
+  void fly_busy(bool busy) { this->fly_.busy = busy; }
+  // The flyover's picture is over the board, so what the board puts up
+  // under it (a celebration, a card's turn, a rare plane) is seen by nobody.
+  bool fly_covers() const { return this->fly_.up && this->fly_.box != nullptr; }
   // Live games follows the best game on (best_game.h) rather than a random one.
   bool best_game() const { return ::espn::best_game_on(this->prefs8_.live); }
   // Football's field strip (game_viz.h) and the win chance line on the
@@ -1348,6 +1362,51 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::Celebration *show{nullptr};  // the win's confetti, while it plays
   };
   KeepScreen &keep_{psram_object<KeepScreen>()};
+  // The 3D stadium flyover (stadium_keep.h, stadium_screen.cpp), in PSRAM
+  // like the setup screen: only the reference is in internal RAM.
+  struct FlyScreen {
+    ::espn::FlyKeep keep;  // the main loop's only
+    // One read of a stadium's file. The main loop fills venue and until and
+    // starts the job; the fetch task writes the rest while the job runs; the
+    // main loop reads it once the job is done (job_done_), as it does job_.
+    struct Read {
+      uint32_t venue{0};
+      int64_t until{0};
+      ::espn::PsBytes bytes;
+      ::espn::FlyFile file;  // of bytes, when ok
+      bool ok{false};
+      bool bad{false};  // it came whole and isn't a file this screen can use
+      int status{0};
+      uint32_t wait_ms{0};  // the server's Retry-After
+    } read;
+    // Everything below is the main loop's only.
+    ::espn::FlyGame game;  // the board's game at the last look
+    int64_t epoch{0};      // the time then, 0 with no clock
+    uint32_t want{0};      // the stadium to hold now (fly_wanted)
+    bool up{false};        // the flyover has the screen
+    bool shown{false};     // and its picture is on it (stadium_up in the state)
+    uint32_t stated{0};    // held and up as /gameday/state last said them
+    bool busy{false};      // a held button, the FCC information, setup, the Wi-Fi screen or a Score banner has it
+    bool ask{false};       // a Score banner just went up: ask the pages now, not at the next half second
+    uint32_t look_ms{0}, asked_ms{0}, frame_ms{0}, px_tried_ms{0};
+    // The game the camera has flown in for, so it flies in once a game: the
+    // board coming back to it finds the camera already there.
+    uint32_t flown_venue{0};
+    int64_t flown_kick{0};
+    uint32_t start_ms{0};  // when the fly-in began
+    ::espn::F1Frame frame;  // too big for the loop task's stack
+    ::espn::FlyWork *work{nullptr};
+    lv_obj_t *box{nullptr}, *canvas{nullptr};
+    uint16_t *px{nullptr};
+  };
+  FlyScreen &fly_{psram_object<FlyScreen>()};
+  void fly_tick_();
+  void fly_draw_(uint32_t now);
+  void fly_down_();
+  void start_fly_job_();
+  void run_fly_job_();
+  void apply_fly_job_();
+  void fly_failed_();
   void load_keep_();
   void save_keep_();
   void keep_found_set_(const ::espn::KeepFound &f);  // and into RTC memory, for a restart during the game
@@ -1797,6 +1856,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   static constexpr uint8_t TICK8_NOLEADERS = 4;
   static constexpr uint8_t TICK8_SCORES = 8;  // other games' scores on the ticker, off by default
   static constexpr uint8_t TICK8_CATCHUP = 16;  // What did I miss, off by default
+  // 3D stadium flyover and its Before kickoff, on by default: set means off.
+  static constexpr uint8_t TICK8_NOFLY = 32;
+  static constexpr uint8_t TICK8_NOFLYKICK = 64;
   void set_ticker8_(uint8_t f, bool on);
   // The countdown card's settings (countdown.h), in their own blob. A panel
   // without it has the next game's countdown on and no custom one.
@@ -3143,6 +3205,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t games_away{0};
     uint8_t games_league{0};
     const char *games_comp{nullptr};
+    // A stadium's flyover file (stadium_screen.cpp), read into fly_.read
+    bool need_fly{false};
     // A football game's scores for What did I miss (catchup.h), read into catchup
     bool need_catchup{false};
     bool catchup_ok{false};

@@ -40,6 +40,7 @@ A backup from another panel leaves this panel's nickname, its own address and it
 - **Team records** and **Game leaders**
 - The **Field and win chance** switches, like **Field strip** and **Win chance**
 - **Celebrations** (Off, Subtle or Full), and **Big plays**
+- **3D stadium flyover** and **Before kickoff**
 - The timezone, and whether it follows your browser
 - The night schedule: its times, whether the panel dims or goes dark, and the night brightness
 - **Turn on for the game**, its **Turns on** time, **After the final**, **Holiday effects** and **Games take over**
