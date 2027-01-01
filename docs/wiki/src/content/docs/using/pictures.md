@@ -142,6 +142,10 @@ Every rule needs **Show between games** on. The rules that take turns play in th
 The iPhone app sets the same rules. On the **Pictures** tab, tap a picture and find **When it plays**. The line under each tile says its rules, in place of PNG or GIF. **When they play** is on the **Display** tab after **Between games**, read only: tap a row to open its picture, and if several pictures share the rule, pick one from the list. **Edit fit** keeps the picture's rules.
 
 :::note[Coming in the next app update]
+On iPhone, **When it plays** has **Between games**, **Game day morning** and **On a date** for now. **After your team wins**, **A time of day** and **Pin as the idle screen** get their switches there too.
+:::
+
+:::note[Coming in the next app update]
 The Android app sets the same rules, and its list on the **Display** tab is **What plays when**.
 :::
 
