@@ -11256,12 +11256,12 @@ test("the list: a tapped picture is said to stay up once it has loaded, and one 
     library: { present: true, items: [{ id: 7, n: "Buddy", k: "gif", w: 128, h: 64, f: 4, b: 900 }] } } });
   // The panel's answers after the tap, the last one for good.
   let answers = [];
-  let row = 0;  // the answers are for this row alone; 0 is whichever is up
   let looks = 0;
   await page.route("**/gameday/state*", async (route) => {
     const response = await route.fetch();
     const doc = await response.json();
-    if (doc.rothold && answers.length && (!row || doc.rotrow === row)) {
+    // Buddy is row 2, and the answers are for it alone: Weather kept up gets the mock's own.
+    if (doc.rothold && doc.rotrow === 2 && answers.length) {
       Object.assign(doc, answers[0]);
       looks++;
       if (answers.length > 1) answers.shift();
@@ -11271,7 +11271,6 @@ test("the list: a tapped picture is said to stay up once it has loaded, and one 
   const said = page.locator("#toast");
   const tap = async (...next) => {
     answers = next;
-    row = 0;
     looks = 0;
     await page.getByRole("button", { name: "Keep Buddy up" }).click();
   };
@@ -11296,7 +11295,6 @@ test("the list: a tapped picture is said to stay up once it has loaded, and one 
   await expect.poll(() => looks).toBeGreaterThan(1);
   // Buddy goes on loading until Weather is up. Were its answers dropped here, a
   // look landing before the tap would find it loaded, and the page would say so.
-  row = 2;
   await page.getByRole("button", { name: "Keep Weather up" }).click();
   await expect(said).toHaveText("Weather stays up until you press play");
   for (let n = 0; n < 2; n++) {
