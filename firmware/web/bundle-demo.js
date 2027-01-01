@@ -6352,7 +6352,7 @@ libSync();
 toast(NO_ANSWER);
 return;
 }
-const c = change(latest());
+const c = change(latest(), true);  // true: this is the one that is sent
 const why = await libSet(id, c);
 libSaves++;
 if (!why) Object.assign(latest(), withChange({}, c));
@@ -6373,9 +6373,13 @@ for (const x of rules) {
 q("r" + x.bit).onclick = () => {
 const on = !(libRules(shown()) & x.bit);
 const now = new Date();  // the day of the tap: the change may wait past midnight
-save((p) => {
+let at;  // A time of day's first time: see below
+save((p, sending) => {
 const r = on ? libRules(p) | x.bit : libRules(p) & ~x.bit;
-if (x.bit === 8 && on && !p.t) { const c = libPanelClock(new Date()); return { r, t: (c.h * 60 + c.m + (c.s >= 50 ? 2 : 1)) % 1440 }; }
+if (x.bit === 8 && on && !p.t) {
+if (sending || at === undefined) { const c = libPanelClock(new Date()); at = (c.h * 60 + c.m + (c.s >= 50 ? 2 : 1)) % 1440; }
+return { r, t: at };
+}
 if (x.bit !== 16 || !on || p.d) return { r };
 return { r, m: now.getMonth() + 1, d: now.getDate() };
 });

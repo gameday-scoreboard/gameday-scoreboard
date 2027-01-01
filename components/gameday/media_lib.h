@@ -422,6 +422,7 @@ struct LibTime {
   // lib_day_number() * kLibMinutes + the minute of the day. -1 until the
   // clock is first read.
   int32_t cur{-1};
+  int32_t last{-1};   // the clock at the last step, counted the same way
   uint32_t after{0};  // the last of that minute's pictures dealt with, 0 before the first
 
   enum class Do : uint8_t { NONE, WAIT, SHOW, LATE };
@@ -440,10 +441,11 @@ struct LibTime {
   // jumped ahead by more than twice that passes the gap over (an hour that
   // is skipped doesn't play).
   Turn turn(const LibItem *items, int n, int32_t now, bool free) {
-    if (this->cur < 0 || this->cur - now > kLibTimeLate || now - this->cur > 2 * kLibTimeLate) {
+    if (this->last < 0 || this->last - now > kLibTimeLate || now - this->last > 2 * kLibTimeLate) {
       this->cur = now;
       this->after = 0;
     }
+    this->last = now;
     for (; this->cur <= now; this->cur++, this->after = 0) {
       const uint16_t minute = (uint16_t) (this->cur % kLibMinutes);
       const int k = lib_time_next(items, n, this->after, minute);

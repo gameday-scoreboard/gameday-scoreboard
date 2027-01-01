@@ -973,6 +973,18 @@ static void test_time() {
   CHECK(is(turn(back, at(119), true, early, 1), Do::NONE, 0));
   CHECK(is(turn(back, at(60), true, early, 1), Do::NONE, 0));  // 2:00 AM is 1:00 AM again
   CHECK(is(turn(back, at(90), true, early, 1), Do::SHOW, 96));
+  // Set back by kLibTimeLate, counted from the clock's last reading and
+  // not from the minute looked at next: nothing again. A minute more is a
+  // new start.
+  LibTime fixed;
+  CHECK(is(turn(fixed, at(89), true, early, 1), Do::NONE, 0));
+  CHECK(is(turn(fixed, at(90), true, early, 1), Do::SHOW, 96));
+  CHECK(is(turn(fixed, at(94), true, early, 1), Do::NONE, 0));
+  CHECK(is(turn(fixed, at(89), true, early, 1), Do::NONE, 0));  // five minutes back
+  CHECK(is(turn(fixed, at(90), true, early, 1), Do::NONE, 0));
+  CHECK(is(turn(fixed, at(95), true, early, 1), Do::NONE, 0));
+  CHECK(is(turn(fixed, at(89), true, early, 1), Do::NONE, 0));  // six
+  CHECK(is(turn(fixed, at(90), true, early, 1), Do::SHOW, 96));
   // They go forward at 2 AM: 2:30 AM never comes, and its picture waits a day.
   LibItem skipped[1] = {timed(97, LIB_TIME, 150)};
   LibTime ahead;
@@ -1692,7 +1704,7 @@ static void test_try_lookups() {
     CHECK(s.try_next_with(0, LIB_WIN, untouched) == -1 && untouched.id == 7);
     LibTime kept = clock;
     CHECK(!s.try_time_turn(clock, five + 1440, true, turn, untouched) && untouched.id == 7 && clock.cur == kept.cur &&
-          clock.after == kept.after);
+          clock.last == kept.last && clock.after == kept.after);
     CHECK(s.count() == 2);  // count() takes no lock
   }
   s.remove(ia);

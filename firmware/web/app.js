@@ -7010,7 +7010,7 @@ const homeColleges = (state) => {
           toast(NO_ANSWER);
           return;
         }
-        const c = change(latest());
+        const c = change(latest(), true);  // true: this is the one that is sent
         const why = await libSet(id, c);
         libSaves++;
         if (!why) Object.assign(latest(), withChange({}, c));
@@ -7034,16 +7034,22 @@ const homeColleges = (state) => {
       q("r" + x.bit).onclick = () => {
         const on = !(libRules(shown()) & x.bit);
         const now = new Date();  // the day of the tap: the change may wait past midnight
-        save((p) => {
+        let at;  // A time of day's first time: see below
+        save((p, sending) => {
           const r = on ? libRules(p) | x.bit : libRules(p) & ~x.bit;
           // A time of day starts a minute from now until another time is picked
           // (midnight is 0, as is no time yet), so the owner sees it come up.
           // Late in a minute it is the one after: the panel looks at each
           // minute once, and the save could land after the next has begun.
-          // By the panel's clock: its zone may be one picked by hand. Read as
-          // the change is worked out, not at the tap: it may wait behind
-          // earlier saves, and a minute from the tap could be past by then.
-          if (x.bit === 8 && on && !p.t) { const c = libPanelClock(new Date()); return { r, t: (c.h * 60 + c.m + (c.s >= 50 ? 2 : 1)) % 1440 }; }
+          // By the panel's clock: its zone may be one picked by hand. Read at
+          // the tap for the sheet to show, and once more as the save goes out:
+          // it may wait behind earlier saves, and a minute from the tap could
+          // be past by then. Kept between the two, so the sheet's time holds
+          // still while the owner looks at it.
+          if (x.bit === 8 && on && !p.t) {
+            if (sending || at === undefined) { const c = libPanelClock(new Date()); at = (c.h * 60 + c.m + (c.s >= 50 ? 2 : 1)) % 1440; }
+            return { r, t: at };
+          }
           // On a date starts on today until another day is picked.
           if (x.bit !== 16 || !on || p.d) return { r };
           return { r, m: now.getMonth() + 1, d: now.getDate() };

@@ -868,6 +868,31 @@ const holdSets = async (page, answer = (route) => route.continue()) => {
   return held;
 };
 
+test("A time of day turned on behind a save that is slow starts from when its own save goes out", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }] });
+  await page.clock.setFixedTime(new Date("2026-12-24T17:00:30-06:00"));
+  await page.goto("/#pictures");
+  await page.locator(".libtile").click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  const held = await holdSets(page);
+  await sheet.getByRole("switch", { name: "Game day morning" }).click();
+  await expect.poll(() => held.seen).toBe(1);
+  await sheet.getByRole("switch", { name: "A time of day" }).click();
+  // 5:00:30 PM at the tap: the sheet says 5:01 PM, and goes on saying it
+  // while the first save is out, through 5:00:50 PM and into the next minute.
+  const time = sheet.getByLabel("Time", { exact: true });
+  await expect(time).toHaveValue("17:01");
+  await page.clock.setFixedTime(new Date("2026-12-24T17:03:10-06:00"));
+  await sheet.getByRole("switch", { name: "Between games" }).click();  // the sheet is drawn again
+  await expect(time).toHaveValue("17:01");
+  // The first save answers at 5:03:10 PM. 5:01 PM is past on the panel by
+  // now: the time that goes out is 5:04 PM, minute 1024.
+  held.go();
+  await expect.poll(async () => (await libPosts(request)).map((p) => p.q)).toEqual([
+    { set: "100", r: "5" }, { set: "100", r: "13", t: "1024" }, { set: "100", r: "12" }]);
+  await expect(time).toHaveValue("17:04");
+});
+
 test("two switches tapped before the panel answers the first both stay", async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "Coffee" }] });
   await page.goto("/#pictures");
