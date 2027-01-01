@@ -10678,6 +10678,8 @@ test("Where's home: Find on an empty box puts the cursor in it and says what to 
   await page.locator("#wizTown").fill("Coppell");
   await page.locator("#wizFind").click();
   await expect(page.locator("#wizPlace")).toHaveText("Found Coppell, Texas.");
+  // Sends go out in order, so Coppell's is the only town sent.
+  expect((await sets(request)).filter((q) => "town" in q).length).toBe(before + 1);
   // Next with an empty box moves on quietly: nothing asked, nothing sent.
   await reset(request, NEW_PANEL);
   await page.goto("/");
@@ -10687,6 +10689,12 @@ test("Where's home: Find on an empty box puts the cursor in it and says what to 
   await page.locator("#wizNext").click();
   await expect(wizTitle(page)).toHaveText("What's this panel for?");
   expect((await sets(request)).filter((q) => "town" in q)).toEqual([]);
+  // A town sent after it is the first one the panel got.
+  await page.locator("#wizBack").click();
+  await page.locator("#wizTown").fill("Coppell");
+  await page.locator("#wizFind").click();
+  await expect(page.locator("#wizPlace")).toHaveText("Found Coppell, Texas.");
+  expect((await sets(request)).filter((q) => "town" in q).map((q) => q.town)).toEqual(["Coppell"]);
 });
 
 test("Where's home: Find again on a town the panel couldn't find makes it look again", async ({ page, request }) => {
@@ -10717,6 +10725,11 @@ test("Where's home: Find again on a town the panel couldn't find makes it look a
   await page.locator("#wizTown").press("Enter");
   await expect(page.locator("#wizPlace")).toHaveText("Found nowhere, twice, Texas.");
   expect(await towns()).toBe(2);
+  // Sends go out in order: a new town is the third, so neither press sent one.
+  await page.locator("#wizTown").fill("Coppell");
+  await page.locator("#wizFind").click();
+  await expect(page.locator("#wizPlace")).toHaveText("Found Coppell, Texas.");
+  expect(await towns()).toBe(3);
 });
 
 test("setup carries on when the panel's firmware refuses the setup screen", async ({ page, request }) => {

@@ -1923,16 +1923,16 @@ def night_time(v):
     return f"{int(m[1]):02d}:{m[2]}"
 
 
-def wx_lookup(town):
+def wx_lookup(town, again=False):
     """The lookup and first forecast read, answered at once. A town starting
-    with "nowhere" is one Open-Meteo doesn't know."""
+    with "nowhere" is one Open-Meteo doesn't know. again: the same town sent
+    once more after a lookup that found nothing."""
     if not town:
         STATE.pop("wx", None)
         return
     if town.lower().startswith("nowhere"):
         # "nowhere, twice" is found the second time it is looked up.
-        again = town.lower().endswith("twice") and STATE.get("town") == town and "wx" in STATE and not STATE["wx"].get("place")
-        if not again:
+        if not (again and town.lower().endswith("twice")):
             STATE["wx"] = {"place": "", "lat": 0, "lon": 0, "lookup": 200, "read": -1}
             return
     place = "Coppell, Texas" if town == "75019" else f"{town}, Texas"
@@ -2236,7 +2236,7 @@ def apply_set(kv):
                 STATE["town"], STATE["wxon"] = town, bool(town)
                 wx_lookup(town)
             elif town and not (STATE.get("wx") or {}).get("place"):
-                wx_lookup(town)
+                wx_lookup(town, again=True)
         elif k == "wxon":
             STATE["wxon"] = v == "1"
         elif k == "leaderboards":
