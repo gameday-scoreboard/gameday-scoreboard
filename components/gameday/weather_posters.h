@@ -1272,7 +1272,9 @@ inline void wxp_turn(WxpKeep &k, const F1Frame &f, const WxpData &d, uint32_t ms
     k.since = ms;
     k.showing = r.n > 0 ? r.at[0] : kWxpNow;
   } else if (ms - k.since >= kWxpTurnMs && r.n > 0) {
-    k.place = (uint8_t) ((k.place + 1) % r.n);
+    // The weather now, up only because the last round had none: the first
+    const bool none = !now && k.showing == kWxpNow;
+    k.place = none ? 0 : (uint8_t) ((k.place + 1) % r.n);
     k.since = ms;
     k.turns++;
     const uint8_t next = r.at[k.place];

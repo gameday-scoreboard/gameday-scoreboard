@@ -440,6 +440,15 @@ static void test_favorite_known() {
   CHECK(!fav_known(b, 10 * min, now, six));
   b.kickoff = now - 5 * 3600;
   CHECK(!fav_known(b, 10 * min, now, six));
+  // Nor the morning after, as long as the reads go on looking for its start
+  for (const int hours : {25, 29}) {
+    b.kickoff = now - hours * 3600;
+    CHECK(!fav_known(b, 10 * min, now, six));
+    CHECK(fav_look_every_ms(GameState::PRE, b.kickoff, true, now) != 0);
+  }
+  b.kickoff = now - 30 * 3600;
+  CHECK(fav_known(b, 10 * min, now, six));
+  CHECK(fav_look_every_ms(GameState::PRE, b.kickoff, true, now) == 0);
 }
 
 // Live games on a dark screen: a scan with only other teams' games on.
