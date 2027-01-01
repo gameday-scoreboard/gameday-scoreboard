@@ -223,8 +223,10 @@ inline bool play_pair(const GameSnapshot &g, PlayPair &p) {
       p.kind = PlayKind::MISS;
       if (kind == "basket")
         kind = "shot";
-      a = who.empty() ? kind : who + " " + kind;
-      if (who.empty())
+      // "team misses shot" until ESPN has the player and the shot: nothing
+      // to say yet, and the play before it stays up.
+      a = !who.empty() ? who + " " + kind : kind == "shot" ? "" : kind;
+      if (who.empty() && !a.empty())
         a[0] = (char) toupper((unsigned char) a[0]);
     }
     c = who;

@@ -14195,6 +14195,7 @@ static void test_play_pair() {
   says("Ausar Thompson misses 5-foot two point shot", 0, 6, "miss", "Thompson shot");
   says("Gage Mayfield misses dunk", 2, 6, "miss", "Mayfield dunk");
   says("team  misses layup", 2, 6, "miss", "Layup");
+  says("team  misses shot", 2, 6, "miss", "");  // seen live 1/1/2027, before ESPN had the player
   says("Bartholomew Montgomery-Washington misses layup", 2, 6, "miss", "Montgomery-Washington");
   // Rebounds: the player ESPN names beside the play, or the team's.
   says("Jaxon Blair Defensive Rebound.", 0, 50, "rebound", "Blair", "Defensive Rebound", "J. Blair");
