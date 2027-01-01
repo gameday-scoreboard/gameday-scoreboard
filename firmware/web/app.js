@@ -6632,9 +6632,12 @@ const homeColleges = (state) => {
       host.appendChild(r);
     };
     if (!items.length) return row("No pictures yet", [], "Add one above.");
-    // The rules that take the picture card's turns wait for its switch and the message card.
+    // A pinned picture keeps the picture card between games.
+    const pins = items.filter((it) => libRules(it) & (L.rules || 1) & 32);
+    // The rules that take the picture card's turns wait for its switch, the message card and a pinned picture.
     const turns = (names) => card && !card.on ? "Off: " + names + ". Turn on Show between games above."
-      : msgHolds() ? names + ". The message card holds the board between games, so they wait for it." : names;
+      : msgHolds() ? names + ". The message card holds the board between games, so they wait for it."
+      : pins.length ? names + ". They wait while a picture is pinned as the idle screen." : names;
     const between = items.filter((it) => libRules(it) & 1);
     if (between.length) row("Between games", between, turns(between.map((it) => it.n).join(", ")));
     // A win's picture comes up over the board like Show now, so a message doesn't hold it.
@@ -6649,9 +6652,10 @@ const homeColleges = (state) => {
     if (timed.length) row("A time of day", timed, card && !card.on ? "Off: " + timedNames + ". Turn on Show between games above." : timedNames);
     const dated = items.filter((it) => libRules(it) & 16).sort((x, y) => x.m - y.m || x.d - y.d);
     if (dated.length) row("On a date", dated, turns(dated.map((it) => libDate(it) + ": " + it.n).join(", ")));
-    // A pinned picture keeps the picture card, so the rows above wait for it.
-    const pins = items.filter((it) => libRules(it) & (L.rules || 1) & 32);
-    if (pins.length) row("Idle screen", pins, turns(pins.map((it) => it.n).join(", ")) + (pins.length > 1 ? ". They take turns." : ""));
+    const pinNames = pins.map((it) => it.n).join(", ");
+    if (pins.length) row("Idle screen", pins, card && !card.on ? "Off: " + pinNames + ". Turn on Show between games above."
+      : msgHolds() ? pinNames + ". The message card holds the board between games, so they wait for it."
+      : pins.length > 1 ? pinNames + ". They take turns." : pinNames);
     const idle = items.filter((it) => !(libRules(it) & (L.rules || 1)));
     if (idle.length) row("Not playing", idle, idle.map((it) => it.n).join(", ") + ". Only Show now puts them up.");
   };

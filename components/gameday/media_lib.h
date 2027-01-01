@@ -419,6 +419,13 @@ inline LibPin lib_pin_step(const LibPinIn &in) {
     return LibPin::WAIT;
   return LibPin::SHOW;
 }
+// The pinned picture the next search starts after (lib_next_with) once the
+// step is taken: the one asked for, or the one that stays for another stint.
+// That one may still be up because the next one's file didn't load, and
+// starting after it again gives the other its try.
+inline uint32_t lib_pin_last(LibPin step, const LibPinIn &in, uint32_t last_id) {
+  return step == LibPin::SHOW ? in.next_id : step == LibPin::AGAIN ? in.shown_id : last_id;
+}
 
 // A time of day: at its minute (LibItem::tod) the picture comes up once,
 // each day. kLibMinutes is the minutes in a day.

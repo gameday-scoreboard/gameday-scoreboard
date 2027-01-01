@@ -1182,6 +1182,34 @@ static void test_pin() {
   CHECK(lib_pin_step(in) == LibPin::HOLD);  // one tick to forget it was up
   in.up = false;
   CHECK(lib_pin_step(in) == LibPin::TURNS);
+
+  // Two pinned, 91 up with its time over, and 92's file doesn't load: 91
+  // stays, has another stint, and then 92 is asked for again.
+  LibItem two[2] = {item(91, LIB_PIN), item(92, LIB_PIN)};
+  uint32_t last = 91;
+  LibPinIn p;
+  p.pinned = p.on = p.idle = p.up = p.shown = true;
+  p.shown_id = 91;
+  p.page_ms = p.up_ms = 10000;
+  auto step = [&]() {
+    p.next_id = two[lib_next_with(two, 2, last, LIB_PIN)].id;
+    const LibPin s = lib_pin_step(p);
+    last = lib_pin_last(s, p, last);
+    return s;
+  };
+  CHECK(step() == LibPin::SHOW && p.next_id == 92 && last == 92);
+  p.up_ms = 500;  // 92 didn't load, 91 is still up and its time starts again
+  CHECK(step() == LibPin::KEEP && last == 92);
+  p.up_ms = 10000;
+  CHECK(step() == LibPin::AGAIN && last == 91);
+  CHECK(step() == LibPin::SHOW && p.next_id == 92 && last == 92);
+  p.shown_id = 92;  // it loaded this time, and 91 is next
+  CHECK(step() == LibPin::SHOW && p.next_id == 91 && last == 91);
+  // One pinned alone: every stint is its own.
+  last = 91;
+  p.shown_id = 91;
+  CHECK(lib_pin_last(LibPin::AGAIN, p, last) == 91 && lib_pin_last(LibPin::KEEP, p, 7) == 7 &&
+        lib_pin_last(LibPin::DOWN, p, 7) == 7);
 }
 
 // Which picture has the turn when two rules match: a picture dated today

@@ -6028,8 +6028,10 @@ r.appendChild(open);
 host.appendChild(r);
 };
 if (!items.length) return row("No pictures yet", [], "Add one above.");
+const pins = items.filter((it) => libRules(it) & (L.rules || 1) & 32);
 const turns = (names) => card && !card.on ? "Off: " + names + ". Turn on Show between games above."
-: msgHolds() ? names + ". The message card holds the board between games, so they wait for it." : names;
+: msgHolds() ? names + ". The message card holds the board between games, so they wait for it."
+: pins.length ? names + ". They wait while a picture is pinned as the idle screen." : names;
 const between = items.filter((it) => libRules(it) & 1);
 if (between.length) row("Between games", between, turns(between.map((it) => it.n).join(", ")));
 const won = items.filter((it) => libRules(it) & (L.rules || 1) & 2);
@@ -6042,8 +6044,10 @@ const timedNames = timed.map((it) => libTime(it) + ": " + it.n).join(", ");
 if (timed.length) row("A time of day", timed, card && !card.on ? "Off: " + timedNames + ". Turn on Show between games above." : timedNames);
 const dated = items.filter((it) => libRules(it) & 16).sort((x, y) => x.m - y.m || x.d - y.d);
 if (dated.length) row("On a date", dated, turns(dated.map((it) => libDate(it) + ": " + it.n).join(", ")));
-const pins = items.filter((it) => libRules(it) & (L.rules || 1) & 32);
-if (pins.length) row("Idle screen", pins, turns(pins.map((it) => it.n).join(", ")) + (pins.length > 1 ? ". They take turns." : ""));
+const pinNames = pins.map((it) => it.n).join(", ");
+if (pins.length) row("Idle screen", pins, card && !card.on ? "Off: " + pinNames + ". Turn on Show between games above."
+: msgHolds() ? pinNames + ". The message card holds the board between games, so they wait for it."
+: pins.length > 1 ? pinNames + ". They take turns." : pinNames);
 const idle = items.filter((it) => !(libRules(it) & (L.rules || 1)));
 if (idle.length) row("Not playing", idle, idle.map((it) => it.n).join(", ") + ". Only Show now puts them up.");
 };

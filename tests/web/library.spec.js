@@ -824,7 +824,18 @@ test("Pin as the idle screen is a switch on the sheet, and pinned pictures get a
   await page.keyboard.press("Escape");
   await tab(page, "display");
   await tab(page, "pictures");
-  await expect(page.locator("#whenList label")).toHaveText([/^Between games\s*Fireworks, Logo$/, /^Idle screen\s*Logo, Crest\. They take turns\.$/]);
+  // The pictures that take turns wait for the pinned ones, and their row says so.
+  await expect(page.locator("#whenList label")).toHaveText([/^Between games\s*Fireworks, Logo\. They wait while a picture is pinned as the idle screen\.$/, /^Idle screen\s*Logo, Crest\. They take turns\.$/]);
+  // Show between games off: each row says that and nothing after it.
+  const sw = page.locator('#pane-pictures .cardsw[data-card="picture"] .sw');
+  await sw.click();
+  await tab(page, "display");
+  await tab(page, "pictures");
+  await expect(page.locator("#whenList small")).toHaveText(["Off: Fireworks, Logo. Turn on Show between games above.", "Off: Logo, Crest. Turn on Show between games above."]);
+  await sw.click();
+  await tab(page, "display");
+  await tab(page, "pictures");
+  await expect(page.locator("#whenList small").nth(1)).toHaveText("Logo, Crest. They take turns.");
   // One pinned alone has no turns to say.
   await page.locator(".libtile").nth(1).click();
   await pin.click();

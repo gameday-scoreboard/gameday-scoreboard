@@ -550,7 +550,9 @@ void GamedayComponent::library_tick_() {
   pi.next_id = pin.id;
   pi.shown_id = this->pic_shown_ ? this->pictures_.shown_id() : 0;
   pi.asked_ms = now - v->pin_ms;
-  switch (::espn::lib_pin_step(pi)) {
+  const ::espn::LibPin step = ::espn::lib_pin_step(pi);
+  v->pin_id = ::espn::lib_pin_last(step, pi, v->pin_id);
+  switch (step) {
     case ::espn::LibPin::TURNS:
       break;
     case ::espn::LibPin::KEEP:
@@ -570,7 +572,6 @@ void GamedayComponent::library_tick_() {
       return;
     case ::espn::LibPin::SHOW:
       v->pin_up = true;
-      v->pin_id = pin.id;
       v->pin_ms = now;
       ESP_LOGI(TAG, "Idle screen: \"%s\" (%u)", pin.name, (unsigned) pin.id);
       this->library_show_(pin);
