@@ -7328,14 +7328,27 @@ const homeColleges = (state) => {
     let i = 0;
     if (v.requestVideoFrameCallback) {
       await new Promise((ok) => {
-        let quiet = 0, over = false;
+        let at = v.currentTime, quiet = 0, past = false, over = false;
         const end = () => { over = true; clearInterval(watch); v.pause(); ok(); };
-        // Played muted, a phone may still refuse; then no frame comes.
-        const watch = setInterval(() => { if (++quiet > 3) end(); }, 1000);
+        // No frame shows while the video stands still, so a look every tenth
+        // of a second does what a frame would: stops for a newer GIF, and
+        // tells a play that stalled from one that is only still. Played muted,
+        // a phone may still refuse; then the video's time stays where it is,
+        // 4 s here, and the seeks below take over.
+        const watch = setInterval(() => {
+          if (stop()) { end(); return; }
+          // Played to its end or past the last time wanted: no frame is left
+          // to come, so the one drawn is the picture for the times left. One
+          // look later, since a frame's callback can come after its time.
+          if (v.ended || v.currentTime > from + (n - 0.5) / CLIP_FPS) {
+            if (past) { for (; i < n; i++) grab(i / n); end(); }
+            past = true;
+          } else if (v.currentTime !== at) { at = v.currentTime; quiet = 0; }
+          else if (++quiet >= 40) end();
+        }, 100);
         const shown = (_, meta) => {
           // The seeks below show frames too, after a play that stalled.
           if (over) return;
-          quiet = 0;
           if (stop()) { end(); return; }
           // The frame before is still the one drawn. Every frame is drawn, grabbed
           // or not, since a gap may follow it.

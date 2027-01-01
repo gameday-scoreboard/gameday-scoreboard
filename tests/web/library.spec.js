@@ -1335,6 +1335,64 @@ test("a video that never starts playing still becomes a GIF, and a frame that sh
   expect(tenths).toMatch(/^r{20,21}g+$/);
 });
 
+// Counts what the page does to its videos: each jump to a time, and each pause.
+const watchVideo = (page) => page.addInitScript(() => {
+  const media = HTMLMediaElement.prototype;
+  const time = Object.getOwnPropertyDescriptor(media, "currentTime");
+  const pause = media.pause;
+  window.seeks = 0;
+  window.pauses = 0;
+  Object.defineProperty(media, "currentTime", { ...time, set(t) { window.seeks++; time.set.call(this, t); } });
+  media.pause = function () { window.pauses++; pause.call(this); };
+});
+
+test("a video that stands still for over 6 seconds plays through it, with no jump to each time in the pause", async ({ page, request }) => {
+  await watchVideo(page);
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await libShown(page);
+  // Red at 0 s, green at 1 s, then nothing new until blue at 7.5 s and 8.4 s.
+  await page.setInputFiles("#libFile", pic("still.webm", "video/webm"));
+  const sheet = page.getByRole("dialog", { name: "Video clip" });
+  const info = sheet.locator("[data-info]");
+  // 3 s ends inside the pause: the green one is the picture for the rest.
+  await expect(info).toHaveText(/ 3 s, 2 frames, \d+ KB$/);
+  expect(await gifTenths(sheet)).toBe("r".repeat(10) + "g".repeat(20));
+  // One jump, to where the GIF starts.
+  expect(await page.evaluate(() => window.seeks)).toBe(1);
+  // 8 s spans the pause, and ends after the blue one's last time with a frame.
+  await expect(sheet.locator("[data-len] option")).toHaveText(["1 s", "2 s", "3 s", "4 s", "5 s", "6 s", "8 s"]);
+  await sheet.locator("[data-len]").selectOption("8");
+  await expect(info).toHaveText(/ 8 s, 3 frames, \d+ KB$/);
+  expect(await gifTenths(sheet)).toBe("r".repeat(10) + "g".repeat(65) + "b".repeat(5));
+  expect(await page.evaluate(() => window.seeks)).toBe(2);
+});
+
+test("a change while the video stands still stops the GIF being made without waiting for the next frame", async ({ page, request }) => {
+  await watchVideo(page);
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await libShown(page);
+  await page.setInputFiles("#libFile", pic("still.webm", "video/webm"));
+  const sheet = page.getByRole("dialog", { name: "Video clip" });
+  const info = sheet.locator("[data-info]");
+  await expect(info).toHaveText(/ 3 s, 2 frames, \d+ KB$/);
+  // From here the page's timers run only when the test says; the video plays on.
+  await page.clock.install();
+  await stopClock(page);
+  await sheet.locator("[data-len]").selectOption("8");
+  // The green one is in, and the line counts the 10 before it of 80: the video is in its pause, 6.5 s from the next frame.
+  await expect(info).toHaveText("Making the GIF... 13%");
+  const pauses = await page.evaluate(() => window.pauses);
+  await sheet.locator("[data-len]").selectOption("1");
+  expect(await page.evaluate(() => window.pauses)).toBe(pauses);
+  // Two tenths of a second later the 8 s one has stopped, and the 1 s one follows.
+  await page.clock.runFor(200);
+  expect(await page.evaluate(() => window.pauses)).toBe(pauses + 1);
+  await expect(info).toHaveText(/ 1 s, 1 frame, \d+ KB$/);
+  expect(await gifTenths(sheet)).toBe("r".repeat(10));
+});
+
 test("an upright clip on a wide panel says a sideways one fits better, and can still be added", async ({ page, request }) => {
   const sheet = page.getByRole("dialog", { name: "Video clip" });
   const line = sheet.locator("[data-upright]");

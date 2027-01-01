@@ -1,0 +1,1 @@
+- fix: ⏱️ A video that stands still for a few seconds, like a screen recording, becomes a GIF on the **Pictures** tab as fast as one that keeps moving

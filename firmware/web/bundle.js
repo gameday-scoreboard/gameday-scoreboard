@@ -6609,12 +6609,18 @@ draw();
 let i = 0;
 if (v.requestVideoFrameCallback) {
 await new Promise((ok) => {
-let quiet = 0, over = false;
+let at = v.currentTime, quiet = 0, past = false, over = false;
 const end = () => { over = true; clearInterval(watch); v.pause(); ok(); };
-const watch = setInterval(() => { if (++quiet > 3) end(); }, 1000);
+const watch = setInterval(() => {
+if (stop()) { end(); return; }
+if (v.ended || v.currentTime > from + (n - 0.5) / CLIP_FPS) {
+if (past) { for (; i < n; i++) grab(i / n); end(); }
+past = true;
+} else if (v.currentTime !== at) { at = v.currentTime; quiet = 0; }
+else if (++quiet >= 40) end();
+}, 100);
 const shown = (_, meta) => {
 if (over) return;
-quiet = 0;
 if (stop()) { end(); return; }
 for (; i < n && from + i / CLIP_FPS < meta.mediaTime - 0.5 / CLIP_FPS; i++) grab(i / n);
 draw();
