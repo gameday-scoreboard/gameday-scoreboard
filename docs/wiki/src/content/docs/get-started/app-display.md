@@ -114,7 +114,7 @@ With **After the game** on **Show effects**, a **Holiday effects** switch shows 
 
 ## Flights
 
-**Flights** has the device page's Flights settings: **Within**, **Facing**, **ADS-B receiver** and **adsb.lol key**, and a line that says what the page is doing, like **8 planes nearby, from adsb.lol, read 20 s ago** (see [Setting it up](/using/flights/#setting-it-up)). Once a key is saved, the app shows only **Key saved**, with **Clear**. With no town set, **Set your town in Weather first** opens **Weather**. When the panel is on **Flights**, the same line shows under **Showing**. It shows once the panel runs firmware with the Flights page.
+**Flights** has the device page's Flights settings: **Within**, **Facing**, **ADS-B receiver** and **adsb.lol key**, and a line that says what the page is doing, like **8 planes nearby, from adsb.lol, read 20 s ago** (see [Setting it up](/using/flights/#setting-it-up)). Once a key is saved, the app shows only **Key saved**, with **Clear**. With no town set, **Set your town in Weather first** opens **Weather**. When the panel is on **Flights**, the same line shows under **Showing**. On iPhone it is at the top of **Home**, under the board. It shows once the panel runs firmware with the Flights page.
 
 :::note[Coming in the next app update]
 On Android, a receiver address or key longer than 63 characters gets **Too long for the panel (63)** and isn't sent. On iPhone, the app says the address or key is too long, and doesn't send it either.
@@ -134,7 +134,7 @@ The device page has a third choice for **Rare planes**, **Take the panel** (see 
 
 With the panel on **Flights**, **When the sky is empty** and **Show the Space Station passing over** show under **Showing** (**Choose what to show** on iPhone), like the device page. **When the sky is empty** picks what the page shows when no plane is within your distance: **Look farther out**, **Show the weather** or **Show the clock**. **Show the Space Station passing over** puts the station on the page while it's more than 10° up from home. Each shows once the panel runs firmware with it. See [When the sky is empty](/using/flights/#when-the-sky-is-empty) and [The Space Station](/using/flights/#the-space-station).
 
-On iPhone, the line under **Choose what to show** says when the panel is looking farther out, like **No planes within 10 mi, showing the nearest out to 50 mi, from adsb.lol, read 20 s ago**, and starts with how high the Station is while the panel shows it, like **Showing the Space Station, 34° up. 2 planes nearby, from adsb.lol, read 20 s ago**. The demo panel has both.
+On iPhone, the line at the top of **Home**, under the board, says when the panel is looking farther out, like **No planes within 10 mi, showing the nearest out to 50 mi, from adsb.lol, read 20 s ago**, and starts with how high the Station is while the panel shows it, like **Showing the Space Station, 34° up. 2 planes nearby, from adsb.lol, read 20 s ago**. The demo panel has both.
 
 :::note[Coming in the next app update]
 On Android, **Flights** also has **Read adsb.lol every**, under **adsb.lol key**: **3**, **6**, **9**, **12** or **15 min**, like the device page. Raise it when more than one panel in your home shows Flights, see [More than one panel](/using/flights/#more-than-one-panel). It shows once the panel runs firmware with it.
