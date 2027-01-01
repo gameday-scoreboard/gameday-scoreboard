@@ -1,1 +1,1 @@
-- try: On the Pictures tab, tap + Add and pick a screen recording where nothing moves for 5 seconds or more. Set Length so it covers the still part. The GIF is ready in about that many seconds, and sliding Starts at while it is being made starts the new one right away.
+- try: On the Pictures tab, add a screen recording where nothing moves for 5 seconds or more, with a Length that covers the still part. The GIF is ready in about that many seconds.
