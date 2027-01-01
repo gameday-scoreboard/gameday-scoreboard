@@ -81,12 +81,21 @@ Most docs changes go live with the next release. `docs-current` is `main` plus t
 Don't merge a page fix straight into `main`: it goes to `dev` and then onto `docs-current`, as above. When a page does reach `main` between releases (a legal page, a store link), `docs-current` is behind, and the two sites differ:
 
 - This site keeps its early fixes. The publisher builds `main` and copies each `docs-current` fix that `main` lacks on top.
-- install.gameday-scoreboard.com goes back to `main`'s pages, without the early fixes to `docs/site/`, and its Site run fails and names them.
+- install.gameday-scoreboard.com stays as it was until its next Site run: a push to `main` that touches `docs/site/`, a run by hand or a beta publish. That run goes back to `main`'s pages, without the early fixes to `docs/site/`, and fails and names them. A merge that only touches `docs/wiki/` starts no Site run, so nothing fails to say the branch is behind.
 
-So bring the branch up to date the same day, as in the last paragraph here: start it again from `main`, copy each fix over again with `git cherry-pick -x <commit on dev>`, then run Publish in the docs repo and the Site workflow on `main`.
+So bring the branch up to date the same day, as at the end of this section: start it again from `main` with each fix copied over again, then run Publish in the docs repo and the Site workflow on `main`.
 
 A release needs nothing from this branch: `main` moves ahead and the publisher builds it. A fix the release has is left to the release. A fix to this site that the release lacks stays live, copied on top; a fix to install.gameday-scoreboard.com doesn't, and the next Site run fails and names it.
 
-One case needs hands. A fix that no longer applies on top of `main`, because the release or the merge rewrote the same lines, can't be kept. The Publish run that finds it publishes the rest and fails, naming the fix, and every run after it fails too, every 15 minutes, until the branch is started again from `main` with that fix written for the page as it is now. The live site's `/version.txt` lists what it is without.
+One case needs hands. A fix that no longer applies on top of `main`, because the release or the merge rewrote the same lines, can't be kept. The Publish run that finds it publishes the rest and fails, naming the fix, and every run after it fails too, every 15 minutes, until the branch is started again from `main` with that fix written for the page as it is now. The live site's `/version.txt` lists what it is without. A fix `main` made itself isn't named: the publisher looks for the same change on `main`, and for pages that come out the same as on `docs-current`.
 
-Before the next early fix, start the branch again from `main` (`git push --force-with-lease origin origin/main:docs-current`) and copy over any fix the release missed. Never merge `docs-current` into another branch.
+Before the next early fix, start the branch again from `main` and copy over any fix the release missed. Build the branch first and push it once:
+
+```sh
+git fetch origin
+git switch -C docs-current origin/main
+git cherry-pick -x <commit on dev>   # once for each fix main lacks
+git push --force-with-lease origin docs-current
+```
+
+Don't push plain `main` to the branch and copy the fixes afterwards: a Publish run in between puts the site up without them. Never merge `docs-current` into another branch.
