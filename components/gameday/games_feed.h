@@ -35,6 +35,9 @@ constexpr uint32_t kGamesFreshMs = 90u * 1000;
 // nothing there says how old a score is. About the third miss in a row, when
 // the board's ticker starts to say "no update for".
 constexpr uint32_t kGamesStaleMs = 3u * 60 * 1000;
+// A live game up whose last good read is this old has the next live game read
+// too, so that one is ready to stand in for it at kGamesStaleMs.
+constexpr uint32_t kGamesSpareMs = 90u * 1000;
 // A row's own show plays this far before its game takes the big place.
 constexpr uint32_t kGamesTradeMs = 2300;
 
@@ -85,6 +88,9 @@ struct GamesFeed {
   size_t cands{0};
   std::array<GamesRead, kGamesPool> pool;
   std::array<uint32_t, kTilesMax> want{};  // the games picked, by event
+  // The next live games in line, read to stand in for picked ones that can't
+  // be read. One is on the screen only while the game it stands in for is off.
+  std::array<uint32_t, kTilesMax> spare{};
   // The games on the screen by place, the big one first, and before the last
   // trade.
   std::array<uint32_t, kTilesMax> place{};
@@ -149,7 +155,7 @@ struct GamesFeed {
     for (size_t i = 0; i < this->cands; i++)
       all[i] = this->cand[i].t;
     const TilePick pick = pick_tiles(all.data(), this->cands, spots, this->want);
-    size_t live = 0, held = 0;
+    size_t live = 0, held = 0, off = 0, shaky = 0;
     for (size_t k = 0; k < kTilesMax; k++) {
       this->want[k] = k < pick.n ? all[pick.at[k]].event : 0;
       if (k >= pick.n)
@@ -157,14 +163,26 @@ struct GamesFeed {
       const TileGame &t = all[pick.at[k]];
       const GamesRead *r = this->find(t.event);
       const bool stale = r != nullptr && !r->ok && r->good_ms != 0;
+      const bool old = r != nullptr && r->ok && r->spot.state == TileState::LIVE && now - r->good_ms >= kGamesSpareMs;
       live += t.state == TileState::LIVE && !stale ? 1 : 0;
+      off += t.state == TileState::LIVE && stale ? 1 : 0;
+      shaky += t.state == TileState::LIVE && (stale || old) ? 1 : 0;
       held += t.state == TileState::FINAL && t.ended_s < kTileFinalHoldS ? 1 : 0;
       this->keep_(this->cand[pick.at[k]]);
     }
-    this->seat_(pick.n, now);
+    // A live game that can't be read gives its place to the next live game,
+    // and takes it back with its first read that works.
+    this->spares_(shaky);
+    size_t stood = 0;
+    for (uint32_t e : this->spare) {
+      const GamesRead *r = this->find(e);
+      stood += stood < off && r != nullptr && r->ok ? 1 : 0;
+    }
+    live += stood;
+    this->seat_(pick.n, off, now);
     // One game on is the normal board's. A second that just ended stays with
     // it until its final has been seen.
-    size_t ready = 0, tried = 0;
+    size_t ready = stood, tried = 0;
     for (size_t k = 0; k < pick.n; k++) {
       const GamesRead *r = this->find(this->want[k]);
       ready += r != nullptr && r->ok ? 1 : 0;
@@ -182,7 +200,7 @@ struct GamesFeed {
     GamesRead *best = nullptr;
     uint32_t most = 0;
     for (GamesRead &r : this->pool) {
-      if (!this->wanted(r.c.t.event) || r.c.t.event == own)
+      if ((!this->wanted(r.c.t.event) && !in_(this->spare, r.c.t.event)) || r.c.t.event == own)
         continue;
       const uint32_t every = this->every_(r, tnow);
       const uint32_t since = r.read_ms == 0 ? UINT32_MAX : now - r.read_ms;
@@ -283,6 +301,7 @@ struct GamesFeed {
     this->place = {};
     this->n = 0;
     this->up = this->traded = false;
+    this->spare = {};
   }
 
   // After the adds with favorites: a game on the screen that isn't listed and
@@ -377,7 +396,8 @@ struct GamesFeed {
     return false;
   }
   bool ahead_(const TileGame &a, const TileGame &b) const {
-    const bool wa = this->wanted(a.event), wb = this->wanted(b.event);
+    const bool wa = this->wanted(a.event) || in_(this->spare, a.event);
+    const bool wb = this->wanted(b.event) || in_(this->spare, b.event);
     return wa != wb ? wa : detail::tile_before(a, b);
   }
   static int along_(TileState s) { return s == TileState::PRE ? 0 : s == TileState::LIVE ? 1 : 2; }
@@ -403,7 +423,7 @@ struct GamesFeed {
     GamesRead *r = this->find(c.t.event);
     if (r == nullptr) {
       for (GamesRead &e : this->pool) {
-        if (this->wanted(e.c.t.event) || this->shown(e.c.t.event))
+        if (this->wanted(e.c.t.event) || this->shown(e.c.t.event) || in_(this->spare, e.c.t.event))
           continue;
         if (r == nullptr || e.c.t.event == 0 || (r->c.t.event != 0 && e.read_ms < r->read_ms))
           r = &e;
@@ -429,15 +449,67 @@ struct GamesFeed {
     return r.c.t.start - tnow < 600 ? kGamesSoonMs : kGamesLaterMs;
   }
 
-  // Puts the wanted games that have been read on the screen. Each keeps its
-  // place, and a new one takes the place of one that left.
-  void seat_(size_t most, uint32_t now) {
+  // The live games next in line after the ones picked, `count` of them, from
+  // step's list. One stays the spare while it is live, so the game standing in
+  // doesn't change with the others' scores, unless it can't be read either:
+  // then the next one is tried.
+  void spares_(size_t count) {
+    const std::array<uint32_t, kTilesMax> before = this->spare;
+    auto rank = [&](uint32_t event) {
+      if (!in_(before, event))
+        return 1;
+      const GamesRead *r = this->find(event);
+      return r != nullptr && !r->ok && (r->good_ms != 0 || r->fails >= 4) ? 2 : 0;
+    };
+    std::array<int8_t, kTilesMax> at{-1, -1, -1, -1};
+    this->spare = {};
+    for (size_t k = 0; k < count && k < kTilesMax; k++) {
+      int best = -1, best_rank = 0;
+      for (size_t i = 0; i < this->cands; i++) {
+        const TileGame &t = this->tiles_[i];
+        if (t.state != TileState::LIVE || this->wanted(t.event) || in_(this->spare, t.event))
+          continue;
+        const int r = rank(t.event);
+        if (best < 0 || r < best_rank || (r == best_rank && detail::tile_before(t, this->tiles_[best]))) {
+          best = (int) i;
+          best_rank = r;
+        }
+      }
+      if (best < 0)
+        break;
+      this->spare[k] = this->tiles_[best].event;
+      at[k] = (int8_t) best;
+    }
+    for (size_t k = 0; k < kTilesMax; k++) {
+      if (at[k] < 0)
+        continue;
+      // What is left of an earlier turn that ended with failed reads is no
+      // start: it is read as a new game
+      GamesRead *r = this->find(this->spare[k]);
+      if (r != nullptr && !r->ok && !in_(before, this->spare[k]))
+        *r = GamesRead{};
+      this->keep_(this->cand[at[k]]);
+    }
+  }
+
+  // Puts the wanted games that have been read on the screen, and a spare for
+  // each of the `off` that can't be. Each keeps its place, and a new one takes
+  // the place of one that left.
+  void seat_(size_t most, size_t off, uint32_t now) {
     std::array<uint32_t, kTilesMax> on{};
     size_t c = 0;
     for (uint32_t e : this->want) {
       const GamesRead *r = this->find(e);
       if (r != nullptr && r->ok)
         on[c++] = e;
+    }
+    size_t stood = 0;
+    for (uint32_t e : this->spare) {
+      const GamesRead *r = this->find(e);
+      if (stood < off && c < most && r != nullptr && r->ok) {
+        on[c++] = e;
+        stood++;
+      }
     }
     for (size_t p = 0; p < this->n && c < most; p++) {  // still up until the new one is read
       const GamesRead *r = this->find(this->place[p]);

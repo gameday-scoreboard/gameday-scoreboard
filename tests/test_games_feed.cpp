@@ -133,7 +133,10 @@ static void test_reads() {
   const uint32_t big = s.feed->place[0];
   for (Game &x : s.g)
     x.reads = 0;
-  s.run(100);
+  for (int i = 0; i < 10; i++) {
+    s.run(10);
+    s.feed->read_ok(103, Sunday::spot(s.at(103)), s.now);  // the board reads its own
+  }
   CHECK(s.feed->place[0] == big);
   for (uint32_t e : {101u, 102u, 105u})
     CHECK(s.at(e).reads == (e == big ? 10 : 5));
@@ -455,18 +458,23 @@ static void test_no_flicker() {
   CHECK(steady);
 }
 
-// One game that can't be read leaves alone. With two up, the other is the
+// One game that can't be read leaves alone, and the fifth live game has its
+// place until it can be. With two up and no other live, the one left is the
 // board's, and next games to come don't hold the page up for it.
 static void test_one_stops_answering() {
   Sunday s;
   s.equal = true;
   s.run(5);
+  const Place before = s.feed->place;
   s.at(102).fails = true;
   s.run(200);
-  CHECK(s.feed->up && s.feed->n == 3 && !s.feed->shown(102));
+  CHECK(s.feed->up && s.feed->n == 4 && !s.feed->shown(102) && s.feed->shown(104));
+  for (size_t p = 0; p < 4; p++)
+    CHECK(s.feed->place[p] == (before[p] == 102 ? 104 : before[p]));
   s.at(102).fails = false;
   s.run(130);
-  CHECK(s.feed->n == 4 && s.feed->shown(102));
+  CHECK(s.feed->n == 4 && s.feed->shown(102) && !s.feed->shown(104));
+  CHECK(s.feed->place == before);
 
   Sunday two;
   for (uint32_t e : {101u, 104u, 105u})
@@ -476,6 +484,114 @@ static void test_one_stops_answering() {
   two.at(102).fails = true;
   two.run(200);
   CHECK(!two.feed->up);
+}
+
+// Two games up, 103 and 102, with 105, 101 and 104 live behind them, in that
+// order. 102 can't be read: after three minutes 105 has its place, the page
+// never comes down, and 102 has the place back with its first read that works.
+static void test_stands_in() {
+  for (bool equal : {false, true}) {
+    Sunday s;
+    s.spots = 2;
+    s.equal = equal;
+    s.run(5);
+    CHECK(s.feed->up && s.feed->n == 2 && s.feed->shown(103) && s.feed->shown(102));
+    const Place before = s.feed->place;
+    for (Game &x : s.g)
+      x.reads = 0;
+    s.at(102).fails = true;
+    // Its last read was at most 20 s before: up for 2:35 more at least, and
+    // nothing else is read in the first minute
+    bool stayed = true;
+    for (int i = 0; i < 60; i++) {
+      s.run(1);
+      stayed = stayed && s.feed->up && s.feed->n == 2 && s.feed->shown(102);
+    }
+    CHECK(stayed && s.at(105).reads == 0);
+    for (int i = 60; i < 155; i++) {
+      s.run(1);
+      stayed = stayed && s.feed->up && s.feed->n == 2 && s.feed->shown(102);
+    }
+    CHECK(stayed);
+    CHECK(s.at(105).reads > 0);  // read ahead, so it is ready
+    CHECK(s.at(101).reads == 0 && s.at(104).reads == 0);
+    for (int i = 155; i < 185; i++) {
+      s.run(1);
+      stayed = stayed && s.feed->up && s.feed->n == 2 && s.feed->shown(103);
+    }
+    CHECK(stayed);
+    CHECK(s.feed->shown(105) && !s.feed->shown(102));
+    if (equal) {  // no trades: 103 didn't move
+      for (size_t p = 0; p < 2; p++)
+        CHECK(s.feed->place[p] == (before[p] == 102 ? 105 : before[p]));
+    }
+    // It stays 105 while a better game to watch comes along
+    s.at(101).interest = 95;
+    for (int i = 0; i < 600; i++) {
+      s.run(1);
+      stayed = stayed && s.feed->up && s.feed->n == 2 && s.feed->shown(103) && s.feed->shown(105);
+    }
+    CHECK(stayed);
+    s.at(101).interest = 60;
+    // 102 is tried every two minutes by now
+    s.at(102).fails = false;
+    for (int i = 0; i < 125; i++) {
+      s.run(1);
+      stayed = stayed && s.feed->up && s.feed->n == 2 && s.feed->shown(103);
+    }
+    CHECK(stayed);
+    CHECK(s.feed->shown(102) && !s.feed->shown(105));
+    if (equal)
+      CHECK(s.feed->place == before);
+    s.at(105).reads = 0;
+    s.run(60);
+    CHECK(s.at(105).reads == 0);  // and 105 is left alone again
+  }
+
+  // No third live game: the normal board comes back, as before
+  Sunday none;
+  none.spots = 2;
+  for (uint32_t e : {101u, 104u, 105u})
+    none.at(e).state = TileState::PRE;
+  none.run(5);
+  CHECK(none.feed->up && none.feed->n == 2);
+  none.at(102).fails = true;
+  none.run(200);
+  CHECK(!none.feed->up);
+
+  // The third can't be read either: the page comes down at three minutes, and
+  // is back with the fourth, 101, once 105 has failed four times
+  Sunday both;
+  both.spots = 2;
+  both.run(5);
+  both.at(102).fails = both.at(105).fails = true;
+  both.run(185);
+  CHECK(!both.feed->up);
+  both.run(75);
+  CHECK(both.feed->up && both.feed->n == 2 && both.feed->shown(103) && both.feed->shown(101));
+  both.at(102).fails = false;
+  both.run(125);
+  CHECK(both.feed->up && both.feed->shown(103) && both.feed->shown(102));
+
+  // The owner's team, whose game only the board reads: the other two live
+  // games are up while the board can't read it
+  Sunday own;
+  own.spots = 2;
+  own.own = 103;
+  own.tick();
+  own.feed->read_ok(103, Sunday::spot(own.at(103)), own.now);
+  own.run(5);
+  CHECK(own.feed->up && own.feed->shown(103) && own.feed->shown(102));
+  bool stayed = true;
+  for (int i = 0; i < 185; i++) {
+    own.run(1);
+    stayed = stayed && own.feed->up && own.feed->n == 2 && own.feed->shown(102);
+  }
+  CHECK(stayed);
+  CHECK(own.feed->shown(105) && !own.feed->shown(103));
+  own.feed->read_ok(103, Sunday::spot(own.at(103)), own.now);
+  own.tick();
+  CHECK(own.feed->up && own.feed->shown(103) && own.feed->shown(102) && !own.feed->shown(105));
 }
 
 // The board's own game, which only the board reads: it leaves too when the
@@ -494,10 +610,11 @@ static void test_boards_own_stops() {
   for (Game &x : s.g)
     x.fails = false;
   s.run(130);
-  CHECK(s.feed->up && s.feed->n == 3 && !s.feed->shown(103));
+  // The fifth live game stands in until the board reads its own again
+  CHECK(s.feed->up && s.feed->n == 4 && !s.feed->shown(103) && s.feed->shown(104));
   s.feed->read_ok(103, Sunday::spot(s.at(103)), s.now);
   s.tick();
-  CHECK(s.feed->n == 4 && s.feed->shown(103));
+  CHECK(s.feed->n == 4 && s.feed->shown(103) && !s.feed->shown(104));
 
   CHECK(games_board_read_counts(true, 10 * 1000));
   CHECK(games_board_read_counts(true, 179 * 1000));
@@ -519,7 +636,7 @@ static void test_boards_old_copy() {
   s.run(23);
   CHECK(s.feed->shown(103));  // 2:58 old
   s.run(4);
-  CHECK(!s.feed->shown(103) && s.feed->n == 3);  // 3:02
+  CHECK(!s.feed->shown(103) && s.feed->n == 4 && s.feed->shown(104));  // 3:02
 
   s.feed->read_ok(103, Sunday::spot(s.at(103)), s.now);
   s.run(20);
@@ -927,6 +1044,7 @@ int main() {
   test_outage();
   test_no_flicker();
   test_one_stops_answering();
+  test_stands_in();
   test_boards_own_stops();
   test_boards_old_copy();
   test_afternoon();

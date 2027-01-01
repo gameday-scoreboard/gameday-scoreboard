@@ -1,0 +1,1 @@
+- new: 📺 With **Two games** or **Four games** up, a live game that can't be read gives its place to the next live game, and takes it back once it can be read again
