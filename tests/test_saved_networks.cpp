@@ -1494,6 +1494,7 @@ static void test_hotspot_save_outlives_the_apps_try_in_an_outage() {
   g.wifi.no_wait = false;
   g.app.give_up();
   g.run(0);
+  CHECK(!g.wifi.no_wait);
   CHECK(g.nets->hotspot_fix(false).state == wifi_list::TryState::JOINING);
   CHECK(g.live_pw() == "Cabin:pw-cabin");
   CHECK(g.wifi.radio.get_ssid().str() == "Cabin");
