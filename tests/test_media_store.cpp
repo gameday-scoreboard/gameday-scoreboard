@@ -952,6 +952,79 @@ static void test_time() {
   CHECK(is(turn(hour, at(1035), false, two, 3), Do::LATE, 92));
   CHECK(is(turn(hour, at(1079), true, two, 3), Do::NONE, 0));
 
+  // A picture whose file doesn't start to load is put back: the same one
+  // is due again once a 5 s hold is over, with the screen not free until
+  // then. Twelve tries in all (kLibTimeTries, a minute), then it waits a
+  // day and the minute's next picture is tried.
+  LibTime again;
+  CHECK(is(turn(again, at(1019), true), Do::NONE, 0));
+  CHECK(is(turn(again, at(1020), true), Do::SHOW, 81));
+  CHECK(again.put_back(1000));
+  CHECK(again.holding(1000) && again.holding(5999));
+  CHECK(is(turn(again, at(1020), false), Do::WAIT, 81));
+  CHECK(!again.holding(6000) && !again.holding(6001));
+  CHECK(is(turn(again, at(1020), true), Do::SHOW, 81));
+  for (int tries = 3; tries <= 12; tries++) {
+    CHECK(again.put_back(6000));
+    CHECK(is(turn(again, at(1020), true), Do::SHOW, 81));
+  }
+  CHECK(!again.put_back(70000));  // the twelfth didn't load either
+  CHECK(!again.holding(70000));
+  CHECK(is(turn(again, at(1021), true), Do::SHOW, 83));  // the other one on 5:00 PM, a minute on
+  CHECK(is(turn(again, at(1021), true), Do::NONE, 0));
+  // The next day it has its twelve again.
+  CHECK(is(turn(again, at(1020, 1), true), Do::SHOW, 81));
+  for (int tries = 2; tries <= 12; tries++) {
+    CHECK(again.put_back(0));
+    CHECK(is(turn(again, at(1020, 1), true), Do::SHOW, 81));
+  }
+  CHECK(!again.put_back(0));
+  // A second picture on the minute has its own tries after the first loaded late.
+  LibTime both;
+  CHECK(is(turn(both, at(1019), true), Do::NONE, 0));
+  CHECK(is(turn(both, at(1020), true), Do::SHOW, 81));
+  for (int tries = 2; tries <= 12; tries++) {
+    CHECK(both.put_back(0));
+    CHECK(is(turn(both, at(1020), true), Do::SHOW, 81));
+  }
+  CHECK(is(turn(both, at(1020), true), Do::SHOW, 83));  // 81 loaded on its twelfth
+  for (int tries = 2; tries <= 12; tries++) {
+    CHECK(both.put_back(0));
+    CHECK(is(turn(both, at(1020), true), Do::SHOW, 83));
+  }
+  CHECK(!both.put_back(0));
+  // Put back with its minute nearly five old: let go at five like any other.
+  LibTime slow;
+  CHECK(is(turn(slow, at(1019), true), Do::NONE, 0));
+  CHECK(is(turn(slow, at(1024), true), Do::SHOW, 81));
+  CHECK(slow.put_back(0));
+  CHECK(is(turn(slow, at(1024), false), Do::WAIT, 81));
+  CHECK(is(turn(slow, at(1025), true), Do::LATE, 81));
+  CHECK(is(turn(slow, at(1025), true), Do::LATE, 83));
+  // The hold is counted over the millisecond clock's wrap.
+  LibTime wrap;
+  CHECK(is(turn(wrap, at(1020), true), Do::SHOW, 81));
+  CHECK(wrap.put_back(0xFFFFF000u));  // 5,000 ms on is 0x388 past the wrap
+  CHECK(wrap.holding(0xFFFFFFFFu) && wrap.holding(0x387u));
+  CHECK(!wrap.holding(0x388u));
+  CHECK(!wrap.holding(0xFFFFF000u));  // over is over: a later reading doesn't bring it back
+  // A hold nobody asks about: the board got busy right after the put back and
+  // stayed busy for weeks. The picture is let go at five minutes and takes
+  // its hold along, so 0x90000000 ms on (27 days), where the old hold's time
+  // would look ahead again, nothing is held.
+  LibTime stale;
+  CHECK(is(turn(stale, at(1020), true), Do::SHOW, 81));
+  CHECK(stale.put_back(1000));
+  CHECK(is(turn(stale, at(1021), false), Do::WAIT, 81));
+  CHECK(is(turn(stale, at(1025), false), Do::LATE, 81));
+  CHECK(!stale.holding(0x90000000u));
+  // A clock that starts again lets go of it too.
+  LibTime jump;
+  CHECK(is(turn(jump, at(1020), true), Do::SHOW, 81));
+  CHECK(jump.put_back(1000));
+  CHECK(is(turn(jump, at(1020) + 3 * 1440, false), Do::WAIT, 81));
+  CHECK(!jump.holding(0x90000000u));
+
   // The wait runs on over midnight at a month's end: 11:59 PM on January
   // 31, held up, still plays at 12:02 AM.
   LibItem last[1] = {timed(95, LIB_TIME, 1439)};
@@ -1040,6 +1113,239 @@ static void test_time() {
   char buf[256];
   lib_item_json(buf, sizeof(buf), it, "png", true);
   CHECK(std::strstr(buf, "\"t\":1020}") != nullptr);
+}
+
+// Pin as the idle screen: a pinned picture keeps the picture card while the
+// screen is idle, and several take turns.
+static void test_pin() {
+  LibItem items[4] = {item(90, LIB_BETWEEN), item(91, LIB_PIN), item(92, LIB_PIN | LIB_BETWEEN), item(93, LIB_WIN)};
+  CHECK(lib_next_with(items, 4, 0, LIB_PIN) == 1);
+  CHECK(lib_next_with(items, 4, 91, LIB_PIN) == 2);
+  CHECK(lib_next_with(items, 4, 92, LIB_PIN) == 1);
+  CHECK(lib_next_with(items, 2, 91, LIB_PIN) == 1);  // one alone comes round to itself
+  CHECK(lib_next_with(items, 1, 0, LIB_PIN) == -1);
+  CHECK(lib_next_turn(items + 1, 1, 0, kNoClock) == -1);  // pinned only: no turn of its own
+
+  LibPinIn in;
+  CHECK(lib_pin_step(in) == LibPin::TURNS);  // nothing pinned
+  in.pinned = true;
+  CHECK(lib_pin_step(in) == LibPin::TURNS);  // Show between games off
+  in.on = true;
+  CHECK(lib_pin_step(in) == LibPin::HOLD);   // a game on
+  in.shown = true;                           // a turn's picture still up as the game starts comes down
+  CHECK(lib_pin_step(in) == LibPin::DOWN);
+  in.shown = false;
+  in.idle = true;
+  in.next_id = 91;
+  in.asked_ms = 60000;                       // none asked for in the last minute
+  CHECK(lib_pin_step(in) == LibPin::SHOW);
+  // Asked for and not up: its file didn't load. The next try waits
+  // kLibPinRetryMs (10 s, by hand), so a bad file isn't read on every tick.
+  in.up = true;
+  in.asked_ms = 250;
+  CHECK(lib_pin_step(in) == LibPin::WAIT);
+  in.asked_ms = 9999;
+  CHECK(lib_pin_step(in) == LibPin::WAIT);
+  in.asked_ms = 10000;
+  CHECK(lib_pin_step(in) == LibPin::SHOW);
+  in.idle = false;                           // a card comes up while it waits
+  in.asked_ms = 250;
+  CHECK(lib_pin_step(in) == LibPin::HOLD);
+  in.up = false;                             // and is gone: the wait is still on
+  in.idle = true;
+  CHECK(lib_pin_step(in) == LibPin::WAIT);
+  in.asked_ms = 60000;
+  CHECK(lib_pin_step(in) == LibPin::SHOW);
+  in.up = true;
+  // Up: it stays for its time, and alone it stays for another.
+  in.up = in.shown = true;
+  in.shown_id = 91;
+  in.page_ms = 10000;
+  in.up_ms = 9999;
+  CHECK(lib_pin_step(in) == LibPin::KEEP);
+  in.up_ms = 10000;
+  CHECK(lib_pin_step(in) == LibPin::AGAIN);
+  // A second one pinned has the next stint.
+  in.next_id = 92;
+  CHECK(lib_pin_step(in) == LibPin::SHOW);
+  in.up_ms = 500;
+  CHECK(lib_pin_step(in) == LibPin::KEEP);
+  // A game, a page or another card takes the screen: down, then it waits.
+  in.idle = false;
+  CHECK(lib_pin_step(in) == LibPin::DOWN);
+  in.shown = false;
+  CHECK(lib_pin_step(in) == LibPin::HOLD);
+  // Show now went over it and is done (the card's picture is gone): back up,
+  // with no wait, as it was asked for long before.
+  in.idle = true;
+  CHECK(lib_pin_step(in) == LibPin::SHOW);
+  // A turn's picture is up when one is pinned: the pinned one takes its place.
+  in.up = false;
+  in.shown = true;
+  in.shown_id = 90;
+  in.up_ms = 500;
+  CHECK(lib_pin_step(in) == LibPin::SHOW);
+  in.up = true;
+  in.shown = false;
+  // Unpinned, or Show between games off, while it is up: down, and the turns go on.
+  in.shown = true;
+  in.pinned = false;
+  CHECK(lib_pin_step(in) == LibPin::DOWN);
+  in.pinned = true;
+  in.on = false;
+  CHECK(lib_pin_step(in) == LibPin::DOWN);
+  in.shown = false;
+  CHECK(lib_pin_step(in) == LibPin::HOLD);  // one tick to forget it was up
+  in.up = false;
+  CHECK(lib_pin_step(in) == LibPin::TURNS);
+
+  // Two pinned, 91 up with its time over, and 92's file doesn't load: 91
+  // stays, has another stint, and then 92 is asked for again.
+  LibItem two[2] = {item(91, LIB_PIN), item(92, LIB_PIN)};
+  uint32_t last = 91;
+  LibPinIn p;
+  p.pinned = p.on = p.idle = p.up = p.shown = true;
+  p.shown_id = 91;
+  p.page_ms = p.up_ms = 10000;
+  auto step = [&]() {
+    p.next_id = two[lib_next_with(two, 2, last, LIB_PIN)].id;
+    const LibPin s = lib_pin_step(p);
+    last = lib_pin_last(s, p, last);
+    return s;
+  };
+  CHECK(step() == LibPin::SHOW && p.next_id == 92 && last == 92);
+  p.up_ms = 500;  // 92 didn't load, 91 is still up and its time starts again
+  CHECK(step() == LibPin::KEEP && last == 92);
+  p.up_ms = 10000;
+  CHECK(step() == LibPin::AGAIN && last == 91);
+  CHECK(step() == LibPin::SHOW && p.next_id == 92 && last == 92);
+  p.shown_id = 92;  // it loaded this time, and 91 is next
+  CHECK(step() == LibPin::SHOW && p.next_id == 91 && last == 91);
+  // A pinned picture that never loads: six asks 10 s apart, then the turns
+  // and the cards go on and it is asked for every 5 minutes.
+  {
+    LibPinIn f;
+    f.pinned = f.on = f.idle = true;
+    f.next_id = 91;
+    f.page_ms = 10000;
+    f.asked_ms = 60000;  // the first ask: nothing was asked for lately
+    for (int i = 1; i <= 6; i++) {
+      LibPin s = lib_pin_step(f);
+      CHECK(s == LibPin::SHOW);
+      f.tries = lib_pin_tries(s, f);
+      CHECK(f.tries == i);
+      f.up = true;  // asked for, and nothing came up
+      f.asked_ms = 9999;
+      s = lib_pin_step(f);
+      CHECK(s == (i < 6 ? LibPin::WAIT : LibPin::LATER));
+      CHECK(lib_pin_tries(s, f) == i);
+      f.asked_ms = 10000;
+      if (i == 6)
+        CHECK(lib_pin_step(f) == LibPin::LATER);
+    }
+    f.up = false;  // LATER let go of the card
+    f.asked_ms = 5 * 60 * 1000 - 1;
+    CHECK(lib_pin_step(f) == LibPin::LATER);
+    // A turn's picture up meanwhile stays: the pin doesn't go over it.
+    f.shown = true;
+    f.shown_id = 7;
+    f.up_ms = 3000;
+    CHECK(lib_pin_step(f) == LibPin::LATER);
+    // A game starts: it comes down like any picture.
+    f.idle = false;
+    CHECK(lib_pin_step(f) == LibPin::DOWN);
+    f.idle = true;
+    // The 5 minutes are up: asked for again, over the turn's picture.
+    f.asked_ms = 5 * 60 * 1000;
+    LibPin s = lib_pin_step(f);
+    CHECK(s == LibPin::SHOW);
+    f.tries = lib_pin_tries(s, f);
+    CHECK(f.tries == 7);
+    // It didn't load and the turn's picture is still up: that one has its
+    // time, then the turns go on again.
+    f.up = true;
+    f.asked_ms = f.up_ms = 100;
+    CHECK(lib_pin_step(f) == LibPin::KEEP && lib_pin_tries(LibPin::KEEP, f) == 7);
+    f.asked_ms = f.up_ms = 10000;
+    CHECK(lib_pin_step(f) == LibPin::LATER);
+    // This time it loads: it stays, and the tries start from none.
+    f.shown_id = 91;
+    f.shown_pinned = true;
+    f.up_ms = 100;
+    s = lib_pin_step(f);
+    CHECK(s == LibPin::KEEP && lib_pin_tries(s, f) == 0);
+    f.up_ms = 10000;
+    s = lib_pin_step(f);
+    CHECK(s == LibPin::AGAIN && lib_pin_tries(s, f) == 0);
+    // Unpinned, or Show between games off: none to count.
+    f.tries = 9;
+    f.pinned = false;
+    CHECK(lib_pin_tries(lib_pin_step(f), f) == 0);
+    f.pinned = true;
+    f.on = false;
+    CHECK(lib_pin_tries(lib_pin_step(f), f) == 0);
+    // The count stops at the top of its byte.
+    f.on = true;
+    f.up = f.shown = false;
+    f.tries = 255;
+    f.asked_ms = 5 * 60 * 1000;
+    CHECK(lib_pin_step(f) == LibPin::SHOW && lib_pin_tries(LibPin::SHOW, f) == 255);
+  }
+  // Two pinned and one never loads: the other is up, so the tries stay low
+  // and the board is never given back to the turns.
+  {
+    LibItem both[2] = {item(91, LIB_PIN), item(92, LIB_PIN)};
+    uint32_t at = 91;
+    LibPinIn q;
+    q.pinned = q.on = q.idle = q.up = q.shown = q.shown_pinned = true;
+    q.shown_id = 91;
+    q.page_ms = 10000;
+    uint8_t most = 0;
+    for (int i = 0; i < 40; i++) {
+      q.up_ms = i % 2 ? 500 : 10000;  // a stint over, then just begun
+      q.next_id = both[lib_next_with(both, 2, at, LIB_PIN)].id;
+      const LibPin s = lib_pin_step(q);
+      CHECK(s != LibPin::LATER && s != LibPin::WAIT);
+      q.tries = lib_pin_tries(s, q);
+      at = lib_pin_last(s, q, at);
+      if (q.tries > most)
+        most = q.tries;
+    }
+    CHECK(most == 1);
+  }
+  // Eight pinned and only the first loads: seven failed asks in a row, one
+  // after each of its stints, and it keeps the board all the while.
+  {
+    LibItem eight[8];
+    for (int i = 0; i < 8; i++)
+      eight[i] = item(91 + i, LIB_PIN);
+    uint32_t at = 91;
+    LibPinIn e;
+    e.pinned = e.on = e.idle = e.up = e.shown = e.shown_pinned = true;
+    e.shown_id = 91;
+    e.page_ms = 10000;
+    int asks = 0, stints = 0;
+    uint8_t most = 0;
+    for (int i = 0; i < 60; i++) {
+      e.up_ms = i % 2 ? 500 : 10000;
+      e.next_id = eight[lib_next_with(eight, 8, at, LIB_PIN)].id;
+      const LibPin s = lib_pin_step(e);
+      CHECK(s == (i % 2 ? LibPin::KEEP : e.next_id == 91 ? LibPin::AGAIN : LibPin::SHOW));
+      asks += s == LibPin::SHOW;
+      stints += s == LibPin::AGAIN;
+      e.tries = lib_pin_tries(s, e);
+      at = lib_pin_last(s, e, at);
+      if (e.tries > most)
+        most = e.tries;
+    }
+    // 30 stints end: 7 asks then its own turn, three times over, then 6 asks.
+    CHECK(asks == 27 && stints == 3 && most == 1);
+  }
+  // One pinned alone: every stint is its own.
+  last = 91;
+  p.shown_id = 91;
+  CHECK(lib_pin_last(LibPin::AGAIN, p, last) == 91 && lib_pin_last(LibPin::KEEP, p, 7) == 7 &&
+        lib_pin_last(LibPin::DOWN, p, 7) == 7);
 }
 
 // Which picture has the turn when two rules match: a picture dated today
@@ -1177,7 +1483,7 @@ static void test_change() {
   e.day = 1;
   CHECK(lib_change(it, e, &why) && it.month == 1 && it.day == 1);
   // A rule this build doesn't play is refused, the rest of the change too.
-  const uint8_t unplayed[] = {LIB_PIN, 64, 128, 255};
+  const uint8_t unplayed[] = {64, 128, 255};
   for (uint8_t r : unplayed) {
     LibChange u;
     u.has_rules = true;
@@ -1235,7 +1541,7 @@ static void test_change_saved() {
     const char *why = nullptr;
     CHECK(s.change(ia, c, &why) == MediaStore::Change::SAVED);
     CHECK(s.change(ia + 1, c, &why) == MediaStore::Change::NO_PICTURE);
-    c.rules = LIB_PIN;
+    c.rules = 64;  // no rule has this bit
     CHECK(s.change(ia, c, &why) == MediaStore::Change::REFUSED);
     // Oct 31 only: no turn before the clock is set or on another day.
     LibItem next;
@@ -1676,6 +1982,16 @@ static void test_try_lookups() {
   CHECK(s.change(ib, win, &why) == MediaStore::Change::SAVED);
   CHECK(s.try_next_with(0, LIB_WIN, it) == 1 && it.id == ib && it.rules == LIB_WIN);
   CHECK(s.try_next_with(ib, LIB_WIN, it) == 1 && it.id == ib);  // one alone has every win
+  // It hands the list's version back too, which the change above moved on.
+  {
+    uint32_t before = 0, after = 0;
+    CHECK(s.try_next_with(0, LIB_WIN, it, &before) == 1 && before == s.version());
+    auto pinned = win;
+    pinned.rules = LIB_WIN | LIB_PIN;
+    CHECK(s.change(ib, pinned, &why) == MediaStore::Change::SAVED);
+    CHECK(s.try_next_with(0, LIB_WIN, it, &after) == 1 && after != before && after == s.version());
+    CHECK(s.change(ib, win, &why) == MediaStore::Change::SAVED);
+  }
   CHECK(s.try_next_turn(ib, kNoClock, it) == 1 && it.id == ia);  // and B has no turn between games now
   // A time of day: A at 5 PM, saved and found on that minute only.
   LibTime clock;
@@ -1702,6 +2018,8 @@ static void test_try_lookups() {
     CHECK(s.try_find(ia, untouched) == -1 && untouched.id == 7);
     CHECK(s.try_next_turn(0, kNoClock, untouched) == -1 && untouched.id == 7);
     CHECK(s.try_next_with(0, LIB_WIN, untouched) == -1 && untouched.id == 7);
+    uint32_t ver = 77;
+    CHECK(s.try_next_with(0, LIB_WIN, untouched, &ver) == -1 && ver == 77);
     LibTime kept = clock;
     CHECK(!s.try_time_turn(clock, five + 1440, true, turn, untouched) && untouched.id == 7 && clock.cur == kept.cur &&
           clock.last == kept.last && clock.after == kept.after);
@@ -2165,6 +2483,7 @@ int main() {
   test_rule_order();
   test_win();
   test_time();
+  test_pin();
   test_morning();
   test_change();
   test_parse_rules();

@@ -1,0 +1,2 @@
+- try: On the device page's **Pictures** tab, tap a picture and turn on **Pin as the idle screen**. It stays on the panel between games. Turn it off and the cards come back
+- try: With a picture pinned, a favorite's game still takes the screen when it starts, and the picture returns after the final
