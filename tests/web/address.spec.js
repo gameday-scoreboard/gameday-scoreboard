@@ -130,6 +130,26 @@ test("a backup that takes away the address the page is open at moves the page", 
   await host(page).toBe(NAME + ".local");
 });
 
+test("a page that can't find the original address after a restore says how else to get there", async ({ page, request, baseURL }) => {
+  await reset(request, { addr: "den" });
+  await page.clock.install();
+  await openRow(page, at(baseURL, "den.local"), "backup");
+  // A phone that can't find that name
+  const original = (url) => url.hostname === NAME + ".local";
+  await page.route(original, (route) => route.abort("namenotresolved"));
+  await restore(page, { addr: "garage", panels: 1 });
+  const gone = page.locator("#gone");
+  await expect(gone).toContainText("Restarting with the restored panel size.");
+  await page.clock.fastForward(4 * 60 * 1000);
+  await expect(gone).toContainText("Restarting with the restored panel size.");
+  await page.clock.fastForward(65 * 1000);
+  await expect(gone).toHaveText(/^This page can't reach the panel at gameday-2f6a70\.local.*\. Open (http:\/\/[\d.]+|its IP address) instead, or open the panel in the app\.$/);
+  // It goes on asking, and moves once the name is found
+  await page.unroute(original);
+  await page.clock.fastForward(3000);
+  await host(page).toBe(NAME + ".local");
+});
+
 // The panel size: the flash refuses it, and the panel doesn't restart. The
 // address: something else has it. A backup without one: the flash refuses to
 // forget the one here.

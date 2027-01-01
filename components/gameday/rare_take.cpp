@@ -60,8 +60,10 @@ bool GamedayComponent::rare_up_() const { return this->fl_data_.rare != nullptr 
 void GamedayComponent::rare_tick_() {
   FlData &d = this->fl_data_;
   if (d.rare == nullptr) {
-    if (!this->rare_takes_())
+    if (!this->rare_takes_()) {
+      d.bannered[0] = '\0';  // so it isn't counted from the day this is turned on
       return;
+    }
     d.rare = new (::espn::psram_alloc(sizeof(RareView))) RareView();
   }
   RareView &v = *d.rare;
@@ -69,11 +71,11 @@ void GamedayComponent::rare_tick_() {
   const uint64_t now64 = millis_64();
   const auto kind = (::espn::FlRareKind) this->fl_.kind;
   const bool fresh = this->fl_read_ms_ != 0 && now - this->fl_read_ms_ < this->fl_stale_ms_();
-  if (this->fl_on_ && fresh) {
-    // On the Flights page a rare plane has its banner there: that was its turn.
-    const int card = this->fl_card_index_();
-    if (card >= 0 && ::espn::plane_rare(d.sky.p[card], kind) != ::espn::FlRare::NONE)
-      ::espn::rare_saw(v.take, d.sky.p[card].hex, now64);
+  // On the Flights page a rare plane has its banner there: that was its turn.
+  // Also when the page closed since it was drawn.
+  if (d.bannered[0] != '\0') {
+    ::espn::rare_saw(v.take, d.bannered, now64);
+    d.bannered[0] = '\0';
   }
 
   const auto *nets = saved_networks::global_saved_networks;

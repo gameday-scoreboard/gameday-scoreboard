@@ -573,7 +573,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       for (size_t n = 0; n < defs.size(); n++) {
         const ListDef &d = defs[n];
         s.lists.push_back({d.name, list_mask(d.teams, before), d.opt, d.mark,
-                           list_leagues_after(defs, n, old_names, old_leagues)});
+                           list_leagues_after(defs[n], old_names, lists_posted(defs), old_leagues)});
         if (!active.empty() && d.name == active)
           s.list = (int) s.lists.size();
       }
@@ -1974,12 +1974,12 @@ void test_list_sports() {
   const LeagueMask old_lg[] = {NFL, NHL, 0};
   l = parse_lists("Teams=nfl:6,@lg;Sunday=nfl:6,@lg;New=@lg;Hockey=@lg:nba", kFavMax);
   SCHECK(l[1].keep_leagues && l[1].leagues == 0 && !l[3].keep_leagues, "@lg reads as keep");
-  SCHECK(list_leagues_after(l, 1, old_names, old_lg) == NFL, "Sunday keeps NFL through a move");
-  SCHECK(list_leagues_after(l, 0, old_names, old_lg) == 0, "Teams keeps having none");
-  SCHECK(list_leagues_after(l, 2, old_names, old_lg) == 0, "a new name has none to keep");
-  SCHECK(list_leagues_after(l, 3, old_names, old_lg) == NBA, "sports sent are the sports");
+  SCHECK(list_leagues_after(l[1], old_names, lists_posted(l), old_lg) == NFL, "Sunday keeps NFL through a move");
+  SCHECK(list_leagues_after(l[0], old_names, lists_posted(l), old_lg) == 0, "Teams keeps having none");
+  SCHECK(list_leagues_after(l[2], old_names, lists_posted(l), old_lg) == 0, "a new name has none to keep");
+  SCHECK(list_leagues_after(l[3], old_names, lists_posted(l), old_lg) == NBA, "sports sent are the sports");
   l = parse_lists("Sundays=@lg;Hockey=@lg;Teams=", kFavMax);
-  SCHECK(list_leagues_after(l, 0, old_names, old_lg) == NFL, "a rename keeps them: Sunday is Sundays now");
+  SCHECK(list_leagues_after(l[0], old_names, lists_posted(l), old_lg) == NFL, "a rename keeps them: Sunday is Sundays now");
   SCHECK(list_leagues_text(l[0].leagues).empty(), "keep writes no token back of its own");
 
   // The names' sum: the same playlists give the same number, a rename, a

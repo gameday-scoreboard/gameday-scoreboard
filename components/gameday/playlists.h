@@ -517,17 +517,22 @@ inline std::vector<ListDef> parse_lists(const std::string &v, size_t fav_max) {
   return out;
 }
 
-// The sports playlist n (0-based) of the new playlists gets: its own, and
+// The new playlists' names, for list_renamed: made once for a whole save.
+inline std::vector<ListName> lists_posted(const std::vector<ListDef> &lists) {
+  std::vector<ListName> out;
+  out.reserve(lists.size());
+  for (const auto &l : lists)
+    out.push_back(l.posted);
+  return out;
+}
+
+// The sports d, one of the new playlists (new_names), gets: its own, and
 // from the playlist of its name (after a rename, the one it was renamed
 // from) with keep_leagues all it had, else only what the owner can't see
 // here (missing_leagues). restore: as list_place_after.
-inline LeagueMask list_leagues_after(const std::vector<ListDef> &lists, size_t n,
-                                     const std::vector<std::string> &old_names, const LeagueMask *old_leagues,
+inline LeagueMask list_leagues_after(const ListDef &d, const std::vector<std::string> &old_names,
+                                     const std::vector<ListName> &new_names, const LeagueMask *old_leagues,
                                      bool restore = false) {
-  const ListDef &d = lists[n];
-  std::vector<ListName> new_names;
-  for (const auto &l : lists)
-    new_names.push_back(l.posted);
   for (size_t k = 0; k < old_names.size(); k++)
     if (old_names[k] == d.name || (!restore && list_renamed(old_names, new_names, old_names[k]) == d.name))
       return d.leagues | (d.keep_leagues ? live_mask_games(old_leagues[k]) : missing_leagues(old_leagues[k]));

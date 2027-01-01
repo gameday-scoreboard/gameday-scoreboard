@@ -2071,6 +2071,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::Backoff iss_fail;
     char card[8]{};      // the card's plane, by its address; "" for none
     uint32_t card_ms{0};  // when that plane took the card, for a rare one's banner (flights_rare.h)
+    char bannered[8]{};   // the plane flights_draw last drew that banner for, until rare_tick_ takes it
     // Looking farther out (flempty 0): the last read found no plane within
     // the distance, so the reads go out to fl_far_km until one is.
     bool far{false};
@@ -2438,7 +2439,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   CatchPage &catch_{psram_object<CatchPage>()};
   bool catchup_board_();
   ::espn::CatchLook catchup_look_() const;
-  bool catchup_brief_() const;
+  ::espn::LiveTurn catchup_turn_() const;
   void catchup_tick_();
   void catchup_games_();
   void catchup_splash_(uint32_t ms);
@@ -3258,6 +3259,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   const ::espn::GameLeaders *leaders_card_() const;
   // And it fits before a Live games switch on the plain timer.
   bool leaders_fit_(uint32_t now) const;
+  ::espn::LiveTurn live_turn_(uint32_t now, uint32_t &switch_ms) const;
   // The league of the game on the board: the followed live game's, the shown
   // favorite's, else favorite #1's.
   League board_league_() const;
@@ -3523,6 +3525,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // the worker.
     ::espn::LiveList list;
     uint32_t list_ms{0};   // when that scan was applied, 0 for none
+    int list_favs{0};      // how many of its games are a favorite's (live_fav_games)
     uint32_t list_gen{0};  // generation_ then: a change of what the panel follows drops it
     // A switch under a minute that reads every league: when it started, and
     // how long the last one took (capped at 10 s). The next such switch
