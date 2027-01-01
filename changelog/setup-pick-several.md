@@ -1,0 +1,1 @@
+- new: ☑️ Setup's **Between games**: tick several (live games, countdown, clock, weather, planes, a light show) and the panel takes turns
