@@ -28,9 +28,10 @@ the base branch's own figures, the way flash is.
     - Fails over the build's or read's ceiling in budget.json, approval or
       not. Raising a ceiling in a pull request needs the owner's approval. A
       ceiling is lowered only when a release is cut (release-baseline
-      --current), to the base's use plus 1 KB, so changes of under 1 KB each
-      can't add up to more than that in a release without the owner seeing
-      the one that crosses it.
+      --current), to the base's use plus 1 KB, so from there changes of
+      under 1 KB each add up to at most that before one of them has to raise
+      a ceiling. RAM saved later in the release can be spent back by changes
+      of under 1 KB each, until the next release lowers the ceiling.
 JSON documents (PSRAM on the panel): every read fails over budget.json's
 json_ceiling, or over its own host.<read>.json where it has one (the reads
 that take a whole day's or season's document). Also fails when one figure
