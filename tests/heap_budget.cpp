@@ -521,6 +521,16 @@ int main() {
       return parse_ufc_card(json, c) && c.n == 14;
     });
   }
+#if LEAGUE_PFL()
+  // And PFL's card (fixtures/pfl/README.md), as often
+  {
+    std::string json = slurp("fixtures/pfl/card_no_weight.json");
+    measure("pfl_card", [&] {
+      UfcCard c;
+      return parse_ufc_card(json, c) && c.n == 14;
+    });
+  }
+#endif
   {
     std::string json = slurp("fixtures/ufc/bout_title_401831049.json");
     measure("ufc_bout", [&] {

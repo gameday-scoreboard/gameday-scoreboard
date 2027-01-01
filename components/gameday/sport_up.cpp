@@ -307,13 +307,42 @@ void GamedayComponent::sport_tick_() {
       golf.add(tour);
       golf_free = ::espn::golf_free(p.held, s, b, tour, now, p.golf_held) || golf_free;
     }
-    const uint32_t held = this->ufc_held_();
+#if LEAGUE_PFL()
+    // Either card brings the page up; which one has it is fight_turn_'s
+    const ::espn::UfcFollow &follow = this->ufc_.follow;
+    const bool ufc_shown = this->ufc_follows_();
+    bool ufc = false, all_known = true, mine = false, fresh = false;
+    uint64_t due[2] = {0, 0}, hold[2] = {0, 0};
+    for (const bool pfl : {false, true}) {
+      const UfcFeed &d = this->ufc_feed_(pfl);
+      if (!::espn::fight_card_read(pfl, follow))
+        continue;
+      if (!::espn::sport_read_known(dark, d.card.valid, d.ok_ms, now)) {
+        all_known = false;
+        continue;
+      }
+      const uint32_t held = this->ufc_held_(d);
+      const bool on = ufc_shown && ::espn::fight_card_on(d.card, follow, held, this->ufc_any_(d));
+      const bool recent = ::espn::sport_fresh(d.ok_ms, now);
+      ufc = ufc || on;
+      fresh = fresh || (on && recent);
+      mine = mine || (recent && ::espn::ufc_on_for(d.card, follow, held));
+      due[pfl] = ::espn::ufc_due(d.card, follow, held, t, lead);
+      hold[pfl] = ::espn::ufc_held_id(d.card, follow, held, this->ufc_any_(d));
+    }
+    const uint64_t due_id = this->ufc_.due.step(due[0], due[1]);
+    ::espn::sport_note(p.on, ::espn::kLiveUfc, ufc_shown, all_known || ufc || due_id != 0, ufc, due_id, mine, fresh);
+    const uint64_t ufc_id = ::espn::fight_held_id(this->ufc_.pfl_up, hold[0], hold[1]);
+#else
+    const uint32_t held = this->ufc_held_(this->ufc_);
     const bool bout = ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held), ufc_shown = this->ufc_follows_();
     bool ufc = ufc_shown && (live ? ::espn::ufc_any_on(this->ufc_.card, held) : bout);
     ::espn::sport_note(p.on, ::espn::kLiveUfc, ufc_shown,
                        ::espn::sport_read_known(dark, this->ufc_.card.valid, this->ufc_.ok_ms, now), ufc,
                        ::espn::ufc_due(this->ufc_.card, this->ufc_.follow, held, t, lead),
                        bout, ::espn::sport_fresh(this->ufc_.ok_ms, now));
+    const uint64_t ufc_id = ::espn::ufc_held_id(this->ufc_.card, this->ufc_.follow, held, live);
+#endif
 #if RACING_BOARDS()
     for (const BoardData &d : this->boards_.of)
       racing(d.series().chip, d, this->board_follows_(d), d.driver.id != 0);
@@ -322,9 +351,7 @@ void GamedayComponent::sport_tick_() {
     // and so is one whose reads have stopped (sport_shows)
     const uint64_t f1_id = ::espn::f1_session_id(this->f1_data_.week, t, this->f1_follows_());
     const bool f1_free = ::espn::sport_free(p.held, ::espn::kHeldF1, f1_id, p.on, ::espn::kLiveF1, now);
-    ufc = ufc && ::espn::sport_free(p.held, ::espn::kHeldUfc,
-                                    ::espn::ufc_held_id(this->ufc_.card, this->ufc_.follow, held, live), p.on,
-                                    ::espn::kLiveUfc, now);
+    ufc = ufc && ::espn::sport_free(p.held, ::espn::kHeldUfc, ufc_id, p.on, ::espn::kLiveUfc, now);
     if (board) {
       // The races noted as on above, less the ones the press took down: those
       // cut no film short

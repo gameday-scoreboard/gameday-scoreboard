@@ -5,25 +5,17 @@ sidebar:
   order: 4.4
 ---
 
-This page uses Android's names. On iPhone some of them sit elsewhere: see [Where things are](/get-started/the-app/#where-things-are).
+This page uses Android's names. The iPhone app has the same tabs, and some of its settings go by the device page's names: see [Where things are](/get-started/the-app/#where-things-are).
 
 ## App icon, setup, Wi-Fi and updates
 
-**App icon** changes the Game Day icon on your home screen: it's under **App** on Android, and in **Settings**, under **Team logos**, on iPhone. **Stadium gold** is the standard icon, and there are seven more: **Floodlight white**, **Home and away**, **LED blue**, **Twilight**, **Midnight teal**, **Signal blue sky** and **Light mode**. Tap one to switch. On iPhone a message says the icon changed. On Android the change can close the app; open it again from the new icon.
+**App icon**, under **App**, changes the Game Day icon on your home screen. **Stadium gold** is the standard icon, and there are seven more: **Floodlight white**, **Home and away**, **LED blue**, **Twilight**, **Midnight teal**, **Signal blue sky** and **Light mode**. Tap one to switch. On iPhone a message says the icon changed. On Android the change can close the app; open it again from the new icon.
 
 **Copy diagnostics** puts what support needs on the clipboard to paste into an email. It never includes passwords.
 
-On Android, **Device > Run setup again** goes through setup again. Once the panel runs firmware with setup on its device page, it opens **Quick start** or **Make it yours**, with **Use my location** on **Where's home?**. On older firmware it opens the walkthrough from setup: your teams, what the panel shows, the ticker and switching, and the timezone. See [Set up your panel](/get-started/setup/).
+**Device > Run setup again** goes through setup again. Once the panel runs firmware with setup on its device page, it opens **Quick start** or **Make it yours**, with **Use my location** on **Where's home?**. On older firmware it opens the shorter walkthrough from setup: your teams, what the panel shows, the ticker and switching, and the timezone. See [Set up your panel](/get-started/setup/).
 
-:::note[Coming in the next app update]
-On iPhone, once the panel runs firmware with setup on its device page, **Walk through the settings again** opens **Quick start** or **Make it yours**, with **Use my location** on **Where's home?**. See [Set up your panel](/get-started/setup/).
-:::
-
-On Android, setup uses the panel as its second screen: each choice shows on the panel as you make it, the same as setup on the device page. Moving the **Brightness** slider changes the panel while your finger moves. **Where's home?** starts with a big **Use my location** button and a smaller **Type a city instead** under it. Once your location finds your town, the app asks **Add all 5?** (the number of home teams it found) while the panel shows their logos, and **Add all** adds them in one tap. On the demo panel, a line at the bottom of setup says what its screen shows. See [What the panel shows during setup](/get-started/setup-device-page/#what-the-panel-shows-during-setup).
-
-:::note[Coming in the next app update]
-On iPhone, setup uses the panel as its second screen too.
-:::
+Setup uses the panel as its second screen: each choice shows on the panel as you make it, the same as setup on the device page. Moving the **Brightness** slider changes the panel while your finger moves. **Where's home?** starts with a big **Use my location** button and a smaller **Type a city instead** under it. Once your location finds your town, the app asks **Add all 5?** (the number of home teams it found) while the panel shows their logos, and **Add all** adds them in one tap. On the demo panel, a line at the bottom of setup says what its screen shows. See [What the panel shows during setup](/get-started/setup-device-page/#what-the-panel-shows-during-setup).
 
 **Add network** under **Wi-Fi networks** lists the networks the panel can see, strongest first, with how strong each signal is, as on the device page. It leaves out the network the panel is on and marks the ones it already knows **Saved**. Tap one to fill in its name, then enter the password, or leave it blank for an open one. Type the name of a hidden network instead. **Look again** looks once more. The list shows once the panel runs firmware that sends it. See [Wi-Fi](/using/wifi/#add-a-network-from-the-device-page).
 
@@ -35,44 +27,32 @@ On Android, **Panel size** is one row showing the size, like **128x64**. Tap it 
 On Android, a panel on firmware newer than v2026.12.1 also has **192x64**, for three 64x64 panels side by side, in **Panel size** and in setup. It has no **Layout**.
 :::
 
-:::note[Coming in the next app update]
-On iPhone, **Matrix** becomes **Panel size**, with the same four sizes, **Layout** and **Serpentine**.
-:::
+On iPhone, **Panel size** has the same four sizes, **Layout** and **Serpentine**. A panel on firmware newer than v2026.12.1 also has **192x64**, for three 64x64 panels side by side, in **Panel size** and in setup. It has no **Layout**.
 
-:::note[Coming in the next app update]
-On iPhone, a panel on firmware newer than v2026.12.1 also has **192x64**, for three 64x64 panels side by side, in **Panel size** and in setup. It has no **Layout**.
-:::
-
-:::note[Coming in the next app update]
 On iPhone, **Device** comes in groups. Each row shows its setting, like the firmware version or the Wi-Fi network, and opens a short page:
 
 - **This panel**: **Name**, with **Rename**, then **Home** (your town and time zone) and **Updates**.
-- **Connections**: **Wi-Fi networks**, with the panel's address and **Network name** at the top, then **Remote** and **Home Assistant and webhooks** (what was **Game events**).
-- **Keep it safe**: **Copy of your settings** (what was **Backup**), and **Run setup again**, which is what **Walk through the settings again** was.
-- Then **Panel size**, **Panel health** (what was **Diagnostics**, now with **Log detail**), **Restart and reset**, **Show how to connect when the panel starts** and **FCC information**.
+- **Connections**: **Wi-Fi networks**, with the panel's address and **Network name** at the top, then **Remote** and **Home Assistant and webhooks**.
+- **Keep it safe**: **Copy of your settings** and **Run setup again**.
+- Then **Panel size**, **Panel health**, which has **Log detail**, **Restart and reset**, **Show how to connect when the panel starts** and **FCC information**.
 
-**Teams** has one **Two teams at once**, after **When favorites play**, with **Switch every** under it while the panel takes turns. It's the same timer as **Switch every** in **Live games**, so changing one changes both. **Teams > Live games** says where to find **Two teams at once**.
-:::
+On iPhone, **Teams** has one **Two teams at once**, after **When favorites play**, with **Switch every** under it while the panel takes turns. It's the same timer as **Switch every** in **Live games**, so changing one changes both. **Teams > Live games** says where to find **Two teams at once**.
 
-On Android, when **Check for updates** in **Device > Updates** can't reach the update server, the app says **Could not reach the update server. Try again in a minute.**, as the device page does. The firmware line under it says the same until a check gets through, and reads **Checking for updates** while a check runs. An update the panel already found still shows there with **Install**. A check on a slow connection can take up to a minute. The panel needs firmware that tells the app how the check went. On the demo panel every second check fails, so you can see both. See [Firmware updates](/using/updates/).
+When **Check for updates** in **Device > Updates** can't reach the update server, the app says **Could not reach the update server. Try again in a minute.**, as the device page does. The firmware line under it says the same until a check gets through, and reads **Checking for updates** while a check runs. An update the panel already found still shows there with **Install**. A check on a slow connection can take up to a minute. The panel needs firmware that tells the app how the check went. On the demo panel every second check fails, so you can see both. See [Firmware updates](/using/updates/).
 
-:::note[Coming in the next app update]
-On iPhone, **Check for updates** says when it can't reach the update server too, instead of **You're up to date**.
-:::
-
-:::note[Coming in the next app update]
-On iPhone and Android, **Device > Home** has three more timezones: **British Columbia and Yukon**, **Alberta and Saskatchewan**, and **Manitoba**. British Columbia, Alberta and Manitoba stopped changing their clocks in 2026, and these stay on the same time all year. A panel that follows your phone gets the right one when you open the app there.
+On iPhone, **Device > Home** has three more timezones: **British Columbia and Yukon**, **Alberta and Saskatchewan**, and **Manitoba**. British Columbia, Alberta and Manitoba stopped changing their clocks in 2026, and these stay on the same time all year. A panel that follows your phone gets the right one when you open the app there.
 
 The panel needs firmware that has them. Until then the app sets the closest US timezone, which can be an hour slow in winter: US Pacific for British Columbia and Yukon, US Mountain for Alberta, and US Central for Manitoba. A phone in Saskatchewan gets US Central. If you pick one of the three by hand, the app says it needs newer firmware and which timezone the panel is on for now.
+
+:::note[Coming in the next app update]
+On Android, **Device > Home** gets the same three timezones, and sets the closest US timezone the same way until the panel's firmware has them.
 :::
 
 :::note[Coming in the next app update]
 On Android, when an update's download fails, the app says so within about 10 seconds: **The update didn't install.**, with the version the panel is still on. Tap **Install** to try again.
 :::
 
-:::note[Coming in the next app update]
 On iPhone, if an update starts but doesn't install, for example because the download broke, the app says **The update didn't install**, with the version the panel is still on, within about 10 seconds, and you can tap **Install** again. A panel that does restart for the update shows **Restarting** until it's back.
-:::
 
 ## Remote and smart home events
 
@@ -90,7 +70,7 @@ The pickers also offer your [effect playlists](/using/effects/#effect-playlists)
 On iPhone and Android, the pickers also offer **Keep score** under **Your own games**: a press starts a game of your own on the panel. The line under the button says what the remote does until the game ends. It shows once the panel runs firmware with [Keep score](/using/keep-score/#from-the-wizmote).
 :::
 
-**Device** also has **Smart home events** (**Game events** on iPhone): how long before your game starts the panel sends its heads-up, a web address on your network the events also go to, and **Send a test event**. See [Game events for your smart home](/using/game-events/).
+**Device** also has **Smart home events** (**Home Assistant and webhooks** on iPhone): how long before your game starts the panel sends its heads-up, a web address on your network the events also go to, and **Send a test event**. See [Game events for your smart home](/using/game-events/).
 
 :::note[Coming in the next app update]
 On Android, once the panel's firmware can tell it, **Send a test event** says when Home Assistant isn't connected. The line under the web address says when the panel couldn't save the address or the heads-up, and when it was too low on memory to post the last event. After a failed save, press **Save** to try again.
@@ -108,19 +88,17 @@ On Android, **App > Help** has **Report a problem**, after **Email support**, fo
 On Android, when the panel doesn't answer, the top of **Report a problem** says its report couldn't be read, with **Read it again**, and **Send** becomes **Email support**: it opens an email to support with what you typed and your phone's diagnostics. With no mail app on the phone, it copies them for you to paste.
 :::
 
-:::note[Coming in the next app update]
-On iPhone, help has **Report a problem** too, after **Email support**. When the panel doesn't answer, the top of the page says its report couldn't be read, with **Read it again**, and **Send** becomes **Email support**: it opens an email to support with what you typed and the app's details, which you see before it goes.
-:::
+On iPhone, **App > Help** has **Report a problem** too. When the panel doesn't answer, the top of the page says its report couldn't be read, with **Read it again**, and **Send** becomes **Email support**: it opens an email to support with what you typed and the app's details, which you see before it goes.
 
-On Android, **App > Help** also has **Return or warranty claim**.
+In both apps, **App > Help** also has **Return or warranty claim**. On iPhone it has a link to our **Discord** too.
 
 :::note[Coming in the next app update]
-On iPhone, help has **Return or warranty claim** too, and in both apps help has a link to our **Discord**.
+On Android, help gets a link to our **Discord** too.
 :::
 
 ## Help shape Game Day
 
-On Android, **App > Help** starts with **Help shape Game Day: Suggest an idea or a change**, while we're taking ideas. It's one box for any idea, about the panel or the app:
+**App** has **Help shape Game Day: Suggest an idea or a change**, while we're taking ideas: at the top of **Help** on Android, and above **Help** on iPhone. It's one box for any idea, about the panel or the app:
 
 - **Your idea** is the only thing you have to fill in.
 - **About** picks what it's about, like the ticker or big plays, or **Something new** or **Not sure**.
@@ -131,7 +109,3 @@ On Android, **App > Help** starts with **Help shape Game Day: Suggest an idea or
 Tap **Send**. If the idea can't be sent, the app says so and keeps everything you wrote, so you can tap **Try again**. The line under the box, **Or try what's coming next in the Beta Lab.**, opens the Beta Lab in your browser.
 
 Under that, on a panel whose firmware has previews, **Try it on my panel** lists what's on the Beta Lab's shelves in your panel's size, with **Stop** to end one early. See [Try it on my panel](/get-started/app-panels/#try-it-on-my-panel).
-
-:::note[Coming in the next app update]
-On iPhone, help starts with **Help shape Game Day** too.
-:::

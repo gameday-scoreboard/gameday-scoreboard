@@ -1,0 +1,1 @@
+- fix: 🔎 Setup's **Where's home?**: **Find** with nothing typed says what to type, and **Find** again on a town that wasn't found looks it up again
