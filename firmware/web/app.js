@@ -7326,10 +7326,13 @@ const homeColleges = (state) => {
     await clipSeek(v, from);
     draw();
     let i = 0;
-    if (v.requestVideoFrameCallback) {
+    // A tab that isn't showing gets no frames while its video plays on, so the
+    // picture drawn would go stale: the seeks below make the GIF there.
+    if (v.requestVideoFrameCallback && !document.hidden) {
       await new Promise((ok) => {
         let at = v.currentTime, quiet = 0, past = false, over = false;
-        const end = () => { over = true; clearInterval(watch); v.pause(); ok(); };
+        const end = () => { over = true; clearInterval(watch); document.removeEventListener("visibilitychange", end); v.pause(); ok(); };
+        document.addEventListener("visibilitychange", end);
         // No frame shows while the video stands still, so a look every tenth
         // of a second does what a frame would: stops for a newer GIF, and
         // tells a play that stalled from one that is only still. Played muted,

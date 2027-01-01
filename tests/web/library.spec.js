@@ -1344,6 +1344,11 @@ const watchVideo = (page) => page.addInitScript(() => {
   window.pauses = 0;
   Object.defineProperty(media, "currentTime", { ...time, set(t) { window.seeks++; time.set.call(this, t); } });
   media.pause = function () { window.pauses++; pause.call(this); };
+  // With window.holdLate set, a frame later than still.webm's green one at 1 s never reaches the page.
+  const ask = HTMLVideoElement.prototype.requestVideoFrameCallback;
+  HTMLVideoElement.prototype.requestVideoFrameCallback = function (fn) {
+    return ask.call(this, (now, meta) => { if (!window.holdLate || meta.mediaTime < 1.1) fn(now, meta); });
+  };
 });
 
 test("a video that stands still for over 6 seconds plays through it, with no jump to each time in the pause", async ({ page, request }) => {
@@ -1377,11 +1382,14 @@ test("a change while the video stands still stops the GIF being made without wai
   const sheet = page.getByRole("dialog", { name: "Video clip" });
   const info = sheet.locator("[data-info]");
   await expect(info).toHaveText(/ 3 s, 2 frames, \d+ KB$/);
-  // From here the page's timers run only when the test says; the video plays on.
+  // From here the page's timers run only when the test says; the video plays
+  // on, and a frame after the green one is kept from the page, so on a slow
+  // machine the blue one can't be what stops the GIF.
   await page.clock.install();
   await stopClock(page);
+  await page.evaluate(() => { window.holdLate = true; });
   await sheet.locator("[data-len]").selectOption("8");
-  // The green one is in, and the line counts the 10 before it of 80: the video is in its pause, 6.5 s from the next frame.
+  // The green one is in, and the line counts the 10 before it of 80: the video is in its pause.
   await expect(info).toHaveText("Making the GIF... 13%");
   const pauses = await page.evaluate(() => window.pauses);
   await sheet.locator("[data-len]").selectOption("1");
@@ -1389,8 +1397,41 @@ test("a change while the video stands still stops the GIF being made without wai
   // Two tenths of a second later the 8 s one has stopped, and the 1 s one follows.
   await page.clock.runFor(200);
   expect(await page.evaluate(() => window.pauses)).toBe(pauses + 1);
+  await page.evaluate(() => { window.holdLate = false; });
   await expect(info).toHaveText(/ 1 s, 1 frame, \d+ KB$/);
   expect(await gifTenths(sheet)).toBe("r".repeat(10));
+});
+
+test("a tab put in the background while the GIF is made gets no frames, so the page jumps to each time left", async ({ page, request }) => {
+  // Once the page has asked for its first frame the tab is hidden, as far as
+  // the page can tell, and no frame ever comes, while the video plays on.
+  await page.addInitScript(() => {
+    let hidden = false;
+    HTMLVideoElement.prototype.requestVideoFrameCallback = function () {
+      if (hidden) return 0;
+      hidden = true;
+      setTimeout(() => {
+        Object.defineProperty(document, "hidden", { get: () => true, configurable: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, 0);
+      return 0;
+    };
+  });
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await libShown(page);
+  await page.setInputFiles("#libFile", pic("still.webm", "video/webm"));
+  const sheet = page.getByRole("dialog", { name: "Video clip" });
+  await expect(sheet.locator("[data-info]")).toHaveText(/ 3 s, 2 frames, \d+ KB$/);
+  const tenths = await gifTenths(sheet);
+  expect(tenths).toHaveLength(30);
+  // Green from 1 s, not the red one for all 3 s. A seek can hand over the new frame a tenth late.
+  expect(tenths).toMatch(/^r{10,11}g+$/);
+  // Asked for again with the tab still in the background: no play at all.
+  await sheet.locator("[data-len]").selectOption("2");
+  await expect(sheet.locator("[data-info]")).toHaveText(/ 2 s, \d frames, \d+ KB$/);
+  // The late tenth can be the first here: the picture the 3 s one ended on.
+  expect(await gifTenths(sheet)).toMatch(/^[rg]r{9,10}g{9,10}$/);
 });
 
 test("an upright clip on a wide panel says a sideways one fits better, and can still be added", async ({ page, request }) => {

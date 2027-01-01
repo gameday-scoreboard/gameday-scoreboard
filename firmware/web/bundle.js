@@ -6607,10 +6607,11 @@ const clipFrames = async (v, from, n, draw, grab, stop) => {
 await clipSeek(v, from);
 draw();
 let i = 0;
-if (v.requestVideoFrameCallback) {
+if (v.requestVideoFrameCallback && !document.hidden) {
 await new Promise((ok) => {
 let at = v.currentTime, quiet = 0, past = false, over = false;
-const end = () => { over = true; clearInterval(watch); v.pause(); ok(); };
+const end = () => { over = true; clearInterval(watch); document.removeEventListener("visibilitychange", end); v.pause(); ok(); };
+document.addEventListener("visibilitychange", end);
 const watch = setInterval(() => {
 if (stop()) { end(); return; }
 if (v.ended || v.currentTime > from + (n - 0.5) / CLIP_FPS) {
