@@ -147,7 +147,8 @@ On iPhone, **Choose what to show** is [your own list](/using/rotation/), the sam
 - **Add to your list** shows every picture and screen with its small picture. Tap one to add it. The list starts playing when you add the first one, and it goes after the screen that is up now.
 - Under each name, pick how long it stays up. The arrows move it, and the X takes it out.
 - Tap a small picture to put it on the panel and keep it there until you press play. Your team's game still takes the panel while **Games take over** is on. Tap one during a game and it stays over the game until you press play.
-- The line at the top says what's up, how long it has left and what comes next.
+- If the picture you tapped can't be loaded, like a damaged file, the app says it **couldn't be loaded, so it isn't up**, and the list goes on. Tap it to try again, or delete it, upload it again and add the new one to your list.
+- The line at the top says what's up, how long it has left and what comes next. When nothing in the list can show, like after you delete every picture in it, the Scoreboard is up and the line says **Nothing in your list can show. Add something else.**
 
 A screen's settings, like which effect or the clock's look, are under the list while that screen stays up. When one of your pictures is on the panel, the top of **Home** shows it live.
 :::
