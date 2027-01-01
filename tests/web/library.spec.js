@@ -841,6 +841,10 @@ test("Pin as the idle screen is a switch on the sheet, and pinned pictures get a
   await pin.click();
   await page.keyboard.press("Escape");
   await expect(page.locator("#whenList label").nth(1)).toHaveText(/^Idle screen\s*Crest$/);
+  // A picture added now waits for the pinned one, and the note says so.
+  await page.setInputFiles("#libFile", pic("box_d2.gif"));
+  await expect(page.locator("#toast")).toHaveText("Added box_d2. It waits while a picture is pinned as the idle screen. Tap it to show it now.");
+  await expect(tiles.nth(3)).toHaveText("Between games");
 
   // Firmware from before the rule: no switch, and a picture with only it on says Not playing.
   await page.route("**/gameday/library?_=*", async (route) => {

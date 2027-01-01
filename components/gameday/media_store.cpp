@@ -481,10 +481,12 @@ int MediaStore::try_next_turn(uint32_t after, const ::espn::LibNow &now, LibItem
   return 1;
 }
 
-int MediaStore::try_next_with(uint32_t after, uint8_t rule, LibItem &out) const {
+int MediaStore::try_next_with(uint32_t after, uint8_t rule, LibItem &out, uint32_t *version) const {
   std::unique_lock<std::mutex> guard(this->lock_, std::try_to_lock);
   if (!guard.owns_lock())
     return -1;
+  if (version != nullptr)
+    *version = this->version_;
   const int k = ::espn::lib_next_with(this->items_, this->count_, after, rule);
   if (k < 0)
     return 0;

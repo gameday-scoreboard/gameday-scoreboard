@@ -6497,6 +6497,8 @@ toast(S && rotNoCard()
 ? "Added " + name + ", but the message card holds the board between games, so it won't come up yet."
 : card && !card.on
 ? "Added " + name + ". Turn on Show between games to give it a turn."
+: L && L.items.some((it) => libRules(it) & (L.rules || 1) & 32)
+? "Added " + name + ". It waits while a picture is pinned as the idle screen. Tap it to show it now."
 : "Added " + name + ". It takes turns between games. Tap it to show it now.");
 libLoad();
 return true;
