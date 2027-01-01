@@ -995,6 +995,173 @@ static void test_win_plan() {
   CHECK(keep_win_plan(p.g, CelebLevel::SUBTLE).kind == CelebKind::FLASH);
 }
 
+// What a win puts up by the Celebrations setting: nothing on Off, the flash
+// on Subtle for two and a half seconds, the confetti on Full for eight.
+static void test_win_show() {
+  Panel p("hoops");
+  p.one(21);
+  CHECK(p.g.over && p.g.winner == 0);
+  CHECK(keep_win_show(keep_win_plan(p.g, CelebLevel::OFF)) == KeepWinShow::NONE);
+  CHECK(keep_win_show(keep_win_plan(p.g, CelebLevel::SUBTLE)) == KeepWinShow::FLASH);
+  CHECK(keep_win_show(keep_win_plan(p.g, CelebLevel::FULL)) == KeepWinShow::CONFETTI);
+  CHECK(keep_win_plan(p.g, CelebLevel::FULL).duration_ms == 8000);
+  CHECK(keep_flash_up(0) && keep_flash_up(2499));
+  CHECK(!keep_flash_up(2500) && !keep_flash_up(60000));
+}
+
+// The win on the screen, pass by pass as the loop makes them: what starts,
+// what is up and when it ends. The colors are the hand-worked ones of
+// test_flash_picture: red stays FF0000, navy 002A5C is lifted to 0066E0.
+static void test_win_on_screen() {
+  for (uint32_t start : {0u, 10000u, 0xFFFFFF00u}) {  // the last runs over the clock's wrap
+    Panel p("hoops");
+    p.g.rgb[0] = 0xFF0000;
+    p.g.rgb[1] = 0x002A5C;
+    KeepWinFlash fl;
+    // A game on: nothing to show.
+    CHECK(keep_win_step(fl, p.g, 0, CelebLevel::SUBTLE, start) == KeepWinDo::END);
+    CHECK(!keep_flash_now(fl, start));
+    p.one(21);
+    CHECK(p.g.over && p.g.winner == 0);
+    // The pass that sees the win starts the flash in the winner's color.
+    CHECK(keep_win_step(fl, p.g, 0, CelebLevel::SUBTLE, start) == KeepWinDo::FLASH);
+    CHECK(fl.rgb == 0xFF0000);
+    CHECK(keep_flash_now(fl, start));
+    // Later passes change nothing, and it is up for 2,500 ms.
+    CHECK(keep_win_step(fl, p.g, 1, CelebLevel::SUBTLE, start + 33) == KeepWinDo::SAME);
+    CHECK(keep_flash_now(fl, start + 33));
+    CHECK(keep_flash_now(fl, start + 2499));
+    CHECK(!keep_flash_now(fl, start + 2500));
+    // Over for good: not back when the clock comes round.
+    CHECK(keep_win_step(fl, p.g, 1, CelebLevel::SUBTLE, start + 2600) == KeepWinDo::SAME);
+    CHECK(!keep_flash_now(fl, start + 2600) && !keep_flash_now(fl, start));
+    // Points at the buzzer hand the win to the other side: its flash, its color.
+    p.g.winner = 1;
+    CHECK(keep_win_step(fl, p.g, 1, CelebLevel::SUBTLE, start + 3000) == KeepWinDo::FLASH);
+    CHECK(fl.rgb == 0x0066E0);
+    CHECK(keep_flash_now(fl, start + 3100));
+    // The winning point taken back in the middle of it: the flash goes.
+    p.g.over = 0;
+    CHECK(keep_win_step(fl, p.g, 2, CelebLevel::SUBTLE, start + 3200) == KeepWinDo::END);
+    CHECK(!keep_flash_now(fl, start + 3200));
+    // Off: a win shows nothing. Full: the confetti, and no flash.
+    p.g.over = 1;
+    CHECK(keep_win_step(fl, p.g, 0, CelebLevel::OFF, start + 4000) == KeepWinDo::END);
+    CHECK(!keep_flash_now(fl, start + 4000));
+    CHECK(keep_win_step(fl, p.g, 0, CelebLevel::FULL, start + 5000) == KeepWinDo::CONFETTI);
+    CHECK(!keep_flash_now(fl, start + 5000));
+    // A flash that is up ends when the setting is Full for the other side's win.
+    p.g.winner = 0;
+    CHECK(keep_win_step(fl, p.g, 2, CelebLevel::SUBTLE, start + 6000) == KeepWinDo::FLASH);
+    p.g.winner = 1;
+    CHECK(keep_win_step(fl, p.g, 1, CelebLevel::FULL, start + 6100) == KeepWinDo::CONFETTI);
+    CHECK(!keep_flash_now(fl, start + 6100));
+  }
+}
+
+// The flash's picture: the winner's color edge to edge with the win's words
+// on it and nothing else. The colors are worked out by hand: red stays red
+// (RGB565 F800) with white words, a dark navy 002A5C is lifted to 0066E0
+// (033C) with white words, and yellow (FFE0) is too light for white, so black.
+static void test_flash_picture() {
+  struct {
+    uint32_t rgb;
+    uint16_t ground, ink;
+  } const colors[] = {{0xFF0000, 0xF800, 0xFFFF}, {0x002A5C, 0x033C, 0xFFFF}, {0xFFFF00, 0xFFE0, 0x0000}};
+  for (const auto &size : kSizes)
+    for (const auto &c : colors)
+      for (int winner = 0; winner < 2; winner++) {
+        Panel p("hoops");
+        memcpy(p.g.name[winner], "WWWWWWWWWW", 11);
+        p.g.rgb[winner] = c.rgb;
+        p.g.rgb[1 - winner] = 0x00FF00;
+        if (winner == 0)
+          p.one(21);
+        else
+          p.two(21);
+        CHECK(p.g.over && p.g.winner == winner);
+        const CelebPlan plan = keep_win_plan(p.g, CelebLevel::SUBTLE);
+        Shot s(size[0], size[1]);
+        keep_draw_flash(s.f, p.g, plan.color);
+        CHECK(s.inside());
+        int ground = 0, ink = 0, other = 0;
+        for (int y = 0; y < size[1]; y++)
+          for (int x = 0; x < size[0]; x++) {
+            const uint16_t v = s.at(x, y);
+            if (v == c.ground)
+              ground++;
+            else if (v == c.ink)
+              ink++;
+            else
+              other++;
+          }
+        CHECK(other == 0);
+        // Words are there, and the color is most of the screen.
+        CHECK(ink > 100);
+        CHECK(ground > size[0] * size[1] / 2);
+        CHECK(s.at(0, 0) == c.ground && s.at(size[0] - 1, size[1] - 1) == c.ground);
+        // Each line has its own words: the name with WINS! and the score on a
+        // wide screen, the name, WINS! and the score on a 64 wide one. The
+        // rows are the layout's, counted down from the middle 64.
+        auto ink_in = [&](int y0, int y1) {
+          for (int y = y0; y <= y1; y++)
+            for (int x = 0; x < size[0]; x++)
+              if (s.at(x, y) == c.ink)
+                return true;
+          return false;
+        };
+        const int top = (size[1] - 64) / 2;
+        if (size[0] >= 128) {
+          CHECK(ink_in(top + 8, top + 23));   // WWWWWWWWWW WINS!
+          CHECK(!ink_in(top + 24, top + 27));
+          CHECK(ink_in(top + 28, top + 59));  // 21-0, twice the size
+        } else {
+          CHECK(ink_in(top + 5, top + 16));   // the name
+          CHECK(ink_in(top + 19, top + 30));  // WINS!
+          CHECK(!ink_in(top + 31, top + 38));
+          CHECK(ink_in(top + 39, top + 54));  // 21-0
+        }
+      }
+  // The winner's points go first, whichever side won: the right side, 21 to 5,
+  // reads 21-5. On 128x64 the score is 4 letters of 8x16 at twice the size, 64
+  // wide, so it starts at column (128 + 2 - 64) / 2 = 33 on row 28.
+  {
+    Panel p("hoops");
+    p.g.rgb[1] = 0xFF0000;
+    p.one(5);
+    p.two(21);
+    CHECK(p.g.over && p.g.winner == 1 && p.is(5, 21));
+    Shot s(128, 64), want(128, 64), wrong(128, 64);
+    keep_draw_flash(s.f, p.g, keep_win_plan(p.g, CelebLevel::SUBTLE).color);
+    want.f.clear(0xFF0000);
+    keep_text(want.f, 33, 28, "21-5", kKeepF16, 0xFFFFFF, 2);
+    wrong.f.clear(0xFF0000);
+    keep_text(wrong.f, 33, 28, "5-21", kKeepF16, 0xFFFFFF, 2);
+    bool same = true, reversed = true;
+    for (int y = 28; y < 60; y++)
+      for (int x = 0; x < 128; x++) {
+        same = same && s.at(x, y) == want.at(x, y);
+        reversed = reversed && s.at(x, y) == wrong.at(x, y);
+      }
+    CHECK(same);
+    CHECK(!reversed);
+  }
+  // The confetti's words keep their white and gold with black round them.
+  Panel p("hoops");
+  p.one(21);
+  Shot s(128, 64);
+  s.f.clear(0xFF0000);
+  keep_draw_win(s.f, p.g);
+  int white = 0, gold = 0, black = 0;
+  for (int y = 0; y < 64; y++)
+    for (int x = 0; x < 128; x++) {
+      white += s.at(x, y) == 0xFFFF;
+      gold += s.at(x, y) == 0xFD80;  // FFB000
+      black += s.at(x, y) == 0x0000;
+    }
+  CHECK(white > 50 && gold > 50 && black > 50);
+}
+
 // A game started while the one before it is being saved: the loop still holds
 // the ended one, and the panel lights for the new one on its next pass.
 static void test_light_waits() {
@@ -1065,6 +1232,9 @@ int main() {
   test_numbers_stand_apart();
   test_picture_key();
   test_win_plan();
+  test_win_show();
+  test_win_on_screen();
+  test_flash_picture();
   printf("%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }

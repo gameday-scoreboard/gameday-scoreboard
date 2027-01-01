@@ -362,16 +362,17 @@ inline uint32_t keep_picture_key(const KeepGame &g, const KeepRun &r, uint32_t n
   return k;
 }
 
-// The win's words over the frame the celebration just drew.
-inline void keep_draw_win(CelebFrame &f, const KeepGame &g) {
+// The win's words: the name, WINS! and the score. Over the confetti, black
+// round each letter keeps them clear of it; on the flash's one color they
+// need none.
+inline void keep_win_words(CelebFrame &f, const KeepGame &g, uint32_t words, uint32_t digits, bool edge) {
   char line[24], score[12], name[kKeepNameMax + 1];
   keep_caps(name, sizeof(name), g.name[g.winner]);
   snprintf(score, sizeof(score), "%u-%u", (unsigned) g.score[g.winner], (unsigned) g.score[1 - g.winner]);
   const int top = (f.h - 64) / 2;
-  // Black round each letter keeps the words clear of the confetti.
-  auto edged = [&f](int y, const char *s, KeepFont font, uint32_t rgb, int scale) {
+  auto put = [&f, edge](int y, const char *s, KeepFont font, uint32_t rgb, int scale) {
     const int x = (f.w + scale - keep_text_w(s, font, scale)) / 2;
-    for (int dy = -1; dy <= 1; dy++)
+    for (int dy = -1; edge && dy <= 1; dy++)
       for (int dx = -1; dx <= 1; dx++)
         if (dx != 0 || dy != 0)
           keep_text(f, x + dx, y + dy, s, font, 0x000000, scale);
@@ -379,13 +380,24 @@ inline void keep_draw_win(CelebFrame &f, const KeepGame &g) {
   };
   if (f.w >= 128) {
     snprintf(line, sizeof(line), "%s WINS!", name);
-    edged(top + 8, line, keep_text_w(line, kKeepF16) <= f.w - 2 ? kKeepF16 : kKeepF12, kKeepWhite, 1);
-    edged(top + 28, score, kKeepF16, kKeepGold, 2);
+    put(top + 8, line, keep_text_w(line, kKeepF16) <= f.w - 2 ? kKeepF16 : kKeepF12, words, 1);
+    put(top + 28, score, kKeepF16, digits, 2);
   } else {
-    edged(top + 5, name, keep_text_w(name, kKeepF12) <= 62 ? kKeepF12 : kKeepF8, kKeepWhite, 1);
-    edged(top + 19, "WINS!", kKeepF12, kKeepWhite, 1);
-    edged(top + 39, score, kKeepF16, kKeepGold, 1);
+    put(top + 5, name, keep_text_w(name, kKeepF12) <= 62 ? kKeepF12 : kKeepF8, words, 1);
+    put(top + 19, "WINS!", kKeepF12, words, 1);
+    put(top + 39, score, kKeepF16, digits, 1);
   }
+}
+
+// The win's words over the frame the celebration just drew.
+inline void keep_draw_win(CelebFrame &f, const KeepGame &g) { keep_win_words(f, g, kKeepWhite, kKeepGold, true); }
+
+// Celebrations on Subtle: the whole screen in the winner's color, with the
+// win's words in white, or black on a color too light for white.
+inline void keep_draw_flash(CelebFrame &f, const KeepGame &g, uint32_t rgb) {
+  f.clear(rgb);
+  const uint32_t ink = keep_ink(rgb);
+  keep_win_words(f, g, ink, ink, false);
 }
 
 // The celebration a win plays, by the owner's Celebrations setting: the
@@ -399,6 +411,50 @@ inline CelebPlan keep_win_plan(const KeepGame &g, CelebLevel level) {
   p.alt = celeb_alt_for(p.color);
   p.duration_ms = level == CelebLevel::FULL ? kKeepShowMs : kCelebFlashMs;
   return p;
+}
+
+// What a win puts up before the final score stands: the confetti on Full, the
+// flash on Subtle, nothing on Off.
+enum class KeepWinShow : uint8_t { NONE, FLASH, CONFETTI };
+inline KeepWinShow keep_win_show(const CelebPlan &plan) {
+  if (celeb_animated(plan.kind))
+    return KeepWinShow::CONFETTI;
+  return plan.kind == CelebKind::FLASH ? KeepWinShow::FLASH : KeepWinShow::NONE;
+}
+
+// The flash is still up `since_ms` after the win.
+inline bool keep_flash_up(uint32_t since_ms) { return since_ms < kCelebFlashMs; }
+
+// What one pass of the screen does about the win. `was_won` is the winner's
+// side + 1 as of the pass before, 0 while a game was on.
+//   CONFETTI, FLASH  a side has just won, or points at the buzzer handed the
+//                    win to the other side: its show starts, the flash in fl
+//   END              nothing plays: the win has no show (Off), or the winning
+//                    point was taken back or the next game started
+//   SAME             nothing new; a show that is up carries on
+enum class KeepWinDo : uint8_t { SAME, END, FLASH, CONFETTI };
+inline KeepWinDo keep_win_step(KeepWinFlash &fl, const KeepGame &g, uint8_t was_won, CelebLevel level, uint32_t now) {
+  const uint8_t won = g.over ? g.winner + 1 : 0;
+  if (won != 0 && won != was_won) {
+    const CelebPlan plan = keep_win_plan(g, level);
+    const KeepWinShow what = keep_win_show(plan);
+    fl.on = what == KeepWinShow::FLASH;
+    fl.start_ms = now;
+    fl.rgb = plan.color;
+    return what == KeepWinShow::CONFETTI ? KeepWinDo::CONFETTI : fl.on ? KeepWinDo::FLASH : KeepWinDo::END;
+  }
+  if (!g.over) {
+    fl.on = false;
+    return KeepWinDo::END;
+  }
+  return KeepWinDo::SAME;
+}
+
+// The flash is the picture to draw now; it ends itself when its time is up.
+inline bool keep_flash_now(KeepWinFlash &fl, uint32_t now) {
+  if (fl.on && !keep_flash_up(now - fl.start_ms))
+    fl.on = false;
+  return fl.on;
 }
 
 }  // namespace espn

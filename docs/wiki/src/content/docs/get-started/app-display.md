@@ -135,3 +135,7 @@ On iPhone, the line under **Choose what to show** says when the panel is looking
 :::note[Coming in the next app update]
 On Android, **Flights** also has **Read adsb.lol every**, under **adsb.lol key**: **3**, **6**, **9**, **12** or **15 min**, like the device page. Raise it when more than one panel in your home shows Flights, see [More than one panel](/using/flights/#more-than-one-panel). It shows once the panel runs firmware with it.
 :::
+
+:::note[Coming in the next app update]
+On iPhone, **Flights** under **Pages** on the **Display** tab also has **Read adsb.lol every**, under **adsb.lol key**: **3**, **6**, **9**, **12** or **15 min**, like the device page. Raise it when more than one panel in your home shows Flights, see [More than one panel](/using/flights/#more-than-one-panel). It shows once the panel runs firmware with it.
+:::

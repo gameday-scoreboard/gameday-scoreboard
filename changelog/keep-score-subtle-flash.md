@@ -1,0 +1,1 @@
+- fix: 🏓 A **Keep score** win flashes the winner's color when **Celebrations** is on **Subtle**, where it showed nothing

@@ -927,6 +927,15 @@ inline size_t keep_json(char *out, size_t size, const KeepGame &g, const KeepRun
 // Asked while the last game is still being put away, it waits for the new one.
 inline bool keep_light_due(std::atomic<bool> &asked, const KeepGame &g) { return g.on && asked.exchange(false); }
 
+// The win's flash with Celebrations on Subtle (keep_score_draw.h draws it
+// and keep_win_step there runs it): whether one is up, when it began and
+// its color. `on` says so by itself, so a flash may begin at millisecond 0.
+struct KeepWinFlash {
+  bool on{false};
+  uint32_t start_ms{0};
+  uint32_t rgb{0};
+};
+
 // How a game found the panel, so the panel is left that way when it ends.
 struct KeepFound {
   bool night{false};   // lighting the panel skipped the rest of the night
