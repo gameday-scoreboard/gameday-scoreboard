@@ -8,7 +8,7 @@
 //                                     (lib_head_json and lib_item_json in media_lib.h)
 //   GET  /gameday/library?file=<id>   the file as uploaded; 500 when it couldn't be read
 //   POST /gameday/library?name=<n>    the body is a GIF or PNG: {"ok":true,"id":N} or {"error":...}
-//   POST /gameday/library?set=<id>&name=<n>&r=<rules>&m=<month>&d=<day>
+//   POST /gameday/library?set=<id>&name=<n>&r=<rules>&m=<month>&d=<day>&t=<minute of the day>
 //                                             changes what it carries (lib_change): 400
 //                                             with {"error"} for a rule or date refused
 //   POST /gameday/library?delete=<id>,<id>    {"ok":true,"deleted":N}, or 500 with
@@ -326,7 +326,8 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
   if (query.has("set")) {
     const uint32_t id = query.id("set");
     // Each field only when the request carries it: name, r (the rules,
-    // LibRule switches), m and d (On a date's month and day).
+    // LibRule switches), m and d (On a date's month and day), t (A time
+    // of day's minute of the day).
     ::espn::LibChange c;
     if (query.has("r")) {
       c.has_rules = true;
@@ -339,6 +340,13 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
       c.has_date = true;
       if (!::espn::lib_parse_byte(query.get("m"), c.month) || !::espn::lib_parse_byte(query.get("d"), c.day)) {
         request->send(400, "application/json", "{\"error\":\"m and d are a month and a day, as numbers\"}");
+        return;
+      }
+    }
+    if (query.has("t")) {
+      c.has_tod = true;
+      if (!::espn::lib_parse_minute(query.get("t"), c.tod)) {
+        request->send(400, "application/json", "{\"error\":\"t is a time of day, in minutes from 0 to 1439\"}");
         return;
       }
     }

@@ -807,6 +807,11 @@ static void test_win() {
   CHECK(again.step(5000 + kLibWinRetryMs, false) == Step::SHOW);
   again.put_back(5000 + kLibWinRetryMs);
   CHECK(again.step(1000 + kLibWinAfterMs + kLibWinGiveUpMs, false) == Step::DROP && again.pending == 0);
+  // The dropped win's hold goes with it: a win weeks later, when the
+  // clock's wrap would make that hold look ahead, has its picture on time.
+  CHECK(!again.held);
+  CHECK(again.won(42, 0x90000000u));
+  CHECK(again.step(0x90000000u + kLibWinAfterMs, false) == Step::SHOW);
   // Put back ahead of a newer win, which keeps its place behind it.
   LibWin order;
   CHECK(order.won(51, 1000) && order.won(52, 2000));
@@ -815,14 +820,16 @@ static void test_win() {
   CHECK(order.pending == 2 && order.due[0] == 1000 + kLibWinAfterMs && order.due[1] == 2000 + kLibWinAfterMs);
 
   // Whose win it is. On the board of a followed team, that team's; with
-  // both sides favorites, either's; on a Live games board that follows no
-  // side, the winner being a favorite decides. A tie is nobody's.
+  // both sides favorites, either's, in Live games by the winner being a
+  // favorite; on a Live games board that follows no side, the winner being
+  // a favorite decides. A tie is nobody's.
   CHECK(lib_win_ours(true, false, false, 3, false));
   CHECK(!lib_win_ours(true, false, false, -3, false));  // the followed team lost
   CHECK(!lib_win_ours(true, false, false, 0, false));
   CHECK(!lib_win_ours(false, false, false, 3, false));  // the game goes on, or was over already
   CHECK(lib_win_ours(true, false, true, -3, false));    // the other favorite won
   CHECK(!lib_win_ours(true, false, true, 0, false));
+  CHECK(lib_win_ours(true, false, false, -3, true));  // Live games, Favorites take over: the other favorite won
   CHECK(lib_win_ours(true, true, false, 3, true));      // Live games: a favorite won, on either side
   CHECK(lib_win_ours(true, true, false, -3, true));
   CHECK(!lib_win_ours(true, true, false, 3, false));    // nobody's team
@@ -844,6 +851,195 @@ static void test_win() {
   CHECK(r.won(7, 0xFFFFF000u, true, 10 * 1000));
   CHECK(r.step(0xFFFFFFFFu, false) == Step::WAIT);
   CHECK(r.step(0xFFFFF000u + 10 * 1000, false) == Step::SHOW);
+}
+
+// A time of day: the pictures on a minute come up once each, in the list's
+// order, and a new minute's are due once.
+static void test_time() {
+  auto timed = [](uint32_t id, uint8_t rules, uint16_t tod) {
+    LibItem it = item(id, rules);
+    it.tod = tod;
+    return it;
+  };
+  // 5:00 PM is minute 1020, 7:30 AM is 450.
+  LibItem items[5] = {timed(80, LIB_BETWEEN, 1020), timed(81, LIB_TIME, 1020), timed(82, LIB_TIME, 450),
+                      timed(83, LIB_TIME | LIB_BETWEEN, 1020), timed(84, LIB_TIME, 0)};
+  CHECK(lib_time_next(items, 5, 0, 1020) == 1);   // not 80: its time is kept, its rule is off
+  CHECK(lib_time_next(items, 5, 81, 1020) == 3);  // the next one on the same minute
+  CHECK(lib_time_next(items, 5, 83, 1020) == -1);  // and the minute is done: no going round
+  CHECK(lib_time_next(items, 5, 0, 450) == 2);
+  CHECK(lib_time_next(items, 5, 0, 0) == 4);       // midnight is a time
+  CHECK(lib_time_next(items, 5, 0, 1021) == -1);
+  CHECK(lib_time_next(items, 5, 999, 1020) == 1);  // the last one shown since deleted: from the top
+  CHECK(lib_time_next(items, 0, 0, 1020) == -1);
+  // It takes no turn between games by itself.
+  CHECK(lib_next_turn(items + 1, 1, 0, on(3, 9)) == -1);
+
+  // A day's number from the calendar: 1970-01-01 is day 0, and each
+  // midnight adds one, over a month's end, a leap day and a new year.
+  CHECK(lib_day_number(1970, 1, 1) == 0);
+  CHECK(lib_day_number(1969, 12, 31) == -1);
+  CHECK(lib_day_number(2000, 2, 29) == 11016 && lib_day_number(2000, 3, 1) == 11017);
+  CHECK(lib_day_number(2026, 12, 31) == 20818 && lib_day_number(2027, 1, 1) == 20819);
+  CHECK(lib_day_number(2027, 1, 31) == 20849 && lib_day_number(2027, 2, 1) == 20850);
+  CHECK(lib_day_number(2028, 2, 29) == 21243 && lib_day_number(2028, 3, 1) == 21244);
+  CHECK(lib_day_number(2100, 3, 1) == 47541);  // 2100 is no leap year
+
+  using Do = LibTime::Do;
+  // The minute `m` of 2026-12-24, and of the days after it.
+  auto at = [](int m, int day = 0) { return (int32_t) ((20811 + day) * kLibMinutes + m); };
+  // What a turn came to: the step and the picture's id, 0 for none.
+  auto turn = [&](LibTime &t, int32_t now, bool free, const LibItem *list = nullptr, int n = 5) {
+    const LibTime::Turn r = t.turn(list != nullptr ? list : items, n, now, free);
+    return std::make_pair(r.what, r.index < 0 ? 0u : (list != nullptr ? list : items)[r.index].id);
+  };
+  auto is = [](std::pair<Do, uint32_t> r, Do what, uint32_t id) { return r.first == what && r.second == id; };
+
+  // It starts at the minute the clock is first read: 7:30 AM's picture,
+  // hours back, doesn't play at a start at 4:59 PM. At 5:00 PM the two on
+  // that minute come up one after the other, once.
+  LibTime t;
+  CHECK(is(turn(t, at(1019), true), Do::NONE, 0));
+  CHECK(is(turn(t, at(1020), true), Do::SHOW, 81));
+  CHECK(is(turn(t, at(1020), false), Do::WAIT, 83));  // the first is up: the second waits for it
+  CHECK(is(turn(t, at(1020), true), Do::SHOW, 83));
+  CHECK(is(turn(t, at(1020), true), Do::NONE, 0));
+  CHECK(is(turn(t, at(1021), true), Do::NONE, 0));
+  // The same minute the next day plays again, and midnight's at midnight.
+  CHECK(is(turn(t, at(1439), true), Do::NONE, 0));
+  CHECK(is(turn(t, at(0, 1), true), Do::SHOW, 84));
+  CHECK(is(turn(t, at(450, 1), true), Do::SHOW, 82));
+  CHECK(is(turn(t, at(1020, 1), true), Do::SHOW, 81));
+
+  // A busy screen at the minute's start is waited for: a final's few
+  // seconds don't cost the picture its day. Still busy kLibTimeLate
+  // minutes on, it is let go, and so is one that comes free only then.
+  LibTime wait;
+  CHECK(is(turn(wait, at(1019), true), Do::NONE, 0));
+  CHECK(is(turn(wait, at(1020), false), Do::WAIT, 81));
+  CHECK(is(turn(wait, at(1020), true), Do::SHOW, 81));  // ten seconds later, in the same minute
+  CHECK(is(turn(wait, at(1024), false), Do::WAIT, 83));
+  CHECK(is(turn(wait, at(1025), false), Do::LATE, 83));
+  CHECK(is(turn(wait, at(1025), false), Do::NONE, 0));
+  LibTime gone;
+  CHECK(is(turn(gone, at(1019), true), Do::NONE, 0));
+  CHECK(is(turn(gone, at(1024), false), Do::WAIT, 81));
+  CHECK(is(turn(gone, at(1025), true), Do::LATE, 81));  // free, but five minutes on
+  CHECK(is(turn(gone, at(1025), true), Do::LATE, 83));
+  CHECK(is(turn(gone, at(1025), true), Do::NONE, 0));
+
+  // Another picture over the screen from 4:59 PM to 5:02 PM, so the whole
+  // of 5:00 PM goes by under it: its picture is still there when the
+  // screen is free, and so is 5:01 PM's after it. Nothing is passed over.
+  LibItem two[3] = {timed(90, LIB_TIME, 1020), timed(91, LIB_TIME, 1021), timed(92, LIB_TIME, 1030)};
+  LibTime under;
+  for (int m = 1019; m <= 1022; m++)
+    CHECK(turn(under, at(m), false, two, 3).first == (m < 1020 ? Do::NONE : Do::WAIT));
+  CHECK(is(turn(under, at(1022), true, two, 3), Do::SHOW, 90));
+  CHECK(is(turn(under, at(1022), false, two, 3), Do::WAIT, 91));  // 90 is up for its ten seconds
+  CHECK(is(turn(under, at(1022), true, two, 3), Do::SHOW, 91));
+  CHECK(is(turn(under, at(1022), true, two, 3), Do::NONE, 0));
+  // Covered for an hour, a row of the rotation at its longest: each is
+  // let go when its five minutes are up, 5:10 PM's too.
+  LibTime hour;
+  CHECK(is(turn(hour, at(1019), false, two, 3), Do::NONE, 0));
+  CHECK(is(turn(hour, at(1024), false, two, 3), Do::WAIT, 90));
+  CHECK(is(turn(hour, at(1025), false, two, 3), Do::LATE, 90));
+  CHECK(is(turn(hour, at(1025), false, two, 3), Do::WAIT, 91));
+  CHECK(is(turn(hour, at(1026), false, two, 3), Do::LATE, 91));
+  CHECK(is(turn(hour, at(1026), false, two, 3), Do::NONE, 0));
+  CHECK(is(turn(hour, at(1034), false, two, 3), Do::WAIT, 92));
+  CHECK(is(turn(hour, at(1035), false, two, 3), Do::LATE, 92));
+  CHECK(is(turn(hour, at(1079), true, two, 3), Do::NONE, 0));
+
+  // The wait runs on over midnight at a month's end: 11:59 PM on January
+  // 31, held up, still plays at 12:02 AM.
+  LibItem last[1] = {timed(95, LIB_TIME, 1439)};
+  const int32_t jan31 = lib_day_number(2027, 1, 31) * kLibMinutes, feb1 = lib_day_number(2027, 2, 1) * kLibMinutes;
+  LibTime month;
+  CHECK(is(turn(month, jan31 + 1438, true, last, 1), Do::NONE, 0));
+  CHECK(is(turn(month, jan31 + 1439, false, last, 1), Do::WAIT, 95));
+  CHECK(is(turn(month, feb1 + 2, true, last, 1), Do::SHOW, 95));
+
+  // The clocks go back an hour at 2 AM: 1:30 AM comes twice, and so does
+  // its picture. A clock set back two minutes brings nothing again.
+  LibItem early[1] = {timed(96, LIB_TIME, 90)};
+  LibTime back;
+  CHECK(is(turn(back, at(89), true, early, 1), Do::NONE, 0));
+  CHECK(is(turn(back, at(90), true, early, 1), Do::SHOW, 96));
+  CHECK(is(turn(back, at(91), true, early, 1), Do::NONE, 0));
+  CHECK(is(turn(back, at(89), true, early, 1), Do::NONE, 0));  // set back two minutes
+  CHECK(is(turn(back, at(90), true, early, 1), Do::NONE, 0));
+  CHECK(is(turn(back, at(119), true, early, 1), Do::NONE, 0));
+  CHECK(is(turn(back, at(60), true, early, 1), Do::NONE, 0));  // 2:00 AM is 1:00 AM again
+  CHECK(is(turn(back, at(90), true, early, 1), Do::SHOW, 96));
+  // Set back by kLibTimeLate, counted from the clock's last reading and
+  // not from the minute looked at next: nothing again. A minute more is a
+  // new start.
+  LibTime fixed;
+  CHECK(is(turn(fixed, at(89), true, early, 1), Do::NONE, 0));
+  CHECK(is(turn(fixed, at(90), true, early, 1), Do::SHOW, 96));
+  CHECK(is(turn(fixed, at(94), true, early, 1), Do::NONE, 0));
+  CHECK(is(turn(fixed, at(89), true, early, 1), Do::NONE, 0));  // five minutes back
+  CHECK(is(turn(fixed, at(90), true, early, 1), Do::NONE, 0));
+  CHECK(is(turn(fixed, at(95), true, early, 1), Do::NONE, 0));
+  CHECK(is(turn(fixed, at(89), true, early, 1), Do::NONE, 0));  // six
+  CHECK(is(turn(fixed, at(90), true, early, 1), Do::SHOW, 96));
+  // They go forward at 2 AM: 2:30 AM never comes, and its picture waits a day.
+  LibItem skipped[1] = {timed(97, LIB_TIME, 150)};
+  LibTime ahead;
+  CHECK(is(turn(ahead, at(119), true, skipped, 1), Do::NONE, 0));
+  CHECK(is(turn(ahead, at(180), true, skipped, 1), Do::NONE, 0));
+  CHECK(is(turn(ahead, at(150, 1), true, skipped, 1), Do::SHOW, 97));
+  // The log's time, as a clock reads it.
+  char text[12];
+  lib_clock_text(1020, text, sizeof(text));
+  CHECK(std::string(text) == "5:00 PM");
+  lib_clock_text(0, text, sizeof(text));
+  CHECK(std::string(text) == "12:00 AM");
+  lib_clock_text(725, text, sizeof(text));
+  CHECK(std::string(text) == "12:05 PM");
+  lib_clock_text(1439, text, sizeof(text));
+  CHECK(std::string(text) == "11:59 PM");
+  lib_clock_text(450, text, sizeof(text));
+  CHECK(std::string(text) == "7:30 AM");
+
+  // A set's t.
+  uint16_t m = 7;
+  CHECK(lib_parse_minute("0", m) && m == 0);
+  CHECK(lib_parse_minute("1439", m) && m == 1439);
+  CHECK(lib_parse_minute("0450", m) && m == 450);
+  CHECK(lib_parse_minute("9999", m) && m == 9999);  // lib_change refuses it
+  m = 7;
+  for (const char *bad : {"", "-1", "+5", "17:00", "5pm", "12345", " 5", "5 ", "1e3"})
+    CHECK(!lib_parse_minute(bad, m) && m == 7);
+  LibItem it = item(1, LIB_BETWEEN);
+  const char *why = nullptr;
+  LibChange c;
+  c.has_rules = true;
+  c.rules = LIB_TIME;
+  c.has_tod = true;
+  c.tod = 1020;
+  CHECK(lib_change(it, c, &why) && it.rules == LIB_TIME && it.tod == 1020);
+  c.tod = 1439;
+  CHECK(lib_change(it, c, &why) && it.tod == 1439);
+  c.tod = 0;
+  CHECK(lib_change(it, c, &why) && it.tod == 0);
+  // A time a day doesn't have is refused, the rule and the name with it.
+  it.tod = 1020;
+  c.tod = 1440;
+  c.rules = LIB_BETWEEN;
+  c.name = "Other";
+  CHECK(!lib_change(it, c, &why) && std::strstr(why, "time isn't one") != nullptr);
+  CHECK(it.rules == LIB_TIME && it.tod == 1020 && std::strcmp(it.name, "Other") != 0);
+  // The rule off keeps the time for when it comes back on, and the list sends it.
+  LibChange off;
+  off.has_rules = true;
+  off.rules = 0;
+  CHECK(lib_change(it, off, &why) && it.rules == 0 && it.tod == 1020);
+  char buf[256];
+  lib_item_json(buf, sizeof(buf), it, "png", true);
+  CHECK(std::strstr(buf, "\"t\":1020}") != nullptr);
 }
 
 // Which picture has the turn when two rules match: a picture dated today
@@ -981,7 +1177,7 @@ static void test_change() {
   e.day = 1;
   CHECK(lib_change(it, e, &why) && it.month == 1 && it.day == 1);
   // A rule this build doesn't play is refused, the rest of the change too.
-  const uint8_t unplayed[] = {LIB_TIME, LIB_PIN, 64, 128, 255};
+  const uint8_t unplayed[] = {LIB_PIN, 64, 128, 255};
   for (uint8_t r : unplayed) {
     LibChange u;
     u.has_rules = true;
@@ -1481,6 +1677,24 @@ static void test_try_lookups() {
   CHECK(s.try_next_with(0, LIB_WIN, it) == 1 && it.id == ib && it.rules == LIB_WIN);
   CHECK(s.try_next_with(ib, LIB_WIN, it) == 1 && it.id == ib);  // one alone has every win
   CHECK(s.try_next_turn(ib, kNoClock, it) == 1 && it.id == ia);  // and B has no turn between games now
+  // A time of day: A at 5 PM, saved and found on that minute only.
+  LibTime clock;
+  LibTime::Turn turn;
+  const int32_t five = 20811 * kLibMinutes + 1020;
+  CHECK(s.try_time_turn(clock, five - 1, true, turn, it) && turn.what == LibTime::Do::NONE);
+  LibChange at5;
+  at5.has_rules = true;
+  at5.rules = LIB_BETWEEN | LIB_TIME;
+  at5.has_tod = true;
+  at5.tod = 1020;
+  CHECK(s.change(ia, at5, &why) == MediaStore::Change::SAVED);
+  CHECK(s.try_time_turn(clock, five, false, turn, it) && turn.what == LibTime::Do::WAIT && it.id == ia);
+  CHECK(s.try_time_turn(clock, five, true, turn, it) && turn.what == LibTime::Do::SHOW && it.id == ia &&
+        it.tod == 1020 && turn.minute == 1020);
+  CHECK(s.try_time_turn(clock, five, true, turn, it) && turn.what == LibTime::Do::NONE);
+  CHECK(s.try_time_turn(clock, five + 1, true, turn, it) && turn.what == LibTime::Do::NONE);
+  at5.tod = 1440;
+  CHECK(s.change(ia, at5, &why) == MediaStore::Change::REFUSED);
   {
     std::lock_guard<std::mutex> held(s.lock());
     LibItem untouched;
@@ -1488,6 +1702,9 @@ static void test_try_lookups() {
     CHECK(s.try_find(ia, untouched) == -1 && untouched.id == 7);
     CHECK(s.try_next_turn(0, kNoClock, untouched) == -1 && untouched.id == 7);
     CHECK(s.try_next_with(0, LIB_WIN, untouched) == -1 && untouched.id == 7);
+    LibTime kept = clock;
+    CHECK(!s.try_time_turn(clock, five + 1440, true, turn, untouched) && untouched.id == 7 && clock.cur == kept.cur &&
+          clock.last == kept.last && clock.after == kept.after);
     CHECK(s.count() == 2);  // count() takes no lock
   }
   s.remove(ia);
@@ -1947,6 +2164,7 @@ int main() {
   test_turns();
   test_rule_order();
   test_win();
+  test_time();
   test_morning();
   test_change();
   test_parse_rules();
