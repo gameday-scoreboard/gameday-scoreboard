@@ -24,7 +24,11 @@ the base branch's own figures, the way flash is.
       of static internal RAM to a build, or of heap to a read, against its
       base. So RAM a change saved stays saved with no number to lower: the
       base's next figures are the lower ones. A change to no file the image
-      is built from (--change-base) isn't asked about static RAM.
+      is built from (--change-base) isn't asked about static RAM. The
+      growth is only as good as the base's figures: when the base commit
+      has none yet, CI takes an older build's and says so in a notice, and
+      what the base branch changed between the two counts with the pull
+      request's, for or against it. The same holds for flash.
     - Fails over the build's or read's ceiling in budget.json, approval or
       not. Raising a ceiling in a pull request needs the owner's approval. A
       ceiling is lowered only when a release is cut (release-baseline
