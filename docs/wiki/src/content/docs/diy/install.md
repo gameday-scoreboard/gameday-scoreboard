@@ -19,7 +19,7 @@ Installing erases whatever firmware was on the board. The installer is for the W
 
 ## Install
 
-1. Open the [installer](https://install.gameday-scoreboard.com/) in Chrome or Edge.
+1. Open the [installer](https://install.gameday-scoreboard.com/#install) in Chrome or Edge. It is under **Install on a board you built**.
 2. Under **Which controller board is it?**, click **Waveshare ESP32-S3-RGB-Matrix** for that board, or **MoonHub75 pinout** for any other. The Install button appears once you pick.
 3. Plug the board into the computer over USB.
 4. Click **Install Game Day Scoreboard** and pick the board's port when the browser asks.

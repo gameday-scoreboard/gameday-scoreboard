@@ -87,6 +87,35 @@ test.describe("on an Android phone, whose Chrome can have serial", () => {
   });
 });
 
+test("an owner is sent to setup, help and the warranty form, not to the installer", async ({ page }) => {
+  await open(page);
+  const door = page.locator("section", { has: page.getByRole("heading", { name: "I bought one" }) });
+  await expect(door).toContainText("Nothing to install.");
+  await expect(door.getByRole("link", { name: "Set it up" })).toHaveAttribute("href", "https://app.gameday-scoreboard.com/setup/");
+  await expect(door.getByRole("link", { name: "Get help" })).toHaveAttribute("href", "/support/");
+  await expect(door.getByRole("link", { name: "We'll replace it" })).toHaveAttribute("href", "https://support.gameday-scoreboard.com/claim");
+  await expect(door.locator('a[href="#install"]')).toHaveCount(0);
+});
+
+test("a builder's door leads to the installer on the same page", async ({ page }) => {
+  await open(page);
+  const door = page.locator("section", { has: page.getByRole("heading", { name: "I'm building one" }) });
+  await door.getByRole("link", { name: "Install it" }).click();
+  await expect(page.getByRole("heading", { name: "Install on a board you built" })).toBeInViewport();
+  await expect(page.getByRole("status")).toHaveText("Pick your board first.");
+});
+
+test("the fonts are served from this site", async ({ page }) => {
+  const asked = [];
+  page.on("request", (r) => asked.push(r.url()));
+  await open(page);
+  await page.evaluate(() => document.fonts.ready);
+  const fonts = asked.filter((u) => /\.woff2?$/.test(u));
+  expect(fonts.length).toBeGreaterThan(0);
+  for (const u of fonts) expect(u).toMatch(/^https:\/\/install\.gameday-scoreboard\.com\/media\/fonts\//);
+  for (const u of fonts) expect(fs.existsSync(path.join(SITE, new URL(u).pathname))).toBe(true);
+});
+
 test("the picture of the scoreboard loads", async ({ page }) => {
   await open(page);
   const picture = page.getByRole("img", { name: /Game Day Scoreboard in its black case/ });
