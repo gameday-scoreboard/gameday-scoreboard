@@ -405,7 +405,7 @@ INITIAL = {
     # an adsb.lol key is set (the key itself is never sent), what an empty
     # sky shows, whether the Space Station does, and fl, what the page is
     # doing: rebuilt by state_doc() from these.
-    "flrad": FL_RADIUS_DEFAULT, "flface": 0, "fllook": 0, "fllooks": "radar,around,board,trip,tilted,ride,night,globe", "flside": 0, "flrare": 0, "flkind": 0, "flempty": 0, "fliss": True, "flrx": "", "flkey_set": False,
+    "flrad": FL_RADIUS_DEFAULT, "flface": 0, "fllook": 0, "fllooks": "radar,around,board,trip,tilted,ride,night,globe", "flside": 0, "flrare": 0, "flkind": 0, "flempty": 0, "fliss": True, "flevery": 3, "flrx": "", "flkey_set": False,
     "fl": {"on": False, "src": "adsblol", "n": 0, "heard": 0, "read_s": -1, "wait_s": 0, "err": "none",
            "place": "", "radius": "", "far": False, "watch": False, "hold": "none", "iss_up": -90},
     # The F1 page (racing.h): the scenes picked in the panel's order, moments,
@@ -1960,6 +1960,7 @@ def apply_set(kv):
     # A sport row or tournament row picked takes over list= in the same
     # request, even one refused below.
     sport_pick = any((k == "sport" and v in SPORT_KEYS) or (k == "tourney" and v in TOURNEY_KEYS) for k, v in kv)
+    no_src = False
     for k, v in kv:
         # fail "nosave": the panel layout's own saves fail (panel_layout.cpp
         # store_), so the panel keeps what it had and doesn't restart.
@@ -2247,8 +2248,10 @@ def apply_set(kv):
             if whole_int(v) and 0 <= int(v) <= 2:
                 STATE["wxsrc"] = int(v)
                 STATE["wxkey_set"] = bool(WX_KEYS.get(int(v)))
+            else:
+                no_src = True  # its key is refused with it (SetRequest)
         elif k == "wxkey":
-            if fl_text_ok(v) and STATE["wxsrc"] != 0:
+            if fl_text_ok(v) and STATE["wxsrc"] != 0 and not no_src:
                 WX_KEYS[STATE["wxsrc"]] = v
                 STATE["wxkey_set"] = bool(v)
         elif k == "clklook":
@@ -2285,6 +2288,9 @@ def apply_set(kv):
                 STATE["flempty"] = int(v)
         elif k == "fliss":
             STATE["fliss"] = v == "1"
+        elif k == "flevery":
+            if whole_int(v) and 3 <= int(v) <= 30:
+                STATE["flevery"] = int(v)
         elif k == "flrx":
             if fl_text_ok(v):
                 STATE["flrx"] = v
@@ -2776,7 +2782,7 @@ def import_settings(doc):
             lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
                       "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5), "wxlook": (0, 4), "wxsrc": (0, 2), "clklook": (0, 6),
-                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, len(FL_LOOKS)), "flside": (0, 1), "flrare": (0, 2 if "watch" in STATE.get("fl", {}) else 1), "flkind": (0, 1), "flempty": (0, 2), "f1look": (0, 2), "golflook": (0, 2), "gameslook": (0, 2),
+                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, len(FL_LOOKS)), "flside": (0, 1), "flrare": (0, 2 if "watch" in STATE.get("fl", {}) else 1), "flkind": (0, 1), "flevery": (3, 30), "flempty": (0, 2), "f1look": (0, 2), "golflook": (0, 2), "gameslook": (0, 2),
                       "list": (0, LIMITS["kListMax"]), "fxlist": (0, LIMITS["kFxListMax"])}.get(k, (None, None))
             if k in ranges:
                 lo, hi = LIMITS[ranges[k][0]], LIMITS[ranges[k][1]]

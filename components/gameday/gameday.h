@@ -1904,8 +1904,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t wx_fail_ms_{0};    // millis() of the last failed read or lookup, 0 = none since
   uint32_t wx_backoff_ms_{0}; // the wait that failure started (poll_timing.h, the weather's own run)
   ::espn::Backoff wx_fail_;
-  // A lookup no task could start for, and its wait (0 = none). Apart from
-  // wx_fail_ms_, which says the weather service didn't answer. Main loop only.
+  // A weather read no task could start for, and the wait before the next one of
+  // any kind (0 = none). Apart from wx_fail_ms_, which says the weather
+  // service didn't answer. Main loop only.
   uint32_t wx_unstarted_ms_{0};
   uint32_t wx_unstarted_wait_ms_{0};
   uint32_t wx_wait_s_() const;  // left on the weather's wait, 0 for none
@@ -1951,6 +1952,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   bool wx_card_ready_() const;  // the card has a turn (weather.h)
   void start_wx_job_();
+  bool wx_start_worker_();  // false when no task could start
   void run_wx_job_();
   void apply_wx_job_();
   // The National Weather Service's days for a town in the US (nws.h), on top
@@ -2015,7 +2017,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t kind;  // which planes are rare, a FlRareKind: 0 Notable
     uint8_t empty;   // flempty, when the sky is empty: 0 look farther out, 1 the weather, 2 the clock
     uint8_t no_iss;  // fliss off: 1 leaves the Space Station out (0, on, is what older blobs hold)
-    uint8_t spare[1];
+    uint8_t every;   // flevery, minutes between reads of adsb.lol: 0, an older blob's spare, is the default
   } __attribute__((packed));
   static_assert(sizeof(PrefsFl) == 136,
                 "PrefsFl is saved: a new size needs a new preference key or a migration, not a new number");
@@ -2112,7 +2114,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // reads all three for the ages (ages_json_).
   uint32_t fl_read_ms_{0};
   uint32_t fl_rx_ms_{0};    // millis() of the last try of the receiver, 0 = none
-  uint32_t fl_lol_ms_{0};   // and of adsb.lol
+  // millis_64() of the last try of adsb.lol, 0 = none. Kept while the page is
+  // down, so coming back up doesn't read sooner than the time between reads.
+  uint64_t fl_lol_at_{0};
   uint8_t fl_rx_fails_{0};  // the receiver's failed reads in a row
   ::espn::FlErr fl_err_{::espn::FlErr::NONE};  // the last read's
   uint32_t fl_fail_ms_{0};     // millis() of adsb.lol's last failure, 0 = none since it answered
@@ -2148,6 +2152,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void fl_radius_text_(char *out, size_t n) const;
   bool fl_receiver_() const { return this->fl_.rx[0] != '\0' && this->fl_rx_fails_ < ::espn::kFlReceiverFails; }
   uint32_t fl_wait_s_() const;  // left on adsb.lol's wait, 0 for none
+  uint32_t fl_stale_ms_() const;  // how old a read may be and still be drawn (flights_page.h fl_stale_ms)
   int fl_card_index_() const;   // the card's plane in fl_data_.sky, -1 for none
   int fl_route_index_() const;  // the plane whose route is looked up (flights_empty.h fl_route_plane)
   const FlRouteSlot *fl_route_slot_(const char *call) const;  // a cached answer still good, or nullptr
@@ -3836,6 +3841,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t side_ms{0};      // the last poll while another favorite had the board, or look at its start
     uint32_t read_ms{0};      // when game was last read, on the board or off it (fav_old_news)
     uint8_t side_fails{0};    // those polls failed in a row (poll_timing.h, side_poll_wait_ms)
+    uint8_t team_fails{0};    // team reads, or the read of the game they named, failed in a row (fav_retry_ms)
     uint8_t poll_fails{0};    // this game's polls failed in a row, with the board or without it
     bool gone{false};         // ESPN didn't serve this game and the team was read again for it, once
     uint32_t answered_ms{0};  // the last team read that worked, whatever it named, 0 for none
@@ -3912,6 +3918,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool fav_released_(const FavEntry &e, uint32_t now, int64_t now_epoch) const;
   // Its team read is due. released: count it as missing its next game.
   bool fav_team_due_(const FavEntry &e, uint32_t now, bool released) const;
+  bool fav_picked_() const;
   bool fav_part_due_(const FavEntry &e, uint32_t now) const;
   void fav_read_lost_();
   int fav_pinned_{-1};
