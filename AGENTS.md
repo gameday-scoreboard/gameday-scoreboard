@@ -105,7 +105,9 @@ people; this file is the short version.
   a change saves stays saved with no number to lower. The `static_ram` and
   `heap` numbers in budget.json are ceilings: going over fails, raising
   one (with the reason in `about`) needs the owner's approval, and they
-  are lowered only when a release is cut. JSON documents fail over `json_ceiling`, or over the
+  are lowered only when a release is cut. If `dev` itself is over one, a
+  PR that adds nothing to that figure still passes; the next PR that adds
+  to it fails, and so does the promotion. JSON documents fail over `json_ceiling`, or over the
   read's own `json` cap where budget.json gives one, and when one grows
   more than `max_growth.json` against dev's last build. The job summary has the
   tables, room left in the OTA slot and the section diff; the

@@ -28,9 +28,16 @@ the base branch's own figures, the way flash is.
       growth is only as good as the base's figures: when the base commit
       has none yet, CI takes an older build's and says so in a notice, and
       what the base branch changed between the two counts with the pull
-      request's, for or against it. The same holds for flash.
+      request's, for or against it. The same holds for flash. With no base
+      figure at all the growth can't be checked: the job still passes under
+      the ceilings, and its summary says the growth was not checked.
     - Fails over the build's or read's ceiling in budget.json, approval or
-      not. Raising a ceiling in a pull request needs the owner's approval. A
+      not. Raising a ceiling in a pull request needs the owner's approval.
+      The base branch can go over one by itself, when two changes that each
+      fit merge one after the other. A pull request that adds none to that
+      figure isn't failed for it (the summary says so); the next one that
+      adds is, and so are the base branch's own run and the promotion, so a
+      release can't go out over a ceiling. A
       ceiling is lowered only when a release is cut (release-baseline
       --current), to the base's use plus 1 KB, so from there changes of
       under 1 KB each add up to at most that before one of them has to raise
@@ -362,7 +369,7 @@ def check(budget: dict, sizes: dict, base: dict, base_label: str, absent_ok: fro
     figures CI measured on the release block's tag, fetched only when a pull
     request changes the tag. own_image is False for a change that touches no
     file the image is built from."""
-    errors, needs = [], []
+    errors, needs, notes, unchecked = [], [], [], []
     is_pr = base_budget is not None
     growth_cap = budget.get("max_growth", {})
     release = budget.get("release", {})
@@ -405,20 +412,38 @@ def check(budget: dict, sizes: dict, base: dict, base_label: str, absent_ok: fro
                     cap = limits[name].get(metric)
                     old_cap = old_limits.get(name, {}).get(metric)
                     fig.update(cap=cap, base_cap=old_cap)
-                    if cap is None:
-                        errors.append(f"{what}: no budget in firmware/budget.json")
-                    elif now > cap:
-                        errors.append(f"{what} is {now:,} B, over its budget of {cap:,} B by {now - cap:,} B")
-                    if is_pr and cap is not None and old_cap is not None and cap > old_cap:
-                        need(metric, name, "cap_raise", cap - old_cap,
-                             f"{what} ceiling raised by {cap - old_cap:,} B ({old_cap:,} to {cap:,})")
                     # The host reads are built from tests/ too, so only static
                     # RAM can be told apart by the image's files.
                     grew = fig["growth"]
-                    if is_pr and grew is not None and grew > PR_RAM_APPROVAL and (own_image or metric != "static_ram"):
+                    own = own_image or metric != "static_ram"
+                    if cap is None:
+                        errors.append(f"{what}: no budget in firmware/budget.json")
+                    elif now > cap:
+                        over = f"{what} is {now:,} B, over its budget of {cap:,} B by {now - cap:,} B"
+                        if not is_pr:
+                            errors.append(over)
+                        elif not own or (grew is not None and grew <= 0):
+                            # The base went over by itself (two changes that each
+                            # fit, merged one after the other). A change that adds
+                            # none isn't stopped for it; the next one that adds is,
+                            # and so is the promotion.
+                            notes.append(f"{over}. The base branch is over it already and this change adds none, so it "
+                                         f"isn't held up; the next change that adds to it is, and so is the release.")
+                        elif grew is None:
+                            errors.append(f"{over}; there is no base figure to tell how much this change adds")
+                        else:
+                            errors.append(f"{over}; this change adds {grew:,} B ({was:,} to {now:,} B). A change that "
+                                          f"needs the room raises this ceiling in firmware/budget.json, with the "
+                                          f"owner's approval of the raise")
+                    if is_pr and cap is not None and old_cap is not None and cap > old_cap:
+                        need(metric, name, "cap_raise", cap - old_cap,
+                             f"{what} ceiling raised by {cap - old_cap:,} B ({old_cap:,} to {cap:,})")
+                    if is_pr and own and grew is not None and grew > PR_RAM_APPROVAL:
                         need(metric, name, "pr_growth", grew,
                              f"{what} grew {grew:,} B in this change ({was:,} to {now:,} B), "
                              f"over the {PR_RAM_APPROVAL:,} B one change may add without it")
+                    if is_pr and own and grew is None and metric in old_limits.get(name, {}):
+                        unchecked.append(what)
                 if metric == "json":
                     ceiling = limits[name].get("json", budget.get("json_ceiling"))
                     fig.update(cap=ceiling)
@@ -452,6 +477,10 @@ def check(budget: dict, sizes: dict, base: dict, base_label: str, absent_ok: fro
                          f"{name} release flash baseline raised by {b - a:,} B ({a:,} to {b:,}) with the tag still {rel_tag}")
 
     report["errors"] = errors
+    report["notes"] = notes
+    # Builds and reads the base branch's budget lists, with no base figure to
+    # measure this pull request's internal RAM growth against.
+    report["ram_growth_unchecked"] = unchecked
     report["needs_approval"] = needs
     report["approval"] = approval
     wanted = {k: max([n["approve"] for n in needs if n["figure"] == k], default=0) for k in APPROVAL_FIGURES}
@@ -537,8 +566,20 @@ def summary(report: dict) -> str:
         lines.append("Approved by the owner:")
         lines += [f"- {n['text']}" for n in approved]
         lines.append("")
+    skipped = report.get("ram_growth_unchecked") or []
     if not report["errors"] and not waiting:
-        lines += ["Everything is within the budget.", ""]
+        if skipped:
+            some = ", ".join(skipped[:3]) + (f" and {len(skipped) - 3} more" if len(skipped) > 3 else "")
+            lines += [f"Within the ceilings and limits, but internal RAM growth was NOT checked: no figure from the base "
+                      f"branch for {some}. Run this job again once the base branch has built.", ""]
+        elif report.get("notes"):
+            lines += ["This change is within the budget.", ""]
+        else:
+            lines += ["Everything is within the budget.", ""]
+    if report.get("notes"):
+        lines.append("Over a ceiling on the base branch, not from this change:")
+        lines += [f"- {n}" for n in report["notes"]]
+        lines.append("")
     lines.append(f"Base: {report['base']}" if report["base"] else "No base figures (not a pull request, or none found).")
     rel = report["release"]
     lines += [f"Release baseline: {rel['tag'] or 'none'}, allowance {fmt(rel['allowance_flash'])} B of flash per release.", ""]
@@ -620,8 +661,18 @@ def release_baseline(budget: dict, sizes: dict, tag: str, current: dict = None) 
     old = budget.get("release", {})
     budget["release"] = {"tag": tag, "flash": flash,
                          "allowance_flash": old.get("allowance_flash", DEFAULT_ALLOWANCE)}
-    for line in ratchet(budget, current or {}):
+    if current is None:
+        print("no --current figures, so no RAM ceiling was lowered")
+        return budget
+    gaps = [g for g in missing(budget, current) if g.split(".")[-1] in CAPPED]
+    if gaps:
+        raise SystemExit("--current has no figure for " + ", ".join(gaps) + ", so those ceilings would stay where they "
+                         "are. Download every sizes-* artifact of dev's newest complete Build run. Nothing written.")
+    lowered = ratchet(budget, current)
+    for line in lowered:
         print(f"lowered {line}")
+    if not lowered:
+        print("every RAM ceiling is within 1 KB of dev's use; none lowered")
     return budget
 
 
@@ -666,6 +717,8 @@ def run_check(args: list) -> int:
     print(text)
     for u in unchecked:
         print(f"::warning file=firmware/budget.json::{u} has no figure in {base_label or 'the base'}, so its growth isn't checked")
+    for n in report["notes"]:
+        print(f"::warning file=firmware/budget.json::{n}")
     for e in report["errors"]:
         print(f"::error file=firmware/budget.json::{e}")
     for n in report["needs_approval"]:
@@ -901,7 +954,31 @@ def selftest() -> None:
     assert not ram(120_000, 120_000, own=False, heap=(3_025, 2_000))[0]
     # No base figure, or not a pull request into dev: only the ceiling.
     assert ram(150_000, None)[:2] == (True, []) and ram(150_000, 120_000, is_pr=False)[:2] == (True, [])
-    assert "over its budget of 200,000 B by 1 B" in ram(200_001, 200_001)[2]["errors"][0]
+    # The base over a ceiling by itself (two changes that each fit, merged one
+    # after the other): a change that adds none, or gives some back, passes
+    # and the summary says why; one byte more fails, and no approval passes it.
+    ok, asked, r = ram(200_176, 200_176)
+    assert (ok, asked, r["errors"]) == (True, [], []), r["errors"]
+    assert len(r["notes"]) == 1 and "over its budget of 200,000 B by 176 B" in r["notes"][0]
+    assert "Over a ceiling on the base branch, not from this change:" in summary(r)
+    assert "This change is within the budget." in summary(r) and "Everything is within" not in summary(r)
+    assert ram(200_076, 200_176)[0] and ram(200_176, 200_176, heap=(50_090, 50_100))[0]
+    ok, _, r = ram(200_177, 200_176, ram_yes(9_999))
+    assert not ok and r["notes"] == [] and "over its budget of 200,000 B by 177 B; this change adds 1 B" in r["errors"][0]
+    assert not ram(120_000, 120_000, heap=(50_101, 50_100))[0]
+    # A change to no file the image is built from didn't add the static RAM;
+    # a read's heap can still be its own.
+    assert ram(200_177, 200_176, own=False)[0] and not ram(120_000, 120_000, own=False, heap=(50_101, 50_100))[0]
+    # With no base figure, or off a pull request into dev, over is over.
+    assert "no base figure" in ram(200_001, None)[2]["errors"][0]
+    assert "over its budget of 200,000 B by 1 B" in ram(200_001, 200_001, is_pr=False)[2]["errors"][0]
+    # No base figure: the growth can't be checked, and the summary says so
+    # in place of "Everything is within the budget".
+    r = ram(150_000, None)[2]
+    assert r["ram_growth_unchecked"] == ["a static internal RAM", "x other heap (internal RAM on the panel)"]
+    assert "growth was NOT checked" in summary(r) and "Everything is within" not in summary(r)
+    assert ram(150_000, 150_000)[2]["ram_growth_unchecked"] == [] and "Everything is within the budget." in summary(ram(150_000, 150_000)[2])
+    assert ram(150_000, None, is_pr=False)[2]["ram_growth_unchecked"] == []
     # Growth that also needs the ceiling raised: one figure covers both.
     tall = {**ram_bud, "firmware": {"a": {"static_ram": 201_000}}}
     r = check(tall, sizes(850_000, ram=200_900), sizes(850_000, ram=199_000), "dev", frozenset(), ram_bud)
@@ -978,6 +1055,22 @@ def selftest() -> None:
     assert ratchet({"firmware": {"a": {"static_ram": 150000}}}, dev) == []
     rb = release_baseline({"release": {}, "firmware": {"a": {"static_ram": 173431}}}, sizes(5), "v9", dev)
     assert rb["firmware"]["a"]["static_ram"] == 156816
+    # Dev figures that lack a build or a read stop the release step before it
+    # writes anything, in place of leaving that ceiling where it was.
+    both = lambda: {"release": {}, "firmware": {"a": {"static_ram": 173431}, "b": {"static_ram": 9}}, "host": {"y": {"heap": 5000}}}
+    for short, names in ((dev, "firmware.b.static_ram"), ({}, "firmware.a.static_ram, firmware.b.static_ram, host.y.heap")):
+        try:
+            release_baseline(both(), sizes(5), "v9", short)
+            raise AssertionError("a release baseline with figures missing went through")
+        except SystemExit as e:
+            assert f"--current has no figure for {names}," in str(e), e
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        kept = release_baseline(both(), sizes(5), "v9")
+        release_baseline({"release": {}, "firmware": {"a": {"static_ram": 156000}}}, sizes(5), "v9", dev)
+    assert kept["firmware"]["a"]["static_ram"] == 173431
+    assert said.getvalue().splitlines() == ["no --current figures, so no RAM ceiling was lowered",
+                                            "every RAM ceiling is within 1 KB of dev's use; none lowered"]
     assert "no base section figures yet" in summary(pr(was=old))
 
     with tempfile.TemporaryDirectory() as d:
@@ -1037,7 +1130,7 @@ def main(argv: list) -> int:
         return run_check(argv[1:])
     if argv[:1] == ["complete"] and len(argv) == 3:
         return run_complete(argv[1:])
-    if argv[:1] == ["release-baseline"] and len(argv) in (3, 5):
+    if argv[:1] == ["release-baseline"] and (len(argv) == 3 or (len(argv) == 5 and argv[3] == "--current")):
         return run_release_baseline(argv[1:])
     if argv[:1] == ["seed"] and len(argv) == 2:
         print(json.dumps(seed(load_sizes(Path(argv[1]))), indent=2))
