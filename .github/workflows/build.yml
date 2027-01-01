@@ -557,6 +557,9 @@ jobs:
     permissions:
       contents: write
       actions: write
+    outputs:
+      # "yes" when the site gets this beta only with the next release
+      waits: ${{ steps.site.outputs.waits }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -606,6 +609,7 @@ jobs:
             gh release create beta-firmware release/*.zip --prerelease --target "$GITHUB_SHA" --title "Beta $BETA" --notes "$notes"
           fi
       - name: Republish the site from main with the new beta
+        id: site
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -615,14 +619,16 @@ jobs:
           git fetch -q --depth=1 origin main
           v=$(git show origin/main:firmware/gameday-common.yaml | sed -n 's/^  version: "\(.*\)"$/\1/p' | head -n1)
           tag=$(gh release view --json tagName --jq .tagName)
+          waits=
           if [ "v$v" != "$tag" ]; then
+            waits=yes
             echo "::warning::main is at v$v and the latest release is $tag, so this beta reaches the site with the v$v release, not now."
+            echo "waits=yes" >> "$GITHUB_OUTPUT"
           fi
-          # Until this change reaches main, main's site.yml has no from_beta
-          # input and refuses the run. The files are stored either way, and
-          # the next release's deploy publishes them.
-          if ! gh workflow run site.yml --ref main -f from_beta=true; then
-            echo "::warning::main's Site workflow doesn't take beta publishes yet, so this beta goes live with the next release."
+          # The files are stored by now. A beta that isn't held back needs this
+          # deploy: the job that posts it fails when the site never gets it.
+          if ! gh workflow run site.yml --ref main -f from_beta=true && [ -z "$waits" ]; then
+            echo "::warning::main's Site workflow didn't start, so the site doesn't have this beta. Run this job again."
           fi
 
   announce-beta:
@@ -649,6 +655,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
           BETA: ${{ needs.notes.outputs.beta_version }}
+          WAITS: ${{ needs.publish-beta.outputs.waits }}
         run: |
           set -euo pipefail
           if [ -z "$WEBHOOK" ]; then
@@ -667,20 +674,33 @@ jobs:
             exit 0
           fi
           # publish-beta only starts the site's deploy, which takes a few minutes.
+          # When it held the beta back for a release, five minutes is enough: the
+          # release was on its way out, or this job is run again after it.
           live=
           deadline=$((SECONDS + 1200))
+          if [ "$WAITS" = yes ]; then deadline=$((SECONDS + 300)); fi
           while [ "$SECONDS" -lt "$deadline" ]; do
             live=$(curl -fsS -m 20 https://install.gameday-scoreboard.com/firmware/waveshare-beta/manifest.json | jq -r .version || true)
             if [ "$live" = "$BETA" ]; then break; fi
             sleep 30
           done
+          if [ "$live" != "$BETA" ] && [ "$WAITS" = yes ]; then
+            echo "::notice::$BETA was held back for a release and the site offers ${live:-no beta this could read}, so nothing is posted. Run this job again once the site has it."
+            exit 0
+          fi
           if [ "$live" != "$BETA" ]; then
             echo "::error::The site still offers ${live:-no beta}, not $BETA, so nothing is posted. Run this job again once it does."
             exit 1
           fi
           python3 scripts/discord_post.py beta beta-notes.json > post.json
-          curl -sS --fail-with-body --retry 3 -H 'Content-Type: application/json' -d @post.json \
-            "$WEBHOOK?with_components=true&wait=true" > sent.json || { cat sent.json; exit 1; }
+          # Sent once. After a timeout or a server error Discord may have the
+          # post all the same, and curl's --retry would send it again.
+          if ! curl -sS --fail-with-body -m 60 -H 'Content-Type: application/json' -d @post.json \
+            "$WEBHOOK?with_components=true&wait=true" > sent.json; then
+            cat sent.json
+            echo "::error::Sending the post for $BETA failed. Look in the channel, and if it isn't there, run this job again."
+            exit 1
+          fi
           # Without wait=true Discord answers before it has saved the message.
           if ! jq -e .id sent.json > /dev/null; then
             echo "::error::Discord didn't say it saved the post for $BETA, so it isn't marked as posted. Look in the channel before running this job again."
@@ -766,6 +786,11 @@ jobs:
           python3 scripts/build_f1_circuits.py --selftest
           python3 scripts/build_race_tracks.py --selftest
           python3 scripts/version_folders.py --selftest
+      # Apart from the others because it needs shapely
+      - name: Area map script selftest
+        run: |
+          pip install --quiet --retries 5 --break-system-packages shapely==2.2.0
+          python3 scripts/build_area_map.py --selftest
       - name: Golf hole shapes header matches its data
         run: python3 scripts/build_golf_holes.py --check
       - name: F1 circuit outlines header matches its data

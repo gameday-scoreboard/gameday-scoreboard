@@ -17,7 +17,7 @@ endif
 # parsers read (fixtures/espn_fields.json, scripts/espn_fixture_trim.py).
 PYTHON ?= python3
 
-TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_college_diamond build/test_smart_board build/test_wake_day build/test_schedule_walk build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_flights_trip build/test_flights_rare build/test_flights_empty build/test_frame_bands build/test_weather_page build/test_nws build/test_pirate build/test_tomorrow_io build/test_weather_sky build/test_weather_big build/test_weather_posters build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_boot_button build/test_boot_screen build/test_boot_big build/test_offline_restart build/test_score_strip build/test_sport_turn build/test_win_chart build/test_panel_shape build/test_frame_rows build/test_frame_guard build/test_screen_answer build/test_board_text build/test_read_pace
+TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_college_diamond build/test_smart_board build/test_wake_day build/test_schedule_walk build/test_flights build/test_flights_board build/test_flights_trip build/test_flights_rare build/test_flights_empty build/test_flights_sun build/test_flights_ride build/test_flights_scope build/test_flights_around build/test_flights_globe build/test_frame_bands build/test_weather_page build/test_nws build/test_pirate build/test_tomorrow_io build/test_weather_sky build/test_weather_big build/test_weather_posters build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_boot_button build/test_boot_screen build/test_boot_big build/test_offline_restart build/test_score_strip build/test_sport_turn build/test_win_chart build/test_panel_shape build/test_frame_rows build/test_frame_guard build/test_screen_answer build/test_board_text build/test_read_pace build/test_flights_night build/test_flights_tilt
 # The Clock's looks (clock_looks.h).
 TEST_PROGRAMS += build/test_clock_looks
 # The media library's store (media_store.cpp).
@@ -34,6 +34,8 @@ TEST_PROGRAMS += build/test_team_up
 TEST_PROGRAMS += build/test_hook_send
 # Sync with my TV (tv_delay.h).
 TEST_PROGRAMS += build/test_tv_delay
+# Which copy of a setting ESPHome moved wins (moved_settings.h).
+TEST_PROGRAMS += build/test_moved_settings
 # saved_networks.cpp against ESPHome 2026.12's station list, sized as
 # components/saved_networks/__init__.py asks.
 TEST_PROGRAMS += build/test_saved_networks_slots
@@ -88,6 +90,8 @@ TEST_PROGRAMS += build/test_womens_hockey
 TEST_PROGRAMS += build/test_soccer_leagues
 # The board's cards at halftime and the final, in turn (board_turns.h).
 TEST_PROGRAMS += build/test_board_turns
+# The map of the area around the owner's town (area_map.h).
+TEST_PROGRAMS += build/test_area_map
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
@@ -130,12 +134,18 @@ all: $(TEST_PROGRAMS)
 	./build/test_win_chart
 	./build/test_board_turns
 	./build/test_flights
-	./build/test_flights_radar
-	./build/test_flights_sky
+	./build/test_flights_scope
 	./build/test_flights_board
 	./build/test_flights_trip
+	./build/test_flights_globe
 	./build/test_flights_rare
 	./build/test_flights_empty
+	./build/test_flights_night
+	./build/test_flights_sun
+	./build/test_flights_around
+	./build/test_flights_tilt
+	./build/test_area_map
+	./build/test_flights_ride
 	./build/test_frame_bands
 	./build/test_weather_page
 	./build/test_weather_station
@@ -157,6 +167,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_team_up
 	./build/test_hook_send
 	./build/test_tv_delay
+	./build/test_moved_settings
 	./build/test_frame_guard
 	./build/test_read_pace
 	./build/test_stadium_fly
@@ -424,6 +435,11 @@ build/test_tv_delay: test_tv_delay.cpp $(PARSER_OBJS) $(wildcard ../components/g
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_tv_delay.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
+# Which copy of a setting ESPHome moved wins (moved_settings.h).
+build/test_moved_settings: test_moved_settings.cpp ../components/gameday/moved_settings.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_moved_settings.cpp -o $@ $(LDFLAGS)
+
 # The UFC page (ufc.h, ufc_page.h) on scoreboards recorded on fight night
 # and before a card, and the bout board's frames at both widths.
 # --frames DIR saves each frame as a picture.
@@ -513,14 +529,15 @@ build/test_flights: test_flights.cpp $(PARSER_OBJS) $(wildcard ../components/gam
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_flights.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
-# The Flights page's looks (flights_radar.h, flights_sky.h, flights_board.h):
+# The Flights page's looks (flights_looks.h):
 # each drawn at every screen size over one scene worked out by hand.
-build/test_flights_radar: test_flights_radar.cpp flights_scene_fixture.h $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+build/test_flights_scope: test_flights_scope.cpp flights_scene_fixture.h $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_flights_radar.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
-build/test_flights_sky: test_flights_sky.cpp flights_scene_fixture.h $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	$(CXX) $(CXXFLAGS) test_flights_scope.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+# The night map look (flights_night.h) over two area maps.
+build/test_flights_night: test_flights_night.cpp flights_scene_fixture.h $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_flights_sky.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) test_flights_night.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 # The bands of rows a frame sends (frame_rows_bands in frame_rows.h), and what the Flights looks send
 # from one frame to the next.
 build/test_frame_bands: test_frame_bands.cpp flights_scene_fixture.h $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
@@ -535,10 +552,39 @@ build/test_flights_trip: test_flights_trip.cpp flights_scene_fixture.h $(PARSER_
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_flights_trip.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
+# Where the sun is (flights_sun.h), and Ride along (flights_ride.h) at every size.
+build/test_flights_sun: test_flights_sun.cpp flights_scene_fixture.h $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_flights_sun.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+build/test_flights_ride: test_flights_ride.cpp flights_scene_fixture.h $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_flights_ride.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The all around you look (flights_around.h) at every screen size: the sky by
+# the sun's height, the stars, and how long the view stays with each plane.
+build/test_flights_around: test_flights_around.cpp flights_scene_fixture.h $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_flights_around.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The globe (flights_globe.h): the land table, every screen size, no route,
+# and planes at the poles and the date line.
+build/test_flights_globe: test_flights_globe.cpp flights_scene_fixture.h $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_flights_globe.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
 # A rare plane's banner (flights_rare.h), in place of any look at every size.
 build/test_flights_rare: test_flights_rare.cpp flights_scene_fixture.h $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_flights_rare.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The tilted radar (flights_tilt.h) at every size: heights, no plane over another.
+build/test_flights_tilt: test_flights_tilt.cpp flights_scene_fixture.h $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_flights_tilt.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+build/test_area_map: test_area_map.cpp ../components/gameday/area_map.h ../components/gameday/area_map_keep.h ../components/gameday/poll_timing.h ../components/gameday/psram.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_area_map.cpp -o $@ $(LDFLAGS)
 
 # The Flights page with an empty sky and the Space Station passing over
 # (flights_empty.h, flights_iss.h): angles worked out apart from the code.
@@ -893,7 +939,10 @@ FUZZ_ENGINE = fuzz_main.cpp
 FUZZ_DEPS = fuzz_main.cpp
 endif
 PARSER_SRCS = $(filter-out test_parse.cpp golden_football.cpp test_set.cpp,$(SRCS))
-FUZZ_RUN = -max_total_time=$(FUZZ_TIME) -timeout=10 -rss_limit_mb=2048 -artifact_prefix=build/ -print_final_stats=1
+# -timeout stops an input that hangs. It is clock time, so it is far past what
+# the slowest input needs (half a second alone) for a machine busy with other
+# work.
+FUZZ_RUN = -max_total_time=$(FUZZ_TIME) -timeout=60 -rss_limit_mb=2048 -artifact_prefix=build/ -print_final_stats=1
 # The longest input each target tries. libFuzzer's own default is its
 # largest seed (at least 4 KB), short of what the panel takes: a settings
 # backup up to kSettingsMaxBytes (20 KB), a picture up to kPicMaxBytes

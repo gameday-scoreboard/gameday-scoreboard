@@ -15156,6 +15156,45 @@ static void test_score_log_back() {
     r.read(log_read(23, 24, 4, "7:30"), 40000 + kHold);
     CHECK_EQ(r.all(), std::string("Q4 8:10 Aubrey 22 yd FG, DAL 23-17 | Q4 7:55 Turpin 98 yd kickoff return, PHI 24-23"));
   }
+  {  // An old copy of the touchdown that was taken off, once that has settled
+    const std::string fg = "Q4 8:10 Aubrey 22 yd FG, DAL 3-0", fg2 = fg + " | Q4 2:00 Aubrey 40 yd FG, DAL 6-0";
+    for (bool replaced : {false, true}) {
+      auto play = [](GameSnapshot g, int64_t id) {
+        g.play_id = id;
+        return g;
+      };
+      const GameSnapshot td = play(log_read(6, 0, 4, "8:50", "Rushing Touchdown", 6, 6, "J. Williams", 1), 4010);
+      const int us = replaced ? 3 : 0;
+      Reads r;
+      r.read(play(log_read(0, 0, 4, "9:54"), 4000), 0);
+      r.read(td, 10000);
+      r.read(play(log_read(0, 0, 4, "8:45"), 4011), 40000);
+      if (replaced)
+        r.read(play(log_read(3, 0, 4, "8:10", "Field Goal Good", 3, 6, "B. Aubrey", 22), 4020), 60000);
+      r.read(play(log_read(us, 0, 4, "7:30"), 4030), 40000 + kHold);
+      CHECK_EQ(r.all(), replaced ? fg : std::string(""));
+      r.read(td, 50000 + kHold);
+      CHECK_EQ(r.all(), replaced ? fg : std::string(""));
+      if (!replaced)
+        continue;
+      // A real score next, at the old copy's 6-0
+      r.read(play(log_read(6, 0, 4, "2:00", "Field Goal Good", 3, 6, "B. Aubrey", 40), 4090), 60000 + kHold);
+      CHECK_EQ(r.all(), fg2);
+    }
+  }
+  {  // Time put back past where it settled: a later play's score still counts
+    Reads r;
+    auto play = [](GameSnapshot g, int64_t id) {
+      g.play_id = id;
+      return g;
+    };
+    r.read(play(log_read(0, 0, 4, "9:54"), 4000), 0);
+    r.read(play(log_read(6, 0, 4, "8:50", "Rushing Touchdown", 6, 6, "J. Williams", 1), 4010), 10000);
+    r.read(play(log_read(0, 0, 4, "8:45"), 4011), 40000);
+    r.read(play(log_read(0, 0, 4, "7:30"), 4030), 40000 + kHold);
+    r.read(play(log_read(3, 0, 4, "7:36", "Field Goal Good", 3, 6, "B. Aubrey", 22), 4040), 50000 + kHold);
+    CHECK_EQ(r.all(), std::string("Q4 7:36 Aubrey 22 yd FG, DAL 3-0"));
+  }
   const std::string run = "Q1 7:12 Williams 1 yd run, DAL 7-0";
   for (bool settled : {false, true}) {  // A good extra point wiped out by a flag, then kicked again
     Reads r;
@@ -15224,6 +15263,33 @@ static void test_score_log_back() {
                   {3, "8:10", "Field Goal Good", 3, "B. Aubrey", 5}, first,
                   {6, "7:10", "Field Goal Good", 3, "B. Aubrey", 6}, {6, "7:00", "Rush", 0, "", 7}}),
            std::string("Q1 8:10 Aubrey 1 yd FG, DAL 3-0 | Q1 7:10 Aubrey 1 yd FG, DAL 6-0"));
+  {  // The other side's touchdown, already logged, is no second one for DAL when its own comes back
+    for (int k = 0; k < 4; k++) {
+      const bool swapped = k & 1;      // the same game read from PHI's side
+      const int64_t id = k & 2 ? 0 : 3;  // and ESPN naming PHI's play only at the second read of it
+      Reads r;
+      auto read = [&](int us, int them, const char *clock, const char *type, int value, uint32_t team, const char *who,
+                      int64_t id) {
+        GameSnapshot g = log_read(us, them, 1, clock, type, value, team, who, 1);
+        g.play_id = id;
+        if (swapped) {
+          std::swap(g.team_score, g.opp_score);
+          std::swap(g.team_abbr, g.opp_abbr);
+          std::swap(g.team_id, g.opp_id);
+        }
+        r.read(g, r.no * 20000);
+      };
+      read(0, 0, "9:00", "Rush", 0, 6, "", 1);
+      read(6, 0, "8:50", kTd, 6, 6, "J. Williams", 2);
+      read(0, 0, "8:50", "Rush", 0, 6, "", 2);
+      read(0, 6, "8:40", kTd, 6, 21, "J. Hurts", id);
+      read(6, 6, "8:40", kTd, 6, 21, "J. Hurts", 3);
+      CHECK_EQ(r.all(), std::string("Q1 8:50 Williams 1 yd run, DAL 6-0 | Q1 8:40 Hurts 1 yd run, PHI 6-6"));
+    }
+  }
+  // The second touchdown's extra point comes under its own play id
+  CHECK_EQ(plays({before, first, {7, "8:50", kXp, 1, "B. Aubrey", 3}, {0, "8:50", "Rush", 0, "", 4},
+                  {6, "8:45", kTd, 6, "D. Prescott", 5}, {7, "8:45", kTd, 7, "D. Prescott", 5}}), again);
   {  // An old copy of the touchdown that came off, after the field goal that replaced it
     Reads r;
     r.read(log_read(20, 17, 4, "9:54"), 0);

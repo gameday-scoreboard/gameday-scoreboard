@@ -169,6 +169,13 @@ esphome:
     name: Game Day.Scoreboard
     version: "${version}"
   on_boot:
+    # A setting changed on an older release wins over the copy this firmware
+    # saved before the panel went back to it (moved_settings.h). Before the
+    # screen's light, Scroll Speed and the remote's address set up (800),
+    # where each reads its saved value.
+    - priority: 1000.0
+      then:
+        - lambda: 'gameday::settle_moved_settings(id(gd_display), id(shared_scroll_speed), id(wizmote_mac_address));'
     # The Display light can restore its saved brightness before the HUB75
     # driver exists (the display sets up at 400), and the driver starts at its
     # config default instead. Apply the light's level once the display is up,

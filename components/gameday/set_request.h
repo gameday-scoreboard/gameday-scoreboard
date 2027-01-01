@@ -18,6 +18,7 @@
 #include "fav_names.h"
 #include "golf.h"
 #include "flights.h"
+#include "flights_settings.h"
 #include "hook.h"
 #include "leaderboards.h"
 #include "league_mask.h"
@@ -53,12 +54,12 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "msgevery", "best",   "jump",   "banner",  "leaders", "night",
                                     "nightstart", "nightend", "nightscreen", "nightlevel", "favtake",
                                     "nick",   "addr",   "lists",    "list",   "sport",   "tourney", "hook",    "pregame",
-                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "wxsrc",   "wxkey",   "clklook", "clkdate", "flrad",   "flface",  "fllook",  "flrare", "flkind", "flempty", "fliss", "flrx",
+                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "wxsrc",   "wxkey",   "clklook", "clkdate", "flrad",   "flface",  "fllook",  "fllooks", "flside", "flrare", "flkind", "flempty", "fliss", "flevery", "flrx",
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "takeover", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "stadium", "stadiumkick", "keepfav", "fxlists", "fxlist",
                                      "rots", "rot", "rotgo", "rothold",
-                                     "f1scenes", "f1moments", "f1driver", "f1look", "celebnow", "golfscenes", "walk",
+                                     "f1scenes", "f1moments", "f1driver", "f1look", "celebnow", "golfscenes", "golflook", "walk",
                                      "golfmoments", "hometeams", "offer", "big", "scores", "catchup", "serpentine",
                                      "ufccards", "ufcfighters", "teamword", "teamup", "teamask",
                                      "tv_delay", "tv_sync", "tv_pick", "tv_reject",
@@ -676,11 +677,14 @@ enum class SetKind : uint8_t {
   LEADERBOARDS, // value, the leaderboard leagues picked, a bit per League; named, the leagues the request sets (leaderboards.h)
   FL_RADIUS,    // value, the Flights page's distance step, 0 to kFlRadiusSteps - 1 (flights.h)
   FL_FACE,      // value, kept and ignored: the window's way (0 any, 1 to 8 for N to NW); the card's plane is the highest now (flights.h pick_card)
-  FL_LOOK,      // value, the Flights page's look: 0 they take turns, 1 radar, 2 out the window, 3 flight board (flights_looks.h)
+  FL_LOOK,      // value, one Flights look alone, or 0 for every look (flights_settings.h fl_looks_of_pick)
+  FL_LOOKS,     // mask, the Flights looks that take turns (flights_settings.h fl_looks_from); at least one
+  FL_SIDE,      // value, beside the Flights radar: 0 one plane in full, 1 the closest planes
   FL_RARE,      // value, what rare planes do: 0 jump to the card on Flights with a banner, 1 off (flights.h FlRareMode)
   FL_KIND,      // value, which planes are rare: 0 notable ones and military, 1 military only (flights.h FlRareKind)
   FL_EMPTY,     // value, the Flights page with no plane within its distance: 0 looks farther out, 1 the weather, 2 the clock
   FL_ISS,       // on, the Space Station on the Flights page while it passes over (flights_iss.h)
+  FL_EVERY,     // value, minutes between the Flights page's reads of adsb.lol, kFlEveryMin to kFlEveryMax (flights.h)
   FL_RX,        // text, the owner's own ADS-B receiver (flights.h receiver_url); "" for none
   FL_KEY,       // text, the owner's adsb.lol key; "" for none
   CARDS,        // mask: the between-games cards named, value: those turned on (cards.h); refused: ids left out
@@ -709,6 +713,7 @@ enum class SetKind : uint8_t {
   CELEB_NOW,    // team: play its score celebration now (celeb_now.h); league 0 for the panel's own
   GOLF_SCENES,  // mask, the golf page's scenes picked (golf_settings.h golf_scenes_from); at least one
   WALK,         // value, a phone's setup walkthrough opened (1), ended (0) or reached You're all set (2): walk.h
+  GOLF_LOOK,    // value, the golf leaderboard's look: 0 the owner hasn't picked, 1 Spotlight, 2 Broadcast (golf_settings.h GolfPageLook)
   GOLF_MOMENTS,  // on, the golf page's moments (aces, eagles, new leaders, the playoff)
   HOMETEAMS,     // value, the home teams setup's Add all offers, 0 to 99, for its Where's home screen: walk.h
   OFFER,         // teams, the home teams Use my location offers, for Where's home's logos; none takes them off
@@ -1056,6 +1061,10 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.mask = golf_scenes_from(v.c_str());
     return op.mask != 0;
   }
+  if (k == "golflook") {
+    op.kind = SetKind::GOLF_LOOK;
+    return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kGolfLookPicks;
+  }
   if (k == "ufccards") {
     // "main", "maincard", "all" or "off"; a choice this firmware doesn't have is refused.
     op.kind = SetKind::UFC_CARDS;
@@ -1256,6 +1265,16 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.kind = SetKind::FL_LOOK;
     return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kFlLookPicks;
   }
+  if (k == "fllooks") {
+    // "night,radar": the look words in any order, at least one
+    op.kind = SetKind::FL_LOOKS;
+    op.mask = fl_looks_from(v.c_str());
+    return op.mask != 0;
+  }
+  if (k == "flside") {
+    op.kind = SetKind::FL_SIDE;
+    return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kFlSides;
+  }
   if (k == "flrare") {
     op.kind = SetKind::FL_RARE;
     return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kFlRareModes;
@@ -1270,6 +1289,10 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
   }
   if (k == "fliss")
     return on(SetKind::FL_ISS);
+  if (k == "flevery") {
+    op.kind = SetKind::FL_EVERY;
+    return parse_whole_int(v, op.value) && op.value >= (int) kFlEveryMin && op.value <= (int) kFlEveryMax;
+  }
   if (k == "flrx" || k == "flkey") {
     op.kind = k == "flrx" ? SetKind::FL_RX : SetKind::FL_KEY;
     op.text = v;
@@ -1360,5 +1383,22 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     return on(SetKind::SCORES);
   return false;
 }
+
+// One request's keys, in kSetKeys order: parse_set, and a weather key whose
+// own source is refused goes with it. It would be saved for, and sent to, the
+// source picked before.
+struct SetRequest {
+  bool take(const std::string &k, const std::string &v, SetOp &op, size_t fav_max) {
+    if (this->no_src_ && k == "wxkey")
+      return false;
+    const bool ok = parse_set(k, v, op, fav_max);
+    if (!ok && k == "wxsrc")
+      this->no_src_ = true;
+    return ok;
+  }
+
+ protected:
+  bool no_src_{false};
+};
 
 }  // namespace espn

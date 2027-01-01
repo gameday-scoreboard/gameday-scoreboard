@@ -81,6 +81,110 @@ static void test_up_forgets() {
   CHECK(fl_up_forgets(down, up));
 }
 
+// adsb.lol allows a home 500 reads a day without a key and 1,000 with a free
+// one. The time between reads comes from flevery, and the last read's time
+// is kept while the page is down, so a day stays under the limit however
+// often the page comes and goes.
+static uint32_t lol_reads_in_a_day(uint8_t every, bool key, uint32_t up_s, uint32_t down_s, bool watch) {
+  // The panel's loop, a second at a time, starting hours into its run: the
+  // page is up for up_s, then down for down_s, all day. Down, only a watch
+  // for rare planes reads.
+  uint32_t reads = 0;
+  uint64_t last = 0;
+  const uint64_t start = 5ull * 3600 * 1000;
+  for (uint32_t s = 0; s < 24 * 3600; s++) {
+    const bool on = down_s == 0 || s % (up_s + down_s) < up_s;
+    if (!on && !watch)
+      continue;
+    const uint64_t now = start + (uint64_t) s * 1000;
+    if (fl_lol_due(last, now, fl_lol_gap_ms(every, key, on))) {
+      last = now;
+      reads++;
+    }
+  }
+  return reads;
+}
+
+static void test_read_pace() {
+  // The saved minutes: an older blob's 0 and anything out of range are 3.
+  CHECK_EQ((int) fl_every(0), 3);
+  CHECK_EQ((int) fl_every(2), 3);
+  CHECK_EQ((int) fl_every(3), 3);
+  CHECK_EQ((int) fl_every(6), 6);
+  CHECK_EQ((int) fl_every(30), 30);
+  CHECK_EQ((int) fl_every(31), 3);
+  CHECK_EQ((int) fl_every(255), 3);
+  // Every 3 minutes, twice as often with a key.
+  CHECK_EQ(fl_lol_gap_ms(0, false, true), 180000u);
+  CHECK_EQ(fl_lol_gap_ms(3, true, true), 90000u);
+  CHECK_EQ(fl_lol_gap_ms(6, false, true), 360000u);
+  CHECK_EQ(fl_lol_gap_ms(30, true, true), 900000u);
+  // The watch for a rare plane: every 5 minutes, or the page's time when
+  // that is slower.
+  CHECK_EQ(fl_lol_gap_ms(3, false, false), kFlWatchLolMs);
+  CHECK_EQ(fl_lol_gap_ms(3, true, false), kFlWatchLolMs);
+  CHECK_EQ(fl_lol_gap_ms(10, false, false), 600000u);
+  CHECK_EQ(fl_lol_gap_ms(10, true, false), kFlWatchLolMs);
+  // Never read, it reads now; then not until the gap is up.
+  CHECK(fl_lol_due(0, 1000, 180000));
+  CHECK(!fl_lol_due(1000, 1000 + 179999, 180000));
+  CHECK(fl_lol_due(1000, 1000 + 180000, 180000));
+  // 49.7 days on, when a 32-bit millis() comes round, the gap still holds.
+  const uint64_t wrap = (1ull << 32) - 60000;
+  CHECK(!fl_lol_due(wrap, wrap + 120000, 180000));
+  CHECK(fl_lol_due(wrap, wrap + 180000, 180000));
+
+  // One panel on Flights all day: 480 reads, under the 500.
+  CHECK_EQ(lol_reads_in_a_day(3, false, 1, 0, false), 480u);
+  // With a key: 960, under the 1,000.
+  CHECK_EQ(lol_reads_in_a_day(3, true, 1, 0, false), 960u);
+  // Two panels at 6 minutes, three at 9, share the 500.
+  CHECK(2 * lol_reads_in_a_day(6, false, 1, 0, false) <= 500);
+  CHECK(3 * lol_reads_in_a_day(9, false, 1, 0, false) <= 500);
+  // A page of a rotation, up and down all day, with and without the watch
+  // for rare planes: coming back up never reads sooner than the gap.
+  static const uint32_t kTurns[][2] = {{20, 40}, {24, 96}, {60, 60}, {30, 150}, {60, 240}, {300, 10}, {10, 600}, {179, 1}};
+  for (const auto &t : kTurns) {
+    for (int watch = 0; watch < 2; watch++) {
+      CHECK(lol_reads_in_a_day(3, false, t[0], t[1], watch != 0) <= 480);
+      CHECK(lol_reads_in_a_day(3, true, t[0], t[1], watch != 0) <= 960);
+      CHECK(2 * lol_reads_in_a_day(6, false, t[0], t[1], watch != 0) <= 500);
+    }
+  }
+  // Down all day with the watch on: every 5 minutes, 288.
+  CHECK_EQ(lol_reads_in_a_day(3, false, 0, 1, true), 288u);
+
+  // A failed read is tried again when its own wait is over, not a gap
+  // later: the planes of the read before are still drawn then.
+  CHECK(!fl_lol_read_now(true, true, 1000, 1000 + 10000, 180000));
+  CHECK(fl_lol_read_now(true, false, 1000, 1000 + 20000, 180000));
+  CHECK(20000u < fl_stale_ms(false, 3, false) - fl_lol_gap_ms(3, false, true));
+  // A refusal's long wait holds past the gap.
+  CHECK(!fl_lol_read_now(true, true, 1000, 1000 + 3600000, 180000));
+  // With no failure the gap decides, whatever the wait flag says.
+  CHECK(!fl_lol_read_now(false, false, 1000, 1000 + 179999, 180000));
+  CHECK(fl_lol_read_now(false, false, 1000, 1000 + 180000, 180000));
+  CHECK(fl_lol_read_now(false, false, 0, 1000, 180000));
+
+  // The planes stay on screen until the next read is in: a read is drawn for
+  // its gap and 90 s more, whatever the minutes. The receiver's keeps 150 s.
+  for (int every = 0; every <= 31; every++) {
+    for (int key = 0; key < 2; key++) {
+      const uint32_t gap = fl_lol_gap_ms((uint8_t) every, key != 0, true);
+      CHECK_EQ(fl_stale_ms(false, (uint8_t) every, key != 0), gap + kFlStaleOverMs);
+      // A page down long enough to forget its read is also due one.
+      CHECK(fl_stale_ms(false, (uint8_t) every, key != 0) > gap);
+    }
+  }
+  CHECK_EQ(fl_stale_ms(false, 3, false), 270000u);
+  CHECK_EQ(fl_stale_ms(true, 3, false), kFlStaleMs);
+  CHECK_EQ(fl_stale_ms(true, 30, true), kFlStaleMs);
+  // Up again inside that time the read is kept, after it forgotten.
+  const uint64_t down = 7ull * 3600 * 1000;
+  CHECK(!fl_up_forgets(down, down + 269999, fl_stale_ms(false, 3, false)));
+  CHECK(fl_up_forgets(down, down + 270000, fl_stale_ms(false, 3, false)));
+}
+
 // Back after a day or more, it forgets the waits after old failures too. An
 // hour's adsb.lol wait that began just before millis() came round would run
 // again 49.7 days on: the page would show the old error with its wait_s and
@@ -954,41 +1058,95 @@ static void test_page() {
   CHECK_STR(fl_err_word(FlErr::NONE), "none");
 }
 
-// The owner's pick is the look; with none picked each look has 24 s in turn,
-// the radar first.
-static void test_look_pick() {
+// The picked looks have 24 s each, in the page's order whatever order they were
+// picked in; one alone stays up.
+static void test_look_turns() {
   for (uint32_t ms : {0u, 23999u, 24000u, 100000u})
-    for (bool route : {false, true}) {
-      CHECK(fl_look_now(1, ms, route) == FlLook::RADAR);
-      CHECK(fl_look_now(2, ms, route) == FlLook::SKY);
-      CHECK(fl_look_now(3, ms, route) == FlLook::BOARD);
-      // Picked, the trip stays up with or without a route (the board's card stands in)
-      CHECK(fl_look_now(4, ms, route) == FlLook::TRIP);
-    }
-  // Taking turns without a route: three looks, 24 s each
-  CHECK(fl_look_now(0, 0, false) == FlLook::RADAR);
-  CHECK(fl_look_now(0, 23999, false) == FlLook::RADAR);
-  CHECK(fl_look_now(0, 24000, false) == FlLook::SKY);
-  CHECK(fl_look_now(0, 47999, false) == FlLook::SKY);
-  CHECK(fl_look_now(0, 48000, false) == FlLook::BOARD);
-  CHECK(fl_look_now(0, 71999, false) == FlLook::BOARD);
-  CHECK(fl_look_now(0, 72000, false) == FlLook::RADAR);
-  // With the route known the trip is the fourth turn
-  CHECK(fl_look_now(0, 48000, true) == FlLook::BOARD);
-  CHECK(fl_look_now(0, 72000, true) == FlLook::TRIP);
-  CHECK(fl_look_now(0, 95999, true) == FlLook::TRIP);
-  CHECK(fl_look_now(0, 96000, true) == FlLook::RADAR);
-  // 49 days up: millis() about to wrap, 4294967295 / 24000 = 178956, 178956 % 3 = 0, % 4 = 0
-  CHECK(fl_look_now(0, 4294967295u, false) == FlLook::RADAR);
-  CHECK(fl_look_now(0, 4294967295u, true) == FlLook::RADAR);
-  // A pick this firmware doesn't know takes turns
-  CHECK(fl_look_now(5, 24000, false) == FlLook::SKY);
-  CHECK(fl_look_now(255, 0, true) == FlLook::RADAR);
+    for (bool route : {false, true})
+      for (uint8_t k = 0; k < kFlLooks; k++)
+        CHECK(fl_look_now((uint8_t) (1u << k), ms, route, true) == (FlLook) k);
+  // Every look: the trip sits out without a route, so seven turns, not eight
+  const FlLook all[] = {FlLook::SCOPE, FlLook::TILT, FlLook::BOARD, FlLook::RIDE,
+                        FlLook::NIGHT, FlLook::AROUND, FlLook::TRIP, FlLook::GLOBE};
+  for (uint32_t i = 0; i < 16; i++) {
+    CHECK(fl_look_now(0xFF, i * 24000, true, true) == all[i % 8]);
+    CHECK(fl_look_now(0xFF, i * 24000 + 23999, false, true) == (i % 7 == 6 ? FlLook::GLOBE : all[i % 7]));
+  }
+  const uint8_t two = fl_looks_from("night,radar");
+  CHECK(fl_look_now(two, 0, false, true) == FlLook::SCOPE);
+  CHECK(fl_look_now(two, 24000, false, true) == FlLook::NIGHT);
+  CHECK(fl_look_now(two, 48000, false, true) == FlLook::SCOPE);
+  // The trip sits out beside another look with no route, and stays when it is
+  // all there is. The globe has something to show either way.
+  CHECK(fl_look_now(fl_looks_from("board,trip"), 24000, false, true) == FlLook::BOARD);
+  CHECK(fl_look_now(fl_looks_from("board,trip"), 24000, true, true) == FlLook::TRIP);
+  CHECK(fl_look_now(fl_look_bit(FlLook::TRIP), 24000, false, true) == FlLook::TRIP);
+  CHECK(fl_look_now(fl_looks_from("board,globe"), 24000, false, true) == FlLook::GLOBE);
+  // The night map sits out with no area map, and stays when it is all there is
+  CHECK(fl_look_now(two, 24000, false, false) == FlLook::SCOPE);
+  CHECK(fl_look_now(fl_look_bit(FlLook::NIGHT), 24000, false, false) == FlLook::NIGHT);
+  CHECK(fl_look_now(0xFF, 4 * 24000, true, false) == FlLook::AROUND);
+  // 49 days up: 4294967295 / 24000 = 178956, 178956 % 8 = 4, % 7 = 1
+  CHECK(fl_look_now(0xFF, 4294967295u, true, true) == FlLook::NIGHT);
+  CHECK(fl_look_now(0xFF, 4294967295u, false, true) == FlLook::TILT);
+  CHECK(fl_look_now(0, 24000, false, true) == FlLook::TILT);  // nothing picked is every look
+}
+
+static void test_look_picks() {
+  char t[kFlLooksText];
+  fl_looks_text(kFlAllLooks, t, sizeof(t));
+  CHECK_STR(t, "radar,around,board,trip,tilted,ride,night,globe");
+  CHECK_EQ((int) fl_looks_from(t), 0xFF);
+  CHECK_EQ((int) fl_looks_from("globe,radar"), 0x81);
+  CHECK_EQ((int) fl_looks_from("radar,sky"), 0);
+  // fllook, from before the list: 0 all of them, 3 the flight board
+  CHECK_EQ((int) fl_looks_of_pick(0), 0xFF);
+  CHECK_EQ((int) fl_looks_of_pick(3), 0x04);
+  CHECK_EQ((int) fl_looks_of_pick(9), 0xFF);
+  CHECK_EQ((int) fl_pick_of_looks(0x04), 3);
+  CHECK_EQ((int) fl_pick_of_looks(0x05), 0);
+  CHECK_EQ((int) fl_pick_of_looks(0xFF), 0);
+  // Saved by older firmware, which has only the pick
+  CHECK_EQ((int) fl_looks_loaded(0, 0), 0xFF);
+  CHECK_EQ((int) fl_looks_loaded(0, 4), 0x08);
+  // Two looks kept, then one picked on older firmware, then back
+  CHECK_EQ((int) fl_looks_loaded(0x05, 0), 0x05);
+  CHECK_EQ((int) fl_looks_loaded(0x05, 3), 0x04);
+  // One look here, taking turns picked on older firmware
+  CHECK_EQ((int) fl_looks_loaded(0x04, 0), 0xFF);
+}
+
+// With nothing within the distance, a look that can't say so leaves it to the
+// quiet sky's radar.
+static void test_quiet_look() {
+  static uint16_t a[128 * 64], b[128 * 64];
+  Plane p;
+  snprintf(p.call, sizeof(p.call), "SWA2265");
+  p.dist_km = 30;
+  Sky sky = sky_of({p});
+  FlScene s;
+  s.sky = &sky;
+  s.radius_km = 80;
+  s.radius = "50 mi";
+  s.quiet = true;
+  static F1Frame f, g;
+  f.w = g.w = f.stride = g.stride = 128;
+  f.h = g.h = 64;
+  f.px = a;
+  g.px = b;
+  fl_draw_turn(fl_look_bit(FlLook::BOARD), f, s);
+  fl_quiet(g, s, "50 mi");
+  CHECK(memcmp(a, b, sizeof(a)) == 0);
+  CHECK(f.nt == g.nt && f.nt > 0);
+  CHECK_STR(f.t[0].s, "Quiet sky");
 }
 
 int main() {
-  test_look_pick();
+  test_look_turns();
+  test_look_picks();
+  test_quiet_look();
   test_up_forgets();
+  test_read_pace();
   test_up_forgets_wait();
   test_urls();
   test_sky_adsblol();

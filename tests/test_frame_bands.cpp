@@ -1,12 +1,11 @@
 // Host tests for the bands of rows a frame sends (frame_rows_bands in
 // components/gameday/frame_rows.h): what changed since the frame before, and what the
-// Flights board and sky looks send from one frame to the next, 200 ms apart
-// as the page draws them. Build with `make` in tests/.
+// Flights board sends from one frame to the next, 200 ms apart as the page
+// draws them. Build with `make` in tests/.
 #include <cstdlib>
 
 #include "flights_scene_fixture.h"
 #include "flights_board.h"
-#include "flights_sky.h"
 #include "frame_rows.h"
 
 using namespace fltest;
@@ -123,48 +122,10 @@ static void test_board_sends_nothing() {
   }
 }
 
-// Out the window: only the rows the planes fly in and the bar under the
-// words change, so each frame sends those and nothing of the rest.
-static void test_sky_sends_flying_rows() {
-  const FlSkyRows *rows[4] = {&kFlSky64, &kFlSkyWide, &kFlSkyStrip, &kFlSkySquare};
-  for (int i = 0; i < 4; i++) {
-    const Size &z = kSizes[i];
-    const FlSkyRows &r = *rows[i];
-    Scene sc;
-    scene(sc);
-    g_rows = FrameRows();
-    F1Frame f = frame(z.w, z.h);
-    sc.s.ms = 0;
-    fl_sky(f, sc.s);
-    send(f);
-    int sent_rows = 0, frames = 0, outside = 0;
-    for (uint32_t ms = 200; ms <= 6000; ms += 200) {
-      sc.s.ms = ms;
-      fl_sky(f, sc.s);
-      const int n = send(f);
-      frames++;
-      for (int b = 0; b < n; b++) {
-        sent_rows += g_band[b].y1 - g_band[b].y0 + 1;
-        // The flying rows, or the bar's three rows (fl_sky_bar) and
-        // what a band joins between them
-        for (int y = g_band[b].y0; y <= g_band[b].y1; y++)
-          if (y < r.top && y >= 0)
-            outside++;
-      }
-    }
-    const int avg = sent_rows / frames;
-    printf("  sky %dx%d: %d of %d rows a frame on average\n", z.w, z.h, avg, z.h);
-    CHECK(outside == 0);
-    CHECK(sent_rows > 0);
-    CHECK(avg * 10 <= z.h * 7);  // well under the whole screen
-  }
-}
-
 int main() {
   test_bands();
   test_stride_and_odd_width();
   test_board_sends_nothing();
-  test_sky_sends_flying_rows();
   printf("test_frame_bands: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

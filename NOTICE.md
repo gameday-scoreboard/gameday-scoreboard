@@ -32,6 +32,12 @@ share their source under the same license.
   OpenStreetMap, (c) OpenStreetMap contributors, and are under the
   [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/),
   not GPLv3. See [openstreetmap.org/copyright](https://www.openstreetmap.org/copyright).
+- **Area map data is ODbL.** The maps that `scripts/build_area_map.py`
+  makes, and the one in `tests/fixtures/area_map/`, come from
+  OpenStreetMap, (c) OpenStreetMap contributors, and are under the
+  [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/),
+  not GPLv3. Their runways are from [OurAirports](https://ourairports.com/data/),
+  which is in the public domain.
 - **Stadium flyover data is ODbL.** The flyover files the panel downloads
   for the 3D stadium flyover (`components/gameday/stadium_fly.h` reads
   them) are pictures and road lines made from OpenStreetMap, (c)

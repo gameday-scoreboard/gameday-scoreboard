@@ -1,0 +1,7 @@
+- try [pages]: Open **Flights** on the device page. All eight **Looks** are on, and the panel shows each for 24 seconds
+- try: Turn off all the Flights looks but one. It stays on the screen, and the page won't let you turn off the last one
+- try: With **Radar** on, switch **Beside the radar** to **Closest planes**. The planes nearest you are listed next to the radar
+- try: Leave **Flights** on around sunset. **All around you** and **Ride along** go from day to dusk to night
+- bench: Every look on a 64x64, 192x64, 256x64 and 128x128 screen with live planes, with no text cut off
+- bench: Free memory holds steady through a night on **Flights** with every look on
+- bench: Unplug the panel with **Night map** on and plug it back in with no internet. The map is still there on a panel with picture storage

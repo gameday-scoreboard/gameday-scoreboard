@@ -9,6 +9,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "tomorrow_io.h"
 
@@ -145,6 +146,12 @@ static void test_times() {
                           "2026-12-23T07:00:00-06:60"})
     CHECK_EQ(own_epoch(bad), 0);
   CHECK_EQ(own_epoch(nullptr), 0);
+  // One digit a field: the time ends before the zone's place in a full one.
+  // What follows it here is another text, which must not be read as its zone.
+  const char text[] = "2026-1-2T3:4\0xxxxZ";
+  CHECK_EQ(own_epoch(text), 0);
+  const std::string alone = "2026-1-2T3:4";  // nor past its own end (the sanitizers)
+  CHECK_EQ(own_epoch(std::vector<char>(alone.c_str(), alone.c_str() + alone.size() + 1).data()), 0);
   // A town on UTC
   WxForecast f;
   CHECK(read(swap(recorded(), "-04:00", "Z"), f, utc, kReadAt - 4 * 3600));
