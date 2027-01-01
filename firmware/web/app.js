@@ -244,7 +244,7 @@ const homeColleges = (state) => {
     // teamOffer comes up seconds after the page does, so it goes under the
     // picture: above it, it would move the picture from under a finger.
     home: {
-      left: ["trouble", "keepBar", "guard", "trust", "boardBox", "teamOffer", "nightbar", "showCard"],
+      left: ["trouble", "keepBar", "guard", "trust", "noStore", "boardBox", "teamOffer", "nightbar", "showCard"],
       right: ["doCard", "followCard", "upBox"],
     },
     // Home's buttons: name, icon and the line under it.
@@ -316,7 +316,7 @@ const homeColleges = (state) => {
         { name: "Other games", rows: [
           { id: "live", name: "Live games", icon: "live", say: "What the panel shows when Home is set to Live games.", words: "leagues sport random best game any switch rotate " + leagueWords, cards: ["liveCard"] },
           { id: "f1", name: "F1", icon: "flag", say: "What the panel shows on race weekends.", words: "formula race track driver", cards: ["f1Card"] },
-          { id: "golf", name: "Golf", icon: "golf", say: "What the panel shows during a tournament.", words: "pga lpga leaderboard course", cards: ["golfpCard"] },
+          { id: "golf", name: "Golf", icon: "golf", say: "What the panel shows during a tournament.", words: "pga lpga leaderboard course look spotlight broadcast", cards: ["golfpCard"] },
           { id: "ufc", name: "UFC", icon: "ufc", say: "Fight cards and the fighters you follow.", words: "fight fighter bout mma", cards: ["ufcCard"] },
         ] },
         { name: "More than one panel", rows: [
@@ -616,6 +616,9 @@ const homeColleges = (state) => {
       <div class="cur"><div><div class="name" id="trustName"></div><div class="lg"><span id="trustText"></span>
         <a href="https://docs.gameday-scoreboard.com/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server" target="_blank" rel="noopener">What to do</a></div></div></div>
     </div>
+    <div class="teambar guardbar" id="noStore" role="status" hidden>
+      <div class="cur"><div><div class="name">Picture storage wasn't added</div><div class="lg" id="noStoreText"></div></div></div>
+    </div>
     <div class="teambar nightbar" id="nightbar" role="status" hidden>
       <div class="cur"><div><div class="name" id="nightName"></div><div class="lg" id="nightText"></div></div></div>
       <button class="btn" id="nightBtn" hidden></button>
@@ -785,6 +788,12 @@ const homeColleges = (state) => {
       </div>
       <div class="card" id="golfpCard" hidden>
         <div class="cbody">
+          <div id="golfLookRow">
+            <div class="pgsub">Look</div>
+            <div class="looktiles" id="golfLookChips" role="group" aria-label="Golf look"></div>
+            <p class="hint" id="golfLookHint"></p>
+          </div>
+          <div class="pgsub">Scenes</div>
           <p class="hint">Pick the scenes the Golf page shows. One stays on screen; more take turns.</p>
           <div class="ctl"><label>Leaderboard<small>Who leads and who's close behind, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
           <div class="ctl"><label>Your golfer<small>The first golfer you follow, while they are on the PGA Tour leaderboard: their place, score and today's round.</small></label><button class="sw" data-golfp="golfer" aria-label="Your golfer"></button></div>
@@ -990,13 +999,16 @@ const homeColleges = (state) => {
           <p class="hint" id="flHome"></p>
           <button class="linkbtn" id="flTown" hidden>Set your town in Weather first</button>
           <p class="hint" id="flStatus"></p>
-          <div class="pgsub">Look</div>
-          <div class="looktiles" id="flLookChips" role="group" aria-label="Flights look"></div>
+          <div class="pgsub" id="flLookSub">Looks</div>
+          <p class="hint" id="flLookHint">Leave one on to keep it on screen, or more to take turns. The trip waits until the plane's route is known, and Night map until the panel has the map of your area.</p>
+          <div class="looktiles" id="flLookChips" role="group" aria-label="Flights looks"></div>
+          <div class="pgsub" id="flSideSub">Beside the radar</div>
+          <div class="chips pgchips" id="flSideChips" role="group" aria-label="Beside the radar"></div>
           <div class="pgsub" id="flRadSub">Within</div>
           <div class="chips pgchips" id="flRadChips" role="group" aria-label="Within"></div>
           <div class="pgsub" id="flRareSub">Rare planes</div>
           <div class="chips pgchips" id="flRareChips" role="group" aria-label="Rare planes"></div>
-          <p class="hint" id="flTakeHint" hidden>Shows a rare plane over any screen for 20 seconds, up to 3 times an hour. Never during your teams' games, and never in Live games or a sport playlist while you have a favorite team. To spot one, the panel reads your own receiver every 10 seconds, or adsb.lol every 5 minutes without one.</p>
+          <p class="hint" id="flTakeHint" hidden>Shows a rare plane over any screen for 20 seconds, up to 3 times an hour. Never during your teams' games, and never in Live games or a sport playlist while you have a favorite team. To spot one, the panel reads your own receiver every 10 seconds, or adsb.lol every 5 minutes without one, or as often as <b>Read adsb.lol every</b> says when that is longer.</p>
           <div class="pgsub" id="flKindSub">Which planes</div>
           <div class="chips pgchips" id="flKindChips" role="group" aria-label="Which planes"></div>
           <p class="hint" id="flRareHint">Notable adds NASA and government planes and standouts like the A380 and 747.</p>
@@ -1011,12 +1023,16 @@ const homeColleges = (state) => {
           <label class="fl" for="flRx">ADS-B receiver<small>Optional. A tar1090 or readsb address on your network, like 192.168.1.50, or a full aircraft.json address.</small></label>
           <input type="text" id="flRx" class="field" maxlength="63" placeholder="192.168.1.50" autocomplete="off" autocapitalize="off" spellcheck="false">
           <div class="actions"><button class="btn primary" id="flRxSave">Save</button><button class="btn" id="flRxClear">Clear</button></div>
-          <label class="fl" for="flKey">adsb.lol key<small>Optional. Free from adsb.lol; makes the panel read every 30 seconds instead of every minute. <a href="https://www.adsb.lol/request" target="_blank" rel="noopener">Request a free key</a></small></label>
+          <label class="fl" for="flKey">adsb.lol key<small>Optional. A free key doubles adsb.lol's daily limit to 1,000 reads, so the panel reads twice as often. <a href="https://www.adsb.lol/request" target="_blank" rel="noopener">Request a free key</a></small></label>
           <div id="flKeyNew">
             <input type="password" id="flKey" class="field" maxlength="63" autocomplete="off" autocapitalize="off" spellcheck="false">
             <div class="actions"><button class="btn primary" id="flKeySave">Save</button></div>
           </div>
           <div class="ctl" id="flKeySet" hidden><label>Key saved</label><button class="btn" id="flKeyClear">Clear</button></div>
+          <div class="pgsub" id="flEverySub">Read adsb.lol every</div>
+          <div class="chips pgchips" id="flEveryChips" role="group" aria-label="Read adsb.lol every"></div>
+          <p class="hint" id="flEveryHint">adsb.lol gives your home 500 free reads a day, shared by every panel on Flights. One panel: 3 minutes lasts all day. Two panels: 6 minutes on each. Three: 9. With a key, the panel reads twice as often as you pick here. Planes keep moving between reads, and a new one shows at the next read.</p>
+          <p class="hint">Map data in Night map, Ride along and All around you: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>.</p>
           <p class="hint">Plane data from adsb.lol (ODbL) and routes from adsbdb, both free community services. If you enjoy this, please support them:</p>
           <p class="hint"><a href="https://www.adsb.lol/sponsor" target="_blank" rel="noopener">Sponsor adsb.lol</a> &middot; <a href="https://www.adsb.lol/docs/get-started/introduction" target="_blank" rel="noopener">Share your receiver</a></p>
         </div>
@@ -1389,6 +1405,7 @@ const homeColleges = (state) => {
   let curRow = "";  // the row whose page is open, "" for the list
   // What a tab does when it opens: the Pictures tab builds its grid then.
   const paneOpens = {};
+  let mirrorBack = null;  // draws the live picture when Home comes back, once the page is set up
   let offerLeft = null;  // Team up's card goes once it has said its piece
   const tabName = (k) => (PAGE.tabs.find((t) => t[0] === k) || ["", ""])[1];
   const ROWS = {};  // by address: the row, its button, its page
@@ -1564,6 +1581,7 @@ const homeColleges = (state) => {
     if (left === "teams/live" && here() !== left) leaveLive();
     if (left === "teams/playlists" && here() !== left) leaveLists();
     drawRows();
+    if (mirrorBack) mirrorBack();
     paintBack();
     paintTabs();
   };
@@ -1802,6 +1820,7 @@ const homeColleges = (state) => {
     finding = null;
     $("#panes").hidden = false;
     $("#finder").hidden = true;
+    if (mirrorBack) mirrorBack();
     $("#findOpen").setAttribute("aria-expanded", "false");
     scrollTo(0, y);
   };
@@ -1918,8 +1937,12 @@ const homeColleges = (state) => {
   // about 50 KB a second, so weak Wi-Fi has room to finish.
   const SLOW_MS = 30000;
   const sendMs = (bytes) => SLOW_MS + bytes / 8;
-  // For fetchIn's read: the answer with its JSON, {} when it has none.
-  const withJson = async (r) => ({ ok: r.ok, status: r.status, j: await r.json().catch(() => ({})) });
+  // An answer's JSON; {} for a refusal without one. A 200 whose body never
+  // arrives throws as no answer does: the panel took that post, so nothing
+  // sends it again by itself.
+  const jsonOf = (r) => r.json().catch(() => { if (r.ok) throw new DOMException("no answer", "AbortError"); return {}; });
+  // For fetchIn's read: the answer with its JSON.
+  const withJson = async (r) => ({ ok: r.ok, status: r.status, j: await jsonOf(r) });
   // The panel takes one request at a time, so one the page gave up on may
   // still go through: the owner looks before doing it again.
   const LATE = "The panel didn't answer. Check the list before you try again.";
@@ -1979,9 +2002,9 @@ const homeColleges = (state) => {
       return lbText(m);
     },
     // The adsb.lol key (flkey) and the weather's (wxkey) aren't here: the state only says whether one is set.
-    flrad: Number, flface: Number, fllook: Number, flempty: Number, fliss: (v) => v === "1", flrx: String,
+    flrad: Number, flface: Number, fllook: Number, fllooks: String, flside: Number, flempty: Number, fliss: (v) => v === "1", flevery: Number, flrx: String,
     flrare: Number, flkind: Number,
-    golfscenes: String, golfmoments: (v) => v === "1",
+    golfscenes: String, golflook: Number, golfmoments: (v) => v === "1",
     ufccards: String, ufcfighters: String,
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(), f1look: Number,
     live: (v) => v.split(",").filter(Boolean),
@@ -2186,18 +2209,22 @@ const homeColleges = (state) => {
     return "The panel didn't keep " + what + (skipped.length > 1 ? " and " + (skipped.length - 1) + " more" : "");
   };
   let savedAt = 0;  // when the panel last answered a save
-  // again: what the second try does, null when this is it.
+  // again: what the second try does, null when this is it. True once saved,
+  // false when it isn't, null when the panel took it but the rest of its
+  // answer got lost.
   const postSet = async (params, again = () => postSet(params, null)) => {
-    let why = "";
+    let why = "", took = false;
     try {
       const [url, opts] = setRequest(params);
-      const r = await fetchIn(url, opts, async (r) => ({
-        ok: r.ok,
-        status: r.status,
-        no: r.status === 409 && (await r.json().catch(() => ({}))),
-        skipped: r.ok && url === "/gameday/settings" ? (await r.json().catch(() => ({}))).skipped || [] : [],
-      }));
-      if (r.ok) savedAt = Date.now();
+      const r = await fetchIn(url, opts, async (r) => {
+        if (r.ok) { took = true; savedAt = Date.now(); }
+        return {
+          ok: r.ok,
+          status: r.status,
+          no: r.status === 409 && (await r.json().catch(() => ({}))),
+          skipped: r.ok && url === "/gameday/settings" ? (await jsonOf(r)).skipped || [] : [],
+        };
+      });
       // False shows the panel's own values again and keeps a "saved" toast away.
       if (r.skipped.length) {
         toast(leftOut(r.skipped));
@@ -2219,7 +2246,7 @@ const homeColleges = (state) => {
       return again();
     }
     toast("Device did not respond (" + why + "). Try again.");
-    return false;
+    return took ? null : false;
   };
   // Settings post. Posts go one at a time, in tap order, so a slow one (or its
   // retry) never lands after a later one. The device applies them on its main
@@ -2251,7 +2278,7 @@ const homeColleges = (state) => {
   // the document has it already, or a text that says why it can't be made.
   // changeNow reads the panel right before the save, and again before a
   // second try, and makes the change to that.
-  const WHOLE = ["favs", "lists", "fxlists", "live", "livesp", "rots"];
+  const WHOLE = ["favs", "lists", "fxlists", "live", "livesp", "rots", "fllooks"];
   const WHOLE_READ = WHOLE.concat(["list", "fxlist", "live_auto", "rot", "rotrow", "rothold", "rotgame"]);
   let lastWhole = null;  // the last such save: {k, was: the panel's list before it}
   const favRefs = (doc) => (doc.favs || []).map(refKey);
@@ -2316,7 +2343,7 @@ const homeColleges = (state) => {
     }
     const ok = await sent;
     const k = whole(params);
-    if (ok && k && !twice) lastWhole = { k, was: doc[k] };  // a second try noted its own
+    if (ok !== false && k && !twice) lastWhole = { k, was: doc[k] };  // a second try noted its own
     return ok;
   };
   const stillReading = () => toast("Still reading the panel's settings. Try again in a moment.");
@@ -2519,7 +2546,7 @@ const homeColleges = (state) => {
   // board says which effect is playing instead. A dark panel (Panel on off,
   // or the night's screen-off) draws nothing, and the answer is
   // {"drawn":"dark"} in place of the last lit picture: the board says so.
-  const mirror = { want: false, ms: PAGE.live.page, seq: "", timer: 0, busy: false, gone: false, lost: 0, shown: false, stale: false, dark: false, since: 0, buf: null, w: 0, h: 0 };
+  const mirror = { want: false, ms: PAGE.live.page, seq: "", timer: 0, busy: false, gone: false, lost: 0, shown: false, stale: false, due: false, dark: false, since: 0, buf: null, w: 0, h: 0 };
   // A change on its way to the panel, or not read back yet.
   const saving = () => stateTimerPost || stateAgain || Object.keys(held).length > 0;
   const mirrorDark = (dark) => {
@@ -2544,7 +2571,10 @@ const homeColleges = (state) => {
   // than 384 CSS pixels for a square screen.
   const mirrorDraw = () => {
     const { buf, w, h } = mirror;
-    if (!buf) return;
+    // With another page open the board has no width to size the picture by,
+    // so it is drawn when Home comes back (mirrorBack).
+    mirror.due = !!buf && !$("#board").clientWidth;
+    if (!buf || mirror.due) return;
     // An LED is a whole number of the screen's own pixels, so they all match.
     // One with no room for that (a 256 wide panel on a phone) shrinks to fit.
     const room = Math.max(160, $("#board").clientWidth - 16);
@@ -2596,6 +2626,9 @@ const homeColleges = (state) => {
       }
     }
   };
+  // Home is back: a picture that came meanwhile, or a new window size, is drawn
+  // before a finger can land on the old one.
+  mirrorBack = () => { if (mirror.due) mirrorDraw(); };
   // Two reads in a row with no answer: the picture is an old one, and says so.
   // A live picture's score is only as new as the panel's last read of it.
   const mirrorSay = () => {
@@ -3090,7 +3123,7 @@ const homeColleges = (state) => {
   };
   $("#liveAuto").onclick = () => {
     liveKept.clear();
-    setGD({ live: "" }).then((ok) => { if (ok) toast("Leagues follow your favorites"); });
+    setGD({ live: "" }).then((ok) => { if (ok) toast(noFavs() ? "Back to a new panel's leagues until you add a team" : "Leagues follow your favorites"); });
   };
   const everyText = (s) => (s < 60 ? s + " seconds" : s > 60 ? s / 60 + " minutes" : "minute");
   const renderLiveBar = () => {
@@ -3566,6 +3599,7 @@ const homeColleges = (state) => {
   const WX_OWN = { 1: ["Pirate Weather", "https://pirateweather.net/"], 2: ["Tomorrow.io", "https://www.tomorrow.io/weather-api/"] };
   const wxOwnName = () => (WX_OWN[S.wxsrc] || ["Your source"])[0];
   const wxKey = $("#wxKey");
+  let wxKeyFor;  // the source the box is showing for
   const postWxKey = () => {
     const v = wxKey.value.trim();
     if (!v) return;
@@ -3599,6 +3633,10 @@ const homeColleges = (state) => {
     $("#wxSrcCard").hidden = S.wxsrc === undefined;  // firmware from before the setting
     wxSrcPick();
     $("#wxKeyBox").hidden = !S.wxsrc;
+    // One box for both: a key typed for one never goes to the other, whoever
+    // changed the source, this page, another or the app
+    if (S.wxsrc !== wxKeyFor) wxKey.value = "";
+    wxKeyFor = S.wxsrc;
     $("#wxKeyNew").hidden = !!S.wxkey_set;
     $("#wxKeySet").hidden = !S.wxkey_set;
     $("#wxKeyName").textContent = wxOwnName();
@@ -3703,10 +3741,17 @@ const homeColleges = (state) => {
     wx2: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAMFBMVEX////Nys3/vlqsts17sv+UobRSqv+DkaRqmd5zfZRSgb1ibYNBaZRKWXM5SGIAAADlFXK6AAAC4UlEQVR42sWXzW7aQBSFPzuRKouQuih7RsO+ZsE2EuoL5BWyqpfxNk/Asmx5jz5ApG4jFXXvyOqq6iIKhuK0ItwujI1tsDHQn1lYM2Pf43vOHN8ZG8JxzeRfA0yMIwHaYufGp7sCjJVI8Ys3FSsCzPqc3e2TkSGZUM4+9iGPkGYg8WViy3aAWX89eV8BULoKmfhcP+Ff5pdEg1kCqFgGswM06GEqWH5VwDLIqGBIJvNyCjNMFb+/yhuT1+VOjENXTZcA2E+lGvR1jsJF7QQSALMOBVvKPyaVp2DWTiBdRpWjoHr3ORMYUpbAKoNekYLu7VUPZnqDgk7cKCJCRdk6BXinihQeuNgjg7naWAVdu9LEz22hwHU9gFPg2mSTgvpePwPz71DITEhJPUwoKBMUhg0ysQF5Ug+ob3tSMGyILxiHUDCy1f5NgcIuAGVCfrewqRufUCjsV2sK00531UluTTt0Ol06GYBrtF0sw4mRLv1xAfvS7zZ9pn4387FUNEck1E6onVAk1E4y54QS96UI8Lkw1loccRxxQklCtEgoolcPFFcrAMhk3fTX/U8xb7/LJfgl23sA4xiFjGrTTgzW3X3AuIOgAND0x82MlEWQTd0+yNUWEUWL1iIioU7VEBHZ3Kx+NDjkfPBycuQha5lXf3wIQFb9YG+ARV79YD8NXk6An6/W8u0hpJkKsKCRcl/Ht1S88dUAaGxzMudfaEEQtioBFlVO5lGFikdVBdAod3L4lhbnVSIUjfwss+ywPZlIW9oTaZcUjI3iu6CwAuctCHda+WAnJ0Y62MkZgMOcnIh4Jb/kOSNk/WbIcU7edvr9kz9dkRfV1GDV5u9FRObp+CbXF5H3N/O4U2akkRd5WLgeEHmA5+F6kQvgAdYAdwcFa4CLNQCsQRQxHEYjboe1NXCHkccwEcCyAFywgCgColtGlb99ozSc9L0jvNUtsIbRrlUYeDHbuIflWq73H31Qo/0GXwEwRzCNTl0AAAAASUVORK5CYII=",
     wx3: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBMVEX////Nys3/vlqgq8CUkZRUmdAIsOIIquYIo+oAvtkAtuUAsuZndpBKWXMIUnkAanQAZXMAYXEAXXcAWXUAW2QAUm0AUlwATF8sR2QASGAARF4ARU4AQFYAPFUAPkYAN0wANUEANjgAMD8AMDEALDkAKDQAKSkAJC4AICoAISAAHCMAGB0AFCAAFBgAFBAAAAAaQTNXAAADJElEQVR42tWZDVvaMBCA0whPFQsioGN2fkzZUDaX///vltzl4/LRktpKt/ep12spvTeXgDzAxMiw/Et5wyHvKcC0A0Mg0Xfm/KgAjwXUszg+N3I7O4MAu1hAB6bbwp0FBl+KdoCTB+CQu71X3uELGAlBO8Cj23lD4na05HG/Ny31rUFCwLXS9JLTDsRTwIXtuWioHddPC9D6tgN0SOTOPGy4PyMiKTCZQIBdQsCrH60Bgb3wFhuc89eASC8/KSDrVhUEtSMCevUH9QdGDbwimB7QoX+mgOp8VSUMTiaA45/PIcAOZ6FFoCgKl/cVgKmfE2A1tL8VF7gVCZ/u4PDn2y0EtVNncgSsRdGrD6r+1mN+XACGrGNfAWmwjQRERgd02f4CH/h3bNYA9mEwgQq2j3we6F8YmMI2gsDUF6hGEwgOTycg/gGByl8NpxfQcz8dRaDSAsEaPJ3A1N9PRxMQYwmEi0+M/TLsJjCzwe5OLTDTQccRBQbvAMv5KDqTYBh+DUguFB1WQRslxtLluQKG3gKlsFuOAbtCMhyyMFXL7A4skatGkW7vFGWp2l+W+Wtgs7lWEAtvRi5gimadeiDKLotwg1xrrhzGQP7NLHkCZX4LjMDGiSyDWZE4gUvLUC/DW8R3cLMiIemSCFyWhkEEbmORlePaSZlTRKCZbIG6TipQlzWwStAicG5pFqh9pMEXjaku0xvD2mKdklJa7TzBEQGJEXAqjpsE60acynmjCntAYo/6ziFL26RVJqkms9VqoQkt2HfJg0ddNzpRqbuvGtShuTlOSS0WvgoIGJ6enh4a+BaiFFyWRhsSWZBaUNgLEGiESINHwBndW1CD5ubY1w29PAHLbrdrVbE8ZnCfwPmhDfuJvMTsWnm2oBDNzXGOlBEg/IiROpjsOvGcIBRibz6v7ewt0sZlafY5euyA6PqHtySvfdknQEv2HnE4/AK02gFTes5k/nUR5JFmNfYHeT8VvwPYf/Sz3XgC6icWAd9t49Z8oQ4513YSUBsG/Iq9UVSHjGu7TkGWgOvA4AKZbf2sKYAbkdHldGAUARz4ZDK8wGfyF/Co2Evee40OAAAAAElFTkSuQmCC",
     wx4: "data:image/png;base64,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",
-    fl1: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBMVEX///9B4v/FwsX/sgCUkZR73v8An0IAlD4AiTkAgTkAdjEAbTEAbSkxWWoAYykAWSAAVSB7UABiRABBQEEjSFMAUCAATCAASCAASBgARBgAQBgAPBgoLBsAOBgANBgANBAAMBAALBAAKBAAJBAAJAgAIAgAHAggGAAAGAgAFAgAEAgAEAAADAAACAAABAAAAABjrC30AAAEeUlEQVR42s2Zi3aiMBCGg6JSba203j0q1prqWpv3f7vN/YKZEAW7y7EBgfJ//DMEM0Gk5vJe8//RfwywMEsFAGKLWSNzUbNb7FQt0ucgWJxvYPerF0CquGupjwyF5zsA0O0aNWwz3Qpg3SgR1sQA9LrdAfEAAAhBAFICMNoIBOj1RqPBwAvAEPwAIqhm7eaAtWEYAYBebzIZjV4hAA9CMAeM0aiUlEAIetMpAxjBABThDgDXCOdRsQGybDYVBMYC7HtCagP4kzDL5vNZ2QJMKgiaA8iyxWI+kwQ6DTGpIPAAEKR7JPvBK+0vd0RZtlwyAhGE1yCATdBYV/y0WioCboEL0AEzsSmAp9XKIVAWAACGoCGA/nq9NgSWBQKg0wEJmgLYGgJhgUxDLPU7nYcC9IvtdqMIeBC4BYVYfCHQBBQgJfwvTflGuZVHgwCDPpXZKhNkELpcmTlAD3bAJ4EBcBkh5GnTCIDdbscQNobgKRNZAOaAsgACSG8AeH7++OAIzARB0KdBsABeqA2ABe9CMHUCYe9RWyGAz/1eIWw4QX8us0AAjFlT+C3QAEzavetU7qkEGB4OB4EgTRgs6aMwKQFcExgArkjATEjDAMMjxvhw+FQIm2cWBUqgAMYCwE/QBMDpeDwyBGYDRRhu14xAWMAANurkAgTwPoY2RghgdP5zUgzUht2wYGFYzrkFFGBPKgDqdkST7+/v8/nEIBjDK3NhywmoBe7bsHgEwOzn53K5SAjKMDlQFzjBbFIBwAjqA4j+5IdhcIj5kdqwpwir5fQXAYjEuKwoxYkyUIQ1JSj9ICkeDCAkKAaFwIfddhkF0KILa9UWX/iGaW4CkG5cznhnja0CAOxjGqHv2QcBYGcpnG8UIHAU6xC0iJKxHWixthW2AHaA5GyJccDWVnFw5O8DyHPVVAIoZcvsW0Lgl2DKbdoT5pEAMuH0obuTUGrkGiD/zX7AAmD67TbtiB4O4I9BzvXb7SBA5LtA1CaiAYQKl2UhsAGgt2GpJuMMPqX27QC+HAAAzA2KMoxuDEC5QwsCaAt4DgT0TQiQfUE+TLZKIMKQ0G9CgCAnbySv0pc5YPuNNENkCK4BFMFbnmNYXwNIu62/qxBUAAAE1AHzeyAwLlD1Ty3mSUICJQEiXgsIH5cZgKIIjIxqVZ0RUP7jI8IvPTYkobFhA6NjoBD8pUfHJDQ6rlWPR97inxyKfkE1olJ94Lr21RAAiQPwdT+yMoxCfZDD5xBYo3FcoW/6AdnjI6tTLj+QwQgtHH1NgCv0dQjkB90PsLgKQSeyToi058QXgkgAh6AC4KpSev0OVDd/A4B1WREB3sbUimvNiCH/hV9UJsRUyxucNdOXHsMhWDx02k7f3RgA8M2YkCSBLu8eYOclVWGSCmNvDvjnjPhlxbWTRDWWamJoEnGmtRP5pgylAy+Rs2YGwEKxbzmxHEncHd5E5UIbAREzb2hpsztL3BCUeaRJJGLmdBw5c6rcl0oggLNKmpw7ThLTlBywHRc3T9ws+eez538BJuAQlClhGiEAAAAASUVORK5CYII=",
-    fl2: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBMVEX////u6vZB4v/FwsWwwu60srSsvu6svtWgteiHoNeUkZRzkc1qicU5gb05fb0xebQxdbQxcbQpbawpaawpZawgYaQgXaQgWaQYVZwYUJwYTJQQSJRBQEEpPFoQRJQQQIsIPIsIOIsIOIMINIMIMHsILHsILHMIKHPNHCkICBAAJGoAIGoAIGIAHGIAGFoAAABUD0lEAAACiUlEQVR42u2Wi1bcIBBAZ0GbNl1ttVWrru9HTVub//+7BhgCww4hbkI4p8frhoRHmJuB5Ah/CwO731rNI/C6C5XmdQ5g1xvnCd8J/FmOimuE38thFi5ohF9LUm03LSvAAD8LA88cLx3Py8ALLGgATzzK4GkJ4JFHCbysHvMTE9AGq2HmEXhgWY3mYSJJgavh39VUBViv1587Pmk+Kj7s7d2v3sT9BOCOZTvIfk/YczcJuI3Cx98yu50G3IxChd5obmYGrsew7wSuZwYuR4DZv8wBXKTB+BdZgPMkJvx5JuBHYeBskOosN3A6iPk/8jQjcJKgOskLfC8MfFueRoMVOOYwQ5rjPJDJ4YgDBY5mIpiNVOGrAUOytQHGDQtmI1X4YsCQQY00EvwB0e6GGexmNScwp8PGP9Nac8hAhkfa+56GnZUIHDT+mdb6anPgIMMj7cF0/KzQFqYTAFAWugTXqhpMR2t7DbU56lpfhCX2vkUAglKHsxL02gjoMCYQU9ZzCNBMeCJRgTqPADgJ11fjn1sIv8VeDSHUIZyAXmssiQB4+6ENBFRo+tQ1tiQFVGz8dZdDGYBwGewmrOtehV+OZAaE0hCpJcgpILAMBFrz6uFL572AI15DX2NEBszzi7bAh0gIfHhhMlD+S/gu8L8ISNkdyUGMgJTq1hYLKcmMtKQXOqK7lczvT5kUaMNfP3a73Q3QV65o0Z/tNIURltwS+PZBBiSm1j25/zi63RQuDc7BqulsebKhgB/aLYS0k/RlYGDbpZtXBhsCnzkhIL3cBo8QWwLv8JegJWlyjd4SRAXsZgu2dWQTul1HN6EdF+xQ6xkR2OGNm/Gm9y9heQFRiA1STAATsCmegX93hiQ4I2p8FQAAAABJRU5ErkJggg==",
-    fl3: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAIVBMVEX////u6vb/sgCsqrRB0kGUkZQAedViYWIpPFrFABgAAAD5QH4GAAACuUlEQVR42u2WsW7bQAyGvxiW6mrrK/gV+gIdunnRIg2eblKATAEyRKNGd/MUwJo4eZCWW7R1yFNdlbug6CDJlm3ZseshQVFCBHwnkkf+x5/yTcJ1MuLqAFYsYnObY3NysWKRo+Y5ViwgNheEHEas5+SsExLxfZuo9fyEv01kPQcsJFhsIl0JVi7K28cHH2xTAgm+IlddqDknS2iPVMAaRviNI0nzplsOS7J5vwZQm1uY54C1fi6A/0b+uVjbmitu3r0Prpab1ZUBxl/enwvXlnCm3esz349kkFJndZrS15Q6OzB9PpFBtqizuqeDdq/HMBgwH9zj5zkYZJPjOJTl7nrVBkhb15RFWgMpk26v730Y8JZVd41ZmpEtsowsg0V2NIf7TzvP4+09Y5ikk8miXgDQFTBJB0tZ7j4/+LXfSMcPX3Y/ptPpdLqFYQRkAyUfRPq86rXu7+3eeANg3Wp6LIcmwg9g/NCjc3FZ678sYfzt6+Vc6EPxcAUbX4DHa+i83Pe/GIMPOJE+wkw0igIghuBJUXTrQ4kJpNNeBqqQ5oNbCKoQtVnviwkK02m/hO64N+8zkHMwUK2W6OavzClxDRfi7nBVxAYwgIuGiwhMHBxk0NVsAlDSKDgHyG7WSkxQmMDE4NClptwpQQkENKq15w0k0KJVACXejEjv01lMo6EHYHdBUMUgiDGAUW+3jAn6thGuahpJ4u0NSkxh2vVMhwL9njAxgYk3QHqh29I5/gtW6/D/PPhAAVR7xz0+olBnB2iGw13RecilGbQMMQBxfFZTD2JwBxAEKjg5QUrttCs1UOJ26GzkcDINSEQ1IwJcpKuZi/QmwN7Bxgz6exBWHoBXhmjcwTUKp6F0ITNcWJYu0i6kghHGgOIp7lxMA8ZwgAoNFVHUpnMxG3XoqlCHQBm5Kiyjf4HOfwCdZh+yLYNNZgAAAABJRU5ErkJggg==",
-    fl4: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAFVBMVEX////Gw8ZC4///sgCUkpRCQUIAAABYuUyjAAAB10lEQVR42u2XS5KEIAyGs2LvxgO46CPMCSyOMGukqNz/CP0nIKKopUPVVM+UCDE90/nyaAQkbmzUDiAyzjDJED2PqwA1litBMqxoU9dx14uEjgs6JFrXzwCaDXkXwFPsovfdouNKhoZELgC3qc00d4lG7Po+A5J3dtJj/s7QBtDDs0gYTepeM1hS0AK6XExHhrYBzEYSP4pRRGB2BvEpYKcGfPor8MRTK0DSrQCrGvx4In3As/AAPgCQJlA9+86c4nHVoYC4GnEDgA4B5hIAq5EA4oK2tr8I0CiYXRXA0RMlC9cGsB8BHRbF7QBiDb7KhupwYFv1M0BzBJdqUAMOJtLhr0BxB4i7wNmMMc/j/FcA343tXxRxGJLqC3kD4FsjEMAweHgeRIH0w2sJ6xIA1gLwGr6fP94CzObw3QZI998FaAW1fP4l5YOUgr5aJ5JvA/j2CJ4lrRXgrtkG2anJYQt0rrTDm0s+iKy/PlrcR2gQaJY3gLQf4yMpTv+RGTbgcMByYEgaBoglgDj6TmaQ8vaUQ7DaQ7B2hIA2agTwuqSgAElBzWBfAoJ8n5O9zSkwbwGGFVCnoDGsUtAa6BujOsKJz+n5IZrREkssYkyiLCLuN+dBqP7yBjwTxfL5FDqnAAAAAElFTkSuQmCC"
+    fl1: "data:image/png;base64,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",
+    fl2: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBMVEX///////b/+e7w9/776cfd6vzx0Iv/wjat0POOvvV4vv9Q2XRA4P8x0lr/txX/sACktsbjmgGYm5a6fwJgqvg3m95Hh9Mgikp0dXxbZXosbbdTUVA8SWUiT4AiPWQzMjQdJz0PK1MQGEEIGDYIFDkIFDEIEDEIECkIDCkIDCAADCAACCAACBgABBgABAgAAABNcHO6AAADdUlEQVR42uWUiZaiMBBF0+0CIjYCEgEhgIM9zob//3eTDRJ2UFqcM+/YRQik3k1VaPBnZoH/GsAjAL9n1mgAb26AZ1Tg9FSAX3PIE0MwQY471wWjAIIRs6M0TwteCuDnzHoOgNcB8GNmges4efnAMIyrgS8s4NtrESw+GqRBAEF9ymAQV5miEiYEaBApgASQE10L70EA7gMALDAM4yoTGMbkLegGqBUej4LrxABBYw+YrXz+eDCMwSUA32dWCcCqPg2eAPB5r0zT/nxAHr/eD2CbZtT2DA1Pcz/AyTRNOojySiSF/x7Vtzo5AO4Ba0LEKxE6YXMFgobRRADmiQwMxSL7hzAZsAqFkwHYhCCKgkBZr9euu9/vXaa2BZQPwqkAIuVDUZbv72/L5VtFy6BxBaT+fgXgMk7nGAsFWHvFtE2y+bWyrMmVlgRMnna4XEIIw2KeRgZwjGtOEHWThBqWZZvGx4ep1CXsF4VWi4XqOBBPEjvXYgDpMU2PuziVhPAfPlFptxLkE3kn2zbtiqLirVDdEGkkOIeDEyYpqR5CnuWdv+EXwPaYxrsdzlesccI09SHs8ffxW9BHKElwV9Iosk/cO4rKnCHlpDG0eClWK3Jk6XOAC6PutngkWhWm+JNqA3AtKnVjudBxxPzlEhHFzcXCnPi6IlJVar/3qB0C2912h7ewX8i9WmmHQ7O/uuJSVXWDAWgSlMQxrWePAtfiX6qH8jlwpMz0SGnagQbcKj9JGnMnDhGEJPhJOl5xtUigOHk+6xUW6jl9+I17vJsF5Mz4QJ3TJwukMwucRyg7T68xAFk2FUTGQyYBZO1b5pErf/MREpaH/DKQSbs7F2BZJsaFdVUiG99SCa5eLvFQSgLoquwsMuZoxWyH8qUUOAfJ2gGyekqQfalEw9sq+cUA/QK3mQVunrhpHjZOa/TXvbAvHc3RVgGvB7wMcGcO7ZUBbr2LNe3R9msE4d8FGNCCQTle4DN8NQC9+319MmPAzEE1pS6PSs90OqGPcwFAGonANi4DkOzcIveoAOjlGUajN/I4TNQBSJWmt6C45yS6SMeCfusAKN/qLT3h/lKP81IAbgtAuQISgNhjZX/l206AW9VfFLyoRCuAqABz1JtPYFcLCIHsX7atArAs7WdAlw9hpSD6sI+sXHMglQL0/x/QH/8oOz3+Apot57XTIvL5AAAAAElFTkSuQmCC",
+    fl3: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAJFBMVEX////u6vb/sACsqrSUkZSQkJD/gUFiYWIpPFoAedXFABgAAABzOIUxAAACqElEQVR42u2WrXLcMBSFv3g27jhGfYU8SUHFhQI2xMiiYo1ZQGfcMlEbmTRgQ8z9Lp28hKrEIFMge1feZP9ikEynGtmy/q6uzr3n7J5VzCsRsw045dDaodDu4HKltXNop1E4jYIFReU04Cp9+DhXoQCK0lWa0lXaRDh9gsPKN6ZInIEEiEgMpR8uD5uqSHSioCTRpUaZEcSyABJznBsVGgeJcRVElIoESJRRxaGtidIYp0xZJMq4AqU5e/c8mF3OVjMNLD6/PxfmXuHIdc8PXO5ko0LhtFNqkspKKZxSWo1sedjhgfZsRG+nVOW0q0b+RPA8G4Pf+zDQlQpGbfra2put/iowoJLpnGzHcbNjN3DFan2FakvN7IjDlOH606R+u8rWGBiPtHnCPGFABjq2+Rymx/qTP9t5oH21tOFYAjTZ0L0M8VztikIIoofnYhWEbYjoxQoWGEWlAKMCTWuBYRzjig3o3ACL7wGdu9NS//EWFl++ns6FsdwC32ew8RH4MYfOt9v7T8bgAyrSR9BEAWkLCEjt8LSvrhWkLaLzbeBBN/S6dvO8VmzaWezQBh5s4jja3eFA2gJye3oXBjUN3N/ft3toSj8YGPRLCP8tBPQ5/jgZ3kGkXidCyVysux1Wtjb1LfT9yzt0YlDMjj5u+nhZ50QbAQ3FtGniGM45fx1NoCZekje76JzFe0Ivu5cgWolYRztYOoFArh0QkNPfTaPQCu//2C6bbQisSBEIrD8jzgI6izewusn+68HHMeCjatf5I/1LHm3gupMwvMefxTdcYc1oK+dgkKYyPWZXX9NT133dEPFrwGDq+n4/7nIa4ow8IyLtAK6nKW3tfg8aMjKoX4Sx5SgoPRHv4rwhwooWiRUy/IOWHgFFP4ONfZPX8TLum/xfoPNfnZj/v7GbghEAAAAASUVORK5CYII=",
+    fl4: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAGFBMVEX////AwMBA4P//sgCUkZSQkJBBQEEAAACyr5fCAAACaklEQVR42u2XsY6bQBCGvyPG2+YRkJ8kvRsamlRXIbmItN0+w3Z0SFSurqHZ5vo8Qp4AoXuCtMNKKMViG+6EDbGiJJKR1oJl559//p0dxk+G+67oTns2WNCltrrU1liUHo8lDESZcxSijIzHnFFV0dFVVVdVbIJleKE0Z7dX3Hc5HHPyjvz3NXhmexJRLKgCJRbEKsSqU0CzIRwBeKE6EqEGCYwBZQRlRIkFitkg8meA7nmbfz2FcJiuMOYagYV5UOg1AMGbFKOhsDM226rieAS66oWNEosOxkqJPQ/EznrNIYct2xye/vpZeAD8CwAbLOoQqhELc8KCkQIlRkq9EaVtOLx6sVcjhRhCqq8MQeY0WHh2ZU5EWXh2KS5CFGMApQtWIhh92oWAMJD7fisEKb59mkS0ma74cgPgx2SvCtTqRJpopYBIDWVcibVL7e2gudarK9LH7V4ZgnrUgz9SUH7eC/D5IeIFwE/m/WIAf8WodtTOeQA3zAxv3ISBd77GO+JgAdQ4B8R7n6VhXeprwGcOPG54PAHEezL3mlIT730GkLk0nUbkyBzEA43h8cJg8HLhPrrzjpMl1GFNPBXxdeQtrlMINADIpkSyD3NRXLu9A/YuSJM5iGviGvCvQJyOBK7de73flzTvsvsSKc4eFen/AujbHqJzpxAaDaGYbdP7poW+aZumb1rgLQEiMVoslkKA8gCUs5/LHcAuiRJ2CQBtSwSUWkwhAxGrb4TbkEAD9D1JQoSdfjLNlWanTyDatbxFuxaiKKCam380z9cbtAPOO1pqIH4ogcPVRqNvkuEHiJq1DUb/Ydt/Ad4k+8eRWajHAAAAAElFTkSuQmCC",
+    fl5: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBMVEXv8Ofp05bAwMD/viyWzNb/tQ3/sADEs4rCkSdyqORJmsdmcGkqaJw/S1IgP1ggOFogOFIQVYMIVWIYTIMKTkwJRVEQPlUIOjoyLBgYLkIYKEEYKDkHMz0QKUIQKxYALTEAKCwEJCwRFxgAHiEAHBMAGBgAFBUAEBEJCQYADBAADAgACBAACAgABAgABAAAAABdEg/uAAAEqUlEQVR42u2Y25aaMBSGM4Ei4dwyVWgKU8fRolXz/m/XnIAEAkE7Lm+6V8sgkHz/PiQhAHKHNeTzDNzT6P3ZAvCzBTw5BWUYhvFTI9DA+nkRODIB4F2ePUCALbYruIpDEMYhDB8jANj6fYcQAvofPyYFK+Bbm4Qr8FnuDwQ0BQELBMQxiB8zCgq/AS+FX9jaFCB+zCjwfR84jV0AWT1kIip8x3GA43j2ee7y+QI43XFewBd6tIQgW2+32ZTdKaCgXJ9lAHhMh6kQFcYeTXNulgK01YXWYMGDMe6z+xlltFGWW3teKEObB+ggEMPR95VOBi32EXJRsGQeulKzqtAFvPi6A+Y2EYjIQv71ermcz3MqFAGN73i953NduzfhuZ1OE30Che/TQvxSEHvmRPyxarP40+l0PB5//zb1rERgd2mKpi7m6QxWVemIqWsReJ0ubKRBq4EibfYHdrKdQAtqhbBNI8YdvqcfqO33e12CKiBrjglK6UkQGPpsz/OM1sDMMJTesyYKXcKp7XY7VQJQyr4haZi7mERoO6BrwzCgwzDaz/Ev0neMf2jwXWe9BNDh+XTk0zGGEJqki2HoRjP4li5c/1GWOnsrLck0Aa0iKgC5bpB2eBMlBakFL+nC8bLk5MNZkH9xe3uTCoSANiA4oO4jAKsZPB+G2GQCL+kcHjFyci3LddWTO8s6AV1C8jg8bKMcwLn9Dx2H2Og+E8HpHM7YKKEuB+tjWqrgn61lUsBgZJ7JEcVTfFYT6yoz4JnvMudtrn8h9PMtRyg6v5UtdtPSN9Qyo4Bqev8nkoLHSxHFU/qBs8ty24aaZtQFCYeWAsnse2cJFzB0p5rn03kADeaBK6Uf9sxrDi5L4ek5ChBwKwkrvxssu1GAnAcQCrp5AJLr8bDbMjCDcv9aVuSyMR1IAa/S7heADfMA3aR8G1vJjxGAX6N1HqB1f21giUFAWqWzESDkpExUBE4/x3Yvh/mPCsYI2GqQfFwtq7XSuNrZBdyuoA7rhXyaz2rNL2GyOxj40wJm5oH6la6WH+Hk/UFBpccc7ehVlEwJuEkBvZ5WdHMe1MYXAWKo6DyKaKUEyMQfrAUzseztNQwD4L6O1wLTuiUqGgd0PAYm/nA1XCShjkMXbpZ/U6OdJHRGCqLBvmH0PrAkp8I+NqBcSsfkT87WWFdfxLNs/EZElmuo63ghnU1cQZ5cosoF7wYYMIgi9vKql8DxoBrz0AACprzMvOwuEGCuyGoCAsZbSmJ/58b1/L7AYNVE/8C4rbUGuLbsjMzj0bIzukXDHZ9KrXtD0/Z+6uam3tzIXrI7vlXFP7OXfiu+8+PPPV9I7P1Z+7zzG9Edrn3uV7In2n8BjxUAFwnwPI949I840J9kdGj7g1D0CtkZFD/FjRYH4YSA/obyCGQCOIBr6FUMDlp3rD3/p/UD9RtQiFUkdmr6R2QEWAAUARLokY7t6QFodSi9y2vKDTjkQKIJhlJfHwEiZPTE9qeSAmiAqffaFJgEED1fsMumJmAUeI9444zCgZbOPdiLa1Mw1EjUR6QApQgN9ed5agi6vELNJ1FXXWH2FaJFgKgF3MULPHEEcvsLivotebbUks8AAAAASUVORK5CYII=",
+    fl6: "data:image/png;base64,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",
+    fl7: "data:image/png;base64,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",
+    fl8: "data:image/png;base64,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",
+    // Golf's two are drawn with the panel's own code and made-up golfers.
+    golf1: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAJ1BMVEX////m4ub/sgDNys20trQ5xkEpiSkQWRD/KCn2HBgQTBAAGAgAAACHhywtAAABpElEQVR42u3WPW7DIBQAYF/hjRZMWXOODlW7eutWyVOGTo3UEzB48YjaE2QjK5O3DByq/Ab8kxhMGmcowsayxBd4vJek4JmtuBVA6XLgmar5SwUNmMaBM8QAkB85l6N+Hw2orkY12VwMDQFC3M0BLW3LEECpANCypd+xAJlaAS1DgOkYpAFtuAWmJrhVDAHiAXVZoNQAc0GEPsDmAChNEOXRTQLqvQf4GHDHiOB8jD0ARQAyGXuJJD9VJRGaSqQh8JJaCGMgcpoN32rAaAsGXA9wD7cFtpnAcXuXFfjjXAsYf6k+EHDcLAGq6qmqcn4b84G311xA5AHZ/w82ma0Qme2vgP3X4bCfun3Wdf1e/wQAFrgDASCwEB1grMY5gBqgESeiAdeF7tHAqZFEswzY2RXIqwDwgN7IVeCj0DE4A2YLzrBhiAIIaewKBlsQaStIBuwxOsAHUe5eLl52+RALyDNUx7gokXZ5mVhHAOsX0yrV6EsxrRqhCxMpBbDVGBZTNNBLZWwBvZE54GI16gyOiMG1akwDJqoxCrhYjaYg04D/anTtF1xTLAjZ9yMpAAAAAElFTkSuQmCC",
+    golf2: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAXVBMVEXm5ubm4ub/ygD/sgB7eXtBQEr/KClKNABBNABBMABBLAAQMKw5LAA5KAAxKAAxJADeHCkxIAApIAAYGCAIIFIIHEoIGEGsFBAIFDkIEBgAEDEAECkADCkADCAAAADzq4Z5AAADUElEQVR42u2YfXviIAzAw+h8q85tvem0d37/j3mEhJdQWltrj/1xEQKhPk9+Ekizwa/CAl+FBQG0xq6/SKNBz5RSRj3R2Yr0aoWzFc3gdNLYnDIDj6eTwoaf2WI8rXBgi5s14ftbYyOlcbAGisKGn9mCADiwxc0uegDrGx/jnAGUskotBYAGXK8am1FXp7Qdr1dlm+0zBQFwYMuusAlt22ptetvamW690SrbbH+SGA6v2ITfhQX+FBbQhQXWhQXWgmcZJ+d+WcNGAGwWkQGADWwFwHYRGQDY/hiA240BLARN7ELW3m7Zjr4/FkAppwhgx/4JYLfDTiqaGkVLOzm6dbfYI9K/ANjBnv0TwH6PnZSb0iIt7eXo1t1ij0j/DsBO9gyg/xnAOQughwD25CV+/jjAuQNwEACHA3ZSfqrZJiNMg+0We4S3ngIvAQ45AJ0AHPQwgB4B0NkBBjrAmwB4Y9NMcMqKbWtEU7b993ulC+Anb3AUAEc0bT/iVCgaoynb/vu9MgBwJIDbjS9i5JDAYkea555UfH8cQDgLAsDLcREZSMVH+BAAH4vIAMAHfAqAz0VkAODzBwAUFrgVFmgKCwK8ShHPFXVzd61StNKwwU9HSu4MOACbHoxmAAB4N90DpLqJ9D2Ayqv4pewyYtgB5dqTAarKqUZkY2oS4NUDvJPwTmcBfDge3YFzdwcGQpBgyJMwAcBVZB4jDcHEM9A8vgO5ENiDmL0FMwAqjL9VjayM00M4eA1DIEL4bVDuR2DMNSybiIqn4kthQYDkDIjnirqJtVXWxIHXJ0nuDDiAOBWblbquMRFZbxfvLujLBIAKeyUBQioOOxBSMQJAbdIA8M+dBYC+qV1yqVgAvAaAsAP8CQAhHON3IAGIUrEE8CEAEv9LeR+8T/VoCDqpOA0BA/DLKAAkTicCVOkh7AkBp+LMLZgBYLIw9uQMqO4hHLyGQtMZeOY1LJuI/lfF917H/hWclGHPfB1HiYgB6vrF5KK6tyBR06riKgXI14RqNICaWBVXTbcqzpTlEcALSR4gLovG7sCYqpiyUGcHfPRVcBp2YMQZoJKw6lbFnZqwNwTN3DMw6u8CAdAkNe8MAPrx6RlQ7p/Go6riHMBT/zgtKn8BKDIYzHvRh4sAAAAASUVORK5CYII=",
   };
   // A row of looks as pictures: opts [value, label, pictures]; more than one
   // picture (Take turns) shows them in turn while the tile is on screen.
@@ -3725,8 +3770,8 @@ const homeColleges = (state) => {
       return [String(v), t];
     });
     const paint = () => {
-      const now = String(get());
-      tiles.forEach(([v, t]) => { t.classList.toggle("on", v === now); t.setAttribute("aria-pressed", v === now ? "true" : "false"); });
+      const now = [].concat(get()).map(String);  // a list where several can be on
+      tiles.forEach(([v, t]) => { const on = now.includes(v); t.classList.toggle("on", on); t.setAttribute("aria-pressed", on ? "true" : "false"); });
     };
     return paint;
   };
@@ -3788,7 +3833,9 @@ const homeColleges = (state) => {
     return pagePics[page];
   };
   const WX_LOOKS = [LOOK_PICS.wx1, LOOK_PICS.wx2, LOOK_PICS.wx3, LOOK_PICS.wx4];
-  const FL_LOOKS = [LOOK_PICS.fl1, LOOK_PICS.fl2, LOOK_PICS.fl3, LOOK_PICS.fl4];
+  // The Flights looks in the panel's order (flights_settings.h kFlLookKeys)
+  const FL_LOOKS = [["radar", "Radar", LOOK_PICS.fl1], ["around", "All around you", LOOK_PICS.fl2], ["board", "Flight board", LOOK_PICS.fl3], ["trip", "The trip", LOOK_PICS.fl4],
+    ["tilted", "Tilted radar", LOOK_PICS.fl5], ["ride", "Ride along", LOOK_PICS.fl6], ["night", "Night map", LOOK_PICS.fl7], ["globe", "Globe", LOOK_PICS.fl8]];
   const wxpLook = lookTiles($("#wxpLookChips"),
     [[1, "Sky", [WX_LOOKS[0]]], [2, "Big picture", [WX_LOOKS[1]]], [3, "Day ahead", [WX_LOOKS[2]]], [4, "Posters", [WX_LOOKS[3]]], [0, "Take turns", WX_LOOKS]],
     () => S.wxlook || 0, (v) => setGD({ wxlook: v }));
@@ -3797,19 +3844,41 @@ const homeColleges = (state) => {
   const wxpLine = chipRow($("#wxpLineChips"), [[0, "Takes turns"], [1, "High and low"], [2, "Rain and wind"], [3, "Next hours"], [4, "Humidity"], [5, "Sunset"]],
     () => S.wxline || 0, (v) => setGD({ wxline: v }));
   const wxSrcPick = chipRow($("#wxSrcChips"), [[0, "The usual sources"], [1, "Pirate Weather"], [2, "Tomorrow.io"]],
-    () => S.wxsrc || 0, (v) => {
-      wxKey.value = "";  // one box for both: a key typed for one never goes to the other
-      setGD({ wxsrc: v });
-    });
+    () => S.wxsrc || 0, (v) => setGD({ wxsrc: v }));
   const flLookHome = lookTiles($("#flLookChips"),
-    [[1, "Radar", [FL_LOOKS[0]]], [2, "Out the window", [FL_LOOKS[1]]], [3, "Flight board", [FL_LOOKS[2]]], [4, "The trip", [FL_LOOKS[3]]], [0, "Take turns", FL_LOOKS]],
-    () => S.fllook || 0, (v) => setGD({ fllook: v }));
+    FL_LOOKS.map(([k, label, pic]) => [k, label, [pic]]),
+    () => (S.fllooks || "").split(","), (k) => {
+      const list = (doc) => (doc.fllooks || "").split(",").filter(Boolean);
+      const want = !list(S).includes(k);
+      setGD((doc) => {
+        const on = new Set(list(doc));
+        if (on.has(k) === want) return null;
+        if (want) on.add(k);
+        else on.delete(k);
+        if (!on.size) return "Keep at least one look on.";
+        return { fllooks: FL_LOOKS.map((l) => l[0]).filter((l) => on.has(l)).join(",") };
+      });
+    });
+  const flSideHome = chipRow($("#flSideChips"), [[0, "One plane"], [1, "Closest planes"]], () => S.flside || 0, (v) => setGD({ flside: v }));
   // clock_look.h's numbers
   const clkLook = chipRow($("#clkLookChips"),
     [[0, "Digital"], [1, "Nixie tubes"], [2, "Wall clock"], [3, "Night dial"], [4, "Flip cards"], [5, "Old scoreboard"], [6, "Ballpark sky"]],
     () => S.clklook || 0, (v) => setGD({ clklook: v }));
   const flEmptyHome = chipRow($("#flEmptyChips"), [[0, "Look farther out"], [1, "Show the weather"], [2, "Show the clock"]],
     () => S.flempty || 0, (v) => setGD({ flempty: v }));
+  // The panel takes any minutes from 3 to 30 (the local API, a restored
+  // backup): one that isn't a choice here gets its own chip, so the row
+  // always shows what is set.
+  let flEveryList = "", flEveryPaint = () => {};
+  const flEveryHome = () => {
+    const now = S.flevery || 3, base = [3, 6, 9, 12, 15];
+    const list = base.includes(now) ? base : base.concat(now).sort((a, b) => a - b);
+    if (list.join() !== flEveryList) {
+      flEveryList = list.join();
+      flEveryPaint = chipRow($("#flEveryChips"), list.map((m) => [m, m + " min"]), () => S.flevery || 3, (v) => setGD({ flevery: v }));
+    }
+    flEveryPaint();
+  };
   let flRadHome = null, flRadUnit = "";
   let flRareHome = null, flRareTake;
   const flKindHome = chipRow($("#flKindChips"), [[1, "Military"], [0, "Notable"]], () => S.flkind || 0, (v) => setGD({ flkind: v }));
@@ -3969,7 +4038,10 @@ const homeColleges = (state) => {
       wxpLook(); wxpUnit(); wxpLine();
     }
     if (S.fl) {
-      flLookHome();
+      // A panel from before the eight looks sends no fllooks
+      $("#flLookSub").hidden = $("#flLookHint").hidden = $("#flLookChips").hidden = S.fllooks === undefined;
+      $("#flSideSub").hidden = $("#flSideChips").hidden = S.flside === undefined || !(S.fllooks || "").split(",").includes("radar");
+      flLookHome(); flSideHome();
       const unit = /km$/.test(S.fl.radius || "") ? "km" : "mi";
       if (unit !== flRadUnit) {
         flRadUnit = unit;
@@ -4062,8 +4134,15 @@ const homeColleges = (state) => {
       return Object.assign({ rots: rotText(rows.concat([{ k, s: ROT_WORDS[k] ? 60 : 20 }]), doc) }, rotSaved(doc).length > 1 ? {} : { rot: 1 });
     });
   };
+  // How often, and how many times, a tapped picture still loading is looked at.
+  const ROT_LOOK_MS = 700;
+  const ROT_LOOKS = 12;
+  let rotTap = 0;  // the last tap on a row, or on play: only that one's answer is told
+  let rotTapped = "";  // what that row shows
   // A row up at once, until play.
   const rotKeep = async (i, k) => {
+    const mine = ++rotTap;
+    rotTapped = k;
     // The only one stays up anyway, but for a game that has the panel.
     if (rotRows().length < 2 && !(rotOn() && S.rotgame && !S.rotrow)) return rotSaved().length && !rotOn() ? setGD({ rot: 1 }, { rotrow: 1 }) : undefined;
     rotSeen = 0;
@@ -4071,17 +4150,28 @@ const homeColleges = (state) => {
     if (!ok) return;
     // The panel answers before it does it, and leaves it undone when the row
     // was taken out, or the list stopped, since this page's last read.
-    const kept = (doc) => doc.rothold && (rotSaved(doc)[doc.rotrow - 1] || {}).k === k;
+    const kept = (doc) => doc.rothold && doc.rotwait !== "failed" && (rotSaved(doc)[doc.rotrow - 1] || {}).k === k;
     let doc = await panelNow();
     if (doc && !kept(doc)) {  // a busy panel gets a second look
       await pause(1500);
       doc = await panelNow();
     }
-    if (!doc) return;
-    toast(kept(doc) ? rotName(k) + " stays up until you press play"
+    // Keep score is over the list, and the picture is read once it's put away.
+    const scoring = (doc) => !!doc.keep && doc.keep.on;
+    // A library picture is read first, and one that can't be is passed over.
+    for (let n = 0; doc && kept(doc) && doc.rotwait === "loading" && !scoring(doc) && mine === rotTap && n < ROT_LOOKS; n++) {
+      await pause(ROT_LOOK_MS);
+      doc = await panelNow();
+    }
+    if (!doc || mine !== rotTap) return;
+    toast(kept(doc) && scoring(doc) ? rotName(k) + " is up once the game you're keeping score of is over"
+      : kept(doc) ? rotName(k) + (doc.rotwait === "loading" ? " is still loading. It stays up once it's there, until you press play." : " stays up until you press play")
+      : doc.rotwait === "failed" ? rotName(k) + " couldn't be loaded, so it isn't up. Try again, or upload it again."
+      : doc.rothold && doc.rotgame && !doc.rotrow ? "Your game has the panel. " + rotName(k) + " is back after the final."
       : "Your list just changed, so " + rotName(k) + " isn't kept up. Try again.");
   };
   $("#rotPlay").onclick = () => {
+    rotTap++;
     if (!rotOn()) return setGD({ rot: 1 }, { rotrow: 1 });
     if (S.rothold) {
       rotSeen = -1;  // its time starts now
@@ -4138,6 +4228,11 @@ const homeColleges = (state) => {
   const rotNext = () => {
     const rows = rotRows();
     if (S.keep && S.keep.on) return rotOn() && rows.length > 1 ? "Waits until the game you're keeping score of is over" : "The game you're keeping score of has the panel";
+    // No row can go up: every picture in it was deleted, or won't load. Effects
+    // is only off for as long as the panel has something to say.
+    if (rotOn() && !S.rotrow && !S.rotgame && (S.rotwait === "nothing" || S.rotwait === "failed")) return rows.some((r) => r.k === "effects") ? "Effects comes back in a moment" : "Nothing in your list can show. Add something else.";
+    // One that wouldn't load is tried again each minute.
+    if (rotAlone(rows) && S.rotwait === "loading") return "Loading the picture";
     if (rotAlone(rows) && !S.rothold && !(S.rotgame && !S.rotrow)) return "The only one in your list, so it stays up";
     if (!rotOn()) return "Your list isn't playing. Press play to start it.";
     if (S.rotgame && !S.rotrow) return "Your list goes on after the final";
@@ -4307,7 +4402,7 @@ const homeColleges = (state) => {
       };
       mk("▲", "Move up", () => swap(i - 1), i === 0);
       mk("▼", "Move down", () => swap(i + 1), i === rows.length - 1);
-      mk("✕", "Take out", () => edit((all) => all.filter((_, k) => k !== i), (at) => (at === i ? -1 : at > i ? at - 1 : at)), rows.length === 1);
+      mk("✕", "Take out", () => (r.k === rotTapped && rotTap++, edit((all) => all.filter((_, k) => k !== i), (at) => (at === i ? -1 : at > i ? at - 1 : at))), rows.length === 1);
       row.append(shot, what, mv, el("u"));
       host.appendChild(row);
     });
@@ -4353,6 +4448,9 @@ const homeColleges = (state) => {
     $("#flRxClear").hidden = !S.flrx;
     $("#flKeyNew").hidden = !!S.flkey_set;
     $("#flKeySet").hidden = !S.flkey_set;
+    // Firmware from before the setting leaves it out of its state
+    $("#flEverySub").hidden = $("#flEveryChips").hidden = $("#flEveryHint").hidden = S.flevery === undefined;
+    flEveryHome();
     $("#flStatus").textContent = flStatus(f);
   };
   // ---- the F1 page (components/gameday/racing.h) ------------------------
@@ -4551,10 +4649,23 @@ const homeColleges = (state) => {
       setGD({ golfscenes: GOLF_SCENES.filter((k) => on.has(k)).join(",") });
     };
   });
+  // The leaderboard's look. golflook is 0 until somebody picks one, and the
+  // panel says in golfpage.look which it draws meanwhile.
+  const GOLF_LOOKS = ["", "The leader stands out and the rest race for the pin.", "A table like a golf broadcast's."];
+  const golfLookNow = () => S.golflook || (S.golfpage && S.golfpage.look) || 0;
+  const golfLook = lookTiles($("#golfLookChips"),
+    [[1, "Spotlight", [LOOK_PICS.golf1]], [2, "Broadcast", [LOOK_PICS.golf2]]],
+    golfLookNow, (v) => setGD({ golflook: v }));
   const renderGolfPage = () => {
     // firmware from before the golf page
     $("#golfpCard").hidden = !S.golfscenes;
     if (!S.golfscenes) return;
+    // firmware from before the look
+    $("#golfLookRow").hidden = S.golflook === undefined;
+    if (S.golflook !== undefined) {
+      golfLook();
+      $("#golfLookHint").textContent = GOLF_LOOKS[golfLookNow()] || "";
+    }
     const picked = golfPicked();
     document.querySelectorAll(".sw[data-golfp]").forEach((sw) => setOn(sw, picked.includes(sw.dataset.golfp), "aria-checked"));
   };
@@ -5167,6 +5278,16 @@ const homeColleges = (state) => {
   const waitText = (w) => (w < 60 ? w + " s" : w < 3600 ? w / 60 + " min" : w / 3600 + (w === 3600 ? " hour" : " hours"));
   const fxOptions = (name) => { const e = ents[byName[name]]; return (e && e.option) || []; };
   const fxMade = () => S && S.fxlists !== undefined;
+  // The panel sends its effect and palette names after the settings, so a card
+  // drawn before them has only the picked one in each dropdown. Adds the rest
+  // around it, in the panel's order, and keeps the pick.
+  const fxFill = (host) => host.querySelectorAll("select[data-names]").forEach((s) => {
+    const names = fxOptions(s.dataset.names);
+    if (s.options.length > 1 || !names.length) return;
+    const v = s.value, held = s.options[0] || null, at = names.indexOf(v);
+    names.forEach((o, k) => { if (k !== at) s.insertBefore(el("option", null, o), k < at ? held : null); });
+    s.value = v;
+  });
   let fxSig = "";
   const renderFxLists = () => {
     $("#fxCard").hidden = !fxMade();
@@ -5185,8 +5306,9 @@ const homeColleges = (state) => {
     const sig = JSON.stringify(fxLists()) + "|" + (S.fxlist || 0) + "|" + fxOptions("Effect").length + "|" +
       fxOptions("Effect Palette").length + "|" + JSON.stringify(remoteTargets()) + "|" + remotePaired;
     const host = $("#fxListCtls");
-    if (sig === fxSig || (document.activeElement && host.contains(document.activeElement) &&
-        document.activeElement.matches("input, select"))) return;
+    if (sig === fxSig) return;
+    if (document.activeElement && host.contains(document.activeElement) &&
+        document.activeElement.matches("input, select")) return fxFill(host);
     fxSig = sig;
     host.innerHTML = "";
     const ls = fxLists();
@@ -5283,8 +5405,9 @@ const homeColleges = (state) => {
         };
         const top = el("div", "fxrow");
         top.appendChild(el("span", "fxnum", String(j + 1)));
-        top.appendChild(sel("Effect", effects, e.e, (v) => set({ e: v })));
-        top.appendChild(sel("Palette", palettes, e.p, (v) => set({ p: v })));
+        const names = (s, entity) => { s.dataset.names = entity; return s; };
+        top.appendChild(names(sel("Effect", effects, e.e, (v) => set({ e: v })), "Effect"));
+        top.appendChild(names(sel("Palette", palettes, e.p, (v) => set({ p: v })), "Effect Palette"));
         r.appendChild(top);
         // Speed and intensity are sliders, as on the Home tab; a change saves
         // when the slider is let go.
@@ -5731,6 +5854,12 @@ const homeColleges = (state) => {
         (S.update_check === "failed") !== fwUnreached || unverified("updates") !== fwUnverified || (S.version || "") !== fwStateVer) && ents[byName["Firmware"]])
       renderUpdate(ents[byName["Firmware"]]);
     renderTrust();
+    // An older Waveshare panel couldn't make room for the picture library:
+    // "restart" tries again, or only the next "update" does.
+    $("#noStore").hidden = !S.storage_move;
+    $("#noStoreText").textContent = "The panel works as before, without a Pictures tab. " + (S.storage_move === "restart"
+      ? "Tap Reboot under Restart or reset on the Device tab, or unplug the panel and plug it back in. It tries again about a minute later."
+      : "It tries again after its next update.");
     $("#ticker").textContent = S.status || "";
     $("#play").textContent = game && game.lp && !playSaid(game, S.status) ? "Last play: " + game.lp : "";
     renderMsg();
@@ -5902,7 +6031,7 @@ const homeColleges = (state) => {
       let why;
       try {
         const r = await fetchIn("/gameday/keep", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: qs(typeof params === "function" ? params() : params) },
-          async (a) => ({ ok: a.ok, status: a.status, body: await a.json().catch(() => ({})) }));
+          async (a) => ({ ok: a.ok, status: a.status, body: await jsonOf(a) }));
         if (r.ok) { keepTaps++; keepTake(r.body, true); return true; }
         why = r.body.error || "The panel didn't take that (HTTP " + r.status + ")";
       } catch (e) {
@@ -6425,6 +6554,11 @@ const homeColleges = (state) => {
             : S.after === "flights" ? "Once the final has been up a while, the panel shows the planes near your town until your next game is close."
               : S.after === "weather" ? "Once the final has been up a while, the panel shows the weather for your town until your next game is close."
                 : "The final score, then your next game.";
+    if (msgHolds() && S.after !== "off" && S.after !== "scoreboard") {
+      const names = { clock: "the clock", smartboard: "the Smart board", effects: "the effect", flights: "Flights", weather: "the weather" };
+      $("#afterHint").textContent = "Your message is covering " + (names[S.after] || "this page") + ": it's set to show whenever no game is on. To see "
+        + (names[S.after] || "the page") + ", change Show it under Message between games to a time, like Every 2 minutes.";
+    }
     if (rotOn() && S.after !== "off") $("#afterHint").textContent = "Your list is playing, so it goes on between games in place of this.";
   };
   $("#wakeLead").onchange = () => {
@@ -6498,6 +6632,10 @@ const homeColleges = (state) => {
       : msgHolds() ? names + ". The message card holds the board between games, so they wait for it." : names;
     const between = items.filter((it) => libRules(it) & 1);
     if (between.length) row("Between games", between, turns(between.map((it) => it.n).join(", ")));
+    // A win's picture comes up over the board like Show now, so a message doesn't hold it.
+    const won = items.filter((it) => libRules(it) & (L.rules || 1) & 2);
+    const wonNames = won.map((it) => it.n).join(", ");
+    if (won.length) row("After your team wins", won, card && !card.on ? "Off: " + wonNames + ". Turn on Show between games above." : wonNames);
     const morning = items.filter((it) => libRules(it) & (L.rules || 1) & 4);
     if (morning.length) row("Game day morning", morning, turns(morning.map((it) => it.n).join(", ")));
     const dated = items.filter((it) => libRules(it) & 16).sort((x, y) => x.m - y.m || x.d - y.d);
@@ -6627,6 +6765,7 @@ const homeColleges = (state) => {
   // plays every picture between games.
   const LIB_RULES = [
     { bit: 1, name: "Between games", hint: "Takes turns with your cards between games." },
+    { bit: 2, name: "After your team wins", hint: "Comes up once after the final when one of your teams wins." },
     { bit: 4, name: "Game day morning", hint: "Takes turns from 6 AM to noon on a day one of your favorites plays, until kickoff." },
     { bit: 16, name: "On a date", hint: "Has every turn between games that day, each year." },
   ];
@@ -6677,19 +6816,24 @@ const homeColleges = (state) => {
     fetchIn("/gameday/library?" + qs(Object.assign({ set: id }, change)), { method: "POST" }, async (r) =>
       r.ok ? "" : (await r.json().catch(() => ({}))).error || "The panel answered " + r.status + "."
     ).catch(() => NO_ANSWER);
+  let libAsks = 0, libGot = 0;  // list reads sent, and the newest one answered
   // tries: how many more times to ask when the panel doesn't answer.
   const libLoad = async (tries = 0) => {
-    const saves = libSaves;
+    const saves = libSaves, ask = ++libAsks;
     try {
-      const r = await fetch("/gameday/library?_=" + Date.now(), { cache: "no-store" });
-      // Firmware older than the library has no such route.
-      const j = r.ok ? await r.json() : null;
+      // Behind the tiles' files on the panel's one-at-a-time web server, so it
+      // gets the longer limit. Firmware older than the library has no such route.
+      const { r, j } = await fetchIn("/gameday/library?_=" + Date.now(), { cache: "no-store" },
+        async (r) => ({ r, j: r.ok ? await r.json() : null }), SLOW_MS);
+      if (!r.ok && r.status !== 404) throw new Error("HTTP " + r.status);
       // Asked before a change was in, so it may not have it: that change reads its own.
-      if (saves !== libSaves) return;
+      if (saves !== libSaves || ask < libGot) return;
+      libGot = ask;
       L = j && j.present ? j : null;
       if (j) libUnsure.clear();
       libKnown = r.ok || r.status === 404;
     } catch (_) {
+      if (ask < libGot) return;  // a later read got through
       if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
       // The tiles on the page may be ones just deleted: say so.
       if (L) { if ($("#libNote").textContent !== LATE) libNote(LIB_STALE); libRender(); }
@@ -6703,6 +6847,7 @@ const homeColleges = (state) => {
     rowsSoon();
     if (S) { renderPics(); renderCards(); renderRotation(); }
     libRender();
+    libSync();
   };
   const libRender = () => {
     if (!L) return;
@@ -6788,8 +6933,8 @@ const homeColleges = (state) => {
     libRender();
     // Some may have gone before a failed save: the list comes back from the
     // panel either way.
-    libLoad();
-    if (j.error) { toast(j.error); return; }
+    libLoad(j.late ? 2 : 0);
+    if (j.error) { toast(j.late ? LATE : j.error); return; }
     toast("Deleted " + plural(j.deleted ?? ids.length, "picture"));
   };
   // A sheet over the page; Escape, the backdrop or close() takes it down.
@@ -6838,10 +6983,9 @@ const homeColleges = (state) => {
       for (let i = 1; i <= days; i++) q("d").appendChild(new Option(i, i));
       q("d").value = String(Math.min(days, p.d || new Date().getDate()));
     };
-    const read = () => libLoad().then(() => libSync());
     // The list, but no longer than an answer gets: a panel that has gone
     // doesn't hold the changes in line, and a late list still shows.
-    const readFor = () => Promise.race([read(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
+    const readFor = () => Promise.race([libLoad(), new Promise((go) => setTimeout(go, ANSWER_MS))]);
     // A change shows at the tap. The panel takes all the rules as one number,
     // so changes go one at a time, each worked out from what the panel kept
     // of the ones before: a second tap that beats the first one's answer
@@ -6872,7 +7016,7 @@ const homeColleges = (state) => {
         if (why === NO_ANSWER) { libUnsure.add(id); await readFor(); }
         libWaiting = libWaiting.filter((w) => w !== mine);
         libSync();
-        if (why !== NO_ANSWER) read();
+        if (why !== NO_ANSWER) libLoad();
       });
     };
     q("n").onchange = () => {
@@ -7096,27 +7240,35 @@ const homeColleges = (state) => {
     v.addEventListener("seeked", done);
     v.currentTime = t;
   });
-  // Calls grab() for the frame on screen at each of n times a tenth of a
-  // second apart from `from`, and resolves when done or when stop() turns
-  // true. Plays the clip and takes frames as they show, which costs the
-  // clip's own length; a seek per frame decodes from the last key frame
-  // every time (about half a second a frame for a 1080p clip in Chrome), so
-  // it is only for a browser that can't say when a frame shows, or a play
-  // that stalls.
-  const clipFrames = async (v, from, n, grab, stop) => {
+  // Calls grab() for each of n times a tenth of a second apart from `from`,
+  // with the picture for that time drawn by draw(), and resolves when done or
+  // when stop() turns true. A frame stands for the times up to half a step
+  // before and after it; in a longer gap, as a screen recording has while
+  // nothing moves, the frame before it stays up. Plays the clip and takes
+  // frames as they show, which costs the clip's own length; a seek per frame
+  // decodes from the last key frame every time (about half a second a frame for
+  // a 1080p clip in Chrome), so it is only for a browser that can't say when a
+  // frame shows, or a play that stalls.
+  const clipFrames = async (v, from, n, draw, grab, stop) => {
     await clipSeek(v, from);
+    draw();
     let i = 0;
     if (v.requestVideoFrameCallback) {
       await new Promise((ok) => {
-        let quiet = 0;
-        const end = () => { clearInterval(watch); v.pause(); ok(); };
+        let quiet = 0, over = false;
+        const end = () => { over = true; clearInterval(watch); v.pause(); ok(); };
         // Played muted, a phone may still refuse; then no frame comes.
         const watch = setInterval(() => { if (++quiet > 3) end(); }, 1000);
         const shown = (_, meta) => {
+          // The seeks below show frames too, after a play that stalled.
+          if (over) return;
           quiet = 0;
           if (stop()) { end(); return; }
-          // This frame stands for every time up to halfway to the next one.
-          while (i < n && meta.mediaTime + 0.5 / CLIP_FPS >= from + i / CLIP_FPS) { grab(i / n); i++; }
+          // The frame before is still the one drawn. Every frame is drawn, grabbed
+          // or not, since a gap may follow it.
+          for (; i < n && from + i / CLIP_FPS < meta.mediaTime - 0.5 / CLIP_FPS; i++) grab(i / n);
+          draw();
+          for (; i < n && from + i / CLIP_FPS <= meta.mediaTime + 0.5 / CLIP_FPS; i++) grab(i / n);
           if (i >= n || v.ended) end();
           else v.requestVideoFrameCallback(shown);
         };
@@ -7126,7 +7278,7 @@ const homeColleges = (state) => {
     }
     for (; i < n && !stop() && from + i / CLIP_FPS < v.duration; i++) {
       await clipSeek(v, from + i / CLIP_FPS);
-      if (!stop()) grab(i / n);
+      if (!stop()) { draw(); grab(i / n); }
     }
   };
   // The clip sheet: where the clip starts, how long it runs and whether it
@@ -7136,6 +7288,7 @@ const homeColleges = (state) => {
     const [sh, close, q] = libLayer("Video clip", `<div class="lhead"><h3>Video clip</h3><button class="btn" data-x>Cancel</button></div>
       <div class="libimg big" style="--ar:${ar}"><img alt="The GIF as the panel will show it" data-gif></div>
       <p class="hint" data-info>Opening the clip...</p>
+      <p class="hint" data-upright hidden>This video is upright and your panel is wide, so only part of it shows, or it has black sides. A video taken sideways fits better.</p>
       <label class="fl">Starts at <span data-at>0.0 s</span><input type="range" class="cliprange" min="0" max="0" step="0.1" value="0" data-start></label>
       <label class="fl">Length<select class="field" data-len>${CLIP_LENS.map((s) => `<option value="${s}">${s} s</option>`).join("")}</select></label>
       <div class="ctl"><label>Fill the screen<small>Crops the clip to the panel's shape. Off, all of it shows, with black at the sides.</small></label><button class="sw" role="switch" aria-checked="false" aria-label="Fill the screen" data-fill></button></div>
@@ -7194,7 +7347,8 @@ const homeColleges = (state) => {
       // the clip is drawn as big as fits, as a still picture is.
       const [maxW, maxH] = libFit();
       const fill = q("fill").classList.contains("on");
-      const vw = v.videoWidth, vh = v.videoHeight;
+      const vw = v.videoWidth, vh = v.videoHeight;  // as it plays, a phone's rotation applied
+      q("upright").hidden = !(vh > vw && ((S && S.panels) || 2) > ((S && S.rows) || 1));
       const s = Math.min(maxW / vw, maxH / vh);
       const w = fill ? maxW : Math.max(1, Math.round(vw * s)), h = fill ? maxH : Math.max(1, Math.round(vh * s));
       const cut = fill ? Math.min(vw / maxW, vh / maxH) : 0;
@@ -7205,8 +7359,9 @@ const homeColleges = (state) => {
       const g = c.getContext("2d", { willReadFrequently: true });
       g.imageSmoothingQuality = "high";
       const frames = [];
-      await clipFrames(v, from, Math.max(1, Math.round(Math.min(secs, dur || secs) * CLIP_FPS)), (done) => {
+      await clipFrames(v, from, Math.max(1, Math.round(Math.min(secs, dur || secs) * CLIP_FPS)), () => {
         g.drawImage(v, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, w, h);
+      }, (done) => {
         frames.push(g.getImageData(0, 0, w, h).data);
         info("Making the GIF... " + Math.round(done * 100) + "%");
       }, () => mine !== turn);
@@ -7527,11 +7682,16 @@ const homeColleges = (state) => {
       w = JSON.parse(sessionStorage.getItem(WANT_KEY) || "null");
       sessionStorage.removeItem(WANT_KEY);
     } catch (_) {}
-    if (w && w.want && Date.now() - w.at < 10 * 60 * 1000 && !landedAs(w.want)(S))
+    const want = w && Date.now() - w.at < 10 * 60 * 1000 ? w.want : null;
+    if (!want) return;
+    if (!landedAs(want)(S))
       toast("The panel restarted without that change. Try again.");
-    else if (w && w.want && w.want.addr && !ownDone(S, w.want.addr) && Date.now() - w.at < 10 * 60 * 1000)
-      ownOutcome(w.want.addr, false).then((end) => {
-        if (end === "taken") toast("Something else on your Wi-Fi uses " + w.want.addr + ".local, so that address wasn't restored.");
+    // Taking the address away needs no look at the network: it's gone or it isn't
+    else if (want.addr === "" && S.addr)
+      toast("The panel kept its own address. Remove it under Name and address.");
+    else if (want.addr && !ownDone(S, want.addr))
+      ownOutcome(want.addr, false).then((end) => {
+        if (end === "taken") toast("Something else on your Wi-Fi uses " + want.addr + ".local, so that address wasn't restored.");
         else if (end !== "ok") toast("The restored address isn't working yet. Look under Name and address.");
         fetchState(true);
       });
@@ -7659,7 +7819,9 @@ const homeColleges = (state) => {
     try {
       r = await fetchIn("/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body }, withJson, sendMs(body.length));
     } catch (_) {
-      toast("Device did not respond. Try again.");
+      // The panel takes the backup before it answers.
+      backupNote("The panel didn't answer, so the backup may have been restored. Check the settings, or restore it again.");
+      scheduleState(APPLY_MS + 100);
       return;
     }
     const j = r.j;
@@ -7682,7 +7844,7 @@ const homeColleges = (state) => {
       if (typeof doc.big === "string" && took("big")) want.big = doc.big;
       if (typeof doc.serpentine === "boolean" && took("serpentine")) want.serpentine = doc.serpentine;
       const size = want.panels !== undefined && (!S || want.panels !== shapeOf(S));
-      if (moves && addr) want.addr = addr;
+      if (moves) want.addr = addr;  // "" takes the owner's address away
       if (here) {
         waitAtHome(ownUrl(S.name), "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page opens again at " + S.name + ".local when the panel is back.", want);
         toBoard();
@@ -7696,7 +7858,7 @@ const homeColleges = (state) => {
       const end = await ownOutcome(addr, here);
       if (here && (end === "ok" || !end)) { location.replace(ownUrl((end && addr) || S.name) + "/" + location.hash); return; }
       backupNote(note + (end === "taken" ? " Something else on your Wi-Fi uses " + addr + ".local, so its address wasn't restored."
-        : end === "unsaved" ? " The panel couldn't save its address."
+        : end === "unsaved" ? (addr ? " The panel couldn't save its address." : " The panel kept its own address. Remove it under Name and address.")
         : !end ? " The panel hasn't confirmed its address yet. Look under Name and address in a minute." : ""));
     }
     toast("Settings restored");
@@ -9149,6 +9311,8 @@ const homeColleges = (state) => {
   // A restart that takes away the address this page is open at: wait for the
   // panel at home, its original one, and open the page there. Another address's
   // answer can't be read, but that one came is enough. want goes along (checkWant).
+  // After five minutes the line says how else to get there: a phone or a
+  // network can fail to find .local names. It goes on asking.
   const waitAtHome = (home, line, want) => {
     stopped = true;
     if (es) { es.close(); es = null; }
@@ -9167,6 +9331,10 @@ const homeColleges = (state) => {
           return;
         }
       } catch (_) { sawDown = true; }
+      if (Date.now() - started >= 5 * 60 * 1000 && restart === line) {
+        const ip = $("#ip").textContent.trim();
+        showRestart("This page can't reach the panel at " + new URL(home).host + ". Open " + (/^\d+(\.\d+){3}$/.test(ip) ? "http://" + ip : "its IP address") + " instead, or open the panel in the app.");
+      }
       setTimeout(probe, 2000);
     };
     setTimeout(probe, 3000);
@@ -9474,6 +9642,12 @@ const homeColleges = (state) => {
         try {
           const r = await fetchIn("/gameday/wifi?forget=" + encodeURIComponent(n.ssid), { method: "POST" }, withJson);
           const j = r.ok ? r.j : null;
+          // Not on the panel's list: an earlier try took it off and its answer got lost.
+          if (r.status === 404) {
+            toast("Forgot " + n.ssid);
+            if (n.connected && others.length) followMove(); else loadNetworks(2);
+            return;
+          }
           if (!j) toast("Could not forget " + n.ssid);
           else if (j.moving) {
             toast("Forgot " + n.ssid + ". Moving to " + (others.length > 1 ? "the next saved network" : next) + " now");
@@ -9631,12 +9805,14 @@ const homeColleges = (state) => {
         continue;
       }
       if (!j.scanning) break;
+      asked = true;  // it's looking, so only its answer got lost
     }
     if (run !== scanRun) return;
     again.disabled = false;
     if (j) renderNetworks(j);
     if (!j || (!asked && !othersNear(j).length)) return scanMsg("The panel didn't answer. Type the network's name below, or look again.");
     renderNearby(j);
+    if (!asked) scanMsg("The panel didn't answer, so this list may be from an earlier look. Look again, or type the network's name below.");
   };
   const openNetForm = (open) => {
     $("#netForm").hidden = !open;
@@ -10730,6 +10906,8 @@ const homeColleges = (state) => {
     if (name === "Select Page" || name === "Effect" || /^Smart board row [1-4]$/.test(name || "")) renderPage();
     // The Effects buttons' Change controls list these entities' options.
     if ((name === "Effect" || name === "Effect Palette") && S) renderRemote();
+    // So do the effect playlists' dropdowns.
+    if ((name === "Effect" || name === "Effect Palette") && e.option && S) renderFxLists();
     switch (name) {
       // Sent on every board update: re-read the state document. Its value is
       // Home Assistant's shorter line, so the ticker and last play come from there.
@@ -11618,7 +11796,7 @@ const homeColleges = (state) => {
   };
   offerLeft = () => { offer.said = ""; offer.picking = false; renderOffer(); };
 
-  let streamOpened = false;  // the event stream has opened once this page load
+  let streamTried = false;  // the event stream has opened or failed once this page load
   const connect = () => {
     if (es) es.close();
     streamAt = Date.now();
@@ -11636,19 +11814,20 @@ const homeColleges = (state) => {
     es.addEventListener("state", (ev) => {
       try { onState(JSON.parse(ev.data)); } catch (_) {}
     });
-    // A stream that opens again follows a restart or a move to another
-    // network, either of which can change the saved networks list.
+    // A stream that opens after an earlier try follows a restart, a move to
+    // another network or a drop: the saved networks may have changed, and a
+    // picture sent or deleted as the panel dropped off may be in or gone.
     es.onopen = () => {
       setConn(true);
       answered();
       // At page open the first read is usually still on its way.
       if (Date.now() - stateLanded > 1000) fetchState();
-      if (streamOpened) loadNetworks(2);
-      streamOpened = true;
+      if (streamTried) { loadNetworks(2); libLoad(2); }
+      streamTried = true;
     };
     // A dropped stream is often only a phone waking up; ask the panel before
     // saying it's gone.
-    es.onerror = () => { setConn(false); fetchState(); };
+    es.onerror = () => { streamTried = true; setConn(false); fetchState(); };
   };
   connect();
   pans.start((askedPans || "").split(","), [libRead, fetchState(), loadNetworks(3)]);

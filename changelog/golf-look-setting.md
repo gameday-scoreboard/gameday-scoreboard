@@ -1,0 +1,1 @@
+- new: ⛳ Pick how the **Golf** page's leaderboard looks, on any panel size, with **Look** in Golf: **Spotlight**, where the leader stands out and the rest race for the pin, or **Broadcast**, a table like the one on TV. Your panel keeps the look it has now until you pick

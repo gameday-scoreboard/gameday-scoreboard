@@ -299,7 +299,12 @@ inline void recap_next_round_text(char *out, size_t size, const char *round, con
 // "BOS at NYR", or "UVA vs NU" at a neutral site (a bowl, a tournament),
 // where neither side is at home.
 inline std::string recap_matchup(const Pending &p) {
-  return p.away_abbr + (p.neutral ? " vs " : " at ") + p.home_abbr;
+  std::string away = p.away_abbr, home = p.home_abbr;
+  if (college_hockey((League) p.league)) {
+    detail::college_abbr(p.away_id, away);
+    detail::college_abbr(p.home_id, home);
+  }
+  return away + (p.neutral ? " vs " : " at ") + home;
 }
 
 // Ranked games first (best rank on either side), then by kickoff, the way
@@ -360,6 +365,30 @@ inline void recap_trim(RecapDays &days, int64_t now) {
     have[d.league] += d.finals.size();
     if (kept != i)
       days[kept] = std::move(d);
+    kept++;
+  }
+  days.erase(days.begin() + (std::ptrdiff_t) kept, days.end());
+}
+
+// Whose days to drop when the scan goes between college basketball's two
+// lists: men's and women's both, even with one of them in the scan, since the
+// other's days came from the old list too and can be picked again later. None
+// while the scan has no college basketball.
+inline LeagueMask recap_slate_leagues(const std::vector<League> &scan) {
+  for (League l : scan)
+    if (top25_slate_league(l))
+      return league_bit(League::MCBB) | league_bit(League::WCBB);
+  return 0;
+}
+
+// Drops every day of the leagues in mask, in place.
+inline void recap_drop(RecapDays &days, LeagueMask mask) {
+  size_t kept = 0;
+  for (size_t i = 0; i < days.size(); i++) {
+    if ((mask & league_bit(days[i].league)) != 0)
+      continue;
+    if (kept != i)
+      days[kept] = std::move(days[i]);
     kept++;
   }
   days.erase(days.begin() + (std::ptrdiff_t) kept, days.end());

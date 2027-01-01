@@ -328,6 +328,31 @@ static void test_due() {
   CHECK(d.step(0, 0) == 0);
 }
 
+// A press on the remote takes down the bout that has the page, and only that
+// one: the other card's comes up when it takes the page.
+static void test_press() {
+  CHECK(fight_held_id(false, 0, 0) == 0 && fight_held_id(true, 0, 0) == 0);
+  CHECK(fight_held_id(false, 101, 201) == 101);
+  CHECK(fight_held_id(true, 101, 201) != 201 && fight_held_id(true, 101, 201) != 0);
+  CHECK(fight_held_id(true, 101, 101) != fight_held_id(false, 101, 101));  // the same number on both cards
+  // The card with the page has nothing on for a moment: the other's stands in
+  CHECK(fight_held_id(true, 101, 0) == 101);
+  CHECK(fight_held_id(false, 0, 201) == fight_held_id(true, 0, 201) && fight_held_id(false, 0, 201) != 0);
+
+  SportsOn on;
+  sport_note(on, kLiveUfc, true, true, true, 0, false, true);
+  SportHeld h;
+  CHECK(sport_free(h, kHeldUfc, fight_held_id(false, 101, 201), on, kLiveUfc, 1000));
+  h.press(2000, false, 0);
+  CHECK(!sport_free(h, kHeldUfc, fight_held_id(false, 101, 201), on, kLiveUfc, 3000));
+  // Still down after the look, and with the other card's bout going on beside it
+  CHECK(!sport_free(h, kHeldUfc, fight_held_id(false, 101, 202), on, kLiveUfc, 3000 + kPressLookMs));
+  // PFL's takes the page (a followed fighter started): it comes up
+  CHECK(sport_free(h, kHeldUfc, fight_held_id(true, 101, 202), on, kLiveUfc, 4000 + kPressLookMs));
+  // and so does the UFC's next bout
+  CHECK(sport_free(h, kHeldUfc, fight_held_id(false, 102, 0), on, kLiveUfc, 5000 + kPressLookMs));
+}
+
 // The recorded cards on one night, UFC 335's first bout in its break
 static void test_recorded_night() {
   const UfcCard u = card("ufc/card_335_end_r1.json", false), p = card("pfl/card_no_weight.json", true);
@@ -435,6 +460,7 @@ int main(int argc, char **argv) {
   test_clock();
   test_turns();
   test_due();
+  test_press();
   test_recorded_night();
   test_settling();
   test_chip();

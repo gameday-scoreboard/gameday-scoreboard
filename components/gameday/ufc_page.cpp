@@ -48,6 +48,7 @@ void GamedayComponent::set_ufc_follow_(const ::espn::UfcFollow &follow) {
   UfcData &d = this->ufc_;
   if (memcmp(&follow, &d.follow, sizeof(follow)) == 0)
     return;
+  this->sport_unhold_();
   d.follow = follow;
   d.follow_pref.save(&d.follow);
   ::espn::ufc_fighters_text(d.follow, d.fighters, sizeof(d.fighters));

@@ -16,7 +16,7 @@ permissions:
 # may pin an ESPHome beta; main and release tags need a final release, which
 # Branch rules checks.
 env:
-  ESPHOME_VERSION: "2026.12.2"
+  ESPHOME_VERSION: "2026.12.3"
 
 # A newer push to the same ref cancels the older run. That stays on for dev
 # too: a merge that lands within a few minutes of the last one leaves the
@@ -362,8 +362,14 @@ jobs:
       pull-requests: read
       statuses: read
     steps:
+      # Two commits back: a pull request is checked out as its merge, whose
+      # first parent is the dev it was built with. The event's own base.sha
+      # can be hours older, and then dev's growth since counted as the pull
+      # request's (16,992 B on one that added 576 B, 2026-12-30).
       - uses: actions/checkout@v7
         if: needs.changes.outputs.firmware == 'true'
+        with:
+          fetch-depth: 2
       - uses: actions/download-artifact@v8
         if: needs.changes.outputs.firmware == 'true'
         with:
@@ -374,22 +380,30 @@ jobs:
         if: needs.changes.outputs.firmware == 'true' && github.event_name == 'pull_request' && github.base_ref == 'dev'
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -uo pipefail
+          BASE_SHA=$(git rev-parse HEAD^1) || exit 1
           # The base commit's own run first, then the base branch's newest
           # runs: a push that lands while dev builds cancels the older run,
           # sometimes before it uploaded its figures, or after only some of
           # them. A run counts only when it has every figure its commit's
-          # budget.json lists, so growth is never checked against half a base.
+          # budget.json lists, so growth is never checked against half a base,
+          # and only when it is no newer than the base commit: a later dev's
+          # own growth would hide the pull request's.
           runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$BASE_SHA&event=push&per_page=5" \
                    --jq '.workflow_runs[] | "\(.id) \(.head_sha)"' || true)
+          until=$(TZ=UTC git show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd HEAD^1)
           runs="$runs
-          $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?branch=$BASE_REF&event=push&per_page=10" \
+          $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?branch=$BASE_REF&event=push&created=%3C%3D$until&per_page=30" \
               --jq '.workflow_runs[] | "\(.id) \(.head_sha)"' || true)"
           while read -r id sha; do
             [ -n "$id" ] || continue
+            if [ "$sha" != "$BASE_SHA" ] &&
+               [ "$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$BASE_SHA" --jq .status)" != ahead ]; then
+              echo "Run $id ($sha) isn't older than ${BASE_SHA:0:7}, skipping it."
+              continue
+            fi
             rm -rf base
             gh run download "$id" -p 'sizes-*' -D base 2>/dev/null && [ -n "$(ls -A base 2>/dev/null)" ] || continue
             gh api -H "Accept: application/vnd.github.raw+json" \
@@ -401,6 +415,7 @@ jobs:
             echo "label=$BASE_REF ${sha::7} (run $id)" >> "$GITHUB_OUTPUT"
             echo "run=$id" >> "$GITHUB_OUTPUT"
             echo "Base figures from run $id ($sha)"
+            [ "$sha" = "$BASE_SHA" ] || echo "::notice::${BASE_SHA:0:7}, the $BASE_REF this merge was built with, has no figures, so growth is against ${sha:0:7} and counts what $BASE_REF changed between them. If ${BASE_SHA:0:7} is still building, run this job again when it's done."
             exit 0
           done <<< "$runs"
           rm -rf base
@@ -412,10 +427,10 @@ jobs:
         if: needs.changes.outputs.firmware == 'true' && github.event_name == 'pull_request' && github.base_ref == 'dev'
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
+          BASE_SHA=$(git rev-parse HEAD^1)
           gh api -H "Accept: application/vnd.github.raw+json" \
             "repos/$GITHUB_REPOSITORY/contents/firmware/budget.json?ref=$BASE_SHA" > pr-base-budget.json
           mkdir -p approvals
@@ -455,7 +470,7 @@ jobs:
         env:
           BASE_LABEL: ${{ steps.base.outputs.label }}
         run: |
-          python3 scripts/size_budget.py check sizes --base base --base-label "$BASE_LABEL" \
+          python3 scripts/size_budget.py check sizes --base base --base-label "$BASE_LABEL" --change-base HEAD^1 \
             --base-budget pr-base-budget.json --approvals approvals --release-sizes release-sizes \
             --report budget-report.json
       - uses: actions/upload-artifact@v7
@@ -542,6 +557,9 @@ jobs:
     permissions:
       contents: write
       actions: write
+    outputs:
+      # "yes" when the site gets this beta only with the next release
+      waits: ${{ steps.site.outputs.waits }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -591,6 +609,7 @@ jobs:
             gh release create beta-firmware release/*.zip --prerelease --target "$GITHUB_SHA" --title "Beta $BETA" --notes "$notes"
           fi
       - name: Republish the site from main with the new beta
+        id: site
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -600,14 +619,16 @@ jobs:
           git fetch -q --depth=1 origin main
           v=$(git show origin/main:firmware/gameday-common.yaml | sed -n 's/^  version: "\(.*\)"$/\1/p' | head -n1)
           tag=$(gh release view --json tagName --jq .tagName)
+          waits=
           if [ "v$v" != "$tag" ]; then
+            waits=yes
             echo "::warning::main is at v$v and the latest release is $tag, so this beta reaches the site with the v$v release, not now."
+            echo "waits=yes" >> "$GITHUB_OUTPUT"
           fi
-          # Until this change reaches main, main's site.yml has no from_beta
-          # input and refuses the run. The files are stored either way, and
-          # the next release's deploy publishes them.
-          if ! gh workflow run site.yml --ref main -f from_beta=true; then
-            echo "::warning::main's Site workflow doesn't take beta publishes yet, so this beta goes live with the next release."
+          # The files are stored by now. A beta that isn't held back needs this
+          # deploy: the job that posts it fails when the site never gets it.
+          if ! gh workflow run site.yml --ref main -f from_beta=true && [ -z "$waits" ]; then
+            echo "::warning::main's Site workflow didn't start, so the site doesn't have this beta. Run this job again."
           fi
 
   announce-beta:
@@ -634,6 +655,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
           BETA: ${{ needs.notes.outputs.beta_version }}
+          WAITS: ${{ needs.publish-beta.outputs.waits }}
         run: |
           set -euo pipefail
           if [ -z "$WEBHOOK" ]; then
@@ -652,20 +674,33 @@ jobs:
             exit 0
           fi
           # publish-beta only starts the site's deploy, which takes a few minutes.
+          # When it held the beta back for a release, five minutes is enough: the
+          # release was on its way out, or this job is run again after it.
           live=
           deadline=$((SECONDS + 1200))
+          if [ "$WAITS" = yes ]; then deadline=$((SECONDS + 300)); fi
           while [ "$SECONDS" -lt "$deadline" ]; do
             live=$(curl -fsS -m 20 https://install.gameday-scoreboard.com/firmware/waveshare-beta/manifest.json | jq -r .version || true)
             if [ "$live" = "$BETA" ]; then break; fi
             sleep 30
           done
+          if [ "$live" != "$BETA" ] && [ "$WAITS" = yes ]; then
+            echo "::notice::$BETA was held back for a release and the site offers ${live:-no beta this could read}, so nothing is posted. Run this job again once the site has it."
+            exit 0
+          fi
           if [ "$live" != "$BETA" ]; then
             echo "::error::The site still offers ${live:-no beta}, not $BETA, so nothing is posted. Run this job again once it does."
             exit 1
           fi
           python3 scripts/discord_post.py beta beta-notes.json > post.json
-          curl -sS --fail-with-body --retry 3 -H 'Content-Type: application/json' -d @post.json \
-            "$WEBHOOK?with_components=true&wait=true" > sent.json || { cat sent.json; exit 1; }
+          # Sent once. After a timeout or a server error Discord may have the
+          # post all the same, and curl's --retry would send it again.
+          if ! curl -sS --fail-with-body -m 60 -H 'Content-Type: application/json' -d @post.json \
+            "$WEBHOOK?with_components=true&wait=true" > sent.json; then
+            cat sent.json
+            echo "::error::Sending the post for $BETA failed. Look in the channel, and if it isn't there, run this job again."
+            exit 1
+          fi
           # Without wait=true Discord answers before it has saved the message.
           if ! jq -e .id sent.json > /dev/null; then
             echo "::error::Discord didn't say it saved the post for $BETA, so it isn't marked as posted. Look in the channel before running this job again."
@@ -751,6 +786,11 @@ jobs:
           python3 scripts/build_f1_circuits.py --selftest
           python3 scripts/build_race_tracks.py --selftest
           python3 scripts/version_folders.py --selftest
+      # Apart from the others because it needs shapely
+      - name: Area map script selftest
+        run: |
+          pip install --quiet --retries 5 --break-system-packages shapely==2.2.0
+          python3 scripts/build_area_map.py --selftest
       - name: Golf hole shapes header matches its data
         run: python3 scripts/build_golf_holes.py --check
       - name: F1 circuit outlines header matches its data

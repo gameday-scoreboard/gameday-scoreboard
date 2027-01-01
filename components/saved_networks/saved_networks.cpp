@@ -29,6 +29,22 @@ static const char *const TAG = "saved_networks";
 // What start_setup() saves. Any other value, or none, is a normal boot.
 static constexpr uint32_t SETUP_PENDING = 0x53455455;
 
+AtSetup at_setup() {
+  AtSetup at{};
+#ifdef USE_IMPROV_BLE
+  auto *imp = improv_ble::global_improv_component;
+  auto *ble = esp32_ble_server::global_ble_server;
+  at.app = (imp != nullptr && imp->get_improv_state() == improv::STATE_PROVISIONING) ||
+           (ble != nullptr && ble->get_connected_client_count() > 0);
+  at.pressed = imp != nullptr && imp->press_open(millis());
+#endif
+#ifdef USE_ESP32
+  wifi_sta_list_t phones{};
+  at.hotspot = esp_wifi_ap_get_sta_list(&phones) == ESP_OK && phones.num > 0;
+#endif
+  return at;
+}
+
 SavedNetworks *global_saved_networks = nullptr;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 // The names only, for the log and dump_config. The device page streams the
@@ -193,40 +209,51 @@ bool SavedNetworks::reapply() {
   return this->apply_();
 }
 
+#ifdef USE_IMPROV_BLE
 // A failed setup from the app narrowed the live list to its network. During
 // a failed switch's fallback that goes back to the fallback's network, which
 // the setup may have begun before (improv's restore_sta_ is then the switch's
-// target), until fallback_timeout_() hands the whole list over. False when
-// nothing was handed over (setup, nothing saved): improv puts back the
-// network the setup began on, or the setup network. In both, a network saved
-// on the hotspot page while the app's try ran is the live list already and
-// newer than that one, so it stays (true).
-bool SavedNetworks::app_gave_up_() {
+// target), until fallback_timeout_() hands the whole list over. NOTHING in
+// setup and with nothing saved: improv puts back the network the setup began
+// on, or the setup network.
+//
+// A network saved on the hotspot page while the app's try ran is the live list
+// already and newer than any of those, so it keeps its minute, whose end puts
+// the saved networks back (hotspot_timeout_()). Not when that try is over, or
+// the router has refused its password twice: hotspot_timeout_() only waits for
+// the app then.
+wifi_list::HandedBack SavedNetworks::app_gave_up_() {
   auto *w = wifi::global_wifi_component;
   const bool hotspot = this->hotspot_during_app_;
   this->hotspot_during_app_ = false;
   if (this->falling_back_ && !this->in_setup_ && w != nullptr) {
     w->set_sta(this->fallback_ap_());
-    return true;
+    return wifi_list::HandedBack::NETWORKS;
   }
-  if (this->reapply() || hotspot)
-    return true;
+  if (hotspot) {
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    if (this->try_.state == wifi_list::TryState::JOINING && this->try_.refused < wifi_list::JOIN_FAILS_NEEDED)
+      return wifi_list::HandedBack::TYPED;
+  }
+  if (this->reapply())
+    return wifi_list::HandedBack::NETWORKS;
   // A new panel, and a network typed on the hotspot page just before the app
   // sent its own, while ESPHome had no network selected between two scans: the
   // app then has nothing to go back to. The page still says it is joining.
   if (this->slot_ != Slot::ON_JOIN || w == nullptr)
-    return false;
+    return wifi_list::HandedBack::NOTHING;
   wifi::WiFiAP typed{};
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
     if (this->try_.state != wifi_list::TryState::JOINING)
-      return false;
+      return wifi_list::HandedBack::NOTHING;
     typed.set_ssid(this->try_.net.ssid);
     typed.set_password(this->try_.net.password);
   }
   w->set_sta(typed);
-  return true;
+  return wifi_list::HandedBack::NETWORKS;
 }
+#endif
 
 // ESPHome 2026.12.2 is connected a pass of the loop before on_connect runs, so
 // the save comes first as a rule and note_joined_() has the hand-back to do.

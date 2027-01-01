@@ -59,16 +59,27 @@ struct GoBack {
   LiveList live;
   JoinNow join;
 };
+// What saved_networks did with the live list when the limit was up.
+enum class HandedBack : uint8_t {
+  NOTHING,   // left it alone: in setup, or nothing saved
+  NETWORKS,  // put back what the app's replaced: the saved networks, or one typed before it on a new panel
+  TYPED,     // kept the network typed on the hotspot page during the app's try, which goes on being tried
+};
 
 // The limit is up and the panel isn't on another network. setup_mode: this is
 // the boot after "Reset Wi-Fi". had_network: there was a network when the app
-// sent its own. hand_back(): puts the saved networks back in the live list,
-// false when it left the list alone. trying_unsaved(): a network typed on the
-// hotspot page is being tried and isn't saved yet.
+// sent its own. hand_back(): saved_networks' part. trying_unsaved(): a network
+// typed on the hotspot page is being tried and isn't saved yet.
 template<typename HandBack, typename TryingUnsaved>
 GoBack go_back(bool setup_mode, bool had_network, HandBack &&hand_back, TryingUnsaved &&trying_unsaved) {
   const bool was_unsaved = trying_unsaved();
-  const bool handed_back = hand_back();
+  const HandedBack handed = hand_back();
+  // Typed on the hotspot page during this try, so newer than the app's and the
+  // one the owner waits for. ESPHome is trying it already, or does once the
+  // app's join ends, and joining the network from before would end that.
+  if (handed == HandedBack::TYPED)
+    return {LiveList::AS_IS, JoinNow::NOTHING};
+  const bool handed_back = handed == HandedBack::NETWORKS;
   // Back to setup, with the setup network in memory. After "Reset Wi-Fi" that
   // is what keeps a panel in setup (components/saved_networks): Bluetooth and
   // the hotspot stay up, the app can send the name and password again, and
@@ -78,10 +89,6 @@ GoBack go_back(bool setup_mode, bool had_network, HandBack &&hand_back, TryingUn
   // while it has one (WiFiComponent::loop(), has_sta()). On Wi-Fi that takes
   // over 30 seconds to let the panel in, the radio then got on unnoticed:
   // nothing was saved and the panel stayed in setup, on every try.
-  //
-  // Not over a network typed on the hotspot page during this try, which is
-  // newer than the app's and the one the owner waits for: hand_back() is true
-  // here for that one.
   if (setup_mode || !had_network)
     return {handed_back ? LiveList::AS_IS : LiveList::SETUP, JoinNow::NOTHING};
   // Back to the network the panel had, which is still the one saved in flash.

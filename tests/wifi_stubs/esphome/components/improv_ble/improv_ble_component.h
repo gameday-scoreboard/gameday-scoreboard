@@ -23,16 +23,28 @@ namespace esphome::improv {
 enum State { STATE_STOPPED, STATE_AWAITING_AUTHORIZATION, STATE_AUTHORIZED, STATE_PROVISIONING, STATE_PROVISIONED };
 }  // namespace esphome::improv
 
+namespace esphome::esp32_ble_server {
+struct BLEServer {
+  uint32_t clients{0};
+  uint32_t get_connected_client_count() const { return this->clients; }
+};
+inline BLEServer *global_ble_server = nullptr;
+}  // namespace esphome::esp32_ble_server
+
 namespace esphome::improv_ble {
 
 class ImprovBLEComponent {
  public:
-  void set_restore_networks(std::function<bool()> &&restore) { this->restore_networks_ = std::move(restore); }
+  void set_restore_networks(std::function<wifi_list::HandedBack()> &&restore) {
+    this->restore_networks_ = std::move(restore);
+  }
   void set_on_saved(void (*on_saved)()) { this->on_saved_ = on_saved; }
   void set_setup_mode(bool setup) { this->setup_mode_ = setup; }
   void set_has_saved_network(bool) {}
   void remember_sta(const wifi::WiFiAP &ap) { this->last_connected_ = ap; }
   improv::State get_improv_state() const { return this->state_; }
+  bool press_open(uint32_t now) const { return this->pressed_until != 0 && now < this->pressed_until; }
+  uint32_t pressed_until{0};
   // What each scan off Wi-Fi told the advert (lost_reason.h), counted.
   void note_lost_scan(bool seen, bool hidden) {
     (seen ? this->scans_seen : hidden ? this->scans_only_hidden : this->scans_not_seen)++;
@@ -101,7 +113,8 @@ class ImprovBLEComponent {
     this->failed_ssid_ = this->connecting_.get_ssid().str();
     const wifi_list::GoBack back = wifi_list::go_back(
         this->setup_mode_, !this->restore_.get_ssid().empty(),
-        [this]() { return this->restore_networks_ && this->restore_networks_(); }, [this]() { return this->unsaved; });
+        [this]() { return this->restore_networks_ ? this->restore_networks_() : wifi_list::HandedBack::NOTHING; },
+        [this]() { return this->unsaved; });
     this->typed_.app_failed();
     if (back.live == wifi_list::LiveList::BEFORE)
       w->set_sta(this->restore_);
@@ -140,7 +153,7 @@ class ImprovBLEComponent {
   wifi::WiFiAP last_connected_;
   bool setup_mode_{false};
   bool joined_since_{false};
-  std::function<bool()> restore_networks_;
+  std::function<wifi_list::HandedBack()> restore_networks_;
   void (*on_saved_)(){nullptr};
 };
 

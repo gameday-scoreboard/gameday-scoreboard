@@ -171,8 +171,14 @@ void GamedayComponent::games_took_(::espn::GamesRead &r, const GameSnapshot &g, 
   // A favorite's win in one of the games up takes the whole screen (win_turn.h)
   r.won = true;
   const uint32_t winner = ::espn::celeb_team_won(g) ? g.team_id : g.opp_id;
-  if (this->games_fav_(r.c.league, winner, winner) != ::espn::kTileNotFav)
+  if (this->games_fav_(r.c.league, winner, winner) != ::espn::kTileNotFav) {
     this->sport_.wins.add(::espn::win_celebration(g, this->celebrations()), now);
+#ifdef USE_STORAGE_AREA
+    // After your team wins: one of the games up, not only the board's own (emit_)
+    if (::espn::celeb_margin(g) != 0)
+      this->library_won_(g.event_id, true);
+#endif
+  }
 }
 
 // Twice a second, from sport_tick_: which games are up. True when the page
@@ -180,8 +186,11 @@ void GamedayComponent::games_took_(::espn::GamesRead &r, const GameSnapshot &g, 
 bool GamedayComponent::games_step_(uint32_t now) {
   SportPick::Games &p = this->sport_.games;
   const uint8_t spots = this->games_spots_();
-  if (spots < 2 || !this->sport_board_()) {
-    // Off, or another page is up: what was read is old by the next time
+  // Asked every time, so it ends when the board moves on with the games away too
+  const bool alone = this->press_alone_();
+  if (spots < 2 || !this->sport_board_() || alone) {
+    // Off, another page is up, or a press on the remote picked one game: what
+    // was read is old by the next time
     if (p.feed.n != 0 || p.feed.cands != 0)
       ::espn::reset_in_place(p.feed);
     const bool was = p.page;

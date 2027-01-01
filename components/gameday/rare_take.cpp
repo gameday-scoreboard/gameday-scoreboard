@@ -60,20 +60,22 @@ bool GamedayComponent::rare_up_() const { return this->fl_data_.rare != nullptr 
 void GamedayComponent::rare_tick_() {
   FlData &d = this->fl_data_;
   if (d.rare == nullptr) {
-    if (!this->rare_takes_())
+    if (!this->rare_takes_()) {
+      d.bannered[0] = '\0';  // so it isn't counted from the day this is turned on
       return;
+    }
     d.rare = new (::espn::psram_alloc(sizeof(RareView))) RareView();
   }
   RareView &v = *d.rare;
   const uint32_t now = millis();
   const uint64_t now64 = millis_64();
   const auto kind = (::espn::FlRareKind) this->fl_.kind;
-  const bool fresh = this->fl_read_ms_ != 0 && now - this->fl_read_ms_ < ::espn::kFlStaleMs;
-  if (this->fl_on_ && fresh) {
-    // On the Flights page a rare plane has its banner there: that was its turn.
-    const int card = this->fl_card_index_();
-    if (card >= 0 && ::espn::plane_rare(d.sky.p[card], kind) != ::espn::FlRare::NONE)
-      ::espn::rare_saw(v.take, d.sky.p[card].hex, now64);
+  const bool fresh = this->fl_read_ms_ != 0 && now - this->fl_read_ms_ < this->fl_stale_ms_();
+  // On the Flights page a rare plane has its banner there: that was its turn.
+  // Also when the page closed since it was drawn.
+  if (d.bannered[0] != '\0') {
+    ::espn::rare_saw(v.take, d.bannered, now64);
+    d.bannered[0] = '\0';
   }
 
   const auto *nets = saved_networks::global_saved_networks;
@@ -93,7 +95,10 @@ void GamedayComponent::rare_tick_() {
 #ifdef USE_STORAGE_AREA
   in.busy = in.busy || this->library_tapped_();  // a picture row of the owner's list is a page like any other
 #endif
-  const int near = in.on && fresh && !v.take.up
+  // Taking the panel says a plane is near now, so it starts only on a read
+  // as new as the receiver's stale time, however long the page keeps one.
+  const bool newly = fresh && now - this->fl_read_ms_ < ::espn::kFlStaleMs;
+  const int near = in.on && newly && !v.take.up
                        ? ::espn::fl_rare_near(d.sky, kind, this->fl_radius_km_(),
                                               (float) (now - this->fl_read_ms_) / 1000.0f, this->wx_.lat, this->wx_.lon,
                                               [&](const char *hex) { return ::espn::rare_seen(v.take, hex, now64); })

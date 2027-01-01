@@ -139,6 +139,15 @@ struct FightDue {
   }
 };
 
+// What a press on the remote holds off the screen (SportHeld, sport_turn.h):
+// the bout or card that has the page, so the other card's comes up as ever
+// once it takes the page. ufc and pfl: ufc_held_id of each card, 0 for none.
+inline uint64_t fight_held_id(bool pfl_up, uint64_t ufc, uint64_t pfl) {
+  pfl = pfl != 0 ? pfl ^ (1ull << 62) : 0;  // the two cards' ids never meet
+  const uint64_t up = pfl_up ? pfl : ufc;
+  return up != 0 ? up : pfl_up ? ufc : pfl;
+}
+
 // Whether a card is read: one with bouts the owner can see. The UFC's always
 // is while PFL is off.
 inline bool fight_card_read(bool pfl, const UfcFollow &f) {

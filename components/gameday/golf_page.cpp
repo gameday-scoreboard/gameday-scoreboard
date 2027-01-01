@@ -43,6 +43,8 @@ void GamedayComponent::load_golf_page_() {
   p.pinned = p.pinned != 0 ? 1 : 0;
   if (p.moments_off > 1)
     p.moments_off = 0;
+  if (p.look >= ::espn::kGolfLookPicks)
+    p.look = 0;
 }
 
 void GamedayComponent::set_golf_pinned(bool pinned) {
@@ -65,6 +67,23 @@ void GamedayComponent::set_golf_scenes_(uint8_t scenes) {
   ESP_LOGI(TAG, "Golf page: scenes %s", text);
   this->sync_prefs_();
   this->rebuild_state_(&this->last_fields_);
+}
+
+::espn::GolfPageLook GamedayComponent::golf_look_() const {
+  lv_display_t *disp = lv_display_get_default();
+  return ::espn::golf_look_now(this->golf_page_.prefs.look, lv_display_get_horizontal_resolution(disp),
+                               lv_display_get_vertical_resolution(disp));
+}
+
+void GamedayComponent::set_golf_look_(uint8_t look) {
+  if (look >= ::espn::kGolfLookPicks || look == this->golf_page_.prefs.look)
+    return;
+  this->golf_page_.prefs.look = look;
+  this->golf_page_pref_.save(&this->golf_page_.prefs);
+  ESP_LOGI(TAG, "Golf page: look %s",
+           look == 0 ? "by the screen's size" : look == (uint8_t) ::espn::GolfPageLook::SPOTLIGHT ? "Spotlight" : "Broadcast");
+  this->sync_prefs_();
+  this->rebuild_state_(&this->last_fields_);  // the page draws it at its next frame
 }
 
 void GamedayComponent::set_golf_moments_(bool on) {
@@ -172,7 +191,8 @@ uint8_t GamedayComponent::golf_page_slots_() const {
     failed[s] = this->golf_->fail_ms[s] != 0;
   const bool clock = this->clock_set_() && this->time_ != nullptr;
   const int64_t epoch = clock ? (int64_t) this->time_->now().timestamp : 0;
-  return ::espn::golf_page_pick(this->golf_->board, failed, this->golf_page_slots_(), clock, epoch);
+  return ::espn::golf_page_pick(this->golf_->board, failed, this->golf_page_slots_() & ~this->sport_.golf_held,
+                                clock, epoch);
 }
 
 // Whether the golf page is up on a lit screen (only then are its tours
@@ -275,6 +295,7 @@ void GamedayComponent::golf_page_frame_() {
   ::espn::GolfPageIn in;
   in.now_ms = millis() == 0 ? 1 : millis();
   in.scenes = g.prefs.scenes;
+  in.look = g.prefs.look;
   in.moments = g.prefs.moments_off == 0;
   // The map and the hole cam's backgrounds at the scene's size (at least
   // the 128 x 64 canvas's, which a single panel draws the left half of;

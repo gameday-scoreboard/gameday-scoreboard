@@ -61,10 +61,12 @@ inline int boot_text_cols(const char *text, int *lines) {
   return best;
 }
 
-// A line as the panel draws it, since a network name can hold characters the
-// fonts lack. The square's longer lines are split with \n, which stays.
-inline std::string boot_text(BootShape shape, const std::string &text) {
-  return ::esphome::gameday::panel_text(text, shape == BootShape::CARD ? ' ' : '\n');
+// Line i of a layout as the panel draws it, since a network name can hold
+// characters the fonts lack, or a line break. The square's longer lines are
+// split with \n, which stays: they are the ones under a big_headline() name.
+inline std::string boot_text(BootShape shape, int layout, int i, const std::string &text) {
+  const bool own_breaks = shape == BootShape::SQUARE && layout == BOOT_LEAD_NAME && i >= 2;
+  return ::esphome::gameday::panel_text(text, own_breaks ? '\n' : ' ');
 }
 
 // The biggest font up to max that text fits w in; 8 when none does, and the

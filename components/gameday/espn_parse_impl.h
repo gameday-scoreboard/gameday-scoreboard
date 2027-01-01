@@ -176,6 +176,14 @@ inline void fill_upcoming_filter(JsonDocument &f) {
   keep(keep_in(keep_each(comp, "broadcasts"), "media"), {"shortName"});
 }
 
+// A game's period. One no game gets to counts as not sent: code that goes
+// through the periods one by one would otherwise run to 2147483647.
+constexpr int kMaxPeriod = 99;
+inline int game_period(JsonVariantConst v) {
+  const int period = v | 0;
+  return period < 0 || period > kMaxPeriod ? 0 : period;
+}
+
 #if LEAGUE_PWHL()
 // ESPN's uid names the league, "s:70~l:24531~e:...": the PWHL.
 inline bool pwhl_uid(const char *uid) { return uid != nullptr && strstr(uid, "~l:24531~") != nullptr; }
@@ -188,7 +196,7 @@ inline bool pwhl_level_final(JsonObjectConst ev, int64_t now) {
   const int64_t kickoff = parse_iso8601_z(ev["date"].as<const char *>());
   return pwhl_uid(ev["uid"].as<const char *>()) && (ev["status"]["type"]["completed"] | false) &&
          score_value(c["competitors"][0]["score"]) == score_value(c["competitors"][1]["score"]) &&
-         (now == 0 || now < pwhl_level_until(kickoff, ev["status"]["period"] | 0));
+         (now == 0 || now < pwhl_level_until(kickoff, game_period(ev["status"]["period"])));
 }
 #endif
 
@@ -331,14 +339,6 @@ inline void fill_letters(std::string &abbr, JsonObjectConst team) {
     abbr = school_letters(str_or_empty(team["location"]));
 }
 #endif
-
-// A game's period. One no game gets to counts as not sent: code that goes
-// through the periods one by one would otherwise run to 2147483647.
-constexpr int kMaxPeriod = 99;
-inline int game_period(JsonVariantConst v) {
-  const int period = v | 0;
-  return period < 0 || period > kMaxPeriod ? 0 : period;
-}
 
 inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSnapshot &out) {
   GameSnapshot s;
@@ -776,6 +776,8 @@ bool parse_strip_day(TInput &input, uint8_t league, StripList &out
       detail::short_code(abbr);
       uint32_t rgb = strip_rgb(detail::str_or_empty(t["team"]["color"]).c_str());
       const uint32_t id = (uint32_t) atol(detail::str_or_empty(t["id"]).c_str());
+      if (college_hockey((League) league))
+        detail::college_abbr(id, abbr);
 #if LEAGUE_PWHL() || LEAGUE_WCHK()
       std::string color = detail::str_or_empty(t["team"]["color"]);
       fill_hockey_color((League) league, id, color);
@@ -1410,6 +1412,7 @@ class GolfRead {
         r.thru = line->thru;
       }
       r.gone = this->gone_(ev, p.played);
+      r.in_playoff = this->in_playoff_(ev, r, line != nullptr);
       // A playoff leaves its golfers on one score: the winner is listed
       // first, and the rest share second.
       if (b.state == GolfState::POST && r.place == 1 && ev.lead_n > 1) {
@@ -1498,6 +1501,19 @@ class GolfRead {
         return k == 3 && ev.unplayed3 >= kGolfRoundMin ? GolfGone::CUT : GolfGone::LEFT;
     }
     return GolfGone::NO;
+  }
+
+  // Whether a golfer is in the playoff being played. ESPN gives only them a
+  // line for its round. Without those lines, or with the last full round still
+  // the current one, it's the golfers tied for first.
+  static bool in_playoff_(const GolfEvent &ev, const GolfRow &r, bool has_line) {
+    const GolfBoard &b = ev.b;
+    if (!b.playoff || !b.round_live)
+      return false;
+    const uint16_t lines = b.round <= kGolfLines ? ev.played[b.round] : 0;
+    if (lines > 0 && lines < kGolfRoundMin)
+      return has_line;
+    return r.place == 1 && r.tied;
   }
 
   JsonDocument all_;      // the filter that keeps everything

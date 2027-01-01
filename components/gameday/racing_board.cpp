@@ -42,6 +42,7 @@ void GamedayComponent::load_boards_() {
 void GamedayComponent::set_board_driver_(BoardData &d, const ::espn::BoardDriver &driver) {
   if (driver.id == d.driver.id && strcmp(driver.name, d.driver.name) == 0)
     return;
+  this->sport_unhold_();
   d.driver = driver;
   d.driver_pref.save(&d.driver);
   ESP_LOGI(TAG, "%s: following %s", d.week.series->title, driver.id != 0 ? driver.name : "nobody");
@@ -73,6 +74,11 @@ static_assert(::espn::kBoardRunMs >= 4 * ::espn::kBoardViewMs, "a result needs t
   for (uint8_t i = 0; i < ::espn::kBoards; i++) {
     const BoardData &d = this->boards_.of[i];
     on[i] = ::espn::board_on_for(d.week, d.clock.shown, tnow, this->board_follows_(d), golf);
+    // A press on the remote took this race down, or its reads have stopped
+    if (!::espn::sport_free(this->sport_.held, ::espn::kHeldBoards + i,
+                            ::espn::f1_session_id(d.week, tnow, this->board_follows_(d)), this->sport_.on,
+                            d.series().chip, now))
+      on[i] = ::espn::BoardOn::NO;
     away[i] = d.clock.drawn_ms == 0 ? UINT32_MAX : now - d.clock.drawn_ms;
     run[i] = d.clock.run_ms;
   }

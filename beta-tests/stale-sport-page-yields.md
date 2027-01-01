@@ -1,0 +1,1 @@
+- bench [espn-down]: With a followed golfer on the course, cut golf's reads alone. An hour later the Scoreboard is back on the owner's team, and the Golf page returns once the reads work

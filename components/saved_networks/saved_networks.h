@@ -88,6 +88,10 @@
 #include "setup_network.h"
 #include "setup_window.h"
 
+namespace wifi_list {
+enum class HandedBack : uint8_t;  // components/improv_ble/app_handover.h
+}  // namespace wifi_list
+
 namespace esphome {
 namespace saved_networks {
 
@@ -130,6 +134,16 @@ enum class Forgot : uint8_t {
   STAYS,      // taken off the list; the panel stays where it is
   LEAVES,     // taken off the list, and the panel leaves it for the rest
 };
+
+// Who is at the panel to put it on a network. Setup after "Reset Wi-Fi" is
+// in_setup()'s.
+struct AtSetup {
+  bool app;      // the app is connected over Bluetooth or handing over a network
+  bool pressed;  // a press of the top button has setup open
+  bool hotspot;  // a phone is on the panel's hotspot
+  bool any() const { return this->app || this->pressed || this->hotspot; }
+};
+AtSetup at_setup();  // main loop only
 
 // What add() did.
 enum class AddResult {
@@ -315,7 +329,7 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
 
  protected:
   bool apply_();  // hands the list to the Wi-Fi component (false: nothing saved); main loop only
-  bool app_gave_up_();  // improv_ble's hand-back after a failed setup; main loop only
+  wifi_list::HandedBack app_gave_up_();  // improv_ble's hand-back after a failed setup; main loop only
   void app_joined_();  // a setup from the app joined, and its save narrowed the live list; main loop only
   void save_();   // main loop only
   // note_connected() once it knows the network the driver joined. narrowed:

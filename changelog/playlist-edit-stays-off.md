@@ -1,0 +1,1 @@
+- fix: 📋 Adding or removing a sport or a team in the playlist that's playing no longer turns on a panel you turned off

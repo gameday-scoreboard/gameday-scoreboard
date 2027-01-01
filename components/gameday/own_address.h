@@ -19,6 +19,12 @@ namespace espn {
 static constexpr size_t kAddrMax = 31;
 // How often a saved name that something else on the network has is tried again.
 static constexpr uint32_t kAddrRetryMs = 5 * 60 * 1000;
+// Two panels that start together both find a name free, so each asks once more,
+// at a time of its own this long after it began to answer. mDNS drops an answer
+// for a name the panel answers to itself (mdns_receive.c of esp-mdns 1.16.1),
+// so the panel stops answering while it asks. The first one to ask hears the
+// other, and leaves the name to it.
+static constexpr uint32_t kAddrCheckMs = 5 * 1000, kAddrCheckSpreadMs = 30 * 1000;
 
 // Lower case, with the spaces around it and a typed ".local" taken off.
 inline std::string addr_clean(const std::string &typed) {
@@ -62,11 +68,44 @@ struct OwnAddress {
   bool answering{false};        // the panel answers to saved
   bool unsaved{false};          // the flash didn't take the last change, so saved stands
   uint32_t taken_ms{0};         // when saved_taken was last found
+  bool checked{false};          // it asked once more on this network (kAddrCheckMs)
+  uint32_t answer_ms{0};        // when it began to answer to saved
+  uint32_t check_in{0};         // and how long after that it asks once more
+  char gone[kAddrMax + 1]{};    // a name mDNS had no memory to take off, "" for none
 };
 
 inline void addr_copy(char (&to)[kAddrMax + 1], const char *from) {
   strncpy(to, from, kAddrMax);
   to[kAddrMax] = '\0';
+}
+
+// The panel answers to saved from now on.
+inline void addr_answers(OwnAddress &a, uint32_t now, uint32_t random) {
+  a.answering = true;
+  a.saved_taken = false;
+  a.answer_ms = now;
+  a.check_in = kAddrCheckMs + random % kAddrCheckSpreadMs;
+}
+
+// Time to stop answering to saved and ask once more (addr_check). A name the
+// owner is waiting on goes first.
+inline bool addr_check_due(const OwnAddress &a, uint32_t now) {
+  return a.answering && !a.checked && now - a.answer_ms >= a.check_in &&
+         (a.wanted[0] == '\0' || a.wanted_taken || a.unsaved);
+}
+
+// The panel stopped answering to saved, to ask once more.
+inline void addr_check(OwnAddress &a) {
+  a.answering = false;
+  a.checked = true;
+}
+
+// The name to take off again, "" for none. One the panel answers to once more
+// stays.
+inline const char *addr_to_drop(OwnAddress &a) {
+  if (a.answering && strcmp(a.gone, a.saved) == 0)
+    a.gone[0] = '\0';
+  return a.gone;
 }
 
 // What the device page and the apps are told, about wanted while there is
@@ -114,6 +153,7 @@ inline const char *addr_to_ask(const OwnAddress &a, uint32_t now) {
 // is to be asked again, as after a start.
 inline void addr_left(OwnAddress &a) {
   a.answering = false;
+  a.checked = false;
   a.saved_taken = false;
 }
 

@@ -511,6 +511,14 @@ inline bool pending_before(const Pending &a, const Pending &b) {
 // The pregame scoreboard card for a game later today, away side as "team".
 GameSnapshot pending_snapshot(const Pending &p);
 
+namespace detail {
+// ESPN's college hockey events and day lists can spell a school out where its
+// team list has a short form ("STONEHILL", "STO" in the list, Dec 2026). Five
+// letters is the most the label under a logo holds, so a longer one takes the
+// team table's.
+void college_abbr(uint32_t id, std::string &abbr);
+}  // namespace detail
+
 struct TickerOptions {
   bool clock{true};
   bool down_distance{true};   // football
@@ -565,8 +573,9 @@ std::string season_url(League league, uint32_t espn_id, bool results);
 std::string season_post_url(League league, uint32_t espn_id);
 // time_tbd: kickoff_epoch is a TBD game's midnight Eastern placeholder.
 std::string scoreboard_url(League league, uint32_t group, int64_t kickoff_epoch, bool time_tbd = false);
-// Every game of the day for one league. top25: men's college basketball
-// reads only ESPN's Top 25 slate (the no-team panel), not all of Division I.
+// Every game of the day for one league. top25: college basketball
+// (top25_slate_league) reads only ESPN's Top 25 slate (the no-team panel),
+// not all of Division I.
 // group: college football's group in place of every FBS game (80), 81 for
 // the FCS; 0 for the usual read.
 std::string scan_url(League league, int64_t now_epoch, bool top25 = false, uint32_t group = 0);

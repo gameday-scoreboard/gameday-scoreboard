@@ -646,6 +646,37 @@ static void test_frames() {
           same = same && a.at(x, y) == b.at(x, y);
       CHECK(same);
     }
+    // Ten or more scores: the first ones only tick past, and each still
+    // counts to its own score before the next takes over
+    CatchUp many = c;
+    many.n = 0;
+    for (int i = 0; i < kCatchNamed + 3; i++) {
+      MissedScore &m = many.score[many.n++];
+      m = c.score[0];
+      m.period = 1;
+      m.left = 800 - i * 40;
+      m.ours = true;
+      m.points = 7;
+      m.us = many.from_us + 7 * (i + 1);
+      m.them = many.from_them;
+    }
+    for (int i = 0; i < 3; i++) {
+      // The panel's last frame of it at the latest, and the same score still
+      // up from a list where nothing has to count
+      const uint32_t ms = kCatchOpenMs + (i + 2) * kCatchQuickMs - kCatchFrameMs;
+      CatchUp still = many;
+      still.score[i].points = 0;
+      CHECK(catch_at(many.n, ms).done == i + 1);
+      Screen a(z.w, z.h), b(z.w, z.h);
+      GamesCanvas ac = a.canvas(), bc = b.canvas();
+      catch_draw(ac, many, ms, none);
+      catch_draw(bc, still, ms, none);
+      bool same = true;
+      for (int y = p.num_y; y < p.num_y + p.num.h; y++)
+        for (int x = 0; x < z.w; x++)
+          same = same && a.at(x, y) == b.at(x, y);
+      CHECK(same);
+    }
     // The words fit: nothing touches the edges of their row
     for (int i = 0; i < c.n; i++) {
       Screen f(z.w, z.h);

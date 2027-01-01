@@ -9,6 +9,7 @@
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 #include "golf.h"
@@ -72,12 +73,13 @@ inline bool f1_on_for(const F1Weekend &w, int64_t now, bool follows_driver) {
 // Golf: a round is being played and a golfer the owner follows is seen on the
 // course: started the round (thru 1 to 17) and not cut or out. This wakes the
 // panel and keeps a dimmed night bright, so on a tour that lists no holes
-// (golf_lists_holes) neither happens.
+// (golf_lists_holes) only a playoff does that.
 inline bool golf_on_course(const GolfBoard &b) {
   if (!b.valid || !b.round_live)
     return false;
+  // A playoff lists no holes on any tour: a golfer in it counts throughout
   for (const GolfRow &r : b.rows)
-    if (r.favorite && r.gone == GolfGone::NO && r.thru >= 1 && r.thru < 18)
+    if (r.favorite && r.gone == GolfGone::NO && (r.in_playoff || (r.thru >= 1 && r.thru < 18)))
       return true;
   return false;
 }
@@ -97,7 +99,7 @@ inline bool golf_lists_holes(const GolfBoard &b) {
 
 // Golf's page for a golfer the owner follows: while they are on the course,
 // or for the whole round where the tour lists no holes, since nothing says
-// when they finish. Not for a playoff there, which most of the field isn't in.
+// when they finish. A playoff there is only for the golfers in it.
 inline bool golf_on_for(const GolfBoard &b) {
   if (golf_on_course(b))
     return true;
@@ -358,6 +360,14 @@ struct GolfLook {
   bool known{true};   // every tour was read lately enough to tell, on a dark screen
   bool fresh{false};  // on, by a leaderboard that isn't old (kGolfOldSecs)
   bool mine{false};   // due, by one that isn't
+
+  void add(const GolfLook &tour) {
+    this->on = this->on || tour.on;
+    this->due = this->due || tour.due;
+    this->known = this->known && tour.known;
+    this->fresh = this->fresh || tour.fresh;
+    this->mine = this->mine || tour.mine;
+  }
 };
 // live: by the Golf chip, not the followed golfers. ok_ms and now_ms: as for
 // sport_read_known. now: the clock.
@@ -381,9 +391,9 @@ inline void golf_look(GolfLook &g, const GolfBoard &b, bool live, bool dark, uin
 // the session or bout, 0 for none due. Golf has no id to tell one golfer's
 // round from another's, so 1. mine: the one on has a driver, golfer or fighter
 // the owner follows, not only a chip. fresh: by a read recent enough to keep a
-// dimmed night bright and an update waiting. After the game and the wake don't
-// ask: a panel they turned off over failing reads wouldn't come back for the
-// rest of the race.
+// dimmed night bright, an update waiting and the page up (sport_shows). After
+// the game and the wake don't ask: a panel they turned off over failing reads
+// wouldn't come back for the rest of the race.
 static_assert(kLiveSportsAll < (1u << kSportBits), "a new sport needs a place in SportsOn::event");
 inline void sport_note(SportsOn &s, uint8_t bit, bool shown, bool known, bool on, uint64_t due,
                        bool mine, bool fresh = true) {
@@ -404,6 +414,15 @@ inline void sport_note(SportsOn &s, uint8_t bit, bool shown, bool known, bool on
     if (bit == (1u << i))
       s.event[i] = due;
 }
+
+// Whether the Scoreboard may have the sport's page up: not for a race or a bout
+// whose last good read is too old, which would keep the owner's teams off with
+// a page that has nothing to show. Its reads go on with the page down, and the
+// first that works brings it back: for a race the weekend's, since its live
+// timing is read only with the page up. A result the weekend has read isn't on,
+// so it is never old. One that only the timing has goes with the weekend's old
+// reads: nothing would say when its hours are over.
+inline bool sport_shows(const SportsOn &s, uint8_t bit) { return (s.old & bit) == 0; }
 
 // sport_note for golf, whose followed golfers can be on several tours. on:
 // the page is up. known: every tour's read is recent. One tour's round can
@@ -465,6 +484,91 @@ inline bool sport_step(SportTurn &t, SportUp want, bool team_live, uint32_t now,
   return true;
 }
 
+// A press on the remote while a race, a round or a bout is on: the button's
+// own pick has the screen, and what was on doesn't take it back. A session, a
+// round or a bout that starts later comes up as ever.
+//
+// What was on is what the panel finds on within this long of the press: from
+// a picked page or a dark screen its last reads can be hours old, and the new
+// ones take a while to come in.
+constexpr uint32_t kPressLookMs = 2 * 60 * 1000;
+enum : uint8_t { kHeldF1 = 0, kHeldUfc = 1, kHeldGolf = 2, kHeldBoards = kHeldGolf + kGolfSlots };
+constexpr uint8_t kHeldMax = kHeldBoards + 2;  // F1, UFC, each golf tour, each racing board
+
+struct SportHeld {
+  std::array<uint64_t, kHeldMax> id{};  // what each place holds off, 0 for nothing
+  uint32_t at_ms{0};
+  bool look{false};   // inside kPressLookMs
+  bool golf{false};   // the button is set to golf, which then isn't held off
+  bool now{false};    // no switch has been made for the press yet: it waits for nothing
+  uint8_t alone{0};   // the favorite whose game has the board to itself, 0 for none (games_page.cpp)
+
+  void press(uint32_t ms, bool on_golf, uint8_t fav) {
+    *this = SportHeld{};
+    this->at_ms = ms;
+    this->look = this->now = true;
+    this->golf = on_golf;
+    this->alone = fav;
+  }
+  bool any() const {
+    for (uint64_t i : this->id)
+      if (i != 0)
+        return true;
+    return this->look || this->alone != 0;
+  }
+  // The session, round or bout `on` (0 for none) stays off the screen. Asked
+  // in five places a tick, so one copy of it in flash.
+  __attribute__((noinline)) bool holds(uint8_t place, uint64_t on, uint32_t ms) {
+    if (on == 0 || place >= kHeldMax)
+      return false;
+    if (this->look && ms - this->at_ms >= kPressLookMs)
+      this->look = false;
+    if (this->look && !(this->golf && place >= kHeldGolf && place < kHeldBoards))
+      this->id[place] = on;
+    return this->id[place] == on;
+  }
+};
+
+// Whether a race or a bout may have the screen: one is on (id, 0 for none), no
+// press took it down, and its reads haven't stopped. The press is asked first:
+// it holds off what was on, also when its reads come back later.
+inline bool sport_free(SportHeld &h, uint8_t place, uint64_t id, const SportsOn &s, uint8_t bit, uint32_t ms) {
+  return id != 0 && !h.holds(place, id, ms) && sport_shows(s, bit);
+}
+
+// What tells one round from the next for SportHeld, a playoff being part of
+// the round it follows.
+inline uint64_t golf_round_id(const GolfBoard &b) {
+  return ((uint64_t) b.event_id << 8) | (uint8_t) (b.playoff && b.round > 1 ? b.round - 1 : b.round) | (1ull << 63);
+}
+// sport_free for one tour's round. tour: that tour's own look, so one's failing
+// reads don't take another's round down. held: the tours a press took down.
+inline bool golf_free(SportHeld &h, uint8_t slot, const GolfBoard &b, const GolfLook &tour, uint32_t ms,
+                      uint8_t &held) {
+  if (!tour.on)
+    return false;
+  if (h.holds(kHeldGolf + slot, golf_round_id(b), ms)) {
+    held |= (uint8_t) (1u << slot);
+    return false;
+  }
+  return tour.fresh;
+}
+// And one race weekend's session from the next.
+inline uint64_t f1_session_id(const F1Weekend &w, int64_t now, bool follows_driver) {
+  if (!f1_on_for(w, now, follows_driver))
+    return 0;
+  const uint64_t comp = (uint64_t) w.s[f1_active(w, now)].comp;
+  return comp != 0 ? comp : 1;
+}
+// In Live games the UFC chip is for the whole card, so the card is held; a
+// followed fighter's bout is held on its own.
+inline uint64_t ufc_held_id(const UfcCard &c, const UfcFollow &f, uint32_t held, bool chip) {
+  if (chip)
+    return ufc_any_on(c, held) ? (1ull << 63) | c.event : 0;
+  const UfcBout *b = ufc_on_bout(c, f, held);
+  return b == nullptr ? 0 : b->id != 0 ? b->id : 1;
+}
+
 // How long a sport has had the screen in the board's place so far, 0 with the
 // board up.
 inline uint32_t sport_hid_ms(const SportTurn &t, uint32_t now) {
@@ -509,14 +613,14 @@ inline bool fx_has_screen(bool between, bool want, bool ours, bool mark) { retur
 // sees, and it uses up the message's place or a new picture's first showing.
 // They wait instead, places kept. fx_between: After the game has an effect
 // up, or its place on the board while the effect steps aside, which it does
-// for the message card alone of these (gameday.cpp, fx_between_check_).
-// keep: Keep score has the screen, over all of them.
-enum class CardTurns : uint8_t { NONE, MESSAGE, ALL };
+// for the message card and the pictures of these (gameday.cpp,
+// fx_between_check_). keep: Keep score has the screen, over all of them.
+enum class CardTurns : uint8_t { NONE, OVER_EFFECT, ALL };
 inline CardTurns card_turns(Showing showing, SportUp up, bool fx_between, bool keep = false) {
   if (keep || showing == Showing::PICKED || up != SportUp::NONE)
     return CardTurns::NONE;
   if (fx_between)
-    return CardTurns::MESSAGE;
+    return CardTurns::OVER_EFFECT;
   return showing == Showing::BOARD ? CardTurns::ALL : CardTurns::NONE;
 }
 

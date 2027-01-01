@@ -52,7 +52,7 @@ people; this file is the short version.
 
 ## Build and test
 
-- ESPHome 2026.12.2, the version CI pins (`ESPHOME_VERSION` in
+- ESPHome 2026.12.3, the version CI pins (`ESPHOME_VERSION` in
   `.github/workflows/build.yml`). Use `esphome compile
   firmware/gameday-waveshare.yaml` (and gameday.yaml) to check a change;
   `esphome config` misses C++ errors.
@@ -96,8 +96,10 @@ people; this file is the short version.
   read takes on the host (`make -C tests heap`, `tests/heap_budget.cpp`),
   against `firmware/budget.json` (its `about` text has the rules). Flash
   fails over 90% of the build's OTA slot, and needs the repo owner's
-  approval past the per-release allowance or when one PR adds more than
-  32 KB. Static internal RAM and heap have tight caps: going over fails,
+  approval when one PR adds more than 32 KB. Once the release is past its
+  flash allowance, a PR needs approval for the flash it adds itself, and
+  that approval still holds after `dev` grows (the 32 KB rule takes the
+  exact figure). Static internal RAM and heap have tight caps: going over fails,
   and raising a cap in budget.json (with the reason in `about`) needs the
   owner's approval. JSON documents fail over `json_ceiling`, or over the
   read's own `json` cap where budget.json gives one, and when one grows
@@ -330,20 +332,23 @@ over is its own PR, never a side effect of another change.
   board, Flights, Weather. A new sport or event is followed under Favorites
   or Live games and drawn by the Scoreboard, not added as a Showing option.
   CI holds a PR that adds one until the maintainers label it `showing-ok`.
-- A PR that changes what an owner sees or does adds one bullet under
-  `## Unreleased` at the top of CHANGELOG.md, in its group (`### ⚠️ Heads
-  up`, `### ✨ New` or `### 🐛 Fixes`): one short line for the owner,
-  starting with an emoji. The detail goes on the docs page. The section
-  starts with a plain summary line under 240 characters (the first PR
-  after a release writes it; a later one rewrites it when its change is
-  the bigger news), and a change to a feature that already has a line
+- A PR that changes what an owner sees or does adds one line in a new file,
+  `changelog/<branch>.md` (`changelog/README.md`): `- new: ...`, `- fix: ...`
+  or `- heads-up: ...`, short, for the owner, starting with an emoji after
+  the colon. The detail goes on the docs page. The release's plain summary,
+  240 characters in all, comes from the files' `- summary: ...` lines: add
+  one when the change is among the release's biggest news or when there is
+  none yet, and take out one that is smaller news if it doesn't fit. A
+  change to a feature that already has a line
   updates that line instead of adding another; a fix to something that
   hasn't shipped changes no line, or that feature's line. CI's "Changelog ready to
   release" job checks this on PRs into `dev`: a PR touching `firmware/`
-  or `components/` changes Unreleased unless its description has `No
+  or `components/` adds or changes a line unless its description has `No
   owner-visible change, no docs: <why>` or `No changelog line: <why>`.
-  Never edit a released section or the version number; the maintainers
-  rename `## Unreleased` and set the version when a release goes out.
+  Never add a line to CHANGELOG.md or edit the version number; the
+  maintainers move the lines there and set the version when a release goes
+  out. A line still under its `## Unreleased` is changed by moving it to
+  your file (`changelog/README.md`).
 - A change an owner or DIY builder can see or do comes with its docs
   page, updated or added under `docs/wiki/src/content/docs/` in the same
   PR. CI's "Docs updated" job fails a PR into `dev` that touches
