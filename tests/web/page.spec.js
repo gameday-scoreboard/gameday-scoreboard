@@ -123,6 +123,14 @@ const deviceState = async (request) => (await request.get("/gameday/state")).jso
 const entityPosts = async (request) =>
   (await (await request.get("/_log")).json()).filter((p) => !p.path.startsWith("/gameday/")).map((p) => ({ path: p.path, q: p.q }));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// The panel's answer to the page's next save of a setting: its HTTP status.
+// Ask before the tap. A save only shows in the mock's log when it arrives, so
+// a reset right after expectSet can still catch it unanswered: it fails under
+// the new fail list, and the page's second try lands among the test's next steps.
+const saveAnswer = (page, key) => page.waitForResponse((r) => {
+  const u = new URL(r.url());
+  return u.pathname === "/gameday/set" && u.searchParams.has(key);
+}).then((r) => r.status());
 
 // A busy panel answers late. Each /gameday/state read is taken when it
 // arrives and handed to the page `ms` later, so a read that left before a tap
@@ -9196,16 +9204,22 @@ test("a town typed and not looked up yet outlasts a setting changed beside it an
   await open(page, "display/weather");
   await expect(town).toHaveValue("Coppell");
   await town.fill("Dallas");
+  const unit = saveAnswer(page, "wxunit");
   await page.locator("#wxpUnitChips .chip", { hasText: "°C" }).click();
+  expect(await unit).toBe(200);
   await expectSet(request, { wxunit: "2" });
   await expect(town).toHaveValue("Dallas");
 
   await reset(request, { wxon: true, town: "Coppell" }, ["set"]);
+  const refused = saveAnswer(page, "town");
   await page.locator("#townGo").click();
+  expect(await refused).toBe(500);
   await expect(page.locator("#toast")).toHaveText(FAILED);
   await expect(town).toHaveValue("Dallas");
   await reset(request, { wxon: true, town: "Coppell" });
+  const saved = saveAnswer(page, "town");
   await page.locator("#townGo").click();
+  expect(await saved).toBe(200);
   await expectSet(request, { town: "Dallas" });
 
   // A town set somewhere else still shows
@@ -9222,16 +9236,22 @@ test("flights: a receiver address typed and not saved yet outlasts a setting cha
   await open(page, "display/flights");
   await rx.fill("192.168.1.50");
   await open(page, "display/flights");
+  const looks = saveAnswer(page, "fllooks");
   await page.locator("#flLookChips .looktile").nth(3).click();
+  expect(await looks).toBe(200);
   await expectSet(request, { fllooks: "radar,around,board,tilted,ride,night,globe" });
   await expect(rx).toHaveValue("192.168.1.50");
 
   await reset(request, flTown, ["set"]);
+  const refused = saveAnswer(page, "flrx");
   await page.locator("#flRxSave").click();
+  expect(await refused).toBe(500);
   await expect(page.locator("#toast")).toHaveText(FAILED);
   await expect(rx).toHaveValue("192.168.1.50");
   await reset(request, flTown);
+  const saved = saveAnswer(page, "flrx");
   await page.locator("#flRxSave").click();
+  expect(await saved).toBe(200);
   await expectSet(request, { flrx: "192.168.1.50" });
 
   await request.post("/gameday/set?flrx=192.168.1.60");
