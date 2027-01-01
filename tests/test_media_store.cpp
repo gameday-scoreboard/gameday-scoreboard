@@ -952,6 +952,63 @@ static void test_time() {
   CHECK(is(turn(hour, at(1035), false, two, 3), Do::LATE, 92));
   CHECK(is(turn(hour, at(1079), true, two, 3), Do::NONE, 0));
 
+  // A picture whose file doesn't start to load is put back: the same one
+  // is due again once a 5 s hold is over, with the screen not free until
+  // then. Twelve tries in all (kLibTimeTries, a minute), then it waits a
+  // day and the minute's next picture is tried.
+  LibTime again;
+  CHECK(is(turn(again, at(1019), true), Do::NONE, 0));
+  CHECK(is(turn(again, at(1020), true), Do::SHOW, 81));
+  CHECK(again.put_back(1000));
+  CHECK(again.holding(1000) && again.holding(5999));
+  CHECK(is(turn(again, at(1020), false), Do::WAIT, 81));
+  CHECK(!again.holding(6000) && !again.holding(6001));
+  CHECK(is(turn(again, at(1020), true), Do::SHOW, 81));
+  for (int tries = 3; tries <= 12; tries++) {
+    CHECK(again.put_back(6000));
+    CHECK(is(turn(again, at(1020), true), Do::SHOW, 81));
+  }
+  CHECK(!again.put_back(70000));  // the twelfth didn't load either
+  CHECK(!again.holding(70000));
+  CHECK(is(turn(again, at(1021), true), Do::SHOW, 83));  // the other one on 5:00 PM, a minute on
+  CHECK(is(turn(again, at(1021), true), Do::NONE, 0));
+  // The next day it has its twelve again.
+  CHECK(is(turn(again, at(1020, 1), true), Do::SHOW, 81));
+  for (int tries = 2; tries <= 12; tries++) {
+    CHECK(again.put_back(0));
+    CHECK(is(turn(again, at(1020, 1), true), Do::SHOW, 81));
+  }
+  CHECK(!again.put_back(0));
+  // A second picture on the minute has its own tries after the first loaded late.
+  LibTime both;
+  CHECK(is(turn(both, at(1019), true), Do::NONE, 0));
+  CHECK(is(turn(both, at(1020), true), Do::SHOW, 81));
+  for (int tries = 2; tries <= 12; tries++) {
+    CHECK(both.put_back(0));
+    CHECK(is(turn(both, at(1020), true), Do::SHOW, 81));
+  }
+  CHECK(is(turn(both, at(1020), true), Do::SHOW, 83));  // 81 loaded on its twelfth
+  for (int tries = 2; tries <= 12; tries++) {
+    CHECK(both.put_back(0));
+    CHECK(is(turn(both, at(1020), true), Do::SHOW, 83));
+  }
+  CHECK(!both.put_back(0));
+  // Put back with its minute nearly five old: let go at five like any other.
+  LibTime slow;
+  CHECK(is(turn(slow, at(1019), true), Do::NONE, 0));
+  CHECK(is(turn(slow, at(1024), true), Do::SHOW, 81));
+  CHECK(slow.put_back(0));
+  CHECK(is(turn(slow, at(1024), false), Do::WAIT, 81));
+  CHECK(is(turn(slow, at(1025), true), Do::LATE, 81));
+  CHECK(is(turn(slow, at(1025), true), Do::LATE, 83));
+  // The hold is counted over the millisecond clock's wrap.
+  LibTime wrap;
+  CHECK(is(turn(wrap, at(1020), true), Do::SHOW, 81));
+  CHECK(wrap.put_back(0xFFFFF000u));  // 5,000 ms on is 0x388 past the wrap
+  CHECK(wrap.holding(0xFFFFFFFFu) && wrap.holding(0x387u));
+  CHECK(!wrap.holding(0x388u));
+  CHECK(!wrap.holding(0xFFFFF000u));  // over is over: a later reading doesn't bring it back
+
   // The wait runs on over midnight at a month's end: 11:59 PM on January
   // 31, held up, still plays at 12:02 AM.
   LibItem last[1] = {timed(95, LIB_TIME, 1439)};

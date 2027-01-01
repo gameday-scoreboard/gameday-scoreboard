@@ -374,14 +374,19 @@ bool GamedayComponent::library_time_tick_(bool covered, bool busy) {
   for (int i = 0; i < 4; i++) {
     ::espn::LibTime::Turn turn;
     LibItem timed;
-    if (!this->media_->try_time_turn(v->time, at, !busy, turn, timed))
+    const uint32_t now = millis();
+    if (!this->media_->try_time_turn(v->time, at, !busy && !v->time.holding(now), turn, timed))
       return false;  // the list is being saved: at the next tick
     char clock[12];
     ::espn::lib_clock_text(turn.minute, clock, sizeof(clock));
     if (turn.what == ::espn::LibTime::Do::SHOW) {
-      // One that doesn't load is passed over: the minute's next picture is tried.
+      // One whose file doesn't start to load is tried again for a minute,
+      // then passed over: the minute's next picture is tried.
       if (this->library_now_(timed.id))
         ESP_LOGI(TAG, "A time of day: %s, \"%s\" (%u) is on its way", clock, timed.name, (unsigned) timed.id);
+      else if (v->time.put_back(now))
+        ESP_LOGW(TAG, "A time of day: %s, \"%s\" (%u) didn't load, trying again", clock, timed.name,
+                 (unsigned) timed.id);
       else
         ESP_LOGW(TAG, "A time of day: %s, \"%s\" (%u) didn't load, it waits a day", clock, timed.name,
                  (unsigned) timed.id);

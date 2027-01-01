@@ -462,6 +462,11 @@ inline int32_t lib_day_number(int year, unsigned month, unsigned day) {
 // from nowhere. Main loop only; the list it reads is the store's, under
 // its lock (MediaStore::try_time_turn).
 constexpr int32_t kLibTimeLate = 5;  // minutes a picture has to come up in
+// A picture whose file doesn't start to load at its turn (PSRAM short for a
+// moment) is tried again kLibTimeRetryMs later, kLibTimeTries times in all:
+// a minute, so the minute's next picture still has most of its own wait.
+constexpr uint32_t kLibTimeRetryMs = 5 * 1000;
+constexpr uint8_t kLibTimeTries = 12;
 struct LibTime {
   // The minute being looked at, counted in local time from 1970:
   // lib_day_number() * kLibMinutes + the minute of the day. -1 until the
@@ -469,6 +474,13 @@ struct LibTime {
   int32_t cur{-1};
   int32_t last{-1};   // the clock at the last step, counted the same way
   uint32_t after{0};  // the last of that minute's pictures dealt with, 0 before the first
+  // For put_back(): after as it was ahead of the last SHOW, the picture that
+  // SHOW gave and the tries it has had, and the hold before its next one.
+  uint32_t before{0};
+  uint32_t try_id{0};
+  uint8_t tries{0};
+  bool held{false};
+  uint32_t hold_ms{0};
 
   enum class Do : uint8_t { NONE, WAIT, SHOW, LATE };
   struct Turn {
@@ -489,9 +501,10 @@ struct LibTime {
     if (this->last < 0 || this->last - now > kLibTimeLate || now - this->last > 2 * kLibTimeLate) {
       this->cur = now;
       this->after = 0;
+      this->try_id = 0;
     }
     this->last = now;
-    for (; this->cur <= now; this->cur++, this->after = 0) {
+    for (; this->cur <= now; this->cur++, this->after = 0, this->try_id = 0) {
       const uint16_t minute = (uint16_t) (this->cur % kLibMinutes);
       const int k = lib_time_next(items, n, this->after, minute);
       if (k < 0)
@@ -502,10 +515,33 @@ struct LibTime {
       }
       if (!free)
         return {Do::WAIT, k, minute};
+      if (this->try_id != items[k].id) {
+        this->try_id = items[k].id;
+        this->tries = 0;
+      }
+      this->before = this->after;
       this->after = items[k].id;
       return {Do::SHOW, k, minute};
     }
     return {Do::NONE, -1, 0};
+  }
+  // The picture the last SHOW gave didn't start to load. True: it is due
+  // again once holding() is over. False: it has had its kLibTimeTries, so it
+  // waits a day and the minute's next picture is tried.
+  bool put_back(uint32_t now_ms) {
+    if (++this->tries >= kLibTimeTries)
+      return false;
+    this->after = this->before;
+    this->held = true;
+    this->hold_ms = now_ms + kLibTimeRetryMs;
+    return true;
+  }
+  // Whether a put back picture's next try still waits: the screen isn't
+  // free for turn() until then.
+  bool holding(uint32_t now_ms) {
+    if (this->held && (int32_t) (now_ms - this->hold_ms) >= 0)
+      this->held = false;
+    return this->held;
   }
 };
 
