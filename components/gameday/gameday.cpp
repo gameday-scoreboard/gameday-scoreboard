@@ -10224,7 +10224,7 @@ uint8_t GamedayComponent::fl_due_() {
   if (!this->fl_receiver_()) {
     const bool waiting = this->fl_fail_ms_ != 0 && now - this->fl_fail_ms_ < this->fl_backoff_ms_;
     const uint32_t gap = ::espn::fl_lol_gap_ms(this->fl_.every, this->fl_.key[0] != '\0', this->fl_on_);
-    if (!waiting && ::espn::fl_lol_due(this->fl_lol_at_, millis_64(), gap))
+    if (::espn::fl_lol_read_now(this->fl_fail_ms_ != 0, waiting, this->fl_lol_at_, millis_64(), gap))
       return 2;
   }
   if (!this->fl_on_)

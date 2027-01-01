@@ -92,7 +92,7 @@ If one of those starts while the plane is up, the plane makes way at once. While
 
 Each plane takes over once in 12 hours, so a helicopter that circles all afternoon shows once, and a plane that already had its banner on Flights doesn't come back on another page. At most 3 planes take over in an hour.
 
-To spot one, the panel keeps reading the planes near home while another page is up: every 10 seconds from your own [ADS-B receiver](#faster-updates), or every 5 minutes from adsb.lol without one. A plane can cross your sky in less than 5 minutes, so without a receiver the panel misses some. In **Favorite teams**, with Clock, Effects or the Smart board kept up, it also reads when your teams play, so it knows to stay out of the way.
+To spot one, the panel keeps reading the planes near home while another page is up: every 10 seconds from your own [ADS-B receiver](#faster-updates), or every 5 minutes from adsb.lol without one (as often as **Read adsb.lol every** says, if you set that longer than 5 minutes). A plane can cross your sky in less than 5 minutes, so without a receiver the panel misses some. In **Favorite teams**, with Clock, Effects or the Smart board kept up, it also reads when your teams play, so it knows to stay out of the way.
 
 ## When the sky is empty
 
@@ -117,8 +117,8 @@ On a screen two panels wide or bigger, the bottom line also says what the planes
 Instead of a plane, the panel shows a message when it has none to show:
 
 - **Looking for planes**: the first read hasn't come back yet.
-- **No planes within 10 mi**: nothing is flying within your **Within** distance right now. Planes on the ground show only when nothing is in the air. With **Look farther out**, this shows until the next read, 3 minutes at most, has looked farther.
-- **Quiet sky**, **Looking out 50 mi**: no plane is within your distance, and the next read, within 3 minutes, looks out to 50 miles.
+- **No planes within 10 mi**: nothing is flying within your **Within** distance right now. Planes on the ground show only when nothing is in the air. With **Look farther out**, this shows until the next read has looked farther: 3 minutes at most, unless you set **Read adsb.lol every** longer.
+- **Quiet sky**, **Looking out 50 mi**: no plane is within your distance, and the next read looks out to 50 miles: within 3 minutes, unless you set **Read adsb.lol every** longer.
 - **Quiet sky**, **No planes within 50 mi**: looking farther out found no plane either.
 - **Can't reach flight data**: the panel couldn't read the planes. It keeps trying.
 - **Flight data paused**: the free daily limit is used up (see below). The line under it says when it comes back.
@@ -129,7 +129,7 @@ Plane positions come from [adsb.lol](https://www.adsb.lol), a free, community-ru
 
 If Flights is useful to you, please support them: [sponsor adsb.lol](https://www.adsb.lol/sponsor), or [share your own ADS-B receiver](https://www.adsb.lol/docs/get-started/introduction) with its network.
 
-The panel reads planes only while Flights is on screen and the panel is lit, or, with **Rare planes** on **Take the panel**, every 5 minutes with another page up. Without a key, adsb.lol allows 500 reads a day for each home internet connection. At one read every 3 minutes, a panel with Flights on screen all day uses 480 of them, so the planes last the whole day, and it never reads sooner than that when Flights takes turns with other pages. Other panels and devices in your home that use adsb.lol count toward the same 500. If they run out, the panel shows **Flight data paused** until adsb.lol's day starts over at midnight UTC.
+The panel reads planes only while Flights is on screen and the panel is lit, or, with **Rare planes** on **Take the panel**, every 5 minutes with another page up, or as often as **Read adsb.lol every** says if that is longer. Without a key, adsb.lol allows 500 reads a day for each home internet connection. At one read every 3 minutes, a panel with Flights on screen all day uses 480 of them, so the planes last the whole day, and it never reads sooner than that when Flights takes turns with other pages. Other panels and devices in your home that use adsb.lol count toward the same 500. If they run out, the panel shows **Flight data paused** until adsb.lol's day starts over at midnight UTC.
 
 ### More than one panel
 
@@ -143,7 +143,7 @@ Every panel in your home shares the 500 reads, so with more than one on Flights,
 | 4 | 12 min |
 | 5 | 15 min |
 
-The planes keep moving between reads, however long you pick. A panel that reads your own ADS-B receiver doesn't count. The [local API](/using/local-api/) takes any whole number of minutes from 3 to 30.
+The planes on screen keep moving between reads, but a new plane shows only at the next read, and a fast one can fly out of your distance before then. So the longer you pick, the more often the page shows fewer planes than are really up, or none for a while. A panel that reads your own ADS-B receiver doesn't count. The [local API](/using/local-api/) takes any whole number of minutes from 3 to 30.
 
 A route is looked up once for the plane the page is about (the nearest plane while it looks farther out) and kept for 3 hours.
 

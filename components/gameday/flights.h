@@ -65,7 +65,8 @@ constexpr uint8_t kFlRadiusKm[kFlRadiusSteps] = {10, 15, 25, 40, 80};
 // The flevery setting: adsb.lol is read every flevery minutes, 3 unless the owner picked more:
 // it allows 500 reads a day for a home's internet connection without a key,
 // and 480 at 3 minutes last the whole day. A home with more than one panel
-// on Flights shares the 500, so its owner sets 3 minutes for each panel. A
+// on Flights shares the 500, so its owner sets each panel to 3 minutes times
+// the number of panels: 6 on each of two, 9 on each of three. A
 // free key allows 1,000, so with one the reads come twice as often.
 constexpr uint8_t kFlEveryMin = 3;
 constexpr uint8_t kFlEveryMax = 30;

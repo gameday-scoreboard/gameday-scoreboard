@@ -154,6 +154,18 @@ static void test_read_pace() {
   // Down all day with the watch on: every 5 minutes, 288.
   CHECK_EQ(lol_reads_in_a_day(3, false, 0, 1, true), 288u);
 
+  // A failed read is tried again when its own wait is over, not a gap
+  // later: the planes of the read before are still drawn then.
+  CHECK(!fl_lol_read_now(true, true, 1000, 1000 + 10000, 180000));
+  CHECK(fl_lol_read_now(true, false, 1000, 1000 + 20000, 180000));
+  CHECK(20000u < fl_stale_ms(false, 3, false) - fl_lol_gap_ms(3, false, true));
+  // A refusal's long wait holds past the gap.
+  CHECK(!fl_lol_read_now(true, true, 1000, 1000 + 3600000, 180000));
+  // With no failure the gap decides, whatever the wait flag says.
+  CHECK(!fl_lol_read_now(false, false, 1000, 1000 + 179999, 180000));
+  CHECK(fl_lol_read_now(false, false, 1000, 1000 + 180000, 180000));
+  CHECK(fl_lol_read_now(false, false, 0, 1000, 180000));
+
   // The planes stay on screen until the next read is in: a read is drawn for
   // its gap and 90 s more, whatever the minutes. The receiver's keeps 150 s.
   for (int every = 0; every <= 31; every++) {

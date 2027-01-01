@@ -1153,7 +1153,7 @@ document.body.innerHTML = `
 <div class="chips pgchips" id="flRadChips" role="group" aria-label="Within"></div>
 <div class="pgsub" id="flRareSub">Rare planes</div>
 <div class="chips pgchips" id="flRareChips" role="group" aria-label="Rare planes"></div>
-<p class="hint" id="flTakeHint" hidden>Shows a rare plane over any screen for 20 seconds, up to 3 times an hour. Never during your teams' games, and never in Live games or a sport playlist while you have a favorite team. To spot one, the panel reads your own receiver every 10 seconds, or adsb.lol every 5 minutes without one.</p>
+<p class="hint" id="flTakeHint" hidden>Shows a rare plane over any screen for 20 seconds, up to 3 times an hour. Never during your teams' games, and never in Live games or a sport playlist while you have a favorite team. To spot one, the panel reads your own receiver every 10 seconds, or adsb.lol every 5 minutes without one, or as often as <b>Read adsb.lol every</b> says when that is longer.</p>
 <div class="pgsub" id="flKindSub">Which planes</div>
 <div class="chips pgchips" id="flKindChips" role="group" aria-label="Which planes"></div>
 <p class="hint" id="flRareHint">Notable adds NASA and government planes and standouts like the A380 and 747.</p>
@@ -1176,7 +1176,7 @@ document.body.innerHTML = `
 <div class="ctl" id="flKeySet" hidden><label>Key saved</label><button class="btn" id="flKeyClear">Clear</button></div>
 <div class="pgsub" id="flEverySub">Read adsb.lol every</div>
 <div class="chips pgchips" id="flEveryChips" role="group" aria-label="Read adsb.lol every"></div>
-<p class="hint" id="flEveryHint">adsb.lol gives your home 500 free reads a day, shared by every panel on Flights. One panel: 3 minutes lasts all day. Two panels: 6 minutes on each. Three: 9. With a key, the panel reads twice as often as you pick here. Planes keep moving between reads.</p>
+<p class="hint" id="flEveryHint">adsb.lol gives your home 500 free reads a day, shared by every panel on Flights. One panel: 3 minutes lasts all day. Two panels: 6 minutes on each. Three: 9. With a key, the panel reads twice as often as you pick here. Planes keep moving between reads, and a new one shows at the next read.</p>
 <p class="hint">Map data in Night map, Ride along and All around you: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>.</p>
 <p class="hint">Plane data from adsb.lol (ODbL) and routes from adsbdb, both free community services. If you enjoy this, please support them:</p>
 <p class="hint"><a href="https://www.adsb.lol/sponsor" target="_blank" rel="noopener">Sponsor adsb.lol</a> &middot; <a href="https://www.adsb.lol/docs/get-started/introduction" target="_blank" rel="noopener">Share your receiver</a></p>
@@ -3615,8 +3615,16 @@ const clkLook = chipRow($("#clkLookChips"),
 () => S.clklook || 0, (v) => setGD({ clklook: v }));
 const flEmptyHome = chipRow($("#flEmptyChips"), [[0, "Look farther out"], [1, "Show the weather"], [2, "Show the clock"]],
 () => S.flempty || 0, (v) => setGD({ flempty: v }));
-const flEveryHome = chipRow($("#flEveryChips"), [3, 6, 9, 12, 15].map((m) => [m, m + " min"]),
-() => S.flevery || 3, (v) => setGD({ flevery: v }));
+let flEveryList = "", flEveryPaint = () => {};
+const flEveryHome = () => {
+const now = S.flevery || 3, base = [3, 6, 9, 12, 15];
+const list = base.includes(now) ? base : base.concat(now).sort((a, b) => a - b);
+if (list.join() !== flEveryList) {
+flEveryList = list.join();
+flEveryPaint = chipRow($("#flEveryChips"), list.map((m) => [m, m + " min"]), () => S.flevery || 3, (v) => setGD({ flevery: v }));
+}
+flEveryPaint();
+};
 let flRadHome = null, flRadUnit = "";
 let flRareHome = null, flRareTake;
 const flKindHome = chipRow($("#flKindChips"), [[1, "Military"], [0, "Notable"]], () => S.flkind || 0, (v) => setGD({ flkind: v }));

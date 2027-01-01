@@ -69,6 +69,14 @@ inline uint32_t fl_lol_gap_ms(uint8_t every, bool key, bool on) {
 inline bool fl_lol_due(uint64_t last_ms, uint64_t now_ms, uint32_t gap_ms) {
   return last_ms == 0 || now_ms - last_ms >= gap_ms;
 }
+// Whether to read adsb.lol now. After a failed read (failing) the failure's
+// own wait decides (waiting: it still runs), so one dropped read is tried
+// again in seconds and not a whole gap later, when the planes would have
+// gone stale. The wait doubles with each failure and a refusal carries
+// adsb.lol's own, so this doesn't spend the day's reads. Otherwise the gap.
+inline bool fl_lol_read_now(bool failing, bool waiting, uint64_t last_ms, uint64_t now_ms, uint32_t gap_ms) {
+  return failing ? !waiting : fl_lol_due(last_ms, now_ms, gap_ms);
+}
 // A read older than this isn't drawn: the page says it is looking, or that
 // it can't reach the data. A read and a half of the receiver's slowest, and
 // for adsb.lol the page's time between reads and 90 s more, so the planes
