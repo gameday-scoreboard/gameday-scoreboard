@@ -1346,6 +1346,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     lv_obj_t *box{nullptr}, *canvas{nullptr};
     uint16_t *px{nullptr};
     ::espn::Celebration *show{nullptr};  // the win's confetti, while it plays
+    ::espn::KeepWinFlash flash;  // the win's flash on Subtle, while it is up
   };
   KeepScreen &keep_{psram_object<KeepScreen>()};
   void load_keep_();
