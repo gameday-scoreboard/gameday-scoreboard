@@ -38,13 +38,13 @@ enum LibRule : uint8_t {
   LIB_MORNING = 4,  // takes turns from 6 AM to noon on a day a favorite plays, before kickoff
   LIB_TIME = 8,     // at a time of day (tod), once a day
   LIB_DATE = 16,    // takes turns, first, all day on a date (month, day)
-  LIB_PIN = 32,     // stays up between games, as the idle screen
+  LIB_PIN = 32,     // stays up between games, as the idle screen, in place of the cards and the turns
 };
 
 // The rules this build plays, the only ones a set may turn on. The list
 // (GET /gameday/library) sends it as "rules", so a page or an app shows a
 // switch only for a rule the panel plays.
-constexpr uint8_t kLibRulesPlayed = LIB_BETWEEN | LIB_WIN | LIB_MORNING | LIB_TIME | LIB_DATE;
+constexpr uint8_t kLibRulesPlayed = LIB_BETWEEN | LIB_WIN | LIB_MORNING | LIB_TIME | LIB_DATE | LIB_PIN;
 
 // One picture in the library, as kept in its index file (media_store.cpp).
 struct LibItem {
@@ -375,6 +375,79 @@ struct LibWin {
   }
 };
 
+// Pin as the idle screen: what the picture card does this tick.
+enum class LibPin : uint8_t {
+  TURNS,  // nothing pinned: the pictures take their turns
+  HOLD,   // one is pinned, and a game, a page, another card or a message that holds the board has the screen
+  DOWN,   // the card's picture comes down: for one of those, or it isn't pinned any more
+  KEEP,   // it stays up
+  WAIT,   // one was asked for a moment ago and none is up: its file didn't load, and the next try waits
+  LATER,  // none has loaded in a minute of tries: the turns and the cards go on until the next one
+  AGAIN,  // the only one pinned: its time is up, and it stays for another
+  SHOW,   // put next_id up
+};
+struct LibPinIn {
+  bool pinned{false};   // a picture has the rule on
+  bool on{false};       // Show between games
+  bool idle{false};     // between games with no other card up
+  bool up{false};       // the picture card's picture went up as the idle screen
+  bool shown{false};    // the picture card is up
+  uint32_t up_ms{0};    // for how long
+  uint32_t page_ms{0};  // its time on screen (lib_page_ms)
+  uint32_t next_id{0};  // the next pinned picture after the last one up (lib_next_with)
+  uint32_t shown_id{0};
+  bool shown_pinned{false};  // the picture that is up has the rule on
+  uint32_t asked_ms{0};      // since a pinned picture was last asked for (SHOW)
+  uint8_t tries{0};          // asks in a row with no pinned picture up (lib_pin_tries)
+};
+// Before a pinned picture that didn't load is tried again. Without it a file
+// that won't load would be read again four times a second.
+constexpr uint32_t kLibPinRetryMs = 10 * 1000;
+// After this many tries in a row with no pinned picture up, a minute of
+// them, the pinned pictures stop holding the board: the other pictures and the cards get their turns, and
+// one is asked for every kLibPinSlowMs. That is longer than the wait between
+// turns (kPicEveryMin), which each ask starts again.
+constexpr uint8_t kLibPinTries = 6;
+constexpr uint32_t kLibPinSlowMs = 5 * 60 * 1000;
+// A pinned picture has the picture card for as long as the screen is idle,
+// in place of the turns. Several pinned ones take turns, a stint each.
+inline LibPin lib_pin_step(const LibPinIn &in) {
+  if (!in.pinned || !in.on)
+    return !in.up ? LibPin::TURNS : in.shown ? LibPin::DOWN : LibPin::HOLD;
+  // A turn's picture still up comes down here too: nothing else takes it
+  // down while one is pinned.
+  if (!in.idle)
+    return in.shown ? LibPin::DOWN : LibPin::HOLD;
+  if (in.up && in.shown) {
+    if (in.up_ms < in.page_ms)
+      return LibPin::KEEP;
+    if (in.next_id == in.shown_id)
+      return LibPin::AGAIN;
+  }
+  if (in.tries >= kLibPinTries)
+    return in.asked_ms < kLibPinSlowMs ? LibPin::LATER : LibPin::SHOW;
+  if (!in.shown && in.asked_ms < kLibPinRetryMs)
+    return LibPin::WAIT;
+  return LibPin::SHOW;
+}
+// The pinned picture the next search starts after (lib_next_with) once the
+// step is taken: the one asked for, or the one that stays for another stint.
+// That one may still be up because the next one's file didn't load, and
+// starting after it again gives the other its try.
+inline uint32_t lib_pin_last(LibPin step, const LibPinIn &in, uint32_t last_id) {
+  return step == LibPin::SHOW ? in.next_id : step == LibPin::AGAIN ? in.shown_id : last_id;
+}
+// in.tries once the step is taken: none while a pinned picture is up as the
+// idle screen or nothing is pinned, and one more with each ask. So with one
+// pinned picture up, the others can fail to load for as long as they like:
+// it keeps the board. A turn's picture still up doesn't count as one.
+inline uint8_t lib_pin_tries(LibPin step, const LibPinIn &in) {
+  if (!in.pinned || !in.on)
+    return 0;
+  const uint8_t was = in.up && in.shown && in.shown_pinned ? 0 : in.tries;
+  return step == LibPin::SHOW && was < UINT8_MAX ? was + 1 : was;
+}
+
 // A time of day: at its minute (LibItem::tod) the picture comes up once,
 // each day. kLibMinutes is the minutes in a day.
 constexpr uint16_t kLibMinutes = 24 * 60;
@@ -417,6 +490,11 @@ inline int32_t lib_day_number(int year, unsigned month, unsigned day) {
 // from nowhere. Main loop only; the list it reads is the store's, under
 // its lock (MediaStore::try_time_turn).
 constexpr int32_t kLibTimeLate = 5;  // minutes a picture has to come up in
+// A picture whose file doesn't start to load at its turn (PSRAM short for a
+// moment) is tried again kLibTimeRetryMs later, kLibTimeTries times in all:
+// a minute, so the minute's next picture still has most of its own wait.
+constexpr uint32_t kLibTimeRetryMs = 5 * 1000;
+constexpr uint8_t kLibTimeTries = 12;
 struct LibTime {
   // The minute being looked at, counted in local time from 1970:
   // lib_day_number() * kLibMinutes + the minute of the day. -1 until the
@@ -424,6 +502,13 @@ struct LibTime {
   int32_t cur{-1};
   int32_t last{-1};   // the clock at the last step, counted the same way
   uint32_t after{0};  // the last of that minute's pictures dealt with, 0 before the first
+  // For put_back(): after as it was ahead of the last SHOW, the picture that
+  // SHOW gave and the tries it has had, and the hold before its next one.
+  uint32_t before{0};
+  uint32_t try_id{0};
+  uint8_t tries{0};
+  bool held{false};
+  uint32_t hold_ms{0};
 
   enum class Do : uint8_t { NONE, WAIT, SHOW, LATE };
   struct Turn {
@@ -444,23 +529,52 @@ struct LibTime {
     if (this->last < 0 || this->last - now > kLibTimeLate || now - this->last > 2 * kLibTimeLate) {
       this->cur = now;
       this->after = 0;
+      this->try_id = 0;
+      this->held = false;
     }
     this->last = now;
-    for (; this->cur <= now; this->cur++, this->after = 0) {
+    for (; this->cur <= now; this->cur++, this->after = 0, this->try_id = 0) {
       const uint16_t minute = (uint16_t) (this->cur % kLibMinutes);
       const int k = lib_time_next(items, n, this->after, minute);
       if (k < 0)
         continue;  // none on this minute, or none left: on to the next
       if (now - this->cur >= kLibTimeLate) {
         this->after = items[k].id;
+        // A put back picture let go takes its hold along: left standing
+        // through weeks of a busy screen, with holding() never asked, it
+        // would look ahead again once the millisecond clock wraps.
+        this->held = false;
         return {Do::LATE, k, minute};
       }
       if (!free)
         return {Do::WAIT, k, minute};
+      if (this->try_id != items[k].id) {
+        this->try_id = items[k].id;
+        this->tries = 0;
+      }
+      this->before = this->after;
       this->after = items[k].id;
       return {Do::SHOW, k, minute};
     }
     return {Do::NONE, -1, 0};
+  }
+  // The picture the last SHOW gave didn't start to load. True: it is due
+  // again once holding() is over. False: it has had its kLibTimeTries, so it
+  // waits a day and the minute's next picture is tried.
+  bool put_back(uint32_t now_ms) {
+    if (++this->tries >= kLibTimeTries)
+      return false;
+    this->after = this->before;
+    this->held = true;
+    this->hold_ms = now_ms + kLibTimeRetryMs;
+    return true;
+  }
+  // Whether a put back picture's next try still waits: the screen isn't
+  // free for turn() until then.
+  bool holding(uint32_t now_ms) {
+    if (this->held && (int32_t) (now_ms - this->hold_ms) >= 0)
+      this->held = false;
+    return this->held;
   }
 };
 

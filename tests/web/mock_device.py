@@ -755,7 +755,7 @@ def add_picture(raw):
 # The picture library (/gameday/library): None is firmware without it (404).
 LIB = {"doc": None, "files": {}, "next": 100}
 LIB_MAX = 1024 * 1024
-LIB_PLAYED = 1 | 2 | 4 | 8 | 16  # kLibRulesPlayed in media_lib.h: all but Pin as the idle screen
+LIB_PLAYED = 1 | 2 | 4 | 8 | 16 | 32  # kLibRulesPlayed in media_lib.h: all six rules
 LIB_DAYS = [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 PICS = REPO / "tests" / "fixtures" / "pictures"
 
@@ -3200,7 +3200,8 @@ def selftest():
           and lib_post(b"", {"play": "999"})[0] == 404
           and lib_post(b"", {"set": str(j["id"]), "r": "17"})[0] == 400 and item["r"] == 1
           and lib_post(b"", {"set": str(j["id"]), "r": "17", "m": "2", "d": "30"})[0] == 400
-          and lib_post(b"", {"set": str(j["id"]), "r": "32"})[0] == 400 and item["r"] == 1
+          and lib_post(b"", {"set": str(j["id"]), "r": "64"})[0] == 400 and item["r"] == 1
+          and lib_post(b"", {"set": str(j["id"]), "r": "33"})[0] == 200 and item["r"] == 33
           and lib_post(b"", {"set": str(j["id"]), "r": "9", "t": "1020"})[0] == 200 and (item["r"], item["t"]) == (9, 1020)
           and lib_post(b"", {"set": str(j["id"]), "t": "1440"})[0] == 400 and lib_post(b"", {"set": str(j["id"]), "t": "5pm"})[0] == 400
           and item["t"] == 1020

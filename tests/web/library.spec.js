@@ -672,7 +672,7 @@ test("After your team wins is a switch on the sheet, and its pictures get a row 
   await page.locator(".libtile").nth(1).click();
   const sheet = page.getByRole("dialog", { name: "Picture" });
   // The switches in the order of the rules the panel plays.
-  await expect(sheet.locator("[data-rules] .ctl > label")).toHaveText([/^Between games/, /^After your team wins/, /^Game day morning/, /^A time of day/, /^Time/, /^On a date/, /^Date/]);
+  await expect(sheet.locator("[data-rules] .ctl > label")).toHaveText([/^Between games/, /^After your team wins/, /^Game day morning/, /^A time of day/, /^Time/, /^On a date/, /^Date/, /^Pin as the idle screen/]);
   const won = sheet.getByRole("switch", { name: "After your team wins" });
   await expect(won).toHaveAttribute("aria-checked", "false");
   await won.click();
@@ -805,6 +805,59 @@ test("A time of day is a switch with a time on the sheet, and its pictures get a
   await page.locator(".libtile").nth(2).click();
   await expect(sheet.getByRole("switch", { name: "A time of day" })).toHaveCount(0);
   await expect(sheet.getByLabel("Time", { exact: true })).toHaveCount(0);
+});
+
+test("Pin as the idle screen is a switch on the sheet, and pinned pictures get an Idle screen row", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Logo" }, { n: "Crest", r: 32 }] });
+  await page.goto("/#pictures");
+  const tiles = page.locator(".libtile .libwhat");
+  await expect(tiles.nth(2)).toHaveText("Pin as the idle screen");
+  await page.locator(".libtile").nth(1).click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  const pin = sheet.getByRole("switch", { name: "Pin as the idle screen" });
+  await expect(pin).toHaveAttribute("aria-checked", "false");
+  await pin.click();
+  await expect(pin).toHaveAttribute("aria-checked", "true");
+  await expect(tiles.nth(1)).toHaveText("Between games, Pin as the idle screen");
+  await expect.poll(async () => (await libPosts(request)).at(-1)?.q).toEqual({ set: "101", r: "33" });
+  await expect.poll(async () => (await libDoc(request)).items[1]).toMatchObject({ r: 33 });
+  await page.keyboard.press("Escape");
+  await tab(page, "display");
+  await tab(page, "pictures");
+  // The pictures that take turns wait for the pinned ones, and their row says so.
+  await expect(page.locator("#whenList label")).toHaveText([/^Between games\s*Fireworks, Logo\. They wait while a picture is pinned as the idle screen\.$/, /^Idle screen\s*Logo, Crest\. They take turns\.$/]);
+  // Show between games off: each row says that and nothing after it.
+  const sw = page.locator('#pane-pictures .cardsw[data-card="picture"] .sw');
+  await sw.click();
+  await tab(page, "display");
+  await tab(page, "pictures");
+  await expect(page.locator("#whenList small")).toHaveText(["Off: Fireworks, Logo. Turn on Show between games above.", "Off: Logo, Crest. Turn on Show between games above."]);
+  await sw.click();
+  await tab(page, "display");
+  await tab(page, "pictures");
+  await expect(page.locator("#whenList small").nth(1)).toHaveText("Logo, Crest. They take turns.");
+  // One pinned alone has no turns to say.
+  await page.locator(".libtile").nth(1).click();
+  await pin.click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#whenList label").nth(1)).toHaveText(/^Idle screen\s*Crest$/);
+  // A picture added now waits for the pinned one, and the note says so.
+  await page.setInputFiles("#libFile", pic("box_d2.gif"));
+  await expect(page.locator("#toast")).toHaveText("Added box_d2. It waits while a picture is pinned as the idle screen. Tap it to show it now.");
+  await expect(tiles.nth(3)).toHaveText("Between games");
+
+  // Firmware from before the rule: no switch, and a picture with only it on says Not playing.
+  await page.route("**/gameday/library?_=*", async (route) => {
+    const j = await (await route.fetch()).json();
+    j.rules = 31;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(j) });
+  });
+  await page.goto("/#pictures");
+  await page.reload();
+  await expect(tiles.nth(2)).toHaveText("Not playing");
+  await page.locator(".libtile").nth(2).click();
+  await expect(sheet.getByRole("switch", { name: "Pin as the idle screen" })).toHaveCount(0);
+  await expect(sheet.getByRole("switch", { name: "On a date" })).toBeVisible();
 });
 
 test("a panel without play rules shows no switches, and a refused rule leaves the switch as it was", async ({ page, request }) => {

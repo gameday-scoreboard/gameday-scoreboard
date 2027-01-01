@@ -6028,8 +6028,10 @@ r.appendChild(open);
 host.appendChild(r);
 };
 if (!items.length) return row("No pictures yet", [], "Add one above.");
+const pins = items.filter((it) => libRules(it) & (L.rules || 1) & 32);
 const turns = (names) => card && !card.on ? "Off: " + names + ". Turn on Show between games above."
-: msgHolds() ? names + ". The message card holds the board between games, so they wait for it." : names;
+: msgHolds() ? names + ". The message card holds the board between games, so they wait for it."
+: pins.length ? names + ". They wait while a picture is pinned as the idle screen." : names;
 const between = items.filter((it) => libRules(it) & 1);
 if (between.length) row("Between games", between, turns(between.map((it) => it.n).join(", ")));
 const won = items.filter((it) => libRules(it) & (L.rules || 1) & 2);
@@ -6042,6 +6044,10 @@ const timedNames = timed.map((it) => libTime(it) + ": " + it.n).join(", ");
 if (timed.length) row("A time of day", timed, card && !card.on ? "Off: " + timedNames + ". Turn on Show between games above." : timedNames);
 const dated = items.filter((it) => libRules(it) & 16).sort((x, y) => x.m - y.m || x.d - y.d);
 if (dated.length) row("On a date", dated, turns(dated.map((it) => libDate(it) + ": " + it.n).join(", ")));
+const pinNames = pins.map((it) => it.n).join(", ");
+if (pins.length) row("Idle screen", pins, card && !card.on ? "Off: " + pinNames + ". Turn on Show between games above."
+: msgHolds() ? pinNames + ". The message card holds the board between games, so they wait for it."
+: pins.length > 1 ? pinNames + ". They take turns." : pinNames);
 const idle = items.filter((it) => !(libRules(it) & (L.rules || 1)));
 if (idle.length) row("Not playing", idle, idle.map((it) => it.n).join(", ") + ". Only Show now puts them up.");
 };
@@ -6157,6 +6163,7 @@ const LIB_RULES = [
 { bit: 4, name: "Game day morning", hint: "Takes turns from 6 AM to noon on a day one of your favorites plays, until kickoff." },
 { bit: 8, name: "A time of day", hint: "Comes up once a day, at the time you pick." },
 { bit: 16, name: "On a date", hint: "Has every turn between games that day, each year." },
+{ bit: 32, name: "Pin as the idle screen", hint: "Stays up between games, in place of the cards and the other pictures' turns." },
 ];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const libRules = (it) => (it.r === undefined ? 1 : it.r);
@@ -6490,6 +6497,8 @@ toast(S && rotNoCard()
 ? "Added " + name + ", but the message card holds the board between games, so it won't come up yet."
 : card && !card.on
 ? "Added " + name + ". Turn on Show between games to give it a turn."
+: L && L.items.some((it) => libRules(it) & (L.rules || 1) & 32)
+? "Added " + name + ". It waits while a picture is pinned as the idle screen. Tap it to show it now."
 : "Added " + name + ". It takes turns between games. Tap it to show it now.");
 libLoad();
 return true;

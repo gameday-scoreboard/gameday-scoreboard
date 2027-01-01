@@ -1346,6 +1346,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     lv_obj_t *box{nullptr}, *canvas{nullptr};
     uint16_t *px{nullptr};
     ::espn::Celebration *show{nullptr};  // the win's confetti, while it plays
+    ::espn::KeepWinFlash flash;  // the win's flash on Subtle, while it is up
   };
   KeepScreen &keep_{psram_object<KeepScreen>()};
   void load_keep_();
@@ -1587,6 +1588,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // covered: another picture is over the screen or on its way. True when
   // it started one.
   bool library_time_tick_(bool covered, bool busy);
+  bool library_pin_tick_(uint32_t now, bool between);
   // Show now, or a row of the rotation: starts reading its file. False when
   // nothing is on its way: the picture is gone, or its file didn't start to load.
   bool library_now_(uint32_t id, bool rot = false);
