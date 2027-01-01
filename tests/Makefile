@@ -78,6 +78,10 @@ TEST_PROGRAMS += build/test_lacrosse
 TEST_PROGRAMS += build/test_filters
 # The PNG decoder (components/gameday/pngle), under the address sanitizer.
 TEST_PROGRAMS += build/test_png
+# The 3D stadium flyover's file and drawing (stadium_fly.h), plain and under
+# the address sanitizer, which stops on a file that sends the drawing outside
+# its memory.
+TEST_PROGRAMS += build/test_stadium_fly build/test_stadium_fly_asan
 # The PWHL and women's college hockey.
 TEST_PROGRAMS += build/test_womens_hockey
 # The soccer leagues past MLS, the Premier League and the NWSL.
@@ -164,6 +168,8 @@ all: $(TEST_PROGRAMS)
 	./build/test_moved_settings
 	./build/test_frame_guard
 	./build/test_read_pace
+	./build/test_stadium_fly
+	./build/test_stadium_fly_asan
 	./build/test_reply_end
 	./build/test_forwarded_read
 	./build/test_cert_trust
@@ -647,6 +653,15 @@ build/test_frame_guard: test_frame_guard.cpp ../components/gameday/frame_guard.h
 build/test_read_pace: test_read_pace.cpp $(addprefix ../components/gameday/,health.h poll_timing.h read_pace.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_read_pace.cpp -o $@ $(LDFLAGS)
+
+STADIUM_FLY_DEPS = test_stadium_fly.cpp miniz.c $(wildcard ../components/gameday/*.h)
+build/test_stadium_fly: $(STADIUM_FLY_DEPS) build/miniz.o
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_stadium_fly.cpp build/miniz.o -o $@ $(LDFLAGS)
+build/test_stadium_fly_asan: $(STADIUM_FLY_DEPS)
+	@mkdir -p build
+	$(CC) -O1 -g -fno-omit-frame-pointer -fsanitize=address -c miniz.c -o build/miniz_stadium_asan.o
+	$(CXX) $(CXXFLAGS) -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all test_stadium_fly.cpp build/miniz_stadium_asan.o -o $@
 
 # On the stand-in HTTP client in reply_stubs/.
 build/test_reply_end: test_reply_end.cpp ../components/gameday/reply_end.h $(wildcard reply_stubs/*.h)
