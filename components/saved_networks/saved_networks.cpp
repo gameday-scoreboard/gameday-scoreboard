@@ -763,7 +763,10 @@ void SavedNetworks::hotspot_try_again_() {
   wifi::WiFiAP ap;
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
-    if (this->try_.state != wifi_list::TryState::JOINING)
+    // Two refusals are the password. A join held to one access point asks
+    // here after each (note_join_failed()), and during the app's setup the
+    // try is still JOINING then (hotspot_timeout_()).
+    if (this->try_.state != wifi_list::TryState::JOINING || this->try_.refused >= wifi_list::JOIN_FAILS_NEEDED)
       return;
     ap.set_ssid(this->try_.net.ssid);
     ap.set_password(this->try_.net.password);

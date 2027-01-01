@@ -1517,6 +1517,37 @@ static void test_hotspot_save_outlives_the_apps_try_in_an_outage() {
   s.run(0);
   CHECK(s.live_pw() == "Cabin:pw-cabin");
 
+  // A wrong password, with a phone on the hotspot: each join is held to one
+  // access point, and the driver's two notes come for each refusal. The
+  // second refusal asks for no third join, and the try ends with the app's.
+  Panel r;
+  outage(r);
+  r.wifi.results = {{"Cabin", -50, 1, 1}};
+  r.nets->note_hotspot_phones(1);
+  r.hotspot_save("Cabin", "typo");
+  auto refused_there = [&r]() {
+    wifi_sta_config_t held{};
+    strncpy(reinterpret_cast<char *>(held.ssid), "Cabin", sizeof(held.ssid));
+    r.nets->pin_hotspot_try(&held);
+    CHECK(held.bssid_set);
+    r.wifi.radio = r.wifi.get_sta();
+    r.wifi.set_sta(wifi::WiFiAP{});
+    r.wifi.no_wait = false;
+    r.nets->note_join_failed();
+    r.nets->note_password_refused();
+    r.run(0);
+  };
+  refused_there();
+  CHECK(r.wifi.no_wait);
+  CHECK(r.live_pw() == "Cabin:typo");
+  refused_there();
+  CHECK(!r.wifi.no_wait);
+  CHECK(r.live_pw() == ":");
+  CHECK(r.nets->hotspot_fix(false).state == wifi_list::TryState::JOINING);
+  r.app.give_up();
+  CHECK(r.nets->hotspot_fix(false).state == wifi_list::TryState::FAILED);
+  CHECK(r.live_pw() == "Home:pw-home");
+
   // Saved before the app's send, the app's network is the one being tried. A
   // refusal of the typed one that the loop gets to after the send leaves it
   // there.

@@ -1,1 +1,1 @@
-- bench: In an outage, send a network that isn't there from the app, then save the panel's own with a wrong password on its hotspot page. The page says **Couldn't join** as the app's 30 seconds end.
+- bench: In an outage, send a network that isn't there from the app, and 3 seconds later save the panel's own with a wrong password on its hotspot page. The page says **Couldn't join** as the app's 30 seconds end.
