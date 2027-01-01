@@ -26,6 +26,9 @@ const test = base.test.extend({
       await page.goto("about:blank");
       while (reads.size) await Promise.all(reads);
     }
+    // A state read can still be in a test's own route when it ends. Closing the
+    // browser under it throws "Response has been disposed" and fails the test.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
     expect(errors, "uncaught errors on the page").toEqual([]);
   },
 });
@@ -11423,7 +11426,8 @@ test("the list: a tapped picture is said to stay up once it has loaded, and one 
   await page.route("**/gameday/state*", async (route) => {
     const response = await route.fetch();
     const doc = await response.json();
-    if (doc.rothold && answers.length) {
+    // Buddy is row 2, and the answers are for it alone: Weather kept up gets the mock's own.
+    if (doc.rothold && doc.rotrow === 2 && answers.length) {
       Object.assign(doc, answers[0]);
       looks++;
       if (answers.length > 1) answers.shift();
@@ -11455,7 +11459,8 @@ test("the list: a tapped picture is said to stay up once it has loaded, and one 
   });
   await tap(LOADING);
   await expect.poll(() => looks).toBeGreaterThan(1);
-  answers = [];
+  // Buddy goes on loading until Weather is up. Were its answers dropped here, a
+  // look landing before the tap would find it loaded, and the page would say so.
   await page.getByRole("button", { name: "Keep Weather up" }).click();
   await expect(said).toHaveText("Weather stays up until you press play");
   for (let n = 0; n < 2; n++) {
