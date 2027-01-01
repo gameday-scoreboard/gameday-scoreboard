@@ -381,7 +381,7 @@ enum class LibPin : uint8_t {
   HOLD,   // one is pinned, and a game, a page, another card or a message that holds the board has the screen
   DOWN,   // the card's picture comes down: for one of those, or it isn't pinned any more
   KEEP,   // it stays up
-  WAIT,   // it was asked for a moment ago and isn't up: its file didn't load, and the next try waits
+  WAIT,   // one was asked for a moment ago and none is up: its file didn't load, and the next try waits
   AGAIN,  // the only one pinned: its time is up, and it stays for another
   SHOW,   // put next_id up
 };
@@ -415,7 +415,7 @@ inline LibPin lib_pin_step(const LibPinIn &in) {
     if (in.next_id == in.shown_id)
       return LibPin::AGAIN;
   }
-  if (in.up && !in.shown && in.asked_ms < kLibPinRetryMs)
+  if (!in.shown && in.asked_ms < kLibPinRetryMs)
     return LibPin::WAIT;
   return LibPin::SHOW;
 }

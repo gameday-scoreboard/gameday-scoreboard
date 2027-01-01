@@ -1121,7 +1121,8 @@ static void test_pin() {
   in.shown = false;
   in.idle = true;
   in.next_id = 91;
-  CHECK(lib_pin_step(in) == LibPin::SHOW);   // never asked for: no wait before the first try
+  in.asked_ms = 60000;                       // none asked for in the last minute
+  CHECK(lib_pin_step(in) == LibPin::SHOW);
   // Asked for and not up: its file didn't load. The next try waits
   // kLibPinRetryMs (10 s, by hand), so a bad file isn't read on every tick.
   in.up = true;
@@ -1131,11 +1132,15 @@ static void test_pin() {
   CHECK(lib_pin_step(in) == LibPin::WAIT);
   in.asked_ms = 10000;
   CHECK(lib_pin_step(in) == LibPin::SHOW);
-  in.idle = false;                           // a game starts while it waits
+  in.idle = false;                           // a card comes up while it waits
   in.asked_ms = 250;
   CHECK(lib_pin_step(in) == LibPin::HOLD);
+  in.up = false;                             // and is gone: the wait is still on
   in.idle = true;
+  CHECK(lib_pin_step(in) == LibPin::WAIT);
   in.asked_ms = 60000;
+  CHECK(lib_pin_step(in) == LibPin::SHOW);
+  in.up = true;
   // Up: it stays for its time, and alone it stays for another.
   in.up = in.shown = true;
   in.shown_id = 91;
