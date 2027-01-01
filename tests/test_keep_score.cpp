@@ -1100,7 +1100,52 @@ static void test_flash_picture() {
         CHECK(ink > 100);
         CHECK(ground > size[0] * size[1] / 2);
         CHECK(s.at(0, 0) == c.ground && s.at(size[0] - 1, size[1] - 1) == c.ground);
+        // Each line has its own words: the name with WINS! and the score on a
+        // wide screen, the name, WINS! and the score on a 64 wide one. The
+        // rows are the layout's, counted down from the middle 64.
+        auto ink_in = [&](int y0, int y1) {
+          for (int y = y0; y <= y1; y++)
+            for (int x = 0; x < size[0]; x++)
+              if (s.at(x, y) == c.ink)
+                return true;
+          return false;
+        };
+        const int top = (size[1] - 64) / 2;
+        if (size[0] >= 128) {
+          CHECK(ink_in(top + 8, top + 23));   // WWWWWWWWWW WINS!
+          CHECK(!ink_in(top + 24, top + 27));
+          CHECK(ink_in(top + 28, top + 59));  // 21-0, twice the size
+        } else {
+          CHECK(ink_in(top + 5, top + 16));   // the name
+          CHECK(ink_in(top + 19, top + 30));  // WINS!
+          CHECK(!ink_in(top + 31, top + 38));
+          CHECK(ink_in(top + 39, top + 54));  // 21-0
+        }
       }
+  // The winner's points go first, whichever side won: the right side, 21 to 5,
+  // reads 21-5. On 128x64 the score is 4 letters of 8x16 at twice the size, 64
+  // wide, so it starts at column (128 + 2 - 64) / 2 = 33 on row 28.
+  {
+    Panel p("hoops");
+    p.g.rgb[1] = 0xFF0000;
+    p.one(5);
+    p.two(21);
+    CHECK(p.g.over && p.g.winner == 1 && p.is(5, 21));
+    Shot s(128, 64), want(128, 64), wrong(128, 64);
+    keep_draw_flash(s.f, p.g, keep_win_plan(p.g, CelebLevel::SUBTLE).color);
+    want.f.clear(0xFF0000);
+    keep_text(want.f, 33, 28, "21-5", kKeepF16, 0xFFFFFF, 2);
+    wrong.f.clear(0xFF0000);
+    keep_text(wrong.f, 33, 28, "5-21", kKeepF16, 0xFFFFFF, 2);
+    bool same = true, reversed = true;
+    for (int y = 28; y < 60; y++)
+      for (int x = 0; x < 128; x++) {
+        same = same && s.at(x, y) == want.at(x, y);
+        reversed = reversed && s.at(x, y) == wrong.at(x, y);
+      }
+    CHECK(same);
+    CHECK(!reversed);
+  }
   // The confetti's words keep their white and gold with black round them.
   Panel p("hoops");
   p.one(21);
