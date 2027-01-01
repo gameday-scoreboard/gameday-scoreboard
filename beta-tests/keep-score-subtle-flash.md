@@ -1,1 +1,1 @@
-- try: Set Celebrations to Subtle, start Keep score and play a game to its end. The screen flashes the winner's color with the name and the score for a couple of seconds, then shows the final score. On Off the final score goes straight up, and on Full the confetti plays.
+- try: Set Celebrations to Subtle, start Keep score and play a game to its end. The screen flashes the winner's color with the name and the score, then shows the final score.
