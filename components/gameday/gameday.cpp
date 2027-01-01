@@ -10165,7 +10165,7 @@ void GamedayComponent::fl_tick_() {
     const uint64_t stopped = d.reads_ms, now64 = millis_64();
     d.reads_ms = now64;
     if (on ? ::espn::fl_up_forgets(stopped, now64, this->fl_stale_ms_())
-           : now64 - stopped >= ::espn::kFlWatchLolMs) {
+           : now64 - stopped >= std::max<uint64_t>(::espn::kFlWatchLolMs, this->fl_stale_ms_())) {
       // The old reads are stale, and their stamps would read as fresh again
       // 49.7 days on: the receiver is read anew now, and adsb.lol when its
       // time between reads is up (fl_lol_at_ doesn't come round).
@@ -10419,8 +10419,13 @@ void GamedayComponent::apply_fl_job_() {
   }
   this->fl_err_ = ::espn::FlErr::NONE;
   if (j.fl_lat != this->wx_.lat || j.fl_lon != this->wx_.lon ||
-      j.fl_radius_km != this->fl_read_km_())
-    return;  // the town or the distance changed meanwhile; the next read is for the new ones
+      j.fl_radius_km != this->fl_read_km_()) {
+    // The town or the distance changed meanwhile: the next read is for the
+    // new ones, and adsb.lol's comes now and not a gap after this one.
+    if (!rx)
+      this->fl_lol_at_ = 0;
+    return;
+  }
   ::espn::Sky &sky = this->fl_data_.sky;
   sky = j.fl_sky;
   for (uint8_t i = 0; i < sky.n; i++)

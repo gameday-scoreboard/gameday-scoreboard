@@ -9107,6 +9107,19 @@ test("flights: Read adsb.lol every is 3 minutes until another is picked, and fir
   await expect(page.locator("#flEveryHint")).toBeHidden();
 });
 
+test("flights: minutes set from outside the page get their own chip until a choice is picked", async ({ page, request }) => {
+  await reset(request, Object.assign({ flevery: 10 }, flTown));
+  await page.goto("/");
+  await open(page, "display/flights");
+  const every = page.locator("#flEveryChips .chip");
+  await expect(every).toHaveText(["3 min", "6 min", "9 min", "10 min", "12 min", "15 min"]);
+  await expect(page.locator("#flEveryChips .chip.on")).toHaveText("10 min");
+  await every.nth(1).click();
+  await expectSet(request, { flevery: "6" });
+  await expect(every).toHaveText(["3 min", "6 min", "9 min", "12 min", "15 min"]);
+  await expect(page.locator("#flEveryChips .chip.on")).toHaveText("6 min");
+});
+
 test("flights: Within posts in the weather's units, and the page says where home is", async ({ page, request }) => {
   await reset(request, flTown);
   await page.goto("/");
