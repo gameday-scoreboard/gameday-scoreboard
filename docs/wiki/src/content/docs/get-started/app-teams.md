@@ -90,6 +90,8 @@ On iPhone, **Teams** has an **F1** card after **Live games**, like the device pa
 
 :::note[Coming in the next app update]
 On iPhone, **Teams** has a **Golf** card after **F1**, like the device page's, once the panel runs firmware with the [Golf page](/using/golf/#the-golf-page): a switch for each scene, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, on to start with: a hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films. **Moments** shows once the panel runs firmware with the films.
+
+The card starts with **Look**, above the scene switches: **Spotlight** or **Broadcast**, each with a picture of the leaderboard in that look, on any panel size (see [Picking a look](/using/golf/#picking-a-look)). The look the panel is using is marked, with a line under the pictures saying what it is, and a tap on the other one changes the panel. **Look** shows once the panel runs firmware with the setting.
 :::
 
 :::note[Coming in the next app update]
