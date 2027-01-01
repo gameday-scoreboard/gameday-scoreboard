@@ -1,0 +1,1 @@
+- fix: ⬛ On a 128x128 screen with **One game, full screen**, a card between games sits on a black screen, with none of the game showing above or below it

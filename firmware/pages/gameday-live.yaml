@@ -274,8 +274,10 @@ script:
             lv_image_set_pivot(img, 0, 0);
             lv_image_set_scale(img, (big ? big_px : 32) * 256 / id(gameday_ctl).logo_px());
           }
-          // With no game to fill the screen, the cards sit in its middle.
-          // The picture card takes the whole screen instead (gd_picture_card).
+          // The cards sit in the middle of the screen, over the no-game card
+          // or, with a game on all of a 128x128 screen, on gd_card_back's
+          // black sheet. The picture card takes the whole screen instead
+          // (gd_picture_card).
           for (lv_obj_t *card : {id(tt_no_game_container), id(tt_gdcard), id(tt_msg), id(tt_top25), id(tt_golf),
                                  id(tt_news), id(tt_season)})
             lv_obj_set_pos(card, strip_big ? 64 : 0, tall ? 32 : 0);
@@ -1391,6 +1393,7 @@ script:
           id(gameday_ctl).set_msg_roll_ms(gameday::board_text(id(tt_msg), id(tt_msg_lbl), page.c_str(), fonts, 3));
           lv_obj_move_foreground(id(tt_msg));
           lv_obj_set_hidden(id(tt_msg), false);
+      - script.execute: gd_card_back
 
   # The Game Day card (components/gameday/gameday_card.h): a wording, or
   # nothing. The component decides when, between games, and sends
@@ -1431,6 +1434,7 @@ script:
           lv_obj_set_hidden(id(tt_gdcard_qr), !two);
           lv_obj_move_foreground(id(tt_gdcard));
           lv_obj_set_hidden(id(tt_gdcard), false);
+      - script.execute: gd_card_back
       - if:
           condition:
             lambda: |-
@@ -1479,6 +1483,7 @@ script:
           }
           lv_obj_move_foreground(id(tt_top25));
           lv_obj_set_hidden(id(tt_top25), false);
+      - script.execute: gd_card_back
 
   # The golf card (components/gameday/golf.h golf_card): the top three as a
   # picture, the leader on a strip of course (golf_card_look.h). The
@@ -1496,6 +1501,7 @@ script:
           id(gameday_ctl).golf_card_up(id(tt_golf));
           lv_obj_move_foreground(id(tt_golf));
           lv_obj_set_hidden(id(tt_golf), false);
+      - script.execute: gd_card_back
 
   # The news card (components/gameday/news.h): its top line ("DAL NEWS")
   # and one headline under it, or nothing. Sent as "news", like "msg".
@@ -1516,6 +1522,7 @@ script:
               gameday::board_text(id(tt_news_body), id(tt_news_lbl), headline.c_str(), fonts, 2, 54));
           lv_obj_move_foreground(id(tt_news));
           lv_obj_set_hidden(id(tt_news), false);
+      - script.execute: gd_card_back
 
   # The schedule and season recap cards (components/gameday/season.h): the
   # top line ("DAL SCHEDULE", "DAL 2025") and the lines under it, or
@@ -1538,6 +1545,40 @@ script:
                                                                  id(gameday_ctl).season_body().c_str(), fonts, 3, 54));
           lv_obj_move_foreground(id(tt_season));
           lv_obj_set_hidden(id(tt_season), false);
+      - script.execute: gd_card_back
+
+  # One big game fills a 128x128 screen, and a card is 64 rows in its middle.
+  # A black sheet goes up behind the cards there, so nothing of the game
+  # shows above or below one. Each card script runs this after its own
+  # change. The game carries on underneath and is whole again when the last
+  # card comes down; a celebration stays over the sheet and the cards.
+  - id: gd_card_back
+    then:
+      - lambda: |-
+          const bool tall = gameday::card_w() >= 128 && id(gameday_ctl).big_game() &&
+                            lv_display_get_vertical_resolution(lv_display_get_default()) >= 128;
+          lv_obj_t *back = id(tt_card_back);
+          bool up = false;
+          if (tall) {
+            for (lv_obj_t *card : {id(tt_gdcard), id(tt_msg), id(tt_top25), id(tt_golf), id(tt_news), id(tt_season)})
+              up = up || !lv_obj_is_hidden(card);
+          }
+          if (!up) {
+            if (!lv_obj_is_hidden(back))
+              lv_obj_set_hidden(back, true);
+            return;
+          }
+          if (lv_obj_is_hidden(back)) {
+            // Under the cards that are up: each one moved itself to the front.
+            lv_obj_move_foreground(back);
+            for (lv_obj_t *card : {id(tt_gdcard), id(tt_msg), id(tt_top25), id(tt_golf), id(tt_news), id(tt_season)}) {
+              if (!lv_obj_is_hidden(card))
+                lv_obj_move_foreground(card);
+            }
+            lv_obj_set_hidden(back, false);
+          }
+          if (!lv_obj_is_hidden(id(tt_splash)))
+            lv_obj_move_foreground(id(tt_splash));
 
   # The weather card (components/gameday/weather.h), from the board's last
   # update: the icon and the temperature now, today's high and low, the
@@ -2683,6 +2724,22 @@ lvgl:
                         text_font: spleen_8
                         text: ""
                         styles: ["tt_st_status_text"]
+
+        # The black sheet behind the cards below on a 128x128 screen with one
+        # big game (gd_card_back).
+        - obj:
+            id: tt_card_back
+            scrollbar_mode: "OFF"
+            x: 0
+            y: 0
+            width: 128
+            height: 128
+            hidden: true
+            bg_opa: COVER
+            bg_color: 0x000000
+            radius: 0
+            pad_all: 0
+            border_width: 0
 
         # The Game Day card, over the board between games (gd_gameday_card):
         # the code on the left with the words beside it from 128 px up; on
