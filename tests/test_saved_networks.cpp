@@ -1475,6 +1475,63 @@ static void test_hotspot_save_outlives_the_apps_try_in_an_outage() {
   CHECK(w.live_pw() == "Home:pw-home");
   CHECK(w.wifi.radio.get_ssid().str() == "Home");
 
+  // Turned down once, which a router starting up does to the right password
+  // too: the next join comes at once, as after any Save, not when ESPHome's
+  // wait between two joins is over, which is after the app's try.
+  Panel g;
+  outage(g);
+  g.hotspot_save("Cabin", "pw-cabin");
+  g.wifi.radio = g.wifi.get_sta();
+  g.wifi.set_sta(wifi::WiFiAP{});  // ESPHome between two tries
+  g.wifi.no_wait = false;
+  g.nets->note_password_refused();
+  g.run(0);
+  CHECK(g.app.get_improv_state() == improv::STATE_PROVISIONING);
+  CHECK(g.wifi.no_wait);
+  CHECK(g.live_pw() == "Cabin:pw-cabin");
+  // The end of the app's try leaves that join alone.
+  g.run(5000);
+  g.wifi.no_wait = false;
+  g.app.give_up();
+  g.run(0);
+  CHECK(g.nets->hotspot_fix(false).state == wifi_list::TryState::JOINING);
+  CHECK(g.live_pw() == "Cabin:pw-cabin");
+  CHECK(g.wifi.radio.get_ssid().str() == "Cabin");
+  g.join();
+  CHECK(g.saved() == "Cabin,Home");
+
+  // The same for the one access point its first join was held to not answering.
+  Panel s;
+  outage(s);
+  radio_mode = WIFI_MODE_APSTA;
+  radio_channel = 1;
+  s.wifi.results = {{"Cabin", -50, 1, 1}, {"Cabin", -60, 11, 11}};
+  s.nets->note_hotspot_phones(1);
+  s.hotspot_save("Cabin", "pw-cabin");
+  wifi_sta_config_t sta{};
+  strncpy(reinterpret_cast<char *>(sta.ssid), "Cabin", sizeof(sta.ssid));
+  s.nets->pin_hotspot_try(&sta);
+  CHECK(sta.bssid_set);
+  s.wifi.set_sta(wifi::WiFiAP{});
+  s.nets->note_join_failed();
+  s.run(0);
+  CHECK(s.live_pw() == "Cabin:pw-cabin");
+
+  // Saved before the app's send, the app's network is the one being tried. A
+  // refusal of the typed one that the loop gets to after the send leaves it
+  // there.
+  Panel b;
+  b.wifi.save_wifi_sta("Home", "pw-home");
+  b.boot();
+  b.join();
+  b.wifi.on_air.clear();
+  b.hotspot_save("Cabin", "pw-cabin");
+  b.wifi.radio = b.wifi.get_sta();
+  b.nets->note_password_refused();
+  b.app.send("Hotel", "pw-wrong");
+  b.run(0);
+  CHECK(b.live_pw() == "Hotel:pw-wrong");
+
   // Typed, and then a saved network forgotten, which hands the list back and
   // ends the try: the panel goes back to the ones left.
   Panel f;
