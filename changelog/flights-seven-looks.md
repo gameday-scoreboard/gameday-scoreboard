@@ -1,0 +1,6 @@
+- summary: Flights has eight new looks, with real plane shapes and a map of the roads near you.
+- new: ✈️ **Flights** has eight looks, all drawn for your screen's size: **Radar**, **Tilted radar**, **Ride along**, **Night map**, **All around you**, **Flight board**, **The trip** and **Globe**
+- new: 🛩️ Turn any of the Flights **Looks** on or off, and the ones left on take turns
+- new: 📋 **Beside the radar** on Flights: one plane in full, or the closest planes
+- heads-up: 🪟 **Out the window** is gone from Flights. **All around you** and **Ride along** take its place
+- fix: ⏱️ **The trip** on Flights no longer shows too long a time left while a plane is low and far from where it lands

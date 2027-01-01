@@ -1,6 +1,6 @@
 ---
 title: "Flights"
-description: "The planes flying near your home on the panel as a radar scope, a view out the window or an airport flight board: callsign, airline, route, aircraft type, altitude, speed and distance, from free community flight data or your own ADS-B receiver."
+description: "The planes flying near your home on the panel as a radar scope, a night map, a globe, a view from beside the plane or an airport flight board: callsign, airline, route, aircraft type, altitude, speed and distance, from free community flight data or your own ADS-B receiver."
 sidebar:
   order: 13.6
 ---
@@ -19,10 +19,12 @@ Flights uses the town you set for [Weather](/using/weather/) as home. If no town
 Tap **Flights**' picture in the list on Home to keep it up. Home then shows the town the panel found by itself, or a box for your ZIP code or town. **Flights settings** under it opens the rest. The same page is **Flights** on the device page's Display tab, under **The other screens**:
 
 - **Within**: how far from home a plane can be: 5, 10, 15, 25 or 50 miles, or 10, 15, 25, 40 or 80 km when Weather uses Celsius. A new panel starts at 10 miles (15 km).
-- **Look**: how the panel draws the plane: **Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip**. See [What the panel shows](#what-the-panel-shows).
+- **Looks**: the ways the panel draws the plane. Tap each one on or off: one stays on screen, more take turns. See [What the panel shows](#what-the-panel-shows).
+- **Beside the radar**: **One plane** has your plane's details in full next to the Radar look. **Closest planes** has a few lines each for the planes nearest you: three on most screens, two on 64x64 and four on 128x128. It's there while Radar is on.
 - **Rare planes** and **Which planes**: see [Rare planes](#rare-planes).
 - **When the sky is empty** and **Show the Space Station passing over**: what the panel shows with no plane near.
 - **ADS-B receiver** and **adsb.lol key**, under **Where the planes come from**: both optional, see [Faster updates](#faster-updates).
+- **Read adsb.lol every**, in the same place: 3 minutes to start. Raise it when more than one panel in your home shows Flights, see [More than one panel](#more-than-one-panel).
 
 The status line says what the panel is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**, or **Watching for rare planes** while another page is up and rare planes take the panel. The age at the end counts up from the last good read and starts over at the next one.
 
@@ -33,13 +35,18 @@ With **Games take over** on (it's on to start), one of your favorites' games tak
 
 ## What the panel shows
 
-The page is about one plane: the one highest in your sky, the easiest one to spot from where you are. A plane about to pass right overhead goes ahead of it, and a [rare plane](#rare-planes) goes ahead of both. The page stays on its plane until another is clearly higher, so it doesn't flip between two planes at about the same height. **Look** picks how the panel draws it:
+The page is about one plane: the one highest in your sky, the easiest one to spot from where you are. A plane about to pass right overhead goes ahead of it, and a [rare plane](#rare-planes) goes ahead of both. The page stays on its plane until another is clearly higher, so it doesn't flip between two planes at about the same height. Eight looks draw it. A new panel has all of them on and shows each for 24 seconds. Under **Looks**, tap off the ones you don't want:
 
-- **Radar**: a radar scope around home with north at the top, its outer ring at your **Within** distance and a line sweeping round it. Every plane nearby is on it where it really is, pointing the way it's flying: your plane in gold with a ring round it, the others in light blue, a plane with an emergency in red. Your plane's details are beside the scope, or under it on a single panel.
-- **Out the window**: your plane crossing the sky over a skyline, in the direction it's really flying and higher up the higher it is, with a contrail behind it and up to three other planes far off. The sky follows the time of day: blue by day, orange at sunset, dark with stars at night. A small plane is drawn with a propeller.
+- **Radar**: a radar scope around home with north at the top, its outer ring at your **Within** distance and a line sweeping round it. Every plane nearby is on it where it really is, drawn as a small plane pointing the way it's flying, with your plane in gold. **Beside the radar** picks what is next to it.
+- **Tilted radar**: the same radar seen at an angle, with every plane up at its height over the spot it's flying above.
+- **Ride along**: your plane from behind, with the ground going by under it.
+- **Night map**: the planes over a map of the roads, water and runways around your town. The panel downloads the map of your area once it knows your town.
+- **All around you**: the sky as you'd see it turning round on the spot, with each plane in the direction and at the height to look for it.
 - **Flight board**: an airport departure board for your plane. A bar in the airline's colors has its name, the route is big and gold, and the altitude and speed are big numbers.
-- **The trip**: the plane's route as a line from the airport it left to the one it's flying to, with the plane on the line as far along as it has flown: the part flown in gold, the rest in gray dots. Under it, where the plane is in its flight in light blue, like **Climbing out of DFW**, **Cruising**, **Descending** or **Landing at DAL in 6 min** (**In flight** when the plane sends neither its altitude nor its climb), then the time to go, like **ATL in 1h 52m** (or **From LAX** once it's landing), and the altitude. The time to go is at the plane's speed now, in a straight line. The trip needs the plane's route: for a plane with no known route it shows the Flight board's card instead.
-- **Take turns**: the looks one after another, 24 seconds each: Radar, Out the window and Flight board, and The trip too when the plane's route is known. A new panel starts here.
+- **The trip**: the plane's route as a line from the airport it left to the one it's flying to, with the plane on the line as far along as it has flown: the part flown in gold, the rest in gray dots. Under it, where the plane is in its flight in light blue, like **Climbing out of DFW**, **Cruising**, **Descending** or **Landing at DAL in 6 min** (**In flight** when the plane sends neither its altitude nor its climb), then the time to go, like **ATL in 1h 52m** (or **From LAX** once it's landing), and the altitude. The time to go is at the plane's speed now, in a straight line, so a plane below 10,000 feet that isn't close to landing there shows no time. The trip needs the plane's route: for a plane with no known route it shows the Flight board's card instead.
+- **Globe**: your plane's route across the Earth, with day and night where they are now. For a plane with no known route it shows where the plane is and which way it's flying.
+
+The trip sits out its turn while your plane's route isn't known, and Night map while the panel has no map of your area, unless it's the only look you have on.
 
 On a 256x64 or 128x128 screen every look fills the whole screen. See [Bigger screen](/using/panel-sizes/#bigger-screen-256x64-and-128x128).
 
@@ -51,11 +58,11 @@ Each look shows as many of these as fit the panel:
 - the aircraft type, like **737-800**
 - the altitude above sea level and the ground speed, with an arrow on the Flight board when the plane is climbing or descending
 - on The trip, how far along its route the plane is and where it is in its flight
-- how far away it is and in which direction, like **2.4 mi SW**. **Out the window** says where to look instead: how many degrees up and which way, like **Look up 52° NE**, or **Low in the NE** for a plane near the horizon. A single panel shows the short form, **52° NE**, and so does a 128x128 screen when the words don't fit beside the altitude and speed. The degrees are from where you are: in a town well above sea level, like Denver, the panel takes the town's own height off the plane's altitude first. Until it has read that height it counts from sea level.
+- how far away it is and in which direction, like **2.4 mi SW**. **All around you** says where to look instead: which way and how many degrees up. The degrees are from where you are: in a town well above sea level, like Denver, the panel takes the town's own height off the plane's altitude first. Until it has read that height it counts from sea level.
 
 When a plane's heading and speed will bring it within about a mile and a quarter of home in the next three minutes, the panel counts down to it in light blue, like **Over in 40s** or just **40s**, depending on the look and the size of the panel.
 
-The panel reads the planes once a minute, and in between it moves each one along its heading at its speed, so the planes on the radar and the distance keep moving.
+The panel reads the planes every 3 minutes, and in between it moves each one along its heading at its speed, so the planes on the radar and the distance keep moving. A plane that turns, or a new one, shows at the next read. For reads every few seconds, see [Faster updates](#faster-updates).
 
 ### Rare planes
 
@@ -85,13 +92,13 @@ If one of those starts while the plane is up, the plane makes way at once. While
 
 Each plane takes over once in 12 hours, so a helicopter that circles all afternoon shows once, and a plane that already had its banner on Flights doesn't come back on another page. At most 3 planes take over in an hour.
 
-To spot one, the panel keeps reading the planes near home while another page is up: every 10 seconds from your own [ADS-B receiver](#faster-updates), or every 5 minutes from adsb.lol without one. A plane can cross your sky in less than 5 minutes, so without a receiver the panel misses some. In **Favorite teams**, with Clock, Effects or the Smart board kept up, it also reads when your teams play, so it knows to stay out of the way.
+To spot one, the panel keeps reading the planes near home while another page is up: every 10 seconds from your own [ADS-B receiver](#faster-updates), or every 5 minutes from adsb.lol without one (as often as **Read adsb.lol every** says, if you set that longer than 5 minutes). A plane can cross your sky in less than 5 minutes, so without a receiver the panel misses some. In **Favorite teams**, with Clock, Effects or the Smart board kept up, it also reads when your teams play, so it knows to stay out of the way.
 
 ## When the sky is empty
 
 When no plane is within your **Within** distance, **When the sky is empty** in Flights settings picks what the panel shows until one is:
 
-- **Look farther out**: the panel reads out to 50 miles (80 km when Weather uses Celsius) and shows **Quiet sky, looking out 50 mi** beside a radar scope out to that distance, with the nearest plane in gold: its callsign, how far away it is and in which direction, and its route when one is known (a single panel says **Quiet** and the distance under the radar, with the plane's callsign and distance). A new panel starts here. Once a plane comes within your distance, the page is about it again. With **Within** already at 50 miles, the panel keeps its distance and says **Quiet sky**.
+- **Look farther out**: the panel reads out to 50 miles (80 km when Weather uses Celsius) and the page is about the nearest plane it finds. **Radar**, **Tilted radar**, **Ride along**, **All around you** and **Globe** stay up, show that plane and say **Quiet sky** or **Quiet**. In place of **Flight board**, **The trip** and **Night map** it shows **Quiet sky, looking out 50 mi** beside a radar scope out to that distance, with the nearest plane in gold: its callsign, how far away it is and in which direction, and its route when one is known (a single panel says **Quiet** and the distance under the radar, with the plane's callsign and distance). A new panel starts here. Once a plane comes within your distance, the page is about it again. With **Within** already at 50 miles, the panel keeps its distance and says **Quiet sky**.
 - **Show the weather**: the [Weather](/using/weather/) page's look for your town, until a plane comes within your distance.
 - **Show the clock**: the time, the date, and **No planes within 10 mi** under them (**Quiet sky** on a single panel).
 
@@ -110,19 +117,33 @@ On a screen two panels wide or bigger, the bottom line also says what the planes
 Instead of a plane, the panel shows a message when it has none to show:
 
 - **Looking for planes**: the first read hasn't come back yet.
-- **No planes within 10 mi**: nothing is flying within your **Within** distance right now. Planes on the ground show only when nothing is in the air. With **Look farther out**, this shows until the next read, a minute at most, has looked farther.
-- **Quiet sky**, **Looking out 50 mi**: no plane is within your distance, and the next read, within a minute, looks out to 50 miles.
+- **No planes within 10 mi**: nothing is flying within your **Within** distance right now. Planes on the ground show only when nothing is in the air. With **Look farther out**, this shows until the next read has looked farther: 3 minutes at most, unless you set **Read adsb.lol every** longer.
+- **Quiet sky**, **Looking out 50 mi**: no plane is within your distance, and the next read looks out to 50 miles: within 3 minutes, unless you set **Read adsb.lol every** longer.
 - **Quiet sky**, **No planes within 50 mi**: looking farther out found no plane either.
 - **Can't reach flight data**: the panel couldn't read the planes. It keeps trying.
 - **Flight data paused**: the free daily limit is used up (see below). The line under it says when it comes back.
 
 ## Where the data comes from
 
-Plane positions come from [adsb.lol](https://www.adsb.lol), a free, community-run network of ADS-B receivers whose data is open under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1.0/) license. Routes come from [adsbdb](https://www.adsbdb.com), a free flight route database. Where the Space Station is comes from [Where the ISS at?](https://wheretheiss.at), a free position service. None of them needs an account.
+Plane positions come from [adsb.lol](https://www.adsb.lol), a free, community-run network of ADS-B receivers whose data is open under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1.0/) license. Routes come from [adsbdb](https://www.adsbdb.com), a free flight route database. Where the Space Station is comes from [Where the ISS at?](https://wheretheiss.at), a free position service. None of them needs an account. The map in **Night map**, **Ride along** and **All around you** is map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/).
 
 If Flights is useful to you, please support them: [sponsor adsb.lol](https://www.adsb.lol/sponsor), or [share your own ADS-B receiver](https://www.adsb.lol/docs/get-started/introduction) with its network.
 
-The panel reads only while Flights is on screen and the panel is lit, or, with **Rare planes** on **Take the panel**, every 5 minutes with another page up. Without a key, adsb.lol allows 500 reads a day for each home internet connection, which at one read a minute is a little over 8 hours of Flights on screen. Watching for rare planes all day takes up to 288 of them, which leaves about 3 and a half hours. Other devices in your home that use adsb.lol count toward the same 500. When they run out, the panel shows **Flight data paused** until adsb.lol's day starts over at midnight UTC.
+The panel reads planes only while Flights is on screen and the panel is lit, or, with **Rare planes** on **Take the panel**, every 5 minutes with another page up, or as often as **Read adsb.lol every** says if that is longer. Without a key, adsb.lol allows 500 reads a day for each home internet connection. At one read every 3 minutes, a panel with Flights on screen all day uses 480 of them, so the planes last the whole day, and it never reads sooner than that when Flights takes turns with other pages. Other panels and devices in your home that use adsb.lol count toward the same 500. If they run out, the panel shows **Flight data paused** until adsb.lol's day starts over at midnight UTC.
+
+### More than one panel
+
+Every panel in your home shares the 500 reads, so with more than one on Flights, raise **Read adsb.lol every** under **Where the planes come from** on each of them:
+
+| Panels on Flights | Read adsb.lol every |
+| --- | --- |
+| 1 | 3 min |
+| 2 | 6 min |
+| 3 | 9 min |
+| 4 | 12 min |
+| 5 | 15 min |
+
+The planes on screen keep moving between reads, but a new plane shows only at the next read, and a fast one can fly out of your distance before then. So the longer you pick, the more often the page shows fewer planes than are really up, or none for a while. A panel that reads your own ADS-B receiver doesn't count. The [local API](/using/local-api/) takes any whole number of minutes from 3 to 30.
 
 A route is looked up once for the plane the page is about (the nearest plane while it looks farther out) and kept for 3 hours.
 
@@ -130,11 +151,57 @@ The Space Station's position is read every 2 minutes while Flights is on screen,
 
 ## Faster updates
 
-- **adsb.lol key:** a free key raises the limit to 1,000 reads a day, and the panel then reads every 30 seconds, still about 8 hours of Flights on screen a day. [Request a key](https://www.adsb.lol/request) from adsb.lol, then paste it into **adsb.lol key** on the Flights card. The device page never shows the key again once it's saved, only **Key saved**, and a [settings backup](/using/backup/) leaves it out.
-- **ADS-B receiver:** a receiver on your home network (tar1090, readsb or dump1090) is read every 10 seconds with no limit. Type its address in **ADS-B receiver**, like `192.168.1.50`, and the panel reads `/tar1090/data/aircraft.json` from it. The address of its map, copied from your browser, works too when it has a page name in it, like `http://192.168.1.50/tar1090/` or `http://192.168.1.50/skyaware/`, or ends in the map's page file, like `http://192.168.1.50/dump1090/gmap.html` or `http://192.168.1.50:8080/index.html`. For a map with neither, like SkyAware on port 8080 shown as `http://192.168.1.50:8080/`, give the whole address of its `aircraft.json`: `http://192.168.1.50:8080/data/aircraft.json`. If the receiver stops answering twice in a row, the panel reads adsb.lol until it answers again.
+Out of the box, Flights needs nothing from you: the panel reads the planes every 3 minutes and moves them along in between. Two things make it read more often. Both are optional.
+
+| | How often the panel reads | What you need |
+| --- | --- | --- |
+| Nothing set up | Every 3 minutes | Nothing |
+| A free adsb.lol key | Every 90 seconds | To fill in a short form and wait for an email |
+| Your own ADS-B receiver | Every 10 seconds | A small radio at home that picks up planes |
+
+### Get an adsb.lol key
+
+A key is a long code from adsb.lol. It's free. adsb.lol is run by volunteers who read each request themselves, so the key can take a while to arrive.
+
+1. Open adsb.lol's [Request a key](https://www.adsb.lol/request) form.
+2. Type your **Name** and **email** yourself. If your browser offers to fill in the form for you, don't let it: it can put things in boxes you can't see, and the request may then be turned away. Outlook, Hotmail and Live addresses often don't get adsb.lol's emails, so use another address if you have one.
+3. Leave **Company** empty.
+4. Leave **Receiver id** empty. That box is only for people who own a plane-tracking radio and share it with adsb.lol.
+5. Under **What will you use it for?**, say it in your own words. For example: "A small display at home, a personal project, that shows the planes flying near my house."
+6. Under **How are you complying with the ODbL 1.0 licensing terms?**, say how the data is used. That question is about giving adsb.lol credit and not keeping its data to yourself. For example: "It only shows the planes on a screen at home. It doesn't save or share the data, and adsb.lol is credited as the source."
+7. Tick the box that says you understand how your details are used. Leave the box about commercial or organisational use unticked for a panel at home.
+8. Press **Send request**. A **Thank you** page opens. Keep it open for the next two steps.
+9. Under **Verify your email**, press **Send the verification email**. Your email app opens a new message that is already filled in: send it as it is. In Gmail the message stays on screen after it sends, with **Message sent** in the corner: that is all it does, so close that tab. The email has to come from the same email address you typed in the form. If nothing opens, write a new email yourself to the address shown on that page, with the subject `verify`.
+10. Under **Check it later**, copy the link and save it somewhere. It shows how your request is doing.
+11. Within a minute or so, adsb.lol emails you back with the subject **verify your adsb.lol request**. Open it and press the link in it within 24 hours, or the request is deleted. If it doesn't come, look in your spam folder. A page that says **email verified** opens: your request is now waiting for someone at adsb.lol to read it, and there is nothing more to do today.
+12. Wait for the key. adsb.lol emails you a login link when it's ready. Open it and copy the key from the page.
+13. Open the panel's device page, or the phone app, and go to **Flights**. Under **Where the planes come from**, paste the key into **adsb.lol key**.
+
+The panel now reads every 90 seconds. The box shows **Key saved** and never shows the key again, and a [settings backup](/using/backup/) leaves it out, so keep the key somewhere safe.
+
+With a key, adsb.lol allows 1,000 reads a day in place of 500. Every panel you paste the key into shares them, so with more than one panel on Flights, still raise **Read adsb.lol every** as in [More than one panel](#more-than-one-panel). The panel reads twice as often as that row says.
+
+### Use your own ADS-B receiver
+
+An ADS-B receiver is a small radio, often a Raspberry Pi with an antenna, that picks up planes straight from the air. If you already have one on your home network, the panel can read it every 10 seconds, with no daily limit. If you don't have one, skip this.
+
+1. On a computer, open your receiver's map, the page where you watch planes.
+2. Copy the address from the top of the browser, like `http://192.168.1.50/tar1090/`.
+3. On the panel's device page or the phone app, go to **Flights**, and paste it into **ADS-B receiver** under **Where the planes come from**.
+
+The line under it says **from your receiver** once it works. If it doesn't, try the address that fits your receiver:
+
+| Your receiver's map looks like | Type this |
+| --- | --- |
+| `http://192.168.1.50/tar1090/` | The same address, or just `192.168.1.50` |
+| `http://192.168.1.50/skyaware/` | The same address |
+| `http://192.168.1.50/dump1090/gmap.html` | The same address |
+| `http://192.168.1.50:8080/` (SkyAware on port 8080) | `http://192.168.1.50:8080/data/aircraft.json` |
+
+The panel works with tar1090, readsb and dump1090. If the receiver stops answering twice in a row, the panel reads adsb.lol until it answers again.
 
 ## Your location
 
 The first time Flights is up for a town, the panel may read the town's forecast from [Open-Meteo](https://open-meteo.com) for its height above sea level, even with the Weather card off. It sends the town's location and the panel's time zone, and keeps the height it gets. With [Pirate Weather](/using/weather/#use-pirate-weather-or-tomorrowio-with-your-own-key) set up, the height comes from there.
 
-Each read to adsb.lol sends your home rounded to two decimal places, about a kilometer, and the **Within** distance, or 50 miles while the panel looks farther out. A route lookup sends only the plane's callsign. A read of the Space Station's position sends nothing about you: the panel works out where to look itself. Your receiver is read on your own network, so nothing about it leaves your home.
+Each read to adsb.lol sends your home rounded to two decimal places, about a kilometer, and the **Within** distance, or 50 miles while the panel looks farther out. A route lookup sends only the plane's callsign. The map of the area comes from our own server, once after each start and every 30 days, even if you never open Flights. The panel asks for the half-degree square your town is in, up to 35 miles on a side, not for the town. A read of the Space Station's position sends nothing about you: the panel works out where to look itself. Your receiver is read on your own network, so nothing about it leaves your home.

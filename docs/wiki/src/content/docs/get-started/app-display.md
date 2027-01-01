@@ -134,6 +134,10 @@ On Android, a receiver address or key longer than 63 characters gets **Too long 
 
 On Android, **Flights** also has **Look**: **Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip** (see [What the panel shows](/using/flights/#what-the-panel-shows)). Once the panel runs firmware with rare planes, **Rare planes** and **Which planes** take the place of **Facing**: **Rare planes** is **On Flights** or **Off**, and **Which planes** is **Military** or **Notable**, hidden while Rare planes is **Off**.
 
+:::note[Coming in the next app update]
+On Android, once the panel runs firmware with the eight Flights looks, **Looks** takes the place of **Look**, with a switch for each one: **Radar**, **All around you**, **Flight board**, **The trip**, **Tilted radar**, **Ride along**, **Night map** and **Globe** (see [What the panel shows](/using/flights/#what-the-panel-shows)). Leave one on to keep it on screen, or more to take turns. The last one on stays on. **Beside the radar** is under them while **Radar** is on: **One plane** or **Closest planes**. While the panel stays on **Flights**, the looks are pictures of the panel under **Choose what to show** on **Home**: tap one to turn it on or off. The credit for the map data in Night map, Ride along and All around you, **© OpenStreetMap contributors**, is under the key. The demo panel has all of it, so you can try the looks before your panel arrives.
+:::
+
 The device page has a third choice for **Rare planes**, **Take the panel** (see [Rare planes on any page](/using/flights/#rare-planes-on-any-page)).
 
 On Android, with the panel on **Flights**, **When the sky is empty** and **Show the Space Station passing over** show under **Showing**, like the device page. **When the sky is empty** picks what the page shows when no plane is within your distance: **Look farther out**, **Show the weather** or **Show the clock**. **Show the Space Station passing over** puts the station on the page while it's more than 10° up from home. Each shows once the panel runs firmware with it. See [Flights](/using/flights/).

@@ -58,6 +58,17 @@ inline bool fav_read_due(bool missing, uint32_t fetched_ms, uint32_t now, uint32
 // game for days, and every read of it would be one the owner never sees.
 static const uint32_t kFavDarkRetryMs = 15u * 60u * 1000u;
 
+// How long after a try a favorite with no next game is read again: lit_ms on
+// the Scoreboard. A picked page waits as long as a dark screen, there and in
+// watch_owed_: due sooner, a team ESPN won't answer for took every read that
+// another favorite's start, which may have moved, was owed. A read or two that
+// failed (fails, in a row) may be the Wi-Fi's doing: those are tried again
+// after lit_ms there too.
+inline uint32_t fav_retry_ms(bool dark, bool picked, uint32_t lit_ms, uint8_t fails) {
+  const bool quick = fails != 0 && fails <= 2;
+  return dark || (picked && !quick) ? kFavDarkRetryMs : lit_ms;
+}
+
 // Of two favorites with a team read due, whether the one tried at a goes
 // before the one tried at b (fetched_ms, 0 for never). A picked page reads
 // one a minute, so in list order a team whose read is always due again (no

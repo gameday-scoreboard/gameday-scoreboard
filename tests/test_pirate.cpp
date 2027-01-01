@@ -271,7 +271,7 @@ static void test_height() {
     const char *sent;
     int m;
   } heights[] = {{"5280", 1609},        {"0", 0},           {"-1411", -430},      {"16732", 5100},     {"null", kWxNoFact},
-                 {"\"12\"", kWxNoFact}, {"1e9", kWxNoFact}, {"-1700", kWxNoFact}, {"29600", kWxNoFact}};
+                 {"\"12\"", kWxNoFact}, {"1e9", kWxNoFact}, {"-1700", kWxNoFact}, {"-999", kWxNoFact}, {"-998", -304}, {"29600", kWxNoFact}};
   for (const auto &h : heights) {
     WxForecast at;
     CHECK(read(std::string("{\"elevation\":") + h.sent + "," + rest, at, mdt));

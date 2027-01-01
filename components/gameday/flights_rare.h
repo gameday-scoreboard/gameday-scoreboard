@@ -7,7 +7,7 @@
 // stand out, its height and where to look.
 #pragma once
 
-#include "flights_sky.h"  // fl_sky_tight
+#include "flights_radar.h"  // flr_tight
 
 namespace espn {
 
@@ -117,7 +117,7 @@ inline void fl_rare(F1Frame &f, const FlScene &s) {
   look_text(brief, sizeof(brief), p, false);
   const int low = f.h - 9;
   if (small) {
-    fl_sky_tight(alt);
+    flr_tight(alt);
     fl_rare_fits(f, 1, low - 9, alt, kFlWhite, F1Font::F8);
     fl_rare_fits(f, 1, low, brief, kFlCyan, F1Font::F8);
     return;

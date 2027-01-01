@@ -130,8 +130,9 @@ struct Settings {
   uint32_t leaderboards{0};  // the leaderboards blob, a bit per League (leaderboards.h)
   // The Flights page (flights.h): its distance step, facing, receiver and
   // adsb.lol key, which the state gives back only as flkey_set.
-  int flrad{kFlRadiusDefault}, flface{0}, fllook{0}, flrare{0}, flkind{0}, flempty{0};
+  int flrad{kFlRadiusDefault}, flface{0}, fllooks{kFlAllLooks}, flside{0}, flrare{0}, flkind{0}, flempty{0};
   bool fliss{true};
+  int flevery{kFlEveryDefault};
   std::string flrx, flkey;
   std::string wxkeys[kWxSrcs];  // by source; as flkey, only wxkey_set comes back
   // The F1 page (racing_settings.h): its scenes as bits, moments, the
@@ -316,8 +317,13 @@ void load(Settings &s, JsonObjectConst o) {
   num("wxsrc", s.wxsrc);
   num("clklook", s.clklook);
   num("flrad", s.flrad);
+  num("flevery", s.flevery);
   num("flface", s.flface);
-  num("fllook", s.fllook);
+  if (o["fllook"].is<int>())
+    s.fllooks = fl_looks_of_pick((uint8_t) o["fllook"].as<int>());
+  if (o["fllooks"].is<const char *>())
+    s.fllooks = fl_looks_from(o["fllooks"].as<const char *>());
+  num("flside", s.flside);
   num("games", s.games);
   num("gameslook", s.gameslook);
   num("flrare", s.flrare);
@@ -766,11 +772,14 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     }
     case SetKind::FL_RADIUS: s.flrad = op.value; break;
     case SetKind::FL_FACE: s.flface = op.value; break;
-    case SetKind::FL_LOOK: s.fllook = op.value; break;
+    case SetKind::FL_LOOK: s.fllooks = fl_looks_of_pick((uint8_t) op.value); break;
+    case SetKind::FL_LOOKS: s.fllooks = op.mask; break;
+    case SetKind::FL_SIDE: s.flside = op.value; break;
     case SetKind::FL_RARE: s.flrare = op.value; break;
     case SetKind::FL_KIND: s.flkind = op.value; break;
     case SetKind::FL_EMPTY: s.flempty = op.value; break;
     case SetKind::FL_ISS: s.fliss = op.on; break;
+    case SetKind::FL_EVERY: s.flevery = op.value; break;
     case SetKind::FL_RX: s.flrx = op.text; break;
     case SetKind::FL_KEY: s.flkey = op.text; break;
     case SetKind::F1_SCENES: s.f1scenes = op.mask; break;
@@ -998,11 +1007,18 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["leaderboards"] = boards_text(s.leaderboards);
   doc["flrad"] = s.flrad;
   doc["flface"] = s.flface;
-  doc["fllook"] = s.fllook;
+  doc["fllook"] = fl_pick_of_looks((uint8_t) s.fllooks);
+  {
+    char looks[kFlLooksText];
+    fl_looks_text((uint8_t) s.fllooks, looks, sizeof(looks));
+    doc["fllooks"] = looks;
+  }
+  doc["flside"] = s.flside;
   doc["flrare"] = s.flrare;
   doc["flkind"] = s.flkind;
   doc["flempty"] = s.flempty;
   doc["fliss"] = s.fliss;
+  doc["flevery"] = s.flevery;
   doc["flrx"] = s.flrx;
   doc["flkey_set"] = !s.flkey.empty();
   {
@@ -1117,9 +1133,10 @@ void test_fixture_cases() {
     SCHECK(status == (c["status"] | 200), "%s: status %d", name, status);
     SCHECK(why == (c["why"] | ""), "%s: why is \"%s\"", name, why.c_str());
     std::vector<SetOp> ops;
+    SetRequest request;
     for (const auto &p : kv) {
       SetOp op;
-      if (parse_set(p.first, p.second, op, kFavMax))
+      if (request.take(p.first, p.second, op, kFavMax))
         ops.push_back(op);
     }
     // apply_ops_: list= with lists= names the playlist playing after the change.
@@ -1447,7 +1464,7 @@ void test_parse_set() {
                  parse_set(key, "track", op, kFavMax) || parse_set(key, "board", op, kFavMax) ||
                  parse_set(key, "breaks", op, kFavMax) || parse_set(key, "game", op, kFavMax) ||
                  parse_set(key, "fav", op, kFavMax) || parse_set(key, "maincard", op, kFavMax) ||
-                 parse_set(key, "split", op, kFavMax);
+                 parse_set(key, "split", op, kFavMax) || parse_set(key, "3", op, kFavMax);
     SCHECK(known, "kSetKeys has %s but parse_set refuses every value", key);
   }
 }
