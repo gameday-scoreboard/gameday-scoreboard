@@ -74,7 +74,10 @@ inline void clk_corners(ClkFrame &f, const ClkNow &t, uint32_t rgb, uint32_t sof
   char s[8];
   snprintf(s, sizeof(s), "%.3s", clk_day(t.wday));
   clk_text(f, 1, 1, s, rgb, ClkFont::F12);
-  clk_text(f, f.w - 13, 1, t.ampm(), soft, ClkFont::F12);
+  if (t.wx)
+    clk_temp(f, f.w - 1 - clk_temp_w(t.temp, ClkFont::F12), 1, t.temp, rgb, ClkFont::F12);
+  else
+    clk_text(f, f.w - 13, 1, t.ampm(), soft, ClkFont::F12);
   clk_text(f, 1, f.h - 13, clk_month(t.month), rgb, ClkFont::F12);
   snprintf(s, sizeof(s), "%d", t.mday);
   clk_text(f, f.w - 1 - clk_text_w(s, ClkFont::F12), f.h - 13, s, rgb, ClkFont::F12);
@@ -86,7 +89,7 @@ inline void clk_corners(ClkFrame &f, const ClkNow &t, uint32_t rgb, uint32_t sof
 // day of the week under it.
 inline void clk_calendar(ClkFrame &f, ClkKeep &k, const ClkNow &t, int x0, int y0, int w, int h) {
   const bool big = h > 60;
-  const int head = big ? 19 : 14, foot = big ? 0 : 13;
+  const int head = big ? 19 : 14, foot = big || h < 50 ? 0 : 13;
   for (int y = 0; y < h; y++)
     for (int x = 0; x < w; x++) {
       const float in = clk_cover(clk_box_d((float) x, (float) y, 0, 0, (float) (w - 1), (float) (h - 1), 3));
@@ -160,19 +163,29 @@ inline void clk_wall_back(ClkFrame &f, ClkKeep &k, const ClkNow &t, const ClkDia
     const int w = clk_text_w(s, ClkFont::F8) + 1, x1 = (int) (d.cx + d.r * 0.70f);
     clk_rect(f, x1 - w, (int) d.cy - 4, x1, (int) d.cy + 5, 0x202020);
     clk_text(f, x1 - w + 1, (int) d.cy - 3, s, 0xFFFFFF, ClkFont::F8);
+    if (t.wx)
+      clk_wx_mid(f, (int) (d.cx + 0.5f), (int) d.cy + 6, t, 0x101010, ClkFont::F8, 0x404040);  // on the dial, under the hands
     return;
   }
   clk_wall_numbers(f, d, true);
   const int x0 = (int) (d.cx + d.r) + 1;
   if (f.w < 192) {
-    clk_calendar(f, k, t, x0 + 10, 2, 44, 60);
+    clk_calendar(f, k, t, x0 + 10, 2, 44, t.wx ? 47 : 60);
+    if (t.wx) {
+      snprintf(s, sizeof(s), "%.3s", clk_day(t.wday));
+      clk_wx_line(f, x0 + 32, 51, s, t, 0xD8D0B8, ClkFont::F12, 0);
+    }
     return;
   }
   const int cx = x0 + 14;
   clk_calendar(f, k, t, cx, 2, 44, 60);
   if (f.w >= 256)
     clk_text(f, cx + 56, 14, clk_day(t.wday), 0xD8D0B8, ClkFont::F16);
-  clk_text(f, cx + 56, f.w < 256 ? 24 : 34, t.ampm(), 0x9A9484, ClkFont::F16);
+  // AM or PM, and the weather under it or after it
+  const int y = f.w >= 256 ? 34 : t.wx ? 14 : 24;
+  clk_text(f, cx + 56, y, t.ampm(), 0x9A9484, ClkFont::F16);
+  if (t.wx)
+    clk_wx(f, cx + 56 + (f.w < 256 ? 0 : 24), f.w < 256 ? 34 : y, t, 0xD8D0B8, ClkFont::F16, 0);
 }
 
 // Hands with the shadow they throw on the dial, then the hands
@@ -231,6 +244,8 @@ inline void clk_night_back(ClkFrame &f, const ClkNow &t, const ClkDial &d) {
   if (f.w <= f.h) {
     if (big)
       clk_corners(f, t, 0x3AA06C, 0x3AA06C);
+    else if (t.wx)
+      clk_wx_mid(f, (int) (d.cx + 0.5f), (int) d.cy + 6, t, 0x3AA06C, ClkFont::F8, 0x3AA06C);
     return;
   }
   // The time in figures beside the dial, for a glance from bed
@@ -238,12 +253,19 @@ inline void clk_night_back(ClkFrame &f, const ClkNow &t, const ClkDial &d) {
   clk_date(s, sizeof(s), t);
   if (f.w < 192) {
     clk_text_mid(f, mid, 37, s, 0x3AA06C, ClkFont::F12);
-    clk_text_mid(f, mid, 51, t.ampm(), kClkLumeDim, ClkFont::F12);
+    if (t.wx)
+      clk_wx_line(f, mid, 51, t.ampm(), t, 0x3AA06C, ClkFont::F12, 0x3AA06C);
+    else
+      clk_text_mid(f, mid, 51, t.ampm(), kClkLumeDim, ClkFont::F12);
     return;
   }
   char line[32];
   snprintf(line, sizeof(line), "%s %s", s, t.ampm());
-  clk_text_mid(f, mid, 47, line, 0x3AA06C, ClkFont::F16);
+  if (!t.wx)
+    clk_text_mid(f, mid, 47, line, 0x3AA06C, ClkFont::F16);
+  else  // smaller words where both don't fit
+    clk_wx_line(f, f.w < 256 ? mid - 3 : mid, f.w < 256 ? 49 : 47, line, t, 0x3AA06C,
+                f.w < 256 ? ClkFont::F12 : ClkFont::F16, 0x3AA06C, f.w < 256 ? 3 : 0);
 }
 
 inline void clk_night_hands(ClkFrame &f, const ClkDial &d, const ClkNow &t) {

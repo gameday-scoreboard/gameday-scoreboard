@@ -264,6 +264,12 @@ struct ClkNow {
   int wday{0}, month{1}, mday{1};  // 0 Sunday, 1 January
   int sunrise{390}, sunset{1110};  // minutes into the day
   bool date{true};                 // Digital's Show date (WakePrefs::clock_nodate == 0)
+  // The weather beside the date, when the owner wants it (the Weather switch)
+  // and there is a forecast new enough to show: whole degrees in the panel's
+  // unit, and weather.h's WxIcon
+  bool wx{false};
+  int temp{0};
+  uint8_t icon{0};
 
   int hour12() const { return this->hour % 12 == 0 ? 12 : this->hour % 12; }
   const char *ampm() const { return this->hour < 12 ? "AM" : "PM"; }
@@ -278,6 +284,8 @@ struct ClkNow {
   }
   // The date and AM or PM as one number, for a look to see that they changed
   int day() const { return ((this->month * 32 + this->mday) * 7 + this->wday) * 2 + (this->hour >= 12); }
+  // The weather as one number, -1 for none
+  int wx_key() const { return this->wx ? (this->temp + 1000) * 16 + this->icon : -1; }
 };
 
 inline const char *clk_day(int wday) {
@@ -297,6 +305,117 @@ inline void clk_date(char *out, size_t n, const ClkNow &t, bool full = false) {
     snprintf(out, n, "%.3s %s %d", clk_day(t.wday), clk_month(t.month), t.mday);
 }
 
+// ---- The weather beside the date -------------------------------------------
+
+// A small picture for each WxIcon (weather.h), and a ninth for a partly
+// cloudy night, 10 across and 8 down, one letter a color: y the sun, m the
+// moon, w a cloud, g its shade, b rain, s snow, o lightning
+inline constexpr const char *kClkWx[9][8] = {
+    {"...www....", "..wwwww...", ".wwwwwwww.", "wwwwwwwwww", "wwwwwwwwww", ".gggggggg.", "..........", ".........."},
+    {"....y.....", ".y..y..y..", "...yyy....", "..yyyyy...", "yyyyyyyyy.", "..yyyyy...", ".y.yyy.y..", "....y....."},
+    {"...mmm....", "..mm......", ".mmm......", ".mmm......", ".mmmm...m.", "..mmmmmm..", "...mmmm...", ".........."},
+    {"......y...", "...y.yyy.y", "....yyyyy.", "..wwwyyyy.", ".wwwwwyy.y", "wwwwwwww..", "wwwwwwww..", ".gggggg..."},
+    {"..........", ".wwwwwww..", "..........", "wwwwwwwww.", "..........", "..gggggggg", "..........", ".ggggggg.."},
+    {"...www....", ".wwwwwww..", "wwwwwwwwww", ".gggggggg.", "..........", ".b..b..b..", "b..b..b...", ".........."},
+    {"...www....", ".wwwwwww..", "wwwwwwwwww", ".gggggggg.", "..........", ".s...s..s.", "...s...s..", ".s...s...."},
+    {"...www....", ".wwwwwww..", "wwwwwwwwww", ".ggggoggg.", "....oo....", "...oooo...", "....oo....", "....o....."},
+    {"......mmm.", ".....mm...", ".....mm...", "..wwwmm...", ".wwwwwmmm.", "wwwwwwww..", "wwwwwwww..", ".gggggg..."},
+};
+constexpr int kClkWxW = 10, kClkWxH = 8;
+// weather.h's WxIcon by number, for the looks, which don't include it
+// (gameday.cpp checks each against it)
+constexpr uint8_t kClkWxCloud = 0, kClkWxSun = 1, kClkWxMoon = 2, kClkWxPart = 3, kClkWxFog = 4, kClkWxRain = 5,
+                  kClkWxSnow = 6, kClkWxStorm = 7;
+// Partly cloudy after dark, with the moon behind the cloud: the looks' own
+constexpr uint8_t kClkWxPartNight = 8;
+// ink: every part in one color, for a look with one of its own (0 for the
+// weather's colors)
+inline void clk_wx_icon(ClkFrame &f, int x0, int y0, uint8_t icon, int scale, uint32_t ink) {
+  if (icon > kClkWxPartNight)
+    return;
+  for (int y = 0; y < kClkWxH * scale; y++)
+    for (int x = 0; x < kClkWxW * scale; x++) {
+      const char c = kClkWx[icon][y / scale][x / scale];
+      if (c == '.')
+        continue;
+      uint32_t rgb = c == 'y' ? 0xFFC020 : c == 'm' ? 0xE6E4D4 : c == 'w' ? 0xD8DEE8 : c == 'g' ? 0x8A94A8
+                     : c == 'b' ? 0x3C9CFF : c == 's' ? 0xFFFFFF : 0xFFE040;
+      if (ink != 0)
+        rgb = c == 'g' ? clk_mix_rgb(ink, 0, 0.45f)
+                       : (c == 'y' && icon != kClkWxSun) || (c == 'm' && icon == kClkWxPartNight)
+                             ? clk_mix_rgb(ink, 0, 0.55f)  // behind the cloud: dimmer, or the two are one shape
+                             : ink;
+      clk_px(f, x0 + x, y0 + y, rgb);
+    }
+}
+
+// "71" and a small ring for the degrees, which the fonts don't have
+inline int clk_temp_w(int temp, ClkFont t) {
+  char s[8];
+  snprintf(s, sizeof(s), "%d", temp);
+  return clk_text_w(s, t) + (t == ClkFont::F16 ? 5 : 3);
+}
+inline void clk_temp(ClkFrame &f, int x, int y, int temp, uint32_t rgb, ClkFont t) {
+  char s[8];
+  snprintf(s, sizeof(s), "%d", temp);
+  clk_text(f, x, y, s, rgb, t);
+  x += clk_text_w(s, t);
+  const int n = t == ClkFont::F16 ? 4 : 3, top = y + (t == ClkFont::F8 ? 0 : t == ClkFont::F12 ? 1 : 2);
+  for (int j = 0; j < n; j++)
+    for (int i = 0; i < n; i++)
+      if ((i == 0 || j == 0 || i == n - 1 || j == n - 1) && !((i == 0 || i == n - 1) && (j == 0 || j == n - 1) && n > 3))
+        clk_px(f, x + i, top + j, rgb);
+}
+// The icon and the temperature, x its left edge; answers how wide they are
+inline int clk_wx_w(const ClkNow &t, ClkFont font) { return kClkWxW + 2 + clk_temp_w(t.temp, font); }
+inline void clk_wx(ClkFrame &f, int x, int y, const ClkNow &t, uint32_t rgb, ClkFont font, uint32_t ink) {
+  const int h = font == ClkFont::F8 ? 8 : font == ClkFont::F12 ? 12 : 16;
+  clk_wx_icon(f, x, y + (h - kClkWxH) / 2, t.icon, 1, ink);
+  clk_temp(f, x + kClkWxW + 2, y, t.temp, rgb, font);
+}
+// The two alone, in the middle of cx: for a column of words, or a dial
+inline void clk_wx_mid(ClkFrame &f, int cx, int y, const ClkNow &t, uint32_t rgb, ClkFont font, uint32_t ink) {
+  clk_wx(f, cx - clk_wx_w(t, font) / 2, y, t, rgb, font, ink);
+}
+// And with the icon twice the size, where a square screen has a line to spare
+inline void clk_wx_big(ClkFrame &f, int cx, int y, const ClkNow &t, uint32_t rgb) {
+  const int w = 2 * kClkWxW + 5 + clk_temp_w(t.temp, ClkFont::F16);
+  clk_wx_icon(f, cx - w / 2, y, t.icon, 2, 0);
+  clk_temp(f, cx - w / 2 + 2 * kClkWxW + 5, y, t.temp, rgb, ClkFont::F16);
+}
+// A line of text and the weather after it, in the middle of cx
+inline void clk_wx_line(ClkFrame &f, int cx, int y, const char *s, const ClkNow &t, uint32_t rgb, ClkFont font,
+                        uint32_t ink, int gap = 0) {
+  if (gap == 0)
+    gap = font == ClkFont::F16 ? 8 : 5;
+  const int w = clk_text_w(s, font) + gap + clk_wx_w(t, font);
+  clk_text(f, cx - w / 2, y, s, rgb, font);
+  clk_wx(f, cx - w / 2 + clk_text_w(s, font) + gap, y, t, rgb, font, ink);
+}
+
+// Whether the looks have weather to show, and which: the switch on, a town
+// the lookup found, and a forecast new enough to show. Without all three a
+// look keeps its layout without weather. A clear sky's icon is the moon's
+// before the sunrise the looks draw by (ClkNow::sun, set first) and from its
+// sunset on.
+inline void clk_weather(ClkNow &t, bool on, bool place, bool fresh, int temp, uint8_t day_icon, uint8_t night_icon) {
+  t.wx = on && place && fresh;
+  t.temp = temp;
+  const int minute = t.hour * 60 + t.minute;
+  const bool night = minute < t.sunrise || minute >= t.sunset;
+  t.icon = night ? night_icon : day_icon;
+  if (night && t.icon == kClkWxPart)
+    t.icon = kClkWxPartNight;
+}
+
+// The 64 wide screen's line: "WED 23" and the weather, which takes AM or PM's
+// room. -22 and 104 degrees fit too.
+inline void clk_wx_narrow(ClkFrame &f, int y, const ClkNow &t, uint32_t rgb, uint32_t ink) {
+  char s[12];
+  snprintf(s, sizeof(s), "%.3s %d", clk_day(t.wday), t.mday);
+  clk_wx_line(f, f.w / 2, y, s, t, rgb, ClkFont::F8, ink, 3);
+}
+
 // What a look keeps between frames, in PSRAM.
 struct ClkKeep {
   uint8_t look{0};
@@ -310,6 +429,7 @@ struct ClkKeep {
   ClkDigits digits{}, small{};
   uint16_t *back{nullptr};  // the parts that don't move, the screen's size
   int back_key{-1};  // what `back` was drawn for
+  int wx_key{-1};    // the weather the look was drawn with (ClkNow::wx_key)
   int sunrise{-1}, sunset{-1};  // the sky's, when it was drawn
   uint32_t lut[256]{};  // a color for each distance (the nixie's light)
 };

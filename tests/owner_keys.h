@@ -5,4 +5,6 @@
 
 #include <cstring>
 
-inline bool owner_key(const char *k) { return strcmp(k, "nascardriver") != 0 && strcmp(k, "indycardriver") != 0; }
+inline bool owner_key(const char *k) {
+  return strcmp(k, "nascardriver") != 0 && strcmp(k, "indycardriver") != 0 && strcmp(k, "pflcards") != 0;
+}

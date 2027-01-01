@@ -156,6 +156,7 @@
     "wxkey_set": "bool",
     "clklook": "int",
     "clkdate": "bool",
+    "clkwx": "bool",
     "leaderboards": "string",
     "lbleagues": "array",
     "lbleagues[]": "object",
@@ -528,6 +529,7 @@
     "rots": "string",
     "clklook": "int",
     "clkdate": "bool",
+    "clkwx": "bool",
     "leaderboards": "string",
     "flrad": "int",
     "flface": "int",
@@ -659,6 +661,7 @@
     "items[].ms": "int",
     "items[].r": "int",
     "items[].m": "int",
-    "items[].d": "int"
+    "items[].d": "int",
+    "items[].t": "int"
   }
 }

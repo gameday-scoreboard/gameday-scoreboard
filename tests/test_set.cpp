@@ -341,6 +341,10 @@ void load(Settings &s, JsonObjectConst o) {
     s.golfmoments = o["golfmoments"].as<bool>();
   if (o["ufccards"].is<const char *>())
     s.ufc.cards = (uint8_t) ufc_cards_from(o["ufccards"].as<const char *>());
+#if LEAGUE_PFL()
+  if (o["pflcards"].is<const char *>())
+    pfl_cards_set(s.ufc, (uint8_t) ufc_cards_from(o["pflcards"].as<const char *>()));
+#endif
   if (o["ufcfighters"].is<const char *>())
     ufc_fighters_from(o["ufcfighters"].as<const char *>(), s.ufc);
   if (o["golfscenes"].is<const char *>())
@@ -452,6 +456,9 @@ void load(Settings &s, JsonObjectConst o) {
   bool clkdate = s.wake.clock_nodate == 0;
   flag("clkdate", clkdate);
   s.wake.clock_nodate = clkdate ? 0 : 1;
+  bool clkwx = s.wake.clock_wx != 0;
+  flag("clkwx", clkwx);
+  s.wake.clock_wx = clkwx ? 1 : 0;
   bool takeover = s.wake.notake == 0;
   flag("takeover", takeover);
   s.wake.notake = takeover ? 0 : 1;
@@ -792,6 +799,9 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
 #if LEAGUE_INDYCAR()
     case SetKind::INDYCAR_DRIVER: board_driver_from(op.text, s.racer[board_at(SportUp::INDYCAR)]); break;
 #endif
+#if LEAGUE_PFL()
+    case SetKind::PFL_CARDS: pfl_cards_set(s.ufc, (uint8_t) op.value); break;
+#endif
     case SetKind::GOLF_SCENES: s.golfscenes = op.mask; break;
     case SetKind::GOLF_LOOK: s.golflook = op.value; break;
     case SetKind::GOLF_MOMENTS: s.golfmoments = op.on; break;
@@ -815,6 +825,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::BIG: s.big = op.value; break;
     case SetKind::HOLIDAYFX: s.wake.noholiday = op.on ? 0 : 1; break;
     case SetKind::CLOCK_DATE: s.wake.clock_nodate = op.on ? 0 : 1; break;
+    case SetKind::CLOCK_WX: s.wake.clock_wx = op.on ? 1 : 0; break;
     case SetKind::TAKEOVER: s.wake.notake = op.on ? 0 : 1; break;
     case SetKind::CELEB_NOW: break;  // a show on the panel, no setting
     case SetKind::WALK: s.walk = op.on; break;
@@ -1004,6 +1015,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["wxkey_set"] = !s.wxkeys[s.wxsrc].empty();
   doc["clklook"] = s.clklook;
   doc["clkdate"] = s.wake.clock_nodate == 0;
+  doc["clkwx"] = s.wake.clock_wx != 0;
   doc["leaderboards"] = boards_text(s.leaderboards);
   doc["flrad"] = s.flrad;
   doc["flface"] = s.flface;
@@ -1046,6 +1058,9 @@ void state_doc(const Settings &s, JsonDocument &doc) {
     ufc_fighters_text(s.ufc, fighters, sizeof(fighters));
     doc["ufccards"] = ufc_cards_key(s.ufc.cards);
     doc["ufcfighters"] = fighters;
+#if LEAGUE_PFL()
+    doc["pflcards"] = ufc_cards_key(pfl_cards(s.ufc));
+#endif
   }
   doc["night"] = s.night.on != 0;
   doc["nightstart"] = night_time_text(s.night.start);
@@ -1066,6 +1081,8 @@ bool case_on(JsonObjectConst c) {
     return LEAGUE_NASCAR();
   if (league == "INDYCAR")
     return LEAGUE_INDYCAR();
+  if (league == "PFL")
+    return LEAGUE_PFL();
   SCHECK(league.empty(), "%s: no such league as %s", c["name"] | "?", league.c_str());
   return true;
 }

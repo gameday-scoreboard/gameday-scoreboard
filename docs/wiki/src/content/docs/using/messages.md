@@ -32,10 +32,10 @@ Use your panel's own name or address. Leaving `text` empty takes the banner down
 
 ## A message between games
 
-On the device page's Display tab, open **Message between games**, type your message and press **Save**. The Game Day app calls this the message card until its next update. Each line is its own entry, so a list of specials can go one per line. The card holds 200 characters, counted the same way as a banner, and **Save** asks you to shorten a longer one so its end is never cut off. Emoji, and anything that isn't text, like a stray byte from a file saved in an old encoding, are left out.
+On the device page's Display tab, open **Message between games**, type your message and press **Save**. The Game Day app calls it **Message between games** too on iPhone, and the message card on Android. Each line is its own entry, so a list of specials can go one per line. The card holds 200 characters, counted the same way as a banner, and **Save** asks you to shorten a longer one so its end is never cut off. Emoji, and anything that isn't text, like a stray byte from a file saved in an old encoding, are left out.
 
 :::note[Coming in the next app update]
-The app calls it **Message between games** too.
+The Android app calls it **Message between games** too.
 :::
 
 **Show it** sets how often the card takes the board between games:
@@ -73,6 +73,8 @@ The address can be up to 160 characters, and it saves together with a message th
 
 The panel reads the file from your network like any other device, with no password. Don't point it at anything private.
 
+When the list address opens a web page, like a share link in place of the file's own link, the iPhone app says so under the address, as the device page does: "That address opens a web page, not a text file."
+
 :::note[Coming in the next app update]
-When the list address opens a web page, like a share link in place of the file's own link, the iPhone and Android apps say so under the address, as the device page does: "That address opens a web page, not a text file." Until then they say the panel couldn't reach that address, and the fix is the same: use the link to the file itself.
+The Android app says so under the address too. Until then it says the panel couldn't reach that address, and the fix is the same: use the link to the file itself.
 :::

@@ -3681,8 +3681,8 @@ void GamedayComponent::loop() {
         if (this->job_.need_ufc) {
           // The device page reads fails and read_s from the cached state
           this->ufc_fail_(this->gave_up_ms_, false, 0);
-          ESP_LOGW(TAG, "UFC: read given up, %u in a row, next in %us", (unsigned) this->ufc_.fail.b.streak,
-                   (unsigned) (this->ufc_.fail.backoff_ms / 1000));
+          ESP_LOGW(TAG, "UFC: read given up, %u in a row, next in %us", (unsigned) this->ufc_job_feed_().fail.b.streak,
+                   (unsigned) (this->ufc_job_feed_().fail.backoff_ms / 1000));
           this->rebuild_state_(&this->last_fields_);
         }
         if (this->job_.need_wx == 11) {
@@ -3918,7 +3918,8 @@ void GamedayComponent::loop() {
   // Weather page does, or a picked page's forecast runs out of date; it also
   // reads it until it has the town's height, which one reply gives.
   const bool wx_new = this->wx_new_town_due_();
-  // The Clock's Ballpark sky reads it for the sunrise and sunset.
+  // The Clock reads it too: for its Weather switch, and Ballpark sky for
+  // the sunrise and sunset.
   const bool page_wx = this->fl_wants_wx_() || this->clock_wants_wx_();
   if ((!paused || wx_new || this->wxp_on_ || page_wx) && network::is_connected() &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
@@ -4849,9 +4850,9 @@ void GamedayComponent::set_wake_(const ::espn::WakePrefs &p) {
   this->wake_ = p;
   this->wake_pref_.save(&this->wake_);
   this->sync_prefs_();
-  ESP_LOGI(TAG, "Game-day wake: %s, %u min before the start; after the game: %s; holiday effects %s; clock look %u, date %s",
+  ESP_LOGI(TAG, "Game-day wake: %s, %u min before the start; after the game: %s; holiday effects %s; clock look %u, date %s, weather %s",
            p.on ? "on" : "off", (unsigned) p.lead, ::espn::after_word(p.after), p.noholiday ? "off" : "on",
-           (unsigned) ::espn::clk_look_from_saved(p.clock_look), p.clock_nodate ? "off" : "on");
+           (unsigned) ::espn::clk_look_from_saved(p.clock_look), p.clock_nodate ? "off" : "on", p.clock_wx ? "on" : "off");
   this->wake_tick_();
   this->rebuild_state_(&this->last_fields_);
 }
@@ -8381,15 +8382,15 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   this->team_score_(celeb);  // Team up: the other panels celebrate it too
 #ifdef USE_STORAGE_AREA
   // After your team wins (media_lib.h): a library picture follows the win
-  // of the side the board follows, of either side when both are favorites,
-  // or of a favorite on a Live games board that follows nobody's side. A final read with the screen dark or a page picked is one
-  // nobody saw: it is only remembered, so this running again for a redraw
-  // brings no picture for it later.
+  // of the side the board follows, or of the other side when it is a
+  // favorite too, in Live games as well. A final read with the screen dark
+  // or a page picked is one nobody saw: it is only remembered, so this
+  // running again for a redraw brings no picture for it later.
   {
     const uint32_t won_id = ::espn::celeb_team_won(g) ? g.team_id : g.opp_id;
     if (::espn::lib_win_ours(::espn::ends_game(this->prev_, g), neutral, rival, ::espn::celeb_margin(g),
-                             neutral && this->games_fav_((uint8_t) this->board_league_(), won_id, won_id) !=
-                                            ::espn::kTileNotFav))
+                             this->games_fav_((uint8_t) this->board_league_(), won_id, won_id) !=
+                                 ::espn::kTileNotFav))
       this->library_won_(g.event_id, !this->standby_ && this->showing_ != ::espn::Showing::PICKED);
   }
 #endif
@@ -9099,19 +9100,31 @@ bool GamedayComponent::wx_shown_() const {
   // live game (its bottom row has the score; the read is one small one each
   // half hour, and waits for a gap between ESPN's). A new town's first
   // forecast goes during a live game too (weather.h wx_live_holds).
-  // Flights and the Clock's Ballpark sky read it too (fl_wants_wx_,
+  // Flights and the Clock (its Weather switch, or Ballpark sky) read it too (fl_wants_wx_,
   // clock_wants_wx_).
   return (this->weather_on() || this->wxp_on_ || this->fl_wants_wx_() || this->clock_wants_wx_() ||
           this->walk_home_up_()) &&
-         this->wx_place_known_() && !this->demo_playing_() &&
-         !::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0);
+         this->wx_place_known_() && !this->demo_playing_() && !this->wx_live_held_();
+}
+
+bool GamedayComponent::wx_live_held_() const {
+  // The Clock with its weather counts as a page up the way the Weather page
+  // does: from a playlist, or kept up over a game, it is on screen while a
+  // followed game is live, and its temperature and sky would stand still
+  // until the final and come off after three hours (kWxFreshMs).
+  return ::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_ || this->clock_wants_wx_(),
+                               this->wx_read_ms_ == 0);
 }
 
 bool GamedayComponent::clock_wants_wx_() const {
-  // A valid forecast's first day is today (wx_day_tick_). After a change of
+  // With its Weather switch on the Clock reads the forecast the way the
+  // Weather page does. Without it only Ballpark sky needs one, for the sun: a
+  // valid forecast's first day is today (wx_day_tick_), and after a change of
   // time zone its sunrise and sunset are the old zone's until it is read again.
-  if (this->standby_ || this->clock_look() != (uint8_t) ::espn::ClkLook::SKY ||
-      (this->wx_forecast_.valid && !this->wx_reread_))
+  if (this->standby_)
+    return false;
+  if (this->wake_.clock_wx == 0 && (this->clock_look() != (uint8_t) ::espn::ClkLook::SKY ||
+                                    (this->wx_forecast_.valid && !this->wx_reread_)))
     return false;
   const FxState *f = this->fx_state_;
   if (f == nullptr || f->page == nullptr)
@@ -9215,10 +9228,10 @@ void GamedayComponent::weather_view(::espn::WxPageView &v, int w, int h) const {
   ::espn::wx_page_compose(in, this->wx_now_(), v);
 }
 
-// The time for the Clock page's looks (clock_looks.h), with what two of them
-// follow: when the sun rises and sets, and Digital's Show date.
-// False until the clock is set.
-bool GamedayComponent::clock_now(::espn::ClkNow &t) const {
+// The time for the Clock page's looks (clock_looks.h), with what they
+// follow: when the sun rises and sets, Digital's Show date, and the weather
+// when its switch is on. False until the clock is set.
+bool GamedayComponent::clock_now(::espn::ClkNow &t) {
   const ESPTime now = this->time_->now();
   if (!now.is_valid())
     return false;
@@ -9233,6 +9246,27 @@ bool GamedayComponent::clock_now(::espn::ClkNow &t) const {
   const int32_t day = ::espn::wx_days_from_civil(now.year, now.month, now.day_of_month) - f.day0;
   const bool known = f.valid && day >= 0 && day < (int32_t) ::espn::kWxSunDays;
   t.sun(known ? f.sunrise[day] : ::espn::kWxNoSun, known ? f.sunset[day] : ::espn::kWxNoSun);
+  // The weather, worked out once a second: the page asks 20 times in one, and
+  // the forecast with the station's reading in it is a big thing to copy.
+  const uint32_t ms = millis();
+  // The one the Weather card shows: none with no town found, before the first
+  // read, or once the last good read is too old (kWxFreshMs)
+  const bool on = this->wake_.clock_wx != 0, fresh = this->wx_fresh_();
+  if (on && fresh && (this->clk_wx_ms_ == 0 || ms - this->clk_wx_ms_ >= 1000)) {
+    this->clk_wx_ms_ = ms == 0 ? 1 : ms;
+    const ::espn::WxForecast w = this->wx_now_();
+    this->clk_wx_temp_ = (int16_t) ::espn::wx_deg(w.t10, this->wx_fahrenheit_());
+    this->clk_wx_code_ = w.code;
+  }
+  using ::espn::WxIcon;
+  static_assert((uint8_t) WxIcon::CLOUD == ::espn::kClkWxCloud && (uint8_t) WxIcon::SUN == ::espn::kClkWxSun &&
+                    (uint8_t) WxIcon::MOON == ::espn::kClkWxMoon && (uint8_t) WxIcon::PART == ::espn::kClkWxPart &&
+                    (uint8_t) WxIcon::FOG == ::espn::kClkWxFog && (uint8_t) WxIcon::RAIN == ::espn::kClkWxRain &&
+                    (uint8_t) WxIcon::SNOW == ::espn::kClkWxSnow && (uint8_t) WxIcon::STORM == ::espn::kClkWxStorm,
+                "clock_ink.h names each WxIcon by its number, and kClkWx has their pictures in that order");
+  ::espn::clk_weather(t, on, this->wx_place_known_(), fresh, this->clk_wx_temp_,
+                      (uint8_t) ::espn::wx_icon(this->clk_wx_code_, false),
+                      (uint8_t) ::espn::wx_icon(this->clk_wx_code_, true));
   return true;
 }
 
@@ -10915,7 +10949,16 @@ void GamedayComponent::run_ufc_job_() {
   };
   char url[160];
   ::espn::ufc_url(url, sizeof(url), 0, 0);
+#if LEAGUE_PFL()
+  if (j.ufc_pfl)
+    ::espn::ufc_url_pfl(url);
+#endif
   j.ufc_ok = one(url, &j.ufc_http, [&j](::espn::ByteSource &s) { return ::espn::parse_ufc_card_from(s, j.ufc_card); });
+#if LEAGUE_PFL()
+  j.ufc_card.pfl = j.ufc_pfl;
+  if (j.ufc_card_only)
+    return;
+#endif
   if (!j.ufc_ok || this->job_moot_)
     return;
   const int pick = ::espn::ufc_pick(j.ufc_card, j.ufc_held, j.ufc_follow, j.ufc_any);
@@ -10942,6 +10985,10 @@ void GamedayComponent::run_ufc_job_() {
   if (ended >= 0) {
     const uint32_t id = j.ufc_card.bout[ended].id;
     ::espn::ufc_result_url(url, sizeof(url), j.ufc_card.event, id);
+#if LEAGUE_PFL()
+    if (j.ufc_pfl)
+      ::espn::ufc_url_pfl(url);
+#endif
     j.ufc_result_ok =
         detail(url, [&j, id](::espn::ByteSource &s) { return ::espn::parse_ufc_result_from(s, id, j.ufc_result); });
     if (this->job_moot_ || ::espn::is_throttle_status(j.ufc_info_http))
@@ -10949,6 +10996,10 @@ void GamedayComponent::run_ufc_job_() {
   }
   if (b.id != j.ufc_have) {
     ::espn::ufc_url(url, sizeof(url), j.ufc_card.event, b.id);
+#if LEAGUE_PFL()
+    if (j.ufc_pfl)
+      ::espn::ufc_url_pfl(url);
+#endif
     j.ufc_info_ok =
         detail(url, [&j, &b](::espn::ByteSource &s) { return ::espn::parse_ufc_bout_from(s, b.id, j.ufc_info); });
     if (::espn::is_throttle_status(j.ufc_info_http))
@@ -11975,6 +12026,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["wxkey_set"] = this->wx_own_.saved.has_key();  // never the key itself
   doc["clklook"] = this->clock_look();
   doc["clkdate"] = this->wake_.clock_nodate == 0;
+  doc["clkwx"] = this->wake_.clock_wx != 0;
   // Every leaderboard sport's leagues, "golf:pga,lpga", and the leagues the
   // page and the apps draw as chips. lbleagues has its own key so the backup
   // never copies the list (settings_doc.h settings_from_state).
@@ -12006,8 +12058,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
       JsonObject wt = wx["trouble"].to<JsonObject>();
       put_trouble(wt, wx_trouble, this->net_.net(), this->wx_wait_s_());
     }
-    if (this->weather_on() &&
-        ::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0))
+    if (this->weather_on() && this->wx_live_held_())
       wx["held"] = true;
     if (this->nws_here_() && this->nws_.status != -1)
       wx["nws"] = this->nws_.status;
@@ -12164,11 +12215,14 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // once the card is under way. read_s: seconds since the last read that
   // worked, -1 for none. fails: failed reads in a row.
   {
-    const UfcData &d = this->ufc_;
-    doc["ufccards"] = ::espn::ufc_cards_key(d.follow.cards);
-    doc["ufcfighters"] = (const char *) d.fighters;
+    const UfcFeed &d = this->ufc_up_();
+    doc["ufccards"] = ::espn::ufc_cards_key(this->ufc_.follow.cards);
+    doc["ufcfighters"] = (const char *) this->ufc_.fighters;
+#if LEAGUE_PFL()
+    doc["pflcards"] = ::espn::ufc_cards_key(::espn::pfl_cards(this->ufc_.follow));  // PFL's Fight cards, the same words
+#endif
     JsonObject u = doc["ufc"].to<JsonObject>();
-    u["on"] = d.on;
+    u["on"] = this->ufc_.on;
     u["card"] = d.card.valid ? (const char *) d.card.name : "";
     u["bouts"] = d.card.valid ? d.card.n : 0;
     const int pick = d.card.valid ? this->ufc_pick_() : -1;
@@ -12178,7 +12232,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     u["state"] = b != nullptr ? ::espn::ufc_state_key(b->state) : "";
     u["round"] = b != nullptr ? b->round : 0;
     u["clock"] = b != nullptr ? ::espn::ufc_clock_left(*b, d.ok_ms, millis()) : 0;
-    u["title"] = b != nullptr && d.info.bout == b->id && d.info.title;
+    u["title"] = b != nullptr && this->ufc_.info.bout == b->id && this->ufc_.info.title;
     u["ahead"] = b != nullptr ? ::espn::ufc_ahead(d.card, pick) : 0;
     u["read_s"] = d.ok_ms != 0 ? (int32_t) ((millis() - d.ok_ms) / 1000) : -1;
     u["fails"] = d.fail.b.streak;
@@ -12482,7 +12536,7 @@ void GamedayComponent::ages_json_(PsString &out) const {
   const uint32_t wx_ms = this->wx_read_ms_;
   const uint32_t fl_ms = this->fl_read_ms_;
   const uint32_t f1_ms = this->f1_data_.round_ok_ms;
-  const uint32_t ufc_ms = this->ufc_.ok_ms;
+  const uint32_t ufc_ms = this->ufc_up_().ok_ms;
 #if RACING_BOARDS()
   uint32_t board_ms[::espn::kBoards], moved_ms[::espn::kBoards];
   for (uint8_t i = 0; i < ::espn::kBoards; i++) {
@@ -15638,6 +15692,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
       case ::espn::SetKind::CLOCK_DATE:
         wake.clock_nodate = op.on ? 0 : 1;
         break;
+      case ::espn::SetKind::CLOCK_WX:
+        wake.clock_wx = op.on ? 1 : 0;
+        break;
       case ::espn::SetKind::FL_RADIUS:
         fl.rad = (uint8_t) op.value;
         break;
@@ -15706,6 +15763,11 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
       case ::espn::SetKind::UFC_FIGHTERS:
         ::espn::ufc_fighters_from(op.text, ufc);
         break;
+#if LEAGUE_PFL()
+      case ::espn::SetKind::PFL_CARDS:
+        ::espn::pfl_cards_set(ufc, (uint8_t) op.value);
+        break;
+#endif
 #if LEAGUE_NASCAR()
       case ::espn::SetKind::NASCAR_DRIVER:
         ::espn::board_driver_from(op.text, racer[::espn::board_at(::espn::SportUp::NASCAR)]);

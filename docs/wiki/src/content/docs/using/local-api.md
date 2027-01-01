@@ -228,6 +228,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `wxsrc` | `0` the usual sources, `1` Pirate Weather, `2` Tomorrow.io | **Weather from**. `1` and `2` need a key. |
 | `wxkey` | A key, or empty | Your key for the source `wxsrc` picks. Each source keeps its own. The panel never shows it back. |
 | `clklook` | `0` to `6` | **Look** on the Clock: `0` digital, `1` nixie tubes, `2` wall clock, `3` night dial, `4` flip cards, `5` old scoreboard, `6` ballpark sky, the one a panel starts on. Anything else is refused. |
+| `clkwx` | `1` or `0` | **Weather** on the Clock: `1` the temperature and a picture of the sky beside the date on every look, and the town's weather in the ballpark sky. `0`, the way it starts, is the clock without it. It needs the town (`town`), and shows nothing until there is a forecast. |
 | `clkdate` | `1` or `0` | **Show date** on the Clock's Digital look: `1` the date and AM or PM under the time, `0` the time alone, as big as the screen allows. |
 
 ### Pages: Flights, F1, Golf, UFC
@@ -390,7 +391,7 @@ A Waveshare panel with a storage area keeps a [picture library](/using/pictures/
 | `GET /gameday/library?file=<id>` | Downloads the picture as it was uploaded. |
 | `POST /gameday/library?name=<name>` with a GIF or PNG as the body | Adds a picture. Answers its `id`. |
 | `POST /gameday/library?play=<id>` | Shows the picture now, over whatever is up. While the screen is dark it answers `400` and says why. |
-| `POST /gameday/library?set=<id>&name=<name>` | Renames a picture. `r` sets when it shows: `1` between games, `4` game-day mornings, `16` on a date, added together, or `0` for none. `m` and `d` set that date's month and day, and go together, like `?set=12&r=16&m=12&d=25`. `16` needs a date, sent with it or already saved. Send only what you want changed. |
+| `POST /gameday/library?set=<id>&name=<name>` | Renames a picture. `r` sets when it shows: `1` between games, `2` after your team wins, `4` game-day mornings, `8` at a time of day, `16` on a date, `32` pinned as the idle screen, added together, or `0` for none. `m` and `d` set that date's month and day, and go together, like `?set=12&r=16&m=12&d=25`. `16` needs a date, sent with it or already saved. `t` sets the time of day as the minute of the day, `0` to `1439`, like `?set=12&r=8&t=1020` for 5:00 PM; a larger one answers `400`. Send only what you want changed. |
 | `POST /gameday/library?delete=<id>,<id>` | Deletes pictures. |
 
 ```sh

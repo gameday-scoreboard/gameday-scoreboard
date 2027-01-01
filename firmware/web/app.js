@@ -956,6 +956,8 @@ const homeColleges = (state) => {
           <div class="pgsub">Look</div>
           <div class="chips pgchips" id="clkLookChips" role="group" aria-label="Clock look"></div>
           <div class="ctl" id="clkDateRow"><label>Show date<small>The date and AM or PM under the time. Off, the numbers fill the screen.</small></label><button class="sw" data-set="clkdate" aria-label="Show date"></button></div>
+          <div class="ctl" id="clkWxRow"><label>Weather<small>The temperature and the sky beside the date.</small></label><button class="sw" data-set="clkwx" aria-label="Weather on the clock"></button></div>
+          <button class="linkbtn" id="clkTown" hidden>Set your town in Weather first</button>
         </div>
       </div>
       <div class="card" id="wxCard" hidden>
@@ -1995,7 +1997,7 @@ const homeColleges = (state) => {
       return ((S && S.cards) || []).map((c) => (pairs.has(c.id) ? Object.assign({}, c, { on: pairs.get(c.id) === "1" }) : c));
     },
     cdname: String, cddate: (v) => (v === "none" ? "" : v),
-    town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number, wxsrc: Number, clklook: Number, clkdate: (v) => v === "1",
+    town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number, wxsrc: Number, clklook: Number, clkdate: (v) => v === "1", clkwx: (v) => v === "1",
     leaderboards: (v) => {
       const m = lbParse(S && S.leaderboards);
       for (const [sport, keys] of lbParse(v)) m.set(sport, keys);
@@ -3710,6 +3712,7 @@ const homeColleges = (state) => {
     $("#town").focus();
   };
   $("#flTown").onclick = openTown;
+  $("#clkTown").onclick = openTown;
   $("#sportsBack").onclick = () => post(byName["Select Page"], "set", { option: "Scoreboard" });
 
   // ---- Weather and Flights set up under Showing ---------------------------
@@ -3993,6 +3996,8 @@ const homeColleges = (state) => {
     $("#clkCtls").hidden = S.clklook === undefined;  // firmware from before the looks
     clkLook();
     $("#clkDateRow").hidden = S.clkdate === undefined || S.clklook !== 0;  // Digital's own
+    $("#clkWxRow").hidden = S.clkwx === undefined;  // firmware from before the switch
+    $("#clkTown").hidden = !S.clkwx || !!(S.wx && S.wx.place);  // on with no town found, the looks have no weather to show
     // While the list goes round, the box is there only to ask: for a list
     // with the Weather or Flights in it and no town, or one the panel guessed.
     const turns = $(".showcard").classList.contains("turns");
@@ -6627,9 +6632,12 @@ const homeColleges = (state) => {
       host.appendChild(r);
     };
     if (!items.length) return row("No pictures yet", [], "Add one above.");
-    // The rules that take the picture card's turns wait for its switch and the message card.
+    // A pinned picture keeps the picture card between games.
+    const pins = items.filter((it) => libRules(it) & (L.rules || 1) & 32);
+    // The rules that take the picture card's turns wait for its switch, the message card and a pinned picture.
     const turns = (names) => card && !card.on ? "Off: " + names + ". Turn on Show between games above."
-      : msgHolds() ? names + ". The message card holds the board between games, so they wait for it." : names;
+      : msgHolds() ? names + ". The message card holds the board between games, so they wait for it."
+      : pins.length ? names + ". They wait while a picture is pinned as the idle screen." : names;
     const between = items.filter((it) => libRules(it) & 1);
     if (between.length) row("Between games", between, turns(between.map((it) => it.n).join(", ")));
     // A win's picture comes up over the board like Show now, so a message doesn't hold it.
@@ -6638,8 +6646,16 @@ const homeColleges = (state) => {
     if (won.length) row("After your team wins", won, card && !card.on ? "Off: " + wonNames + ". Turn on Show between games above." : wonNames);
     const morning = items.filter((it) => libRules(it) & (L.rules || 1) & 4);
     if (morning.length) row("Game day morning", morning, turns(morning.map((it) => it.n).join(", ")));
+    // Over the board like Show now at its minute, so a message doesn't hold it either.
+    const timed = items.filter((it) => libRules(it) & (L.rules || 1) & 8).sort((x, y) => x.t - y.t);
+    const timedNames = timed.map((it) => libTime(it) + ": " + it.n).join(", ");
+    if (timed.length) row("A time of day", timed, card && !card.on ? "Off: " + timedNames + ". Turn on Show between games above." : timedNames);
     const dated = items.filter((it) => libRules(it) & 16).sort((x, y) => x.m - y.m || x.d - y.d);
     if (dated.length) row("On a date", dated, turns(dated.map((it) => libDate(it) + ": " + it.n).join(", ")));
+    const pinNames = pins.map((it) => it.n).join(", ");
+    if (pins.length) row("Idle screen", pins, card && !card.on ? "Off: " + pinNames + ". Turn on Show between games above."
+      : msgHolds() ? pinNames + ". The message card holds the board between games, so they wait for it."
+      : pins.length > 1 ? pinNames + ". They take turns." : pinNames);
     const idle = items.filter((it) => !(libRules(it) & (L.rules || 1)));
     if (idle.length) row("Not playing", idle, idle.map((it) => it.n).join(", ") + ". Only Show now puts them up.");
   };
@@ -6767,15 +6783,31 @@ const homeColleges = (state) => {
     { bit: 1, name: "Between games", hint: "Takes turns with your cards between games." },
     { bit: 2, name: "After your team wins", hint: "Comes up once after the final when one of your teams wins." },
     { bit: 4, name: "Game day morning", hint: "Takes turns from 6 AM to noon on a day one of your favorites plays, until kickoff." },
+    { bit: 8, name: "A time of day", hint: "Comes up once a day, at the time you pick." },
     { bit: 16, name: "On a date", hint: "Has every turn between games that day, each year." },
+    { bit: 32, name: "Pin as the idle screen", hint: "Stays up between games, in place of the cards and the other pictures' turns." },
   ];
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const libRules = (it) => (it.r === undefined ? 1 : it.r);
   const libDate = (it) => MONTHS[it.m - 1] + " " + it.d;
+  // A time of day's t, the minute of the day: "5:00 PM", and "17:00" for a time input.
+  const libTime = (it) => { const t = it.t || 0, h = Math.floor(t / 60); return (h % 12 || 12) + ":" + String(t % 60).padStart(2, "0") + (h < 12 ? " AM" : " PM"); };
+  // The hour, minute and second on the panel's clock: in its zone when
+  // that isn't the browser's, as with one picked by hand.
+  const libPanelClock = (now) => {
+    const zone = (TZS.find((z) => z[0] === (S && S.tz_name)) || [])[1];
+    try {
+      const at = {};
+      for (const x of new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" }).formatToParts(now)) at[x.type] = Number(x.value);
+      if (zone && at.hour >= 0 && at.minute >= 0) return { h: at.hour, m: at.minute, s: at.second || 0 };
+    } catch (_) {}
+    return { h: now.getHours(), m: now.getMinutes(), s: now.getSeconds() };
+  };
+  const libClock = (t) => String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
   // A tile's line: the rules it plays by, or Not playing.
   const libPlays = (it) => {
     const r = libRules(it) & (L.rules || 1);
-    const said = LIB_RULES.filter((x) => r & x.bit).map((x) => (x.bit === 16 ? libDate(it) : x.name));
+    const said = LIB_RULES.filter((x) => r & x.bit).map((x) => (x.bit === 16 ? libDate(it) : x.bit === 8 ? libTime(it) : x.name));
     return said.length ? said.join(", ") : "Not playing";
   };
   const libMB = (b) => (b / 1048576).toFixed(1) + " MB";
@@ -6958,9 +6990,10 @@ const homeColleges = (state) => {
       <label class="fl">Name<input class="field" maxlength="31" data-n></label>
       <div class="actions"><button class="btn primary" data-play>Show now</button></div>
       <div data-rules${rules.length ? "" : " hidden"}><div class="sub">When it plays</div>${rules.map((x) => `<div class="ctl"><label>${x.name}<small>${x.hint}</small></label><button class="sw" role="switch" data-r${x.bit} aria-label="${x.name}"></button></div>`
+        + (x.bit === 8 ? `<div class="ctl" data-trow><label>Time</label><input class="field" type="time" data-t aria-label="Time"></div>` : "")
         + (x.bit === 16 ? `<div class="ctl" data-drow><label>Date</label><span><select data-m aria-label="Month"></select> <select data-d aria-label="Day"></select></span></div>` : "")).join("")}
       <p class="hint" data-none>Not playing: it comes up only when you tap Show now.</p></div>
-      <div class="actions"><button class="btn danger" data-del>Delete</button></div>`, () => q("n").blur());
+      <div class="actions"><button class="btn danger" data-del>Delete</button></div>`, () => { q("n").blur(); if (q("t")) q("t").blur(); });
     q("x").onclick = close;
     q("kind").textContent = it.k === "gif" && it.f > 1 ? "GIF, " + it.f + " frames" : it.k.toUpperCase();
     if (q("m")) MONTHS.forEach((m, i) => q("m").appendChild(new Option(m, i + 1)));
@@ -6974,6 +7007,10 @@ const homeColleges = (state) => {
       if (document.activeElement !== q("n")) q("n").value = p.n;
       for (const x of rules) setOn(q("r" + x.bit), !!(libRules(p) & x.bit), "aria-checked");
       q("none").hidden = !!(libRules(p) & ((L && L.rules) || 0));
+      if (q("t")) {
+        q("trow").hidden = !(libRules(p) & 8);
+        if (document.activeElement !== q("t")) q("t").value = libClock(p.t || 0);
+      }
       if (!q("m")) return;
       q("drow").hidden = !(libRules(p) & 16);
       const m = p.m || new Date().getMonth() + 1;
@@ -7005,7 +7042,7 @@ const homeColleges = (state) => {
           toast(NO_ANSWER);
           return;
         }
-        const c = change(latest());
+        const c = change(latest(), true);  // true: this is the one that is sent
         const why = await libSet(id, c);
         libSaves++;
         if (!why) Object.assign(latest(), withChange({}, c));
@@ -7029,13 +7066,47 @@ const homeColleges = (state) => {
       q("r" + x.bit).onclick = () => {
         const on = !(libRules(shown()) & x.bit);
         const now = new Date();  // the day of the tap: the change may wait past midnight
-        save((p) => {
+        let at;  // A time of day's first time: see below
+        save((p, sending) => {
           const r = on ? libRules(p) | x.bit : libRules(p) & ~x.bit;
+          // A time of day starts a minute from now until another time is picked
+          // (midnight is 0, as is no time yet), so the owner sees it come up.
+          // Late in a minute it is the one after: the panel looks at each
+          // minute once, and the save could land after the next has begun.
+          // By the panel's clock: its zone may be one picked by hand. Read at
+          // the tap for the sheet to show, and once more as the save goes out:
+          // it may wait behind earlier saves, and a minute from the tap could
+          // be past by then. Kept between the two, so the sheet's time holds
+          // still while the owner looks at it.
+          if (x.bit === 8 && on && !p.t) {
+            if (sending || at === undefined) { const c = libPanelClock(new Date()); at = (c.h * 60 + c.m + (c.s >= 50 ? 2 : 1)) % 1440; }
+            return { r, t: at };
+          }
           // On a date starts on today until another day is picked.
           if (x.bit !== 16 || !on || p.d) return { r };
           return { r, m: now.getMonth() + 1, d: now.getDate() };
         });
       };
+    }
+    if (q("t")) {
+      // Some browsers say "change" at each edit that leaves a whole time, so
+      // the save waits a second for the typing to end, and leaving the box
+      // sends it at once.
+      let tWait = 0;
+      const tBack = () => { q("t").value = libClock(shown().t || 0); };
+      const tSend = () => {
+        clearTimeout(tWait);
+        tWait = 0;
+        const [h, m] = q("t").value.split(":").map(Number);
+        // A cleared box is no time: back to the one it has.
+        if (!(h >= 0 && m >= 0)) return tBack();
+        if (h * 60 + m !== (shown().t || 0)) save(() => ({ t: h * 60 + m }));
+      };
+      q("t").onchange = () => { clearTimeout(tWait); tWait = setTimeout(tSend, 1000); };
+      // Left with nothing to send and no save on its way: a time the panel
+      // refused while the box had the focus goes back to the saved one.
+      q("t").onblur = () => { if (tWait) tSend(); else if (!libWaiting.length) tBack(); };
+      q("t").onkeydown = (ev) => { if (ev.key === "Enter") q("t").blur(); };
     }
     if (q("m")) {
       q("m").onchange = () => {
@@ -7117,7 +7188,9 @@ const homeColleges = (state) => {
       ? "Added " + name + ", but the message card holds the board between games, so it won't come up yet."
       : card && !card.on
         ? "Added " + name + ". Turn on Show between games to give it a turn."
-        : "Added " + name + ". It takes turns between games. Tap it to show it now.");
+        : L && L.items.some((it) => libRules(it) & (L.rules || 1) & 32)
+          ? "Added " + name + ". It waits while a picture is pinned as the idle screen. Tap it to show it now."
+          : "Added " + name + ". It takes turns between games. Tap it to show it now.");
     libLoad();
     return true;
   };
@@ -10219,7 +10292,7 @@ const homeColleges = (state) => {
       }
       const wx = S.wx;
       const place = $("#wizPlace");
-      place.textContent = !S.town ? "" : !wx || wx.lookup === undefined || wx.lookup < 0 ? "Looking up " + S.town + "..."
+      place.textContent = wiz.townAsk ? TOWN_ASK : !S.town ? "" : !wx || wx.lookup === undefined || wx.lookup < 0 ? "Looking up " + S.town + "..."
         : wx.place ? "Found " + wx.place + "." : wx.trouble ? troubleLine(wx.trouble) : "Couldn't find " + S.town + ". Try the city and state, or a ZIP code.";
       renderHome();
     }
@@ -10564,6 +10637,7 @@ const homeColleges = (state) => {
     H: {
       title: "Where's home?",
       build: (body) => {
+        wiz.townAsk = false;
         body.appendChild(el("p", "hint", "Your city sets the weather town and finds your home teams."));
         const l = el("label", "fl", "Your city or town");
         l.htmlFor = "wizTown";
@@ -10573,8 +10647,13 @@ const homeColleges = (state) => {
         town.enterKeyHint = "search";
         const find = el("button", "btn", "Find");
         find.id = "wizFind";
-        find.onclick = () => wizTown();
-        town.onkeydown = (ev) => { if (ev.key === "Enter") wizTown(); };
+        find.onclick = () => wizTown(true);
+        town.onkeydown = (ev) => { if (ev.key === "Enter") wizTown(true); };
+        town.oninput = () => {
+          if (!wiz.townAsk) return;
+          wiz.townAsk = false;
+          wizRefresh();
+        };
         row.append(town, find);
         const place = el("p", "hint");
         place.id = "wizPlace";
@@ -10794,10 +10873,27 @@ const homeColleges = (state) => {
     if (nick === (S.nick || "")) return;
     setGD({ nick });
   };
-  const wizTown = () => {
+  const TOWN_ASK = "Type your city and state, or a ZIP code, then tap Find.";
+  // Find and Enter (asked) always answer: an empty box gets the cursor and
+  // a line saying what to type, and a town the panel couldn't find is sent
+  // again, which makes the panel look once more. Next sends only a new town.
+  const wizTown = (asked) => {
     const input = $("#wizTown");
     const v = input ? input.value.trim() : "";
-    if (!v || v === S.town) return;
+    if (asked && input) {
+      wiz.townAsk = !v;
+      if (!v) {
+        input.focus();
+        wizRefresh();
+        return;
+      }
+    }
+    if (!v) return;
+    if (v === S.town) {
+      const wx = S.wx;
+      const looking = wx && (wx.lookup === undefined || wx.lookup < 0);
+      if (!asked || looking || (wx && wx.place)) return;
+    }
     // The town alone: the Weather card's switch stays as it was. Its home
     // teams count goes to the panel again once the panel has found it.
     wiz.homeN = undefined;

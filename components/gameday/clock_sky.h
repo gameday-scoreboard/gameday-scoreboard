@@ -66,16 +66,25 @@ inline void clk_sky_back(ClkFrame &f, const ClkSkyLay &l, const ClkNow &t) {
   const float s = f.h >= 128 ? 2 : 1;
   // The sky, dark blue to day blue, warm near the ground at both ends
   const uint32_t top = clk_mix_rgb(0x01030E, 0x0E4C9C, day), bottom = clk_mix_rgb(0x060C26, 0x4E9AD0, day);
+  // Gray under a cover of cloud, darker with rain in it
+  const bool rain = t.wx && (t.icon == kClkWxRain || t.icon == kClkWxStorm), snow = t.wx && t.icon == kClkWxSnow;
+  const bool cover = rain || snow || (t.wx && (t.icon == kClkWxCloud || t.icon == kClkWxFog));
+  if (cover)
+    low *= 0.25f;
   for (int y = 0; y < f.h; y++) {
     const float v = clk_clamp((float) y / (float) l.ground, 0, 1);
     uint32_t c = clk_mix_rgb(top, bottom, v);
+    if (cover) {
+      const float g = clk_mix(14, rain ? 74 : 118, day) * (0.75f + 0.45f * v);
+      c = clk_mix_rgb(c, clk_rgb(g * 0.88f, g * 0.96f, g * 1.12f), 0.88f);
+    }
     c = clk_mix_rgb(c, 0x7A2A6A, low * 0.75f * clk_clamp(1 - fabsf(v - 0.45f) / 0.45f, 0, 1));
     c = clk_mix_rgb(c, 0xF07020, low * 0.9f * clk_clamp((v - 0.45f) / 0.55f, 0, 1));
     for (int x = 0; x < f.w; x++)
       clk_px(f, x, y, c);
   }
   // Stars
-  if (day < 0.6f)
+  if (day < 0.6f && !cover)
     for (int y = 0; y < l.ground - 4; y++)
       for (int x = 0; x < f.w; x++) {
         const float h = clk_hash(x, y);
@@ -90,7 +99,9 @@ inline void clk_sky_back(ClkFrame &f, const ClkSkyLay &l, const ClkNow &t) {
                        : (float) ((m - t.sunset + 1440) % 1440) / (float) (1440 - len);
   const float cx = (0.06f + 0.88f * at) * (float) f.w, arc = sinf(clk_clamp(at, 0, 1) * 3.14159265f);
   const float cy = (float) l.ground - 2 * s - ((float) l.ground - 9 * s) * arc, r = (sun ? 5.0f : 4.0f) * s;
-  if (sun) {
+  if (cover) {
+    // Neither shows through
+  } else if (sun) {
     const uint32_t c = clk_mix_rgb(0xFFE27A, 0xFF8A2A, low);
     for (int y = 0; y < l.ground + 2; y++)
       for (int x = 0; x < f.w; x++) {
@@ -103,6 +114,60 @@ inline void clk_sky_back(ClkFrame &f, const ClkSkyLay &l, const ClkNow &t) {
     clk_disc(f, cx, cy, r, 0xE6E4D4);
     clk_disc(f, cx - 1.4f * s, cy - 1.0f * s, 0.9f * s, 0xB4B2A8);
     clk_disc(f, cx + 1.3f * s, cy + 1.2f * s, 1.1f * s, 0xBAB8AE);
+  }
+  // Clouds: heaps of round puffs, a shade darker underneath
+  if (cover || (t.wx && (t.icon == kClkWxPart || t.icon == kClkWxPartNight))) {
+    const int n = cover ? f.w / (int) (18 * s) + 2 : f.w / (int) (44 * s) + 1;
+    const uint32_t lit = clk_mix_rgb(0x20283C, rain ? 0x7C8696 : 0xE4EAF2, day), under = clk_mix_rgb(0x141A2A, rain ? 0x505A6C : 0xA4B0C4, day);
+    for (int pass = 0; pass < 2; pass++)
+      for (int i = 0; i < n; i++) {
+        const float x = ((float) i + clk_hash(i, 5)) * (float) f.w / (float) n;
+        const float y = (cover ? 2 + 7 * clk_hash(i, 9) : (0.45f + 0.25f * clk_hash(i, 9)) * (float) l.ground / s) * s;
+        for (int j = -2; j <= 2; j++)
+          clk_disc(f, x + (float) j * 4.2f * s, y + (float) (j * j) * 0.8f * s + (pass == 0 ? 1.4f * s : 0),
+                   (5.0f - 0.8f * (float) (j < 0 ? -j : j)) * s, pass == 0 ? under : lit, 0.92f);
+      }
+  }
+}
+
+// Rain, snow or a storm falling
+inline bool clk_sky_falls(const ClkNow &t) { return t.wx && (t.icon == kClkWxRain || t.icon == kClkWxSnow || t.icon == kClkWxStorm); }
+constexpr uint32_t kClkFallMs = 50;  // between two frames of it
+
+// One pixel of it, in the sky only: behind the stands, and never on the
+// digits' white, so the time stays clear
+inline void clk_fall_px(ClkFrame &f, const ClkSkyLay &l, int x, int y, uint32_t rgb, float a) {
+  if (x < 0 || y < 0 || x >= f.w || y >= clk_sky_roof(f, l, x))
+    return;
+  if ((f.px[y * f.stride + x] >> 11) < 28)
+    clk_over(f, x, y, rgb, a);
+}
+// Each drop or flake has its own column, start and speed, and where it is
+// comes from the clock alone, so a late frame moves it no slower.
+inline void clk_sky_fall(ClkFrame &f, const ClkSkyLay &l, const ClkNow &t) {
+  if (!clk_sky_falls(t))
+    return;
+  const int s = f.h >= 128 ? 2 : 1;
+  const bool snow = t.icon == kClkWxSnow;
+  const int n = f.w * f.h / (snow ? 90 : 75) / s;
+  // Its sway comes round every 2.6 s
+  const float sway0 = (float) (t.ms % 2600u) / 2600.0f * 6.2831853f;
+  for (int i = 0; i < n; i++) {
+    const float x = clk_hash(i, 21) * (float) (f.w + 12), at = clk_hash(i, 33) * (float) f.h;
+    const float fall = snow ? 0.7f + 0.5f * clk_hash(i, 3) : 3.4f + 1.2f * clk_hash(i, 3);
+    // How far it has fallen, in 256ths of a pixel, round and round the
+    // screen's height: whole numbers, so it runs on for as long as millis() does
+    const uint32_t speed = (uint32_t) (fall * (float) s * 256), span = (uint32_t) f.h * 256;
+    const uint32_t fell = (uint32_t) ((uint64_t) t.ms * speed / kClkFallMs % span);
+    const float to = at + (float) fell / 256.0f, y = to >= (float) f.h ? to - (float) f.h : to;
+    if (snow) {
+      const float sway = 1.6f * (float) s * sinf(sway0 + (float) i);
+      for (int j = 0; j < s * s; j++)
+        clk_fall_px(f, l, (int) (x + sway) + j % s, (int) y + j / s, 0xF4F8FF, 1);
+    } else {
+      for (int j = 0; j < 4 * s; j++)
+        clk_fall_px(f, l, (int) (x - 0.35f * (float) j), (int) y + j, 0x9CC8FF, 0.25f + 0.45f * (float) j / (float) (4 * s));
+    }
   }
 }
 
@@ -161,8 +226,15 @@ inline uint32_t clk_sky(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
   if (k.fresh)
     clk_digits_make(k.digits, l.dw - 1, l.dh, l.r + 1.6f, l.r + 1.6f);
   // The forecast can land, or the time zone change, partway through a minute
-  if (!k.fresh && k.back_key == key && k.sunrise == t.sunrise && k.sunset == t.sunset)
-    return clk_next(false, t);
+  const bool falls = clk_sky_falls(t);
+  if (!k.fresh && k.back_key == key && k.sunrise == t.sunrise && k.sunset == t.sunset) {
+    if (!falls)
+      return clk_next(false, t);
+    // The picture without the rain, then the rain where it has got to
+    clk_back_box(f, k, 0, 0, f.w - 1, f.h - 1);
+    clk_sky_fall(f, l, t);
+    return kClkFallMs;
+  }
   k.back_key = key;
   k.sunrise = t.sunrise;
   k.sunset = t.sunset;
@@ -191,13 +263,21 @@ inline uint32_t clk_sky(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
   const bool big = f.h >= 128;
   char line[32];
   clk_date(s, sizeof(s), t, f.w >= 192);
-  snprintf(line, sizeof(line), "%s  %s", s, t.ampm());
+  snprintf(line, sizeof(line), t.wx ? "%s %s" : "%s  %s", s, t.ampm());
   const ClkFont font = big ? ClkFont::F12 : ClkFont::F8;
-  if (f.w < 128)
-    snprintf(line, sizeof(line), "%s %s", s + 4, t.ampm());  // no room for the day of the week
-  const int tw = clk_text_w(line, font), y = l.ground + (big ? 12 : 5);
+  if (f.w < 128)  // no room for the day of the week, nor for AM or PM beside the temperature
+    snprintf(line, sizeof(line), t.wx ? "%s" : "%s %s", s + 4, t.ampm());
+  const int tx = clk_text_w(line, font), tw = tx + (t.wx ? 4 + clk_temp_w(t.temp, font) : 0), y = l.ground + (big ? 12 : 5);
   clk_rect(f, (f.w - tw) / 2 - 2, y - 1, (f.w + tw) / 2 + 1, y + (big ? 12 : 8), 0x05070C);
-  clk_text_mid(f, f.w / 2, y, line, 0xFFC040, font);
+  const int x0 = f.w / 2 - tw / 2;
+  clk_text(f, x0, y, line, 0xFFC040, font);
+  if (t.wx)
+    clk_temp(f, x0 + tx + 4, y, t.temp, 0xFFC040, font);
+  if (falls) {
+    clk_back_save(f, k);
+    clk_sky_fall(f, l, t);
+    return kClkFallMs;
+  }
   return clk_next(false, t);
 }
 
