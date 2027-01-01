@@ -10688,6 +10688,33 @@ test("Between games: with Games take over off the turns line doesn't promise the
   expect((await sets(request)).length).toBe(before);
 });
 
+test("Between games: a tick undoes an After the final that would override it", async ({ page, request }) => {
+  await betweenGames(page, request, { ...TEAM_PANEL, after: "off" });
+  await pick(page, "The weather");
+  await expectSet(request, { rots: "My rotation=scoreboard|60,weather|60", rot: "1", after: "scoreboard" });
+  await betweenGames(page, request, { ...TEAM_PANEL, after: "weather", rots: "My rotation=scoreboard|60,clock|60,scoreboard|20", rot: true });
+  await pick(page, "A clock");
+  await expectSet(request, { rots: "My rotation=scoreboard|60,scoreboard|20", rot: "1", after: "scoreboard" });
+});
+
+test("Between games: dark then another tick keeps the list, and a tick with no town comes off", async ({ page, request }) => {
+  await betweenGames(page, request, { ...TEAM_PANEL, rots: "My rotation=scoreboard|60,smartboard|20,weather|60", rot: true }, "");
+  await expect(picked(page)).toHaveText(["A countdown to the next game", "The weather"]);
+  await pick(page, /^The weather/);
+  await expectSet(request, { rots: "My rotation=scoreboard|60,smartboard|20", rot: "1" });
+  await pick(page, "Nothing, dark until a game");
+  await expectSet(request, { rot: "0", mode: "4", wake: "1", after: "off" });
+  await expect.poll(async () => (await deviceState(request)).rot).toBe(false);
+  await pick(page, "A clock");
+  await expectSet(request, { rots: "My rotation=smartboard|20,clock|60", rot: "1", wake: "0", after: "scoreboard" });
+});
+
+test("Between games on a panel set to Clock and scores: Other live games brings the countdown card back", async ({ page, request }) => {
+  await betweenGames(page, request, TEAM_PANEL, "Coppell", "clock:1,next:0");
+  await pick(page, "Other live games");
+  await expectSet(request, { rots: "My rotation=scoreboard|60,clock|60", rot: "1", mode: "5", favtake: "1", cards: "next:1" });
+});
+
 test("Between games on firmware from before the list keeps its four choices", async ({ page, request }) => {
   await betweenGames(page, request, { ...TEAM_PANEL, ...NO_LIST });
   await expect(page.locator(".wizcard b")).toHaveText(["Other live games", "A countdown to the next game", "A clock", "Nothing, dark until a game"]);

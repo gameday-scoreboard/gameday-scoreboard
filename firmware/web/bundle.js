@@ -9053,17 +9053,19 @@ const ks = [];
 for (const p of PICKS) if (rows.some((r) => r.k === p.row) && (p.row !== "scoreboard" || p.k === pickBoard())) ks.push(p.k);
 return ks;
 };
-const pickMore = (doc = S) => (doc.rot ? rotSaved(doc).filter((r) => !PICKS.some((p) => p.row === r.k)) : []);
+const pickMore = (w, doc = S) => (doc.rot || w.live ? rotSaved(doc).filter((r) => !PICKS.some((p) => p.row === r.k)) : []);
 const pickRows = (w, doc = S) => {
 const want = PICKS.filter((p) => w.picks.includes(p.k)).map((p) => p.row);
-const rows = doc.rot ? rotSaved(doc).filter((r) => want.includes(r.k) || pickMore(doc).some((m) => m.k === r.k)) : [];
+const rows = doc.rot || w.live ? rotSaved(doc).filter((r) => want.includes(r.k) || pickMore(w, doc).some((m) => m.k === r.k)) : [];
 for (const k of want) if (!rows.some((r) => r.k === k)) rows.push({ k, s: w.secs });
 return w.timed ? rows.map((r) => ({ k: r.k, s: w.secs })) : rows;
 };
 const PICK_FULL = "Your list is full. Take one out first.";
 const pickBoardSet = (w, doc = S) => {
 const b = !w.dark && PICKS.find((p) => p.set && w.picks.includes(p.k));
-return b && (w.board || (b.k === "live" && !isLive(String(doc.mode || 0)))) ? b.set : null;
+if (!b || !(w.board || (b.k === "live" && !isLive(String(doc.mode || 0))))) return null;
+const on = (id) => !!((doc.cards || []).find((c) => c.id === id) || {}).on;
+return Object.assign({}, b.set, on("clock") && !on("next") ? { cards: "next:1" } : null);
 };
 const pickSend = (w = wiz) => {
 w.pickOk = undefined;
@@ -9072,7 +9074,8 @@ if (w.dark) return Object.assign({ rot: 0 }, SETUPS.find((s) => s.k === "gameday
 const rows = pickRows(w, doc);
 if (rows.length > rotMax()) return PICK_FULL;
 const params = { rots: rotText(rows, doc), rot: 1 };
-if (doc.wake && doc.after === "off") Object.assign(params, { wake: 0, after: "scoreboard" });
+if (doc.after === "off") Object.assign(params, { after: "scoreboard" }, doc.wake ? { wake: 0 } : null);
+else if (doc.after && doc.after !== "scoreboard" && rows.every((r) => r.k === "scoreboard")) params.after = "scoreboard";
 return Object.assign(params, pickBoardSet(w, doc));
 }).then((ok) => {
 if (w.pickSent === sent) w.pickOk = ok;
@@ -9096,6 +9099,7 @@ if (!ok && w.pickSent === sent && (!wiz || wiz === w)) pickSend(w);
 const pickCards = () => {
 const w = wiz;
 if (!w.pickSent) {
+w.live = rotOn();
 w.dark = pickDark();
 w.picks = picksNow();
 const rows = rotOn() ? rotSaved() : [];
@@ -9136,7 +9140,7 @@ says.id = "wizTurns";
 const draw = () => {
 for (const b of box.querySelectorAll(".wizpick")) b.setAttribute("aria-checked", String(b.dataset.k === "dark" ? w.dark : !w.dark && w.picks.includes(b.dataset.k)));
 const n = w.dark ? 0 : w.picks.length;
-const more = w.dark ? 0 : pickMore().length;
+const more = w.dark ? 0 : pickMore(w).length;
 time.hidden = says.hidden = !n || n + more < 2;
 says.textContent = `The panel takes turns between the ${n} you picked${more ? ` and ${more} more in your list` : ""}.`
 + (S.takeover !== false && realFavKeys().length ? " A game of your teams still takes over." : "");
@@ -9148,9 +9152,9 @@ else toast(need);
 };
 for (const p of PICKS) {
 card(p.k, p.name, needs(p)).onclick = () => {
-const need = needs(p);
-if (need) return lacks(need, "H");
 const on = !w.dark && w.picks.includes(p.k);
+const need = needs(p);
+if (need && !on) return lacks(need, "H");
 if (on && w.picks.length === 1) return toast("Pick another first, or Nothing, dark until a game.");
 const had = w.dark ? [] : w.picks;
 const picks = on ? had.filter((k) => k !== p.k) : had.filter((k) => PICKS.find((x) => x.k === k).row !== p.row).concat([p.k]);
@@ -9280,7 +9284,7 @@ const list = rotOn() ? rotSaved() : [];
 let s;
 if (list.length > 1 || (list.length === 1 && list[0].k !== "scoreboard")) {
 const pics = list.filter((r) => !ROT_WORDS[r.k]).length;
-const names = list.filter((r) => ROT_WORDS[r.k]).map((r) => "the " + ROT_WORDS[r.k]);
+const names = [...new Set(list.filter((r) => ROT_WORDS[r.k]).map((r) => "the " + ROT_WORDS[r.k]))];
 if (pics) names.push(pics === 1 ? "a picture" : pics + " pictures");
 s = names.length > 1 ? "Taking turns between " + andJoin(names) + "." : "Showing " + names[0] + (who ? " between games." : ".");
 if (who && S.takeover !== false) s += " " + upFirst(possessive(who)) + " games take the panel while they're on.";
