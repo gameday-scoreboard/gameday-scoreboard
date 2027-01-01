@@ -422,8 +422,16 @@ def check(budget: dict, sizes: dict, base: dict, base_label: str, absent_ok: fro
                         over = f"{what} is {now:,} B, over its budget of {cap:,} B by {now - cap:,} B"
                         if not is_pr:
                             errors.append(over)
+                        elif old_cap is not None and cap < old_cap:
+                            # Only this change can have put the ceiling under
+                            # the use, whatever it adds: a release baseline made
+                            # from figures older than the base, or a slip.
+                            errors.append(f"{over}; this change lowers the ceiling from {old_cap:,} B to under what is "
+                                          f"used. A release baseline takes the base branch's newest figures "
+                                          f"(release-baseline --current)")
                         elif not own or (grew is not None and grew <= 0):
-                            # The base went over by itself (two changes that each
+                            # The ceiling is no lower than the base's own, so
+                            # the base went over by itself (two changes that each
                             # fit, merged one after the other). A change that adds
                             # none isn't stopped for it; the next one that adds is,
                             # and so is the promotion.
@@ -671,7 +679,13 @@ def release_baseline(budget: dict, sizes: dict, tag: str, current: dict = None) 
     lowered = ratchet(budget, current)
     for line in lowered:
         print(f"lowered {line}")
-    if not lowered:
+    over = [(f"{group}.{name}.{m}", current[group][name][m] - caps[m], caps[m])
+            for group in ("firmware", "host") for name, caps in sorted(budget.get(group, {}).items())
+            for m in CAPPED if m in caps and current[group][name][m] > caps[m]]
+    for what, by, cap in over:
+        print(f"dev is over {what} by {by:,} B (ceiling {cap:,}): the promotion fails until a change raises that "
+              f"ceiling with the owner's approval or gives the RAM back")
+    if not lowered and not over:
         print("every RAM ceiling is within 1 KB of dev's use; none lowered")
     return budget
 
@@ -969,6 +983,18 @@ def selftest() -> None:
     # A change to no file the image is built from didn't add the static RAM;
     # a read's heap can still be its own.
     assert ram(200_177, 200_176, own=False)[0] and not ram(120_000, 120_000, own=False, heap=(50_101, 50_100))[0]
+    # A change that lowers a ceiling to under what is used put it there
+    # itself, whatever it adds: it fails, and isn't told the base was over.
+    # Lowering one to the use or above, as a release does, passes.
+    low = {**ram_bud, "firmware": {"a": {"static_ram": 119_000}}, "host": {"x": {"heap": 9}}}
+    for own in (True, False):
+        r = check(low, sizes(850_000, ram=120_000, heap=10), sizes(850_000, ram=120_000, heap=10), "dev", frozenset(),
+                  ram_bud, ram_yes(9_999, 9_999), None, own)
+        assert not r["ok"] and r["notes"] == [] and r["needs_approval"] == [], (own, r["notes"])
+        assert ["lowers the ceiling from 200,000 B to under" in e or "lowers the ceiling from 50,000 B to under" in e
+                for e in r["errors"]] == [True, True], r["errors"]
+    fits = {**ram_bud, "firmware": {"a": {"static_ram": 120_000}}, "host": {"x": {"heap": 10}}}
+    assert check(fits, sizes(850_000, ram=120_000, heap=10), sizes(850_000, ram=120_000, heap=10), "dev", frozenset(), ram_bud)["ok"]
     # With no base figure, or off a pull request into dev, over is over.
     assert "no base figure" in ram(200_001, None)[2]["errors"][0]
     assert "over its budget of 200,000 B by 1 B" in ram(200_001, 200_001, is_pr=False)[2]["errors"][0]
@@ -1071,6 +1097,15 @@ def selftest() -> None:
     assert kept["firmware"]["a"]["static_ram"] == 173431
     assert said.getvalue().splitlines() == ["no --current figures, so no RAM ceiling was lowered",
                                             "every RAM ceiling is within 1 KB of dev's use; none lowered"]
+    # Dev over a ceiling is said at the release step, not found at the promotion.
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        release_baseline({"release": {}, "firmware": {"a": {"static_ram": 150000}}, "host": {"y": {"heap": 5000}}},
+                         sizes(5), "v9", dev)
+    assert said.getvalue().splitlines() == [
+        "lowered host.y.heap 5,000 -> 2,024",
+        "dev is over firmware.a.static_ram by 5,792 B (ceiling 150,000): the promotion fails until a change raises "
+        "that ceiling with the owner's approval or gives the RAM back"], said.getvalue()
     assert "no base section figures yet" in summary(pr(was=old))
 
     with tempfile.TemporaryDirectory() as d:
