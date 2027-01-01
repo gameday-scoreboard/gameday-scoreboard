@@ -50,10 +50,10 @@ The device page's Teams tab has these settings, under **Before and after a game*
 
 **Turn the panel on for games**, below these, opens [Turn on for the game](/using/brightness-and-clock/#turn-on-for-the-game).
 
-In the Game Day app, **Game comes up before the start** is **Take over**, **Stays after the final** is **After the final**, and the choice for two games is **Two games at once** (**Two favorites at once** on Android).
+The Game Day app on iPhone uses the names in the table above. On Android, **Game comes up before the start** is **Take over**, **Stays after the final** is **After the final**, and the choice for two games is **Two favorites at once**.
 
 :::note[Coming in the next app update]
-The app uses the names in the table above. **After the final** is then a different setting: what the panel does once the final has been up a while. See [After the final](/using/brightness-and-clock/#after-the-final).
+The Android app uses the names in the table above too. **After the final** is then a different setting: what the panel does once the final has been up a while. See [After the final](/using/brightness-and-clock/#after-the-final).
 :::
 
 With **Stay with the higher team**, a start held up by weather doesn't keep the panel on a countdown: 15 minutes past the set time, another favorite's game that's on takes over until the delayed one starts. If ESPN posts a new start time, the delayed game takes the panel back as many minutes before that as **Game comes up before the start** says.

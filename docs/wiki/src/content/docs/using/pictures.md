@@ -14,11 +14,7 @@ On a Waveshare board with a storage area, the panel keeps a whole library of you
 1. Open the [device page](/using/device-page/) and open **Pictures** on the Display tab, under **Between games**.
 2. Tap **Add a picture** and pick a file. On a panel with a library, **Pictures** opens the Pictures tab, and the button is **+ Add**.
 
-The app has it too: on iPhone, **Settings > Customize > Pictures** (or **Customize** on the Board); on Android, **Pictures** under **Between games** on the **Display** tab. Then **Add a picture** picks one from your phone's photos. The app treats each file the same way as the device page, below.
-
-:::note[Coming in the next app update]
-On iPhone too, **Pictures** is under **Between games** on the **Display** tab. Once the panel's [picture library](#the-picture-library) has a picture, both apps keep your pictures on a **Pictures** tab instead.
-:::
+The app has it too: **Pictures** under **Between games** on the **Display** tab. Then **Add a picture** picks one from your phone's photos. The app treats each file the same way as the device page, below. Once the panel's [picture library](#the-picture-library) has a picture, the iPhone app keeps your pictures on a **Pictures** tab instead.
 
 The panel keeps up to 4 pictures, and they stay through a restart and through updates. Nothing shows until you add one.
 
@@ -80,14 +76,16 @@ The tiles take your panel's shape, so a 128x64 panel shows wide tiles and a 128x
 
 If the panel couldn't read the library's list when it started, the Pictures tab comes up empty, or shows only pictures added since, but your pictures are still on the panel. Unplug it and plug it back in, and they come back with their names and order, ahead of any you added since. If the list itself is damaged, they can't come back. To free their space, add any picture, then delete every picture on the tab: the panel removes the ones it couldn't list at the next restart.
 
-:::note[Coming in the next app update]
-The iPhone and Android apps get a **Pictures** tab too, between **Teams** and **Display**, on a panel with the picture library. It has the same tiles and space line, and:
+The iPhone app has a **Pictures** tab too, between **Teams** and **Display**, on a panel with the picture library. It has the same tiles and space line, and:
 
-- **+** (**Add** on Android) adds a picture from your phone's photos. A photo opens a fit screen first: **Fill** crops it to the panel's whole shape (drag and pinch to pick the part), **Fit** shows all of it with black at the sides, **Stretch** fills the screen out of shape. Give it a name and tap **Add**. A GIF goes as it is, so make it the right size first.
+- **+** adds a picture from your phone's photos. A photo opens a fit screen first: **Fill** crops it to the panel's whole shape (drag and pinch to pick the part), **Fit** shows all of it with black at the sides, **Stretch** fills the screen out of shape. Give it a name and tap **Add**. A GIF goes as it is, so make it the right size first.
 - **Select** picks several pictures, **Select all** every one, and **Delete** removes them together.
 - **Tap a picture** for **Show now**, **Edit fit** (a photo only), **Rename** and **Delete picture**.
 
 On a panel without the library, the app has no Pictures tab, and pictures stay on **Pictures**, under **Between games** on the **Display** tab.
+
+:::note[Coming in the next app update]
+The Android app gets the **Pictures** tab too, with **Add** in place of **+**.
 :::
 
 ### Add a video clip
@@ -104,8 +102,10 @@ A video taken sideways fits a wide panel better than an upright one. If yours is
 
 The GIF has 10 frames a second and up to 256 colors for the whole clip. Where the picture stands still for a while, as in a screen recording, the GIF holds it for as long as the video does. A GIF can be up to 1 MB; if one comes out bigger, the sheet says so, and a shorter length fixes it. The device page reads the video with your browser, so it takes any video your browser can play. If it can't play one, the sheet says so: try another browser, or save the video as an MP4.
 
+On iPhone, the app's **Pictures** tab adds a video clip too. Tap **+** and pick a video from your photos, and a **Video clip** screen opens with the same **Starts at**, **Length** and **Fill the screen**, plus a name. The phone makes the GIF the same way the device page does, so a clip comes out the same from either. Tap **Add to panel** to send it. A Live Photo goes as a photo.
+
 :::note[Coming in the next app update]
-On iPhone, the app's **Pictures** tab adds a video clip too. Tap **+** and pick a video from your photos, and a **Video clip** screen opens with the same **Starts at**, **Length** and **Fill the screen**, plus a name. The phone makes the GIF the same way the device page does, so a clip comes out the same from either. If the video is upright and your panel is wide, a line under the preview says a video taken sideways fits better; you can still add it. Tap **Add to panel** to send it. A Live Photo goes as a photo.
+On iPhone, if the video is upright and your panel is wide, a line under the preview says a video taken sideways fits better; you can still add it.
 :::
 
 :::note[Coming in the next app update]
@@ -138,8 +138,10 @@ To have a picture take turns with whole screens, like the Weather and the Clock,
 
 Every rule needs **Show between games** on. The rules that take turns play in the picture card's turns, so a message on **Whenever no game is on** holds them back as it does every picture; a picture on **After your team wins** or **A time of day** comes up over the message. A panel on firmware from before **When it plays** shows no switches, and every picture in its library takes turns between games.
 
+The iPhone app sets the same rules. On the **Pictures** tab, tap a picture and find **When it plays**. The line under each tile says its rules, in place of PNG or GIF. **When they play** is on the **Display** tab after **Between games**, read only: tap a row to open its picture, and if several pictures share the rule, pick one from the list. **Edit fit** keeps the picture's rules.
+
 :::note[Coming in the next app update]
-The iPhone and Android apps set the same rules. On the **Pictures** tab, tap a picture and find **When it plays**. The line under each tile says its rules, in place of PNG or GIF. **When they play** (**What plays when** on Android) is on the **Display** tab after **Between games**, read only: tap a row to open its picture, and if several pictures share the rule, pick one from the list. **Edit fit** keeps the picture's rules.
+The Android app sets the same rules, and its list on the **Display** tab is **What plays when**.
 :::
 
 While the library has pictures, any you added under **Pictures** on the Display tab before sit out. They stay saved, and come back once the library is empty. Until then the panel takes no new ones there, from the device page or the phone app.

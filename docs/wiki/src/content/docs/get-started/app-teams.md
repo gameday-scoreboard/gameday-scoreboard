@@ -5,19 +5,19 @@ sidebar:
   order: 4.2
 ---
 
-This page uses Android's names. On iPhone some of them sit elsewhere: see [Where things are](/get-started/the-app/#where-things-are).
+This page uses Android's names. The iPhone app has the same tabs, and some of its settings go by the device page's names: see [Where things are](/get-started/the-app/#where-things-are).
 
 - **Favorites**, in priority order. **Add a favorite** opens the team chooser. Each team can move up or down or come out of the list. See [Favorite teams](/using/favorites/).
 
-:::note[Coming in the next app update]
 On iPhone, with no team picked yet, the chooser opens on a list of sports, each with its leagues under it in small text. Tap a sport to open its leagues, and a league for its teams. Golf's tours are under **Golf**.
 
-Once you have teams, the chooser has a tab for each of their leagues, with **On now** first and **More leagues** last. **More leagues** is the same list of sports, and a league you open from there gets a tab until you close the chooser. The tabs have the leagues' full names, so **Women's college basketball** takes the place of **NCAAW**. **Search every team** finds a team in any league, from every tab except a golf tour's, where the box is **Search golfers**. **On now** lists the matching teams that aren't playing today under the games that match.
+Once you have teams, the iPhone chooser has a tab for each of their leagues, with **On now** first and **More leagues** last. **More leagues** is the same list of sports, and a league you open from there gets a tab until you close the chooser. The tabs have the leagues' full names, so **Women's college basketball** takes the place of **NCAAW**. **Search every team** finds a team in any league, from every tab except a golf tour's, where the box is **Search golfers**. **On now** lists the matching teams that aren't playing today under the games that match.
 
-**Live games** works the same way: the leagues that are on show at the top, and **More leagues** under them has every league by sport, to turn on or off. **F1** is under **Racing**, **Golf** has its own row, and **UFC** is under **Fighting**. With no team picked, the panel follows every league, and the first league you tap is the only one it follows.
+On iPhone, **Live games** works the same way: the leagues that are on show at the top, and **More leagues** under them has every league by sport, to turn on or off. **F1** is under **Racing**, **Golf** has its own row, and **UFC** is under **Fighting**. With no team picked, the panel follows every league, and the first league you tap is the only one it follows.
 
 The list has only the leagues your panel's firmware has.
 
+:::note[Coming in the next app update]
 On Android, the chooser and **Live games** work this way too. In **Live games**, a league you turn off stays at the top, so a second tap turns it back on.
 :::
 
@@ -25,9 +25,7 @@ The chooser has an **NCAAW** tab for women's college basketball, an **NCAAVB** t
 
 On Android, the chooser has an **NWSL** tab with the league's 16 clubs, once the panel runs firmware with it. The league is also among the **Live games** leagues and a playlist's **Sports**, and the remote buttons' pickers list it in the **Soccer** group after the Premier League. In setup, **Pro** puts it in **Live games** with the other pro leagues, and **Where's home?** offers your nearest club, like the Kansas City Current, with your other home teams.
 
-:::note[Coming in the next app update]
 On iPhone, the chooser has **NWSL** too: a tab while you have an NWSL team, and otherwise the league is under **Soccer** in the list of sports. It's in the same lists as on Android.
-:::
 
 In the chooser's **On now** tab, a search that matches none of today's games lists the matching teams under a **Teams** heading instead, so a team that isn't playing today still turns up.
 
@@ -35,8 +33,10 @@ In the chooser's **On now** tab, a search that matches none of today's games lis
 On iPhone and Android, **On now** starts with the leagues you follow, your favorites' and the ones on in **Live games**, and says which, like **Games in NFL and NHL**. **Show every league** adds the rest of today's games. If some leagues don't load, **Couldn't load** names them: on iPhone tap **Try again**, and on Android open the tab again in a moment.
 :::
 
+On iPhone, when the phone can't reach ESPN for today's games (no internet, or a network that blocks it), **On now** says **Couldn't load today's games. Check your connection.** in place of **No games today**. Tap **Try again** once you're back online.
+
 :::note[Coming in the next app update]
-On iPhone and Android, when the phone can't reach ESPN for today's games (no internet, or a network that blocks it), **On now** says **Couldn't load today's games. Check your connection.** in place of **No games today**. Tap **Try again** once you're back online.
+On Android, **On now** says **Couldn't load today's games. Check your connection.** too, with **Try again**.
 :::
 
 Each league tab in the chooser starts with that league's games today, under the same headings as **On now**, with all of the league's teams after them under a **Teams** heading. Tap a side to add that team. **Final** and **Postponed or canceled** start folded, with a count, like **Final (3)**; tap the heading to open one. A league with no games today shows just its teams. A search still lists teams from every league, with no games.
@@ -62,10 +62,10 @@ When your favorites cover more than one sport, **Playing** also lists **All foot
 
 In both apps, minus on **Switch every** keeps going below 1 minute to 45, 30, 15, 10 and 5 seconds, the same times the device page's list has.
 
-:::note[Coming in the next app update]
 On iPhone, **Sync with my TV** is on the **Teams** tab once the panel runs firmware with it, for a TV that runs behind the scores. Right after any play on your TV, tap **My TV just showed it**. The app names the play it matched, and **Scores wait** shows how many seconds the panel holds the game back. If it matched another play, tap **Wrong play?** and pick yours, or **Not here yet** to wait for it. You can also move **Scores wait** by hand, up to 90 seconds, and **Turn off** ends it. See [Sync with my TV](/using/modes/#sync-with-my-tv).
 
-On Android, it works the same way and is on **Home**, right under the board, while a game is on.
+:::note[Coming in the next app update]
+On Android, **Sync with my TV** works the same way and is on **Home**, right under the board, while a game is on.
 :::
 
 In both apps, **Only today's games**, **Jump to the action** and **Score banner** are at the top of **Favorites**, as on the device page. A favorite shows which remote button lands on it only while a WiZmote is paired.
@@ -86,20 +86,16 @@ On Android, the **Golf** card starts with **Look**, above the scene switches: **
 
 On Android, **Teams** has a **UFC** card after **Golf**, like the device page's, once the panel runs firmware with [What you follow](/using/ufc/#what-you-follow). **Fight cards** is which bouts can follow your fighter's in Favorite teams: **Main event**, **Main card**, **Whole card** or **Off**. Under **Fighters** are the ones you follow, up to 8. **Add a fighter** searches by name from the third letter, with ESPN's pictures while **Team logos** is on under **App**; tap a fighter to follow them, and tap again to stop. At the bottom a line says what the [UFC page](/using/ufc/) is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. Between rounds, after a bout and before the next one it says so in place of the round, like **between rounds**, **fight over** or **up next**, and a bout later in the card says how many come first, like **in 3 bouts**. With **Fight cards** off, it says when no fighter you follow is on the card. The demo panel has a fight card to try.
 
-:::note[Coming in the next app update]
 On iPhone, **Teams** has an **F1** card after **Live games**, like the device page's F1 card: a switch for each scene, **Track map**, **Gap ribbon**, **Battle cam** and **Your driver**, where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, and **Follow**, the driver **Your driver** shows, or **Nobody**. A line at the bottom says what the page is doing, like **QATAR GRAND PRIX, race, lap 34, read 4 s ago**, or once a session is over **QATAR GRAND PRIX, race over after lap 57, result read 150 s ago**. The card shows once the panel runs firmware with the F1 page. On a 256x64 or 128x128 screen, **Look** takes the place of the four scene switches: **Take turns**, **Big track** or **Timing tower**, for races and sprints (see [On a 256x64 or 128x128 screen](/using/f1/#on-a-256x64-or-128x128-screen)). It shows once the panel runs firmware with the setting.
 
-**Live games** has **F1**, **Golf** and **UFC** too, under **Racing**, **Golf** and **Fighting** in **More leagues**, and **Choose what to show** no longer offers the three. They show once the panel runs firmware with them.
-:::
+On iPhone, **Live games** has **F1**, **Golf** and **UFC** too, under **Racing**, **Golf** and **Fighting** in **More leagues**. They show once the panel runs firmware with them.
 
-:::note[Coming in the next app update]
 On iPhone, **Teams** has a **Golf** card after **F1**, like the device page's, once the panel runs firmware with the [Golf page](/using/golf/#the-golf-page): a switch for each scene, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, on to start with: a hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films. **Moments** shows once the panel runs firmware with the films.
 
-The card starts with **Look**, above the scene switches: **Spotlight** or **Broadcast**, each with a picture of the leaderboard in that look, on any panel size (see [Picking a look](/using/golf/#picking-a-look)). The look the panel is using is marked, with a line under the pictures saying what it is, and a tap on the other one changes the panel. **Look** shows once the panel runs firmware with the setting.
+:::note[Coming in the next app update]
+On iPhone, the **Golf** card starts with **Look**, above the scene switches: **Spotlight** or **Broadcast**, each with a picture of the leaderboard in that look, on any panel size (see [Picking a look](/using/golf/#picking-a-look)). The look the panel is using is marked, with a line under the pictures saying what it is, and a tap on the other one changes the panel. **Look** shows once the panel runs firmware with the setting.
 :::
 
-:::note[Coming in the next app update]
 On iPhone, **Teams** has a **UFC** card after **Golf**, like the device page's (see [What you follow](/using/ufc/#what-you-follow)): **Fight cards**, with **Main event**, **Main card**, **Whole card** and **Off**, then **Fighters**. Type three letters or more in **Search fighters** and tap a fighter to follow them, and again to stop, or press **✕** by their name. The search shows each fighter's picture where ESPN has one. The settings show once the panel runs firmware with them.
 
 A line at the bottom says what the [UFC page](/using/ufc/) is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. Between rounds, after a bout and before the next one it says so in place of the round, like **between rounds**, **fight over** or **up next**, and a bout later in the card says how many come first, like **in 3 bouts**. With **Fight cards** off, it says when no fighter you follow is on the card. The demo panel has a fight card to try, and its fighter search finds the two fighters in its main event.
-:::

@@ -21,10 +21,10 @@ The night schedule dims the panel, or turns its screen off, between two times yo
 2. Set **Starts at** and **Ends at**. A new panel starts at 11 PM to 7 AM. The night can run past midnight.
 3. With **Dim**, set the **Night brightness**, 1 to 255 like **Brightness** (16 to start). **Go dark** turns the panel off for those hours, whatever is on.
 
-Until its next update, the Game Day app has the same choice as two settings: a **Night schedule** switch, and **Screen at night** on for dim or off for dark.
+The Game Day app on iPhone has the same choice, **Overnight, the panel should**. On Android it's two settings: a **Night schedule** switch, and **Screen at night** on for dim or off for dark.
 
 :::note[Coming in the next app update]
-The app has the one choice, **Overnight, the panel should**, with **Stay on**, **Dim** and **Go dark**.
+The Android app gets the one choice, **Overnight, the panel should**, with **Stay on**, **Dim** and **Go dark**.
 :::
 
 With **Go dark**, the panel says so before it goes dark. For 8 seconds it shows **Good night**, **Screen off until 7:00 AM** and **Press the top button to turn it on** (**Good night**, **Off until** and the time on a 64x64 panel). Then it really turns off: **Panel on** goes off on the device page, in the app and in Home Assistant. In the morning it comes back on by itself. A panel you turned off yourself, or that [After the final](#after-the-final) turned off, stays off in the morning too. A panel that starts up during those hours goes dark without the message.
@@ -57,7 +57,7 @@ You can always get past the schedule. During its hours, any of these turns night
 
 The device page then says **Night mode off until 11:00 PM**, the next start time. To go back to the schedule before then, press **Back to night mode** there, or **NIGHT** on the remote. The next night the schedule runs as usual. On the night the clocks go back, night mode stays off until the end time, through the repeated hour too. An automation in Home Assistant that turns the panel's light on during the night counts too: the panel comes on and stays on until the next night. Turn it off again and it stays off, in the morning too.
 
-The Game Day app has these too: **Turn on for tonight** and **Panel on**, on **Home** (the **Board** on iPhone), turn night mode off for the rest of the night. **Turn on for tonight** is under **Night mode until**, or on Android under **Panel on** while the screen is off for the night. The app then says **Night mode off until 11:00 PM**, with **Back to night mode**. See [The Game Day app](/get-started/the-app/#home).
+The Game Day app has these too: **Turn on for tonight** and **Panel on**, on **Home**, turn night mode off for the rest of the night. **Turn on for tonight** is under **Night mode until**, or under **Panel on** while the screen is off for the night. The app then says **Night mode off until 11:00 PM**, with **Back to night mode**. See [The Game Day app](/get-started/the-app/#home).
 
 The schedule runs on the panel's own clock, set from the internet, in the timezone under **Time zone** on the Device tab. Until the panel has the time after it starts, it stays at its normal brightness, or off if it was off for the night before a restart ([Turning the panel off and on](#turning-the-panel-off-and-on)).
 
@@ -89,10 +89,10 @@ The panel can turn itself on before your games and decide what it does once they
 
 ### Turn on for the game
 
-**Turn on for the game**, under **Before a game**, turns a panel you switched off back on before a game of your team or one of your favorites starts. Pick how long before under **Turns on**: 5 minutes to 2 hours, 15 minutes to start. It wakes the panel once per game, so if you turn it off again before the start, it stays off for that game. The Game Day app calls it **Game-day wake** until its next update. In Live games it wakes for your first favorite's games, and with **Favorites take over** on, for any favorite's. If you turn the panel off in Live games while another team's game is on, it looks up your first favorite's next game once that one is over. During the night schedule's hours it still turns the panel on, but the night setting holds: dimmed until the game is live, or dark until the end time with **Go dark**.
+**Turn on for the game**, under **Before a game**, turns a panel you switched off back on before a game of your team or one of your favorites starts. Pick how long before under **Turns on**: 5 minutes to 2 hours, 15 minutes to start. It wakes the panel once per game, so if you turn it off again before the start, it stays off for that game. On Android, the Game Day app calls it **Game-day wake**. In Live games it wakes for your first favorite's games, and with **Favorites take over** on, for any favorite's. If you turn the panel off in Live games while another team's game is on, it looks up your first favorite's next game once that one is over. During the night schedule's hours it still turns the panel on, but the night setting holds: dimmed until the game is live, or dark until the end time with **Go dark**.
 
 :::note[Coming in the next app update]
-The app calls it **Turn on for the game** too.
+The Android app calls it **Turn on for the game** too.
 :::
 
 It also turns the panel on for a race, a golf round or a bout you follow, with or without a favorite team picked, while the panel is on the Scoreboard:
@@ -105,7 +105,7 @@ In Live games the sport's chip has to be on too, and a chip with nobody followed
 
 ### After the final
 
-**After the final**, under **Between games**, picks what the panel does once the final has been up a while (30 minutes, 10 for baseball, so the second game of a doubleheader isn't missed). The Game Day app calls it **After the game** until its next update. Under **The panel should**, pick one:
+**After the final**, under **Between games**, picks what the panel does once the final has been up a while (30 minutes, 10 for baseball, so the second game of a doubleheader isn't missed). On Android, the Game Day app calls it **After the game**. Under **The panel should**, pick one:
 
 - **Stay on the scoreboard**, where a new panel starts: the final, then your next game's card.
 - **Turn off**: the panel turns off. With **Turn on for the game** on, it comes back on before your next game. If that game starts within the **Turns on** time, the panel stays on, whether **Turn on for the game** is on or off. See [More about Turn off](#more-about-turn-off).
@@ -118,7 +118,7 @@ In Live games the sport's chip has to be on too, and a chip with nobody followed
 A [message](/using/messages/#a-message-between-games) on **Whenever no game is on** shows in place of the clock, the Smart board, the effect, Flights or the Weather page, and the device page says so under **The panel should**. To see the page you picked, change **Show it** under **Message between games** to a time, like **Every 2 minutes**.
 
 :::note[Coming in the next app update]
-The app calls it **After the final** too, with the same **The panel should**.
+The Android app calls it **After the final** too, with the same **The panel should**.
 :::
 
 A race, a golf round or a bout the Scoreboard puts up by itself ([F1](/using/f1/), [Golf](/using/golf/#the-golf-page) or [UFC](/using/ufc/)) isn't cut off by any of these, in Favorite teams and Live games alike. It stays up until it's over, except that a bout takes the screen from a race or a round while it's on, and a race from a round. One the panel can't read for 40 minutes (an hour for golf) gives the Scoreboard back to your teams until it can, and the choices below still wait for it to be over. Once it is:
@@ -146,13 +146,13 @@ The app and the settings backup have the same settings.
 **Choose what to show** picks the page the panel shows: the **Scoreboard**, a **Clock** page, [Effects](/using/effects/), the [Smart board](/using/smart-board/), [Flights](/using/flights/) or [Weather](/using/weather/#the-weather-page). F1, Golf and UFC are sports you follow, which the Scoreboard puts up itself (see [F1](/using/f1/)).
 
 - On the device page it is a list: add the pages you want, and tap one's picture to keep it up (see [Your own rotation](/using/rotation/)).
-- The app picks one page, under **Showing** on its first tab.
+- The app picks one page, under **Showing** on its first tab (**Choose what to show** on iPhone).
 - Home Assistant picks one with **Select Page**.
 
 :::note[Coming in the next app update]
-The app calls **Showing** **Choose what to show**, as the device page does.
+On Android, the app calls **Showing** **Choose what to show**, as the device page does.
 
-It's the same list as on the device page, once the panel runs firmware with the list. Tap a picture there to keep it up, and the scores keep coming in behind it. With older firmware it still picks one page.
+In both apps it's the same list as on the device page, once the panel runs firmware with the list. Tap a picture there to keep it up, and the scores keep coming in behind it. With older firmware it still picks one page.
 :::
 
 The page you pick stays up through restarts and power cuts, until somebody picks another. Effects is the one exception: after a crash or a freeze the panel starts on the Scoreboard, in case the effect caused it.
