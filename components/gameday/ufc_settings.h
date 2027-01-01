@@ -12,6 +12,7 @@
 #include <string>
 
 #include "fav_names.h"
+#include "league_switches.h"
 
 namespace espn {
 
@@ -42,7 +43,8 @@ struct UfcFollowed {
 // Saved as one blob under its own key (gameday.h UfcData)
 struct UfcFollow {
   uint8_t cards;  // UfcCards
-  uint8_t spare[3];
+  uint8_t pfl;    // PFL's Fight cards: 0 off, else a UfcCards plus one, so a panel that never saved it has it off
+  uint8_t spare[2];
   UfcFollowed fighter[kUfcFightersMax];  // the ones followed first, then empty slots
 } __attribute__((packed));
 static_assert(sizeof(UfcFollow) == 228,
@@ -110,11 +112,23 @@ inline void ufc_fighters_text(const UfcFollow &f, char *out, size_t n) {
   }
 }
 
+#if LEAGUE_PFL()
+// PFL's Fight cards as a UfcCards, and set from one
+inline uint8_t pfl_cards(const UfcFollow &f) { return f.pfl == 0 ? (uint8_t) UfcCards::OFF : (uint8_t) (f.pfl - 1); }
+inline void pfl_cards_set(UfcFollow &f, uint8_t cards) {
+  f.pfl = cards >= (uint8_t) UfcCards::OFF ? 0 : (uint8_t) (cards + 1);
+}
+#endif
+
 // After a load: a choice this firmware has, and names that end inside their
 // slots, whatever flash held.
 inline void ufc_follow_check(UfcFollow &f) {
   if (f.cards >= (uint8_t) UfcCards::COUNT)
     f.cards = (uint8_t) UfcCards::MAIN;
+#if LEAGUE_PFL()
+  if (f.pfl > (uint8_t) UfcCards::OFF)
+    f.pfl = 0;
+#endif
   for (auto &e : f.fighter)
     e.name[kAthleteNameMax - 1] = '\0';
 }
