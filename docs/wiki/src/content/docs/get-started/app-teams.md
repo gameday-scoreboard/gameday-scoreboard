@@ -21,13 +21,13 @@ The list has only the leagues your panel's firmware has.
 On Android, the chooser and **Live games** work this way too. In **Live games**, a league you turn off stays at the top, so a second tap turns it back on.
 :::
 
-The chooser has an **NCAAW** tab for women's college basketball, an **NCAAVB** tab for women's college volleyball and an **NCAAH** tab for men's college hockey, with every Division I team in each, once the panel runs firmware with them. The three leagues are also among the **Live games** leagues, in a playlist's **Sports** and in the remote buttons' lists. During a volleyball match **Home** shows the points in the set being played, with the set and the sets won under them, like "Set 3 1-1". At the final it shows the sets, like 3-1. A college hockey game that ends tied after overtime shows **Final, tie**, and a college hockey team's record reads wins, losses and ties, like 7-4-2.
+On Android, the chooser has an **NCAAW** tab for women's college basketball, an **NCAAVB** tab for women's college volleyball and an **NCAAH** tab for men's college hockey, with every Division I team in each, once the panel runs firmware with them. On iPhone the three are in the list of sports, and each has a tab by its full name while you have a team in it. The three leagues are also among the **Live games** leagues, in a playlist's **Sports** and in the remote buttons' lists. During a volleyball match **Home** shows the points in the set being played, with the set and the sets won under them, like "Set 3 1-1". At the final it shows the sets, like 3-1. A college hockey game that ends tied after overtime shows **Final, tie**, and a college hockey team's record reads wins, losses and ties, like 7-4-2.
 
 On Android, the chooser has an **NWSL** tab with the league's 16 clubs, once the panel runs firmware with it. The league is also among the **Live games** leagues and a playlist's **Sports**, and the remote buttons' pickers list it in the **Soccer** group after the Premier League. In setup, **Pro** puts it in **Live games** with the other pro leagues, and **Where's home?** offers your nearest club, like the Kansas City Current, with your other home teams.
 
 On iPhone, the chooser has **NWSL** too: a tab while you have an NWSL team, and otherwise the league is under **Soccer** in the list of sports. It's in the same lists as on Android.
 
-In the chooser's **On now** tab, a search that matches none of today's games lists the matching teams under a **Teams** heading instead, so a team that isn't playing today still turns up.
+On Android, a search in the chooser's **On now** tab that matches none of today's games lists the matching teams under a **Teams** heading instead, so a team that isn't playing today still turns up.
 
 :::note[Coming in the next app update]
 On iPhone and Android, **On now** starts with the leagues you follow, your favorites' and the ones on in **Live games**, and says which, like **Games in NFL and NHL**. **Show every league** adds the rest of today's games. If some leagues don't load, **Couldn't load** names them: on iPhone tap **Try again**, and on Android open the tab again in a moment.
