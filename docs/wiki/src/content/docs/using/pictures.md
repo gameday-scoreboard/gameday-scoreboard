@@ -12,7 +12,7 @@ Between games the panel can show your own pictures: a fan photo, a piece of pixe
 1. Open the [device page](/using/device-page/) and find **Pictures** on the Customize tab.
 2. Tap **Add a picture** and pick a file.
 
-The app has it too: **Display > Pictures** on Android, **Settings > Customize > Pictures** on iPhone (**Customize** on the Board gets you there too). There, **Add a picture** picks one from your phone's photos. The app treats each file the same way as the device page, below.
+The app has it too: **Pictures** under **Between games** on the **Display** tab. There, **Add a picture** picks one from your phone's photos. The app treats each file the same way as the device page, below.
 
 The panel keeps up to 4 pictures, and they stay through a restart and through updates. Nothing shows until you add one.
 
