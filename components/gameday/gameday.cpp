@@ -2858,8 +2858,14 @@ bool GamedayComponent::fav_released_(const FavEntry &e, uint32_t now, int64_t no
 
 bool GamedayComponent::fav_team_due_(const FavEntry &e, uint32_t now, bool released) const {
   return ::espn::fav_read_due(e.missing() || released, e.fetched_ms, now,
-                              this->standby_ ? ::espn::kFavDarkRetryMs : RETRY_INTERVAL, SCHEDULE_INTERVAL) ||
+                              ::espn::fav_retry_ms(this->standby_, this->fav_picked_(), RETRY_INTERVAL, e.team_fails),
+                              SCHEDULE_INTERVAL) ||
          this->fav_part_due_(e, now);
+}
+
+// A picked page is up, watched for rare planes: watch_owed_ says when it reads.
+bool GamedayComponent::fav_picked_() const {
+  return this->rare_takes_() && this->showing_ == ::espn::Showing::PICKED && !this->standby_;
 }
 
 // Rare planes stay off the panel until every favorite's game is known, so a
@@ -2885,7 +2891,7 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
   // The playlist's own teams first, so its cards come up before the rest. On
   // a picked page watched for rare planes, with a read a minute, the one
   // tried longest ago.
-  const bool picked = this->rare_takes_() && this->showing_ == ::espn::Showing::PICKED && !this->standby_;
+  const bool picked = this->fav_picked_();
   int refresh = -1;
   for (int pass = 0; pass < 2 && refresh < 0; pass++) {
     for (size_t i = 0; i < this->fav_.size(); i++) {
@@ -3126,6 +3132,7 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     if (!j.schedule_ok) {
       if (e.part_ms != 0)
         e.part_ms = ::espn::ms_stamp(now);
+      e.team_fails = e.team_fails < 255 ? e.team_fails + 1 : 255;
       // Another favorite's failed team read retries on its own clock
       // (RETRY_INTERVAL, or 15 minutes for a team with its game), not the
       // board's. While the board's reads fail too it had their turn
@@ -3156,6 +3163,7 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
       e.comps = j.comps;
       e.comp_next = 1;
     }
+    e.team_fails = j.no_event || j.game_ok ? 0 : e.team_fails < 255 ? e.team_fails + 1 : 255;
     if (j.no_event) {
       this->fav_no_event_(e, shown, tnow);
       return;
@@ -3919,18 +3927,19 @@ void GamedayComponent::loop() {
     const bool gap = this->wxp_on_ || page_wx
                          ? ::espn::sport_read_may_start(paused, side_wait, this->strip_quiet_ms_())
                          : paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()));
-    const uint8_t nws = gap ? this->nws_due_() : 0;
+    const bool wx_waits = millis() - this->wx_unstarted_ms_ < this->wx_unstarted_wait_ms_;
+    const uint8_t nws = gap && !wx_waits ? this->nws_due_() : 0;
     if (nws != 0) {
       this->start_nws_job_(nws);
       return;
     }
-    const bool wx = this->wx_due_();
+    const bool wx = !wx_waits && this->wx_due_();
     if (wx && ::espn::wx_read_may_start(gap, side_wait, wx_new)) {
       this->start_wx_job_();
       return;
     }
     // The next game's kickoff forecast, when ESPN's event has none.
-    uint8_t kick = paused || !gap ? 0 : this->kick_due_();
+    uint8_t kick = paused || !gap || wx_waits ? 0 : this->kick_due_();
     if (kick != 0) {
       this->start_kick_job_(kick);
       return;
@@ -5831,7 +5840,7 @@ bool GamedayComponent::watch_owed_(int64_t now_epoch) const {
   for (const auto &e : this->fav_)
     if (!this->fav_off_(e) &&
         (::espn::fav_read_due(e.missing() || this->fav_released_(e, now, now_epoch), e.fetched_ms, now,
-                              ::espn::kFavDarkRetryMs, SCHEDULE_INTERVAL) ||
+                              ::espn::fav_retry_ms(false, true, RETRY_INTERVAL, e.team_fails), SCHEDULE_INTERVAL) ||
          this->fav_part_due_(e, now) || (e.comp_next > 0 && e.comp_next < (int) e.comps.size())))
       return true;
   return this->fav_look_due_(now, now_epoch) >= 0;
@@ -9070,8 +9079,7 @@ bool GamedayComponent::wx_due_() const {
     return false;
   // The guess waits for the clock, like the ESPN reads: a first boot's
   // first minute often has neither.
-  if (((this->wx_where_due_ && this->clock_set_()) || this->wx_lookup_due_) && !this->wx_waiting_() &&
-      millis() - this->wx_unstarted_ms_ >= this->wx_unstarted_wait_ms_)
+  if (((this->wx_where_due_ && this->clock_set_()) || this->wx_lookup_due_) && !this->wx_waiting_())
     return true;
   return this->wx_wanted_() && (this->wx_forecast_due_() || this->wx_station_due_());
 }
@@ -9264,7 +9272,6 @@ bool GamedayComponent::wx_card_ready_() const {
 
 void GamedayComponent::start_wx_job_() {
   ::espn::reset_in_place(this->job_);
-  this->wx_unstarted_wait_ms_ = 0;
   this->job_.generation = this->generation_;
   if (this->wx_where_due_ && this->clock_set_()) {
     this->wx_where_due_ = false;
@@ -9300,23 +9307,30 @@ void GamedayComponent::start_wx_job_() {
     this->job_.wx_url =
         ::espn::forecast_url(this->wx_.lat, this->wx_.lon, ::espn::kTimezones[this->prefs_.tz_index].iana);
   }
-  const uint32_t score_read_ms = this->next_fetch_ms_;
-  this->start_worker_();
-  if (this->busy_ || (this->job_.need_wx != 1 && this->job_.need_wx != 5))
+  if (this->wx_start_worker_())
     return;
-  // No task could start, so the lookup is still owed, after a wait or every
-  // loop would try again. No read went out: it isn't a failed one
-  // (wx_failed_), or one of the guess's three tries. The scores keep their
-  // time: start_worker_ put them off a minute, and these tries come sooner.
-  this->next_fetch_ms_ = score_read_ms;
+  // The lookup is still owed. No read went out: it isn't a failed one
+  // (wx_failed_), or one of the guess's three tries.
   if (this->job_.need_wx == 1)
     this->wx_lookup_due_ = true;
-  else
+  else if (this->job_.need_wx == 5)
     this->wx_where_due_ = true;
+}
+
+// Starts job_, a weather read. When no task could start, the weather's reads
+// wait, or every loop would try again. The scores keep their time:
+// start_worker_ put them off a minute, and these tries come sooner.
+bool GamedayComponent::wx_start_worker_() {
+  const uint32_t score_read_ms = this->next_fetch_ms_;
+  this->start_worker_();
+  this->wx_unstarted_wait_ms_ = 0;
+  if (this->busy_)
+    return true;
+  this->next_fetch_ms_ = score_read_ms;
   this->wx_unstarted_ms_ = millis();
   this->wx_unstarted_wait_ms_ = ::espn::backoff_ms(1, false, 0, random_uint32());
-  ESP_LOGW(TAG, "Weather: the town lookup couldn't start, next try in %us",
-           (unsigned) (this->wx_unstarted_wait_ms_ / 1000));
+  ESP_LOGW(TAG, "Weather: the read couldn't start, next try in %us", (unsigned) (this->wx_unstarted_wait_ms_ / 1000));
+  return false;
 }
 
 // Worker task.
@@ -9544,7 +9558,7 @@ void GamedayComponent::start_nws_job_(uint8_t kind) {
   this->job_.wx_lon = this->wx_.lon;
   this->job_.wx_url =
       kind == 1 ? ::espn::nws_grid_url(this->wx_.lat, this->wx_.lon) : ::espn::nws_days_url(this->nws_.grid);
-  this->start_worker_();
+  this->wx_start_worker_();
 }
 
 void GamedayComponent::apply_nws_job_() {
@@ -9849,7 +9863,7 @@ void GamedayComponent::start_kick_job_(uint8_t kind) {
                         : kind == 10 ? ::espn::nws_hours_url(v->grid)
                                      : ::espn::hour_url(v->lat, v->lon, g.kickoff_epoch);
   }
-  this->start_worker_();
+  this->wx_start_worker_();
 }
 
 void GamedayComponent::apply_kick_job_() {
@@ -14802,9 +14816,10 @@ void GamedayComponent::handle_set_(AsyncWebServerRequest *request) {
 
 void GamedayComponent::apply_set_(const std::vector<std::pair<std::string, std::string>> &kv) {
   std::vector<::espn::SetOp> ops;
+  ::espn::SetRequest request;
   for (const auto &p : kv) {
     ::espn::SetOp op;
-    if (!::espn::parse_set(p.first, p.second, op, FAV_MAX)) {
+    if (!request.take(p.first, p.second, op, FAV_MAX)) {
       // The key and the length only: the value can be the owner's town,
       // message text or nickname, and warnings go into the problem report.
       ESP_LOGW(TAG, "Ignoring %s: %u bytes that aren't a valid value", p.first.c_str(), (unsigned) p.second.size());

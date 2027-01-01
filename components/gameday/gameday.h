@@ -1899,8 +1899,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t wx_fail_ms_{0};    // millis() of the last failed read or lookup, 0 = none since
   uint32_t wx_backoff_ms_{0}; // the wait that failure started (poll_timing.h, the weather's own run)
   ::espn::Backoff wx_fail_;
-  // A lookup no task could start for, and its wait (0 = none). Apart from
-  // wx_fail_ms_, which says the weather service didn't answer. Main loop only.
+  // A weather read no task could start for, and the wait before the next one of
+  // any kind (0 = none). Apart from wx_fail_ms_, which says the weather
+  // service didn't answer. Main loop only.
   uint32_t wx_unstarted_ms_{0};
   uint32_t wx_unstarted_wait_ms_{0};
   uint32_t wx_wait_s_() const;  // left on the weather's wait, 0 for none
@@ -1945,6 +1946,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   bool wx_card_ready_() const;  // the card has a turn (weather.h)
   void start_wx_job_();
+  bool wx_start_worker_();  // false when no task could start
   void run_wx_job_();
   void apply_wx_job_();
   // The National Weather Service's days for a town in the US (nws.h), on top
@@ -3831,6 +3833,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t side_ms{0};      // the last poll while another favorite had the board, or look at its start
     uint32_t read_ms{0};      // when game was last read, on the board or off it (fav_old_news)
     uint8_t side_fails{0};    // those polls failed in a row (poll_timing.h, side_poll_wait_ms)
+    uint8_t team_fails{0};    // team reads, or the read of the game they named, failed in a row (fav_retry_ms)
     uint8_t poll_fails{0};    // this game's polls failed in a row, with the board or without it
     bool gone{false};         // ESPN didn't serve this game and the team was read again for it, once
     uint32_t answered_ms{0};  // the last team read that worked, whatever it named, 0 for none
@@ -3907,6 +3910,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool fav_released_(const FavEntry &e, uint32_t now, int64_t now_epoch) const;
   // Its team read is due. released: count it as missing its next game.
   bool fav_team_due_(const FavEntry &e, uint32_t now, bool released) const;
+  bool fav_picked_() const;
   bool fav_part_due_(const FavEntry &e, uint32_t now) const;
   void fav_read_lost_();
   int fav_pinned_{-1};

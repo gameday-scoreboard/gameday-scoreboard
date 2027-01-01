@@ -15131,6 +15131,45 @@ static void test_score_log_back() {
     r.read(log_read(23, 24, 4, "7:30"), 40000 + kHold);
     CHECK_EQ(r.all(), std::string("Q4 8:10 Aubrey 22 yd FG, DAL 23-17 | Q4 7:55 Turpin 98 yd kickoff return, PHI 24-23"));
   }
+  {  // An old copy of the touchdown that was taken off, once that has settled
+    const std::string fg = "Q4 8:10 Aubrey 22 yd FG, DAL 3-0", fg2 = fg + " | Q4 2:00 Aubrey 40 yd FG, DAL 6-0";
+    for (bool replaced : {false, true}) {
+      auto play = [](GameSnapshot g, int64_t id) {
+        g.play_id = id;
+        return g;
+      };
+      const GameSnapshot td = play(log_read(6, 0, 4, "8:50", "Rushing Touchdown", 6, 6, "J. Williams", 1), 4010);
+      const int us = replaced ? 3 : 0;
+      Reads r;
+      r.read(play(log_read(0, 0, 4, "9:54"), 4000), 0);
+      r.read(td, 10000);
+      r.read(play(log_read(0, 0, 4, "8:45"), 4011), 40000);
+      if (replaced)
+        r.read(play(log_read(3, 0, 4, "8:10", "Field Goal Good", 3, 6, "B. Aubrey", 22), 4020), 60000);
+      r.read(play(log_read(us, 0, 4, "7:30"), 4030), 40000 + kHold);
+      CHECK_EQ(r.all(), replaced ? fg : std::string(""));
+      r.read(td, 50000 + kHold);
+      CHECK_EQ(r.all(), replaced ? fg : std::string(""));
+      if (!replaced)
+        continue;
+      // A real score next, at the old copy's 6-0
+      r.read(play(log_read(6, 0, 4, "2:00", "Field Goal Good", 3, 6, "B. Aubrey", 40), 4090), 60000 + kHold);
+      CHECK_EQ(r.all(), fg2);
+    }
+  }
+  {  // Time put back past where it settled: a later play's score still counts
+    Reads r;
+    auto play = [](GameSnapshot g, int64_t id) {
+      g.play_id = id;
+      return g;
+    };
+    r.read(play(log_read(0, 0, 4, "9:54"), 4000), 0);
+    r.read(play(log_read(6, 0, 4, "8:50", "Rushing Touchdown", 6, 6, "J. Williams", 1), 4010), 10000);
+    r.read(play(log_read(0, 0, 4, "8:45"), 4011), 40000);
+    r.read(play(log_read(0, 0, 4, "7:30"), 4030), 40000 + kHold);
+    r.read(play(log_read(3, 0, 4, "7:36", "Field Goal Good", 3, 6, "B. Aubrey", 22), 4040), 50000 + kHold);
+    CHECK_EQ(r.all(), std::string("Q4 7:36 Aubrey 22 yd FG, DAL 3-0"));
+  }
   const std::string run = "Q1 7:12 Williams 1 yd run, DAL 7-0";
   for (bool settled : {false, true}) {  // A good extra point wiped out by a flag, then kicked again
     Reads r;

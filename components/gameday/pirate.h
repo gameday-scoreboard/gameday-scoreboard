@@ -94,7 +94,8 @@ bool parse_pirate(TInput &input, float lat, float lon, int64_t at, WxForecast &o
   f.more.press10 = wx_more(cur["pressure"], 850, 1100, 10);
 
   JsonVariantConst elev = doc["elevation"];  // in feet with units=us
-  if (elev.is<float>() && wx_elev_ok(elev.as<float>() * 0.3048f))
+  // -999, their word for no reading, would pass as 305 m below the sea
+  if (elev.is<float>() && elev.as<float>() != -999.0f && wx_elev_ok(elev.as<float>() * 0.3048f))
     f.elev_m = (int16_t) lroundf(elev.as<float>() * 0.3048f);
 
   // Each day starts at the town's own midnight, which is an hour off the

@@ -1960,6 +1960,7 @@ def apply_set(kv):
     # A sport row or tournament row picked takes over list= in the same
     # request, even one refused below.
     sport_pick = any((k == "sport" and v in SPORT_KEYS) or (k == "tourney" and v in TOURNEY_KEYS) for k, v in kv)
+    no_src = False
     for k, v in kv:
         # fail "nosave": the panel layout's own saves fail (panel_layout.cpp
         # store_), so the panel keeps what it had and doesn't restart.
@@ -2247,8 +2248,10 @@ def apply_set(kv):
             if whole_int(v) and 0 <= int(v) <= 2:
                 STATE["wxsrc"] = int(v)
                 STATE["wxkey_set"] = bool(WX_KEYS.get(int(v)))
+            else:
+                no_src = True  # its key is refused with it (SetRequest)
         elif k == "wxkey":
-            if fl_text_ok(v) and STATE["wxsrc"] != 0:
+            if fl_text_ok(v) and STATE["wxsrc"] != 0 and not no_src:
                 WX_KEYS[STATE["wxsrc"]] = v
                 STATE["wxkey_set"] = bool(v)
         elif k == "clklook":
