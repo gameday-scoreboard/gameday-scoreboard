@@ -13,6 +13,8 @@ The panel can show more than one thing: the Scoreboard for a minute, the weather
 2. Tap **+ Add** and tap the [pictures](/using/pictures/) and screens you want. Each goes in at the end, and the list starts playing with the first one you add. Tap **Done**.
 3. Under each name, pick how long it stays up, from 5 seconds to an hour. **▲** and **▼** move it, and **✕** takes it out.
 
+[Setup](/get-started/setup-device-page/)'s **Between games** screen makes the same list: tick several things there and they take turns.
+
 The list has up to 16 in it, and the same one can be in it more than once. Above it is what's on the panel now, how long it has left and what comes next. Changes count right away: what's up stays up, wherever you move it. The last one can't be taken out: add another first.
 
 The list plays on after a restart or a power cut.

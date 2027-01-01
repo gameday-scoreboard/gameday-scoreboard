@@ -1,0 +1,2 @@
+- try: In setup on the panel's own page, at Between games, tick The weather and A clock: the panel takes turns between them.
+- try: At Between games, tap Nothing, dark until a game: the ticks clear and the panel stays dark until your team plays.
