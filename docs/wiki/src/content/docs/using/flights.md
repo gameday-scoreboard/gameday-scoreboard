@@ -24,6 +24,7 @@ Tap **Flights**' picture in the list on Home to keep it up. Home then shows the 
 - **Rare planes** and **Which planes**: see [Rare planes](#rare-planes).
 - **When the sky is empty** and **Show the Space Station passing over**: what the panel shows with no plane near.
 - **ADS-B receiver** and **adsb.lol key**, under **Where the planes come from**: both optional, see [Faster updates](#faster-updates).
+- **Read adsb.lol every**, in the same place: 3 minutes to start. Raise it when more than one panel in your home shows Flights, see [More than one panel](#more-than-one-panel).
 
 The status line says what the panel is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**, or **Watching for rare planes** while another page is up and rare planes take the panel. The age at the end counts up from the last good read and starts over at the next one.
 
@@ -61,7 +62,7 @@ Each look shows as many of these as fit the panel:
 
 When a plane's heading and speed will bring it within about a mile and a quarter of home in the next three minutes, the panel counts down to it in light blue, like **Over in 40s** or just **40s**, depending on the look and the size of the panel.
 
-The panel reads the planes once a minute, and in between it moves each one along its heading at its speed, so the planes on the radar and the distance keep moving.
+The panel reads the planes every 3 minutes, and in between it moves each one along its heading at its speed, so the planes on the radar and the distance keep moving. A plane that turns, or a new one, shows at the next read. For reads every few seconds, see [Faster updates](#faster-updates).
 
 ### Rare planes
 
@@ -91,7 +92,7 @@ If one of those starts while the plane is up, the plane makes way at once. While
 
 Each plane takes over once in 12 hours, so a helicopter that circles all afternoon shows once, and a plane that already had its banner on Flights doesn't come back on another page. At most 3 planes take over in an hour.
 
-To spot one, the panel keeps reading the planes near home while another page is up: every 10 seconds from your own [ADS-B receiver](#faster-updates), or every 5 minutes from adsb.lol without one. A plane can cross your sky in less than 5 minutes, so without a receiver the panel misses some. In **Favorite teams**, with Clock, Effects or the Smart board kept up, it also reads when your teams play, so it knows to stay out of the way.
+To spot one, the panel keeps reading the planes near home while another page is up: every 10 seconds from your own [ADS-B receiver](#faster-updates), or every 5 minutes from adsb.lol without one (as often as **Read adsb.lol every** says, if you set that longer than 5 minutes). A plane can cross your sky in less than 5 minutes, so without a receiver the panel misses some. In **Favorite teams**, with Clock, Effects or the Smart board kept up, it also reads when your teams play, so it knows to stay out of the way.
 
 ## When the sky is empty
 
@@ -116,8 +117,8 @@ On a screen two panels wide or bigger, the bottom line also says what the planes
 Instead of a plane, the panel shows a message when it has none to show:
 
 - **Looking for planes**: the first read hasn't come back yet.
-- **No planes within 10 mi**: nothing is flying within your **Within** distance right now. Planes on the ground show only when nothing is in the air. With **Look farther out**, this shows until the next read, a minute at most, has looked farther.
-- **Quiet sky**, **Looking out 50 mi**: no plane is within your distance, and the next read, within a minute, looks out to 50 miles.
+- **No planes within 10 mi**: nothing is flying within your **Within** distance right now. Planes on the ground show only when nothing is in the air. With **Look farther out**, this shows until the next read has looked farther: 3 minutes at most, unless you set **Read adsb.lol every** longer.
+- **Quiet sky**, **Looking out 50 mi**: no plane is within your distance, and the next read looks out to 50 miles: within 3 minutes, unless you set **Read adsb.lol every** longer.
 - **Quiet sky**, **No planes within 50 mi**: looking farther out found no plane either.
 - **Can't reach flight data**: the panel couldn't read the planes. It keeps trying.
 - **Flight data paused**: the free daily limit is used up (see below). The line under it says when it comes back.
@@ -128,7 +129,21 @@ Plane positions come from [adsb.lol](https://www.adsb.lol), a free, community-ru
 
 If Flights is useful to you, please support them: [sponsor adsb.lol](https://www.adsb.lol/sponsor), or [share your own ADS-B receiver](https://www.adsb.lol/docs/get-started/introduction) with its network.
 
-The panel reads planes only while Flights is on screen and the panel is lit, or, with **Rare planes** on **Take the panel**, every 5 minutes with another page up. Without a key, adsb.lol allows 500 reads a day for each home internet connection, which at one read a minute is a little over 8 hours of Flights on screen. Watching for rare planes all day takes up to 288 of them, which leaves about 3 and a half hours. Other devices in your home that use adsb.lol count toward the same 500. When they run out, the panel shows **Flight data paused** until adsb.lol's day starts over at midnight UTC.
+The panel reads planes only while Flights is on screen and the panel is lit, or, with **Rare planes** on **Take the panel**, every 5 minutes with another page up, or as often as **Read adsb.lol every** says if that is longer. Without a key, adsb.lol allows 500 reads a day for each home internet connection. At one read every 3 minutes, a panel with Flights on screen all day uses 480 of them, so the planes last the whole day, and it never reads sooner than that when Flights takes turns with other pages. Other panels and devices in your home that use adsb.lol count toward the same 500. If they run out, the panel shows **Flight data paused** until adsb.lol's day starts over at midnight UTC.
+
+### More than one panel
+
+Every panel in your home shares the 500 reads, so with more than one on Flights, raise **Read adsb.lol every** under **Where the planes come from** on each of them:
+
+| Panels on Flights | Read adsb.lol every |
+| --- | --- |
+| 1 | 3 min |
+| 2 | 6 min |
+| 3 | 9 min |
+| 4 | 12 min |
+| 5 | 15 min |
+
+The planes on screen keep moving between reads, but a new plane shows only at the next read, and a fast one can fly out of your distance before then. So the longer you pick, the more often the page shows fewer planes than are really up, or none for a while. A panel that reads your own ADS-B receiver doesn't count. The [local API](/using/local-api/) takes any whole number of minutes from 3 to 30.
 
 A route is looked up once for the plane the page is about (the nearest plane while it looks farther out) and kept for 3 hours.
 
@@ -136,8 +151,54 @@ The Space Station's position is read every 2 minutes while Flights is on screen,
 
 ## Faster updates
 
-- **adsb.lol key:** a free key raises the limit to 1,000 reads a day, and the panel then reads every 30 seconds, still about 8 hours of Flights on screen a day. [Request a key](https://www.adsb.lol/request) from adsb.lol, then paste it into **adsb.lol key** on the Flights card. The device page never shows the key again once it's saved, only **Key saved**, and a [settings backup](/using/backup/) leaves it out.
-- **ADS-B receiver:** a receiver on your home network (tar1090, readsb or dump1090) is read every 10 seconds with no limit. Type its address in **ADS-B receiver**, like `192.168.1.50`, and the panel reads `/tar1090/data/aircraft.json` from it. The address of its map, copied from your browser, works too when it has a page name in it, like `http://192.168.1.50/tar1090/` or `http://192.168.1.50/skyaware/`, or ends in the map's page file, like `http://192.168.1.50/dump1090/gmap.html` or `http://192.168.1.50:8080/index.html`. For a map with neither, like SkyAware on port 8080 shown as `http://192.168.1.50:8080/`, give the whole address of its `aircraft.json`: `http://192.168.1.50:8080/data/aircraft.json`. If the receiver stops answering twice in a row, the panel reads adsb.lol until it answers again.
+Out of the box, Flights needs nothing from you: the panel reads the planes every 3 minutes and moves them along in between. Two things make it read more often. Both are optional.
+
+| | How often the panel reads | What you need |
+| --- | --- | --- |
+| Nothing set up | Every 3 minutes | Nothing |
+| A free adsb.lol key | Every 90 seconds | To fill in a short form and wait for an email |
+| Your own ADS-B receiver | Every 10 seconds | A small radio at home that picks up planes |
+
+### Get an adsb.lol key
+
+A key is a long code from adsb.lol. It's free. adsb.lol is run by volunteers who read each request themselves, so the key can take a while to arrive.
+
+1. Open adsb.lol's [Request a key](https://www.adsb.lol/request) form.
+2. Type your **Name** and **email** yourself. If your browser offers to fill in the form for you, don't let it: it can put things in boxes you can't see, and the request may then be turned away. Outlook, Hotmail and Live addresses often don't get adsb.lol's emails, so use another address if you have one.
+3. Leave **Company** empty.
+4. Leave **Receiver id** empty. That box is only for people who own a plane-tracking radio and share it with adsb.lol.
+5. Under **What will you use it for?**, say it in your own words. For example: "A small display at home, a personal project, that shows the planes flying near my house."
+6. Under **How are you complying with the ODbL 1.0 licensing terms?**, say how the data is used. That question is about giving adsb.lol credit and not keeping its data to yourself. For example: "It only shows the planes on a screen at home. It doesn't save or share the data, and adsb.lol is credited as the source."
+7. Tick the box that says you understand how your details are used. Leave the box about commercial or organisational use unticked for a panel at home.
+8. Press **Send request**. A **Thank you** page opens. Keep it open for the next two steps.
+9. Under **Verify your email**, press **Send the verification email**. Your email app opens a new message that is already filled in: send it as it is. In Gmail the message stays on screen after it sends, with **Message sent** in the corner: that is all it does, so close that tab. The email has to come from the same email address you typed in the form. If nothing opens, write a new email yourself to the address shown on that page, with the subject `verify`.
+10. Under **Check it later**, copy the link and save it somewhere. It shows how your request is doing.
+11. Within a minute or so, adsb.lol emails you back with the subject **verify your adsb.lol request**. Open it and press the link in it within 24 hours, or the request is deleted. If it doesn't come, look in your spam folder. A page that says **email verified** opens: your request is now waiting for someone at adsb.lol to read it, and there is nothing more to do today.
+12. Wait for the key. adsb.lol emails you a login link when it's ready. Open it and copy the key from the page.
+13. Open the panel's device page, or the phone app, and go to **Flights**. Under **Where the planes come from**, paste the key into **adsb.lol key**.
+
+The panel now reads every 90 seconds. The box shows **Key saved** and never shows the key again, and a [settings backup](/using/backup/) leaves it out, so keep the key somewhere safe.
+
+With a key, adsb.lol allows 1,000 reads a day in place of 500. Every panel you paste the key into shares them, so with more than one panel on Flights, still raise **Read adsb.lol every** as in [More than one panel](#more-than-one-panel). The panel reads twice as often as that row says.
+
+### Use your own ADS-B receiver
+
+An ADS-B receiver is a small radio, often a Raspberry Pi with an antenna, that picks up planes straight from the air. If you already have one on your home network, the panel can read it every 10 seconds, with no daily limit. If you don't have one, skip this.
+
+1. On a computer, open your receiver's map, the page where you watch planes.
+2. Copy the address from the top of the browser, like `http://192.168.1.50/tar1090/`.
+3. On the panel's device page or the phone app, go to **Flights**, and paste it into **ADS-B receiver** under **Where the planes come from**.
+
+The line under it says **from your receiver** once it works. If it doesn't, try the address that fits your receiver:
+
+| Your receiver's map looks like | Type this |
+| --- | --- |
+| `http://192.168.1.50/tar1090/` | The same address, or just `192.168.1.50` |
+| `http://192.168.1.50/skyaware/` | The same address |
+| `http://192.168.1.50/dump1090/gmap.html` | The same address |
+| `http://192.168.1.50:8080/` (SkyAware on port 8080) | `http://192.168.1.50:8080/data/aircraft.json` |
+
+The panel works with tar1090, readsb and dump1090. If the receiver stops answering twice in a row, the panel reads adsb.lol until it answers again.
 
 ## Your location
 
