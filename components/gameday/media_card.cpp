@@ -377,7 +377,9 @@ bool GamedayComponent::library_time_tick_(bool covered, bool busy) {
     ::espn::LibTime::Turn turn;
     LibItem timed;
     const uint32_t now = millis();
-    if (!this->media_->try_time_turn(v->time, at, !busy && !v->time.holding(now), turn, timed))
+    // Asked on every tick, busy or not, so a hold is over 5 s after it began.
+    const bool holding = v->time.holding(now);
+    if (!this->media_->try_time_turn(v->time, at, !busy && !holding, turn, timed))
       return false;  // the list is being saved: at the next tick
     char clock[12];
     ::espn::lib_clock_text(turn.minute, clock, sizeof(clock));
@@ -432,10 +434,17 @@ bool GamedayComponent::library_pin_tick_(uint32_t now, bool between) {
   pi.page_ms = this->pictures_.page_ms();
   pi.next_id = pin.id;
   pi.shown_id = this->pic_shown_ ? this->pictures_.shown_id() : 0;
+  if (pi.shown_id != 0) {
+    LibItem shown;
+    const int found = this->media_->try_find(pi.shown_id, shown);
+    if (found < 0)
+      return true;
+    pi.shown_pinned = found > 0 && (shown.rules & ::espn::LIB_PIN) != 0;
+  }
   pi.asked_ms = now - v->pin_ms;
   pi.tries = v->pin_tries;
   const ::espn::LibPin step = ::espn::lib_pin_step(pi);
-  v->pin_tries = ::espn::lib_pin_tries(step, pi, v->pin_id);
+  v->pin_tries = ::espn::lib_pin_tries(step, pi);
   v->pin_id = ::espn::lib_pin_last(step, pi, v->pin_id);
   switch (step) {
     case ::espn::LibPin::TURNS:

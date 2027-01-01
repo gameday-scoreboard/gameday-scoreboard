@@ -1008,6 +1008,22 @@ static void test_time() {
   CHECK(wrap.holding(0xFFFFFFFFu) && wrap.holding(0x387u));
   CHECK(!wrap.holding(0x388u));
   CHECK(!wrap.holding(0xFFFFF000u));  // over is over: a later reading doesn't bring it back
+  // A hold nobody asks about: the board got busy right after the put back and
+  // stayed busy for weeks. The picture is let go at five minutes and takes
+  // its hold along, so 0x90000000 ms on (27 days), where the old hold's time
+  // would look ahead again, nothing is held.
+  LibTime stale;
+  CHECK(is(turn(stale, at(1020), true), Do::SHOW, 81));
+  CHECK(stale.put_back(1000));
+  CHECK(is(turn(stale, at(1021), false), Do::WAIT, 81));
+  CHECK(is(turn(stale, at(1025), false), Do::LATE, 81));
+  CHECK(!stale.holding(0x90000000u));
+  // A clock that starts again lets go of it too.
+  LibTime jump;
+  CHECK(is(turn(jump, at(1020), true), Do::SHOW, 81));
+  CHECK(jump.put_back(1000));
+  CHECK(is(turn(jump, at(1020) + 3 * 1440, false), Do::WAIT, 81));
+  CHECK(!jump.holding(0x90000000u));
 
   // The wait runs on over midnight at a month's end: 11:59 PM on January
   // 31, held up, still plays at 12:02 AM.
@@ -1212,18 +1228,17 @@ static void test_pin() {
     f.pinned = f.on = f.idle = true;
     f.next_id = 91;
     f.page_ms = 10000;
-    uint32_t asked = 91;
     f.asked_ms = 60000;  // the first ask: nothing was asked for lately
     for (int i = 1; i <= 6; i++) {
       LibPin s = lib_pin_step(f);
       CHECK(s == LibPin::SHOW);
-      f.tries = lib_pin_tries(s, f, asked);
+      f.tries = lib_pin_tries(s, f);
       CHECK(f.tries == i);
       f.up = true;  // asked for, and nothing came up
       f.asked_ms = 9999;
       s = lib_pin_step(f);
       CHECK(s == (i < 6 ? LibPin::WAIT : LibPin::LATER));
-      CHECK(lib_pin_tries(s, f, asked) == i);
+      CHECK(lib_pin_tries(s, f) == i);
       f.asked_ms = 10000;
       if (i == 6)
         CHECK(lib_pin_step(f) == LibPin::LATER);
@@ -1244,36 +1259,37 @@ static void test_pin() {
     f.asked_ms = 5 * 60 * 1000;
     LibPin s = lib_pin_step(f);
     CHECK(s == LibPin::SHOW);
-    f.tries = lib_pin_tries(s, f, asked);
+    f.tries = lib_pin_tries(s, f);
     CHECK(f.tries == 7);
     // It didn't load and the turn's picture is still up: that one has its
     // time, then the turns go on again.
     f.up = true;
     f.asked_ms = f.up_ms = 100;
-    CHECK(lib_pin_step(f) == LibPin::KEEP && lib_pin_tries(LibPin::KEEP, f, asked) == 7);
+    CHECK(lib_pin_step(f) == LibPin::KEEP && lib_pin_tries(LibPin::KEEP, f) == 7);
     f.asked_ms = f.up_ms = 10000;
     CHECK(lib_pin_step(f) == LibPin::LATER);
     // This time it loads: it stays, and the tries start from none.
     f.shown_id = 91;
+    f.shown_pinned = true;
     f.up_ms = 100;
     s = lib_pin_step(f);
-    CHECK(s == LibPin::KEEP && lib_pin_tries(s, f, asked) == 0);
+    CHECK(s == LibPin::KEEP && lib_pin_tries(s, f) == 0);
     f.up_ms = 10000;
     s = lib_pin_step(f);
-    CHECK(s == LibPin::AGAIN && lib_pin_tries(s, f, asked) == 0);
+    CHECK(s == LibPin::AGAIN && lib_pin_tries(s, f) == 0);
     // Unpinned, or Show between games off: none to count.
     f.tries = 9;
     f.pinned = false;
-    CHECK(lib_pin_tries(lib_pin_step(f), f, asked) == 0);
+    CHECK(lib_pin_tries(lib_pin_step(f), f) == 0);
     f.pinned = true;
     f.on = false;
-    CHECK(lib_pin_tries(lib_pin_step(f), f, asked) == 0);
+    CHECK(lib_pin_tries(lib_pin_step(f), f) == 0);
     // The count stops at the top of its byte.
     f.on = true;
     f.up = f.shown = false;
     f.tries = 255;
     f.asked_ms = 5 * 60 * 1000;
-    CHECK(lib_pin_step(f) == LibPin::SHOW && lib_pin_tries(LibPin::SHOW, f, asked) == 255);
+    CHECK(lib_pin_step(f) == LibPin::SHOW && lib_pin_tries(LibPin::SHOW, f) == 255);
   }
   // Two pinned and one never loads: the other is up, so the tries stay low
   // and the board is never given back to the turns.
@@ -1281,7 +1297,7 @@ static void test_pin() {
     LibItem both[2] = {item(91, LIB_PIN), item(92, LIB_PIN)};
     uint32_t at = 91;
     LibPinIn q;
-    q.pinned = q.on = q.idle = q.up = q.shown = true;
+    q.pinned = q.on = q.idle = q.up = q.shown = q.shown_pinned = true;
     q.shown_id = 91;
     q.page_ms = 10000;
     uint8_t most = 0;
@@ -1290,12 +1306,40 @@ static void test_pin() {
       q.next_id = both[lib_next_with(both, 2, at, LIB_PIN)].id;
       const LibPin s = lib_pin_step(q);
       CHECK(s != LibPin::LATER && s != LibPin::WAIT);
-      q.tries = lib_pin_tries(s, q, at);
+      q.tries = lib_pin_tries(s, q);
       at = lib_pin_last(s, q, at);
       if (q.tries > most)
         most = q.tries;
     }
     CHECK(most == 1);
+  }
+  // Eight pinned and only the first loads: seven failed asks in a row, one
+  // after each of its stints, and it keeps the board all the while.
+  {
+    LibItem eight[8];
+    for (int i = 0; i < 8; i++)
+      eight[i] = item(91 + i, LIB_PIN);
+    uint32_t at = 91;
+    LibPinIn e;
+    e.pinned = e.on = e.idle = e.up = e.shown = e.shown_pinned = true;
+    e.shown_id = 91;
+    e.page_ms = 10000;
+    int asks = 0, stints = 0;
+    uint8_t most = 0;
+    for (int i = 0; i < 60; i++) {
+      e.up_ms = i % 2 ? 500 : 10000;
+      e.next_id = eight[lib_next_with(eight, 8, at, LIB_PIN)].id;
+      const LibPin s = lib_pin_step(e);
+      CHECK(s == (i % 2 ? LibPin::KEEP : e.next_id == 91 ? LibPin::AGAIN : LibPin::SHOW));
+      asks += s == LibPin::SHOW;
+      stints += s == LibPin::AGAIN;
+      e.tries = lib_pin_tries(s, e);
+      at = lib_pin_last(s, e, at);
+      if (e.tries > most)
+        most = e.tries;
+    }
+    // 30 stints end: 7 asks then its own turn, three times over, then 6 asks.
+    CHECK(asks == 27 && stints == 3 && most == 1);
   }
   // One pinned alone: every stint is its own.
   last = 91;

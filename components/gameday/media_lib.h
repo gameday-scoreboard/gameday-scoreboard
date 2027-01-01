@@ -396,14 +396,15 @@ struct LibPinIn {
   uint32_t page_ms{0};  // its time on screen (lib_page_ms)
   uint32_t next_id{0};  // the next pinned picture after the last one up (lib_next_with)
   uint32_t shown_id{0};
-  uint32_t asked_ms{0};  // since a pinned picture was last asked for (SHOW)
-  uint8_t tries{0};      // asks in a row that didn't bring the one asked for up (lib_pin_tries)
+  bool shown_pinned{false};  // the picture that is up has the rule on
+  uint32_t asked_ms{0};      // since a pinned picture was last asked for (SHOW)
+  uint8_t tries{0};          // asks in a row with no pinned picture up (lib_pin_tries)
 };
 // Before a pinned picture that didn't load is tried again. Without it a file
 // that won't load would be read again four times a second.
 constexpr uint32_t kLibPinRetryMs = 10 * 1000;
-// After this many tries in a row, a minute of them, the pinned pictures stop
-// holding the board: the other pictures and the cards get their turns, and
+// After this many tries in a row with no pinned picture up, a minute of
+// them, the pinned pictures stop holding the board: the other pictures and the cards get their turns, and
 // one is asked for every kLibPinSlowMs. That is longer than the wait between
 // turns (kPicEveryMin), which each ask starts again.
 constexpr uint8_t kLibPinTries = 6;
@@ -436,13 +437,14 @@ inline LibPin lib_pin_step(const LibPinIn &in) {
 inline uint32_t lib_pin_last(LibPin step, const LibPinIn &in, uint32_t last_id) {
   return step == LibPin::SHOW ? in.next_id : step == LibPin::AGAIN ? in.shown_id : last_id;
 }
-// in.tries once the step is taken: none while the picture last asked for
-// (last_id, as it was before the step) is up or nothing is pinned, and one
-// more with each ask.
-inline uint8_t lib_pin_tries(LibPin step, const LibPinIn &in, uint32_t last_id) {
+// in.tries once the step is taken: none while a pinned picture is up as the
+// idle screen or nothing is pinned, and one more with each ask. So with one
+// pinned picture up, the others can fail to load for as long as they like:
+// it keeps the board. A turn's picture still up doesn't count as one.
+inline uint8_t lib_pin_tries(LibPin step, const LibPinIn &in) {
   if (!in.pinned || !in.on)
     return 0;
-  const uint8_t was = in.up && in.shown && in.shown_id == last_id ? 0 : in.tries;
+  const uint8_t was = in.up && in.shown && in.shown_pinned ? 0 : in.tries;
   return step == LibPin::SHOW && was < UINT8_MAX ? was + 1 : was;
 }
 
@@ -528,6 +530,7 @@ struct LibTime {
       this->cur = now;
       this->after = 0;
       this->try_id = 0;
+      this->held = false;
     }
     this->last = now;
     for (; this->cur <= now; this->cur++, this->after = 0, this->try_id = 0) {
@@ -537,6 +540,10 @@ struct LibTime {
         continue;  // none on this minute, or none left: on to the next
       if (now - this->cur >= kLibTimeLate) {
         this->after = items[k].id;
+        // A put back picture let go takes its hold along: left standing
+        // through weeks of a busy screen, with holding() never asked, it
+        // would look ahead again once the millisecond clock wraps.
+        this->held = false;
         return {Do::LATE, k, minute};
       }
       if (!free)
