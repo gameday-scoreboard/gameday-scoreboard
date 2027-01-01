@@ -10558,7 +10558,7 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   // Between games: the panel shows live games with no team picked.
   await page.locator("#wizNext").click();
   await expect(wizTitle(page)).toHaveText("Between games");
-  await expect(page.locator(".wizcard b")).toHaveText(["Other live games", "A countdown to the next game", "A clock", "Nothing, dark until a game"]);
+  await expect(page.locator(".wizcard b")).toHaveText(["Other live games", "A countdown to the next game", "A clock", "The weather", "Planes overhead", "A light show", "Nothing, dark until a game"]);
   await expect(page.locator('.wizcard[aria-checked="true"] b')).toHaveText("Other live games");
   // Next sends the one marked.
   await page.locator("#wizNext").click();
@@ -10582,6 +10582,79 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   const st = await deviceState(request);
   expect([st.mode, st.night, st.nightstart, st.nightscreen, st.nightlevel, st.celebrate, st.collide, st.setup])
     .toEqual([5, true, "22:00", false, 40, 0, 1, true]);
+});
+
+// Make it yours on a panel with a team and a town, at Between games.
+const TEAM_PANEL = { ...NEW_PANEL, mode: 4, favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}], next: COWBOYS_NEXT };
+const betweenGames = async (page, request, state = TEAM_PANEL, town = "Coppell") => {
+  await reset(request, state);
+  if (town) await request.post("/gameday/set?town=" + town);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Make it yours/ }).click();
+  for (let i = 0; i < 4; i++) await page.locator("#wizSkip").click();
+  await expect(wizTitle(page)).toHaveText("Between games");
+};
+const picked = (page) => page.locator('.wizpick[aria-checked="true"] b');
+const pick = (page, name) => page.getByRole("checkbox", { name }).click();
+
+test("Between games: several ticked take turns as the panel's list, and dark clears them", async ({ page, request }) => {
+  await betweenGames(page, request);
+  await expect(picked(page)).toHaveText(["A countdown to the next game"]);
+  await expect(page.locator("#wizEach")).toBeHidden();
+  await pick(page, "The weather");
+  await expectSet(request, { rots: "My rotation=scoreboard|60,weather|60", rot: "1", mode: "4", cards: "next:1" });
+  await expect(page.locator("#wizTurns")).toHaveText("The panel takes turns between the 2 you picked. A game of your teams still takes over.");
+  await pick(page, "Planes overhead");
+  await expectSet(request, { rots: "My rotation=scoreboard|60,weather|60,flights|60", rot: "1", mode: "4", cards: "next:1" });
+  await page.locator("#wizEach").selectOption({ label: "30 sec" });
+  await expectSet(request, { rots: "My rotation=scoreboard|30,weather|30,flights|30", rot: "1", mode: "4", cards: "next:1" });
+  expect((await deviceState(request)).rot).toBe(true);
+  // Other live games and the countdown are both the Scoreboard.
+  await pick(page, "Other live games");
+  await expectSet(request, { rots: "My rotation=scoreboard|30,weather|30,flights|30", rot: "1", mode: "5", favtake: "1" });
+  await expect(picked(page)).toHaveText(["Other live games", "The weather", "Planes overhead"]);
+  await pick(page, "Nothing, dark until a game");
+  await expectSet(request, { rot: "0", mode: "4", wake: "1", after: "off" });
+  await expect(picked(page)).toHaveText(["Nothing, dark until a game"]);
+  await expect(page.locator("#wizEach")).toBeHidden();
+  await expect.poll(async () => (await deviceState(request)).rot).toBe(false);
+  await pick(page, "A clock");
+  await expectSet(request, { rots: "My rotation=clock|30", rot: "1", wake: "0", after: "scoreboard" });
+  await expect(picked(page)).toHaveText(["A clock"]);
+  const st = await deviceState(request);
+  expect([st.rot, st.wake]).toEqual([true, false]);
+});
+
+test("Between games: a card that needs a town or a team says so, and the last tick stays", async ({ page, request }) => {
+  await betweenGames(page, request, NEW_PANEL, "");
+  await expect(picked(page)).toHaveText(["Other live games"]);
+  await expect(page.locator(".wizpick .wizneed")).toHaveText(["Pick a team first", "Set your town first", "Set your town first", "Pick a team first"]);
+  const before = (await sets(request)).length;
+  await pick(page, "Other live games");
+  await expect(page.locator("#toast")).toHaveText("Pick another first, or Nothing, dark until a game.");
+  await expect(picked(page)).toHaveText(["Other live games"]);
+  await pick(page, /^The weather/);
+  await expect(wizTitle(page)).toHaveText("Where's home?");
+  expect((await sets(request)).length).toBe(before);
+});
+
+test("Between games: ticks the panel never got go again with Next", async ({ page, request }) => {
+  await betweenGames(page, request);
+  await reset(request, TEAM_PANEL, ["set"]);
+  await pick(page, "A clock");
+  await expect(page.locator("#toast")).toHaveText(FAILED);
+  await expect(picked(page)).toHaveText(["A countdown to the next game", "A clock"]);
+  await reset(request, TEAM_PANEL);
+  await page.locator("#wizNext").click();
+  await expectSet(request, { rots: "My rotation=scoreboard|60,clock|60", rot: "1", mode: "4", cards: "next:1" });
+  await expect.poll(async () => (await deviceState(request)).rot).toBe(true);
+});
+
+test("Between games on firmware from before the list keeps its four choices", async ({ page, request }) => {
+  await betweenGames(page, request, { ...TEAM_PANEL, ...NO_LIST });
+  await expect(page.locator(".wizcard b")).toHaveText(["Other live games", "A countdown to the next game", "A clock", "Nothing, dark until a game"]);
+  await page.getByRole("radio", { name: "A clock" }).click();
+  await expectSet(request, { mode: "4", cards: "clock:1,next:0" });
 });
 
 test("Quick start's payoff offers Make it yours, which skips Where's home", async ({ page, request }) => {
