@@ -95,6 +95,10 @@ On Android, **Add** on the **Pictures** tab takes a video too, with the same **V
 On Android, a picture's sheet on the **Pictures** tab gets **When it plays** too, and **What plays when** on the **Display** tab lists each rule with its pictures.
 :::
 
+:::note[Coming in the next app update]
+On Android, **When it plays** has a switch for **After your team wins**, **A time of day** and **Pin as the idle screen** too, once the panel runs firmware with them. **A time of day** starts a minute from now by the panel's clock, so you see it come up; tap **Time** under it to pick another. **What plays when** lists them: the timed pictures by time, and an **Idle screen** row with the pinned ones. While a picture is pinned, the rows of the pictures that take turns say they wait for it.
+:::
+
 ## Before and after your games
 
 **Game-day wake** and **After the game** are what the device page calls **Turn on for the game** and **After the final**: the **Game-day wake** switch, **Turns on** (5 minutes to 2 hours before the start) and **After the game**: **Stay on the scoreboard**, **Turn off** or **Show the clock**. On iPhone they have the device page's names. **Turns on** shows while **Game-day wake** is on, or with **After the game** on anything but **Stay on the scoreboard**, and the line under **After the game** says what the panel will do. See [Before and after your games](/using/brightness-and-clock/#before-and-after-your-games). They show once the panel runs firmware with them.
