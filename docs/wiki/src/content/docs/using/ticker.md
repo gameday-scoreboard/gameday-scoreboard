@@ -5,10 +5,10 @@ sidebar:
   order: 10
 ---
 
-The ticker is the line that scrolls along the bottom of the panel. The device page calls it **Line at the bottom**, and the Game Day app calls it **Ticker** until its next update. It carries what doesn't fit on the board: the kickoff time and odds before a game, the situation and the last play during it, and the result after.
+The ticker is the line that scrolls along the bottom of the panel. The device page and the iPhone app call it **Line at the bottom**, and the Android app calls it **Ticker**. It carries what doesn't fit on the board: the kickoff time and odds before a game, the situation and the last play during it, and the result after.
 
 :::note[Coming in the next app update]
-The app calls it **Line at the bottom** too.
+The Android app calls it **Line at the bottom** too.
 :::
 
 ## What it shows

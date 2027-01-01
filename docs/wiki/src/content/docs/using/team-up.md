@@ -13,8 +13,10 @@ The first time a panel's page finds another panel it can link to, it asks on **H
 
 Put another panel up later and its page asks to link it to your others. If they have a **Link word**, set the same one on the new panel too.
 
+On iPhone, with two or more panels in the app, **Home** has a **Link scoreboards** card too. See [Link scoreboards from Home](/get-started/app-panels/#link-scoreboards-from-home).
+
 :::note[Coming in the next app update]
-With two or more panels in the app, **Home** has a **Link scoreboards** card too. See [Link scoreboards from Home](/get-started/app-panels/#link-scoreboards-from-home).
+The Android app gets the **Link scoreboards** card too.
 :::
 
 To turn it on or off yourself:

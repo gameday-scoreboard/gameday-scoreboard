@@ -11,12 +11,12 @@ Favorites are the only way to pick a team.
 
 ## From the Game Day app
 
-Once the app has put the panel on your Wi-Fi, it opens the panel so you can add your teams. Later, open the **Teams** tab and tap **Add a favorite** to add more. The app's team chooser has a tab for each league, with the same search, and an **On now** tab for today's games. See [Teams in the app](/get-started/app-teams/).
+Once the app has put the panel on your Wi-Fi, it opens the panel so you can add your teams. Later, open the **Teams** tab and tap **Add a favorite** to add more. The app's team chooser has the same search, and an **On now** tab for today's games. On Android it has a tab for each league. See [Teams in the app](/get-started/app-teams/).
+
+On iPhone, the team chooser opens on a list of sports, as the device page's does: tap a sport, then a league, then your team. Once you have teams, it has tabs for their leagues and **More leagues** for the rest.
 
 :::note[Coming in the next app update]
-In both apps, the team chooser opens on a list of sports, as the device page's does: tap a sport, then a league, then your team. Once you have teams, it has tabs for their leagues and **More leagues** for the rest.
-
-On Android, the search finds a team however you type its name: **st louis**, **hawaii** and **montreal** work without the period, the mark or the accent.
+On Android, the team chooser opens on a list of sports too, with tabs for your teams' leagues and **More leagues** once you have teams. The search finds a team however you type its name: **st louis**, **hawaii** and **montreal** work without the period, the mark or the accent.
 :::
 
 ## From the device page

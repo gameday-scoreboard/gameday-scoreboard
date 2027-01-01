@@ -1,0 +1,2 @@
+- try: In setup on the panel's own page, at Where's home?, clear the box and tap Find: a line says what to type.
+- try: At Where's home?, type a made-up town and tap Find twice: it looks again, then says Couldn't find.

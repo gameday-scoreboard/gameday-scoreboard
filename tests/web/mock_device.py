@@ -1924,15 +1924,18 @@ def night_time(v):
     return f"{int(m[1]):02d}:{m[2]}"
 
 
-def wx_lookup(town):
+def wx_lookup(town, again=False):
     """The lookup and first forecast read, answered at once. A town starting
-    with "nowhere" is one Open-Meteo doesn't know."""
+    with "nowhere" is one Open-Meteo doesn't know. again: the same town sent
+    once more after a lookup that found nothing."""
     if not town:
         STATE.pop("wx", None)
         return
     if town.lower().startswith("nowhere"):
-        STATE["wx"] = {"place": "", "lat": 0, "lon": 0, "lookup": 200, "read": -1}
-        return
+        # "nowhere, twice" is found the second time it is looked up.
+        if not (again and town.lower().endswith("twice")):
+            STATE["wx"] = {"place": "", "lat": 0, "lon": 0, "lookup": 200, "read": -1}
+            return
     place = "Coppell, Texas" if town == "75019" else f"{town}, Texas"
     STATE["wx"] = {"place": place, "lat": 32.95, "lon": -97.02, "lookup": 200, "read": 200, "read_s": 60,
                    "unit": "F", "temp": 71, "hi": 81, "lo": 61, "code": 3, "cond": "Cloudy", "night": False,
@@ -2226,12 +2229,15 @@ def apply_set(kv):
             STATE["msg"] = message_clean(v, LIMITS["kMsgTextMax"], True)
         elif k == "town":
             # set_town(): a new town turns the card on and is looked up; the
-            # same town again leaves the switch alone.
+            # same town again leaves the switch alone, and is looked up once
+            # more when the last lookup found nothing.
             town = message_clean(v.replace("\ufffd", ""), LIMITS["kTownMax"], False)
             STATE.pop("townguess", None)  # the owner's town now, the same one too
             if town != STATE.get("town", ""):
                 STATE["town"], STATE["wxon"] = town, bool(town)
                 wx_lookup(town)
+            elif town and not (STATE.get("wx") or {}).get("place"):
+                wx_lookup(town, again=True)
         elif k == "wxon":
             STATE["wxon"] = v == "1"
         elif k == "leaderboards":
