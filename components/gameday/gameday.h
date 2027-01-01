@@ -68,6 +68,7 @@
 #include "ufc_column.h"
 #include "ufc_page.h"
 #include "ufc_week.h"
+#include "fight_night.h"
 #include "fx_kept.h"
 #include "fx_playlists.h"
 #include "game_leaders.h"
@@ -2322,17 +2323,32 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   } __attribute__((packed));
   static_assert(sizeof(PrefsUfc) == 8,
                 "PrefsUfc is saved: a new size needs a new preference key or a migration, not a new number");
-  struct UfcData {
+  // One promotion's fight card and its reads
+  struct UfcFeed {
+    ::espn::UfcCard card;
+    bool no_clock{false};  // the last read started before the clock was set
+    uint32_t read_ms{0};  // millis() of the last read's start, 0 = none
+    // and of the last that worked: the round clock stops kUfcStaleMs after it.
+    // The web server task reads it too, for /gameday/state's ages
+    // (ages_json_): one aligned 32-bit word, so it reads whole, at worst one
+    // read old.
+    uint32_t ok_ms{0};
+    // A bout that just ended, kept on the board for ufc_hold_ms from held_ms
+    uint32_t held{0};
+    uint32_t held_ms{0};
+    uint32_t shown{0};  // the card's bout for the board at the last read, to see one end
+    F1Data::Fail fail;  // the wait after a failed read, as the F1 page's
+    ::espn::UfcSplash splash;  // the last splash played
+  };
+  struct UfcData : UfcFeed {  // the UFC's own card
     // What the owner follows (ufc_settings.h), in its own blob, and the
     // fighters as the state document has them, made again when they change
     ::espn::UfcFollow follow{};
     ESPPreferenceObject follow_pref;
     char fighters[::espn::kUfcFightersText]{};
-    ::espn::UfcCard card;
     ::espn::UfcBoutInfo info;  // the bout on the board's title and place, once read
     ::espn::UfcTape tape[2];   // red's and blue's, read on fight day (ufc_week.h)
     ::espn::UfcResult result;  // how a bout ended, the last one read
-    ::espn::UfcSplash splash;  // and the last splash played
     ::espn::UfcMethods methods;  // how each bout read so far ended, for the side column
     PrefsUfc prefs{};
     ESPPreferenceObject pref;
@@ -2345,26 +2361,33 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t tick_ms{0};
     uint32_t frame_ms{0};
     uint32_t down_ms{0};  // millis() when the page last went down, 0 = never up (ufc_up_clears_fail)
-    bool no_clock{false};  // the last read started before the clock was set
-    uint32_t read_ms{0};  // millis() of the last read's start, 0 = none
-    // and of the last that worked: the round clock counts from it. The web
-    // server task reads it too, for /gameday/state's ages (ages_json_): one
-    // aligned 32-bit word, so it reads whole, at worst one read old.
-    uint32_t ok_ms{0};
-    // A bout that just ended, kept on the board for ufc_hold_ms from held_ms
-    uint32_t held{0};
-    uint32_t held_ms{0};
-    uint32_t shown{0};  // the bout on the board at the last read, to see one end
     ::espn::UfcMoment moment;  // the last knockdown or submission attempt, and the plays seen
     // The look last logged and its bout: 0 pictures on their way, 1 faces, 2 flags
     uint8_t look{0};
     uint32_t look_bout{0};
-    F1Data::Fail fail;  // the wait after a failed read, as the F1 page's
     ::espn::UfcInfoWait info_wait;  // the bout details' and fighters' own wait after a refusal
     bool info_missed{false};  // the last read missed one of those or held them back (ufc_read_every)
     std::atomic<uint64_t> bytes{0};  // bytes read, for the fetch task's count
+#if LEAGUE_PFL()
+    // PFL's card (fight_night.h), and whether it has the page. Written on the
+    // main loop only; the web server task reads pfl_up for the ages.
+    UfcFeed pfl;
+    bool pfl_up{false};
+    bool pfl_next{false};  // the next read is PFL's (ufc_due_)
+    ::espn::FightDue due;  // for Game-day wake
+#endif
   };
   UfcData &ufc_{psram_object<UfcData>()};
+#if LEAGUE_PFL()
+  UfcFeed &ufc_feed_(bool pfl) { return pfl ? this->ufc_.pfl : this->ufc_; }
+  UfcFeed &ufc_job_feed_() { return this->ufc_feed_(this->job_.ufc_pfl); }  // the card the job read
+  UfcFeed &ufc_up_() const { return this->ufc_.pfl_up ? this->ufc_.pfl : this->ufc_; }  // the page's card
+  ::espn::FightSide fight_side_(bool pfl, uint32_t now) const;
+  void fight_turn_(uint32_t now);  // which card has the page now
+#else
+  UfcFeed &ufc_job_feed_() { return this->ufc_; }
+  UfcFeed &ufc_up_() const { return this->ufc_; }
+#endif
   void load_ufc_();
   void ufc_tick_();   // from loop(): whether the page is up, and its frames
   // F1, Golf and UFC on the Scoreboard (sport_turn.h), in PSRAM: what the
@@ -2414,6 +2437,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool f1_follows_() const;    // F1 is followed in this mode
   bool ufc_follows_() const;   // UFC is followed in this mode
   bool ufc_chip_() const;      // by the Live games chip, so every bout counts
+  bool ufc_any_(const UfcFeed &d) const;  // the same for one card, for ufc_pick
   void sport_press_(bool golf, uint8_t fav);  // the remote put the Scoreboard up for its button
   void sport_unhold_();        // a pick anywhere else: what the press held off can come back
   bool press_alone_();         // the pressed favorite's game has the board to itself
@@ -2480,7 +2504,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void run_ufc_job_();
   void apply_ufc_job_();
   void ufc_fail_(uint32_t now, bool refused, uint32_t retry_after_ms);
-  uint32_t ufc_held_() const;  // the bout held on the board now, 0 for none
+  bool ufc_feed_due_(const UfcFeed &d, bool missed);
+  void ufc_feed_fresh_(UfcFeed &d, uint32_t now);  // the page came up again
+  uint32_t ufc_held_(const UfcFeed &d) const;  // the bout held on the board now, 0 for none
   bool ufc_busy_(uint32_t now) const;  // the page is playing a result or a knockdown
   int ufc_pick_() const;       // the bout on the board now (ufc_pick), -1 for none
   void set_ufc_follow_(const ::espn::UfcFollow &follow);
@@ -3170,10 +3196,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // document of the bout the board will show when ufc_have isn't it, and
     // how that bout ended once it is final (ufc_result.h).
     bool need_ufc{false};
+#if LEAGUE_PFL()
+    bool ufc_pfl{false};   // PFL's card, not the UFC's
+    bool ufc_card_only{false};  // the other card has the page, so no details
+#endif
     uint32_t ufc_held{0};  // the bout to hold on the board, for ufc_pick (ufc_read_held)
     uint32_t ufc_have{0};  // the bout whose document the page has
     ::espn::UfcFollow ufc_follow{};  // what the owner follows, for ufc_pick
-    bool ufc_any{false};  // the UFC chip shows every bout, for ufc_pick (ufc_chip_)
+    bool ufc_any{false};  // the UFC chip shows every bout, for ufc_pick (ufc_any_)
     ::espn::UfcCard ufc_card;
     ::espn::UfcBoutInfo ufc_info;
     ::espn::UfcResult ufc_result;

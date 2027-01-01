@@ -10436,7 +10436,7 @@ const homeColleges = (state) => {
       }
       const wx = S.wx;
       const place = $("#wizPlace");
-      place.textContent = !S.town ? "" : !wx || wx.lookup === undefined || wx.lookup < 0 ? "Looking up " + S.town + "..."
+      place.textContent = wiz.townAsk ? TOWN_ASK : !S.town ? "" : !wx || wx.lookup === undefined || wx.lookup < 0 ? "Looking up " + S.town + "..."
         : wx.place ? "Found " + wx.place + "." : wx.trouble ? troubleLine(wx.trouble) : "Couldn't find " + S.town + ". Try the city and state, or a ZIP code.";
       renderHome();
     }
@@ -10781,6 +10781,7 @@ const homeColleges = (state) => {
     H: {
       title: "Where's home?",
       build: (body) => {
+        wiz.townAsk = false;
         body.appendChild(el("p", "hint", "Your city sets the weather town and finds your home teams."));
         const l = el("label", "fl", "Your city or town");
         l.htmlFor = "wizTown";
@@ -10790,8 +10791,13 @@ const homeColleges = (state) => {
         town.enterKeyHint = "search";
         const find = el("button", "btn", "Find");
         find.id = "wizFind";
-        find.onclick = () => wizTown();
-        town.onkeydown = (ev) => { if (ev.key === "Enter") wizTown(); };
+        find.onclick = () => wizTown(true);
+        town.onkeydown = (ev) => { if (ev.key === "Enter") wizTown(true); };
+        town.oninput = () => {
+          if (!wiz.townAsk) return;
+          wiz.townAsk = false;
+          wizRefresh();
+        };
         row.append(town, find);
         const place = el("p", "hint");
         place.id = "wizPlace";
@@ -11014,10 +11020,27 @@ const homeColleges = (state) => {
     if (nick === (S.nick || "")) return;
     setGD({ nick });
   };
-  const wizTown = () => {
+  const TOWN_ASK = "Type your city and state, or a ZIP code, then tap Find.";
+  // Find and Enter (asked) always answer: an empty box gets the cursor and
+  // a line saying what to type, and a town the panel couldn't find is sent
+  // again, which makes the panel look once more. Next sends only a new town.
+  const wizTown = (asked) => {
     const input = $("#wizTown");
     const v = input ? input.value.trim() : "";
-    if (!v || v === S.town) return;
+    if (asked && input) {
+      wiz.townAsk = !v;
+      if (!v) {
+        input.focus();
+        wizRefresh();
+        return;
+      }
+    }
+    if (!v) return;
+    if (v === S.town) {
+      const wx = S.wx;
+      const looking = wx && (wx.lookup === undefined || wx.lookup < 0);
+      if (!asked || looking || (wx && wx.place)) return;
+    }
     // The town alone: the Weather card's switch stays as it was. Its home
     // teams count goes to the panel again once the panel has found it.
     wiz.homeN = undefined;

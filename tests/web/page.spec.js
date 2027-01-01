@@ -7291,6 +7291,7 @@ test("the game events card saves the heads-up and the webhook, refuses https, an
   await page.locator("#evHook").fill("http://192.168.1.20:1880/gameday");
   await page.locator("#evSave").click();
   await expectSet(request, { hook: "http://192.168.1.20:1880/gameday" });
+  await expect(page.locator("#toast")).toHaveText("Events go to that address too");
   await expect(page.locator("#evHookRead")).toHaveText("Nothing posted yet. The next event goes there.");
 
   await page.locator("#evTest").click();
@@ -10723,6 +10724,86 @@ test("setup puts the panel's setup screen up while it is open and gives the pane
   await page.locator("#wizClose").click();
   await expect.poll(() => walks(request)).toEqual(["1", "1", "1", "1", "2", "1", "0"]);
   expect((await deviceState(request)).walk).toBe(false);
+});
+
+test("Where's home: Find on an empty box puts the cursor in it and says what to type, and Next still moves on", async ({ page, request }) => {
+  await reset(request, NEW_PANEL);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  await page.locator("#wizSkip").click();
+  await expect(wizTitle(page)).toHaveText("Where's home?");
+  const ask = "Type your city and state, or a ZIP code, then tap Find.";
+  const before = (await sets(request)).filter((q) => "town" in q).length;
+  await expect(page.locator("#wizPlace")).toHaveText("");
+  await page.locator("#wizFind").click();
+  await expect(page.locator("#wizPlace")).toHaveText(ask);
+  await expect(page.locator("#wizTown")).toBeFocused();
+  // Spaces alone are an empty box, and Enter asks the same as Find.
+  await page.locator("#wizTitle").focus();
+  await page.locator("#wizTown").fill("   ");
+  await expect(page.locator("#wizPlace")).toHaveText("");
+  await page.locator("#wizTown").press("Enter");
+  await expect(page.locator("#wizPlace")).toHaveText(ask);
+  await expect(wizTitle(page)).toHaveText("Where's home?");
+  // Typing takes the line away, and a town found replaces it.
+  await page.locator("#wizTown").fill("C");
+  await expect(page.locator("#wizPlace")).toHaveText("");
+  expect((await sets(request)).filter((q) => "town" in q).length).toBe(before);
+  await page.locator("#wizTown").fill("Coppell");
+  await page.locator("#wizFind").click();
+  await expect(page.locator("#wizPlace")).toHaveText("Found Coppell, Texas.");
+  // Sends go out in order, so Coppell's is the only town sent.
+  expect((await sets(request)).filter((q) => "town" in q).length).toBe(before + 1);
+  // Next with an empty box moves on quietly: nothing asked, nothing sent.
+  await reset(request, NEW_PANEL);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  await page.locator("#wizSkip").click();
+  await expect(wizTitle(page)).toHaveText("Where's home?");
+  await page.locator("#wizNext").click();
+  await expect(wizTitle(page)).toHaveText("What's this panel for?");
+  expect((await sets(request)).filter((q) => "town" in q)).toEqual([]);
+  // A town sent after it is the first one the panel got.
+  await page.locator("#wizBack").click();
+  await page.locator("#wizTown").fill("Coppell");
+  await page.locator("#wizFind").click();
+  await expect(page.locator("#wizPlace")).toHaveText("Found Coppell, Texas.");
+  expect((await sets(request)).filter((q) => "town" in q).map((q) => q.town)).toEqual(["Coppell"]);
+});
+
+test("Where's home: Find again on a town the panel couldn't find makes it look again", async ({ page, request }) => {
+  await reset(request, NEW_PANEL);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  await page.locator("#wizSkip").click();
+  await expect(wizTitle(page)).toHaveText("Where's home?");
+  const towns = async () => (await sets(request)).filter((q) => "town" in q).length;
+  // The mock's "nowhere, twice" is found on its second lookup.
+  await page.locator("#wizTown").fill("nowhere, twice");
+  await page.locator("#wizFind").click();
+  await expect(page.locator("#wizPlace")).toHaveText("Couldn't find nowhere, twice. Try the city and state, or a ZIP code.");
+  expect(await towns()).toBe(1);
+  // Next with the same town doesn't ask again: it moves on.
+  await page.locator("#wizNext").click();
+  await expect(wizTitle(page)).toHaveText("What's this panel for?");
+  expect(await towns()).toBe(1);
+  await page.locator("#wizBack").click();
+  await expect(page.locator("#wizTown")).toHaveValue("nowhere, twice");
+  // Find sends the same town, the panel looks again, and the Weather switch stays off.
+  await page.locator("#wizFind").click();
+  await expect(page.locator("#wizPlace")).toHaveText("Found nowhere, twice, Texas.");
+  expect(await towns()).toBe(2);
+  expect((await deviceState(request)).wxon).toBe(false);
+  // A town already found is left alone.
+  await page.locator("#wizFind").click();
+  await page.locator("#wizTown").press("Enter");
+  await expect(page.locator("#wizPlace")).toHaveText("Found nowhere, twice, Texas.");
+  expect(await towns()).toBe(2);
+  // Sends go out in order: a new town is the third, so neither press sent one.
+  await page.locator("#wizTown").fill("Coppell");
+  await page.locator("#wizFind").click();
+  await expect(page.locator("#wizPlace")).toHaveText("Found Coppell, Texas.");
+  expect(await towns()).toBe(3);
 });
 
 test("setup carries on when the panel's firmware refuses the setup screen", async ({ page, request }) => {

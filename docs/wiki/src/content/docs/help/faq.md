@@ -17,7 +17,7 @@ Yes. Between seasons it shows the clock above, with your team's next game when E
 
 ## My team is playing. Why does it still show the clock?
 
-The panel is on another page. A **Clock**, **Effects** or **Smart board** page picked in the app, in Home Assistant or with the remote stays up until somebody picks another, even while your team is playing. To go back, set **Showing** in the app to **Scoreboard**, or tap the Scoreboard's picture in the list under **Choose what to show** on the device page's Home tab.
+The panel is on another page. A **Clock**, **Effects** or **Smart board** page picked in the app, in Home Assistant or with the remote stays up until somebody picks another, even while your team is playing. To go back, set **Showing** in the app (**Choose what to show** on iPhone) to **Scoreboard**, or tap the Scoreboard's picture in the list under **Choose what to show** on the device page's Home tab.
 
 :::note[Coming in the next app update]
 The app has the same list on its **Home** tab once the panel runs firmware with the list. Tap the Scoreboard's picture there, or add **Scoreboard** first if it isn't in the list.

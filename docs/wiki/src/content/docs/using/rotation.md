@@ -46,7 +46,7 @@ With **Games take over** on (it's on to start), one of your favorites' games tak
 
 ## Good to know
 
-- Picking a page somewhere else stops the list and leaves the panel on that page: **Select Page** in [Home Assistant](/using/home-assistant/), **Showing** in the app, or a [remote](/using/remote/) button that picks a page or a team. The list is kept: press play to start it again. In the next app update **Showing** is called **Choose what to show** and is the list itself: a tap on a picture there keeps that one up, and the list goes on when you press play.
+- Picking a page somewhere else stops the list and leaves the panel on that page: **Select Page** in [Home Assistant](/using/home-assistant/), **Showing** in the app (**Choose what to show** on iPhone), or a [remote](/using/remote/) button that picks a page or a team. The list is kept: press play to start it again. In the next app update it is the list itself: a tap on a picture there keeps that one up, and the list goes on when you press play. On Android that update also calls **Showing** **Choose what to show**.
 - With more than the Scoreboard in it, the list takes the place of [**After the final**](/using/between-games/#a-page-that-takes-over-after-the-final), except **Turn off**, which still turns the panel off after the final.
 - With a picture in your list, or no Scoreboard in it, pictures don't also take turns on the Scoreboard between games. The other cards still do.
 - A big GIF takes a second or two to load. What was up stays until it's ready, so there's no black gap.

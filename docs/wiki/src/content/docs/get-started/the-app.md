@@ -25,9 +25,7 @@ More about the app:
 
 ## Where things are
 
-The two apps set the same things, but for now their tabs differ. Both show the panel you picked last.
-
-**On Android** there are four tabs:
+Both apps have four tabs, and both show the panel you picked last:
 
 - **Home**: the game on the panel, **Panel on**, **Brightness**, **Showing** (what the panel shows) and the mode, and **Message**, a banner for the panel.
 - **Teams**: your favorites and playlists, **When favorites play**, **Live games**, and the **F1**, **Golf** and **UFC** cards.
@@ -36,18 +34,11 @@ The two apps set the same things, but for now their tabs differ. Both show the p
 
 The app's own settings are under **App**, the button at the top of **Home**: your panels, **Team logos**, the app icon, help, **Connection check** and **Copy diagnostics**.
 
-**On iPhone and iPad** there are three tabs:
+These pages use Android's names. On iPhone and iPad the tabs are the same, and the settings have the same names as on the [device page](/using/device-page/), so some read differently: see [Names on iPhone](#names-on-iphone).
 
-- **Board**: what Android calls Home, with a **Customize** row in place of **Message**.
-- **Teams**: your favorites and playlists, **When favorites play** and **Live games**.
-- **Settings**: three pages for the panel, **Display**, **Customize** and **Device**, then the app's own settings: **Panels**, **Team logos**, **App icon**, help, **Diagnostics** and **Copy diagnostics**.
-
-These pages use Android's names. On iPhone:
-
-- **Home** is the **Board**.
-- A page on the **Display** tab is in **Settings > Display**, or in **Settings > Customize** for the message card, your pictures, your own countdown and Flights. **F1** is in **Settings > Customize** too.
-- A page on the **Device** tab is in **Settings > Device**.
-- **App** is **Settings**.
+- **Display** is in the same four groups: **During a game** (Line at the bottom, with its speed, Field and win chance, Team records, Celebrations), **Between games** (What takes turns, Message between games, Pictures, Countdown to a day, Weather), **Pages** (Flights) and **Schedule** (Night schedule, Turn on for the game, After the final, which holds **Holiday effects**). The row named by the panel, on a panel that has its own extra controls, is last.
+- **Device** comes in groups: see [Device settings and help in the app](/get-started/app-device/).
+- A panel with a [picture library](/using/pictures/#the-picture-library) gets a fifth tab, **Pictures**, between **Teams** and **Display**.
 
 :::note[Coming in the next app update]
 On Android, the settings get the same names as on the [device page](/using/device-page/). Nothing about how they work changes.
@@ -74,30 +65,15 @@ On Android, the settings get the same names as on the [device page](/using/devic
 **After the final** changes its meaning: it was how long the score stays up, and now it is what the panel does after that.
 :::
 
-:::note[Coming in the next app update]
-On iPhone and iPad, the tabs become **Home**, **Teams**, **Display** and **Device** too:
-
-- **Home** is the Board under a new name.
-- **Display** and **Device** are the pages that were under **Settings**, each a tab of its own now.
-- **Display** is in the same four groups as on Android: **During a game** (Line at the bottom, with its speed, Field and win chance, Team records, Celebrations), **Between games** (What takes turns, Message between games, Pictures, Countdown to a day, Weather), **Pages** (Flights) and **Schedule** (Night schedule, Turn on for the game, After the final, which holds **Holiday effects**). Those are the device page's names; see [the new names](#new-names-on-iphone). Each row shows its setting and opens a short page, and a card's page starts with **Show between games**. What was under Customize is here now. The row named by the panel, on a panel that has its own extra controls, is last.
-- The app's own settings (your panels, **Team logos**, **App icon**, **Help shape Game Day**, help, **Connection check** and **Copy diagnostics**) are under **App**, the button at the top of **Home**. **Connection check** is what **Diagnostics** was: what this phone can see.
-
-Where this page and others say, for iPhone:
-
-- **Settings > Device**: open the **Device** tab.
-- **Settings > Display** or **Settings > Customize**: open the **Display** tab and find the card in its group (Flights under Pages, Pictures and Message between games under Between games). Once the panel's picture library has a picture, your pictures are on the **Pictures** tab instead. F1, Golf and UFC are on the **Teams** tab, after **Live games**.
-- **Settings > App icon**, **Settings > Help**, **Settings > Panels** or **Copy diagnostics**: tap **App** at the top of **Home**.
-:::
-
 ### Home
 
-What you reach for during a game. On iPhone this is the **Board**.
+What you reach for during a game.
 
 - The game on the panel, and what's up next.
 - **Panel on** to turn the panel's screen off and on, **Brightness**, and **Showing**, what the panel shows: the scoreboard, the clock or another page.
 - **Refresh scores** to read the scores again right away.
-- The mode, **Favorite teams** ("Only the teams you pick") or **Live games** ("Games on right now, in leagues you pick"), with the one switch that goes with it: **Only today's games** for Favorite teams, the leagues for Live games. The line under them says why the panel shows what it does, like "None of your teams are playing. Showing their next games." With no favorites it offers **Add a team**. On iPhone, with playlists, it has **Playing**; on Android **Playing** is in **Teams > Favorites**.
-- On Android, **Message**: type a few words and tap **Show**, and they cross the panel as a banner for 10 seconds, over whatever it shows. On iPhone the banner is in **Customize**, with the message card. See [Your own messages](/using/messages/).
+- The mode, **Favorite teams** ("Only the teams you pick") or **Live games** ("Games on right now, in leagues you pick"), with the one switch that goes with it: **Only today's games** for Favorite teams, the leagues for Live games. The line under them says why the panel shows what it does, like "None of your teams are playing. Showing their next games." With no favorites it offers **Add a team**. With playlists, **Playing** is on the **Teams** tab.
+- **Message** (**Show a message** on iPhone): type a few words and tap **Show**, and they cross the panel as a banner for 10 seconds, over whatever it shows. On iPhone, to pick how long a banner stays up, or take it down early, use the [device page](/using/device-page/). See [Your own messages](/using/messages/).
 
 :::note[Coming in the next app update]
 On iPhone and Android, **Keep score** is on **Home** too: the panel becomes the scoreboard for your own game, like cornhole or ping-pong, and the phone keeps the score. See [Keep score](/using/keep-score/). While a game is on, the top of **Home** says **Keeping score**, with the score and **Back to the game**. It shows once the panel's firmware has Keep score. The demo panel can play a game too.
@@ -105,23 +81,13 @@ On iPhone and Android, **Keep score** is on **Home** too: the panel becomes the 
 
 The panel's name is at the top. Tap it to switch to another panel, to add one, or, with two or more, to manage them.
 
-On Android, that menu starts with **Rename**. Type the new name and tap **Save**; leave the box empty to go back to the panel's own name. The name is the panel's **Nickname**, so every phone and the device page show it.
+That menu starts with **Rename**. Type the new name and tap **Save**; leave the box empty to go back to the panel's own name. The name is the panel's **Nickname**, so every phone and the device page show it.
 
 :::note[Coming in the next app update]
 On Android, the boxes for a message, a name and a town stop where the panel does, like 200 characters for a message, where an accented letter counts as two. The panel can't show emoji: a message of only emoji isn't sent, and the app says **The panel can't show emoji**. Emoji mixed in with words are left out.
 :::
 
-:::note[Coming in the next app update]
 On iPhone, the message boxes hold 200 characters, where an accented letter counts as two. The panel can't show emoji: with one in the box, the app says the panel leaves it out. If the panel kept less of a message than you typed, the app says so when you save it.
-:::
-
-:::note[Coming in the next app update]
-On iPhone, the menu under the panel's name starts with **Rename** too.
-:::
-
-:::note[Coming in the next app update]
-On iPhone, **Home** starts with **Panel on**, **Brightness**, **Choose what to show** and **Refresh**, then the mode, as on Android. Under the mode, **Show a message** has a box and **Show**: type a few words and tap **Show**, and they cross the panel as a banner for 10 seconds, over whatever it shows. The **Customize** row leaves **Home**. The message card, your pictures and the countdown are on the **Display** tab under **Between games**, and Flights is there under **Pages**. Once the panel's picture library has a picture, your pictures are on the **Pictures** tab instead. To pick how long a banner stays up, or take it down early, use the [device page](/using/device-page/).
-:::
 
 When the panel is on **Effects**, the effect, palette, speed and intensity show under **Showing**. If the panel has [effect playlists](/using/effects/#effect-playlists), **Effect playlist** shows under those, as under **Effects** on the device page's Display tab. Pick one to play it from the top, or **None** to stop it. While one plays, the picker names it. Picking an effect, palette, speed or intensity yourself stops it, and the panel keeps your pick. You make and change effect playlists on the device page's **Display** tab, under **Effects**.
 
@@ -129,17 +95,13 @@ When the panel is on **Weather**, the line under **Showing** says the page stays
 
 When the panel is on anything but **Scoreboard**, the top of **Home** says what the panel is showing in place of the game, like "Showing the clock", "Showing effects", "Showing flights" or "Showing the weather". On **Smart board** it draws your [Smart board](/using/smart-board/) rows in their colors, or says "Send rows from Home Assistant" while every row is empty. The rows are read only here: change them from Home Assistant or the device page. Pick **Scoreboard** and the game is back.
 
-On Android, once the panel runs firmware with them:
+In both apps, once the panel runs firmware with them:
 
 - On any page but **Scoreboard** and **Effects**, the top of **Home** shows the panel's own screen, live, with **Live from your panel** under it. On **Effects** it names the effect playing, like "Playing the Matrix effect".
 - While the panel's screen is dark, with **Panel on** off or the night schedule's screen off, the top of **Home** says **The panel's screen is off** in place of the last picture, and the live screen comes back when the panel lights.
 - On [Weather](/using/weather/) and [Flights](/using/flights/), a line under the board says what the page shows, like "Weather · Coppell, Texas · 71°F and cloudy · updated 1 min ago".
 - On Weather and Flights, your town and the page's settings sit right under **Showing**: **Look** as pictures of the panel, then **Degrees** and **Bottom line** for Weather, or **Within**, **Rare planes** and **Which planes** for Flights (**Your window faces** in their place on firmware from before rare planes). A new panel guesses its town from its internet address and asks **Is this your town?** Tap **Yes** to keep it or **Change** to type your own.
 - **Games take over** is there too. On, one of your games takes the panel near its start and the page comes back after the final. While a game has it, **Home** says **Your game has the panel**, with **Back to Weather now** (or Flights).
-
-:::note[Coming in the next app update]
-On iPhone, all of these come to the top of **Home** and under **Choose what to show** too.
-:::
 
 :::note[Coming in the next app update]
 On iPhone, **Choose what to show** is [your own list](/using/rotation/), the same one as on the device page: the panel goes round your screens and pictures, each up for as long as you say. It needs firmware with the list; older firmware keeps the menu of pages.
@@ -153,9 +115,9 @@ On iPhone, **Choose what to show** is [your own list](/using/rotation/), the sam
 A screen's settings, like which effect or the clock's look, are under the list while that screen stays up. When one of your pictures is on the panel, the top of **Home** shows it live.
 :::
 
-:::note[Coming in the next app update]
 On iPhone, when the panel is on **Clock**, **Look** sits right under **Choose what to show**, like on the device page: **Digital**, **Nixie tubes**, **Wall clock**, **Night dial**, **Flip cards**, **Old scoreboard** or **Ballpark sky** (see [The Clock page](/using/brightness-and-clock/#the-clock-page)). Tap one and the panel changes to it. With **Digital** picked, **Show date** is under the looks: turn it off and the date and AM or PM go away, and the numbers fill the screen. Both show once the panel runs firmware with them.
 
+:::note[Coming in the next app update]
 On Android, with the panel on **Clock**, **Look** picks how the clock is drawn: **Digital**, **Nixie tubes**, **Wall clock**, **Night dial**, **Flip cards**, **Old scoreboard** or **Ballpark sky** (see [The Clock page](/using/brightness-and-clock/#the-clock-page)). The live screen at the top of **Home** shows the new one. **Show date** is under it while **Look** is **Digital**: off, the numbers fill the screen. **Weather**, under those on every look, puts the temperature and the sky beside the date. **Digital** shows it on its date line, so leave **Show date** on to see it there. Turn it on with no town set and **Set your town in Weather first** shows under it: tap it for **Display**, **Weather**, where the town goes. They show once the panel runs firmware with them, and the demo panel has them too.
 :::
 
@@ -180,32 +142,34 @@ On Android, a panel that stops answering after **Home** has loaded, because it w
 On Android, **Display**, **Device** and the pages you open from them show **Reconnecting…** at the top too, until the panel answers again. If you change a setting while the panel is gone, the setting goes back to what the panel has.
 :::
 
-:::note[Coming in the next app update]
-On iPhone too, a panel that stops answering keeps its last scores up for about 45 seconds, then **Home** says **Can't reach** with **Last read** and **Retry**.
+On iPhone too, a panel that stops answering keeps its last scores up for about 45 seconds, then **Home** says **Can't reach** with **Last read** and **Retry**. If the panel lost its Wi-Fi, see [A panel that lost its Wi-Fi](/get-started/app-panels/#a-panel-that-lost-its-wi-fi). If your phone's Bluetooth is on and doesn't hear the panel either, **Home** says the panel **isn't answering** and asks **Is it plugged in?** With Bluetooth off or not allowed for Game Day, it says **Can't reach**, since the app can't tell an unplugged panel from one that lost its Wi-Fi.
 
-On iPhone and Android, if the panel lost its Wi-Fi, see [A panel that lost its Wi-Fi](/get-started/app-panels/#a-panel-that-lost-its-wi-fi). If your phone's Bluetooth is on and doesn't hear the panel either, **Home** says the panel **isn't answering** and asks **Is it plugged in?** On iPhone, with Bluetooth off or not allowed for Game Day, it says **Can't reach** as before, since the app can't tell an unplugged panel from one that lost its Wi-Fi.
+:::note[Coming in the next app update]
+On Android, a panel that lost its Wi-Fi gets the card in [A panel that lost its Wi-Fi](/get-started/app-panels/#a-panel-that-lost-its-wi-fi). If your phone's Bluetooth is on and doesn't hear the panel either, **Home** says the panel **isn't answering** and asks **Is it plugged in?**
 :::
 
-:::note[Coming in the next app update]
-When the panel answers but its scores or forecast stop, **Home** says whose problem it is, in the same words as the panel and the device page:
+On iPhone, when the panel answers but its scores or forecast stop, **Home** says whose problem it is, in the same words as the panel and the device page:
 
 - **Can't get online**: there's no internet on the panel's Wi-Fi. Try restarting the router.
 - **Waiting on ESPN**: ESPN isn't answering. If it stays up, your internet works.
-- **Waiting on the forecast**: the weather service isn't answering. If it stays up, your internet works. This one shows with the panel on **Weather**, and on Android on the **Weather** card's settings too.
+- **Waiting on the forecast**: the weather service isn't answering. If it stays up, your internet works. This one shows with the panel on **Weather**.
 
-With no game up, the headline gets a line under it that says what to do or when the panel tries again. On iPhone that line comes with the panel on **Scoreboard** or **Weather**, once the panel has checked your internet. During a game, just the headline shows: at the top of the card on iPhone, by the score on Android. On iPhone, **Can't get online** shows with another page up too, like **Clock**. The headline goes away by itself once the panel gets through.
+With no game up, the headline gets a line under it that says what to do or when the panel tries again. That line comes with the panel on **Scoreboard** or **Weather**, once the panel has checked your internet. During a game, just the headline shows, at the top of the card. **Can't get online** shows with another page up too, like **Clock**. The headline goes away by itself once the panel gets through.
 
-To see them on the demo panel, tap **Stop the demo's scores or weather** in the menu under its name on iPhone. On Android, every fourth tap on **Refresh** shows one. Each stays for a minute. A real panel needs firmware newer than v2026.12.1.
+To see them on the demo panel, tap **Stop the demo's scores or weather** in the menu under its name. Each stays for a minute. A real panel needs firmware newer than v2026.12.1.
+
+:::note[Coming in the next app update]
+On Android, **Home** gets the same three headlines, and **Waiting on the forecast** shows on the **Weather** card's settings too. With no game up, the headline has the line under it. During a game, just the headline shows, by the score. On the demo panel, every fourth tap on **Refresh** shows one, for a minute.
 :::
 
 When the panel shows its thermometer or plug in the corner, **Home** shows the same words under the game, **Running warm** or **Power dipped**, with what to do. There's nothing to press: it goes when the panel's icon does. See [Icons in the corner](/help/panel-messages/#icons-in-the-corner).
 
-:::note[Coming in the next app update]
-On iPhone and Android, when the panel couldn't verify the server its scores, logos or forecast come from, a notice on **Home** says which, as on the device page. They still show. The same notice is in **Device > Updates**, and both also say when the panel couldn't verify the update server, so nothing was installed. **What to do** opens the steps, and the notice goes when the panel's own does. See [The device page says it couldn't verify a server](/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server).
-:::
+On iPhone, when the panel couldn't verify the server its scores, logos or forecast come from, a notice on **Home** says which, as on the device page. They still show. The same notice is in **Device > Updates**, and both also say when the panel couldn't verify the update server, so nothing was installed. **What to do** opens the steps, and the notice goes when the panel's own does. See [The device page says it couldn't verify a server](/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server).
+
+That notice also says when the panel has no time because it couldn't verify the server it would take it from. The panel needs the time before it can show scores, so until its clock is set, **Home** says **Waiting on ESPN** in place of a game.
 
 :::note[Coming in the next app update]
-On iPhone and Android, that notice also says when the panel has no time because it couldn't verify the server it would take it from. The panel needs the time before it can show scores, so until its clock is set, **Home** says **Waiting on ESPN** in place of a game.
+On Android, **Home** and **Device > Updates** get the same notice, for the servers and for a panel with no time.
 :::
 
 :::note[Coming in the next app update]
@@ -216,11 +180,7 @@ While the night schedule has the panel dimmed or dark, **Home** says so under th
 
 Under **Night mode until**, **Turn on for tonight** puts the panel back at its normal brightness for the rest of the night. Turning **Panel on** back on during the night does the same. **Home** then says **Night mode off until** the next start time, like **Night mode off until 11:00 PM**, and **Back to night mode** goes back to the schedule. During a live game of yours on a dimmed night, or a race, a golf round or a bout you follow, there's no button, since the panel is already at its normal brightness. The next night the schedule runs as usual.
 
-On Android, once the panel runs firmware where the night schedule switches **Panel on** off, a line under **Panel on** says why while the screen is off for the night, like **Screen off for the night, until 7:00 AM**. **Turn on for tonight** is there, in place of the one under **Night mode until**. A panel you turned off yourself in the night hours shows no line. The demo panel does this too.
-
-:::note[Coming in the next app update]
-On iPhone, the line under **Panel on** says why the screen is off for the night too, with **Turn on for tonight**.
-:::
+Once the panel runs firmware where the night schedule switches **Panel on** off, a line under **Panel on** says why while the screen is off for the night, like **Screen off for the night, until 7:00 AM**. **Turn on for tonight** is there, in place of the one under **Night mode until**. A panel you turned off yourself in the night hours shows no line. The demo panel does this too.
 
 ### Display and Device
 
@@ -235,35 +195,30 @@ On Android, a setting can read **New option**, with **Update the app to see it.*
 In the same way, a mode the app doesn't know lights neither **Favorite teams** nor **Live games**, and a league it doesn't know shows a short name, like "XFL". Changing your **Live games** leagues in the app keeps the ones it doesn't know.
 :::
 
-On iPhone, **Settings > Display** has the ticker speed and night schedule, the ticker, live pictures, celebrations, **Between games** and **Weather**. **Settings > Customize** has the banner, the message card, your pictures, the date countdown, F1 and Flights. **Settings > Device** has the nickname, address and firmware first, then **Setup** (the timezone, and the walkthrough again), **Backup**, **Game events**, Wi-Fi networks, **Remote**, **Matrix** (the panel size) and **Diagnostics**, with the panel's memory, **Free PSRAM**. **Reboot**, **Reset Wi-Fi** and **Factory reset** are near the bottom, and **FCC information** is last.
+#### Names on iPhone
 
-#### New names on iPhone
+On iPhone, the settings have the device page's names, so the same setting has one name in both. Where these pages use Android's name, this is the one the iPhone app has:
 
-:::note[Coming in the next app update]
-On iPhone, the settings get the device page's names, so the same setting has one name in both. Only the words change: your settings stay as they are.
-
-| Before | Now |
+| On Android | On iPhone |
 | --- | --- |
 | **Ticker**, **Ticker speed** | **Line at the bottom**, **Speed** |
 | **Live pictures** | **Field and win chance** |
-| **Between games**, **Cards** | **What takes turns** |
+| **Cards** | **What takes turns** |
 | **Message card** | **Message between games** |
-| **Banner** | **Show a message**, on **Home** |
-| **Showing** | **Choose what to show**, on **Home** |
-| **Date countdown**, **Your own countdown** | **Countdown to a day** |
+| **Message**, on **Home** | **Show a message** |
+| **Showing**, on **Home** | **Choose what to show** |
+| **Your own countdown** | **Countdown to a day** |
 | **Night schedule** and **Screen at night** | **Night schedule**, where **Overnight, the panel should** has **Stay on**, **Dim** and **Go dark** |
 | **Game-day wake** | **Turn on for the game** |
 | **Take over** | **Game comes up before the start** |
 | **After the final**, how long the score stays | **Stays after the final** |
 | **After the game**, what the panel does next | **After the final**, where **The panel should** has the choices |
-| **Two games at once**, **Two favorites at once**, **Alternate every** | **Two teams at once**, where **The panel should** has **Stay with the higher team** and **Take turns**, then **Switch every** |
+| **Two favorites at once**, **Alternate every** | **Two teams at once**, where **The panel should** has **Stay with the higher team** and **Take turns**, then **Switch every** |
 | **Refresh scores** | **Refresh** |
-| **Game events** | **Home Assistant and webhooks** |
-| **Backup** | **Copy of your settings** |
-| **Walk through the settings again** | **Run setup again** |
+| **Smart home events** | **Home Assistant and webhooks** |
+| **Back up or copy settings** | **Copy of your settings** |
 
-**After the final** changes meaning: it was how long the score stays up, and now it's what the panel does once the game is over.
-:::
+**After the final** is a different setting in each app: on Android it's how long the score stays up, and on iPhone it's what the panel does once the game is over.
 
 The [device page](/using/device-page/) has its own tabs, **Home**, **Teams**, **Display** and **Device**, with **Pictures** too on a panel with a picture library.
 

@@ -130,8 +130,10 @@ The settings for the screens you add under **Choose what to show** on Home. Each
 - **Effects**: one of 52 moving patterns in place of the scoreboard, with **Effect**, **Palette**, **Speed** and **Intensity**. **Effect playlists** are up to 4 named lists of effects the panel steps through, each effect with its own palette, speed, intensity and time on screen, and a **Shuffle** switch. **New effect playlist** makes one and **Play** starts it. Once you have one, an **Effect playlist** picker starts or stops it. See [Effects](/using/effects/).
 - **Smart board**: the words and color of its four rows, **Row 1** to **Row 4**, with **Edit** or **Add** on each. Home Assistant usually fills them, and writes over a row you change here at its next update. See [Smart board](/using/smart-board/#the-rows).
 
+The Game Day app on iPhone has the Clock's **Look** and **Show date** too.
+
 :::note[Coming in the next app update]
-The Game Day app gets the Clock's **Look** and **Show date** too. Until then, set them on the device page.
+The Android app gets the Clock's **Look** and **Show date** too. Until then, set them on the device page.
 :::
 
 :::note[Coming in the next app update]
