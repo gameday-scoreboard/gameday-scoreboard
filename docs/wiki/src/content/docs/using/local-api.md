@@ -228,6 +228,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `wxsrc` | `0` the usual sources, `1` Pirate Weather, `2` Tomorrow.io | **Weather from**. `1` and `2` need a key. |
 | `wxkey` | A key, or empty | Your key for the source `wxsrc` picks. Each source keeps its own. The panel never shows it back. |
 | `clklook` | `0` to `6` | **Look** on the Clock: `0` digital, `1` nixie tubes, `2` wall clock, `3` night dial, `4` flip cards, `5` old scoreboard, `6` ballpark sky, the one a panel starts on. Anything else is refused. |
+| `clkwx` | `1` or `0` | **Weather** on the Clock: `1` the temperature and a picture of the sky beside the date on every look, and the town's weather in the ballpark sky. `0`, the way it starts, is the clock without it. It needs the town (`town`), and shows nothing until there is a forecast. |
 | `clkdate` | `1` or `0` | **Show date** on the Clock's Digital look: `1` the date and AM or PM under the time, `0` the time alone, as big as the screen allows. |
 
 ### Pages: Flights, F1, Golf, UFC

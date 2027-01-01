@@ -124,7 +124,7 @@ Every card is on to start except News headlines, the Game Day card and Weather (
 
 The settings for the screens you add under **Choose what to show** on Home. Each change shows on the panel as you tap it, if that screen is up.
 
-- **Clock**: **Look** picks how the time is drawn, and **Show date** is under it while the look is **Digital**. See [The Clock page](/using/brightness-and-clock/#the-clock-page).
+- **Clock**: **Look** picks how the time is drawn, **Show date** is under it while the look is **Digital**, and **Weather** puts the temperature and the sky beside the date. See [The Clock page](/using/brightness-and-clock/#the-clock-page).
 - **Weather**: a **Town or ZIP code** box with **Look up**, the place the panel found, and when the forecast was last read and what it said. **Look** picks **Sky**, **Big picture**, **Day ahead**, **Posters** or **Take turns**, by picture. **Degrees** picks °F, °C or Auto, and **Bottom line** picks whether the [bottom line](/using/weather/#the-line-along-the-bottom) takes turns or stays on one thing. **Weather from** picks **The usual sources** or [**Pirate Weather** or **Tomorrow.io**](/using/weather/#use-pirate-weather-or-tomorrowio-with-your-own-key), each with a box for a key from a free account of your own. See [Weather](/using/weather/).
 - **Flights**: **Looks** (**Radar**, **All around you**, **Flight board**, **The trip**, **Tilted radar**, **Ride along**, **Night map** and **Globe**, any of them on), **Beside the radar** (**One plane** or **Closest planes**), **Within**, **Rare planes** (**Off**, **On Flights** or **Take the panel**), **Which planes**, **When the sky is empty** and **Show the Space Station passing over**. **Where the planes come from** has an optional **ADS-B receiver**, an optional **adsb.lol key** and **Read adsb.lol every**, 3 minutes to start. A line says what it's reading. See [Flights](/using/flights/).
 - **Effects**: one of 52 moving patterns in place of the scoreboard, with **Effect**, **Palette**, **Speed** and **Intensity**. **Effect playlists** are up to 4 named lists of effects the panel steps through, each effect with its own palette, speed, intensity and time on screen, and a **Shuffle** switch. **New effect playlist** makes one and **Play** starts it. Once you have one, an **Effect playlist** picker starts or stops it. See [Effects](/using/effects/).
@@ -132,4 +132,8 @@ The settings for the screens you add under **Choose what to show** on Home. Each
 
 :::note[Coming in the next app update]
 The Game Day app gets the Clock's **Look** and **Show date** too. Until then, set them on the device page.
+:::
+
+:::note[Coming in the next app update]
+The Game Day app gets the Clock's **Weather** switch too. Until then, turn it on on the device page.
 :::

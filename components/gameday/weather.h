@@ -1263,8 +1263,9 @@ inline bool wx_gap_ok(uint32_t espn_quiet_ms) { return espn_quiet_ms >= kWxEspnG
 inline bool wx_read_may_start(bool gap_ok, bool side_wait, bool now) { return gap_ok || (now && !side_wait); }
 
 // Whether a game the panel follows being live holds the forecast read back
-// until it ends. It does, except with the Weather page on screen (its bottom
-// row has the score) and for a place's first forecast (first: none read since
+// until it ends. It does, except with a page that shows the weather on screen
+// (page_up: the Weather page, whose bottom row has the score, or the Clock
+// with its weather) and for a place's first forecast (first: none read since
 // the town was found, or since boot), which goes between two polls the way
 // the town's lookup does.
 inline bool wx_live_holds(bool live, bool page_up, bool first) { return live && !page_up && !first; }

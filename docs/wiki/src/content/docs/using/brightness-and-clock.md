@@ -178,7 +178,18 @@ The Clock page shows the time, and in most looks the date, in the panel's timezo
 - **Old scoreboard:** digits made of light bulbs on a green board. A bulb lights along the bottom each second, or round the edge on 128x128.
 - **Ballpark sky:** the one the panel starts on. The time in the sky over a ballpark. The sun and moon cross it, and it turns to sunset and night with the time of day, by your town's sunrise and sunset when you've set a [town for the weather](/using/weather/#set-your-town), or 6:30 AM and 6:30 PM when you haven't. The panel reads those times with the town's forecast, even with the Weather card off.
 
-Every look is laid out for each panel size. On 192x64 and 256x64, Digital, Wall clock and Night dial have some black at the sides. On 192x64 and 256x64, Nixie tubes and Flip cards show the seconds too. The looks follow **Brightness** and the night schedule like any other page. Your pick stays through restarts and is in the settings backup.
+**Weather**, a switch under the looks, puts the temperature and a small picture of the sky beside the date on every look: a sun, a moon, cloud, fog, rain, snow or a storm. It's off until you turn it on. The weather is your town's, the one you set as the [town for the weather](/using/weather/#set-your-town), and the temperature is in the degrees picked under **Degrees** there. With no town, the device page says **Set your town in Weather first** under the switch, and the clock stays as it is without weather. While the Clock is up the panel reads the forecast every half hour, even with the Weather card off, and during a live game of yours too. If no read works for three hours, the weather comes off the clock until one does.
+
+With Weather on, **Ballpark sky** has your town's sky too: a few clouds when it's partly cloudy, gray with the sun, moon and stars hidden when it's overcast or foggy, and rain, snow or a storm falling behind the time. The temperature goes on the stadium's sign after the date.
+
+Where the weather goes depends on the look and the size:
+
+- On 64x64 the small line reads like **WED 23** and then the weather, with no room left for AM or PM. Wall clock and Night dial put it on the dial under the hands, and Old scoreboard puts it between AM or PM and the day.
+- On 128x128, Wall clock and Night dial show the temperature in the top right corner in place of AM or PM, without the picture.
+- On 128x64 and 192x64, the Nixie tubes get a little shorter to make room for a line with the date and the weather under them.
+- Digital shows it on its small line, so with **Show date** off there is none.
+
+Every look is laid out for each panel size. On 192x64 and 256x64, Digital, Wall clock and Night dial have some black at the sides. On 192x64 and 256x64, Nixie tubes and Flip cards show the seconds too. The looks follow **Brightness** and the night schedule like any other page. Your pick and the Weather switch stay through restarts and are in the settings backup.
 
 Every time on the panel, on this page and everywhere else, is 12-hour. There's no 24-hour setting, whichever timezone you pick.
 

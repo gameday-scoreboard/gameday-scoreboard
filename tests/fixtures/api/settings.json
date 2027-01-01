@@ -84,6 +84,7 @@
   "wxsrc": 1,
   "clklook": 0,
   "clkdate": true,
+  "clkwx": false,
   "flrad": 1,
   "flface": 0,
   "fllook": 0,
