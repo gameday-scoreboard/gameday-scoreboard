@@ -14148,8 +14148,9 @@ static void test_story() {
 // A play as two rows (play_pair.h), from ESPN's own words.
 static void test_play_pair() {
   auto says = [](const char *text, int value, int team, const char *what, const char *detail,
-                 const char *type = "") {
+                 const char *type = "", const char *athlete = "") {
     GameSnapshot g = story_read(1, "10:00", 10, 8);
+    g.play_athlete = athlete;
     g.last_play = text;
     g.play_value = (int8_t) value;
     g.play_team = (uint32_t) team;
@@ -14158,7 +14159,7 @@ static void test_play_pair() {
     const bool ok = play_pair(g, p);
     CHECK_EQ(std::string(ok ? p.what : ""), std::string(what));
     CHECK_EQ(std::string(ok ? p.detail : ""), std::string(detail));
-    if (ok)
+    if (ok && strcmp(what, "block") != 0)
       CHECK_EQ((int) p.side, team == 6 ? 1 : 2);
     CHECK(strlen(p.detail) <= kRowChars);
   };
@@ -14167,7 +14168,12 @@ static void test_play_pair() {
   says("Jayden Cooper makes driving layup (Diego Roman assists)", 2, 6, "driving layup", "Cooper, Roman assist");
   says("Jayden Cooper makes 2-foot layup", 2, 6, "layup", "Cooper");
   says("Jayden Cooper makes 17-foot pullup jump shot", 2, 6, "jumper", "Cooper from 17 feet");
-  says("Jayden Cooper makes free throw 1 of 2", 1, 6, "free throw", "Cooper", "MadeFreeThrow");
+  // A free throw alone says which one it was; the count is the story's.
+  says("Jayden Cooper makes free throw 1 of 2", 1, 6, "free throw", "Cooper makes the 1st", "MadeFreeThrow");
+  says("Thomas Haugh misses free throw 2 of 3", 1, 6, "free throw", "Haugh misses the 2nd", "MadeFreeThrow");
+  says("Zion Williamson makes free throw 1 of 1", 1, 6, "free throw", "Williamson makes it");
+  says("Jeremiah Fears misses technical free throw", 0, 6, "free throw", "Fears misses it");
+  says("Luka Garza misses free throw flagrant 2 of 2", 0, 6, "free throw", "Garza misses the 2nd");
   says("Anthony Edwards makes alley oop dunk shot (Rudy Gobert assists)", 2, 6, "alley-oop dunk",
        "Edwards, Gobert assist");
   says("Diego Roman Steal.", 0, 6, "steal", "Roman");
@@ -14180,10 +14186,41 @@ static void test_play_pair() {
   says("makes tip shot", 2, 6, "tip-in", "");
   // A name too long for "from 25 feet" beside it.
   says("Bartholomew Montgomery-Washington makes 25-foot three point jumper", 3, 6, "three", "Montgomery-Washington");
-  // Nothing worth a row, or nothing that can be read for certain.
-  says("Antonio Baker Jr. misses 25-foot three point jumper", 0, 50, "", "");
-  says("Florida A&M Defensive Rebound.", 0, 50, "", "");
-  says("Foul on Antonio Baker Jr..", 0, 50, "", "");
+  says("shot clock turnover ", 0, 50, "turnover", "Shot clock", "Shot Clock Turnover");  // the NBA's, no name
+  says("Trendon Watford offensive foul turnover", 0, 6, "turnover", "Watford offensive foul", "Offensive Foul Turnover");
+  // Misses: college sends one with the points it was worth, the NBA with 0.
+  says("Jace Wright misses layup", 2, 6, "miss", "Wright layup", "LayUpShot");
+  says("Antonio Baker Jr. misses 25-foot three point jumper", 3, 50, "miss", "Baker Jr. three", "JumpShot");
+  says("Jalen Duren misses 17-foot step back jumpshot", 0, 6, "miss", "Duren jumper");
+  says("Ausar Thompson misses 5-foot two point shot", 0, 6, "miss", "Thompson shot");
+  says("Gage Mayfield misses dunk", 2, 6, "miss", "Mayfield dunk");
+  says("team  misses layup", 2, 6, "miss", "Layup");
+  says("Bartholomew Montgomery-Washington misses layup", 2, 6, "miss", "Montgomery-Washington");
+  // Rebounds: the player ESPN names beside the play, or the team's.
+  says("Jaxon Blair Defensive Rebound.", 0, 50, "rebound", "Blair", "Defensive Rebound", "J. Blair");
+  says("Rueben Chinyelu Offensive Rebound.", 0, 6, "rebound", "Chinyelu, offensive", "Offensive Rebound", "R. Chinyelu");
+  says("Jalen Duren defensive rebound", 0, 6, "rebound", "Duren", "Defensive Rebound", "J. Duren");
+  says("Florida A&M Defensive Rebound.", 0, 50, "rebound", "Team", "Defensive Rebound");
+  says("Pelicans offensive team rebound", 0, 6, "rebound", "Team, offensive", "Offensive Rebound");
+  says("Florida Deadball Team Rebound.", 0, 6, "", "", "Dead Ball Rebound");
+  says("IND dead ball team rebound", 0, 6, "", "");
+  // Fouls, by the one who fouled.
+  says("Foul on Jaxon Blair.", 0, 50, "foul", "Blair", "PersonalFoul");
+  says("Foul on Antonio Baker Jr..", 0, 50, "foul", "Baker Jr.", "PersonalFoul");
+  says("Technical Foul on Troy Henderson.", 0, 50, "foul", "Henderson, technical", "Technical Foul");
+  says("Duncan Robinson personal foul", 0, 6, "foul", "Robinson", "Personal Foul");
+  says("Jalen Duren shooting foul", 0, 6, "foul", "Duren, shooting", "Shooting Foul");
+  says("Tolu Smith loose ball foul", 0, 6, "foul", "Smith, loose ball", "Loose Ball Foul");
+  says("Trendon Watford offensive foul", 0, 6, "foul", "Watford, offensive", "Offensive Foul");
+  says("Norman Powell personal take foul", 0, 6, "foul", "Powell", "Personal Take Foul");
+  says("Zach Collins flagrant foul type 1", 0, 6, "foul", "Collins, flagrant", "Flagrant Foul Type 1");
+  // The NBA's block names both players.
+  says("Duncan Robinson blocks Bryce McGowens 's 5-foot fade away jump shot", 0, 50, "block", "Robinson on McGowens");
+  // Nothing that can be read for certain, or nothing to read.
+  says("Tolu Smith defensive 3-seconds (technical foul)", 0, 6, "", "", "Defensive 3-Seconds Technical");
+  says("Derik Queen kicked ball violation", 0, 6, "", "", "Kicked Ball");
+  says("Jump Ball won by Florida", 0, 6, "", "", "Jumpball");
+  says("Florida Coach's Challenge (Overturned) Florida retains its timeout", 0, 6, "", "");
   says("Official TV Timeout", 0, 0, "", "");
   says("Diego Roman Steal.", 0, 99, "", "");  // neither team's id
   says("Daisean Williford subbing in for Florida A&M", 0, 50, "", "", "Substitution");
@@ -14210,12 +14247,15 @@ static RowLines story_rows(const GameSnapshot &g, const Story *st, const RowOpti
   for (int i = 0; i < r.n; i++) {
     const RowLine &l = r.line[i];
     CHECK(l.side >= 1 && l.side <= 3);
-    // Row 3 is 25 letters at most, row 4 too, and row 4 names no team.
+    // Row 3 is 25 letters at most, row 4 too, and row 4 names no team but
+    // the one a play put in front.
     const std::string both = two_rows(r, g, i), more = l.form(l.side == 3 ? 2 : 1);
     CHECK(both.find(" / ") <= 25);
     CHECK(more.size() <= 25);
-    CHECK(more.find(g.team_abbr) == std::string::npos);
-    CHECK(more.find(g.opp_abbr) == std::string::npos);
+    if (i != r.play_at) {
+      CHECK(more.find(g.team_abbr) == std::string::npos);
+      CHECK(more.find(g.opp_abbr) == std::string::npos);
+    }
     CHECK(both.find("imeout") == std::string::npos);
   }
   return r;
@@ -14226,24 +14266,31 @@ static void test_story_rows() {
   CHECK_EQ(row_name_rgb(0x00205B), (uint32_t) 0x2864FF);
   CHECK_EQ(row_name_rgb(0xF89728), (uint32_t) 0xF89728);
   CHECK_EQ(row_name_rgb(0), (uint32_t) 0xFFFFFF);
-  RowOptions on, off;
-  off.last_play = off.win_chance = false;
+  RowOptions on, off, plays_off;
+  off.last_play = off.win_chance = off.win_break = false;
+  plays_off.last_play = false;
   GameSnapshot g = hoops_event("fixtures/event_nba_live.json", kPacers);
   Story st;
   st.read(g, 1000);
   RowLines r = story_rows(g, &st, on);
-  // The last play leads, McDaniels' two for MIN.
+  // During play the rows are the last play's, McDaniels' two for MIN: no
+  // scorers and no win chance.
+  CHECK_EQ((int) r.n, 1);
   CHECK_EQ((int) r.line[0].side, 2);
   CHECK_EQ((int) r.play_at, 0);
   CHECK_EQ(r.line[0].form(1).substr(0, 9), std::string("McDaniels"));
+  // With the Last play switch off they take turns as before.
+  r = story_rows(g, &st, plays_off);
+  CHECK_EQ((int) r.play_at, 0xFF);
   CHECK(rows_say(r, g, "MIN 56% to win / Edwards 19 pts"));
+  CHECK(rows_say(r, g, "IND Nesmith 19 pts / Siakam 6 ast") || r.n >= 3);
   // A low leader, never the whole game's shooting; nobody leaves it empty.
   GameSnapshot low = g;
   low.nba.opp_scorer = "Edwards 3";
   low.nba.opp_extra[0] = '\0';
-  CHECK(rows_say(story_rows(low, &st, on), low, "MIN 56% to win / Edwards 3 pts"));
+  CHECK(rows_say(story_rows(low, &st, plays_off), low, "MIN 56% to win / Edwards 3 pts"));
   low.nba.opp_scorer.clear();
-  CHECK(rows_say(story_rows(low, &st, on), low, "MIN 56% to win / "));
+  CHECK(rows_say(story_rows(low, &st, plays_off), low, "MIN 56% to win / "));
   // The switches.
   RowLines q = story_rows(g, &st, off);
   CHECK_EQ((int) q.play_at, 0xFF);
@@ -14256,17 +14303,37 @@ static void test_story_rows() {
   CHECK(rows_say(q, g, "IND 55%  MIN 53% / Shooting"));
   CHECK(rows_say(q, g, "IND 9/21  MIN 14/23 / Threes"));
   CHECK(rows_say(q, g, "IND 17  MIN 24 / Rebounds"));
-  // A timeout: the team stats first, each number by its name, and no play.
+  // A timeout: the team stats first, each number by its name, then the win
+  // chance (whether or not it just moved) and both scorers. No play.
   GameSnapshot to = g;
   to.last_play = "Official TV Timeout";
   to.play_team = 0;
   to.play_value = 0;
   st.read(to, 11000);
-  q = story_rows(to, &st, on);
+  RowOptions settled = on;
+  settled.win_chance = false;  // no showing is due (WinSwing)
+  q = story_rows(to, &st, settled);
+  CHECK_EQ((int) q.n, 6);
   CHECK_EQ(two_rows(q, to, 0), std::string("IND 55%  MIN 53% / Shooting"));
   CHECK_EQ(two_rows(q, to, 1), std::string("IND 9/21  MIN 14/23 / Threes"));
   CHECK_EQ(two_rows(q, to, 2), std::string("IND 17  MIN 24 / Rebounds"));
+  CHECK_EQ(two_rows(q, to, 3), std::string("MIN 56% to win / Edwards 19 pts"));
+  CHECK_EQ(q.line[4].form(0), std::string("Nesmith 19 pts"));
+  CHECK_EQ(q.line[5].form(0), std::string("Edwards 19 pts"));
   CHECK_EQ((int) q.play_at, 0xFF);
+  CHECK(st.play(to) == nullptr);
+  // The win chance switch takes it out of a break too.
+  q = story_rows(to, &st, off);
+  for (int i = 0; i < q.n; i++)
+    CHECK(two_rows(q, to, i).find("to win") == std::string::npos);
+  // A playoff game's break: a stat gives way, so the scorers still fit.
+  GameSnapshot series = to;
+  series.nba.team_wins = 2;
+  series.nba.opp_wins = 1;
+  q = story_rows(series, &st, settled);
+  CHECK_EQ((int) q.n, 6);
+  CHECK(rows_say(q, series, "IND 2  MIN 1 / Playoff series"));
+  CHECK_EQ(q.line[5].form(0), std::string("Edwards 19 pts"));
   CHECK(row_news(to) != row_news(g));  // the row turns to it
   // The playoff series, the score above has the rest.
   GameSnapshot po = g;
@@ -14309,29 +14376,34 @@ static void test_story_rows() {
   q = story_rows(tip, &ts, on);
   CHECK_EQ(two_rows(q, tip, 0), std::string("USA three / Cooper from 24 feet"));
   const uint32_t news = ts.play_news();
-  // It stays through a rebound, a redraw is no news, and a basket ESPN put
-  // another play after takes it off.
+  // The next play replaces it, a redraw is no news, and a basket ESPN put a
+  // play the panel can't read after takes it off.
   GameSnapshot reb = tip;
   reb.play_id = 12;
   reb.play_value = 0;
+  reb.play_athlete = "D. Roman";
   reb.last_play = "Diego Roman Defensive Rebound.";
   ts.read(reb, 21000);
   ts.read(reb, 22000);
-  CHECK(ts.play(reb) != nullptr);
-  CHECK_EQ(ts.play_news(), news);
+  CHECK_EQ(two_rows(story_rows(reb, &ts, on), reb, 0), std::string("USA rebound / Roman"));
+  CHECK_EQ(ts.play_news(), news + 1);
   reb.play_id = 13;
+  reb.play_athlete.clear();
+  reb.last_play = "Jump Ball won by South Alabama";
+  ts.read(reb, 27000);
+  CHECK(ts.play(reb) != nullptr);  // not a play the rows read: the rebound stays
+  reb.play_id = 14;
   reb.team_score = 5;
   ts.read(reb, 31000);
   CHECK(ts.play(reb) == nullptr);
-  // 45 seconds is old.
-  tip.play_id = 14;
+  // A play stays for as long as it is the last one (a long review).
+  tip.play_id = 15;
   tip.team_score = 8;
   ts.read(tip, 41000);
   CHECK(ts.play(tip) != nullptr);
-  ts.read(tip, 81000);
-  CHECK(ts.play(tip) != nullptr);
   ts.read(tip, 87000);
-  CHECK(ts.play(tip) == nullptr);
+  ts.read(tip, 187000);
+  CHECK_EQ(two_rows(story_rows(tip, &ts, on), tip, 0), std::string("USA three / Cooper from 24 feet"));
   // ESPN's play a read before its points: still the last basket.
   Story ahead;
   GameSnapshot soon = tip;
@@ -14348,7 +14420,7 @@ static void test_story_rows() {
   CHECK(ahead.play(soon) != nullptr);
   soon.play_id = 22;
   soon.play_value = 0;
-  soon.last_play = "Foul on Antonio Baker Jr..";
+  soon.last_play = "Jump Ball won by South Alabama";
   soon.team_score += 2;
   ahead.read(soon, 21000);
   CHECK(ahead.play(soon) != nullptr);
@@ -14360,6 +14432,124 @@ static void test_story_rows() {
   other.event_id = "1";
   CHECK(ts.play(other) == nullptr);
   CHECK(!ts.in_step(other, 1));
+}
+
+// Every play on the rows, each until the next (story.h hold_play_). The
+// words are ESPN's from Iowa at Michigan State and the games recorded
+// 11/24; the rows are the ones the owner picked on 1/1/2027.
+static void test_play_rows() {
+  int64_t id = 500;
+  uint32_t ms = 1000;
+  Story st;
+  RowOptions on;
+  auto read = [&](const char *clock, int us, int them, int team, int value, const char *play,
+                  const char *athlete = "", const char *type = "") {
+    GameSnapshot g = story_read(1, clock, us, them);
+    g.play_id = id++;
+    g.play_team = (uint32_t) team;
+    g.play_value = (int8_t) value;
+    g.play_athlete = athlete;
+    g.play_type = type;
+    g.last_play = play;
+    st.read(g, ms);
+    ms += 10000;
+    return g;
+  };
+  auto rows = [&](const GameSnapshot &g) {
+    RowLines r = story_rows(g, &st, on);
+    std::string all;
+    for (int i = 0; i < r.n; i++)
+      all += (i > 0 ? " | " : "") + two_rows(r, g, i);
+    return all;
+  };
+  // The play's line alone, where a story has the turn after it.
+  auto top = [&](const GameSnapshot &g) { return two_rows(story_rows(g, &st, on), g, 0); };
+  GameSnapshot g = read("15:00", 10, 11, 0, 0, "Official TV Timeout");
+  CHECK(st.play(g) == nullptr);
+  // A miss, a rebound and a foul each get the rows.
+  g = read("14:50", 10, 11, 6, 2, "Jace Wright misses layup", "J. Wright", "LayUpShot");
+  CHECK_EQ(rows(g), std::string("USA miss / Wright layup"));
+  g = read("14:46", 10, 11, 50, 0, "Jaxon Blair Defensive Rebound.", "J. Blair", "Defensive Rebound");
+  CHECK_EQ(rows(g), std::string("FAMU rebound / Blair"));
+  // The basket that takes the lead says so, and the story's own line for it
+  // stays off the rows.
+  g = read("14:30", 13, 11, 6, 3, "Jayden Cooper makes 24-foot three point jumper", "J. Cooper", "JumpShot");
+  CHECK_EQ(rows(g), std::string("USA three / Cooper, USA leads by 2"));
+  CHECK(story_says(st, g, "USA takes the lead"));
+  RowOptions quiet;
+  quiet.last_play = false;
+  CHECK(rows_say(story_rows(g, &st, quiet), g, "USA takes the lead / Cooper three"));
+  // One that ties it.
+  g = read("14:10", 13, 13, 50, 2, "Antonio Baker Jr. makes driving layup", "A. Baker Jr.", "LayUpShot");
+  CHECK_EQ(rows(g), std::string("FAMU driving layup / Baker Jr., tied at 13"));
+  // The words go when the score has moved on under the same play.
+  g.opp_score = 15;
+  st.read(g, ms);
+  ms += 10000;
+  CHECK_EQ(rows(g), std::string("FAMU driving layup / Baker Jr. | FAMU takes the lead / Were down 2"));
+  // Two baskets between reads: either could have been the one that took the
+  // lead, so the play says only what it was.
+  g = read("13:40", 18, 15, 6, 3, "Jayden Cooper makes 24-foot three point jumper", "J. Cooper", "JumpShot");
+  CHECK_EQ(top(g), std::string("USA three / Cooper from 24 feet"));
+  // A lead that only grows says nothing more.
+  g = read("13:20", 20, 15, 6, 2, "Jayden Cooper makes layup", "J. Cooper", "LayUpShot");
+  CHECK_EQ(rows(g).substr(0, 18), std::string("USA layup / Cooper"));
+  // Free throws: one line for the trip, made of those shot so far. A
+  // substitution and the rebound of a missed first one don't end it.
+  g = read("13:05", 20, 15, 6, 0, "Foul on Jayden Cooper.", "J. Cooper", "PersonalFoul");
+  CHECK_EQ(rows(g), std::string("USA foul / Cooper"));
+  g = read("13:05", 20, 15, 50, 1, "Jaxon Blair misses free throw 1 of 3", "J. Blair", "MadeFreeThrow");
+  CHECK_EQ(rows(g), std::string("FAMU at the line / Blair 0 of 1"));
+  const uint32_t shape = row_shape(story_rows(g, &st, on).line[0].forms);
+  g = read("13:05", 20, 15, 50, 0, "Florida A&M Deadball Team Rebound.", "", "Dead Ball Rebound");
+  CHECK_EQ(rows(g), std::string("FAMU at the line / Blair 0 of 1"));
+  g = read("13:05", 20, 16, 50, 1, "Jaxon Blair makes free throw 2 of 3", "J. Blair", "MadeFreeThrow");
+  CHECK_EQ(top(g), std::string("FAMU at the line / Blair 1 of 2"));
+  g = read("13:05", 20, 16, 6, 0, "Daisean Williford subbing in for South Alabama", "D. Williford", "Substitution");
+  g = read("13:05", 20, 17, 50, 1, "Jaxon Blair makes free throw 3 of 3", "J. Blair", "MadeFreeThrow");
+  CHECK_EQ(rows(g), std::string("FAMU at the line / Blair 2 of 3"));
+  // The same line to the page, so it changes in place.
+  CHECK_EQ(row_shape(story_rows(g, &st, on).line[0].forms), shape);
+  // A trip the panel came to late: which one it was, not a count.
+  g = read("12:40", 20, 17, 50, 0, "Foul on Jaxon Blair.", "J. Blair", "PersonalFoul");
+  g = read("12:40", 21, 17, 6, 1, "Jayden Cooper makes free throw 2 of 2", "J. Cooper", "MadeFreeThrow");
+  CHECK_EQ(rows(g), std::string("USA at the line / Cooper makes the 2nd"));
+  // Nor a count across two trips: his 1st of one, then the 2nd of another.
+  g = read("12:20", 21, 17, 50, 1, "Jaxon Blair misses free throw 1 of 2", "J. Blair", "MadeFreeThrow");
+  g = read("12:10", 21, 17, 6, 0, "Diego Roman Defensive Rebound.", "D. Roman", "Defensive Rebound");
+  g = read("11:50", 21, 18, 50, 1, "Jaxon Blair makes free throw 2 of 2", "J. Blair", "MadeFreeThrow");
+  CHECK_EQ(rows(g), std::string("FAMU at the line / Blair makes the 2nd"));
+  // A free throw that ties it or takes the lead, when there is room.
+  g = read("11:30", 21, 20, 50, 2, "Jaxon Blair makes layup", "J. Blair", "LayUpShot");
+  g = read("11:20", 21, 21, 50, 1, "Jaxon Blair makes free throw 1 of 1", "J. Blair", "MadeFreeThrow");
+  CHECK_EQ(rows(g), std::string("FAMU at the line / Blair 1 of 1, tied at 21"));
+  // A timeout takes the play off; play starts over with the next one.
+  g = read("11:20", 21, 21, 0, 0, "Official TV Timeout");
+  CHECK(st.play(g) == nullptr);
+  g = read("11:20", 21, 21, 6, 0, "Daisean Williford subbing in for South Alabama", "D. Williford", "Substitution");
+  CHECK(st.play(g) == nullptr);
+  g = read("11:05", 21, 21, 6, 0, "Diego Roman Steal.", "D. Roman", "Steal");
+  CHECK_EQ(rows(g), std::string("USA steal / Roman"));
+  // A name too long for the words beside it keeps the play.
+  g = read("10:50", 23, 21, 6, 2, "Bartholomew Montgomery-Washington makes layup", "B. Montgomery-Washington", "LayUpShot");
+  CHECK_EQ(rows(g), std::string("USA layup / USA leads by 2"));
+
+  // A story takes one turn after the play that made it, then the play has
+  // the rows again; a break shows it whether or not it is news.
+  st = Story();
+  ms = 1000;
+  g = read("20:00", 0, 0, 0, 0, "Jump Ball won by South Alabama", "", "Jumpball");
+  g = read("19:45", 2, 0, 6, 2, "Jayden Cooper makes layup", "J. Cooper", "LayUpShot");
+  CHECK_EQ(rows(g), std::string("USA layup / Cooper"));  // the game's first points: no "leads by"
+  g = read("19:30", 4, 0, 6, 2, "Jayden Cooper makes layup", "J. Cooper", "LayUpShot");
+  g = read("19:15", 6, 0, 6, 2, "Diego Roman makes 2-foot dunk", "D. Roman", "DunkShot");
+  CHECK_EQ(rows(g), std::string("USA dunk / Roman | USA on a 6-0 run / Cooper 4 of the 6"));
+  CHECK_EQ((int) story_rows(g, &st, on).story_at, 1);
+  g = read("19:00", 6, 0, 50, 2, "Jaxon Blair misses layup", "J. Blair", "LayUpShot");
+  CHECK_EQ(rows(g), std::string("FAMU miss / Blair layup"));
+  CHECK(story_says(st, g, "USA on a 6-0 run"));
+  g = read("18:55", 6, 0, 0, 0, "Official TV Timeout");
+  CHECK(rows_say(story_rows(g, &st, on), g, "USA on a 6-0 run / Cooper 4 of the 6"));
 }
 
 // The details from the box score: only what the reads prove.
@@ -14693,7 +14883,7 @@ static void test_play_blocks() {
   CHECK(play_pair(g, p));
   CHECK_EQ((int) p.side, 1);
   CHECK_EQ(std::string(p.what), std::string("block"));
-  CHECK_EQ(std::string(p.detail), std::string("Watson"));
+  CHECK_EQ(std::string(p.detail), std::string("Watson on Giddey"));
   CHECK(!p.basket);
   bool shot = false;
   CHECK_EQ(play_shooter(g, shot), 2);
@@ -17136,6 +17326,7 @@ int main() {
   test_story();
   test_play_pair();
   test_story_rows();
+  test_play_rows();
   test_story_box();
   test_row_shape();
   test_story_sides();

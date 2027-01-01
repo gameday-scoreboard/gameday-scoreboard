@@ -94,8 +94,9 @@ struct RowLines {
   // Bumped when the lead line has news (a new basket, a new down), so the
   // page shows it at once instead of waiting for its turn.
   uint32_t news{0};
-  // Which line the news is, and the last play's (basketball; 0xFF for none).
-  uint8_t jump{0}, play_at{0xFF};
+  // Which line the news is, and the last play's and the first story's
+  // (basketball; 0xFF for none).
+  uint8_t jump{0}, play_at{0xFF}, story_at{0xFF};
   // A notice is in the ticker ("no update for 5 min"), so the ticker keeps the
   // bottom row from basketball's details.
   bool notice{false};
@@ -157,7 +158,8 @@ struct RowHold {
 };
 
 struct RowOptions {
-  bool win_chance{true};  // the Win chance switch (winbar)
+  bool win_chance{true};  // the Win chance switch (winbar), while a showing is due (WinSwing)
+  bool win_break{true};   // the switch alone: basketball's breaks show the number every time
   bool last_play{true};   // the Last play switch: basketball's plays
 };
 
