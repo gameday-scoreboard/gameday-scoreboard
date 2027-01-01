@@ -100,6 +100,9 @@ ffmpeg's `testsrc2`, made on 2026-12-29 and 2026-12-30.
 `gaps.webm` (red at 0 s, green at 2 s, blue at 5 s) and `gap-after-two.webm`
 (red at 0 s, green at 1.16 s, blue at 1.24 s, green at 3.5 s) have one frame
 for each color, as a phone's screen recording does while nothing moves.
+`still.webm` (red at 0 s, green at 1 s, blue at 7.5 s and 8.4 s), made with
+ffmpeg on 2027-01-01, stands still for 6.5 s, longer than the page waits on a
+play that has stalled.
 
 A bowl team's reads, college football 2026-12-13 to 12-18: Alabama (333, SEC,
 `groups=8`) against Cincinnati (Big 12) in the Gasparilla Bowl, 12/18 at

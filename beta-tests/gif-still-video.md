@@ -1,0 +1,1 @@
+- try: On the Pictures tab, add a screen recording where nothing moves for 5 seconds or more, with a Length that covers the still part. The GIF is ready in about that many seconds.
