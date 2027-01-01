@@ -44,7 +44,7 @@ enum LibRule : uint8_t {
 // The rules this build plays, the only ones a set may turn on. The list
 // (GET /gameday/library) sends it as "rules", so a page or an app shows a
 // switch only for a rule the panel plays.
-constexpr uint8_t kLibRulesPlayed = LIB_BETWEEN | LIB_WIN | LIB_MORNING | LIB_DATE;
+constexpr uint8_t kLibRulesPlayed = LIB_BETWEEN | LIB_WIN | LIB_MORNING | LIB_TIME | LIB_DATE;
 
 // One picture in the library, as kept in its index file (media_store.cpp).
 struct LibItem {
@@ -278,12 +278,13 @@ inline int lib_next_with(const LibItem *items, int n, uint32_t after, uint8_t ru
 // read ends the game that was on (ends_game). margin: the followed side's
 // points less the other's (celeb_margin). On a neutral board, Live games
 // with nobody's side, it is the winner being a favorite that counts
-// (winner_fav), as for the win screen under a sport's page. rival: both
-// sides are favorites, so either one's win is the owner's.
+// (winner_fav), as for the win screen under a sport's page. On a board
+// with a side, that side's win counts, and so does the other side's when
+// it is a favorite too (rival in Favorite teams, winner_fav in Live games).
 inline bool lib_win_ours(bool ended, bool neutral, bool rival, int margin, bool winner_fav) {
   if (!ended || margin == 0)
     return false;
-  return neutral ? winner_fav : rival || margin > 0;
+  return neutral ? winner_fav : rival || margin > 0 || winner_fav;
 }
 
 // One picture for each win, the pictures with the rule on taking the wins
@@ -358,13 +359,108 @@ struct LibWin {
     this->hold_ms = now_ms + retry_ms;
     this->held = true;
   }
-  void clear() { this->pending = 0; }
+  void clear() {
+    this->pending = 0;
+    this->held = false;
+  }
 
  protected:
   void shift_() {
     for (int i = 1; i < this->pending; i++)
       this->due[i - 1] = this->due[i];
-    this->pending--;
+    // No win left to try again: a hold kept past here would stop a win
+    // weeks later, once the clock's wrap makes its time look ahead.
+    if (--this->pending == 0)
+      this->held = false;
+  }
+};
+
+// A time of day: at its minute (LibItem::tod) the picture comes up once,
+// each day. kLibMinutes is the minutes in a day.
+constexpr uint16_t kLibMinutes = 24 * 60;
+
+// The index of the first picture after the one whose id is `after` whose
+// time of day is `minute`, or -1 past the last of them: two pictures on
+// the same minute come up one after the other, in the list's order, and
+// the minute's turn ends there. An `after` of 0, or of a picture since
+// deleted, starts from the top.
+inline int lib_time_next(const LibItem *items, int n, uint32_t after, uint16_t minute) {
+  const int start = lib_index_of(items, n, after);
+  for (int j = start + 1; j < n; j++)
+    if ((items[j].rules & LIB_TIME) && items[j].tod == minute)
+      return j;
+  return -1;
+}
+
+// A minute of the day as a clock reads it, "5:00 PM", for the log.
+inline void lib_clock_text(uint16_t minute, char *buf, size_t size) {
+  const unsigned h = (minute / 60) % 24;
+  snprintf(buf, size, "%u:%02u %s", h % 12 == 0 ? 12 : h % 12, (unsigned) (minute % 60), h < 12 ? "AM" : "PM");
+}
+
+// A day's number, one more at each midnight: the days from 1970-01-01 to
+// the local date (the proleptic Gregorian count). month 1 to 12.
+inline int32_t lib_day_number(int year, unsigned month, unsigned day) {
+  year -= month <= 2 ? 1 : 0;
+  const int era = (year >= 0 ? year : year - 399) / 400;
+  const unsigned yoe = (unsigned) (year - era * 400);
+  const unsigned doy = (153 * (month > 2 ? month - 3 : month + 9) + 2) / 5 + day - 1;
+  const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return (int32_t) era * 146097 + (int32_t) doe - 719468;
+}
+
+// A time of day: which minute's pictures are next. It walks the minutes of
+// local time one by one and never passes one that has a picture still to
+// come, so a minute that goes by under another picture, or with the board
+// busy, is still there when the screen is free. A picture whose minute is
+// kLibTimeLate old is let go instead: it waits a day and doesn't come up
+// from nowhere. Main loop only; the list it reads is the store's, under
+// its lock (MediaStore::try_time_turn).
+constexpr int32_t kLibTimeLate = 5;  // minutes a picture has to come up in
+struct LibTime {
+  // The minute being looked at, counted in local time from 1970:
+  // lib_day_number() * kLibMinutes + the minute of the day. -1 until the
+  // clock is first read.
+  int32_t cur{-1};
+  int32_t last{-1};   // the clock at the last step, counted the same way
+  uint32_t after{0};  // the last of that minute's pictures dealt with, 0 before the first
+
+  enum class Do : uint8_t { NONE, WAIT, SHOW, LATE };
+  struct Turn {
+    Do what;
+    int index;        // the picture in items, for all but NONE
+    uint16_t minute;  // its minute of the day
+  };
+  // One step at the minute `now`, with the clock set. free: nothing else
+  // has the screen. NONE: no picture is due. WAIT: one is, and the screen
+  // isn't free. SHOW: put it up. LATE: its minute is kLibTimeLate old, it
+  // was let go; ask again for the next one.
+  // It starts at the minute the clock is first read, so nothing from
+  // before a start plays. A clock that went back by more than kLibTimeLate
+  // starts again from now (an hour that repeats plays twice), and one that
+  // jumped ahead by more than twice that passes the gap over (an hour that
+  // is skipped doesn't play).
+  Turn turn(const LibItem *items, int n, int32_t now, bool free) {
+    if (this->last < 0 || this->last - now > kLibTimeLate || now - this->last > 2 * kLibTimeLate) {
+      this->cur = now;
+      this->after = 0;
+    }
+    this->last = now;
+    for (; this->cur <= now; this->cur++, this->after = 0) {
+      const uint16_t minute = (uint16_t) (this->cur % kLibMinutes);
+      const int k = lib_time_next(items, n, this->after, minute);
+      if (k < 0)
+        continue;  // none on this minute, or none left: on to the next
+      if (now - this->cur >= kLibTimeLate) {
+        this->after = items[k].id;
+        return {Do::LATE, k, minute};
+      }
+      if (!free)
+        return {Do::WAIT, k, minute};
+      this->after = items[k].id;
+      return {Do::SHOW, k, minute};
+    }
+    return {Do::NONE, -1, 0};
   }
 };
 
@@ -372,7 +468,8 @@ struct LibWin {
 // only when the request carries it.
 struct LibChange {
   const char *name{nullptr};
-  bool has_rules{false}, has_date{false};
+  bool has_rules{false}, has_date{false}, has_tod{false};
+  uint16_t tod{0};  // A time of day's minute of the day
   uint8_t rules{0}, month{0}, day{0};
 };
 
@@ -389,6 +486,22 @@ inline bool lib_parse_byte(const char *s, uint8_t &out) {
   if (n == 0 || v > 255)
     return false;
   out = (uint8_t) v;
+  return true;
+}
+
+// A set's t: a whole number in up to four decimal digits, or false. The
+// minutes a day has are lib_change's to check.
+inline bool lib_parse_minute(const char *s, uint16_t &out) {
+  unsigned v = 0;
+  int n = 0;
+  for (; s[n] != '\0'; n++) {
+    if (s[n] < '0' || s[n] > '9' || n == 4)
+      return false;
+    v = v * 10 + (unsigned) (s[n] - '0');
+  }
+  if (n == 0)
+    return false;
+  out = (uint16_t) v;
   return true;
 }
 
@@ -412,6 +525,14 @@ inline bool lib_change(LibItem &it, const LibChange &c, const char **why) {
     }
     it.month = c.month;
     it.day = c.day;
+  }
+  if (c.has_tod) {
+    if (c.tod >= kLibMinutes) {
+      it = was;
+      *why = "That time isn't one. Pick an hour and a minute.";
+      return false;
+    }
+    it.tod = c.tod;
   }
   if ((it.rules & LIB_DATE) && it.day == 0) {
     it = was;
@@ -439,9 +560,9 @@ inline int lib_head_json(char *buf, size_t size, bool present, size_t used, size
 inline int lib_item_json(char *buf, size_t size, const LibItem &it, const char *kind, bool first) {
   return snprintf(buf, size,
                   "%s{\"id\":%u,\"n\":\"%s\",\"k\":\"%s\",\"w\":%u,\"h\":%u,\"f\":%u,\"b\":%u,\"ms\":%u,\"r\":%u,"
-                  "\"m\":%u,\"d\":%u}",
+                  "\"m\":%u,\"d\":%u,\"t\":%u}",
                   first ? "" : ",", (unsigned) it.id, it.name, kind, it.w, it.h, it.frames, (unsigned) it.bytes,
-                  (unsigned) it.loop_ms, it.rules, it.month, it.day);
+                  (unsigned) it.loop_ms, it.rules, it.month, it.day, it.tod);
 }
 
 }  // namespace espn
