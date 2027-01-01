@@ -10140,28 +10140,41 @@ const homeColleges = (state) => {
   // page it is on.
   const picksNow = () => {
     if (pickDark()) return [];
+    // Clock and scores: the Scoreboard with the Clock card in the countdown's place.
+    if (!rotOn() && setupNow() === "clock" && entValue("Select Page") === ROT_WORDS.scoreboard) return ["clock"];
     const rows = rotOn() ? rotSaved() : [{ k: Object.keys(ROT_WORDS).find((k) => ROT_WORDS[k] === entValue("Select Page")) || "scoreboard" }];
     const ks = [];
     for (const p of PICKS) if (rows.some((r) => r.k === p.row) && (p.row !== "scoreboard" || p.k === pickBoard())) ks.push(p.k);
     return ks;
   };
+  // What a playing list holds that this screen has no card for: its pictures
+  // and the Smart board. They stay in it.
+  const pickMore = (doc = S) => (doc.rot ? rotSaved(doc).filter((r) => !PICKS.some((p) => p.row === r.k)) : []);
   // The list the ticks make: the panel's own with the unticked screens out
-  // and the new ones at the end, so its order, times and pictures stay. A
-  // list that isn't playing gives only its pictures.
+  // and the new ones at the end, so its order and times stay. A list that
+  // isn't playing gives nothing: the owner stopped it.
   const pickRows = (w, doc = S) => {
     const want = PICKS.filter((p) => w.picks.includes(p.k)).map((p) => p.row);
-    const rows = rotSaved(doc).filter((r) => (ROT_WORDS[r.k] ? doc.rot && want.includes(r.k) : true));
+    const rows = doc.rot ? rotSaved(doc).filter((r) => want.includes(r.k) || pickMore(doc).some((m) => m.k === r.k)) : [];
     for (const k of want) if (!rows.some((r) => r.k === k)) rows.push({ k, s: w.secs });
-    return (w.timed ? rows.map((r) => ({ k: r.k, s: w.secs })) : rows).slice(0, rotMax());
+    return w.timed ? rows.map((r) => ({ k: r.k, s: w.secs })) : rows;
+  };
+  const PICK_FULL = "Your list is full. Take one out first.";
+  // The Scoreboard's own setting goes with a tap on its card. A panel with no
+  // team is marked Other live games whatever its mode, so that one goes anyway.
+  const pickBoardSet = (w, doc = S) => {
+    const b = !w.dark && PICKS.find((p) => p.set && w.picks.includes(p.k));
+    return b && (w.board || (b.k === "live" && !isLive(String(doc.mode || 0)))) ? b.set : null;
   };
   const pickSend = (w = wiz) => {
     w.pickOk = undefined;
     const sent = setGD((doc) => {
       if (w.dark) return Object.assign({ rot: 0 }, SETUPS.find((s) => s.k === "gameday").set);
-      const params = { rots: rotText(pickRows(w, doc), doc), rot: 1 };
+      const rows = pickRows(w, doc);
+      if (rows.length > rotMax()) return PICK_FULL;
+      const params = { rots: rotText(rows, doc), rot: 1 };
       if (doc.wake && doc.after === "off") Object.assign(params, { wake: 0, after: "scoreboard" });
-      for (const p of PICKS) if (p.set && w.picks.includes(p.k)) Object.assign(params, p.set);
-      return params;
+      return Object.assign(params, pickBoardSet(w, doc));
     }).then((ok) => {
       if (w.pickSent === sent) w.pickOk = ok;
       return ok;
@@ -10173,11 +10186,10 @@ const homeColleges = (state) => {
   const pickNext = () => {
     const w = wiz;
     const sent = w.pickSent;
-    // Nothing tapped: the ticks are what the panel does. A panel with no team
-    // is marked Other live games whatever its mode, so that much still goes.
+    // Nothing tapped: the ticks are what the panel does, so nothing changes.
     if (!sent) {
-      const board = !w.dark && PICKS.find((p) => p.set && w.picks.includes(p.k));
-      if (board) setGD(board.set);
+      const set = pickBoardSet(w);
+      if (set) setGD(set);
       return;
     }
     if (w.pickOk === false) return pickSend(w);
@@ -10187,7 +10199,9 @@ const homeColleges = (state) => {
   };
   const pickCards = () => {
     const w = wiz;
-    if (!w.picks) {
+    // Worked out again on each visit until something is tapped: a team added
+    // on Where's home changes what the panel does.
+    if (!w.pickSent) {
       w.dark = pickDark();
       w.picks = picksNow();
       const rows = rotOn() ? rotSaved() : [];
@@ -10228,8 +10242,10 @@ const homeColleges = (state) => {
     const draw = () => {
       for (const b of box.querySelectorAll(".wizpick")) b.setAttribute("aria-checked", String(b.dataset.k === "dark" ? w.dark : !w.dark && w.picks.includes(b.dataset.k)));
       const n = w.dark ? 0 : w.picks.length;
-      time.hidden = says.hidden = n < 2;
-      says.textContent = `The panel takes turns between the ${n} you picked. A game of your teams still takes over.`;
+      const more = w.dark ? 0 : pickMore().length;
+      time.hidden = says.hidden = !n || n + more < 2;
+      says.textContent = `The panel takes turns between the ${n} you picked${more ? ` and ${more} more in your list` : ""}.`
+        + (S.takeover !== false && realFavKeys().length ? " A game of your teams still takes over." : "");
     };
     // A card that needs a team or a town goes to the screen that sets it.
     const lacks = (need, screen) => {
@@ -10244,9 +10260,12 @@ const homeColleges = (state) => {
         const on = !w.dark && w.picks.includes(p.k);
         // The last one stays ticked: the panel always shows something.
         if (on && w.picks.length === 1) return toast("Pick another first, or Nothing, dark until a game.");
-        if (w.dark) w.picks = [];
+        const had = w.dark ? [] : w.picks;
+        const picks = on ? had.filter((k) => k !== p.k) : had.filter((k) => PICKS.find((x) => x.k === k).row !== p.row).concat([p.k]);
+        if (!on && pickRows(Object.assign({}, w, { picks })).length > rotMax()) return toast(PICK_FULL);
         w.dark = false;
-        w.picks = on ? w.picks.filter((k) => k !== p.k) : w.picks.filter((k) => PICKS.find((x) => x.k === k).row !== p.row).concat([p.k]);
+        w.picks = picks;
+        if (p.set) w.board = true;
         draw();
         pickSend();
       };
@@ -10389,8 +10408,16 @@ const homeColleges = (state) => {
   const wizSentence = () => {
     const who = teamWord();
     const mode = String(S.mode || 0);
+    const list = rotOn() ? rotSaved() : [];
     let s;
-    if (isLive(mode) || !who) {
+    // A list with more than the Scoreboard in it is what shows between games.
+    if (list.length > 1 || (list.length === 1 && list[0].k !== "scoreboard")) {
+      const pics = list.filter((r) => !ROT_WORDS[r.k]).length;
+      const names = list.filter((r) => ROT_WORDS[r.k]).map((r) => "the " + ROT_WORDS[r.k]);
+      if (pics) names.push(pics === 1 ? "a picture" : pics + " pictures");
+      s = names.length > 1 ? "Taking turns between " + andJoin(names) + "." : "Showing " + names[0] + (who ? " between games." : ".");
+      if (who && S.takeover !== false) s += " " + upFirst(possessive(who)) + " games take the panel while they're on.";
+    } else if (isLive(mode) || !who) {
       const lg = liveKeys().length ? liveKeys() : Object.keys(LEAGUES);
       s = (S.live_auto && noFavs()) || gameLeagues.every((k) => lg.includes(k)) ? "Showing live games from " + lowFirst(leagueCount(lg)) + "."
         : "Showing live " + andJoin(lg.map(liveName)) + " games.";

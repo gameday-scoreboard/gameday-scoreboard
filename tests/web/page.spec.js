@@ -10587,9 +10587,10 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
 
 // Make it yours on a panel with a team and a town, at Between games.
 const TEAM_PANEL = { ...NEW_PANEL, mode: 4, favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}], next: COWBOYS_NEXT };
-const betweenGames = async (page, request, state = TEAM_PANEL, town = "Coppell") => {
+const betweenGames = async (page, request, state = TEAM_PANEL, town = "Coppell", cards = "") => {
   await reset(request, state);
   if (town) await request.post("/gameday/set?town=" + town);
+  if (cards) await request.post("/gameday/set?cards=" + cards);
   await page.goto("/");
   await page.getByRole("button", { name: /^Make it yours/ }).click();
   for (let i = 0; i < 4; i++) await page.locator("#wizSkip").click();
@@ -10603,12 +10604,12 @@ test("Between games: several ticked take turns as the panel's list, and dark cle
   await expect(picked(page)).toHaveText(["A countdown to the next game"]);
   await expect(page.locator("#wizEach")).toBeHidden();
   await pick(page, "The weather");
-  await expectSet(request, { rots: "My rotation=scoreboard|60,weather|60", rot: "1", mode: "4", cards: "next:1" });
+  await expectSet(request, { rots: "My rotation=scoreboard|60,weather|60", rot: "1" });
   await expect(page.locator("#wizTurns")).toHaveText("The panel takes turns between the 2 you picked. A game of your teams still takes over.");
   await pick(page, "Planes overhead");
-  await expectSet(request, { rots: "My rotation=scoreboard|60,weather|60,flights|60", rot: "1", mode: "4", cards: "next:1" });
+  await expectSet(request, { rots: "My rotation=scoreboard|60,weather|60,flights|60", rot: "1" });
   await page.locator("#wizEach").selectOption({ label: "30 sec" });
-  await expectSet(request, { rots: "My rotation=scoreboard|30,weather|30,flights|30", rot: "1", mode: "4", cards: "next:1" });
+  await expectSet(request, { rots: "My rotation=scoreboard|30,weather|30,flights|30", rot: "1" });
   expect((await deviceState(request)).rot).toBe(true);
   // Other live games and the countdown are both the Scoreboard.
   await pick(page, "Other live games");
@@ -10647,8 +10648,44 @@ test("Between games: ticks the panel never got go again with Next", async ({ pag
   await expect(picked(page)).toHaveText(["A countdown to the next game", "A clock"]);
   await reset(request, TEAM_PANEL);
   await page.locator("#wizNext").click();
-  await expectSet(request, { rots: "My rotation=scoreboard|60,clock|60", rot: "1", mode: "4", cards: "next:1" });
+  await expectSet(request, { rots: "My rotation=scoreboard|60,clock|60", rot: "1" });
   await expect.poll(async () => (await deviceState(request)).rot).toBe(true);
+});
+
+test("Between games on a panel set to Clock and scores: A clock is ticked and Next changes nothing", async ({ page, request }) => {
+  await betweenGames(page, request, TEAM_PANEL, "Coppell", "clock:1,next:0");
+  await expect(picked(page)).toHaveText(["A clock"]);
+  const before = (await sets(request)).length;
+  await page.locator("#wizNext").click();
+  await expect(wizTitle(page)).toHaveText("Big moments");
+  expect((await sets(request)).length).toBe(before);
+  await page.locator("#wizBack").click();
+  await pick(page, "A countdown to the next game");
+  await expectSet(request, { rots: "My rotation=scoreboard|60,clock|60", rot: "1", mode: "4", cards: "next:1" });
+});
+
+test("Between games keeps what a playing list has that it doesn't offer, and the last screen names the list", async ({ page, request }) => {
+  await betweenGames(page, request, { ...TEAM_PANEL, rots: "My rotation=scoreboard|60,smartboard|20,weather|60", rot: true });
+  await expect(picked(page)).toHaveText(["A countdown to the next game", "The weather"]);
+  await expect(page.locator("#wizTurns")).toHaveText("The panel takes turns between the 2 you picked and 1 more in your list. A game of your teams still takes over.");
+  await pick(page, "A clock");
+  await expectSet(request, { rots: "My rotation=scoreboard|60,smartboard|20,weather|60,clock|60", rot: "1" });
+  await pick(page, "The weather");
+  await expectSet(request, { rots: "My rotation=scoreboard|60,smartboard|20,clock|60", rot: "1" });
+  await page.locator("#wizNext").click();
+  await page.locator("#wizNext").click();
+  await expect(page.locator("#wizSays")).toContainText("Taking turns between the Scoreboard, the Smart board and the Clock.");
+});
+
+test("Between games: with Games take over off the turns line doesn't promise the game, and a full list says so", async ({ page, request }) => {
+  const full = Array.from({ length: 15 }, (_, i) => "lib:" + (i + 1) + "|20").join(",");
+  await betweenGames(page, request, { ...TEAM_PANEL, takeover: false, rots: "My rotation=scoreboard|60," + full, rot: true });
+  await expect(page.locator("#wizTurns")).toHaveText("The panel takes turns between the 1 you picked and 15 more in your list.");
+  const before = (await sets(request)).length;
+  await pick(page, "A clock");
+  await expect(page.locator("#toast")).toHaveText("Your list is full. Take one out first.");
+  await expect(picked(page)).toHaveText(["A countdown to the next game"]);
+  expect((await sets(request)).length).toBe(before);
 });
 
 test("Between games on firmware from before the list keeps its four choices", async ({ page, request }) => {
