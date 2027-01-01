@@ -77,7 +77,7 @@ These use the whole screen:
 
 These keep the 128x64 picture:
 
-- **The cards that take turns between games**, like the countdown to your next game, your [message](/using/messages/#a-message-between-games), [pictures](/using/pictures/), the news and Top 25: in the middle of the screen. On 128x128 the rest of the screen is black while a card is up, and the game comes back when it's done.
+- **The cards that take turns between games**, like the countdown to your next game, your [message](/using/messages/#a-message-between-games), [pictures](/using/pictures/), the news and Top 25: in the middle of the screen. On 128x128 with **One game, full screen**, the rest of the screen is black while a card is up, and the game comes back when it's done.
 - **Celebrations** on 256x64: in the middle of the screen, over the card or the game under them.
 
 ## Changing the panel size

@@ -1551,7 +1551,8 @@ script:
   # A black sheet goes up behind the cards there, so nothing of the game
   # shows above or below one. Each card script runs this after its own
   # change. The game carries on underneath and is whole again when the last
-  # card comes down; a celebration stays over the sheet and the cards.
+  # card comes down. A celebration moves itself to the front when it starts
+  # (gd_update), so it plays over the sheet as it does over a card.
   - id: gd_card_back
     then:
       - lambda: |-
@@ -1563,22 +1564,10 @@ script:
             for (lv_obj_t *card : {id(tt_gdcard), id(tt_msg), id(tt_top25), id(tt_golf), id(tt_news), id(tt_season)})
               up = up || !lv_obj_is_hidden(card);
           }
-          if (!up) {
-            if (!lv_obj_is_hidden(back))
-              lv_obj_set_hidden(back, true);
-            return;
-          }
-          if (lv_obj_is_hidden(back)) {
-            // Under the cards that are up: each one moved itself to the front.
-            lv_obj_move_foreground(back);
-            for (lv_obj_t *card : {id(tt_gdcard), id(tt_msg), id(tt_top25), id(tt_golf), id(tt_news), id(tt_season)}) {
-              if (!lv_obj_is_hidden(card))
-                lv_obj_move_foreground(card);
-            }
-            lv_obj_set_hidden(back, false);
-          }
-          if (!lv_obj_is_hidden(id(tt_splash)))
-            lv_obj_move_foreground(id(tt_splash));
+          // The sheet keeps its place in the page's order: over the game, the
+          // score banner and the no-game card, under every card above.
+          if (lv_obj_is_hidden(back) == up)
+            lv_obj_set_hidden(back, !up);
 
   # The weather card (components/gameday/weather.h), from the board's last
   # update: the icon and the temperature now, today's high and low, the
@@ -2726,7 +2715,8 @@ lvgl:
                         styles: ["tt_st_status_text"]
 
         # The black sheet behind the cards below on a 128x128 screen with one
-        # big game (gd_card_back).
+        # big game (gd_card_back). It goes here in the order, after everything
+        # it covers and before the cards, and nothing moves it.
         - obj:
             id: tt_card_back
             scrollbar_mode: "OFF"
