@@ -560,6 +560,8 @@
     {"name": "golf your golfer alone", "set": [["golfscenes", "golfer"]], "expect": {"golfscenes": "golfer"}},
     {"name": "golf no scene is refused", "start": {"golfscenes": "board"}, "set": [["golfscenes", ""]], "expect": {"golfscenes": "board"}},
     {"name": "ufc the main card", "set": [["ufccards", "maincard"]], "expect": {"ufccards": "maincard"}},
+    {"name": "pfl starts off, and its fight cards leave the UFC's alone", "if": "PFL", "set": [["pflcards", "all"]], "expect": {"ufccards": "main", "pflcards": "all"}},
+    {"name": "pfl a choice the panel doesn't have is refused", "if": "PFL", "set": [["pflcards", "title"]], "expect": {"pflcards": "off"}},
     {"name": "ufc a choice the panel doesn't have is refused", "start": {"ufccards": "off"}, "set": [["ufccards", "title"]], "expect": {"ufccards": "off"}},
     {"name": "ufc two fighters, with fight cards off", "set": [["ufccards", "off"], ["ufcfighters", "4285679:Israel Adesanya,4300149:Roman Kopylov"]], "expect": {"ufccards": "off", "ufcfighters": "4285679:Israel Adesanya,4300149:Roman Kopylov"}},
     {"name": "ufc a fighter twice is followed once", "set": [["ufcfighters", "4285679:Israel Adesanya,4285679:Izzy"]], "expect": {"ufcfighters": "4285679:Israel Adesanya"}},

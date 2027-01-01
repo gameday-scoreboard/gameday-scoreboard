@@ -23,7 +23,7 @@ TEST_PROGRAMS += build/test_clock_looks
 # The media library's store (media_store.cpp).
 TEST_PROGRAMS += build/test_media_store build/test_media_store_asan
 # The board for a racing series with the order alone (racing_board.h).
-TEST_PROGRAMS += build/test_nascar build/test_indycar
+TEST_PROGRAMS += build/test_nascar build/test_indycar build/test_pfl
 # Two or four games on one screen
 TEST_PROGRAMS += build/test_game_tiles build/test_games_view build/test_games_board build/test_games_feed
 # Shared storage (components/storage_area) and the Waveshare flash map.
@@ -187,6 +187,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_nascar
 	./build/test_indycar
 	./build/test_ufc
+	./build/test_pfl
 	./build/test_golf_scores
 	./build/test_golf_leaderboard
 	./build/test_preview
@@ -443,6 +444,12 @@ build/test_moved_settings: test_moved_settings.cpp ../components/gameday/moved_s
 build/test_ufc: test_ufc.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_ufc.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# PFL's fights on the UFC page (fight_night.h), empty while it is off.
+# --frames DIR saves each frame as a picture.
+build/test_pfl: test_pfl.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_pfl.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # One golfer's rounds, hole scores, country and thru (golf_scores.h), on
 # golfers cut from recorded ESPN golf scoreboards.
