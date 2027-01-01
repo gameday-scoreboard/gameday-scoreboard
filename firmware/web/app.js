@@ -7321,7 +7321,7 @@ const homeColleges = (state) => {
   // frames as they show, which costs the clip's own length; a seek per frame
   // decodes from the last key frame every time (about half a second a frame for
   // a 1080p clip in Chrome), so it is only for a browser that can't say when a
-  // frame shows, or a play that stalls.
+  // frame shows, a play that stalls, or a tab that isn't showing.
   const clipFrames = async (v, from, n, draw, grab, stop) => {
     await clipSeek(v, from);
     draw();
@@ -7410,8 +7410,9 @@ const homeColleges = (state) => {
     const len = CLIP_LENS.filter((s) => s <= Math.max(1, Math.ceil(dur)));
     q("len").innerHTML = len.map((s) => `<option value="${s}">${s} s</option>`).join("");
     q("len").value = String(Math.min(3, len[len.length - 1]));
-    // One GIF at a time: one being made stops at its next frame when a
-    // newer one is asked for, and the newer one starts after it.
+    // One GIF at a time: one being made stops within a tenth of a second, or
+    // at its next seek, when a newer one is asked for, and the newer one
+    // starts after it.
     let busy = Promise.resolve(), wait = 0;
     // A change drops the GIF made before it and stops one being made, so Add
     // can't send the old one.
