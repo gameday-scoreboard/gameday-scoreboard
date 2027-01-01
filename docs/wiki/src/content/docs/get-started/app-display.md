@@ -110,7 +110,7 @@ With **After the game** on **Show effects**, a **Holiday effects** switch shows 
 
 ## Flights
 
-**Flights** has the device page's Flights settings: **Within**, **Facing**, **ADS-B receiver** and **adsb.lol key**, and a line that says what the page is doing, like **8 planes nearby, from adsb.lol, read 20 s ago** (see [Setting it up](/using/flights/#setting-it-up)). Once a key is saved, the app shows only **Key saved**, with **Clear**. With no town set, **Set your town in Weather first** opens **Weather**. When the panel is on **Flights**, the same line shows under **Showing**. It shows once the panel runs firmware with the Flights page.
+**Flights** has the device page's Flights settings: **Within**, **Facing**, **ADS-B receiver** and **adsb.lol key**, and a line that says what the page is doing, like **8 planes nearby, from adsb.lol, read 20 s ago** (see [Setting it up](/using/flights/#setting-it-up)). Once a key is saved, the app shows only **Key saved**, with **Clear**. With no town set, **Set your town in Weather first** opens **Weather**. When the panel is on **Flights**, the same line shows under **Showing**. On iPhone it is at the top of **Home**, under the board. It shows once the panel runs firmware with the Flights page.
 
 :::note[Coming in the next app update]
 On Android, a receiver address or key longer than 63 characters gets **Too long for the panel (63)** and isn't sent. On iPhone, the app says the address or key is too long, and doesn't send it either.
