@@ -28,19 +28,11 @@ If the check can't reach the update server, the page says **Could not reach the 
 
 If the panel reaches the server but can't verify it's the real one, it installs nothing and the page says **Couldn't verify the update server, so nothing was installed.** See [The device page says it couldn't verify a server](/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server).
 
-In the Game Day app on iPhone, the update section is in **Settings > Device**, in the **Panel** box: **Check for updates**, the line with what the panel found, **Install updates automatically** and **Follow beta**.
-
-<img src="/updates/app-iphone-device.png" alt="The Game Day app on an iPhone, on Settings > Device. The Panel box shows the nickname Game room, the address and name, Firmware v2026.12.1, a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off." width="560" height="1218" style="width:280px;max-width:100%;height:auto;border-radius:6px">
-
-On Android, the update section has a page of its own: tap **Updates** on the **Device** tab. The row shows the version the panel runs, with **automatic** after it while **Install updates automatically** is on. The page has **Check for updates**, the line with what the panel found, **Install updates automatically** and **Follow beta**.
+In the Game Day app, the update section has a page of its own: tap **Updates** on the **Device** tab. The row shows the version the panel runs, with **automatic** after it while **Install updates automatically** is on. The page has **Check for updates**, the line with what the panel found, **Install updates automatically** and **Follow beta**.
 
 <img src="/updates/app-android-updates.png" alt="The Updates page of the Game Day app on an Android phone: a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off." width="440" height="978" style="width:280px;max-width:100%;height:auto;border-radius:6px">
 
-:::note[Coming in the next app update]
-On iPhone, the update section gets the same page of its own, under **Updates** on the **Device** tab.
-
 <img src="/updates/app-iphone-updates.png" alt="The Updates page of the Game Day app on an iPhone: Firmware v2026.12.1, a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off. The Device tab is picked at the bottom." width="440" height="957" style="width:280px;max-width:100%;height:auto;border-radius:6px">
-:::
 
 ## Update ready on the ticker
 
@@ -100,8 +92,10 @@ In the Game Day app, **Follow beta** is the last switch of the update section, u
 
 After the panel updates to a new beta, the device page shows a **New beta** box with what's new and a few things to try. **Got it** closes it, and it comes up once for each beta in each browser. **Something's broken** opens **Report a problem**. The box needs the internet, and panels with **Follow beta** off never show it.
 
+On iPhone, the app shows the same **New beta** list the first time you open it on a panel that updated to a new beta. It comes up once for each beta on each phone. **Something's broken** opens **Report a problem** under **App**.
+
 :::note[Coming in the next app update]
-On iPhone and Android, the app shows the same **New beta** list the first time you open it on a panel that updated to a new beta. It comes up once for each beta on each phone. **Something's broken** opens **Report a problem** under **App**.
+The Android app shows the **New beta** list too.
 :::
 
 A beta carries the number of the release it's building toward, then `-beta.` and a build number: 2026.12.2-beta.3260 is build 3260, a beta of 2026.12.2. The build number keeps counting up from one beta to the next and never starts over at 1, so a big number is normal, and a later beta always has a bigger one. Turn **Follow beta** off and the panel stays on its beta until that release comes out, then installs it like any update.
