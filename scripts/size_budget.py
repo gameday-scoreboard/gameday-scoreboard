@@ -58,9 +58,12 @@ or a figure over its ceiling.
                                    [--base-budget <budget.json>] [--approvals <dir>]
                                    [--absent-ok <build,...>] [--report <out.json>]
                                    [--change-base <commit>]
-        Every *.json under the sizes dir against the budget. --base adds the
-        growth rules against the base branch's figures, --base-budget the
-        ceiling raise rules against the base branch's budget.json, --approvals a
+        Every *.json under the sizes dir against the budget. --base gives
+        the base branch's figures, for the growth columns and the JSON growth
+        limit. --base-budget, the base branch's budget.json, is what makes it
+        a pull request's check: it turns on every approval rule (flash and
+        RAM growth against --base, a raised ceiling or allowance), so a local
+        run with --base alone passes growth CI would ask about. --approvals is a
         folder of the pull request's commit statuses (one JSON file per
         commit, newest first by file name). --absent-ok names builds that may
         have no figures, like the ones a pull request into dev skips.
