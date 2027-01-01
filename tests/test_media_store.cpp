@@ -1059,12 +1059,26 @@ static void test_pin() {
   CHECK(lib_pin_step(in) == LibPin::TURNS);  // Show between games off
   in.on = true;
   CHECK(lib_pin_step(in) == LibPin::HOLD);   // a game on
-  in.shown = true;                           // a turn's picture is up when the game starts: not the pin's to take down
-  CHECK(lib_pin_step(in) == LibPin::HOLD);
+  in.shown = true;                           // a turn's picture still up as the game starts comes down
+  CHECK(lib_pin_step(in) == LibPin::DOWN);
   in.shown = false;
   in.idle = true;
   in.next_id = 91;
+  CHECK(lib_pin_step(in) == LibPin::SHOW);   // never asked for: no wait before the first try
+  // Asked for and not up: its file didn't load. The next try waits
+  // kLibPinRetryMs (10 s, by hand), so a bad file isn't read on every tick.
+  in.up = true;
+  in.asked_ms = 250;
+  CHECK(lib_pin_step(in) == LibPin::WAIT);
+  in.asked_ms = 9999;
+  CHECK(lib_pin_step(in) == LibPin::WAIT);
+  in.asked_ms = 10000;
   CHECK(lib_pin_step(in) == LibPin::SHOW);
+  in.idle = false;                           // a game starts while it waits
+  in.asked_ms = 250;
+  CHECK(lib_pin_step(in) == LibPin::HOLD);
+  in.idle = true;
+  in.asked_ms = 60000;
   // Up: it stays for its time, and alone it stays for another.
   in.up = in.shown = true;
   in.shown_id = 91;
@@ -1083,9 +1097,18 @@ static void test_pin() {
   CHECK(lib_pin_step(in) == LibPin::DOWN);
   in.shown = false;
   CHECK(lib_pin_step(in) == LibPin::HOLD);
-  // Show now went over it and is done (the card's picture is gone): back up.
+  // Show now went over it and is done (the card's picture is gone): back up,
+  // with no wait, as it was asked for long before.
   in.idle = true;
   CHECK(lib_pin_step(in) == LibPin::SHOW);
+  // A turn's picture is up when one is pinned: the pinned one takes its place.
+  in.up = false;
+  in.shown = true;
+  in.shown_id = 90;
+  in.up_ms = 500;
+  CHECK(lib_pin_step(in) == LibPin::SHOW);
+  in.up = true;
+  in.shown = false;
   // Unpinned, or Show between games off, while it is up: down, and the turns go on.
   in.shown = true;
   in.pinned = false;

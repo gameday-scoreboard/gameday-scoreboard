@@ -379,8 +379,9 @@ struct LibWin {
 enum class LibPin : uint8_t {
   TURNS,  // nothing pinned: the pictures take their turns
   HOLD,   // one is pinned, and a game, a page, another card or a message that holds the board has the screen
-  DOWN,   // the pinned picture comes down: for one of those, or it isn't pinned any more
+  DOWN,   // the card's picture comes down: for one of those, or it isn't pinned any more
   KEEP,   // it stays up
+  WAIT,   // it was asked for a moment ago and isn't up: its file didn't load, and the next try waits
   AGAIN,  // the only one pinned: its time is up, and it stays for another
   SHOW,   // put next_id up
 };
@@ -394,20 +395,28 @@ struct LibPinIn {
   uint32_t page_ms{0};  // its time on screen (lib_page_ms)
   uint32_t next_id{0};  // the next pinned picture after the last one up (lib_next_with)
   uint32_t shown_id{0};
+  uint32_t asked_ms{0};  // since a pinned picture was last asked for (SHOW)
 };
+// Before a pinned picture that didn't load is tried again. Without it a file
+// that won't load would be read again four times a second.
+constexpr uint32_t kLibPinRetryMs = 10 * 1000;
 // A pinned picture has the picture card for as long as the screen is idle,
 // in place of the turns. Several pinned ones take turns, a stint each.
 inline LibPin lib_pin_step(const LibPinIn &in) {
   if (!in.pinned || !in.on)
     return !in.up ? LibPin::TURNS : in.shown ? LibPin::DOWN : LibPin::HOLD;
+  // A turn's picture still up comes down here too: nothing else takes it
+  // down while one is pinned.
   if (!in.idle)
-    return in.up && in.shown ? LibPin::DOWN : LibPin::HOLD;
+    return in.shown ? LibPin::DOWN : LibPin::HOLD;
   if (in.up && in.shown) {
     if (in.up_ms < in.page_ms)
       return LibPin::KEEP;
     if (in.next_id == in.shown_id)
       return LibPin::AGAIN;
   }
+  if (in.up && !in.shown && in.asked_ms < kLibPinRetryMs)
+    return LibPin::WAIT;
   return LibPin::SHOW;
 }
 

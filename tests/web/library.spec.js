@@ -819,7 +819,7 @@ test("Pin as the idle screen is a switch on the sheet, and pinned pictures get a
   await pin.click();
   await expect(pin).toHaveAttribute("aria-checked", "true");
   await expect(tiles.nth(1)).toHaveText("Between games, Pin as the idle screen");
-  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "33" });
+  await expect.poll(async () => (await libPosts(request)).at(-1)?.q).toEqual({ set: "101", r: "33" });
   await expect.poll(async () => (await libDoc(request)).items[1]).toMatchObject({ r: 33 });
   await page.keyboard.press("Escape");
   await tab(page, "display");

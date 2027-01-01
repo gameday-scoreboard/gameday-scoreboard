@@ -48,6 +48,7 @@ struct GamedayComponent::LibView {
   ::espn::LibWin win;       // After your team wins: the win a picture waits to follow
   ::espn::LibTime time;     // A time of day: the minute whose pictures are next
   uint32_t pin_id{0};       // Pin as the idle screen: the pinned picture whose stint came last
+  uint32_t pin_ms{0};       // when it was asked for
   bool pin_up{false};       // the picture card's picture is a pinned one, up as the idle screen
 };
 
@@ -211,7 +212,8 @@ bool GamedayComponent::library_now_(uint32_t id, bool rot) {
   // place: it has the next turn, as when its turn ends before it is in.
   if (v->load.active() && !v->load_now) {
     ESP_LOGI(TAG, "Picture %u: its turn gave way to Show now", (unsigned) v->load.it.id);
-    v->last_id = v->prev_id;
+    if (!v->pin_up)  // a pinned picture never moved the turns on
+      v->last_id = v->prev_id;
   }
   v->load.clear();
   v->load_now = true;
@@ -542,10 +544,12 @@ void GamedayComponent::library_tick_() {
   pi.page_ms = this->pictures_.page_ms();
   pi.next_id = pin.id;
   pi.shown_id = this->pic_shown_ ? this->pictures_.shown_id() : 0;
+  pi.asked_ms = now - v->pin_ms;
   switch (::espn::lib_pin_step(pi)) {
     case ::espn::LibPin::TURNS:
       break;
     case ::espn::LibPin::KEEP:
+    case ::espn::LibPin::WAIT:
       return;
     case ::espn::LibPin::AGAIN:
       this->pic_since_ms_ = now;
@@ -554,13 +558,15 @@ void GamedayComponent::library_tick_() {
       v->pin_up = false;
       return;
     case ::espn::LibPin::DOWN:
+      if (v->pin_up)  // else a turn's picture, up when one was pinned with the board busy
+        ESP_LOGI(TAG, "Idle screen: down, %s", pi.pinned && pi.on ? "something else has the board" : "nothing pinned now");
       v->pin_up = false;
-      ESP_LOGI(TAG, "Idle screen: down, %s", pi.pinned && pi.on ? "something else has the board" : "nothing pinned now");
       this->library_hide_();
       return;
     case ::espn::LibPin::SHOW:
       v->pin_up = true;
       v->pin_id = pin.id;
+      v->pin_ms = now;
       ESP_LOGI(TAG, "Idle screen: \"%s\" (%u)", pin.name, (unsigned) pin.id);
       this->library_show_(pin);
       return;
