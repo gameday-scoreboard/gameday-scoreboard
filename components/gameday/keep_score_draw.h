@@ -425,14 +425,6 @@ inline KeepWinShow keep_win_show(const CelebPlan &plan) {
 // The flash is still up `since_ms` after the win.
 inline bool keep_flash_up(uint32_t since_ms) { return since_ms < kCelebFlashMs; }
 
-// The Subtle flash on the screen: whether one is up, when it began and its
-// color. `on` says so by itself, so a flash may begin at millisecond 0.
-struct KeepWinFlash {
-  bool on{false};
-  uint32_t start_ms{0};
-  uint32_t rgb{0};
-};
-
 // What one pass of the screen does about the win. `was_won` is the winner's
 // side + 1 as of the pass before, 0 while a game was on.
 //   CONFETTI, FLASH  a side has just won, or points at the buzzer handed the
