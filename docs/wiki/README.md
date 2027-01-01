@@ -66,7 +66,7 @@ Images go in `src/assets/` and are pulled in with a relative Markdown image link
 
 ## Publishing
 
-The site is published to docs.gameday-scoreboard.com by GitHub Pages in the [gameday-scoreboard/docs](https://github.com/gameday-scoreboard/docs) repo. Its Publish workflow checks this repo every 15 minutes and deploys the site when its pages have moved. It publishes `docs-current` while that branch has everything `main` has, and `main` otherwise, so what is live describes what customers run. Nothing is edited over there. Here, a pull request that touches `docs/wiki/`, a page in `docs/site/` or `CHANGELOG.md` builds the site and checks its links through the Docs workflow (`.github/workflows/docs.yml`).
+The site is published to docs.gameday-scoreboard.com by GitHub Pages in the [gameday-scoreboard/docs](https://github.com/gameday-scoreboard/docs) repo. Its Publish workflow checks this repo every 15 minutes and deploys the site when its pages have moved. It publishes `docs-current` while that branch has everything `main` has. Otherwise it publishes `main` with the `docs-current` fixes that `main` lacks on top, so what is live describes what customers run and an early fix stays live. Nothing is edited over there. Here, a pull request that touches `docs/wiki/`, a page in `docs/site/` or `CHANGELOG.md` builds the site and checks its links through the Docs workflow (`.github/workflows/docs.yml`).
 
 A pull request into `dev` that changes `firmware/` or `components/` must also change a page under `src/content/docs/`, or say why not on a line of the PR description: `No owner-visible change, no docs: <why>`. The reviewer checks that claim. The Docs updated workflow (`.github/workflows/docs-check.yml`) enforces that.
 
@@ -78,6 +78,15 @@ Most docs changes go live with the next release. `docs-current` is `main` plus t
 2. Check that every line is true for the released firmware, and copy the fix to `docs-current` with `git cherry-pick -x <commit on dev>`. The `-x` line tells the publisher whether a release has the fix.
 3. Put it up right away. For this site, run Publish by hand in the docs repo. For install.gameday-scoreboard.com, run the Site workflow by hand on `main` in this repo: it takes `docs/site/` from `docs-current` and everything else from `main` and the latest release. Then look at the page: the workflow checks that the firmware is live, not the words.
 
-Don't merge a page fix straight into `main`. That leaves `docs-current` behind, and both sites go back to `main` without the early fixes until the branch has caught up.
+Don't merge a page fix straight into `main`: it goes to `dev` and then onto `docs-current`, as above. When a page does reach `main` between releases (a legal page, a store link), `docs-current` is behind, and the two sites differ:
 
-A release needs nothing from this branch: `main` moves ahead and the publisher goes back to it. If a fix to either site that was live isn't in the release, the next Publish run in the docs repo fails and names it, within about 15 minutes. A Site run does too. Before the next early fix, start the branch again from `main` (`git push --force-with-lease origin origin/main:docs-current`) and copy over any fix the release missed. Never merge `docs-current` into another branch.
+- This site keeps its early fixes. The publisher builds `main` and copies each `docs-current` fix that `main` lacks on top.
+- install.gameday-scoreboard.com goes back to `main`'s pages, without the early fixes to `docs/site/`, and its Site run fails and names them.
+
+So bring the branch up to date the same day, as in the last paragraph here: start it again from `main`, copy each fix over again with `git cherry-pick -x <commit on dev>`, then run Publish in the docs repo and the Site workflow on `main`.
+
+A release needs nothing from this branch: `main` moves ahead and the publisher builds it. A fix the release has is left to the release. A fix to this site that the release lacks stays live, copied on top; a fix to install.gameday-scoreboard.com doesn't, and the next Site run fails and names it.
+
+One case needs hands. A fix that no longer applies on top of `main`, because the release or the merge rewrote the same lines, can't be kept. The Publish run that finds it publishes the rest and fails, naming the fix, and every run after it fails too, every 15 minutes, until the branch is started again from `main` with that fix written for the page as it is now. The live site's `/version.txt` lists what it is without.
+
+Before the next early fix, start the branch again from `main` (`git push --force-with-lease origin origin/main:docs-current`) and copy over any fix the release missed. Never merge `docs-current` into another branch.
