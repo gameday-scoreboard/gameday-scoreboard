@@ -75,8 +75,9 @@ script:
   # run, a play) jumps straight to its line.
   #
   # Basketball's lines (story_rows.h) take the bottom row too: the team's
-  # name in its color and the story here, the detail under it in the
-  # ticker's place. A notice in the ticker keeps that row.
+  # name in its color and the play or the story here, the detail under it
+  # in the ticker's place. A play is the only line until the next one, but
+  # for a story's one turn after it. A notice in the ticker keeps that row.
   - id: gd_row_show
     then:
       - lambda: |-

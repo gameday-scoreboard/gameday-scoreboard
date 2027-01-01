@@ -394,34 +394,46 @@ class Story {
     snprintf(this->play_.text, sizeof(this->play_.text), "%s", shot ? "at the line" : p.what);
     // One line for the trip, "Blair 1 of 2": made, of those shot so far.
     // Counted only when the panel read every one of them; else the shot alone
-    // ("Blair makes the 2nd").
-    std::string a = p.detail;
-    if (shot && this->ft_known_ && this->ft_side_ == p.side)
-      a = (p.who[0] == '\0' ? std::string() : std::string(p.who) + " ") + std::to_string(this->ft_made_) + " of " +
-          std::to_string(this->ft_shot_);
+    // ("Blair makes the 2nd"). Into buffers: this runs on every read.
+    char base[56], out[56]{};
+    snprintf(base, sizeof(base), "%s", p.detail);
+    if (shot && this->ft_known_ && this->ft_side_ == p.side) {
+      char count[64];
+      snprintf(count, sizeof(count), "%s%s%d of %d", p.who, p.who[0] == '\0' ? "" : " ", this->ft_made_, this->ft_shot_);
+      if (row_glyphs(count) <= kRowChars)
+        snprintf(base, sizeof(base), "%.55s", count);
+    }
     // What the basket did to the lead, while the score is still the one it
-    // made: "Hallock, MSU leads by 1", "Hallock, tied at 24".
-    std::string b, c, d;
-    const bool noted = p.basket && key == this->note_key_ && this->note_ != 0 && g.team_score == this->t_ &&
-                       g.opp_score == this->o_ && this->t_ + this->o_ == this->note_total_;
-    if (noted) {
-      const std::string &abbr = p.side == 1 ? g.team_abbr : g.opp_abbr;
-      const std::string by = std::to_string(abs(this->t_ - this->o_)), at = std::to_string(this->t_);
-      const std::string lead = this->note_ == 1 ? "tied at " + at : abbr + " leads by " + by;
-      const std::string who = shot ? a : std::string(p.who);
-      b = who.empty() ? "" : who + ", " + lead;
-      c = who.empty() || this->note_ == 1 ? "" : who + ", " + abbr + " by " + by;
+    // made: "Hallock, MSU leads by 1", "Hallock, tied at 24". The longest
+    // form that fits the row, down to the lead alone.
+    if (p.basket && key == this->note_key_ && this->note_ != 0 && this->t_ + this->o_ == this->note_total_) {
+      const char *abbr = (p.side == 1 ? g.team_abbr : g.opp_abbr).c_str(), *who = shot ? base : p.who;
+      const int by = abs(this->t_ - this->o_);
+      char lead[40], brief[40]{}, form[3][128]{};
+      if (this->note_ == 1) {
+        snprintf(lead, sizeof(lead), "tied at %d", this->t_);
+      } else {
+        snprintf(lead, sizeof(lead), "%.12s leads by %d", abbr, by);
+        snprintf(brief, sizeof(brief), "%.12s by %d", abbr, by);
+      }
+      if (who[0] != '\0') {
+        snprintf(form[0], sizeof(form[0]), "%s, %s", who, lead);
+        if (brief[0] != '\0')
+          snprintf(form[1], sizeof(form[1]), "%s, %s", who, brief);
+      }
       if (!shot) {
-        d = lead;
-        d[0] = (char) toupper((unsigned char) d[0]);
+        snprintf(form[2], sizeof(form[2]), "%s", lead);
+        form[2][0] = (char) toupper((unsigned char) form[2][0]);
+      }
+      for (const auto &f : form) {
+        if (f[0] != '\0' && row_glyphs(f) <= kRowChars) {
+          snprintf(out, sizeof(out), "%.55s", f);
+          break;
+        }
       }
     }
-    char out[56];
-    fit_row(out, b, c, d);
     this->play_.value = out[0] != '\0' ? 1 : 0;
-    if (out[0] == '\0')
-      fit_row(out, a, p.detail);
-    snprintf(this->play_.detail, sizeof(this->play_.detail), "%s", out);
+    snprintf(this->play_.detail, sizeof(this->play_.detail), "%s", out[0] != '\0' ? out : base);
   }
 
   // One more free throw of a trip to the line: how many went in, known only

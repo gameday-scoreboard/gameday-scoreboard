@@ -1,0 +1,1 @@
+- new: 🏀 Basketball on a 128-wide board shows every play, misses, rebounds and fouls too, and keeps it up until the next one. Scorers, team stats and the win chance wait for a timeout
