@@ -1234,8 +1234,8 @@ void test_restore_during_hours() {
   const LeagueMask kids_sports[kListMax] = {league_bit(League::NBA)};
   std::vector<ListDef> lists = parse_lists("Football=nfl:6,@lg", 16);
   SCHECK(lists[0].keep_leagues, "@lg isn't the token for the sports it had");
-  SCHECK(list_leagues_after(lists, 0, {"Kids"}, kids_sports, true) == 0, "Football got Kids' sports");
-  SCHECK(list_leagues_after(lists, 0, {"Kids"}, kids_sports) == kids_sports[0], "a rename lost its sports");
+  SCHECK(list_leagues_after(lists[0], {"Kids"}, lists_posted(lists), kids_sports, true) == 0, "Football got Kids' sports");
+  SCHECK(list_leagues_after(lists[0], {"Kids"}, lists_posted(lists), kids_sports) == kids_sports[0], "a rename lost its sports");
 }
 
 int main() {

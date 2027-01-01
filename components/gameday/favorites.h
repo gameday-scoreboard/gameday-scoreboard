@@ -58,6 +58,17 @@ inline bool fav_read_due(bool missing, uint32_t fetched_ms, uint32_t now, uint32
 // game for days, and every read of it would be one the owner never sees.
 static const uint32_t kFavDarkRetryMs = 15u * 60u * 1000u;
 
+// How long after a try a favorite with no next game is read again: lit_ms on
+// the Scoreboard. A picked page waits as long as a dark screen, there and in
+// watch_owed_: due sooner, a team ESPN won't answer for took every read that
+// another favorite's start, which may have moved, was owed. A read or two that
+// failed (fails, in a row) may be the Wi-Fi's doing: those are tried again
+// after lit_ms there too.
+inline uint32_t fav_retry_ms(bool dark, bool picked, uint32_t lit_ms, uint8_t fails) {
+  const bool quick = fails != 0 && fails <= 2;
+  return dark || (picked && !quick) ? kFavDarkRetryMs : lit_ms;
+}
+
 // Of two favorites with a team read due, whether the one tried at a goes
 // before the one tried at b (fetched_ms, 0 for never). A picked page reads
 // one a minute, so in list order a team whose read is always due again (no
@@ -73,6 +84,11 @@ inline bool fav_tried_before(uint32_t a, uint32_t b, uint32_t now) {
 inline bool fav_cup_first(bool picked, bool cup, uint32_t fetched_ms, uint32_t now) {
   return picked && cup && fetched_ms != 0 && now - fetched_ms < kFavDarkRetryMs;
 }
+
+// How long after its kickoff a game with no start time can still start. That
+// kickoff is midnight Eastern on its day (tbd_day_epoch), and a late one can
+// start after the next midnight.
+static const int64_t kFavTbdLateS = 30 * 3600;
 
 // What the panel has read about a favorite's game.
 struct FavRead {
@@ -94,7 +110,7 @@ inline bool fav_known(const FavRead &r, uint32_t now_ms, int64_t now, uint32_t r
   if (!r.answered || r.no_game || r.part || (r.over && !r.same_final) ||
       now_ms - r.answered_ms >= refresh_ms + 30u * 60u * 1000u)
     return false;
-  return !r.tbd || r.kickoff - now > 24 * 3600 || now - r.kickoff > 24 * 3600;
+  return !r.tbd || r.kickoff - now > 24 * 3600 || now - r.kickoff >= kFavTbdLateS;
 }
 
 // How long until the team is read again when its page still names the final it
@@ -282,14 +298,12 @@ inline bool fav_idle_ok(const FavGame &g, int64_t now, const FavRules &r, bool t
 // from the board's own polls, so a start that is set, moved up or missing is
 // seen: every hour in the day before the listed start, every 15 minutes on the
 // day of a game with no start time yet, which nothing else tells apart from
-// one under way. 0 is never: the team's six-hour read is enough. A TBD game's
-// kickoff is midnight Eastern on its day (tbd_day_epoch); a late one can start
-// after the next midnight.
+// one under way. 0 is never: the team's six-hour read is enough.
 inline uint32_t fav_look_every_ms(GameState state, int64_t kickoff, bool time_tbd, int64_t now) {
   if (state != GameState::PRE || kickoff <= 0)
     return 0;
   if (time_tbd)
-    return now >= kickoff && now - kickoff < 30 * 3600 ? 15u * 60u * 1000u : 0;
+    return now >= kickoff && now - kickoff < kFavTbdLateS ? 15u * 60u * 1000u : 0;
   return kickoff - now < 24 * 3600 ? 60u * 60u * 1000u : 0;
 }
 
@@ -641,6 +655,15 @@ inline int live_fav_side(uint8_t league, uint32_t team, const std::vector<FavRef
   g.league = league;
   g.away_id = team;
   return live_fav_rank(g, favs);
+}
+
+// How many of the games are a favorite's: with fewer than two, Alternate has
+// no other to move to and a favorite's game stays (take_over_pick).
+inline int live_fav_games(const LiveList &live, const std::vector<FavRef> &favs) {
+  int n = 0;
+  for (const LiveGame &g : live)
+    n += live_fav_rank(g, favs) >= 0;
+  return n;
 }
 
 // The live game to lock onto, as an index into live, or -1 to leave the pick

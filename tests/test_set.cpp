@@ -130,8 +130,9 @@ struct Settings {
   uint32_t leaderboards{0};  // the leaderboards blob, a bit per League (leaderboards.h)
   // The Flights page (flights.h): its distance step, facing, receiver and
   // adsb.lol key, which the state gives back only as flkey_set.
-  int flrad{kFlRadiusDefault}, flface{0}, fllook{0}, flrare{0}, flkind{0}, flempty{0};
+  int flrad{kFlRadiusDefault}, flface{0}, fllooks{kFlAllLooks}, flside{0}, flrare{0}, flkind{0}, flempty{0};
   bool fliss{true};
+  int flevery{kFlEveryDefault};
   std::string flrx, flkey;
   std::string wxkeys[kWxSrcs];  // by source; as flkey, only wxkey_set comes back
   // The F1 page (racing_settings.h): its scenes as bits, moments, the
@@ -145,6 +146,7 @@ struct Settings {
 #endif
   // The golf page (golf_settings.h): its scenes as bits.
   int golfscenes{kGolfAllScenes};
+  int golflook{0};
   bool golfmoments{true};
   UfcFollow ufc{};
   int msgevery{kMsgEveryDefault};
@@ -315,8 +317,13 @@ void load(Settings &s, JsonObjectConst o) {
   num("wxsrc", s.wxsrc);
   num("clklook", s.clklook);
   num("flrad", s.flrad);
+  num("flevery", s.flevery);
   num("flface", s.flface);
-  num("fllook", s.fllook);
+  if (o["fllook"].is<int>())
+    s.fllooks = fl_looks_of_pick((uint8_t) o["fllook"].as<int>());
+  if (o["fllooks"].is<const char *>())
+    s.fllooks = fl_looks_from(o["fllooks"].as<const char *>());
+  num("flside", s.flside);
   num("games", s.games);
   num("gameslook", s.gameslook);
   num("flrare", s.flrare);
@@ -325,6 +332,7 @@ void load(Settings &s, JsonObjectConst o) {
   if (o["fliss"].is<bool>())
     s.fliss = o["fliss"].as<bool>();
   num("f1look", s.f1look);
+  num("golflook", s.golflook);
   if (o["flrx"].is<const char *>())
     s.flrx = o["flrx"].as<const char *>();
   if (o["f1scenes"].is<const char *>())
@@ -565,7 +573,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       for (size_t n = 0; n < defs.size(); n++) {
         const ListDef &d = defs[n];
         s.lists.push_back({d.name, list_mask(d.teams, before), d.opt, d.mark,
-                           list_leagues_after(defs, n, old_names, old_leagues)});
+                           list_leagues_after(defs[n], old_names, lists_posted(defs), old_leagues)});
         if (!active.empty() && d.name == active)
           s.list = (int) s.lists.size();
       }
@@ -764,11 +772,14 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     }
     case SetKind::FL_RADIUS: s.flrad = op.value; break;
     case SetKind::FL_FACE: s.flface = op.value; break;
-    case SetKind::FL_LOOK: s.fllook = op.value; break;
+    case SetKind::FL_LOOK: s.fllooks = fl_looks_of_pick((uint8_t) op.value); break;
+    case SetKind::FL_LOOKS: s.fllooks = op.mask; break;
+    case SetKind::FL_SIDE: s.flside = op.value; break;
     case SetKind::FL_RARE: s.flrare = op.value; break;
     case SetKind::FL_KIND: s.flkind = op.value; break;
     case SetKind::FL_EMPTY: s.flempty = op.value; break;
     case SetKind::FL_ISS: s.fliss = op.on; break;
+    case SetKind::FL_EVERY: s.flevery = op.value; break;
     case SetKind::FL_RX: s.flrx = op.text; break;
     case SetKind::FL_KEY: s.flkey = op.text; break;
     case SetKind::F1_SCENES: s.f1scenes = op.mask; break;
@@ -782,6 +793,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::INDYCAR_DRIVER: board_driver_from(op.text, s.racer[board_at(SportUp::INDYCAR)]); break;
 #endif
     case SetKind::GOLF_SCENES: s.golfscenes = op.mask; break;
+    case SetKind::GOLF_LOOK: s.golflook = op.value; break;
     case SetKind::GOLF_MOMENTS: s.golfmoments = op.on; break;
     case SetKind::UFC_CARDS: s.ufc.cards = (uint8_t) op.value; break;
     case SetKind::UFC_FIGHTERS: ufc_fighters_from(op.text, s.ufc); break;
@@ -995,11 +1007,18 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["leaderboards"] = boards_text(s.leaderboards);
   doc["flrad"] = s.flrad;
   doc["flface"] = s.flface;
-  doc["fllook"] = s.fllook;
+  doc["fllook"] = fl_pick_of_looks((uint8_t) s.fllooks);
+  {
+    char looks[kFlLooksText];
+    fl_looks_text((uint8_t) s.fllooks, looks, sizeof(looks));
+    doc["fllooks"] = looks;
+  }
+  doc["flside"] = s.flside;
   doc["flrare"] = s.flrare;
   doc["flkind"] = s.flkind;
   doc["flempty"] = s.flempty;
   doc["fliss"] = s.fliss;
+  doc["flevery"] = s.flevery;
   doc["flrx"] = s.flrx;
   doc["flkey_set"] = !s.flkey.empty();
   {
@@ -1021,6 +1040,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
     char scenes[48];
     golf_scenes_text((uint8_t) s.golfscenes, scenes, sizeof(scenes));
     doc["golfscenes"] = scenes;
+    doc["golflook"] = s.golflook;
     doc["golfmoments"] = s.golfmoments;
     char fighters[kUfcFightersText];
     ufc_fighters_text(s.ufc, fighters, sizeof(fighters));
@@ -1113,9 +1133,10 @@ void test_fixture_cases() {
     SCHECK(status == (c["status"] | 200), "%s: status %d", name, status);
     SCHECK(why == (c["why"] | ""), "%s: why is \"%s\"", name, why.c_str());
     std::vector<SetOp> ops;
+    SetRequest request;
     for (const auto &p : kv) {
       SetOp op;
-      if (parse_set(p.first, p.second, op, kFavMax))
+      if (request.take(p.first, p.second, op, kFavMax))
         ops.push_back(op);
     }
     // apply_ops_: list= with lists= names the playlist playing after the change.
@@ -1418,6 +1439,10 @@ void test_parse_set() {
   SCHECK(!parse_set("golfscenes", "board,map", op, kFavMax), "golfscenes refuses an unknown scene");
   SCHECK(parse_set("golfscenes", "course,board", op, kFavMax) && op.mask == 0x05, "golfscenes the course map");
   SCHECK(parse_set("golfscenes", "holecam", op, kFavMax) && op.mask == 0x08, "golfscenes the hole cam alone");
+  SCHECK(parse_set("golflook", "2", op, kFavMax) && op.kind == SetKind::GOLF_LOOK && op.value == 2, "golflook 2 Broadcast");
+  SCHECK(parse_set("golflook", "0", op, kFavMax) && op.value == 0, "golflook 0 not picked");
+  SCHECK(!parse_set("golflook", "3", op, kFavMax), "golflook past the last is refused");
+  SCHECK(!parse_set("golflook", "spotlight", op, kFavMax), "golflook takes no name");
   SCHECK(parse_set("golfmoments", "0", op, kFavMax) && op.kind == SetKind::GOLF_MOMENTS && !op.on, "golfmoments 0");
 
   // What the UFC page follows
@@ -1439,7 +1464,7 @@ void test_parse_set() {
                  parse_set(key, "track", op, kFavMax) || parse_set(key, "board", op, kFavMax) ||
                  parse_set(key, "breaks", op, kFavMax) || parse_set(key, "game", op, kFavMax) ||
                  parse_set(key, "fav", op, kFavMax) || parse_set(key, "maincard", op, kFavMax) ||
-                 parse_set(key, "split", op, kFavMax);
+                 parse_set(key, "split", op, kFavMax) || parse_set(key, "3", op, kFavMax);
     SCHECK(known, "kSetKeys has %s but parse_set refuses every value", key);
   }
 }
@@ -1783,6 +1808,21 @@ void test_playlists() {
   SCHECK(list_place_after({"A", "B"}, {"A", "B"}, 0) == 0 && list_place_after({"A"}, {"A"}, 2) == 0 &&
              list_place_after({"A"}, {"A"}, -1) == 0 && list_place_after({}, {}, 1) == 0,
          "none, and numbers that aren't a playlist");
+  // Posting the playlists again: an edit of the one playing, or a pick
+  SCHECK(!lists_pick({"A", "B"}, {"A", "B"}, 1, -1), "its teams or sports changed");
+  SCHECK(!lists_pick({"A", "B", "C"}, {"A", "B", c_now_d}, 3, 3), "renamed, with list= naming it again");
+  SCHECK(!lists_pick({"A", "B", "C"}, {"A", "B", c_now_d}, 3, -1), "renamed, with no list=");
+  SCHECK(!lists_pick({"A", "B"}, {"A", "C"}, 2, -1), "renamed by an app that doesn't say so, with no list=");
+  SCHECK(!lists_pick({"A", "B"}, {"B", "A"}, 1, 2), "moved, with list= following it");
+  SCHECK(!lists_pick({"A", "B"}, {"B"}, 1, -1) && !lists_pick({"A", "B"}, {"B"}, 1, 0), "deleted while it played");
+  SCHECK(!lists_pick({"A"}, {"A", "B"}, 0, 0) && !lists_pick({"A"}, {"A", "B"}, 0, -1), "every favorite goes on playing");
+  SCHECK(!lists_pick({"A", "B"}, {"A"}, 1, 2), "list= names no playlist, so A goes on playing");
+  SCHECK(!lists_pick({"A"}, {"A"}, -1, -1), "a sport row goes on playing");
+  SCHECK(lists_pick({"A", "B"}, {"A", "B"}, 1, 2), "list= names another one");
+  SCHECK(lists_pick({"A", "B"}, {"A", "B"}, 1, 0), "list=0 picks every favorite");
+  SCHECK(lists_pick({"A"}, {"A"}, 0, 1), "every favorite played, and list= starts one");
+  SCHECK(lists_pick({"A"}, {"A"}, -1, 0) && lists_pick({"A"}, {"A"}, -1, 1), "from a sport row to list=");
+  SCHECK(lists_pick({"A"}, {"B"}, 1, 1, true), "a backup's playlist in the same place is another one");
   SCHECK(list_name_clean("Hoops\xff\xc3") == "Hoops", "bytes that aren't UTF-8 go");
 
   std::vector<TeamRef> favs = {{(uint8_t) League::NFL, 6}, {(uint8_t) League::NBA, 6}, {(uint8_t) League::NHL, 25}};
@@ -1934,12 +1974,12 @@ void test_list_sports() {
   const LeagueMask old_lg[] = {NFL, NHL, 0};
   l = parse_lists("Teams=nfl:6,@lg;Sunday=nfl:6,@lg;New=@lg;Hockey=@lg:nba", kFavMax);
   SCHECK(l[1].keep_leagues && l[1].leagues == 0 && !l[3].keep_leagues, "@lg reads as keep");
-  SCHECK(list_leagues_after(l, 1, old_names, old_lg) == NFL, "Sunday keeps NFL through a move");
-  SCHECK(list_leagues_after(l, 0, old_names, old_lg) == 0, "Teams keeps having none");
-  SCHECK(list_leagues_after(l, 2, old_names, old_lg) == 0, "a new name has none to keep");
-  SCHECK(list_leagues_after(l, 3, old_names, old_lg) == NBA, "sports sent are the sports");
+  SCHECK(list_leagues_after(l[1], old_names, lists_posted(l), old_lg) == NFL, "Sunday keeps NFL through a move");
+  SCHECK(list_leagues_after(l[0], old_names, lists_posted(l), old_lg) == 0, "Teams keeps having none");
+  SCHECK(list_leagues_after(l[2], old_names, lists_posted(l), old_lg) == 0, "a new name has none to keep");
+  SCHECK(list_leagues_after(l[3], old_names, lists_posted(l), old_lg) == NBA, "sports sent are the sports");
   l = parse_lists("Sundays=@lg;Hockey=@lg;Teams=", kFavMax);
-  SCHECK(list_leagues_after(l, 0, old_names, old_lg) == NFL, "a rename keeps them: Sunday is Sundays now");
+  SCHECK(list_leagues_after(l[0], old_names, lists_posted(l), old_lg) == NFL, "a rename keeps them: Sunday is Sundays now");
   SCHECK(list_leagues_text(l[0].leagues).empty(), "keep writes no token back of its own");
 
   // The names' sum: the same playlists give the same number, a rename, a

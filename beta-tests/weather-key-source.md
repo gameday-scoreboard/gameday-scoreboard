@@ -1,0 +1,2 @@
+- try: Under Display, then Weather, pick Pirate Weather and type any letters in the key box without saving. In a second browser tab, open the same page and pick Tomorrow.io. The box in the first tab empties.
+- bench: On a four-panel layout with Weather on Posters, `loop_stack` in `/gameday/heap` holds steady through a full round of posters.

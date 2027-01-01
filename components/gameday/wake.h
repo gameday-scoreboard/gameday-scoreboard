@@ -187,7 +187,7 @@ struct SportsOn {
   uint8_t on{0};     // on now, so After the game waits for it
   uint8_t due{0};    // with a driver, golfer or fighter the owner follows, on or about to start: wakes the panel
   uint8_t mine{0};   // on, with one of them, by a recent read: a dimmed night goes to the normal brightness for it
-  uint8_t old{0};    // on, but the last read is too old to hold an automatic update for it
+  uint8_t old{0};    // on, but the last read is too old to hold an automatic update or the page for it
   uint8_t read{0};   // read lately enough to know that it is not on
   uint64_t event[kSportBits]{};  // for each bit of due, ESPN's id of that session or bout; 1 for golf
 };

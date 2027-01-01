@@ -141,6 +141,8 @@ A playlist in `lists` is a name of up to 16 bytes without `;` or `=` (16 plain l
 
 A playlist sent without an option loses it, so send each one whole. `lists` in `/gameday/state` has the same playlists as JSON, with each team as its place in `favs`, counting from 0. Turn that back into the form above before you send it.
 
+Sending `lists` on its own never turns on a panel that's off. When you rename the playlist that's playing, send `list` with its number too, or the panel goes back to every favorite.
+
 ### When games are on
 
 | Key | Values | Sets |
@@ -233,11 +235,14 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | Key | Values | Sets |
 | --- | --- | --- |
 | `flrad` | `0` to `4` | **Within**: 5, 10, 15, 25 or 50 miles (10, 15, 25, 40 or 80 km). |
-| `fllook` | `0` to `4` | **Look** on Flights: `0` takes turns, `1` radar, `2` out the window, `3` flight board, `4` the trip. |
+| `fllooks` | Any of `radar`, `around`, `board`, `trip`, `tilted`, `ride`, `night`, `globe` | **Looks** on Flights, at least one. Two or more take turns. |
+| `fllook` | `0` to `8` | One Flights look alone, in the order above, or `0` for all of them. |
+| `flside` | `0` one plane, `1` closest planes | **Beside the radar**. |
 | `flrare` | `0` on Flights, `1` off, `2` take the panel | **Rare planes**. |
 | `flkind` | `0` notable, `1` military | **Which planes**. |
 | `flempty` | `0` look farther out, `1` weather, `2` clock | **When the sky is empty**. |
 | `fliss` | `1` or `0` | **Show the Space Station passing over**. |
+| `flevery` | `3` to `30` | **Read adsb.lol every**, in minutes. With a key the panel reads twice as often. |
 | `flrx` | An address, or empty | Your own ADS-B receiver. See [Flights](/using/flights/#faster-updates). |
 | `flkey` | A key, or empty | Your adsb.lol key. The panel never shows it back. |
 | `f1scenes` | Any of `track`, `ribbon`, `battle`, `driver` | The F1 page's scenes, at least one. |
@@ -245,6 +250,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `f1driver` | A driver's code, two or three letters, like `NOR`, or empty | **Follow** on the F1 page. |
 | `f1look` | `0` takes turns, `1` big track, `2` timing tower | **Look** on the F1 page on a 256x64 or 128x128 screen. |
 | `golfscenes` | Any of `board`, `golfer`, `course`, `holecam` | The Golf page's scenes, at least one. |
+| `golflook` | `0` not picked, `1` Spotlight, `2` Broadcast | **Look** in Golf. Not picked, it follows the panel size: `golfpage.look` in the state is the one on screen. |
 | `golfmoments` | `1` or `0` | **Moments** on the Golf page. |
 | `ufccards` | `main`, `maincard`, `all` or `off` | **Fight cards**: main event, main card, whole card or off. |
 | `ufcfighters` | Like `4285679:Israel Adesanya`, or empty | **Fighters** the UFC page follows, ESPN's number and a name, up to 8, split by commas. |
@@ -286,7 +292,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `rots` | Like `My rotation=weather\|60,lib:12\|20,scoreboard\|60` | [Your rotation](/using/rotation/): a name, then up to 16 rows, each `scoreboard`, `clock`, `weather`, `flights`, `effects`, `smartboard`, `pic:` and the id of one of the four pictures (`pics` in the state) or `lib:` and the id of a picture in the library, with its seconds up, 5 to 3600. Empty clears it. |
 | `rot` | `1` or `0` | Turns the rotation on or off. With only `scoreboard` in it, it stays off and the Scoreboard goes up. |
 | `rotgo` | `1` to `16`, or with what the row shows, like `2:lib:12` | Puts that row of the rotation up now, over a game too. With what it shows, a row that has moved is found where it is now. While the screen is dark it answers `409` with the reason. |
-| `rothold` | Like `rotgo`, or `0` | Puts that row up and keeps it up, through a restart too, until `rothold=0` goes on from it. It needs the rotation on: `rot=1&rothold=2` does both. `rothold` in `/gameday/state` says whether the row up is one that's kept up. |
+| `rothold` | Like `rotgo`, or `0` | Puts that row up and keeps it up, through a restart too, until `rothold=0` goes on from it. It needs the rotation on: `rot=1&rothold=2` does both. `rothold` in `/gameday/state` says whether the row up is one that's kept up. `rotwait` there is `loading` until the row's picture is on the screen (it's read once a game you're keeping score of is over), `failed` when the picture to keep up couldn't be loaded, `nothing` when no row in the rotation can show, and empty otherwise. |
 
 ### Used by the apps' setup
 
@@ -384,7 +390,7 @@ A Waveshare panel with a storage area keeps a [picture library](/using/pictures/
 | `GET /gameday/library?file=<id>` | Downloads the picture as it was uploaded. |
 | `POST /gameday/library?name=<name>` with a GIF or PNG as the body | Adds a picture. Answers its `id`. |
 | `POST /gameday/library?play=<id>` | Shows the picture now, over whatever is up. While the screen is dark it answers `400` and says why. |
-| `POST /gameday/library?set=<id>&name=<name>` | Renames a picture. `r` sets when it shows: `1` between games, `4` game-day mornings, `16` on a date, added together, or `0` for none. `m` and `d` set that date's month and day, and go together, like `?set=12&r=16&m=12&d=25`. `16` needs a date, sent with it or already saved. Send only what you want changed. |
+| `POST /gameday/library?set=<id>&name=<name>` | Renames a picture. `r` sets when it shows: `1` between games, `2` after your team wins, `4` game-day mornings, `8` at a time of day, `16` on a date, added together, or `0` for none. `m` and `d` set that date's month and day, and go together, like `?set=12&r=16&m=12&d=25`. `16` needs a date, sent with it or already saved. `t` sets the time of day as the minute of the day, `0` to `1439`, like `?set=12&r=8&t=1020` for 5:00 PM; a larger one answers `400`. Send only what you want changed. |
 | `POST /gameday/library?delete=<id>,<id>` | Deletes pictures. |
 
 ```sh

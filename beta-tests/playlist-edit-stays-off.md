@@ -1,0 +1,1 @@
+- try [playlists]: Play a playlist with a whole sport in it, turn the panel off with Panel on, then add or remove a sport in that playlist. The panel stays off, and plays the changed playlist when you turn it on.

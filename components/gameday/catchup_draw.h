@@ -140,12 +140,13 @@ inline void catch_draw(GamesCanvas &c, const CatchUp &u, uint32_t ms, const Spot
   // The score so far, counting up as a mark is reached
   const MissedScore *last = at.done > 0 ? &u.score[at.done - 1] : nullptr;
   int us = last == nullptr ? u.from_us : last->us, them = last == nullptr ? u.from_them : last->them;
-  const bool fresh = last != nullptr && at.since < 400;
+  const uint32_t count = catch_count_ms(u.n, at.done);
+  const bool fresh = last != nullptr && at.since < count;
   if (fresh) {
     // From its own points, not the mark before: ESPN can leave one out between
     const int was_us = us - (last->ours ? last->points : 0), was_them = them - (last->ours ? 0 : last->points);
-    us = was_us + (us - was_us) * (int) at.since / 400;
-    them = was_them + (them - was_them) * (int) at.since / 400;
+    us = was_us + (us - was_us) * (int) at.since / (int) count;
+    them = was_them + (them - was_them) * (int) at.since / (int) count;
   }
   if (at.ending && at.move == 256) {
     us = u.us;

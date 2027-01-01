@@ -259,6 +259,8 @@ class ScoreLog {
     const bool new_read = cur.read_no == 0 || cur.read_no != g->last_read;
     g->last_read = cur.read_no;
     if (!lower_(*g->now, cur)) {
+      if (g->before_off(cur))
+        return;
       if (g->back != nullptr) {
         if (older_(*g->back, cur))
           return;  // the score that came off, from before what was logged since
@@ -290,6 +292,8 @@ class ScoreLog {
         !(final || detail::game_point(cur) > g->now->rise))
       return;
     g->now = std::move(g->back);
+    g->off_point = detail::game_point(cur);
+    g->off_play = cur.play_id;
   }
 
   // The game's lines, oldest first: "Q1 7:12 Lamb 12 yd pass, DAL 7-0". A
@@ -339,6 +343,16 @@ class ScoreLog {
     // are right, kept up with them, and now_ms of the first of them.
     std::unique_ptr<Board> back;
     uint32_t back_since{0};
+    // Where the game was when a score was last taken off for good: its
+    // detail::game_point, 0 for never, and last play. An old copy with that
+    // score is from before it.
+    uint32_t off_point{0};
+    int64_t off_play{0};
+    // A later football play isn't one, even with time put back (older_)
+    bool before_off(const GameSnapshot &cur) const {
+      return detail::game_point(cur) < this->off_point &&
+             !(cur.sport == Sport::FOOTBALL && this->off_play > 0 && cur.play_id > this->off_play);
+    }
   };
 
   Game *find_(const std::string &event_id) {
@@ -373,8 +387,17 @@ class ScoreLog {
 
   // The score is back where it was, or past it, by a play of its own: a touchdown taken
   // off and another on the next snap. After an old copy the last play is the
-  // one that was logged, or one that didn't score.
+  // one that was logged, one that didn't score, or the other side's score since.
   static bool scored_again_(const Game &g, const GameSnapshot &cur) {
+    const auto [team, opp] = scores_(*g.back, cur);
+    const bool ours = cur.team_score > team;
+    if (ours == (cur.opp_score > opp))
+      return false;  // one play scores for one side
+    if (cur.play_id == g.back->play && !g.back->entries.empty() &&
+        g.back->entries.back().abbr != (ours ? cur.team_abbr : cur.opp_abbr))
+      return false;
+    if (cur.play_team != 0 && cur.play_team == (ours ? cur.opp_id : cur.team_id))
+      return false;
     const auto total = [](const auto &s) { return (int64_t) s.team_score + s.opp_score; };
     const int64_t up = total(cur) - total(*g.back);
     return total(cur) >= total(*g.now) && cur.play_id != 0 && cur.play_id != g.now->play && up > 0 &&

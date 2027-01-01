@@ -1,0 +1,2 @@
+- fix: 🛬 **Flights** reads adsb.lol every 3 minutes, so its free daily limit lasts all day, where a panel on Flights said **Flight data paused** after about 8 hours. Planes keep moving between reads
+- new: 🔢 **Read adsb.lol every** on Flights: raise it when more than one panel in your home shows Flights, so they share the daily limit

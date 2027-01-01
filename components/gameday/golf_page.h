@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // What the golf page (firmware/pages/golf.yaml) draws, one frame at a time,
 // into its canvas: the leaderboard made big (the race, how they got here,
-// movers today; golf_spotlight.h, golf_broadcast.h and golf_race_draw.h
+// movers today; golf_spotlight.h, golf_spotlight_big.h, golf_broadcast.h and golf_race_draw.h
 // paint their pixels) and your golfer's scorecard (golf_scorecard.h,
 // golf_scorecard_draw.h), taken in turn by Director as the owner picked
 // them. The text goes into the same
@@ -44,6 +44,7 @@
 #include "golf_scorecard_draw.h"
 #include "golf_settings.h"
 #include "golf_spotlight.h"
+#include "golf_spotlight_big.h"
 #include "pixel_font.h"
 #include "sport_turn.h"
 
@@ -208,6 +209,7 @@ struct GolfPageIn {
   const uint8_t *card_strokes{nullptr};
   uint32_t card_id{0};  // whose round card is
   uint8_t scenes{kGolfAllScenes};
+  uint8_t look{0};  // the owner's golflook (golf_look_now)
   uint32_t now_ms{0};
   // The course map's holes, painted once per event a few tiles a frame:
   // w x h pixels, the screen's size, the caller owns (PSRAM on the panel).
@@ -439,10 +441,11 @@ struct GolfPageState {
   uint8_t order_before[kGolfRowsMax]{};
   bool change{false};   // the last read moved somebody, and the race hasn't played it
   bool playing{false};  // this turn of the race plays it
-  // The change came with the board up on a 128 x 64 or 64 x 64 screen: the
+  // The change came with the board up, in any look but the big screens' table: the
   // rows of the read before stay on until the turn that plays it.
   bool held{false};
   GolfScene scene{GolfScene::COUNT};  // COUNT: a message is up
+  GolfPageLook look{GolfPageLook::AUTO};      // the look on screen, AUTO before the first frame
   uint32_t since_ms{0};  // the scene's turn began
   uint32_t frame{0};
   // The movers' ticker shows one of its parts a turn: the turns counted,
@@ -739,18 +742,24 @@ inline uint32_t golf_follow_rgb(const GolfPageIn &in, uint32_t id) {
 // A row the race and the movers can draw: still in, with a score
 inline bool golf_drawable(const GolfRow &r) { return r.gone == GolfGone::NO && r.score[0] != '\0'; }
 
+// A golfer in the read before, kept in the race's order
+struct GolfStood {
+  uint32_t id;
+  int16_t total;
+};
+
 // The race's order: by total and place, and golfers level on both
 // by who has stood there longest, so a golfer keeps the leader's strip until
 // somebody passes them or their own score gets worse, however ESPN lists the
 // tie. The ones who just got there go after them: up from below first, then
 // down from above, then new to the board.
-inline void golf_order(GolfPageState &ps) {
+inline void golf_order(GolfPageState &ps, const GolfStood *stood, uint8_t nstood) {
   uint8_t came[kGolfRowsMax], rank[kGolfRowsMax];
   for (uint8_t i = 0; i < ps.nnow; i++) {
     came[i] = 3;
     rank[i] = i;
-    for (uint8_t k = 0; k < ps.nbefore; k++) {
-      const GolfSeen &w = ps.before[ps.order_before[k]];
+    for (uint8_t k = 0; k < nstood; k++) {
+      const GolfStood &w = stood[k];
       if (w.id != ps.now[i].id)
         continue;
       came[i] = ps.now[i].total == w.total ? 0 : ps.now[i].total < w.total ? 1 : 2;
@@ -773,6 +782,34 @@ inline void golf_order(GolfPageState &ps) {
   }
 }
 
+// Whether a read leaves the table as `now` has it: the same golfers on it, and
+// nobody on another score or place. A golfer under it may come or go, as one
+// does when a favorite is added or dropped.
+inline bool golf_same_scores(const GolfPageState &ps, const GolfBoard &b) {
+  const uint8_t top = ps.nnow < kGolfTableRows ? ps.nnow : kGolfTableRows;
+  uint8_t n = 0, on = 0;
+  uint16_t first = 0;
+  for (const GolfRow &r : b.rows) {
+    int total = 0;
+    if (!golf_drawable(r) || !golf_score(r.score, total) || n >= kGolfRowsMax)
+      continue;
+    n++;
+    first += r.place == 1 ? 1 : 0;
+    uint8_t k = 0;
+    while (k < ps.nnow && ps.now[ps.order[k]].id != r.id)
+      k++;
+    if (k < ps.nnow) {
+      const GolfSeen &s = ps.now[ps.order[k]];
+      if (s.total != total || s.place != r.place)
+        return false;
+      on += k < top ? 1 : 0;
+    } else if (top < kGolfTableRows || total <= ps.now[ps.order[top - 1]].total) {
+      return false;  // new, and on the table
+    }
+  }
+  return on == top && ps.ntop == (b.lead_n > first ? b.lead_n : first);
+}
+
 // Takes a new read into the state: the read before becomes `before`, and a
 // change in anybody's total waits for the race's next turn. A new event or
 // tour starts over.
@@ -783,8 +820,16 @@ inline void golf_take_read(GolfPageState &ps, const GolfBoard &b) {
   ps.read_epoch = b.read_epoch;
   ps.league = (int) b.league;
   snprintf(ps.event, sizeof(ps.event), "%s", b.event);
-  // A second read while the rows are held: the ones on screen stay `before`
-  if (!same || !ps.held) {
+  // A second read while a change waits, or one with the same scores while it
+  // plays (a favorites edit asks for one): the rows it starts from stay `before`
+  const bool plays = same && ps.playing && !ps.change && golf_same_scores(ps, b);
+  const bool waits = same && ps.change;
+  // Who got to a score first goes by the last read, whatever `before` is kept
+  GolfStood stood[kGolfRowsMax];
+  uint8_t nstood = same ? ps.nnow : 0;
+  for (uint8_t i = 0; i < nstood; i++)
+    stood[i] = {ps.now[ps.order[i]].id, ps.now[ps.order[i]].total};
+  if (!waits && !plays) {
     memcpy(ps.before, ps.now, sizeof(ps.now));
     memcpy(ps.order_before, ps.order, sizeof(ps.order));
     ps.nbefore = same ? ps.nnow : 0;
@@ -821,7 +866,20 @@ inline void golf_take_read(GolfPageState &ps, const GolfBoard &b) {
     first += r.place == 1 ? 1 : 0;
   }
   ps.ntop = b.lead_n > first ? b.lead_n : first;
-  golf_order(ps);
+  // A read that takes a waiting change back takes its order back too
+  bool undone = waits && ps.nnow == ps.nbefore;
+  for (uint8_t i = 0; i < ps.nnow && undone; i++) {
+    uint8_t k = 0;
+    while (k < ps.nbefore && ps.before[k].id != ps.now[i].id)
+      k++;
+    undone = k < ps.nbefore && ps.before[k].total == ps.now[i].total && ps.before[k].place == ps.now[i].place;
+  }
+  if (undone) {
+    nstood = ps.nbefore;
+    for (uint8_t i = 0; i < nstood; i++)
+      stood[i] = {ps.before[ps.order_before[i]].id, ps.before[ps.order_before[i]].total};
+  }
+  golf_order(ps, stood, nstood);
   // A change: somebody else in one of the top places (a playoff's winner and
   // a withdrawal change no total), a tie for the lead that grows or shrinks,
   // or a new total
@@ -834,7 +892,7 @@ inline void golf_take_read(GolfPageState &ps, const GolfBoard &b) {
     for (uint8_t k = 0; k < ps.nbefore; k++)
       if (ps.before[k].id == ps.now[i].id && ps.before[k].total != ps.now[i].total)
         moved = true;
-  ps.change = moved;
+  ps.change = moved && !plays;
 }
 
 // Whether the newest read still has a golfer among those the race can draw
@@ -991,9 +1049,54 @@ inline const ::golf::Flag *golf_flag_of(const GolfPageIn &in, uint32_t id) {
 
 // ---- The race --------------------------------------------------------------
 
-// A 128 x 64 or 64 x 64 screen's race (golf_spotlight.h): the top three of
-// this read, and of the read before while the change between them waits or
-// plays. While it waits, the rows stand as the turn that plays it opens.
+// A golfer the Spotlight race draws: their row in this read, as this read and
+// the one before have them (the same twice with no change to play), and their
+// slot in each, `below` for one under the lanes.
+struct GolfSpotPick {
+  const GolfRow *row;
+  const GolfSeen *was, *now;
+  uint8_t slot_was, slot_now;
+};
+
+// The first `below` golfers of this read, and of the read before while the
+// change between them waits or plays, into out (room for twice `below`). While
+// it waits, the rows stand as the turn that plays it opens.
+inline size_t golf_spot_picks(const GolfPageIn &in, const GolfPageState &ps, uint8_t below, GolfSpotPick *out) {
+  const bool both = ps.held || ps.playing;
+  size_t n = 0;
+  for (uint8_t j = 0; j < ps.nnow && n < 2u * below; j++) {
+    const GolfSeen &now = ps.now[ps.order[j]];
+    const GolfRow *r = golf_row_of(*in.board, now.id);
+    if (r == nullptr)
+      continue;
+    // Their slot in the read before, among the golfers still playing on this one
+    const GolfSeen *was = both ? nullptr : &now;
+    uint8_t slot = both ? 0 : j;
+    for (uint8_t k = 0; was == nullptr && k < ps.nbefore; k++) {
+      const GolfSeen &w = ps.before[ps.order_before[k]];
+      if (w.id == now.id)
+        was = &w;
+      else
+        slot += golf_still_in(ps, w.id) ? 1 : 0;
+    }
+    const uint8_t slot_was = was != nullptr && slot < below ? slot : below;
+    const uint8_t slot_now = ps.held ? slot_was : j < below ? j : below;
+    if (slot_now < below || slot_was < below)
+      out[n++] = GolfSpotPick{r, was != nullptr ? was : &now, ps.held && was != nullptr ? was : &now, slot_was, slot_now};
+  }
+  return n;
+}
+
+inline GolfCardCanvas golf_card_canvas(const GolfCanvas &c) {
+  GolfCardCanvas cv;
+  cv.px = c.px;
+  cv.w = c.w;
+  cv.h = c.h;
+  cv.stride = c.stride > 0 ? c.stride : c.w;
+  return cv;
+}
+
+// A 128 x 64 or 64 x 64 screen's race (golf_spotlight.h): the top three.
 inline void golf_spotlight(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &ps, float t) {
   const size_t letters = c.w >= 128 ? 7 : 5;
   auto card_row = [&](const GolfSeen &s, const GolfRow &r) {
@@ -1015,58 +1118,71 @@ inline void golf_spotlight(GolfCanvas &c, const GolfPageIn &in, const GolfPageSt
     o.text.score_rgb = golf_score_rgb(s.total);
     return o;
   };
-  const bool both = ps.held || ps.playing;
-  GolfSpotRow rows[2 * kGolfCardLines];
-  size_t n = 0;
-  for (uint8_t j = 0; j < ps.nnow && n < 2 * kGolfCardLines; j++) {
-    const GolfSeen &now = ps.now[ps.order[j]];
-    const GolfRow *r = golf_row_of(*in.board, now.id);
-    if (r == nullptr)
-      continue;
-    // Their slot in the read before, among the golfers still playing on this one
-    const GolfSeen *was = both ? nullptr : &now;
-    uint8_t slot = both ? 0 : j;
-    for (uint8_t k = 0; was == nullptr && k < ps.nbefore; k++) {
-      const GolfSeen &w = ps.before[ps.order_before[k]];
-      if (w.id == now.id)
-        was = &w;
-      else
-        slot += golf_still_in(ps, w.id) ? 1 : 0;
-    }
-    GolfSpotRow &o = rows[n];
-    o.slot_now = j < kGolfSpotBelow ? j : kGolfSpotBelow;
-    o.slot_was = was != nullptr && slot < kGolfSpotBelow ? slot : kGolfSpotBelow;
-    if (o.slot_now == kGolfSpotBelow && o.slot_was == kGolfSpotBelow)
-      continue;
-    o.now = card_row(now, *r);
-    o.was = card_row(was != nullptr ? *was : now, *r);
-    if (ps.held) {
-      o.now = o.was;
-      o.slot_now = o.slot_was;
-    }
-    n++;
+  GolfSpotPick picks[2 * kGolfSpotBelow];
+  GolfSpotRow rows[2 * kGolfSpotBelow];
+  const size_t n = golf_spot_picks(in, ps, kGolfSpotBelow, picks);
+  for (size_t i = 0; i < n; i++) {
+    rows[i].was = card_row(*picks[i].was, *picks[i].row);
+    rows[i].now = card_row(*picks[i].now, *picks[i].row);
+    rows[i].slot_was = picks[i].slot_was;
+    rows[i].slot_now = picks[i].slot_now;
   }
-  GolfCardCanvas cv;
-  cv.px = c.px;
-  cv.w = c.w;
-  cv.h = c.h;
-  cv.stride = c.stride > 0 ? c.stride : c.w;
+  GolfCardCanvas cv = golf_card_canvas(c);
   golf_spotlight_draw(cv, rows, n, t);
 }
 
-// A bigger screen's race (golf_broadcast.h): the top of this read, and of
-// the read before while the change between them plays. A read that lands with
+// A bigger screen's (golf_spotlight_big.h): the top six.
+inline void golf_spotlight_big(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &ps, float t) {
+  auto side = [](const GolfSeen &s) {
+    GolfSpotSide o;
+    o.total = s.total;
+    o.hole = s.hole;
+    o.thru = s.thru;
+    o.first = s.place == 1;
+    char place[8];
+    golf_place_text(place, sizeof(place), s.place, s.tied);
+    snprintf(o.place, sizeof(o.place), "%.4s", place);
+    snprintf(o.today, sizeof(o.today), "%s", s.today);
+    return o;
+  };
+  GolfSpotPick picks[2 * kGolfSpotBigBelow];
+  GolfSpotBigRow rows[2 * kGolfSpotBigBelow];
+  const size_t n = golf_spot_picks(in, ps, kGolfSpotBigBelow, picks);
+  for (size_t i = 0; i < n; i++) {
+    golf_upper(rows[i].name, sizeof(rows[i].name), picks[i].now->last, sizeof(rows[i].name));
+    rows[i].mine = golf_follow_rgb(in, picks[i].now->id);
+    rows[i].was = side(*picks[i].was);
+    rows[i].now = side(*picks[i].now);
+    rows[i].slot_was = picks[i].slot_was;
+    rows[i].slot_now = picks[i].slot_now;
+  }
+  GolfCardCanvas cv = golf_card_canvas(c);
+  golf_spotlight_big_draw(cv, rows, n, t);
+}
+
+// The Broadcast table (golf_broadcast.h): the top of this read, and of the
+// read before while the change between them plays. On a smaller screen the
+// last row goes to a golfer you follow who is further down, when none of
+// yours is on the rows. A read that lands with
 // the table up waits, the old rows on, for the turn that plays it.
 inline void golf_broadcast(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &ps, float t) {
   const bool old = (ps.change || ps.playing) && ps.nbefore > 0;
   auto table = [&](GolfTable &o, const GolfSeen *seen, const uint8_t *order, uint8_t n, uint16_t tied,
                    const char *word, bool live) {
-    o.n = n < kGolfTableRows ? n : kGolfTableRows;
+    o.rows = golf_table_rows(c.w, c.h);
+    o.n = n < o.rows ? n : o.rows;
+    uint8_t last = o.n > 0 ? order[o.n - 1] : 0;
+    bool mine = o.rows == kGolfTableRows;
+    for (uint8_t i = 0; i < n && !mine; i++) {
+      mine = golf_follow_rgb(in, seen[order[i]].id) != 0;
+      if (mine && i >= o.n)
+        last = order[i];
+    }
     o.tied = tied;
     snprintf(o.word, sizeof(o.word), "%s", word);
     o.live = live;
     for (uint8_t i = 0; i < o.n; i++) {
-      const GolfSeen &s = seen[order[i]];
+      const GolfSeen &s = seen[i + 1 == o.n ? last : order[i]];
       GolfTableRow &r = o.row[i];
       r.id = s.id;
       r.total = s.total;
@@ -1090,17 +1206,15 @@ inline void golf_broadcast(GolfCanvas &c, const GolfPageIn &in, const GolfPageSt
     table(was, ps.before, ps.order_before, ps.nbefore, ps.ntop_before, ps.word_before, ps.live_before);
   char event[sizeof(GolfBoard::event)];
   golf_event_name(event, sizeof(event), *in.board);
-  GolfCardCanvas cv;
-  cv.px = c.px;
-  cv.w = c.w;
-  cv.h = c.h;
-  cv.stride = c.stride > 0 ? c.stride : c.w;
+  GolfCardCanvas cv = golf_card_canvas(c);
   golf_table_draw(cv, event, old ? was : now, old && ps.change ? was : now, t);
 }
 
 inline void golf_race(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &ps, float t) {
-  if (golf_fills_screen(c.w, c.h))
+  if (ps.look == GolfPageLook::BROADCAST)
     golf_broadcast(c, in, ps, t);
+  else if (golf_fills_screen(c.w, c.h))
+    golf_spotlight_big(c, in, ps, t);
   else
     golf_spotlight(c, in, ps, t);
 }
@@ -2367,6 +2481,19 @@ inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &p
     golf_message(c, in.msg_title, in.msg_sub);
     return GolfScene::COUNT;
   }
+  // A new look is on screen at once: the leaderboard starts its turn, with no
+  // change left to play in a look it didn't open in.
+  const GolfPageLook look = golf_look_now(in.look, c.w, c.h);
+  if (look != ps.look) {
+    if (ps.look != GolfPageLook::AUTO) {
+      ps.change = ps.playing = ps.held = false;
+      if (detail::golf_scene_fits(in, ps, GolfScene::BOARD) && (in.scenes & (1u << (uint8_t) GolfScene::BOARD))) {
+        ps.scene = GolfScene::BOARD;
+        ps.since_ms = in.now_ms == 0 ? 1 : in.now_ms;
+      }
+    }
+    ps.look = look;
+  }
   const ::golf::Film film = ps.film.film;
   const bool board = ps.scene == GolfScene::BOARD;
   // The board's next turn has the new rows on when a film has told the change:
@@ -2374,10 +2501,11 @@ inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &p
   // The old leader must not follow the film that crowned the new one.
   bool told = film == ::golf::Film::kNewLeader || film == ::golf::Film::kPlayoff ||
               (board && film != ::golf::Film::kCount);
-  // On a small screen the board keeps the read before up. When its leader is
-  // out of this one there is no strip to keep: the new rows go on at once, and
-  // there is no change left to play.
-  ps.held = ps.change && board && !golf_fills_screen(c.w, c.h);
+  // The board keeps the read before up, and so do its parts after the race.
+  // When its leader is out of this one there is no strip to keep: the new rows
+  // go on at once, and there is no change left to play. The big screens' table
+  // holds its own rows, and the parts after it have the newest read.
+  ps.held = ps.change && board && (look == GolfPageLook::SPOTLIGHT || !golf_fills_screen(c.w, c.h));
   if (ps.held && !detail::golf_still_in(ps, ps.before[ps.order_before[0]].id))
     told = true;
   if (told)

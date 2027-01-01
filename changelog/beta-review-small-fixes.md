@@ -1,0 +1,1 @@
+- fix: 🏈 **What did I miss?** plays for a favorite that keeps the board, even with fast turns, and its score keeps up in a high-scoring game

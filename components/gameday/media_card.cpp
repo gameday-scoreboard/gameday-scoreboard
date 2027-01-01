@@ -46,7 +46,7 @@ struct GamedayComponent::LibView {
   uint16_t load_pieces{0};
   uint32_t load_max_us{0};  // the longest piece, for the log
   ::espn::LibWin win;       // After your team wins: the win a picture waits to follow
-  ::espn::LibTime time;     // A time of day: the minute whose pictures are coming up
+  ::espn::LibTime time;     // A time of day: the minute whose pictures are next
   uint32_t pin_id{0};       // Pin as the idle screen: the pinned picture whose stint came last
   bool pin_up{false};       // the picture card's picture is a pinned one, up as the idle screen
 };
@@ -353,6 +353,47 @@ void GamedayComponent::library_now_end_(bool tell) {
     this->fire_action_("show_now_done");
 }
 
+// A time of day: at its minute by the panel's clock the picture comes up
+// over the board like Show now, once. busy: a game is on, the screen is
+// dark, another page or a card is up, Show between games is off, or
+// (covered) another picture is over the screen or on its way. The picture
+// waits for the screen up to kLibTimeLate minutes (LibTime::turn), then for
+// the next day.
+bool GamedayComponent::library_time_tick_(bool covered, bool busy) {
+  LibView *v = this->lib_view_;
+  if (this->time_ == nullptr)
+    return false;
+  const ESPTime t = this->time_->now();
+  if (!t.is_valid())
+    return false;
+  const int32_t at = ::espn::lib_day_number(t.year, t.month, t.day_of_month) * ::espn::kLibMinutes + t.hour * 60 +
+                     t.minute;
+  // A few let go in one tick at the most; the rest at the next.
+  for (int i = 0; i < 4; i++) {
+    ::espn::LibTime::Turn turn;
+    LibItem timed;
+    if (!this->media_->try_time_turn(v->time, at, !busy, turn, timed))
+      return false;  // the list is being saved: at the next tick
+    char clock[12];
+    ::espn::lib_clock_text(turn.minute, clock, sizeof(clock));
+    if (turn.what == ::espn::LibTime::Do::SHOW) {
+      // One that doesn't load is passed over: the minute's next picture is tried.
+      if (this->library_now_(timed.id))
+        ESP_LOGI(TAG, "A time of day: %s, \"%s\" (%u) is on its way", clock, timed.name, (unsigned) timed.id);
+      else
+        ESP_LOGW(TAG, "A time of day: %s, \"%s\" (%u) didn't load, it waits a day", clock, timed.name,
+                 (unsigned) timed.id);
+      return true;
+    }
+    if (turn.what != ::espn::LibTime::Do::LATE)
+      return false;
+    ESP_LOGI(TAG, "A time of day: %s had no free screen for %d minutes (%s), \"%s\" waits a day", clock,
+             (int) ::espn::kLibTimeLate,
+             covered ? "another picture was up" : "the board was busy or Show between games off", timed.name);
+  }
+  return false;
+}
+
 void GamedayComponent::library_tick_() {
   LibView *v = this->lib_view_;
   // Both before now is read: a picture the load puts up takes millis() as
@@ -384,6 +425,8 @@ void GamedayComponent::library_tick_() {
     const int found = this->media_->try_find(v->now_id, it);
     if (found == 0 || (!v->now_rot && now - v->now_ms >= this->pictures_.page_ms()))
       this->library_now_end_();
+    else
+      this->library_time_tick_(true, true);  // the minutes go by under it all the same
     return;
   }
   // Deleted while it was up.
@@ -412,13 +455,20 @@ void GamedayComponent::library_tick_() {
       if (!v->pin_up)
         v->last_id = v->prev_id;
     }
+    this->library_time_tick_(true, true);
     return;
   }
+  // What keeps a picture from coming up over the board by a rule: a game
+  // on, the screen dark or a page picked, or a win whose show is waiting or
+  // up.
+  auto over_busy = [this, now]() {
+    return !this->card_between_(now, true) || this->sport_.wins.n != 0 || this->walk_off_win_ms_ != 0;
+  };
   // After your team wins: over the board like Show now, for the picture's
   // time, once the win's show is over and no game is on. It plays in the
   // picture card's place, so Show between games has to be on.
   if (v->win.pending != 0) {
-    const bool busy = !this->card_between_(now, true) || this->sport_.wins.n != 0 || this->walk_off_win_ms_ != 0;
+    const bool busy = over_busy();
     LibItem won;
     const int any = busy ? 0 : this->media_->try_next_with(v->win.last_id, ::espn::LIB_WIN, won);
     if (any < 0)
@@ -441,7 +491,7 @@ void GamedayComponent::library_tick_() {
         ESP_LOGI(TAG, "After your team wins: \"%s\" (%u)", won.name, (unsigned) won.id);
         return;
       case ::espn::LibWin::Step::DROP:
-        ESP_LOGI(TAG, "After your team wins: the screen stayed busy for 10 minutes, no picture");
+        ESP_LOGI(TAG, "After your team wins: no picture within 10 minutes of the win, the screen was busy or it didn't load");
         break;
       default:
         break;
@@ -455,7 +505,6 @@ void GamedayComponent::library_tick_() {
     ln.clock_ok = t.is_valid();
     ln.month = t.month;
     ln.day = t.day_of_month;
-    ln.minute = (uint16_t) (t.hour * 60 + t.minute);
     // Game day morning follows the favorites: their entries are the main
     // loop's (favorites.h), and a button-only team counts only while its
     // button is in use.
@@ -472,34 +521,8 @@ void GamedayComponent::library_tick_() {
         }
       }
   }
-  // A time of day: at its minute by the panel's clock the picture comes up
-  // over the board like Show now, once. A minute that finds a game on, the
-  // screen dark or another page up is let go, as is one with Show between
-  // games off: the picture waits for the next day.
-  if (ln.clock_ok)
-    v->time.tick((uint16_t) (ln.month * 32 + ln.day), ln.minute);
-  if (v->time.due) {
-    LibItem timed;
-    const int has = this->media_->try_time_next(v->time.after, v->time.minute, timed);
-    if (has < 0)
-      return;
-    if (has == 0) {
-      v->time.due = false;
-    } else if (!this->card_on(::espn::Card::PICTURE) || !this->card_between_(now, true)) {
-      v->time.due = false;
-      ESP_LOGI(TAG, "A time of day: %02u:%02u found the screen busy or Show between games off, \"%s\" waits a day",
-               v->time.minute / 60, v->time.minute % 60, timed.name);
-    } else {
-      v->time.after = timed.id;  // one that doesn't load is passed over: the minute's next picture is tried
-      if (this->library_now_(timed.id))
-        ESP_LOGI(TAG, "A time of day: %02u:%02u, \"%s\" (%u)", v->time.minute / 60, v->time.minute % 60, timed.name,
-                 (unsigned) timed.id);
-      else
-        ESP_LOGW(TAG, "A time of day: %02u:%02u, \"%s\" (%u) didn't load, it waits a day", v->time.minute / 60,
-                 v->time.minute % 60, timed.name, (unsigned) timed.id);
-      return;
-    }
-  }
+  if (this->library_time_tick_(false, !this->card_on(::espn::Card::PICTURE) || over_busy()))
+    return;
   // Pin as the idle screen: a pinned picture has the picture card for as
   // long as it is between games, in place of the turns, and the other cards
   // wait for the picture card as they always do. Several pinned ones take

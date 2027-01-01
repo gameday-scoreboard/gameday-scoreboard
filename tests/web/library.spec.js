@@ -702,6 +702,52 @@ test("After your team wins is a switch on the sheet, and its pictures get a row 
   await expect(sheet.getByRole("switch", { name: "Game day morning" })).toBeVisible();
 });
 
+test("A time of day turned on late in a minute starts two minutes on, so the panel hasn't passed it", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }] });
+  await page.clock.setFixedTime(new Date("2026-12-24T23:58:55-06:00"));
+  await page.goto("/#pictures");
+  await page.locator(".libtile").nth(0).click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  await sheet.getByRole("switch", { name: "A time of day" }).click();
+  // 11:58:55 PM: not 11:59 but midnight, which is minute 0.
+  await expect.poll(async () => (await libPosts(request)).at(-1)?.q).toEqual({ set: "100", r: "9", t: "0" });
+});
+
+test("A time of day starts by the panel's clock when its time zone was picked by hand", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }] }, { tz: 0, tz_name: "US Eastern", tz_auto: false });
+  await page.clock.setFixedTime(new Date("2026-12-24T16:59:30-06:00"));
+  await page.goto("/#pictures");
+  await page.locator(".libtile").nth(0).click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  await sheet.getByRole("switch", { name: "A time of day" }).click();
+  // 4:59 PM here is 5:59 PM on the panel: a minute on is 6:00 PM, minute 1080.
+  await expect.poll(async () => (await libPosts(request)).at(-1)?.q).toEqual({ set: "100", r: "9", t: "1080" });
+  await expect(sheet.getByLabel("Time", { exact: true })).toHaveValue("18:00");
+});
+
+test("A time typed into the box is sent once, after the typing ends", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Lunch", r: 8, t: 720 }] });
+  await page.clock.install();
+  await page.goto("/#pictures");
+  await page.locator(".libtile").nth(0).click();
+  const time = page.getByRole("dialog", { name: "Picture" }).getByLabel("Time", { exact: true });
+  await expect(time).toHaveValue("12:00");
+  // The page's clock stands still, so the second the box waits passes only when the test says.
+  await stopClock(page);
+  const sets = async () => (await libPosts(request)).filter((p) => p.q.set).map((p) => p.q);
+  await time.fill("13:00");
+  await page.clock.runFor(900);
+  await time.fill("13:30");
+  await page.clock.runFor(900);
+  expect(await sets()).toEqual([]);
+  await page.clock.runFor(200);
+  await expect.poll(sets).toEqual([{ set: "100", t: "810" }]);
+  // Escape leaves the sheet and sends what is in the box, with no wait.
+  await time.fill("14:00");
+  await page.keyboard.press("Escape");
+  await expect.poll(sets).toEqual([{ set: "100", t: "810" }, { set: "100", t: "840" }]);
+});
+
 test("A time of day is a switch with a time on the sheet, and its pictures get a row in What plays when", async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Happy hour" }, { n: "Lunch", r: 8, t: 720 }] });
   await page.clock.setFixedTime(new Date("2026-12-24T16:59:30-06:00"));
@@ -719,12 +765,12 @@ test("A time of day is a switch with a time on the sheet, and its pictures get a
   await expect(timed).toHaveAttribute("aria-checked", "true");
   await expect(time).toHaveValue("17:00");
   await expect(tiles.nth(1)).toHaveText("Between games, 5:00 PM");
-  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "9", t: "1020" });
+  await expect.poll(async () => (await libPosts(request)).at(-1)?.q).toEqual({ set: "101", r: "9", t: "1020" });
   // Another time goes alone, and midnight and noon read as on a clock.
   await time.fill("00:05");
   await time.blur();
   await expect(tiles.nth(1)).toHaveText("Between games, 12:05 AM");
-  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", t: "5" });
+  await expect.poll(async () => (await libPosts(request)).at(-1)?.q).toEqual({ set: "101", t: "5" });
   await expect.poll(async () => (await libDoc(request)).items[1]).toMatchObject({ r: 9, t: 5 });
   // Off and on again keeps the time it had.
   await timed.click();
@@ -732,7 +778,7 @@ test("A time of day is a switch with a time on the sheet, and its pictures get a
   await expect(tiles.nth(1)).toHaveText("Between games");
   await timed.click();
   await expect(time).toHaveValue("00:05");
-  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "9" });
+  await expect.poll(async () => (await libPosts(request)).at(-1)?.q).toEqual({ set: "101", r: "9" });
   await page.keyboard.press("Escape");
   await tab(page, "display");
   await tab(page, "pictures");
@@ -859,6 +905,31 @@ const holdSets = async (page, answer = (route) => route.continue()) => {
   });
   return held;
 };
+
+test("A time of day turned on behind a save that is slow starts from when its own save goes out", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }] });
+  await page.clock.setFixedTime(new Date("2026-12-24T17:00:30-06:00"));
+  await page.goto("/#pictures");
+  await page.locator(".libtile").click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  const held = await holdSets(page);
+  await sheet.getByRole("switch", { name: "Game day morning" }).click();
+  await expect.poll(() => held.seen).toBe(1);
+  await sheet.getByRole("switch", { name: "A time of day" }).click();
+  // 5:00:30 PM at the tap: the sheet says 5:01 PM, and goes on saying it
+  // while the first save is out, through 5:00:50 PM and into the next minute.
+  const time = sheet.getByLabel("Time", { exact: true });
+  await expect(time).toHaveValue("17:01");
+  await page.clock.setFixedTime(new Date("2026-12-24T17:03:10-06:00"));
+  await sheet.getByRole("switch", { name: "Between games" }).click();  // the sheet is drawn again
+  await expect(time).toHaveValue("17:01");
+  // The first save answers at 5:03:10 PM. 5:01 PM is past on the panel by
+  // now: the time that goes out is 5:04 PM, minute 1024.
+  held.go();
+  await expect.poll(async () => (await libPosts(request)).map((p) => p.q)).toEqual([
+    { set: "100", r: "5" }, { set: "100", r: "13", t: "1024" }, { set: "100", r: "12" }]);
+  await expect(time).toHaveValue("17:04");
+});
 
 test("two switches tapped before the panel answers the first both stay", async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "Coffee" }] });
