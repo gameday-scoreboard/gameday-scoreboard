@@ -7040,8 +7040,10 @@ const homeColleges = (state) => {
           // (midnight is 0, as is no time yet), so the owner sees it come up.
           // Late in a minute it is the one after: the panel looks at each
           // minute once, and the save could land after the next has begun.
-          // By the panel's clock: its zone may be one picked by hand.
-          if (x.bit === 8 && on && !p.t) { const c = libPanelClock(now); return { r, t: (c.h * 60 + c.m + (c.s >= 50 ? 2 : 1)) % 1440 }; }
+          // By the panel's clock: its zone may be one picked by hand. Read as
+          // the change is worked out, not at the tap: it may wait behind
+          // earlier saves, and a minute from the tap could be past by then.
+          if (x.bit === 8 && on && !p.t) { const c = libPanelClock(new Date()); return { r, t: (c.h * 60 + c.m + (c.s >= 50 ? 2 : 1)) % 1440 }; }
           // On a date starts on today until another day is picked.
           if (x.bit !== 16 || !on || p.d) return { r };
           return { r, m: now.getMonth() + 1, d: now.getDate() };

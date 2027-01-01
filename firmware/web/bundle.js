@@ -6375,7 +6375,7 @@ const on = !(libRules(shown()) & x.bit);
 const now = new Date();  // the day of the tap: the change may wait past midnight
 save((p) => {
 const r = on ? libRules(p) | x.bit : libRules(p) & ~x.bit;
-if (x.bit === 8 && on && !p.t) { const c = libPanelClock(now); return { r, t: (c.h * 60 + c.m + (c.s >= 50 ? 2 : 1)) % 1440 }; }
+if (x.bit === 8 && on && !p.t) { const c = libPanelClock(new Date()); return { r, t: (c.h * 60 + c.m + (c.s >= 50 ? 2 : 1)) % 1440 }; }
 if (x.bit !== 16 || !on || p.d) return { r };
 return { r, m: now.getMonth() + 1, d: now.getDate() };
 });

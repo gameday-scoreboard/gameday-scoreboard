@@ -178,7 +178,6 @@ struct LibNow {
   uint8_t month{0};      // the local date: 1 to 12
   uint8_t day{0};        // 1 to 31
   bool morning{false};   // game day morning: a favorite plays later today (lib_game_morning)
-  uint16_t minute{0};    // the local time, as the minute of the day: 0 to 1439
 };
 
 // Game day morning's hours, local: from 6 AM until noon.
@@ -399,46 +398,67 @@ inline void lib_clock_text(uint16_t minute, char *buf, size_t size) {
   snprintf(buf, size, "%u:%02u %s", h % 12 == 0 ? 12 : h % 12, (unsigned) (minute % 60), h < 12 ? "AM" : "PM");
 }
 
-// Which minute's pictures are coming up. Main loop only.
-constexpr int32_t kLibTimeLate = 5;  // minutes a minute's pictures have to come up in
-struct LibTime {
-  int32_t at{-1};      // the day and minute last taken: day * kLibMinutes + minute
-  uint16_t minute{0};  // the minute whose pictures are due
-  uint32_t after{0};   // the last of them put up, 0 before the first
-  bool due{false};
+// A day's number, one more at each midnight: the days from 1970-01-01 to
+// the local date (the proleptic Gregorian count). month 1 to 12.
+inline int32_t lib_day_number(int year, unsigned month, unsigned day) {
+  year -= month <= 2 ? 1 : 0;
+  const int era = (year >= 0 ? year : year - 399) / 400;
+  const unsigned yoe = (unsigned) (year - era * 400);
+  const unsigned doy = (153 * (month > 2 ? month - 3 : month + 9) + 2) / 5 + day - 1;
+  const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return (int32_t) era * 146097 + (int32_t) doe - 719468;
+}
 
-  // Each tick with the clock set: a new minute's pictures become due. `day`
-  // is any number that changes at midnight. While one minute's pictures
-  // are still coming up or waiting for the screen, the minutes that pass
-  // meanwhile are let go.
-  void tick(uint16_t day, uint16_t minute_now) {
-    const int32_t now = (int32_t) day * kLibMinutes + minute_now;
-    if (this->due || now == this->at)
-      return;
-    this->at = now;
-    this->minute = minute_now;
-    this->after = 0;
-    this->due = true;
-  }
-  // The due minute's pictures have had their time: something held the
-  // screen past kLibTimeLate, so the ones left wait a day and don't come
-  // up from nowhere. A month's end counts as late too.
-  bool late(uint16_t day, uint16_t minute_now) const {
-    const int32_t gone = (int32_t) day * kLibMinutes + minute_now - this->at;
-    return gone < 0 || gone >= kLibTimeLate;
-  }
-  enum class Step : uint8_t { WAIT, SHOW, LATE };
-  // What to do with the due minute's next picture this tick. busy: a game,
-  // a win's show, a card or another page has the screen, or it is dark. A
-  // busy screen is waited for, so a few seconds of a final or a card at
-  // the minute's start don't cost the picture its day; LATE ends the
-  // minute's turn once it has waited kLibTimeLate.
-  Step step(bool clock_ok, uint16_t day, uint16_t minute_now, bool busy) {
-    if (clock_ok && this->late(day, minute_now)) {
-      this->due = false;
-      return Step::LATE;
+// A time of day: which minute's pictures are next. It walks the minutes of
+// local time one by one and never passes one that has a picture still to
+// come, so a minute that goes by under another picture, or with the board
+// busy, is still there when the screen is free. A picture whose minute is
+// kLibTimeLate old is let go instead: it waits a day and doesn't come up
+// from nowhere. Main loop only; the list it reads is the store's, under
+// its lock (MediaStore::try_time_turn).
+constexpr int32_t kLibTimeLate = 5;  // minutes a picture has to come up in
+struct LibTime {
+  // The minute being looked at, counted in local time from 1970:
+  // lib_day_number() * kLibMinutes + the minute of the day. -1 until the
+  // clock is first read.
+  int32_t cur{-1};
+  uint32_t after{0};  // the last of that minute's pictures dealt with, 0 before the first
+
+  enum class Do : uint8_t { NONE, WAIT, SHOW, LATE };
+  struct Turn {
+    Do what;
+    int index;        // the picture in items, for all but NONE
+    uint16_t minute;  // its minute of the day
+  };
+  // One step at the minute `now`, with the clock set. free: nothing else
+  // has the screen. NONE: no picture is due. WAIT: one is, and the screen
+  // isn't free. SHOW: put it up. LATE: its minute is kLibTimeLate old, it
+  // was let go; ask again for the next one.
+  // It starts at the minute the clock is first read, so nothing from
+  // before a start plays. A clock that went back by more than kLibTimeLate
+  // starts again from now (an hour that repeats plays twice), and one that
+  // jumped ahead by more than twice that passes the gap over (an hour that
+  // is skipped doesn't play).
+  Turn turn(const LibItem *items, int n, int32_t now, bool free) {
+    if (this->cur < 0 || this->cur - now > kLibTimeLate || now - this->cur > 2 * kLibTimeLate) {
+      this->cur = now;
+      this->after = 0;
     }
-    return busy ? Step::WAIT : Step::SHOW;
+    for (; this->cur <= now; this->cur++, this->after = 0) {
+      const uint16_t minute = (uint16_t) (this->cur % kLibMinutes);
+      const int k = lib_time_next(items, n, this->after, minute);
+      if (k < 0)
+        continue;  // none on this minute, or none left: on to the next
+      if (now - this->cur >= kLibTimeLate) {
+        this->after = items[k].id;
+        return {Do::LATE, k, minute};
+      }
+      if (!free)
+        return {Do::WAIT, k, minute};
+      this->after = items[k].id;
+      return {Do::SHOW, k, minute};
+    }
+    return {Do::NONE, -1, 0};
   }
 };
 

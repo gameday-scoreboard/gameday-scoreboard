@@ -1582,6 +1582,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void library_show_in_();                        // the card's file is in: puts it up
   void library_hide_();
   void library_won_(const std::string &event_id, bool seen);  // the owner's team won: After your team wins
+  // A time of day, each tick: moves on over the minutes, lets a picture whose
+  // minute is too old go, and puts the next one up when the screen is free.
+  // covered: another picture is over the screen or on its way. True when
+  // it started one.
+  bool library_time_tick_(bool covered, bool busy);
   // Show now, or a row of the rotation: starts reading its file. False when
   // nothing is on its way: the picture is gone, or its file didn't start to load.
   bool library_now_(uint32_t id, bool rot = false);
