@@ -86,6 +86,14 @@ constexpr uint32_t kUfcSubAttempt = 16, kUfcKnockdown = 17;
 // core API. The site part follows set_site_root, so a bench build can point
 // it at a recorded card. In espn_parse.cpp.
 void ufc_url(char *out, size_t n, uint32_t event, uint32_t bout);
+#if LEAGUE_PFL()
+// One of the UFC's addresses as PFL's: the same documents, under mma/pfl
+inline void ufc_url_pfl(char *url) {
+  for (const char *part : {"mma/ufc/", "mma/leagues/ufc/"})
+    if (char *at = strstr(url, part))
+      memcpy(at + strlen(part) - 4, "pfl", 3);
+}
+#endif
 
 // A fighter's headshot, 600x436 at ESPN, scaled so the board's `face` x face
 // square is the middle of its top: 51x37 for a 28 pixel face (two panels),
@@ -164,6 +172,9 @@ struct UfcCard {
   UfcBout bout[kUfcBouts]{};  // in the order they are fought
   uint8_t n{0};
   uint8_t dropped{0};  // bouts past kUfcBouts left off the front, the main event kept
+#if LEAGUE_PFL()
+  bool pfl{false};  // PFL's card, set by whoever read it: the document doesn't say
+#endif
 };
 
 // The bout on the board, from its core competition document
@@ -546,7 +557,11 @@ inline bool ufc_follows(const UfcCard &c, int i, const UfcFollow &f) {
   if (ufc_mine(c.bout[i], f))
     return true;
   const int m = ufc_main(c);
+#if LEAGUE_PFL()
+  switch ((UfcCards) (c.pfl ? pfl_cards(f) : f.cards)) {
+#else
   switch ((UfcCards) f.cards) {
+#endif
     case UfcCards::MAIN:
       return i == m;
     case UfcCards::MAIN_CARD:
