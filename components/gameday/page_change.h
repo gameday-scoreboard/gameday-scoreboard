@@ -40,14 +40,34 @@ class PageChanger {
   // page it is leaving. A page drawn frame by frame asks this, not
   // lv_screen_active(), which is already the new page during a hold.
   bool shows(const lv_obj_t *screen) const {
+    if (this->sliding_)
+      return screen == this->slide_from_ || screen == this->slide_to_;
     return screen == (this->holding_ ? this->held_from_ : lv_screen_active());
   }
   uint32_t held_since() const { return this->held_ms_; }
+
+  // A change slides when want() says so: the page being left goes off to the
+  // left while the new one comes in from the right, both still drawn live.
+  // A held change slides at its release. Anything else is a cut, as before.
+  void set_slide(bool (*want)()) { this->slide_want_ = want; }
+  void set_slide_ms(uint32_t ms) { this->slide_ms_ = ms; }
+  // Called as a slide starts and as it ends.
+  void set_on_slide(void (*fn)()) { this->on_slide_ = fn; }
+  bool sliding() const { return this->sliding_; }
+  // screen is one of the two pages of the slide under way.
+  bool sliding_with(const lv_obj_t *screen) const {
+    return this->sliding_ && (screen == this->slide_from_ || screen == this->slide_to_);
+  }
 
  private:
   static void display_event_(lv_event_t *e);
   void hold_(lv_obj_t *from, lv_obj_t *to);
   void end_hold_();
+  bool slide_wanted_() const { return this->slide_want_ != nullptr && this->slide_ms_ > 0 && this->slide_want_(); }
+  void slide_(lv_obj_t *from, lv_obj_t *to);
+  void end_slide_(bool from_anim);
+  static void slide_step_(void *var, int32_t x);
+  static void slide_done_(lv_anim_t *a);
 
   lv_display_t *disp_{nullptr};
   lv_obj_t *leaving_{nullptr};  // the screen being unloaded, between the two events
@@ -59,6 +79,16 @@ class PageChanger {
   void (*on_release_)(){nullptr};
   uint32_t held_ms_{0};
   bool holding_{false};
+  // Sliding: LVGL draws both pages, each moved sideways, until the new one
+  // is in place.
+  bool (*slide_want_)(){nullptr};
+  void (*on_slide_)(){nullptr};
+  lv_obj_t *slide_from_{nullptr};
+  lv_obj_t *slide_to_{nullptr};
+  uint32_t slide_ms_{300};
+  uint32_t slide_start_{0};
+  uint16_t slide_frames_{0};
+  bool sliding_{false};
 };
 
 }  // namespace esphome::gameday

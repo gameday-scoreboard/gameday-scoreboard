@@ -46,6 +46,7 @@
 #include "celebrate_lvgl.h"
 #include "champ_card.h"
 #include "page_change.h"
+#include "fx_stage.h"
 #include "own_address.h"
 #include "panels_near.h"
 #include "screen_answer.h"
@@ -887,6 +888,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // in this: the panel taking the screen back is not the owner picking a
   // page, so the effect between games comes back when the reason ends.
   void set_fx_yielding(bool on) { this->fx_yielding_ = on; }
+  bool fx_yielding() const { return this->fx_yielding_; }
   // Whether a screen an effect would cover is up: the address and the reset
   // countdown, the QC screen, the FCC information (pages/effects.yaml).
   void set_fx_covers(bool (*covers)()) { this->fx_covers_ = covers; }

@@ -137,6 +137,16 @@ globals:
     type: bool
     restore_value: no
     initial_value: 'false'
+  # The stage's frame count when a slide began (fx_stage.h), for the log
+  - id: gd_fx_stage_from
+    type: uint32_t
+    restore_value: no
+    initial_value: "0"
+  # The page slid away from under the effect: it stops when the slide ends
+  - id: gd_fx_stop_owed
+    type: bool
+    restore_value: no
+    initial_value: 'false'
   # True while wled_fx has the display
   - id: gd_fx_on
     type: bool
@@ -231,16 +241,41 @@ esphome:
             // Back to the Scoreboard the effect runs on until the board is
             // drawn from a fresh read (page_change.h), and stops then.
             gameday::PageChanger::get().set_on_release([]() {
-              if (!(id(page_manager).current_option() == "Effects"))
+              // Sliding off: the effect plays until it is off the screen.
+              if (id(page_manager).current_option() == "Effects")
+                return;
+              if (gameday::PageChanger::get().sliding_with(id(gd_fx_page)->obj))
+                id(gd_fx_stop_owed) = true;
+              else
                 id(gd_fx_stop).execute();
+            });
+            // A page change slides when the switch is on. Not when something
+            // took the screen from an effect (a banner, the heat mark, the
+            // night's screen-off), and not on a dark panel.
+            gameday::PageChanger::get().set_slide([]() {
+              auto *lv = id(gd_fx_page)->get_parent();
+              return id(gd_slide_pages).state && id(gd_fx_boot_done) && !id(gameday_ctl).fx_yielding() &&
+                     id(gameday_ctl).display_on() && (!lv->is_paused() || id(gd_fx_on));
+            });
+            gameday::PageChanger::get().set_on_slide([]() {
+              // Next loop: this runs inside LVGL's own events.
+              App.scheduler.set_timeout(id(gameday_ctl), "gd_fx_stage", 0, []() { id(gd_fx_stage_sync).execute(); });
             });
             // The page select publishes on every change, from the device
             // page, Home Assistant, the Page Next button or a yield below.
             // Anything but Effects ends the effect; the Effects page's own
             // on_load starts it once the page is up.
             id(page_manager).add_on_state_callback([](size_t index) {
-              if (strcmp(id(page_manager).option_at(index), "Effects") != 0 &&
-                  !gameday::PageChanger::get().holding())
+              if (strcmp(id(page_manager).option_at(index), "Effects") == 0) {
+                id(gd_fx_stop_owed) = false;
+                return;
+              }
+              if (gameday::PageChanger::get().holding())
+                return;
+              // Sliding off: it stops when it is off the screen.
+              if (gameday::PageChanger::get().sliding_with(id(gd_fx_page)->obj))
+                id(gd_fx_stop_owed) = true;
+              else
                 id(gd_fx_stop).execute();
             });
             // Effect playlists (components/gameday/fx_playlists.h) step
@@ -443,6 +478,49 @@ script:
           id(gd_fx).reset_profile(millis());
           id(gd_fx).enable_loop();
           ESP_LOGI("effects", "Effects on: %s", id(gd_fx).current_effect_name().c_str());
+      - script.execute: gd_fx_stage_sync
+
+  # Where the effect draws. While a page change slides to or from the Effects
+  # page, into a picture on that page, with LVGL running, so the effect slides
+  # with its page and keeps playing (components/gameday/fx_stage.h). Otherwise
+  # straight to the panel with LVGL paused, as always. Run whenever either
+  # changes; it only does what is still owed.
+  - id: gd_fx_stage_sync
+    then:
+      - lambda: |-
+          auto &pc = gameday::PageChanger::get();
+          auto &stage = gameday::FxStage::get();
+          auto *lv = id(gd_fx_page)->get_parent();
+          lv_obj_t *page = id(gd_fx_page)->obj;
+          if (id(gd_fx_on) && pc.sliding_with(page)) {
+            if (!stage.on() && stage.begin(page, id(matrix).get_width(), id(matrix).get_height())) {
+              id(gd_fx).set_display(&stage);
+              stage.show(true);
+              id(gd_fx_stage_from) = stage.frames();
+              ESP_LOGD("effects", "The effect slides with its page");
+            }
+            if (stage.on() && lv->is_paused())
+              lv->set_paused(false, false);
+            return;
+          }
+          if (stage.on()) {
+            id(gd_fx).set_display(id(matrix));
+            stage.show(false);
+            ESP_LOGD("effects", "Slide over: the effect drew %u frames in it",
+                     (unsigned) (stage.frames() - id(gd_fx_stage_from)));
+          }
+          if (pc.sliding_with(page))
+            return;
+          if (id(gd_fx_stop_owed)) {
+            id(gd_fx_stop_owed) = false;
+            id(gd_fx_stop).execute();
+            return;
+          }
+          if (!id(gd_fx_on) || pc.sliding() || pc.holding() || !pc.shows(page))
+            return;
+          // Slid in: the effect has the panel to itself again.
+          if (!id(gameday_ctl).fx_held() && !lv->is_paused())
+            lv->set_paused(true, false);
 
   # Show now over the Effects page (components/gameday/media_card.cpp), and
   # Keep score (keep_score_screen.cpp) and a rare plane (rare_take.cpp), which
@@ -497,6 +575,8 @@ script:
           then:
             - lambda: |-
                 id(gd_fx_on) = false;
+                id(gd_fx_stop_owed) = false;
+                ESP_LOGD("effects", "Effect stopped");
                 // Paused under Show now: the loop is parked already, and
                 // LVGL runs; the steps below are no-ops then.
                 id(gameday_ctl).set_fx_held(false);
@@ -509,6 +589,17 @@ script:
             # Stopped by Power off or the night's screen-off: pause again
             # (pages/guard.yaml)
             - script.execute: gd_dark_check
+
+switch:
+  # A trial: page changes slide, the old page off to the left and the new one
+  # in from the right.
+  - platform: template
+    name: "Slide Page Changes"
+    id: gd_slide_pages
+    icon: "mdi:transition"
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
 
 # The Effects page: black, nothing on it; wled_fx draws over it.
 lvgl:
