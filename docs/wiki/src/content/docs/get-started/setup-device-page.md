@@ -28,11 +28,7 @@ While setup is open, the panel answers each choice on its own screen, so you can
 - **Nothing, dark until a game** (or **Game days only**) is the one that doesn't: the panel says **BETWEEN GAMES** (**BETWEEN** on 64x64), **Dark until your next game** (**Dark until next game** on 64x64), with your next game's logo and start, like **Sun 3:25 PM**. It stays lit until **You're all set**.
 - Each tap under **Celebrations** on **Big moments** plays a sample on the panel, for up to 4 seconds: exactly what a score of your first team plays, in its colors, like **TOUCHDOWN!** with fireworks for a football team or the quick flash. With no team picked yet, it's the panel's own **GAME DAY!**. **Nothing** shows **No celebrations** for 2 seconds.
 
-The Android app shows your home teams' logos and their count on the panel too.
-
-:::note[Coming in the next app update]
-The iPhone app shows them too. Until then, the panel shows your town and its weather.
-:::
+The Game Day app shows your home teams' logos and their count on the panel too.
 
 **You're all set** is the payoff: the panel shows **ALL SET** with every team's logo, with confetti when **Celebrations** is **Fireworks and confetti**, then your next game, like **YOU'RE ALL SET** and **Next: vs PHI, Sun 3:25 PM** (**vs** at home and at a neutral site like a bowl game, **at** on the road), then its own screen, about 7 seconds in all. With **Nothing, dark until a game** and no game coming up soon, it says **Dark until your next game** once more and fades out; it comes back on before your next game.
 
@@ -46,11 +42,7 @@ Nothing is picked when the screen opens, so **Next** waits until you tap a pictu
 
 The panel's own screen stays laid out for the size it started at until the restart. A [factory reset](/using/buttons-and-resets/#factory-reset) erases the size along with everything else, so setup asks it again. The bigger sizes and how to wire them are on [Panels](/diy/panels/#bigger-screens-256x64-and-128x128).
 
-The Android app asks the same question, with the same pictures and words, at the start of setup on a panel you built.
-
-:::note[Coming in the next app update]
-The iPhone app asks it too.
-:::
+The Game Day app asks the same question, with the same pictures and words, at the start of setup on a panel you built.
 
 ## Name the panel
 

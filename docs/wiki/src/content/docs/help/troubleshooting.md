@@ -20,13 +20,9 @@ This goes for the power supply and the plug as much as the scoreboard. A small t
 
 ## The app can't find my panel
 
-Check that your phone is on the same Wi-Fi network as the panel. If the panel is on an IoT network or IoT VLAN on purpose, see [IoT network, IoT VLAN or IoT subnet](/using/wifi/#iot-network-iot-vlan-or-iot-subnet) for what your router has to allow. Then add the panel by address: tap **+** on the app's panel list (**Settings > Panels** on iPhone, **App > Panels** on Android) and enter the panel's name, like `gameday-2f6a70.local`, or its IP address. If you don't have either, hold the button on top of the scoreboard for about 1.5 seconds and the panel shows both for 20 seconds.
+Check that your phone is on the same Wi-Fi network as the panel. If the panel is on an IoT network or IoT VLAN on purpose, see [IoT network, IoT VLAN or IoT subnet](/using/wifi/#iot-network-iot-vlan-or-iot-subnet) for what your router has to allow. Then add the panel by address: tap **+** on the app's panel list (**App > Panels**) and enter the panel's name, like `gameday-2f6a70.local`, or its IP address. If you don't have either, hold the button on top of the scoreboard for about 1.5 seconds and the panel shows both for 20 seconds.
 
-The Android app checks that a panel answers at the address before saving it, and says so if none does. See [If the app doesn't list your panel](/get-started/app-panels/#if-the-app-doesnt-list-your-panel).
-
-:::note[Coming in the next app update]
-The iPhone app checks the address before saving it too.
-:::
+The app checks that a panel answers at the address before saving it, and says so if none does. See [If the app doesn't list your panel](/get-started/app-panels/#if-the-app-doesnt-list-your-panel).
 
 On iPhone, if the panel list says **Local Network is off for Game Day**, tap **Open Settings** and turn on **Local Network**. Without it the app can't reach any panel on your Wi-Fi, even by its address.
 
@@ -60,8 +56,10 @@ If your router restarted or the internet dropped, wait. The panel rejoins by its
 
 If you changed your router or your Wi-Fi password, press the top button once, then open the Game Day app and give the panel the new network or password, the same way as the first time. Without the app, join the panel's **Game Day** hotspot: about 20 seconds after the press the panel shows how. See [New router or Wi-Fi password](/help/new-wifi/).
 
+On iPhone, the app's Home tab says the same, with **Fix**, which walks you through it. See [A panel that lost its Wi-Fi](/get-started/app-panels/#a-panel-that-lost-its-wi-fi).
+
 :::note[Coming in the next app update]
-On iPhone and Android, the app's Home tab says the same, with **Fix**, which walks you through it. See [A panel that lost its Wi-Fi](/get-started/app-panels/#a-panel-that-lost-its-wi-fi).
+On Android, the app's Home tab gets **Fix** too.
 :::
 
 **Why:** the panel says so when it has been off its network for more than about 10 seconds. It turns Bluetooth back on so the app can reach it, and restarts itself once, 90 seconds into the outage. Pressing the top button holds that restart off for 3 minutes, so you have time to connect, and it stays off while your phone is connected.
