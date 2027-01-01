@@ -594,6 +594,137 @@ static void test_stands_in() {
   CHECK(own.feed->up && own.feed->shown(103) && own.feed->shown(102) && !own.feed->shown(105));
 }
 
+// More than one game going wrong at a time while a game stands in.
+static void test_stands_in_more() {
+  // Two of the games in line can't be read either: the third, 104, gets its
+  // turn, the least of them to watch or not
+  Sunday three;
+  three.spots = 2;
+  three.run(5);
+  three.at(102).fails = three.at(105).fails = three.at(101).fails = true;
+  three.run(450);
+  CHECK(three.feed->up && three.feed->n == 2 && three.feed->shown(103) && three.feed->shown(104));
+  // None of them can be read: each is tried again in its turn, so the one
+  // that answers first is found
+  Sunday all;
+  all.spots = 2;
+  all.run(5);
+  for (uint32_t e : {102u, 105u, 101u, 104u})
+    all.at(e).fails = true;
+  all.run(600);
+  CHECK(!all.feed->up);
+  for (Game &x : all.g)
+    x.reads = 0;
+  all.run(400);
+  CHECK(all.at(105).reads > 0 && all.at(101).reads > 0 && all.at(104).reads > 0);
+  all.at(104).fails = false;
+  all.run(400);
+  CHECK(all.feed->up && all.feed->shown(103) && all.feed->shown(104));
+
+  // The other game's reads stop too while 105 stands in: a second game is read
+  // ahead, a better one to watch, and 105 keeps its place
+  Sunday two;
+  two.spots = 2;
+  two.run(5);
+  two.at(102).fails = true;
+  two.run(185);
+  CHECK(two.feed->up && two.feed->shown(103) && two.feed->shown(105));
+  two.at(101).interest = 95;
+  two.at(101).reads = 0;
+  two.at(103).fails = true;
+  bool stayed = true;
+  for (int i = 0; i < 150; i++) {
+    two.run(1);
+    stayed = stayed && two.feed->up && two.feed->n == 2 && two.feed->shown(103) && two.feed->shown(105);
+  }
+  CHECK(stayed);
+  CHECK(two.at(101).reads > 0);
+  for (int i = 0; i < 40; i++) {
+    two.run(1);
+    stayed = stayed && two.feed->up && two.feed->n == 2 && two.feed->shown(105);
+  }
+  CHECK(stayed);
+  CHECK(two.feed->shown(101) && !two.feed->shown(103));
+  // 103 is back: 105, up first, is the one that stays
+  two.at(103).fails = false;
+  for (int i = 0; i < 125; i++) {
+    two.run(1);
+    stayed = stayed && two.feed->up && two.feed->n == 2 && two.feed->shown(105);
+  }
+  CHECK(stayed);
+  CHECK(two.feed->shown(103) && !two.feed->shown(101));
+
+  // The game standing in ends: its final stays up two minutes, then the next
+  // live game has the place, and the page never comes down
+  Sunday ends;
+  ends.spots = 2;
+  ends.run(5);
+  ends.at(102).fails = true;
+  ends.run(185);
+  CHECK(ends.feed->up && ends.feed->shown(103) && ends.feed->shown(105));
+  ends.at(105).state = TileState::FINAL;
+  stayed = true;
+  for (int i = 0; i < 100; i++) {
+    ends.run(1);
+    stayed = stayed && ends.feed->up && ends.feed->n == 2 && ends.feed->shown(103) && ends.feed->shown(105);
+  }
+  CHECK(stayed);
+  CHECK(ends.feed->find(105) != nullptr && ends.feed->find(105)->spot.state == TileState::FINAL);
+  for (int i = 0; i < 60; i++) {
+    ends.run(1);
+    stayed = stayed && ends.feed->up && ends.feed->n == 2 && ends.feed->shown(103);
+  }
+  CHECK(stayed);
+  CHECK(ends.feed->shown(101) && !ends.feed->shown(105));
+  // With no other live game, its final has the same two minutes beside the
+  // one game on, and then the normal board is back
+  Sunday last;
+  last.spots = 2;
+  last.at(101).state = last.at(104).state = TileState::PRE;
+  last.run(5);
+  last.at(102).fails = true;
+  last.run(185);
+  CHECK(last.feed->up && last.feed->shown(103) && last.feed->shown(105));
+  last.at(105).state = TileState::FINAL;
+  stayed = true;
+  for (int i = 0; i < 100; i++) {
+    last.run(1);
+    stayed = stayed && last.feed->up && last.feed->n == 2 && last.feed->shown(103) && last.feed->shown(105);
+  }
+  CHECK(stayed);
+  last.run(60);
+  CHECK(!last.feed->up);
+
+  // The next live game was read before it started, when it was a picked game,
+  // and can't be read now: what was read then doesn't go up as a game that is
+  // on, and the one after it has the place
+  Sunday pre;
+  pre.spots = 2;
+  for (uint32_t e : {101u, 102u, 104u, 105u})
+    pre.at(e).state = TileState::PRE;
+  pre.at(105).fav = 1;
+  pre.at(106).fav = kTileNotFav;
+  pre.run(5);
+  CHECK(pre.feed->wanted(105) && pre.feed->find(105) != nullptr && pre.feed->find(105)->ok);
+  pre.at(105).fav = kTileNotFav;
+  pre.at(101).state = pre.at(102).state = TileState::LIVE;
+  pre.run(5);
+  pre.at(105).state = TileState::LIVE;
+  pre.at(105).fails = true;
+  pre.run(5);
+  CHECK(pre.feed->up && pre.feed->shown(103) && pre.feed->shown(102));
+  const GamesRead *old = pre.feed->find(105);
+  CHECK(old != nullptr && old->ok && old->spot.state == TileState::PRE);
+  pre.at(102).fails = true;
+  bool never = true;
+  for (int i = 0; i < 260; i++) {
+    pre.run(1);
+    never = never && !pre.feed->shown(105);
+  }
+  CHECK(never);
+  CHECK(pre.feed->up && pre.feed->n == 2 && pre.feed->shown(103) && pre.feed->shown(101));
+}
+
 // The board's own game, which only the board reads: it leaves too when the
 // board's reads stop, and the others don't wait for it to come back.
 static void test_boards_own_stops() {
@@ -1045,6 +1176,7 @@ int main() {
   test_no_flicker();
   test_one_stops_answering();
   test_stands_in();
+  test_stands_in_more();
   test_boards_own_stops();
   test_boards_old_copy();
   test_afternoon();
