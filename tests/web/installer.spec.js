@@ -90,7 +90,7 @@ test.describe("on an Android phone, whose Chrome can have serial", () => {
 test("an owner is sent to setup, help and the warranty form, not to the installer", async ({ page }) => {
   await open(page);
   const door = page.locator("section", { has: page.getByRole("heading", { name: "I bought one" }) });
-  await expect(door).toContainText("Nothing to install.");
+  await expect(door).toContainText("It's already installed");
   await expect(door.getByRole("link", { name: "Set it up" })).toHaveAttribute("href", "https://app.gameday-scoreboard.com/setup/");
   await expect(door.getByRole("link", { name: "Get help" })).toHaveAttribute("href", "/support/");
   await expect(door.getByRole("link", { name: "We'll replace it" })).toHaveAttribute("href", "https://support.gameday-scoreboard.com/claim");
