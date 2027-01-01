@@ -1,2 +1,1 @@
 - fix: 📶 When the panel's answer gets lost on weak Wi-Fi, the device page says so and reads the panel again: after restoring a backup, forgetting a network, **Look again**, or adding or deleting pictures
-- summary: The device page now says when the panel's answer got lost.
