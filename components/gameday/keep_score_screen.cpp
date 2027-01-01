@@ -35,6 +35,8 @@ constexpr uint32_t kKeepFrameMs = 33;
 // How often the main loop asks the pages whether something somebody asked
 // for by hand (a held button, the FCC information, setup) needs the screen.
 constexpr uint32_t kKeepAskPagesMs = 250;
+// KeepScreen::drawn while the win's flash is on the canvas: keep_picture_key never gives it.
+constexpr uint32_t kKeepFlashDrawn = 1;
 }  // namespace
 
 void GamedayComponent::load_keep_() {
@@ -233,6 +235,7 @@ void GamedayComponent::keep_down_() {
   heap_caps_free(k.px);
   k.px = nullptr;
   this->keep_show_end_();
+  k.flash_ms = 0;
 }
 
 void GamedayComponent::keep_show_end_() {
@@ -291,7 +294,9 @@ void GamedayComponent::keep_draw_(const KeepGame &g, const KeepRun &r, uint32_t 
   const uint8_t won = g.over ? g.winner + 1 : 0;
   if (won != 0 && won != k.was_won) {
     const ::espn::CelebPlan plan = ::espn::keep_win_plan(g, this->celebrations());
-    if (::espn::celeb_animated(plan.kind)) {
+    const ::espn::KeepWinShow what = ::espn::keep_win_show(plan);
+    k.flash_ms = 0;
+    if (what == ::espn::KeepWinShow::CONFETTI) {
       if (k.show == nullptr) {
         void *room = heap_caps_malloc(sizeof(::espn::Celebration), MALLOC_CAP_SPIRAM);
         if (room != nullptr)
@@ -301,9 +306,18 @@ void GamedayComponent::keep_draw_(const KeepGame &g, const KeepRun &r, uint32_t 
         k.show->start(plan, w, h, now * 2654435761u + 1);
         k.frame_ms = now;
       }
+    } else {
+      this->keep_show_end_();  // the setting changed since the other side's confetti began
+      if (what == ::espn::KeepWinShow::FLASH) {
+        k.flash_ms = now == 0 ? 1 : now;
+        k.flash_rgb = plan.color;
+      }
     }
-  } else if (!g.over && k.show != nullptr) {
-    this->keep_show_end_();  // the winning point was taken back, or the next game started
+  } else if (!g.over) {
+    // The winning point was taken back, or the next game started.
+    k.flash_ms = 0;
+    if (k.show != nullptr)
+      this->keep_show_end_();
   }
   k.was_won = won;
 
@@ -325,6 +339,18 @@ void GamedayComponent::keep_draw_(const KeepGame &g, const KeepRun &r, uint32_t 
       return;
     }
     this->keep_show_end_();
+  }
+  if (k.flash_ms != 0 && r.ask_ms == 0) {
+    if (::espn::keep_flash_up(now - k.flash_ms)) {
+      // One picture for the whole flash, drawn again when the score under it changed.
+      if (k.drawn != kKeepFlashDrawn || changed) {
+        k.drawn = kKeepFlashDrawn;
+        ::espn::keep_draw_flash(f, g, k.flash_rgb);
+        lv_obj_invalidate(k.canvas);
+      }
+      return;
+    }
+    k.flash_ms = 0;
   }
   // Drawn only when it would look different.
   const uint32_t key = ::espn::keep_picture_key(g, r, now);

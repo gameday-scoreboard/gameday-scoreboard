@@ -68,7 +68,7 @@ The scorekeeper fills the phone, so there's nothing else to tap by accident. In 
 
 The arrow at the top left goes back to the device page and leaves the game on. **Keeping score** is then at the top of Home, with the score and **Back to the game**.
 
-After a win the panel plays its confetti, or whatever **Celebrations** is set to, then keeps the final score up. A small gold square marks each game a side has won. **Play again** clears the points and keeps the games, and the other side serves first. If the last point or round was wrong, **That's not right, go back** puts the game back on. **Done playing** goes back to what the panel was showing.
+After a win the panel plays its confetti for 8 seconds, then keeps the final score up. That is with **Celebrations** on **Full**. On **Subtle** the screen flashes the winner's color with the name and the score for a couple of seconds instead, and on **Off** the final score goes straight up. A small gold square marks each game a side has won. **Play again** clears the points and keeps the games, and the other side serves first. If the last point or round was wrong, **That's not right, go back** puts the game back on. **Done playing** goes back to what the panel was showing.
 
 When the clock ends the game, **Add points at the buzzer** is there too, for a shot that beat it. Pick the side and the points, and the panel works out who won. A tie plays on, and the next point wins.
 
