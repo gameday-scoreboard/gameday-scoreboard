@@ -143,6 +143,10 @@ The device page has a third choice for **Rare planes**, **Take the panel** (see 
 On Android, with the panel on **Flights**, **When the sky is empty** and **Show the Space Station passing over** show under **Showing**, like the device page. **When the sky is empty** picks what the page shows when no plane is within your distance: **Look farther out**, **Show the weather** or **Show the clock**. **Show the Space Station passing over** puts the station on the page while it's more than 10° up from home. Each shows once the panel runs firmware with it. See [Flights](/using/flights/).
 
 :::note[Coming in the next app update]
+On Android, **Flights** also has **Read adsb.lol every**, under **adsb.lol key**: **3**, **6**, **9**, **12** or **15 min**, like the device page. Raise it when more than one panel in your home shows Flights, see [More than one panel](/using/flights/#more-than-one-panel). It shows once the panel runs firmware with it.
+:::
+
+:::note[Coming in the next app update]
 On iPhone, **Flights** under **Pages** has **Look** too.
 :::
 
