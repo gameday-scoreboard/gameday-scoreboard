@@ -7321,21 +7321,37 @@ const homeColleges = (state) => {
   // frames as they show, which costs the clip's own length; a seek per frame
   // decodes from the last key frame every time (about half a second a frame for
   // a 1080p clip in Chrome), so it is only for a browser that can't say when a
-  // frame shows, or a play that stalls.
+  // frame shows, a play that stalls, or a tab that isn't showing.
   const clipFrames = async (v, from, n, draw, grab, stop) => {
     await clipSeek(v, from);
     draw();
     let i = 0;
-    if (v.requestVideoFrameCallback) {
+    // A tab that isn't showing gets no frames while its video plays on, so the
+    // picture drawn would go stale: the seeks below make the GIF there.
+    if (v.requestVideoFrameCallback && !document.hidden) {
       await new Promise((ok) => {
-        let quiet = 0, over = false;
-        const end = () => { over = true; clearInterval(watch); v.pause(); ok(); };
-        // Played muted, a phone may still refuse; then no frame comes.
-        const watch = setInterval(() => { if (++quiet > 3) end(); }, 1000);
+        let at = v.currentTime, quiet = 0, past = false, over = false;
+        const end = () => { over = true; clearInterval(watch); document.removeEventListener("visibilitychange", end); v.pause(); ok(); };
+        document.addEventListener("visibilitychange", end);
+        // No frame shows while the video stands still, so a look every tenth
+        // of a second does what a frame would: stops for a newer GIF, and
+        // tells a play that stalled from one that is only still. Played muted,
+        // a phone may still refuse; then the video's time stays where it is,
+        // 4 s here, and the seeks below take over.
+        const watch = setInterval(() => {
+          if (stop()) { end(); return; }
+          // Played to its end or past the last time wanted: no frame is left
+          // to come, so the one drawn is the picture for the times left. One
+          // look later, since a frame's callback can come after its time.
+          if (v.ended || v.currentTime > from + (n - 0.5) / CLIP_FPS) {
+            if (past) { for (; i < n; i++) grab(i / n); end(); }
+            past = true;
+          } else if (v.currentTime !== at) { at = v.currentTime; quiet = 0; }
+          else if (++quiet >= 40) end();
+        }, 100);
         const shown = (_, meta) => {
           // The seeks below show frames too, after a play that stalled.
           if (over) return;
-          quiet = 0;
           if (stop()) { end(); return; }
           // The frame before is still the one drawn. Every frame is drawn, grabbed
           // or not, since a gap may follow it.
@@ -7394,8 +7410,9 @@ const homeColleges = (state) => {
     const len = CLIP_LENS.filter((s) => s <= Math.max(1, Math.ceil(dur)));
     q("len").innerHTML = len.map((s) => `<option value="${s}">${s} s</option>`).join("");
     q("len").value = String(Math.min(3, len[len.length - 1]));
-    // One GIF at a time: one being made stops at its next frame when a
-    // newer one is asked for, and the newer one starts after it.
+    // One GIF at a time: one being made stops within a tenth of a second, or
+    // at its next seek, when a newer one is asked for, and the newer one
+    // starts after it.
     let busy = Promise.resolve(), wait = 0;
     // A change drops the GIF made before it and stops one being made, so Add
     // can't send the old one.

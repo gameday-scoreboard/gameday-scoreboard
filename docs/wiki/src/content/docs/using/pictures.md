@@ -96,7 +96,7 @@ The panel can't play a video, so the device page turns a few seconds of one into
 - **Length**: 1 to 6, 8 or 10 seconds, up to the length of the video. It starts at 3, or at the longest choice for a shorter video.
 - **Fill the screen**: off, all of the video shows, as big as fits, with black at the sides; a video filmed upright is a narrow strip. On, the middle of the video is cropped to the panel's whole shape.
 
-Under the preview, the sheet says the GIF's size in pixels, its length, frames and file size. Tap **Add to panel** to send it. Each change makes the GIF again, which takes about as long as the part of the video it uses. **Add to panel** waits for the new GIF, so what you send is always the part you picked last.
+Under the preview, the sheet says the GIF's size in pixels, its length, frames and file size. Tap **Add to panel** to send it. Each change makes the GIF again, which takes about as long as the part of the video it uses, whether the picture moves or stands still. A change while a GIF is being made stops it and starts the new one, without waiting for the old one to finish. **Add to panel** waits for the new GIF, so what you send is always the part you picked last.
 
 A video taken sideways fits a wide panel better than an upright one. If yours is upright and your panel is wider than it is tall, a line under the preview says so; you can still add it.
 
