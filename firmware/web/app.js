@@ -956,6 +956,8 @@ const homeColleges = (state) => {
           <div class="pgsub">Look</div>
           <div class="chips pgchips" id="clkLookChips" role="group" aria-label="Clock look"></div>
           <div class="ctl" id="clkDateRow"><label>Show date<small>The date and AM or PM under the time. Off, the numbers fill the screen.</small></label><button class="sw" data-set="clkdate" aria-label="Show date"></button></div>
+          <div class="ctl" id="clkWxRow"><label>Weather<small>The temperature and the sky beside the date.</small></label><button class="sw" data-set="clkwx" aria-label="Weather on the clock"></button></div>
+          <button class="linkbtn" id="clkTown" hidden>Set your town in Weather first</button>
         </div>
       </div>
       <div class="card" id="wxCard" hidden>
@@ -1995,7 +1997,7 @@ const homeColleges = (state) => {
       return ((S && S.cards) || []).map((c) => (pairs.has(c.id) ? Object.assign({}, c, { on: pairs.get(c.id) === "1" }) : c));
     },
     cdname: String, cddate: (v) => (v === "none" ? "" : v),
-    town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number, wxsrc: Number, clklook: Number, clkdate: (v) => v === "1",
+    town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number, wxsrc: Number, clklook: Number, clkdate: (v) => v === "1", clkwx: (v) => v === "1",
     leaderboards: (v) => {
       const m = lbParse(S && S.leaderboards);
       for (const [sport, keys] of lbParse(v)) m.set(sport, keys);
@@ -3710,6 +3712,7 @@ const homeColleges = (state) => {
     $("#town").focus();
   };
   $("#flTown").onclick = openTown;
+  $("#clkTown").onclick = openTown;
   $("#sportsBack").onclick = () => post(byName["Select Page"], "set", { option: "Scoreboard" });
 
   // ---- Weather and Flights set up under Showing ---------------------------
@@ -3993,6 +3996,8 @@ const homeColleges = (state) => {
     $("#clkCtls").hidden = S.clklook === undefined;  // firmware from before the looks
     clkLook();
     $("#clkDateRow").hidden = S.clkdate === undefined || S.clklook !== 0;  // Digital's own
+    $("#clkWxRow").hidden = S.clkwx === undefined;  // firmware from before the switch
+    $("#clkTown").hidden = !S.clkwx || !!(S.wx && S.wx.place);  // on with no town found, the looks have no weather to show
     // While the list goes round, the box is there only to ask: for a list
     // with the Weather or Flights in it and no town, or one the panel guessed.
     const turns = $(".showcard").classList.contains("turns");

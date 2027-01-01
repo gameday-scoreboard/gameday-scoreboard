@@ -93,8 +93,18 @@ inline uint32_t clk_digital(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
       // "THU DEC 24  PM"
       char date[24], line[32];
       clk_date(date, sizeof(date), t);
-      snprintf(line, sizeof(line), f.w < 128 ? "%s %s" : "%s  %s", date, t.ampm());
-      clk_text_mid(f, f.w / 2, l.date, line, kClkDigitalSmall, l.font);
+      snprintf(line, sizeof(line), f.w < 128 || t.wx ? "%s %s" : "%s  %s", date, t.ampm());
+      if (!t.wx) {
+        clk_text_mid(f, f.w / 2, l.date, line, kClkDigitalSmall, l.font);
+      } else if (f.w < 128) {
+        clk_wx_narrow(f, l.date, t, kClkDigitalSmall, 0);
+      } else if (f.h >= 128) {
+        // Two lines under the time
+        clk_text_mid(f, f.w / 2, l.date - 9, line, kClkDigitalSmall, l.font);
+        clk_wx_big(f, f.w / 2, l.date + 10, t, kClkDigitalSmall);
+      } else {
+        clk_wx_line(f, f.w / 2, l.date, line, t, kClkDigitalSmall, l.font, 0);
+      }
     }
   }
   return clk_next(false, t);

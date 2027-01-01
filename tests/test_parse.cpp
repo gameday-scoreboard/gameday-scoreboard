@@ -11240,17 +11240,23 @@ static void test_wake() {
     bad.after = 7;
     bad.clock_look = 7;
     bad.clock_nodate = 4;
+    bad.clock_wx = 9;
     wake_sanitize(bad);
     CHECK_EQ((int) bad.on, 1);
     CHECK_EQ((int) bad.lead, 15);
     CHECK_EQ((int) bad.after, 0);
     CHECK_EQ((int) bad.clock_look, 0);
     CHECK_EQ((int) bad.clock_nodate, 1);
+    CHECK_EQ((int) bad.clock_wx, 1);
   }
   // Nobody has picked a look, on a new panel or with a blob from before there
   // were any: Ballpark sky. Every pick, Digital too, comes back as it was.
   CHECK_EQ((int) clk_look_from_saved(p.clock_look), (int) ClkLook::SKY);
   CHECK_EQ((int) clk_look_from_saved(WakePrefs{}.clock_look), (int) ClkLook::SKY);
+  // The Clock's Weather is off until somebody turns it on, on a new panel and
+  // with a blob from before the switch, whose byte was a spare 0
+  CHECK_EQ((int) p.clock_wx, 0);
+  CHECK_EQ((int) WakePrefs{}.clock_wx, 0);
   for (uint8_t look = 0; look < kClkLooks; look++) {
     WakePrefs picked = wake_defaults();
     picked.clock_look = clk_look_saved(look);
@@ -12627,11 +12633,12 @@ static void test_kickoff_weather() {
   CHECK(wx_read_may_start(true, true, true));  // a picked page reads no ESPN
 
   // A live game holds the forecast until it ends, but not the place's first
-  // one, nor the Weather page's (12/5: a town typed mid-game had its place
-  // and no weather until the final).
+  // one, nor a page's that shows the weather: the Weather page, or the Clock
+  // with its weather (12/5: a town typed mid-game had its place and no weather
+  // until the final).
   CHECK(wx_live_holds(true, false, false));   // a later forecast, mid-game
   CHECK(!wx_live_holds(true, false, true));   // the new town's first
-  CHECK(!wx_live_holds(true, true, false));   // the Weather page up
+  CHECK(!wx_live_holds(true, true, false));   // a page with the weather up
   CHECK(!wx_live_holds(false, false, false)); // no game live
 }
 
