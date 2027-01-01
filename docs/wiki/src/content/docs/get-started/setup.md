@@ -52,6 +52,10 @@ On Android, **What you watch** lists the leagues by sport, and each sport names 
 :::
 
 :::note[Coming in the next app update]
+On Android, **Between games** takes several ticks, as on the device page: **Other live games**, **A countdown to the next game**, **A clock**, **The weather**, **Planes overhead** and **A light show**. What the panel does now is ticked. Tick one, or tick several and the panel takes turns between them, with **Each one stays up for** under them to set the time for all. **Other live games** and the countdown are both the Scoreboard, so ticking one unticks the other, and one always stays ticked. **The weather** and **Planes overhead** say **Set your town first** until the panel has a town, the countdown says **Pick a team first** until it has a team, and a tap on one of those opens **Where's home?**. Under **Or**, **Nothing, dark until a game** clears the ticks. The ticks are the panel's own [list](/using/rotation/), so its pictures stay in it, and **You're all set** says what takes turns, like "Taking turns between the Scoreboard and the Clock." The rest is as in [Make it yours](/get-started/setup-device-page/#make-it-yours) on the device page. A panel on firmware from before the list gets four choices and takes one.
+:::
+
+:::note[Coming in the next app update]
 On iPhone, **What you watch** lists the leagues by sport, and each sport names its leagues that are on, or says **Off**. Tap a sport to open it, then a league to turn it on or off in **Live games**. You can go straight to a league without answering first.
 :::
 
