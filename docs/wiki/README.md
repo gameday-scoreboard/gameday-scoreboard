@@ -98,4 +98,6 @@ git cherry-pick -x <commit on dev>   # once for each fix main lacks
 git push --force-with-lease origin docs-current
 ```
 
+If a pick stops on a conflict, write the fix for the page as it is now and run `git cherry-pick --continue` before the next pick or the push. The push goes out either way, and the publisher can't name a fix that never reached the branch.
+
 Don't push plain `main` to the branch and copy the fixes afterwards: a Publish run in between puts the site up without them. Never merge `docs-current` into another branch.
