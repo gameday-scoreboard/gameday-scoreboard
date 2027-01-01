@@ -796,6 +796,12 @@ static void test_turns() {
       wx_posters(s.f, s.keep, d, ms += 200);
       CHECK_EQ(s.keep.showing, kWxpNow);
     }
+    // Readings again: the first of them, the one that matters most, not the second
+    d.set(WxpKind::CLOUDS);
+    d.set(WxpKind::DEW);
+    for (int i = 0; i < 60 && s.keep.showing == kWxpNow; i++)
+      wx_posters(s.f, s.keep, d, ms += 200);
+    CHECK_EQ(s.keep.showing, (uint8_t) WxpKind::DEW);
     CHECK(s.clean());
   }
 }

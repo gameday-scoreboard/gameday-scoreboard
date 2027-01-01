@@ -48,6 +48,7 @@ struct GamedayComponent::RotState {
   bool moving{false};    // the page change going on is the rotation's own
   bool game{false};      // a game of the owner's has the panel (wake_tick_)
   bool tapped{false};    // a picture somebody tapped Show now on is up
+  bool loading{false};   // the last look found the row up's picture not up yet
   uint8_t tries{0};      // left to start the library picture whose row is up
   ::espn::RotBad bad;    // the picture rows that wouldn't come up
   uint32_t tick_ms{0};
@@ -93,7 +94,8 @@ void GamedayComponent::rot_game_(bool game) {
 }
 
 // For the state document: the set text, and the row up, from 1.
-void GamedayComponent::rot_state_(char *text, size_t cap, int &row, bool &game, bool &held) const {
+void GamedayComponent::rot_state_(char *text, size_t cap, int &row, bool &game, bool &held,
+                                  const char *&wait) const {
   const RotState *r = this->rotation_;
   text[0] = '\0';
   if (r != nullptr)
@@ -102,6 +104,20 @@ void GamedayComponent::rot_state_(char *text, size_t cap, int &row, bool &game, 
   row = on && r->play.up ? r->play.row + 1 : 0;
   game = on && r->play.game;
   held = on && ::espn::rot_kept_up(r->play, r->store.held);
+  wait = on ? ::espn::rot_wait_word(r->play, r->store.held, r->bad, millis(), this->rot_loading_()) : "";
+}
+
+// The row up is a library picture that isn't on the screen yet. Not while one
+// somebody tapped Show now on is up in its place.
+bool GamedayComponent::rot_loading_() const {
+#ifdef USE_STORAGE_AREA
+  if (!this->rotating() || !this->rotation_->play.up || this->library_tapped_())
+    return false;
+  const RotRow row = row_of(this->rotation_->store.list[this->rotation_->store.playing - 1], this->rotation_->play);
+  return row.kind == (uint8_t) RotKind::LIB && !this->library_rot_up_(row.id);
+#else
+  return false;
+#endif
 }
 
 void GamedayComponent::rot_save_() {
@@ -116,6 +132,8 @@ void GamedayComponent::set_rotations_(const std::string &text) {
     return;
   r->edit = r->store;
   ::espn::rot_parse(text, r->edit);
+  for (const auto &row : ::espn::rot_left_out(text))
+    ESP_LOGW(TAG, "Rotation: \"%s\" is left out", row.c_str());
   if (memcmp(&r->edit, &r->store, sizeof(r->store)) == 0)
     return;
   const bool was_on = this->rotating();
@@ -279,6 +297,8 @@ void GamedayComponent::rot_page_(const char *option) {
   ::espn::wxp_flags().own_change = false;
 }
 
+bool GamedayComponent::rot_slot_up_() const { return this->rotation_ != nullptr && this->rotation_->slot_up; }
+
 // One of the four pictures comes down. Also from media_card.cpp, when a
 // library picture takes PictureCard from it.
 void GamedayComponent::rot_slot_down_() {
@@ -294,7 +314,7 @@ void GamedayComponent::rot_slot_down_() {
 // A rare plane is going up at the bottom of the top layer (rare_take.cpp): a
 // picture row goes under it.
 void GamedayComponent::rot_picture_back_() {
-  if (this->rotation_ != nullptr && this->rotation_->slot_up)
+  if (this->rot_slot_up_())
     this->rotation_->over.front(false);
 #ifdef USE_STORAGE_AREA
   this->library_rot_back_();
@@ -454,8 +474,8 @@ void GamedayComponent::rotation_tick_() {
     } else if (r->tries > 0 && !in.hold) {
       r->tries--;
       this->library_now_(row.id, true);
-      if (!this->library_rot_loading_(row.id) && this->library_rot_has_(row.id) > 0)
-        r->tries = 0;  // it won't load: the next look moves on
+      if (!this->library_rot_loading_(row.id) && this->library_rot_has_(row.id) >= 0)
+        r->tries = 0;  // it won't load, or was deleted: the next look moves on
       in.hold = true;
     } else if (!in.hold) {
       in.lost = true;
@@ -469,7 +489,13 @@ void GamedayComponent::rotation_tick_() {
   for (uint8_t k = 0; k < l.count; k++)
     if (this->rot_can_(k, now))
       in.can |= (uint16_t) (1u << k);
-  this->rot_do_(::espn::rot_step(l, p, in));
+  const RotDo what = ::espn::rot_step(l, p, in);
+  this->rot_do_(what);
+  // rot_do_ tells the page about a new row; this, that its picture is up.
+  const bool loading = this->rot_loading_();
+  if (what == RotDo::NONE && r->loading && !loading)
+    this->rebuild_state_(&this->last_fields_);
+  r->loading = loading;
 }
 
 }  // namespace esphome::gameday

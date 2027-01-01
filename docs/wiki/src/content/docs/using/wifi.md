@@ -86,7 +86,7 @@ Taking the panel somewhere new? Add that network on the device page before you g
 2. Wait a few seconds while the panel looks for networks. **Networks nearby** lists the ones it can see, strongest first, with how strong each signal is. Tap one to fill in its name, exactly as the network has it, even a space at its start or end. Not in the list? Type the name in **Network name**. Spaces at the start or end of a typed name are left off.
 3. Enter the password and tap **Save**. A network marked **Open** has no password, so leave it blank.
 
-The list only shows 2.4 GHz networks, because those are the only ones the panel can join. It leaves out the network the panel is on, and marks the ones it already knows **Saved**. Tap **Look again** to scan again, for example after you turn on a phone hotspot. The panel stays on its Wi-Fi while it looks.
+The list only shows 2.4 GHz networks, because those are the only ones the panel can join. It leaves out the network the panel is on, and marks the ones it already knows **Saved**. Tap **Look again** to scan again, for example after you turn on a phone hotspot. The panel stays on its Wi-Fi while it looks. If the page says **The panel didn't answer, so this list may be from an earlier look**, the networks below may be the ones it found before: tap **Look again** once more.
 
 The panel saves the network second in the list, right behind the one it's on, and stays on its Wi-Fi. It joins the new network wherever it can't find one it already knows, like a phone hotspot, a cabin or a friend's house. You can add a network that isn't in range now, too, by typing its name. A network that doesn't show its name (a hidden network) never shows in the list, but works as long as the name is typed exactly.
 
@@ -150,7 +150,7 @@ Some phones can't open `.local` addresses. Use the panel's IP address instead, a
 
 You can give the panel a second address that's easier to remember, like `scoreboard.local`. On the device page's Device tab, open **Name and address**, type a name under **Your own address** and tap **Save**. Use letters, numbers and hyphens, up to 31.
 
-The panel first checks that nothing else on your Wi-Fi uses that name, which takes a few seconds. If something does, nothing is saved, and the page suggests another. The address it came with, `gameday-xxxxxx.local`, keeps working, and the Game Day app and Home Assistant keep using it.
+The panel first checks that nothing else on your Wi-Fi uses that name, which takes a few seconds. If something does, nothing is saved, and the page suggests another. If two panels start with the same address, one of them gives it up within a minute and its page says so. The address it came with, `gameday-xxxxxx.local`, keeps working, and the Game Day app and Home Assistant keep using it.
 
 Your address stays through restarts and firmware updates. **Remove** takes it away, and so does [Factory reset](/using/buttons-and-resets/#factory-reset). The panel checks the name again each time it starts or joins your Wi-Fi. If something else has taken it by then, the panel leaves it alone, says so on that page and tries again every few minutes.
 

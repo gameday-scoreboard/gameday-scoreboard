@@ -73,7 +73,7 @@ You can also turn it off and on with:
 - **ON** and **OFF** on a WiZmote
 - the panel's light in Home Assistant
 
-A few things turn a dark panel back on by themselves, since they mean someone wants to look at it: picking a team or a mode in the app, on the device page or in Home Assistant, a numbered button or **NIGHT** on the remote, and the brighter button on the remote, which brings back the brightness the panel had.
+A few things turn a dark panel back on by themselves, since they mean someone wants to look at it: picking a team or a mode in the app, on the device page or in Home Assistant, a numbered button or **NIGHT** on the remote, and the brighter button on the remote, which brings back the brightness the panel had. Editing the [playlist](/using/playlists/) that's playing doesn't: change its sports or teams and a panel that's off stays off.
 
 During the night schedule's hours, anything that turns the panel on also turns night mode off for the rest of the night, so it comes on at its normal brightness and stays on. [Night schedule](#night-schedule) lists them. Only **Turn on for the game** leaves the night setting in place.
 
@@ -121,7 +121,7 @@ A [message](/using/messages/#a-message-between-games) on **Whenever no game is o
 The app calls it **After the final** too, with the same **The panel should**.
 :::
 
-A race, a golf round or a bout the Scoreboard puts up by itself ([F1](/using/f1/), [Golf](/using/golf/#the-golf-page) or [UFC](/using/ufc/)) isn't cut off by any of these, in Favorite teams and Live games alike. It stays up until it's over, except that a bout takes the screen from a race or a round while it's on, and a race from a round. Then:
+A race, a golf round or a bout the Scoreboard puts up by itself ([F1](/using/f1/), [Golf](/using/golf/#the-golf-page) or [UFC](/using/ufc/)) isn't cut off by any of these, in Favorite teams and Live games alike. It stays up until it's over, except that a bout takes the screen from a race or a round while it's on, and a race from a round. One the panel can't read for 40 minutes (an hour for golf) gives the Scoreboard back to your teams until it can, and the choices below still wait for it to be over. Once it is:
 
 - **Turn off** turns the panel off about five minutes later, if your game's final has been up its time too. With no game of your team that day, it turns the panel off only if **Turn on for the game** turned it on for the race, the round or the bout; one that was on already stays on. A panel **Turn on for the game** turned on in Live games, with a team picked, also waits until no other live game is on. Pick another page in the middle of it and the panel no longer waits: once the final has had its time, it goes off about five minutes after you pick.
 - The clock, the Smart board, the effect, Flights or the Weather page goes up, if you have a favorite team picked. With none, the panel stays on the Scoreboard.

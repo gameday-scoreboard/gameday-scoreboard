@@ -5,7 +5,7 @@ substitutions:
   # The MAC suffix keeps two panels on one network apart: gameday-2f6a70.local
   name: "gameday"
   friendly_name: "Game Day Scoreboard"
-  version: "2026.12.2"
+  version: "2027.1.0"
   # Set by each board's top-level file; names the manifest folder.
   variant: "moonhub75"
   # What the panel's screen calls the button that opens setup over Bluetooth
@@ -169,6 +169,13 @@ esphome:
     name: Game Day.Scoreboard
     version: "${version}"
   on_boot:
+    # A setting changed on an older release wins over the copy this firmware
+    # saved before the panel went back to it (moved_settings.h). Before the
+    # screen's light, Scroll Speed and the remote's address set up (800),
+    # where each reads its saved value.
+    - priority: 1000.0
+      then:
+        - lambda: 'gameday::settle_moved_settings(id(gd_display), id(shared_scroll_speed), id(wizmote_mac_address));'
     # The Display light can restore its saved brightness before the HUB75
     # driver exists (the display sets up at 400), and the driver starts at its
     # config default instead. Apply the light's level once the display is up,
@@ -758,14 +765,10 @@ script:
                 #endif
                 static saved_networks::SetupWindow window;
                 auto *imp = improv_ble::global_improv_component;
-                const bool app =
-                    (esp32_ble_server::global_ble_server != nullptr &&
-                     esp32_ble_server::global_ble_server->get_connected_client_count() > 0) ||
-                    (imp != nullptr && imp->get_improv_state() == improv::STATE_PROVISIONING);
-                wifi_sta_list_t hotspot{};
-                const bool on_hotspot = esp_wifi_ap_get_sta_list(&hotspot) == ESP_OK && hotspot.num > 0;
+                // Not at.pressed: a press alone, with no phone, doesn't keep setup open longer.
+                const auto at = saved_networks::at_setup();
                 const bool failed = imp != nullptr && imp->handover_failed();
-                if (!window.restart_due(millis() / 1000, app || on_hotspot, failed))
+                if (!window.restart_due(millis() / 1000, at.app || at.hotspot, failed))
                   return;
                 if (failed && millis() < saved_networks::SetupWindow::WINDOW_S * 1000)
                   ESP_LOGW("wifi", "Setup from the app failed and nobody is trying again, restarting onto the saved networks");

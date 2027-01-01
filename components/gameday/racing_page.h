@@ -22,6 +22,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 #include "racing.h"
 
@@ -67,6 +68,7 @@ struct F1Frame {
   int stride{0};          // 0: w; more when the canvas pads its rows or is wider than the picture
   F1Text t[kF1Texts]{};
   uint8_t nt{0};
+  bool defer_caution{false};  // The border also goes around the tower beside the scene.
 };
 
 // A bigger screen than one or two modules: two rows of two, or four in a row.
@@ -464,6 +466,16 @@ struct F1PageState {
   uint32_t look_ms{0};
 };
 
+// f1_begin, and the dots with it: the same drivers come back in the next
+// session, and theirs would start from where the last one left them.
+inline void f1_begin(F1Race &r, F1PageState &ps, RacingId comp, F1Kind kind) {
+  if (r.comp != comp) {
+    for (F1Glide &g : ps.car)
+      g = F1Glide{};
+  }
+  f1_begin(r, comp, kind);
+}
+
 // The page select moved to or from F1 because the panel did it (the boot's
 // restore), not somebody's pick: pages/f1.yaml's callback skips it.
 // sin(a) to within 0.06, from two parabolas: enough for a 3 pixel wave, and
@@ -514,7 +526,7 @@ struct F1PageIn {
 namespace detail {
 
 inline void f1_caution(F1Frame &f, const F1Race &r) {
-  if (r.flag == F1Flag::SC || r.flag == F1Flag::VSC)
+  if (!f.defer_caution && (r.flag == F1Flag::SC || r.flag == F1Flag::VSC))
     f1_box(f, 0, 0, f.w - 1, f.h - 1, kF1Yellow);
 }
 
@@ -616,6 +628,20 @@ inline void f1_track_map(F1Frame &f, const F1PageIn &in, F1PageState &ps, bool t
     lead = (float) (in.now_ms - r.lap_ms) / (float) r.lap_len_ms;
     lead = lead < 0 ? 0 : (lead > 0.985f ? 0.985f : lead);
   }
+  // Put the glides in running order before resetting any for new cars.
+  // A newcomer can take the old spot of a car we still need further back.
+  for (uint8_t i = 0; i < r.n; i++) {
+    if (ps.car[i].id == r.car[i].id)
+      continue;
+    for (F1Glide &g : ps.car) {
+      if (g.id == r.car[i].id) {
+        std::swap(ps.car[i], g);
+        break;
+      }
+    }
+  }
+  for (uint8_t i = r.n; i < kF1Cars && ps.car[i].id != 0; i++)
+    ps.car[i] = F1Glide{};
   float behind = 0;
   const bool step = ps.frame % 2 == 0;
   int lx[kF1Cars], ly[kF1Cars];  // each car's spot on the racing line
@@ -633,9 +659,10 @@ inline void f1_track_map(F1Frame &f, const F1PageIn &in, F1PageState &ps, bool t
     float d = target - g.frac;
     d -= std::floor(d + 0.5f);
     if (g.frac < 0 || std::fabs(d) > 0.25f)
-      g.frac = target - std::floor(target);
+      g.frac = target;
     else
       g.frac += d * 0.35f;
+    g.frac -= std::floor(g.frac);  // back over the start line it would go under 0, which means not drawn yet
     ps.fit.at(g.frac, lx[i], ly[i]);
   }
   // Side by side: from the front, a car on top of the car ahead steps off
@@ -1218,11 +1245,10 @@ inline int f1_wrap(F1Frame &f, int y, const char *words, F1Font font, uint32_t r
   snprintf(buf, sizeof(buf), "%s", words);
   const int fit = f.w / f1_cell_w(font), most = (int) sizeof(F1Text::s) - 1;
   const int per = fit < most ? fit : most;
-  if ((int) strlen(buf) > per * max_lines || (max_lines == 1 && (int) strlen(buf) > per)) {
-    char *gp = strstr(buf, "GRAND PRIX");
-    if (gp != nullptr)
-      memcpy(gp, "GP", 3);
-  }
+  // Two lines can hold 24 letters but not "SAUDI ARABIAN" on the first 12.
+  char *gp = strstr(buf, " GRAND PRIX");
+  if (gp != nullptr && ((int) strlen(buf) > per * max_lines || gp - buf > per))
+    memcpy(gp, " GP", 4);
   int lines = 0;
   char *p = buf;
   while (*p != '\0' && lines < max_lines) {
@@ -1233,6 +1259,8 @@ inline int f1_wrap(F1Frame &f, int y, const char *words, F1Font font, uint32_t r
     while (*end != '\0' && end - p <= per) {
       if (*end == ' ')
         cut = end;
+      else if (*end == '-' && end - p < per && strstr(p, " GP") != nullptr)
+        cut = end + 1;
       end++;
     }
     char line[48];
@@ -1253,7 +1281,9 @@ inline void f1_next_screen(F1Frame &f, const F1PageIn &in) {
   const bool wide = f.w >= 128;
   char t[24];
   f1_text(f, f.w / 2, 1, "NEXT", kF1Grey, F1Font::F8, F1Align::CENTER);
-  int y = wide ? f1_wrap(f, 11, in.next_title, F1Font::F12, kF1White, 1) + 2
+  const bool smaller = strstr(in.next_title, " GP") != nullptr && f1_text_w(in.next_title, F1Font::F12) > f.w;
+  const F1Font font = smaller ? F1Font::F8 : F1Font::F12;
+  int y = wide ? f1_wrap(f, 11, in.next_title, font, kF1White, 1) + 2
                : f1_wrap(f, 10, in.next_title, F1Font::F8, kF1White, 2) + 1;
   f1_text(f, f.w / 2, y, in.next_what, kF1Yellow, F1Font::F8, F1Align::CENTER);
   f1_text(f, f.w / 2, y + 9, in.next_when, kF1White, F1Font::F8, F1Align::CENTER);

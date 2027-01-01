@@ -28,6 +28,7 @@ Tap a picture in the list, yours or a screen's, to put it on the panel and keep 
 - It stays through a restart or a power cut.
 - Your team's game still takes the panel, and it's back after the final. Tap it during the game to have it up over the game; play gives the game back.
 - While the screen is dark, the page tells you so instead.
+- A picture that can't be loaded, like one with a damaged file, isn't kept up. The page says so, and the list goes on. Tap it to try again, or delete it and upload it again.
 
 A list with one thing in it keeps that one up too.
 
@@ -48,6 +49,7 @@ With **Games take over** on (it's on to start), one of your favorites' games tak
 - With a picture in your list, or no Scoreboard in it, pictures don't also take turns on the Scoreboard between games. The other cards still do.
 - A big GIF takes a second or two to load. What was up stays until it's ready, so there's no black gap.
 - A picture you deleted is passed over, and so is Effects while the panel has something to tell you, like a message or a lost Wi-Fi.
+- When nothing in the list can show, like after you delete every picture in it, the Scoreboard is up and the page says **Nothing in your list can show. Add something else.**
 - A [message](/using/messages/) or the heat mark shows over a picture.
 - [Keep score](/using/keep-score/) covers the list while you play. The list waits, and goes on where it was once your game is over.
 - Time stands still while the panel is off or dark for the night. The list goes on where it was, and the page says **Goes on when the screen is back on**.

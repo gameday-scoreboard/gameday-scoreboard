@@ -1,0 +1,2 @@
+- try: Put one of your pictures in the list under Choose what to show, then delete it on the Pictures page and take everything else out of the list. Home says nothing in your list can show and to add something else.
+- try: Tap a big GIF in the list. Once it is on the panel, the page says it stays up until you press play.
