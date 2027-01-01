@@ -13,7 +13,7 @@ This page uses Android's names. The iPhone app has the same tabs, and some of it
 
 **Copy diagnostics** puts what support needs on the clipboard to paste into an email. It never includes passwords.
 
-**Device > Run setup again** goes through setup again. Once the panel runs firmware with setup on its device page, it opens **Quick start** or **Make it yours**, with **Use my location** on **Where's home?**. On older firmware it opens the shorter walkthrough from setup: your teams, what the panel shows, the ticker and the timezone. See [Set up your panel](/get-started/setup/).
+**Device > Run setup again** goes through setup again. Once the panel runs firmware with setup on its device page, it opens **Quick start** or **Make it yours**, with **Use my location** on **Where's home?**. On older firmware it opens the shorter walkthrough from setup: your teams, what the panel shows, the ticker and switching, and the timezone. See [Set up your panel](/get-started/setup/).
 
 Setup uses the panel as its second screen: each choice shows on the panel as you make it, the same as setup on the device page. Moving the **Brightness** slider changes the panel while your finger moves. **Where's home?** starts with a big **Use my location** button and a smaller **Type a city instead** under it. Once your location finds your town, the app asks **Add all 5?** (the number of home teams it found) while the panel shows their logos, and **Add all** adds them in one tap. On the demo panel, a line at the bottom of setup says what its screen shows. See [What the panel shows during setup](/get-started/setup-device-page/#what-the-panel-shows-during-setup).
 

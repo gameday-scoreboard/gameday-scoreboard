@@ -46,11 +46,11 @@ On iPhone, when the panel you're looking at loses its Wi-Fi and is close enough 
 
 **Fix** follows the step the panel is on, so it moves on when the panel does, and says it in the same words. A panel on older firmware opens Bluetooth setup from **Fix** instead.
 
-In the panel list, a saved panel that lost its Wi-Fi stays in its place with a red **Can't reach Wi-Fi** line and a **Fix** button. The strip at the top of **Home** also says **Can't reach Wi-Fi. Tap to fix it.**, which opens the same **Fix**.
+On iPhone, in the panel list, a saved panel that lost its Wi-Fi stays in its place with a red **Can't reach Wi-Fi** line and a **Fix** button. The strip at the top of **Home** also says **Can't reach Wi-Fi. Tap to fix it.**, which opens the same **Fix**.
 
-When the panel gets back on its Wi-Fi by itself, like after the router comes back on, **Home** says **Den is back on your Wi-Fi**. In the few seconds before the panel answers again, it says **Checking on Den** and **It may be back on its Wi-Fi.**
+When the panel gets back on its Wi-Fi by itself, like after the router comes back on, **Home** on iPhone says **Den is back on your Wi-Fi**. In the few seconds before the panel answers again, it says **Checking on Den** and **It may be back on its Wi-Fi.**
 
-On the demo panel, **Lose the demo's Wi-Fi** in the menu under its name plays each case: **Router off**, **Password changed**, **New router**, **Wrong password typed** and **No press**. The demo presses its own top button a few seconds after **Fix** asks. While a case plays, **Turn the demo's router back on** shows the panel coming back by itself, and **Scan the demo's QR code** opens **Fix** the way the panel's QR code does.
+On the iPhone's demo panel, **Lose the demo's Wi-Fi** in the menu under its name plays each case: **Router off**, **Password changed**, **New router**, **Wrong password typed** and **No press**. The demo presses its own top button a few seconds after **Fix** asks. While a case plays, **Turn the demo's router back on** shows the panel coming back by itself, and **Scan the demo's QR code** opens **Fix** the way the panel's QR code does.
 
 :::note[Coming in the next app update]
 On iPhone, the **Den is back on Home** screen closes by itself after 3 seconds, or stays until you tap **Done** if VoiceOver is on.
