@@ -654,8 +654,43 @@ static void test_stands_in_more() {
   CHECK(stayed);
   CHECK(two.feed->shown(103) && !two.feed->shown(101));
 
-  // The game standing in ends: its final stays up two minutes, then the next
-  // live game has the place, and the page never comes down
+  // The game standing in stops answering too: the one after it was read ahead
+  // and takes the place, and the page never comes down
+  Sunday stops;
+  stops.spots = 2;
+  stops.run(5);
+  stops.at(102).fails = true;
+  stops.run(185);
+  CHECK(stops.feed->up && stops.feed->shown(103) && stops.feed->shown(105));
+  stops.at(105).fails = true;
+  stayed = true;
+  for (int i = 0; i < 1600; i++) {  // every step: without the read ahead it is down for one read
+    stops.tick();
+    stayed = stayed && stops.feed->up && stops.feed->n == 2 && stops.feed->shown(103);
+  }
+  CHECK(stayed);
+  CHECK(stops.feed->shown(101) && !stops.feed->shown(105));
+
+  // Four games, and the one standing in ends with no other live game: its
+  // final has its two minutes and goes, with three games left up
+  Sunday four;
+  four.run(5);
+  CHECK(four.feed->up && four.feed->n == 4 && !four.feed->shown(104));
+  four.at(102).fails = true;
+  four.run(185);
+  CHECK(four.feed->up && four.feed->n == 4 && four.feed->shown(104) && !four.feed->shown(102));
+  four.at(104).state = TileState::FINAL;
+  stayed = true;
+  for (int i = 0; i < 100; i++) {
+    four.run(1);
+    stayed = stayed && four.feed->up && four.feed->n == 4 && four.feed->shown(104);
+  }
+  CHECK(stayed);
+  four.run(100);
+  CHECK(four.feed->up && four.feed->n == 3 && !four.feed->shown(104));
+
+  // The game standing in ends: its final stays up, then the next live game
+  // has the place, and the page never comes down
   Sunday ends;
   ends.spots = 2;
   ends.run(5);
@@ -664,13 +699,13 @@ static void test_stands_in_more() {
   CHECK(ends.feed->up && ends.feed->shown(103) && ends.feed->shown(105));
   ends.at(105).state = TileState::FINAL;
   stayed = true;
-  for (int i = 0; i < 100; i++) {
+  for (int i = 0; i < 20; i++) {
     ends.run(1);
     stayed = stayed && ends.feed->up && ends.feed->n == 2 && ends.feed->shown(103) && ends.feed->shown(105);
   }
   CHECK(stayed);
   CHECK(ends.feed->find(105) != nullptr && ends.feed->find(105)->spot.state == TileState::FINAL);
-  for (int i = 0; i < 60; i++) {
+  for (int i = 0; i < 45; i++) {  // half a minute with a live game waiting, as for a picked game
     ends.run(1);
     stayed = stayed && ends.feed->up && ends.feed->n == 2 && ends.feed->shown(103);
   }
