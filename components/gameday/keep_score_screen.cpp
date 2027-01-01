@@ -235,7 +235,7 @@ void GamedayComponent::keep_down_() {
   heap_caps_free(k.px);
   k.px = nullptr;
   this->keep_show_end_();
-  k.flash_ms = 0;
+  k.flash.on = false;
 }
 
 void GamedayComponent::keep_show_end_() {
@@ -292,32 +292,24 @@ void GamedayComponent::keep_draw_(const KeepGame &g, const KeepRun &r, uint32_t 
 
   // Points at the buzzer can hand a won game to the other side: its confetti then.
   const uint8_t won = g.over ? g.winner + 1 : 0;
-  if (won != 0 && won != k.was_won) {
-    const ::espn::CelebPlan plan = ::espn::keep_win_plan(g, this->celebrations());
-    const ::espn::KeepWinShow what = ::espn::keep_win_show(plan);
-    k.flash_ms = 0;
-    if (what == ::espn::KeepWinShow::CONFETTI) {
+  switch (::espn::keep_win_step(k.flash, g, k.was_won, this->celebrations(), now)) {
+    case ::espn::KeepWinDo::CONFETTI:
       if (k.show == nullptr) {
         void *room = heap_caps_malloc(sizeof(::espn::Celebration), MALLOC_CAP_SPIRAM);
         if (room != nullptr)
           k.show = new (room)::espn::Celebration();
       }
       if (k.show != nullptr) {
-        k.show->start(plan, w, h, now * 2654435761u + 1);
+        k.show->start(::espn::keep_win_plan(g, this->celebrations()), w, h, now * 2654435761u + 1);
         k.frame_ms = now;
       }
-    } else {
-      this->keep_show_end_();  // the setting changed since the other side's confetti began
-      if (what == ::espn::KeepWinShow::FLASH) {
-        k.flash_ms = now == 0 ? 1 : now;
-        k.flash_rgb = plan.color;
-      }
-    }
-  } else if (!g.over) {
-    // The winning point was taken back, or the next game started.
-    k.flash_ms = 0;
-    if (k.show != nullptr)
+      break;
+    case ::espn::KeepWinDo::FLASH:
+    case ::espn::KeepWinDo::END:
       this->keep_show_end_();
+      break;
+    case ::espn::KeepWinDo::SAME:
+      break;
   }
   k.was_won = won;
 
@@ -340,17 +332,14 @@ void GamedayComponent::keep_draw_(const KeepGame &g, const KeepRun &r, uint32_t 
     }
     this->keep_show_end_();
   }
-  if (k.flash_ms != 0 && r.ask_ms == 0) {
-    if (::espn::keep_flash_up(now - k.flash_ms)) {
-      // One picture for the whole flash, drawn again when the score under it changed.
-      if (k.drawn != kKeepFlashDrawn || changed) {
-        k.drawn = kKeepFlashDrawn;
-        ::espn::keep_draw_flash(f, g, k.flash_rgb);
-        lv_obj_invalidate(k.canvas);
-      }
-      return;
+  if (::espn::keep_flash_now(k.flash, now) && r.ask_ms == 0) {
+    // One picture for the whole flash, drawn again when the score under it changed.
+    if (k.drawn != kKeepFlashDrawn || changed) {
+      k.drawn = kKeepFlashDrawn;
+      ::espn::keep_draw_flash(f, g, k.flash.rgb);
+      lv_obj_invalidate(k.canvas);
     }
-    k.flash_ms = 0;
+    return;
   }
   // Drawn only when it would look different.
   const uint32_t key = ::espn::keep_picture_key(g, r, now);

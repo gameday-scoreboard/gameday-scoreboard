@@ -1009,6 +1009,56 @@ static void test_win_show() {
   CHECK(!keep_flash_up(2500) && !keep_flash_up(60000));
 }
 
+// The win on the screen, pass by pass as the loop makes them: what starts,
+// what is up and when it ends. The colors are the hand-worked ones of
+// test_flash_picture: red stays FF0000, navy 002A5C is lifted to 0066E0.
+static void test_win_on_screen() {
+  for (uint32_t start : {0u, 10000u, 0xFFFFFF00u}) {  // the last runs over the clock's wrap
+    Panel p("hoops");
+    p.g.rgb[0] = 0xFF0000;
+    p.g.rgb[1] = 0x002A5C;
+    KeepWinFlash fl;
+    // A game on: nothing to show.
+    CHECK(keep_win_step(fl, p.g, 0, CelebLevel::SUBTLE, start) == KeepWinDo::END);
+    CHECK(!keep_flash_now(fl, start));
+    p.one(21);
+    CHECK(p.g.over && p.g.winner == 0);
+    // The pass that sees the win starts the flash in the winner's color.
+    CHECK(keep_win_step(fl, p.g, 0, CelebLevel::SUBTLE, start) == KeepWinDo::FLASH);
+    CHECK(fl.rgb == 0xFF0000);
+    CHECK(keep_flash_now(fl, start));
+    // Later passes change nothing, and it is up for 2,500 ms.
+    CHECK(keep_win_step(fl, p.g, 1, CelebLevel::SUBTLE, start + 33) == KeepWinDo::SAME);
+    CHECK(keep_flash_now(fl, start + 33));
+    CHECK(keep_flash_now(fl, start + 2499));
+    CHECK(!keep_flash_now(fl, start + 2500));
+    // Over for good: not back when the clock comes round.
+    CHECK(keep_win_step(fl, p.g, 1, CelebLevel::SUBTLE, start + 2600) == KeepWinDo::SAME);
+    CHECK(!keep_flash_now(fl, start + 2600) && !keep_flash_now(fl, start));
+    // Points at the buzzer hand the win to the other side: its flash, its color.
+    p.g.winner = 1;
+    CHECK(keep_win_step(fl, p.g, 1, CelebLevel::SUBTLE, start + 3000) == KeepWinDo::FLASH);
+    CHECK(fl.rgb == 0x0066E0);
+    CHECK(keep_flash_now(fl, start + 3100));
+    // The winning point taken back in the middle of it: the flash goes.
+    p.g.over = 0;
+    CHECK(keep_win_step(fl, p.g, 2, CelebLevel::SUBTLE, start + 3200) == KeepWinDo::END);
+    CHECK(!keep_flash_now(fl, start + 3200));
+    // Off: a win shows nothing. Full: the confetti, and no flash.
+    p.g.over = 1;
+    CHECK(keep_win_step(fl, p.g, 0, CelebLevel::OFF, start + 4000) == KeepWinDo::END);
+    CHECK(!keep_flash_now(fl, start + 4000));
+    CHECK(keep_win_step(fl, p.g, 0, CelebLevel::FULL, start + 5000) == KeepWinDo::CONFETTI);
+    CHECK(!keep_flash_now(fl, start + 5000));
+    // A flash that is up ends when the setting is Full for the other side's win.
+    p.g.winner = 0;
+    CHECK(keep_win_step(fl, p.g, 2, CelebLevel::SUBTLE, start + 6000) == KeepWinDo::FLASH);
+    p.g.winner = 1;
+    CHECK(keep_win_step(fl, p.g, 1, CelebLevel::FULL, start + 6100) == KeepWinDo::CONFETTI);
+    CHECK(!keep_flash_now(fl, start + 6100));
+  }
+}
+
 // The flash's picture: the winner's color edge to edge with the win's words
 // on it and nothing else. The colors are worked out by hand: red stays red
 // (RGB565 F800) with white words, a dark navy 002A5C is lifted to 0066E0
@@ -1138,6 +1188,7 @@ int main() {
   test_picture_key();
   test_win_plan();
   test_win_show();
+  test_win_on_screen();
   test_flash_picture();
   printf("%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
