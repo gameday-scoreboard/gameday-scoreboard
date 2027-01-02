@@ -30,8 +30,9 @@ share their source under the same license.
 - **The install site's fonts are OFL.** `docs/site/media/fonts/` holds
   [Barlow Condensed](https://github.com/jpt/barlow), Copyright 2017 The
   Barlow Project Authors, and [Inter](https://github.com/rsms/inter),
-  Copyright 2016 The Inter Project Authors, both under the
-  [SIL Open Font License 1.1](https://openfontlicense.org/).
+  Copyright 2020 The Inter Project Authors, both under the
+  [SIL Open Font License 1.1](https://openfontlicense.org/). The license
+  text is in that folder, one file per font.
 - **Golf course map data is ODbL.** The hole shapes in
   `scripts/data/golf/` and `components/gameday/golf_holes.h` come from
   OpenStreetMap, (c) OpenStreetMap contributors, and are under the

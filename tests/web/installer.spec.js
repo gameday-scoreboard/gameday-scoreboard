@@ -93,7 +93,7 @@ test("an owner is sent to setup, help and the warranty form, not to the installe
   await expect(door).toContainText("It's already installed");
   await expect(door.getByRole("link", { name: "Set it up" })).toHaveAttribute("href", "https://app.gameday-scoreboard.com/setup/");
   await expect(door.getByRole("link", { name: "Get help" })).toHaveAttribute("href", "/support/");
-  await expect(door.getByRole("link", { name: "We'll replace it" })).toHaveAttribute("href", "https://support.gameday-scoreboard.com/claim");
+  await expect(door.getByRole("link", { name: "warranty form" })).toHaveAttribute("href", "https://support.gameday-scoreboard.com/claim");
   await expect(door).toContainText("Let go at 10 seconds to reset Wi-Fi, or at 20 to erase everything.");
   await expect(door.locator('a[href="#install"]')).toHaveCount(0);
 });
@@ -105,6 +105,25 @@ test("a builder's door leads to the installer on the same page", async ({ page }
   await expect(page.getByRole("heading", { name: "Install on a board you built" })).toBeInViewport();
   await expect(page.getByRole("status")).toHaveText("Pick your board first.");
 });
+
+for (const works of [true, false]) {
+  test(`Copy the link ${works ? "copies the installer's address" : "shows the address when copying fails"}`, async ({ page }) => {
+    await page.addInitScript((works) => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: async (t) => { if (!works) throw new Error("no clipboard"); window.copied = t; } },
+      });
+    }, works);
+    await open(page, { usb: false });
+    const copy = page.getByRole("button", { name: "Copy the link" });
+    await copy.click();
+    if (works) {
+      await expect(copy).toHaveText("Copied");
+      expect(await page.evaluate(() => window.copied)).toBe("https://install.gameday-scoreboard.com/#install");
+    } else {
+      await expect(copy).toHaveText("install.gameday-scoreboard.com");
+    }
+  });
+}
 
 test("the fonts are served from this site", async ({ page }) => {
   const asked = [];
