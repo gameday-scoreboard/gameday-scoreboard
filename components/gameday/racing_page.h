@@ -447,6 +447,7 @@ struct F1PageState {
   uint32_t fly_id{0};
   bool fly_chase{false};
   float fly_off{0};
+  uint32_t fly_ms{0};  // when it last drew, 0 before it has
   // Your driver: the place last drawn, and a gain or loss to flash
   uint32_t drv_id{0};
   uint8_t drv_pos{0};

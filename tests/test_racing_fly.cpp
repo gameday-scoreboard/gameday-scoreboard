@@ -319,6 +319,30 @@ static void test_glide() {
   CHECK(std::fabs(gap - 1000.0f / 90000.0f) < 0.001f);
 }
 
+// Back on the screen after a moment or another scene's turn: the cars are
+// where they are now from the first frame, with no fast forward.
+static void test_back_up() {
+  for (uint32_t away : {6000u, 15000u}) {
+    Page p(128, 64, 4, 800);
+    for (uint32_t t = 0; t < 2000; t += 66) {
+      p.in.now_ms = 11000 + t;
+      p.draw();
+    }
+    CHECK(p.ps.fly_chase);
+    p.in.now_ms += away;
+    p.draw();
+    const float lead = espn::detail::f1_lead(p.r, p.in.now_ms, true);
+    CHECK(std::fabs(p.ps.car[0].frac - lead) < 1e-5f);
+    CHECK(std::fabs(p.ps.car[1].frac - (lead - 800.0f / 90000.0f)) < 1e-5f);
+    CHECK(std::fabs(p.ps.fly_off - 800.0f / 90000.0f) < 1e-5f);
+    const float was = p.ps.car[0].frac;
+    p.in.now_ms += 66;
+    p.draw();
+    const float step = p.ps.car[0].frac - was;
+    CHECK(step > 0 && step <= 66.0f / 90000.0f + 1e-6f);  // a frame's worth at most, no catching up
+  }
+}
+
 // A safety car puts the yellow border round it, as on the other scenes.
 static void test_caution() {
   Page p(128, 64, 8, 4000);
@@ -384,6 +408,7 @@ int main() {
   test_late_lap();
   test_chase();
   test_glide();
+  test_back_up();
   test_caution();
   test_director();
   test_settings();

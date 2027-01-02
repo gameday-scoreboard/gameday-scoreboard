@@ -164,6 +164,10 @@ inline void f1_fly_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   const float lead = f1_lead(r, in.now_ms, true);
   // Each car glides to a new read's spot over a few frames, as the map's dots do
   f1_glides_sort(r, ps);
+  // Back after another scene or a moment had the screen: nothing moved the
+  // cars meanwhile, so they start where they are now, with no catching up
+  const bool back_up = ps.fly_ms == 0 || in.now_ms - ps.fly_ms > 500;
+  ps.fly_ms = in.now_ms != 0 ? in.now_ms : 1;
   float frac[kF1Cars];
   float behind = 0;
   for (uint8_t i = 0; i < r.n; i++) {
@@ -173,6 +177,8 @@ inline void f1_fly_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
       g = F1Glide{};
       g.id = r.car[i].id;
     }
+    if (back_up)
+      g.frac = -1;
     f1_glide_to(g, target, kFlyGlide);
     frac[i] = g.frac;
   }
@@ -191,7 +197,7 @@ inline void f1_fly_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
     near = back > 0 && back < kFlyChase * (ps.fly_chase ? 1.3f : 1.0f);
   }
   const float off = near ? back / kFlyLap : 0;
-  if (ps.fly_id != r.car[me].id) {
+  if (back_up || ps.fly_id != r.car[me].id) {
     ps.fly_id = r.car[me].id;
     ps.fly_off = off;
   } else {
@@ -204,10 +210,12 @@ inline void f1_fly_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   // It looks mostly at its car and a little up the road, so the car stays
   // in the picture round a hairpin and the corner still comes into view
   float hx = 0, hy = 0;
-  const float look[2][2] = {{0, 0.7f}, {kFlyAhead / kFlyLap, 0.3f}};
+  // (from the chasing car's seat it looks at the followed car as well, so
+  // the car in front stays in the picture through a tight corner)
+  const float look[3][2] = {{seat, 0.4f}, {frac[me], 0.3f}, {seat + kFlyAhead / kFlyLap, 0.3f}};
   for (const auto &l : look) {
     float ax, ay;
-    lap.at(seat + l[0], ax, ay);
+    lap.at(l[0], ax, ay);
     const float dx = ax - c.x, dy = ay - c.y, dl = std::sqrt(dx * dx + dy * dy);
     if (dl > 1e-4f) {
       hx += dx / dl * l[1];

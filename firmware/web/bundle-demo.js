@@ -928,7 +928,7 @@ document.body.innerHTML = `
 <div class="ctl"><label>Your driver<small>Your driver's place and the cars either side, with the gap to each.</small></label><button class="sw" data-f1="driver" aria-label="Your driver"></button></div>
 <div class="ctl"><label>Fly the track<small>A camera car behind your driver, or the leader, as they drive the circuit.</small></label><button class="sw" data-f1="fly" aria-label="Fly the track"></button></div>
 <div class="ctl"><label>Moments<small>Lights out, overtakes at the front and the checkered flag with the podium cut in when they happen.</small></label><button class="sw" data-set="f1moments" aria-label="Moments"></button></div>
-<div class="ctl"><label for="f1Driver">Follow<small id="f1DriverHint">The driver Your driver shows and overtakes are told for.</small></label><select id="f1Driver"></select></div>
+<div class="ctl"><label for="f1Driver">Follow<small id="f1DriverHint">The driver Your driver shows, Fly the track rides behind and overtakes are told for.</small></label><select id="f1Driver"></select></div>
 <p class="hint" id="f1Status"></p>
 </div>
 </div>
@@ -4170,7 +4170,7 @@ $("#f1LookRow").hidden = !big;
 $("#f1ScenesHint").textContent = big ? "Pick how the F1 page looks on this screen." : "Pick the scenes the F1 page shows. One stays on screen; two or more take turns.";
 if (big && document.activeElement !== f1Look) f1Look.value = String(S.f1look || 0);
 $("#f1DriverHint").textContent = big
-? "The driver the big track's line is about and overtakes are told for." : "The driver Your driver shows and overtakes are told for.";
+? "The driver the big track's line is about and overtakes are told for." : "The driver Your driver shows, Fly the track rides behind and overtakes are told for.";
 document.querySelectorAll(".sw[data-f1]").forEach((sw) => {
 setOn(sw, picked.includes(sw.dataset.f1), "aria-checked");
 sw.closest(".ctl").hidden = big;
