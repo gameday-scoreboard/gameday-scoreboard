@@ -1,1 +1,1 @@
-- try: Follow a men's college hockey team in **Favorite teams** whose next game is against Stonehill (Lindenwood, Bentley or LIU through February). The **Schedule** page and the device page's next game say STO, not STONEHILL.
+- try: Follow a men's college hockey team in **Favorite teams** whose next game is against Stonehill (Lindenwood, Bentley or LIU through February). The **Schedule** page says STO, not STONEHILL, with the time on the same line.
