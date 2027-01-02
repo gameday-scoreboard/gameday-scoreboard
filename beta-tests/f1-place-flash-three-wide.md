@@ -1,0 +1,1 @@
+- bench: On three panels in a row with a driver followed, the green or red flash in Your driver goes around all three panels when they gain or lose a place in a race, the timing tower included.
