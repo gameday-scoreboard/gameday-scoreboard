@@ -887,6 +887,17 @@ static void test_three_wide() {
     CHECK_EQ(e.right, 62);
     CHECK_EQ(e.inner, 0);
     a.r.flag = F1Flag::NONE;
+    // A moment over Your driver while the flash is lit has none around it
+    a.d.playing.kind = F1MomentKind::OVERTAKE;
+    a.d.playing.a = a.r.car[2].id;
+    a.d.playing.b = a.r.car[3].id;
+    CHECK(a.draw() == F1Screen::MOMENT);
+    e = edges();
+    CHECK_EQ(e.top + e.bottom + e.left + e.right, 0);
+    a.d.playing = F1Moment{};
+    a.draw();
+    e = edges();
+    CHECK_EQ(e.top, 384);
     // Another scene in those 3 s has no flash, as on two panels
     a.d.scene = F1Scene::TRACK;
     a.draw();
