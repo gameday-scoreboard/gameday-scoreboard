@@ -94,6 +94,7 @@ test("an owner is sent to setup, help and the warranty form, not to the installe
   await expect(door.getByRole("link", { name: "Set it up" })).toHaveAttribute("href", "https://app.gameday-scoreboard.com/setup/");
   await expect(door.getByRole("link", { name: "Get help" })).toHaveAttribute("href", "/support/");
   await expect(door.getByRole("link", { name: "We'll replace it" })).toHaveAttribute("href", "https://support.gameday-scoreboard.com/claim");
+  await expect(door).toContainText("Let go at 10 seconds to reset Wi-Fi, or at 20 to erase everything.");
   await expect(door.locator('a[href="#install"]')).toHaveCount(0);
 });
 
