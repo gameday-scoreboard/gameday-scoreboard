@@ -1,0 +1,2 @@
+- try: Set up a panel without the app: join its **Game Day** Wi-Fi from an iPhone or an Android phone, pick your network on the page that opens by itself and tap **Save**. The panel joins it.
+- bench: In a Wi-Fi outage, join the panel's hotspot from a phone and save the lost network's password on the page that opens by itself. The page ends on **Back on** the network.
