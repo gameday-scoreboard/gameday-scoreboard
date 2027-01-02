@@ -4,7 +4,8 @@ blueprint:
     Plays a sound on a speaker when your team scores in the game your Game
     Day Scoreboard follows, and another when your team wins, if you pick one.
     The device page's "Send a test event" button plays the score sound, so you
-    can set the volume before the game.
+    can set the volume before the game. A test counts as a touchdown, home
+    run, goal, set or basket, whichever your team's sport has.
   domain: automation
   author: Game Day Scoreboard
   source_url: https://docs.gameday-scoreboard.com/blueprints/gameday-goal-horn.yaml

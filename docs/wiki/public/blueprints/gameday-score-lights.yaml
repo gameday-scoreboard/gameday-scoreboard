@@ -5,7 +5,8 @@ blueprint:
     lights in the scoring team's color, then puts them back the way they were.
     Choose your team's scores only or both teams', and which plays count.
     The device page's "Send a test event" button runs it too, so you can try
-    it without waiting for a game.
+    it without waiting for a game. A test counts as a touchdown, home run,
+    goal, set or basket, whichever your team's sport has.
   domain: automation
   author: Game Day Scoreboard
   source_url: https://docs.gameday-scoreboard.com/blueprints/gameday-score-lights.yaml
@@ -34,7 +35,10 @@ blueprint:
               value: both
     plays:
       name: Plays
-      description: Leave empty for every score.
+      description: >-
+        Leave empty for every score. A test event is a touchdown, home run,
+        goal, set or basket, by your team's sport, so it runs only when that
+        play is picked or this is empty.
       default: []
       selector:
         select:

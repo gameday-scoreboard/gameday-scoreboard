@@ -169,7 +169,7 @@ bool GamedayComponent::send_game_event_(const ::espn::HaEvent &e) {
 
 // The device page's "Send a test event": a made-up score for the game Home
 // Assistant follows, or for favorite #1 when there is none, so the owner
-// can watch their automation or webhook run.
+// can watch their automation or webhook run (ha_test_event has the plays).
 void GamedayComponent::send_test_event_() {
   const GameSnapshot *g = &this->ha_game_();
   if ((!g->valid || g->team_abbr.empty()) && !this->fav_.empty() && this->fav_[0].game.valid)

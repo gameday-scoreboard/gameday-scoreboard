@@ -1,0 +1,1 @@
+- fix: 🚨 **Send a test event** with no game on sends your team's own kind of score, like a goal for a hockey team, in your team's color
