@@ -2102,7 +2102,7 @@ const homeColleges = (state) => {
       // error. The panel is back, so reopen it now.
       if (!connected && !restart && Date.now() - streamAt > 10000) connect();
       // The address this page is open at was taken away from another page.
-      if (r.status === 403 && ownHere() && !ownBusy && !ownLeaving) {
+      if (r.status === 403 && ownHere() && !stopped && !ownBusy && !ownLeaving) {
         stopped = true;
         location.replace(ownUrl(S.name) + "/" + location.hash);
       }
@@ -7653,7 +7653,7 @@ const homeColleges = (state) => {
       ? { warn: true, text: "The panel isn't answering to " + S.addr + ".local yet.", small: "Use the original address or the IP address." } : null;
   // This page is open at the owner's address, a full stop at its end or not.
   const ownHere = () => !!S && !!S.addr && location.hostname.toLowerCase().replace(/\.$/, "") === S.addr + ".local";
-  let ownLeaving = false;  // ownOutcome has the word on where this page goes next
+  let ownLeaving = false;  // ownOutcome, or a restore, has the word on where this page goes next
   const ownUrl = (name) => "http://" + name + ".local" + (location.port ? ":" + location.port : "");
   const renderOwn = () => {
     $("#ownRow").hidden = !S || S.addr === undefined;
@@ -7685,15 +7685,23 @@ const homeColleges = (state) => {
   // What became of name, from the panel: "ok", "taken", "unsaved", or "" for no
   // word yet.
   // here: this page is open at the address that goes away, where the panel
-  // refuses every read once it has.
+  // refuses every read once it has. Another page can have taken it away, and
+  // name with it, so this panel has to answer at name too: /gameday/panels is
+  // what a page at another address may read.
   const ownOutcome = async (name, here) => {
     const end = Date.now() + OWN_WAIT_MS;
     ownLeaving = here;
+    let missed = 0;
     while (Date.now() < end) {
       await pause(700);
       try {
         const got = await fetchIn("/gameday/state?_=" + Date.now(), { cache: "no-store" }, async (r) => ({ status: r.status, doc: r.ok ? await r.json() : null }));
-        if (here && got.status === 403) return "ok";
+        if (here && got.status === 403) {
+          if (!name) return "ok";
+          const at = await fetchIn(ownUrl(name) + "/gameday/panels?me=1", { cache: "no-store" }, withJson, 2500).catch(() => null);
+          if (at && at.ok && at.j.me && at.j.me.name === S.name) return "ok";
+          if (++missed === 3) return "";
+        }
         if (got.doc && ownDone(got.doc, name)) return "ok";
         if (got.doc && got.doc.addr_note === "unsaved") { ownLeaving = false; return "unsaved"; }
         if (got.doc && got.doc.addr_try === name && got.doc.addr_note === "taken") { ownLeaving = false; return "taken"; }
@@ -7777,10 +7785,11 @@ const homeColleges = (state) => {
     } catch (_) {}
     const want = w && Date.now() - w.at < 10 * 60 * 1000 ? w.want : null;
     if (!want) return;
-    if (!landedAs(want)(S))
-      toast("The panel restarted without that change. Try again.");
     // Taking the address away needs no look at the network: it's gone or it isn't
-    else if (want.addr === "" && S.addr)
+    const kept = want.addr === "" && !!S.addr;
+    if (!landedAs(want)(S))
+      toast("The panel restarted without that change" + (kept ? ", and kept its own address" : "") + ". Try again.");
+    else if (kept)
       toast("The panel kept its own address. Remove it under Name and address.");
     else if (want.addr && !ownDone(S, want.addr))
       ownOutcome(want.addr, false).then((end) => {
@@ -7909,6 +7918,9 @@ const homeColleges = (state) => {
     const own = other ? ", and so do this panel's " + (S.addr ? "nickname, own address" : "nickname") + ((S.rows || 1) > 1 ? ", panel size and Serpentine" : " and panel size") : "";
     if (!confirm("Replace this panel's settings with " + f.name + from + "? Wi-Fi networks and the WiZmote pairing stay as they are" + own + ".")) return;
     let r;
+    // The panel can refuse a read at the address the backup takes away before
+    // its answer here is in, and what comes after that decides where to go.
+    ownLeaving = ownHere();
     try {
       r = await fetchIn("/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body }, withJson, sendMs(body.length));
     } catch (_) {
@@ -7916,6 +7928,8 @@ const homeColleges = (state) => {
       backupNote("The panel didn't answer, so the backup may have been restored. Check the settings, or restore it again.");
       scheduleState(APPLY_MS + 100);
       return;
+    } finally {
+      ownLeaving = false;
     }
     const j = r.j;
     if (!r.ok) { backupNote("Not restored: " + (j.error || "the panel answered " + r.status + ".") + " Nothing was changed."); return; }

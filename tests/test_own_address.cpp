@@ -36,7 +36,7 @@ static void names() {
   for (const auto &c : kClean)
     check(addr_clean(c.typed) == c.name, std::string("cleaned: ") + c.typed);
 
-  for (const char *yes : {"scoreboard", "brandon-scoreboard", "a", "7", "den2", "2nd-floor", "a--b", "gameday",
+  for (const char *yes : {"scoreboard", "den-scoreboard", "a", "7", "den2", "2nd-floor", "a--b", "gameday",
                           "gameday-den", "gameday-2f6a7", "gameday-2f6a700", "gameday-2f6a7g",
                           "abcdefghijklmnopqrstuvwxyz01234"})  // 31
     check(addr_ok(yes), std::string("takes ") + yes);

@@ -1,2 +1,2 @@
-- fix: 🏷️ When a restored backup takes away the panel's own address and the panel can't save that, the device page says so after the restart
+- fix: 🏷️ **Your own address**: the device page opens an address that works when another page removes the one you just saved, waits for the panel after a restored backup, and says when the backup couldn't take the address away
 - fix: 🔑 A weather key you've typed but not saved goes from its box when another page or the app changes the source, so it can't be saved for the wrong one
