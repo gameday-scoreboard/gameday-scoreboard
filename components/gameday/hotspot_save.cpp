@@ -62,29 +62,9 @@ static bool portal_up() {
   return captive_portal::global_captive_portal != nullptr && captive_portal::global_captive_portal->is_active();
 }
 
-// The hotspot is up: the portal is, or the few seconds the hotspot outlasts it
-// after a join.
-static bool hotspot_up() {
-  if (portal_up())
-    return true;
-#ifdef USE_GAMEDAY_SAVED_NETWORKS
-  auto *nets = saved_networks::global_saved_networks;
-  return nets != nullptr && nets->hotspot_held();
-#else
-  return false;
-#endif
-}
-
-// A request on the hotspot under a name that isn't the panel's. The portal's
-// DNS answers every name with the panel, so it is a phone's check for
-// internet, or a website's page left open on the phone.
-static bool other_name(AsyncWebServerRequest *request, GamedayComponent *parent) {
-  if (!hotspot_up() || !on_hotspot(*request))
-    return false;
-  char own[::espn::kAddrMax + 1];
-  parent->own_address(own);
-  return !host_is_own(request, own);
-}
+// The page's Save, as the captive portal would read the path: it decodes
+// one before it matches, and saves what this handler leaves to it.
+static bool is_save(const char *uri) { return ::espn::path_decodes_to(uri, "/wifisave"); }
 
 // Whether a Save came from a page at the address it was sent to
 // (site_guard.h). Not inlined, so the buffers leave the web server task's
@@ -130,10 +110,10 @@ static bool is_hotspot_fix(AsyncWebServerRequest *request) {
 
 // Answers the hotspot's requests: the page's Save, "/", which gets the setup
 // page where the web server would send the device page, and every page of a
-// panel that lost its saved network. A request under another name is sent to
-// the hotspot's own address, so the setup page is only ever read there, and a
-// page under a website's name never gets it. A handler of its own because it
-// has to be asked first: the web server claims "/" and is added before
+// panel that lost its saved network. The site guard has already sent a
+// request under another name to the hotspot's own address, so the setup page
+// is only ever read there. A handler of its own because it has to be asked
+// first: the web server claims "/" and is added before
 // GamedayComponent's setup, and on a panel with no network saved the captive
 // portal, which claims every GET, is added before both.
 class HotspotHandler : public AsyncWebHandler {
@@ -142,21 +122,15 @@ class HotspotHandler : public AsyncWebHandler {
   bool canHandle(AsyncWebServerRequest *request) const override {
     if (request->method() != HTTP_GET)
       return false;
-    if (other_name(request, this->parent_))
-      return true;
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
     if (is_hotspot_fix(request))
       return true;
 #endif
     httpd_req_t *req = *request;
-    return portal_up() && (path_is(req->uri, "/wifisave") || (path_is(req->uri, "/") && on_hotspot(req)));
+    return portal_up() && (is_save(req->uri) || (path_is(req->uri, "/") && on_hotspot(req)));
   }
   void handleRequest(AsyncWebServerRequest *request) override {
-    if (other_name(request, this->parent_)) {
-      request->redirect(::espn::HOTSPOT_HOME_URL);
-      return;
-    }
-    if (portal_up() && path_is(static_cast<httpd_req_t *>(*request)->uri, "/wifisave")) {
+    if (portal_up() && is_save(static_cast<httpd_req_t *>(*request)->uri)) {
       this->parent_->handle_hotspot_save_(request);
       return;
     }

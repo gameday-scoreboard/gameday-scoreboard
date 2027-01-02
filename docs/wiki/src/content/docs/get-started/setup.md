@@ -105,6 +105,8 @@ If the button doesn't open the page, your phone isn't back on your Wi-Fi yet. Wa
 
 If the page says **Not saved**, no network was picked, the name or password was too long, or the save didn't come from the setup page. Tap **Back to the list**, pick your network and save again. Nothing on the panel changed.
 
+If it says **Not saved** again with a network picked, your browser isn't telling the panel which page the save came from. Stay on the **Game Day** network and open `http://192.168.4.1` in another browser, or set the panel up with the app.
+
 ## Use 2.4 GHz Wi-Fi
 
 The panel only joins 2.4 GHz networks. If your router has separate names for 2.4 GHz and 5 GHz, pick the 2.4 GHz one.

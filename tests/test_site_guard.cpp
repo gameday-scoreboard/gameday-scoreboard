@@ -106,6 +106,25 @@ int main() {
   const std::string longer = ("http://" + widest + "a/wifisave").substr(0, kRefererMax - 1);
   check(!sent_by_own_page(widest.c_str(), longer.c_str()), "a longer name cut to fit is still another name");
 
+  // The Save's path as ESPHome's web server reads one: %77 is 'w', %2F is
+  // '/', %53 is 'S', %3F is '?', and the query starts at the first '?' that
+  // is written out.
+  for (const char *yes : {"/wifisave", "/wifisave?ssid=Home&psk=12345678", "/wifisave?", "/%77ifisave",
+                          "/%77ifisave?ssid=Home", "%2Fwifisave", "%2fwifisave", "/wifi%73ave",
+                          "/%77%69%66%69%73%61%76%65", "/wifisave?ssid=a%3Fb"})
+    check(path_decodes_to(yes, "/wifisave"), std::string("the Save's path: ") + yes);
+  for (const char *no : {"", "/", "/wifi", "/wifisav", "/wifisavee", "/wifisave/", "/Wifisave", "/wifi%53ave",
+                         "//wifisave", "/wifisave%3Fssid=Home", "/wifisave%00", "/wifisave%", "/wifisave%7",
+                         "/wifisav%6", "/wifisav%6?", "/wifi+save", "/%zzwifisave", "/x?/wifisave",
+                         "http://192.168.4.1/wifisave"})
+    check(!path_decodes_to(no, "/wifisave"), std::string("not the Save's path: ") + no);
+  check(!path_decodes_to(nullptr, "/wifisave"), "no path");
+  // A '+' is a space, and a '%' with no two hex digits after it is itself.
+  check(path_decodes_to("/a+b", "/a b") && path_decodes_to("/a%20b", "/a b"), "a space, written both ways");
+  check(path_decodes_to("/50%", "/50%") && path_decodes_to("/50%zz", "/50%zz") && path_decodes_to("/5%2", "/5%2"),
+        "a '%' that starts no escape");
+  check(path_decodes_to("/", "/") && path_decodes_to("/?x", "/") && !path_decodes_to("/x", "/"), "the front page");
+
   printf("site_guard: %d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }

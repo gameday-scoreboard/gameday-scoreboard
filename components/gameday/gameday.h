@@ -290,9 +290,6 @@ static constexpr uint32_t PICK_SYNC_MS = 1100;
 // Whether a request came in on the panel's own hotspot (hotspot_save.cpp).
 bool on_hotspot(httpd_req_t *req);
 #endif
-// Whether a request's Host is one of the panel's own addresses, own being the
-// one its owner gave it (site_guard.cpp).
-bool host_is_own(AsyncWebServerRequest *request, const char *own);
 
 class GamedayComponent;
 class EspnFetch;

@@ -2,8 +2,9 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 
 // Answers requests only at the panel's own addresses (site_guard.h), for every
-// route: ours, ESPHome's entities and the page itself. ESPHome's web server
-// checks the Origin (GuardMiddlewareHandler, web_server_base.cpp).
+// route: ours, ESPHome's entities and the page itself. On the hotspot a page
+// asked for under another name is sent to the hotspot's own address. ESPHome's
+// web server checks the Origin (GuardMiddlewareHandler, web_server_base.cpp).
 
 #include "gameday.h"
 
@@ -11,6 +12,7 @@
 
 #include "esphome/core/application.h"
 
+#include "hotspot_page.h"
 #include "site_guard.h"
 
 namespace esphome {
@@ -18,7 +20,7 @@ namespace gameday {
 
 // Not inlined, so the header's copy leaves the web server task's small stack
 // before the request goes on to its own handler.
-bool __attribute__((noinline)) host_is_own(AsyncWebServerRequest *request, const char *own) {
+static bool __attribute__((noinline)) host_ok(AsyncWebServerRequest *request, const char *own) {
   char host[::espn::kHostMax];
   const size_t n = request->get_header_to("Host", host);
   if (n == 0)
@@ -26,26 +28,28 @@ bool __attribute__((noinline)) host_is_own(AsyncWebServerRequest *request, const
   return n != SIZE_MAX && ::espn::host_is_panel(host, App.get_name().c_str(), own);
 }
 
-// Takes the requests to refuse and leaves the rest to the handlers after it.
+// Takes the requests under another name and leaves the rest to the handlers
+// after it.
 class SiteGuard : public AsyncWebHandler {
  public:
   explicit SiteGuard(GamedayComponent *parent) : parent_(parent) {}
   bool canHandle(AsyncWebServerRequest *request) const override {
     char own[::espn::kAddrMax + 1];
     this->parent_->own_address(own);
-    if (host_is_own(request, own))
-      return false;
-#ifdef USE_CAPTIVE_PORTAL
-    // A phone on the hotspot asks for its maker's own address to see whether
-    // there is internet, and gets the setup page, which needs GETs outside
-    // /gameday/ and nothing else.
-    httpd_req_t *req = *request;
-    if (request->method() == HTTP_GET && strncmp(req->uri, "/gameday/", 9) != 0 && on_hotspot(req))
-      return false;
-#endif
-    return true;
+    return !host_ok(request, own);
   }
   void handleRequest(AsyncWebServerRequest *request) override {
+#ifdef USE_CAPTIVE_PORTAL
+    // A phone on the hotspot asks for its maker's own address to see whether
+    // there is internet, and the hotspot's DNS answers every name with the
+    // panel. The setup page is only read at the hotspot's own address, so a
+    // page under a website's name never gets it.
+    httpd_req_t *req = *request;
+    if (request->method() == HTTP_GET && strncmp(req->uri, "/gameday/", 9) != 0 && on_hotspot(req)) {
+      request->redirect(::espn::HOTSPOT_HOME_URL);
+      return;
+    }
+#endif
     request->send(403, "text/plain",
                   "This panel doesn't answer to that name. Use its IP address, or gameday-xxxxxx.local with "
                   "your panel's six characters.\n");
