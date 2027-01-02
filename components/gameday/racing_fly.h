@@ -98,9 +98,10 @@ struct FlyLap {
 inline void fly_road(F1Frame &f, const FlyCam &c, const FlyLap &lap, float half, uint32_t rgb, bool kerbs, int top) {
   const int steps = 450;  // two units of road each
   float px0 = 0, py0 = 0, lx0 = 0, ly0 = 0, rx0 = 0, ry0 = 0, nx0 = 0, ny0 = 0;
+  float xa, ya;
+  lap.at(0, xa, ya);
   for (int i = 0; i <= steps + 1; i++) {
-    float x, y, xa, ya;
-    lap.at((float) i / steps, x, y);
+    const float x = xa, y = ya;  // the point looked up as last step's next
     lap.at((float) (i + 1) / steps, xa, ya);
     float tx = xa - x, ty = ya - y;
     const float tl = std::sqrt(tx * tx + ty * ty);
@@ -159,11 +160,8 @@ inline void f1_fly_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
     return;
   const FlyLap lap(ps.fit);
   // Where every car is on the lap (the track map's estimate)
-  float lead = 0;
-  if (r.state == F1State::IN && r.lap_ms != 0 && r.lap_len_ms > 0) {
-    lead = (float) (in.now_ms - r.lap_ms) / (float) r.lap_len_ms;
-    lead = lead < 0 ? 0 : (lead > 0.985f ? 0.985f : lead);
-  }
+  // and it keeps moving when the lap number is late: a road that stops looks hung
+  const float lead = f1_lead(r, in.now_ms, true);
   // Each car glides to a new read's spot over a few frames, as the map's dots do
   f1_glides_sort(r, ps);
   float frac[kF1Cars];
@@ -175,13 +173,7 @@ inline void f1_fly_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
       g = F1Glide{};
       g.id = r.car[i].id;
     }
-    float d = target - g.frac;
-    d -= std::floor(d + 0.5f);
-    if (g.frac < 0 || std::fabs(d) > 0.25f)
-      g.frac = target;
-    else
-      g.frac += d * kFlyGlide;
-    g.frac -= std::floor(g.frac);
+    f1_glide_to(g, target, kFlyGlide);
     frac[i] = g.frac;
   }
   const int me = in.follow > 0 && in.follow < r.n && !r.car[in.follow].out ? in.follow : 0;
@@ -258,17 +250,23 @@ inline void f1_fly_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   char t[24];
   f1_lap_text(t, sizeof(t), r, in.session);
   f1_text(f, 1, 0, t, kF1White);
-  f1_flag_box(f, 1 + f1_text_w(t, F1Font::F8) + 2, 0, r.flag);
+  const int left = f1_flag_box(f, 1 + f1_text_w(t, F1Font::F8) + 2, 0, r.flag);  // where the lap and flag end
   snprintf(t, sizeof(t), wide ? "P%u %s" : "%u %s", (unsigned) (me + 1), r.car[me].code);
+  // One module has no room for the place beside a long lap or a flag's word
+  if (f.w - 1 - f1_text_w(t, F1Font::F8) < left)
+    snprintf(t, sizeof(t), "%s", r.car[me].code);
   f1_text(f, f.w - 1, 0, t, f1_on_black(r.car[me].rgb), F1Font::F8, F1Align::RIGHT);
   if (wide && me > 0) {
     char g[12];
     const int32_t gap = f1_gap(r, (uint8_t) me);
+    const uint8_t down = f1_laps_down(r, (uint8_t) me);
     f1_gap_text(g, sizeof(g), gap);
-    if (gap >= 0) {
+    if (gap >= 0)
       snprintf(t, sizeof(t), "+%s", g);
+    else
+      snprintf(t, sizeof(t), "+%uL", (unsigned) down);  // lapped: as the track map says it
+    if (gap >= 0 || down > 0)
       f1_text(f, 1, f.h - 8, t, kF1Grey);
-    }
   }
   // The cars, far ones first
   uint8_t order[kF1Cars];

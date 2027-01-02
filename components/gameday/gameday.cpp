@@ -10668,11 +10668,8 @@ void GamedayComponent::load_f1_() {
   }
   // Saved before Fly the track with every scene on: it joins them, once.
   // A panel whose owner turned a scene off keeps its pick.
-  if (this->f1_data_.prefs.offered != 1) {
-    if (this->f1_data_.prefs.scenes == ::espn::kF1FirstScenes)
-      this->f1_data_.prefs.scenes = ::espn::kF1AllScenes;
-    this->f1_data_.prefs.offered = 1;
-  }
+  this->f1_data_.prefs.scenes = ::espn::f1_offer_fly(this->f1_data_.prefs.scenes, this->f1_data_.prefs.offered);
+  this->f1_data_.prefs.offered = 1;
   // A later firmware's blob, or damage, goes back to the defaults field by field.
   this->f1_data_.prefs.scenes &= ::espn::kF1AllScenes;
   if (this->f1_data_.prefs.scenes == 0)

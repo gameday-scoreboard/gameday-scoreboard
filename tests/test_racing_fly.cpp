@@ -188,6 +188,57 @@ static void test_words() {
   CHECK(p.has("P1 C00"));
 }
 
+// One module: under any flag, and late in the order, the place gives way
+// before the words meet; a lapped driver's gap reads in laps.
+static void test_tight() {
+  const F1Flag flags[] = {F1Flag::GREEN, F1Flag::YELLOW, F1Flag::VSC, F1Flag::SC, F1Flag::RED, F1Flag::CHECKER};
+  for (const auto &size : kSizes) {
+    for (F1Flag flag : flags) {
+      Page p(size[0], size[1], 14, 4000);
+      p.r.flag = flag;
+      p.in.follow = 11;
+      p.draw();
+      CHECK(p.tidy());
+      CHECK(p.guarded());
+    }
+  }
+  Page one(64, 64, 14, 4000);
+  one.r.flag = F1Flag::VSC;
+  one.in.follow = 11;
+  one.draw();
+  CHECK(one.has("C11") && !one.has("12 C11"));
+  Page p(128, 64, 8, 4000);
+  p.in.follow = 7;
+  p.r.car[7].gap_ms = -1;
+  p.r.car[7].down = 1;
+  p.draw();
+  CHECK(p.has("+1L"));
+}
+
+// A lap number that comes late: the cars slow toward the line and keep
+// moving, they don't stop.
+static void test_late_lap() {
+  Page p(128, 64, 4, 4000);
+  float was = -1;
+  int stopped = 0, frames = 0;
+  for (uint32_t t = 0; t < 150000; t += 66) {  // a lap and two thirds with no new lap number
+    p.in.now_ms = 1000 + t;
+    p.draw();
+    float step = p.ps.car[0].frac - was;
+    step -= std::floor(step + 0.5f);
+    if (was >= 0 && t > 2000) {
+      frames++;
+      stopped += !(step > 0);
+    }
+    was = p.ps.car[0].frac;
+  }
+  CHECK(frames > 2000);
+  CHECK_EQ(stopped, 0);
+  CHECK(was > 0.9f && was < 1.0f);  // and it hasn't gone over the line by itself
+  // the map's own estimate is as it was: held short of the line
+  CHECK(std::fabs(espn::detail::f1_lead(p.r, p.in.now_ms) - 0.985f) < 1e-6f);
+}
+
 // A car right behind takes the camera, so both cars of the fight are ahead
 // of it; four seconds back it doesn't.
 static void test_chase() {
@@ -246,6 +297,10 @@ static void test_director() {
   p.r.kind = F1Kind::QUALI;
   CHECK(!f1_scene_fits(p.r, F1Scene::FLY, -1));
   p.r.kind = F1Kind::RACE;
+  p.r.flag = F1Flag::CHECKER;  // past the flag nothing moves
+  CHECK(!f1_scene_fits(p.r, F1Scene::FLY, -1));
+  CHECK(f1_scene_fits(p.r, F1Scene::TRACK, -1));
+  p.r.flag = F1Flag::GREEN;
   const uint8_t fly = 1 << (uint8_t) F1Scene::FLY;
   p.d.scene = F1Scene::COUNT;
   f1_direct(p.d, p.r, fly, false, -1, 5000);
@@ -273,11 +328,18 @@ static void test_settings() {
   CHECK(strcmp(t, "track,ribbon,battle,driver,fly") == 0);
   CHECK(strcmp(f1_scene_key(F1Scene::FLY), "fly") == 0);
   CHECK(strcmp(f1_scene_key(F1Scene::COUNT), "") == 0);
+  // A panel saved before the scene: it joins all four, once, and no pick
+  CHECK_EQ((int) f1_offer_fly(0x0F, 0), 0x1F);
+  CHECK_EQ((int) f1_offer_fly(0x0F, 1), 0x0F);
+  CHECK_EQ((int) f1_offer_fly(0x05, 0), 0x05);
+  CHECK_EQ((int) f1_offer_fly(0x1F, 0), 0x1F);
 }
 
 int main() {
   test_lap();
   test_words();
+  test_tight();
+  test_late_lap();
   test_chase();
   test_glide();
   test_caution();

@@ -565,6 +565,34 @@ inline void f1_glides_sort(const F1Race &r, F1PageState &ps) {
     ps.car[i] = F1Glide{};
 }
 
+// How far round the lap the leader is, 0 to 1, from the lap's start and its
+// length. ESPN's lap number can be tens of seconds late; until it comes the
+// estimate holds just short of the line, or with `ease` keeps creeping
+// toward it, for a scene where a car that stops is the whole picture.
+inline float f1_lead(const F1Race &r, uint32_t now_ms, bool ease = false) {
+  if (r.state != F1State::IN || r.lap_ms == 0 || r.lap_len_ms == 0)
+    return 0;
+  const float u = (float) (now_ms - r.lap_ms) / (float) r.lap_len_ms;
+  if (u < 0)
+    return 0;
+  if (!ease)
+    return u > 0.985f ? 0.985f : u;
+  return u <= 0.9f ? u : 0.9f + 0.099f * (1.0f - std::exp(-(u - 0.9f) / 0.3f));
+}
+
+// Moves a car's glide toward a new read's spot, `rate` of the way a frame:
+// over a few frames, not in one jump, the short way round the lap. A car not
+// drawn yet, or more than a quarter lap off, goes straight there.
+inline void f1_glide_to(F1Glide &g, float target, float rate) {
+  float d = target - g.frac;
+  d -= std::floor(d + 0.5f);
+  if (g.frac < 0 || std::fabs(d) > 0.25f)
+    g.frac = target;
+  else
+    g.frac += d * rate;
+  g.frac -= std::floor(g.frac);  // back over the start line it would go under 0, which means not drawn yet
+}
+
 // How far apart two spots are: the larger of across and down.
 inline int f1_apart(int x0, int y0, int x1, int y1) {
   const int dx = x0 > x1 ? x0 - x1 : x1 - x0, dy = y0 > y1 ? y0 - y1 : y1 - y0;
@@ -640,11 +668,7 @@ inline void f1_track_map(F1Frame &f, const F1PageIn &in, F1PageState &ps, bool t
   else
     f1_px(f, sx, sy, kF1Grey);
   // The leader's place on its lap
-  float lead = 0;
-  if (r.state == F1State::IN && r.lap_ms != 0 && r.lap_len_ms > 0) {
-    lead = (float) (in.now_ms - r.lap_ms) / (float) r.lap_len_ms;
-    lead = lead < 0 ? 0 : (lead > 0.985f ? 0.985f : lead);
-  }
+  const float lead = f1_lead(r, in.now_ms);
   f1_glides_sort(r, ps);
   float behind = 0;
   const bool step = ps.frame % 2 == 0;
@@ -659,14 +683,7 @@ inline void f1_track_map(F1Frame &f, const F1PageIn &in, F1PageState &ps, bool t
     }
     if (c.out)
       continue;
-    // Glide: a new read moves the dot over a few frames, not in one jump
-    float d = target - g.frac;
-    d -= std::floor(d + 0.5f);
-    if (g.frac < 0 || std::fabs(d) > 0.25f)
-      g.frac = target;
-    else
-      g.frac += d * 0.35f;
-    g.frac -= std::floor(g.frac);  // back over the start line it would go under 0, which means not drawn yet
+    f1_glide_to(g, target, 0.35f);
     ps.fit.at(g.frac, lx[i], ly[i]);
   }
   // Side by side: from the front, a car on top of the car ahead steps off
