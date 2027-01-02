@@ -29,7 +29,7 @@ Every Game Day Scoreboard runs the firmware in this repo. Put it on your own boa
 | **Power** | 5 V: 3 A for one 64x64 panel, 6 A for a 128x64 screen |
 
 1. **Wire it.** [Runs on your own panel](https://docs.gameday-scoreboard.com/diy/) has the boards, the panels and the pins.
-2. **Install it from your browser.** Plug the board in over USB and open the [installer](https://install.gameday-scoreboard.com/). The steps are under [Install](#install).
+2. **Install it from your browser.** Plug the board in over USB and open the [installer](https://install.gameday-scoreboard.com/#install). The steps are under [Install](#install).
 3. **Make it yours.** [Build it from YAML](#build-it-yourself), and post your build in the [Discord](https://discord.gg/zvCpKDwKab).
 
 ## What it does
@@ -38,7 +38,7 @@ Every Game Day Scoreboard runs the firmware in this repo. Put it on your own boa
 
 A standalone scoreboard for HUB75 LED matrix panels. Install it from your browser, join it to WiFi, pick your team on the panel's own web page, and it follows the game from ESPN by itself. Nothing else to run. It covers the NFL, college football, MLB, the NBA, the WNBA, men's and women's college basketball, women's college volleyball, the NHL, men's college hockey, MLS, the Premier League and the NWSL, the PGA Tour, LPGA and DP World Tour leaderboards in golf, Formula 1 weekends and UFC fight cards. Between games it can show the planes flying near you, the weather, a clock, light effects, your pictures or a message.
 
-Install it from the [installer page](https://install.gameday-scoreboard.com/). The [docs](https://docs.gameday-scoreboard.com/) cover setup, every setting, each sport's board, troubleshooting and running the firmware on your own board.
+Install it from the [installer page](https://install.gameday-scoreboard.com/#install). The [docs](https://docs.gameday-scoreboard.com/) cover setup, every setting, each sport's board, troubleshooting and running the firmware on your own board.
 
 If you already use Home Assistant and want room lighting to celebrate too, [gameday-matrix](https://github.com/bharvey88/gameday-matrix) does the same thing through a blueprint.
 

@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-The [installer](https://install.gameday-scoreboard.com/) flashes the prebuilt firmware for the Waveshare ESP32-S3-RGB-Matrix or the MoonHub75 pinout from your browser. It's the same installer a Game Day Scoreboard uses. You don't need ESPHome or any other software.
+The [installer](https://install.gameday-scoreboard.com/#install) flashes the prebuilt firmware for the Waveshare ESP32-S3-RGB-Matrix or the MoonHub75 pinout from your browser. It's the same installer a Game Day Scoreboard uses. You don't need ESPHome or any other software.
 
 :::caution
 Installing erases whatever firmware was on the board. The installer is for the Waveshare ESP32-S3-RGB-Matrix and boards on the MoonHub75 pinout only. A board with other pins needs its own build; see [Boards](/diy/boards/).
