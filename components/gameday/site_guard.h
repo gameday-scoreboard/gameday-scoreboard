@@ -68,34 +68,6 @@ inline bool host_is_panel(const char *host, const char *name, const char *own = 
 // character after it.
 static constexpr size_t kRefererMax = 7 + kHostMax + 1;
 
-// Whether a request's path, up to its '?', is path once it is decoded the way
-// ESPHome's web server decodes one (url_decode in web_server_idf/utils.cpp,
-// ESPHome 2026.12.3): "%XX" is that byte, '+' is a space, and a '%' without
-// two hex digits after it is itself. The captive portal matches the decoded
-// path, so a Save written with escapes is a Save there.
-inline bool path_decodes_to(const char *uri, const char *path) {
-  const auto hex = [](char c) -> int {
-    if (c >= '0' && c <= '9')
-      return c - '0';
-    c |= 0x20;
-    return c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
-  };
-  if (uri == nullptr)
-    return false;
-  for (; *uri != '\0' && *uri != '?'; uri++, path++) {
-    char c = *uri;
-    if (c == '%' && hex(uri[1]) >= 0 && hex(uri[2]) >= 0) {
-      c = (char) (hex(uri[1]) * 16 + hex(uri[2]));
-      uri += 2;
-    } else if (c == '+') {
-      c = ' ';
-    }
-    if (*path == '\0' || c != *path)
-      return false;
-  }
-  return *path == '\0';
-}
-
 // Whether a request was sent by a page the browser read at the address the
 // request went to: its Referer starts "http://<Host>/". A form or a script on
 // the panel's own page sends that. A link, an image or a redirect on another

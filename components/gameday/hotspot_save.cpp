@@ -14,6 +14,7 @@
 #include <lwip/sockets.h>
 
 #include "esphome/components/captive_portal/captive_portal.h"
+#include "esphome/components/web_server_idf/utils.h"  // url_decode
 #include "esphome/components/wifi/wifi_component.h"
 #include "esphome/core/log.h"
 
@@ -62,9 +63,20 @@ static bool portal_up() {
   return captive_portal::global_captive_portal != nullptr && captive_portal::global_captive_portal->is_active();
 }
 
-// The page's Save, as the captive portal would read the path: it decodes
-// one before it matches, and saves what this handler leaves to it.
-static bool is_save(const char *uri) { return ::espn::path_decodes_to(uri, "/wifisave"); }
+// The page's Save, as the captive portal reads the path: decoded, with
+// ESPHome's own decoder, before it is matched. The portal saves any Save this
+// handler leaves to it, so the two must agree on which request is one.
+static bool is_save(const char *uri) {
+  static const char SAVE[] = "/wifisave";
+  // Room for every character written as an escape. A longer path is not it.
+  char path[3 * (sizeof(SAVE) - 1) + 1];
+  const size_t n = strcspn(uri, "?");
+  if (n >= sizeof(path))
+    return false;
+  memcpy(path, uri, n);
+  path[n] = '\0';
+  return web_server_idf::url_decode(path) == sizeof(SAVE) - 1 && memcmp(path, SAVE, sizeof(SAVE) - 1) == 0;
+}
 
 // Whether a Save came from a page at the address it was sent to
 // (site_guard.h). Not inlined, so the buffers leave the web server task's
@@ -112,8 +124,10 @@ static bool is_hotspot_fix(AsyncWebServerRequest *request) {
 // page where the web server would send the device page, and every page of a
 // panel that lost its saved network. The site guard has already sent a
 // request under another name to the hotspot's own address, so the setup page
-// is only ever read there. A handler of its own because it has to be asked
-// first: the web server claims "/" and is added before
+// is only ever read there. A Save is this handler's whatever the portal is
+// doing, and never goes on to the captive portal, whose own handler would
+// save it unasked (hotspot_answer in hotspot_page.h). A handler of its own
+// because it has to be asked first: the web server claims "/" and is added before
 // GamedayComponent's setup, and on a panel with no network saved the captive
 // portal, which claims every GET, is added before both.
 class HotspotHandler : public AsyncWebHandler {
@@ -122,25 +136,35 @@ class HotspotHandler : public AsyncWebHandler {
   bool canHandle(AsyncWebServerRequest *request) const override {
     if (request->method() != HTTP_GET)
       return false;
+    httpd_req_t *req = *request;
+    if (is_save(req->uri))
+      return true;
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
     if (is_hotspot_fix(request))
       return true;
 #endif
-    httpd_req_t *req = *request;
-    return portal_up() && (is_save(req->uri) || (path_is(req->uri, "/") && on_hotspot(req)));
+    return portal_up() && path_is(req->uri, "/") && on_hotspot(req);
   }
   void handleRequest(AsyncWebServerRequest *request) override {
-    if (portal_up() && is_save(static_cast<httpd_req_t *>(*request)->uri)) {
-      this->parent_->handle_hotspot_save_(request);
-      return;
-    }
+    // The portal can have opened or closed since canHandle().
+    const bool save = is_save(static_cast<httpd_req_t *>(*request)->uri);
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
-    if (is_hotspot_fix(request)) {
-      this->parent_->handle_hotspot_fix_(request);
-      return;
-    }
+    const bool fix = is_hotspot_fix(request);
+#else
+    const bool fix = false;
 #endif
-    captive_portal::global_captive_portal->handleRequest(request);
+    switch (::espn::hotspot_answer(save, portal_up(), fix)) {
+      case ::espn::HotspotAnswer::SAVE:
+        this->parent_->handle_hotspot_save_(request);
+        break;
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+      case ::espn::HotspotAnswer::FIX_PAGE:
+        this->parent_->handle_hotspot_fix_(request);
+        break;
+#endif
+      default:
+        captive_portal::global_captive_portal->handleRequest(request);
+    }
   }
 
  protected:
@@ -209,10 +233,10 @@ static const char NOT_SAVED_PAGE[] =
 // main loop, and through the saved networks when the build has them, which
 // refuse a blank name and put the others back if it doesn't connect; the
 // reply is the page with the button to the panel. Only a Save from the
-// panel's own page is taken.
+// panel's own page is taken, and only while the hotspot's setup is open.
 void GamedayComponent::handle_hotspot_save_(AsyncWebServerRequest *request) {
-  if (!from_own_page(request)) {
-    ESP_LOGW(TAG, "Hotspot page: a Save that didn't come from the panel's own page; nothing saved");
+  if (!portal_up() || !from_own_page(request)) {
+    ESP_LOGW(TAG, "Hotspot page: a Save with setup closed, or not from the panel's own page; nothing saved");
     request->send(403, "text/html", NOT_SAVED_PAGE);
     return;
   }

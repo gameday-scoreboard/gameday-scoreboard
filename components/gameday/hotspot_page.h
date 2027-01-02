@@ -73,6 +73,19 @@ inline std::string hotspot_saved_page(const std::string &ssid, const std::string
 
 enum class FixReason : uint8_t { UNKNOWN, NOT_SEEN, JOIN_FAILS, DIDNT_JOIN };
 
+// What the hotspot's handler answers a request it took with. save: the
+// request is the page's Save. portal: the captive portal is up. fix: the
+// request is a page of a panel that lost its saved network. A Save never gets
+// PORTAL_PAGE: the captive portal's own handler would save it without asking
+// where it came from. With the portal closed a Save gets the page of a panel
+// that just joined, else SAVE, which refuses it.
+enum class HotspotAnswer : uint8_t { SAVE, FIX_PAGE, PORTAL_PAGE };
+inline HotspotAnswer hotspot_answer(bool save, bool portal, bool fix) {
+  if (save && (portal || !fix))
+    return HotspotAnswer::SAVE;
+  return fix ? HotspotAnswer::FIX_PAGE : HotspotAnswer::PORTAL_PAGE;
+}
+
 static constexpr char HOTSPOT_HOME_URL[] = "http://192.168.4.1/";
 static constexpr char HOTSPOT_FORM_URL[] = "http://192.168.4.1/wifi";
 static constexpr char HOTSPOT_LIST_URL[] = "http://192.168.4.1/wifi?list";
