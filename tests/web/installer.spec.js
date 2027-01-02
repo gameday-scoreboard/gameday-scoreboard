@@ -87,6 +87,55 @@ test.describe("on an Android phone, whose Chrome can have serial", () => {
   });
 });
 
+test("an owner is sent to setup, help and the warranty form, not to the installer", async ({ page }) => {
+  await open(page);
+  const door = page.locator("section", { has: page.getByRole("heading", { name: "I bought one" }) });
+  await expect(door).toContainText("It's already installed");
+  await expect(door.getByRole("link", { name: "Set it up" })).toHaveAttribute("href", "https://app.gameday-scoreboard.com/setup/");
+  await expect(door.getByRole("link", { name: "Get help" })).toHaveAttribute("href", "/support/");
+  await expect(door.getByRole("link", { name: "warranty form" })).toHaveAttribute("href", "https://support.gameday-scoreboard.com/claim");
+  await expect(door).toContainText("Let go at 10 seconds to reset Wi-Fi, or at 20 to erase everything.");
+  await expect(door.locator('a[href="#install"]')).toHaveCount(0);
+});
+
+test("a builder's door leads to the installer on the same page", async ({ page }) => {
+  await open(page);
+  const door = page.locator("section", { has: page.getByRole("heading", { name: "I'm building one" }) });
+  await door.getByRole("link", { name: "Install it" }).click();
+  await expect(page.getByRole("heading", { name: "Install on a board you built" })).toBeInViewport();
+  await expect(page.getByRole("status")).toHaveText("Pick your board first.");
+});
+
+for (const works of [true, false]) {
+  test(`Copy the link ${works ? "copies the installer's address" : "shows the address when copying fails"}`, async ({ page }) => {
+    await page.addInitScript((works) => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: async (t) => { if (!works) throw new Error("no clipboard"); window.copied = t; } },
+      });
+    }, works);
+    await open(page, { usb: false });
+    await page.getByRole("button", { name: "Copy the link" }).click();
+    const copy = page.locator("#copy-link");
+    if (works) {
+      await expect(copy).toHaveText("Copied");
+      expect(await page.evaluate(() => window.copied)).toBe("https://install.gameday-scoreboard.com/#install");
+    } else {
+      await expect(copy).toHaveText("install.gameday-scoreboard.com");
+    }
+  });
+}
+
+test("the fonts are served from this site", async ({ page }) => {
+  const asked = [];
+  page.on("request", (r) => asked.push(r.url()));
+  await open(page);
+  await page.evaluate(() => document.fonts.ready);
+  const fonts = asked.filter((u) => /\.woff2?$/.test(u));
+  expect(fonts.length).toBeGreaterThan(0);
+  for (const u of fonts) expect(u).toMatch(/^https:\/\/install\.gameday-scoreboard\.com\/media\/fonts\//);
+  for (const u of fonts) expect(fs.existsSync(path.join(SITE, new URL(u).pathname))).toBe(true);
+});
+
 test("the picture of the scoreboard loads", async ({ page }) => {
   await open(page);
   const picture = page.getByRole("img", { name: /Game Day Scoreboard in its black case/ });

@@ -27,6 +27,12 @@ share their source under the same license.
   and the glyphs in `components/gameday/pixel_font.h` (Spleen 5x8 and 6x12)
   are from [Spleen](https://github.com/fcambus/spleen) 2.1.0, Copyright (c)
   2018-2024 Frederic Cambus, under the BSD 2-Clause license.
+- **The install site's fonts are OFL.** `docs/site/media/fonts/` holds
+  [Barlow Condensed](https://github.com/jpt/barlow), Copyright 2017 The
+  Barlow Project Authors, and [Inter](https://github.com/rsms/inter),
+  Copyright 2020 The Inter Project Authors, both under the
+  [SIL Open Font License 1.1](https://openfontlicense.org/). The license
+  text is in that folder, one file per font.
 - **Golf course map data is ODbL.** The hole shapes in
   `scripts/data/golf/` and `components/gameday/golf_holes.h` come from
   OpenStreetMap, (c) OpenStreetMap contributors, and are under the

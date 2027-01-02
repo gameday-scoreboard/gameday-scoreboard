@@ -35,7 +35,7 @@ When nobody's playing, it can show [the planes near your home](/using/flights/),
 
 The one you buy comes assembled in its case, with the power supply and firmware. Plug it in, join your Wi-Fi and pick a team. It has 30-day returns and a 1-year warranty.
 
-To build one, you need a Waveshare ESP32-S3-RGB-Matrix or an ESP32-S3 on the MoonHub75 pinout, plus HUB75 LED panels. The firmware is free and installs [from your browser](https://install.gameday-scoreboard.com/). Start with the [DIY pages](/diy/), or see [what's different](/diy/whats-different/) from the one you buy.
+To build one, you need a Waveshare ESP32-S3-RGB-Matrix or an ESP32-S3 on the MoonHub75 pinout, plus HUB75 LED panels. The firmware is free and installs [from your browser](https://install.gameday-scoreboard.com/#install). Start with the [DIY pages](/diy/), or see [what's different](/diy/whats-different/) from the one you buy.
 
 ## Is Game Day Scoreboard still its name?
 
