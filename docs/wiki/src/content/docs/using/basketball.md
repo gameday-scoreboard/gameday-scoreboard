@@ -26,19 +26,38 @@ In Favorite teams, your team has a row in the [Up next list](/using/device-page/
 
 On a 128-wide board the records under the logos step aside while the clock runs, so the clock row reads on its own, and come back at the end of each quarter or half, at halftime and at the final. **Team records** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page-display/#team-records).
 
-On a 128-wide board the two bottom rows say one thing at a time, about 5 seconds each. The upper one, under the clock, names a team in its color and says what's happening; the lower one gives the detail behind it:
+On a 128-wide board the two bottom rows say one thing at a time. The upper one, under the clock, names a team in its color and says what happened; the lower one gives the detail behind it.
 
-- **A run**: "USA on a 16-2 run" over "7 of 13 shooting". The longest stretch that still counts as one, like 8-0, 12-2 or 16-4, while its team has the last basket, and who ended it: "FAMU Williford ends run". When the shooting isn't known for certain the lower row says who scored it, like "Langsy 8 of the 10", or what it did to the score, like "Was down 6, now up 4".
-- **A drought**: "FAMU scoreless 4:24" over "0 of 6, 0 of 5 on 3s", from two minutes on the game clock. Otherwise over "Outscored 9-0" or the last basket, like "Last: Williford layup".
-- **The score's story**: "USA takes the lead" over the basket that did it, "USA biggest lead, 22" over "22-8 since it was tied", "FAMU was down 14" over "21-12 since then", "FAMU has never led" over "Down as many as 19", and in the last three minutes of a one-possession game how long the lead has lasted, "USA ahead since 4:10" over "Were down 6".
+While the game is being played the rows are the last play, and it stays up until the next play replaces it:
+
+- **Baskets**: "FAMU three" over "Baker Jr. from 25 feet", or over the assist, like "Cooper, Roman assist". A basket that ties the game or puts its team in front says so on the lower row: "MSU three" over "Hallock, MSU leads by 1", or "Hallock, tied at 24".
+- **Misses**: "IOWA miss" over "Wright layup".
+- **Free throws**: one line for the whole trip to the line, "MSU at the line" over "Blair 1 of 2": how many went in, of the ones shot so far. When the panel didn't see every shot of the trip it says which one this was instead, like "Blair makes the 2nd".
+- **Rebounds**: "MSU rebound" over "Blair", "Heiden, offensive" for an offensive one, and "Team" when it goes to no player.
+- **Fouls**: "MSU foul" over who fouled, like "Blair" or "Blair, shooting".
+- **Steals, blocks and turnovers**: "USA steal" over "Roman", "MSU block" over "Otto", "FAMU turnover" over "Law bad pass".
+
+Players checking in and jump balls aren't plays, so the last play stays up through them, and a play the panel can't read for certain shows nothing. The panel reads the game every 10 seconds and shows the latest play each time, so in a fast stretch the plays in between are skipped: a rebound usually follows its miss within a few seconds, and the rebound is the one you see. A basket the panel has no play for takes the old play off the rows. The plays follow **Last play** under **Line at the bottom** on the device page's Display tab.
+
+When one of these is news, it takes one turn of about 5 seconds after the play, and then the play is back. When two are news at once, the bigger one takes the turn:
+
+- **A run**: "USA on a 16-2 run" over "7 of 13 shooting". The longest stretch that still counts as one, like 8-0, 12-2 or 16-4, while its team has the last basket, and who ended it: "FAMU Williford ends run". When the shooting isn't known for certain the lower row says who scored it, like "Langsy 8 of the 10", or what it did to the score, like "Was down 6, now up 4". It shows again each time the run grows.
+- **A drought**: "FAMU scoreless 4:24" over "0 of 6, 0 of 5 on 3s", from two minutes on the game clock and again each minute after. Otherwise over "Outscored 9-0" or the last basket, like "Last: Williford layup".
+- **The score's story**: "USA takes the lead" over the basket that did it (when the play's own line didn't say so already), "USA biggest lead, 22" over "22-8 since it was tied", "FAMU was down 14" over "21-12 since then", "FAMU has never led" over "Down as many as 19", and in the last three minutes of a one-possession game how long the lead has lasted, "USA ahead since 4:10" over "Were down 6".
 - **A period**: "USA 24-11 this half" over "10 of 14 shooting", when a team is 8 or more ahead of the other in the half or quarter, from the second period on.
 - **A hot hand**: "USA Langsy has 8" over "of their last 10 points".
-- **The last play**: "FAMU three" over "Baker Jr. from 25 feet". Baskets, free throws, steals, blocks and turnovers, for up to 45 seconds or until another basket. Misses, rebounds, fouls and players checking in aren't shown. A new one shows right away. It follows **Last play**.
-- **Each team's points leader**: "USA Langsy 21 pts" over the team's rebounds or assists leader, like "Roman 9 reb", or the team's shooting before anyone has three of either, or "Team high".
-- **The win chance**, like "MIN 56% to win", for the team ESPN favors, when the game first comes up and when ESPN's number moves 10 points or more since it last showed, no more than once every 3 minutes. **Win chance** under **Field and win chance** on the device page's Display tab turns it off.
+
+In a timeout and between periods the rows take turns, about 5 seconds each:
+
+- **The team stats** first: both teams' shooting, threes and rebounds, each number after its team's name, like "USA 47%  FAMU 29%" over "Shooting".
+- **A run, a drought or the score's story** that is still going.
+- **The win chance**, like "MIN 56% to win", for the team ESPN favors. **Win chance** under **Field and win chance** on the device page's Display tab turns it off.
 - **The playoff series**, like "NY 2  CLE 1" over "Playoff series", in a playoff game.
-- **Where the game is**: "USA vs FAMU" over the arena in the first minutes, before anything has happened.
-- **The team stats**: both teams' shooting, threes and rebounds, each number after its team's name, like "USA 47%  FAMU 29%" over "Shooting". First in a timeout and between periods, and when nothing else is going on, including the end of a blowout.
+- **Each team's points leader**: "USA Langsy 21 pts" over the team's rebounds or assists leader, like "Roman 9 reb", or the team's shooting before anyone has three of either, or "Team high".
+
+Before the first play the panel can read, the rows say **where the game is**: "USA vs FAMU" over the arena.
+
+With **Last play** off the rows show no plays. The runs, droughts and stories, the points leaders, the playoff series and the team stats take turns all game, with the win chance when the game first comes up and when ESPN's number moves 10 points or more (no more than once every 3 minutes). The rows do the same for the few seconds when there is no play to show.
 
 The panel works all of it out from the scores, plays and team stats it reads, and shows only what those prove. Shooting in a run, a drought or a period waits until ESPN's team stats have caught up with the score, and the lower row says something the score itself shows until then. A line about the whole game, like "has never led", needs the panel to have watched from the start. A team color too dark to read is brightened for the name.
 

@@ -41,7 +41,7 @@ A picture of the game in the row under the clock, on a 128-wide board. A single 
 | Setting | What it does |
 | --- | --- |
 | **Field strip** | Football: the field across the row, with the ball, the line to gain and the direction of play. See [Football](/using/football/#during-the-game). |
-| **Win chance** | Football and basketball: the row under the clock takes turns with the team ESPN favors in words, like "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and when the number moves 10 points or more (basketball: when it comes up and on a move). At halftime and the final it also turns on or off the [win chance card](/using/football/#halftime-and-the-final), the whole game drawn as one line, on every panel size. |
+| **Win chance** | Football and basketball: the row under the clock takes turns with the team ESPN favors in words, like "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and when the number moves 10 points or more (basketball: in a timeout and between periods; with **Last play** off, when it comes up and on a move). At halftime and the final it also turns on or off the [win chance card](/using/football/#halftime-and-the-final), the whole game drawn as one line, on every panel size. |
 
 ### What did I miss?
 

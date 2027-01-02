@@ -4,16 +4,26 @@
 
 // Basketball's two bottom rows on a wide board, one thought at a time
 // (firmware/pages/gameday-live.yaml, gd_row_show): the row under the clock
-// names a team in its color and says the story; the bottom row gives the
-// detail behind it and never names a team.
+// names a team in its color and says what happened; the bottom row gives the
+// detail behind it.
 //
+//   FAMU three             Baker Jr. from 25 feet
+//   IOWA miss              Wright layup
+//   MSU at the line        Blair 1 of 2
 //   USA on a 16-2 run      7 of 13 shooting
 //   FAMU scoreless 4:24    0 of 6, 0 of 5 on 3s
-//   FAMU three             Baker Jr. from 25 feet
 //   USA Langsy 21 pts      Roman 9 reb
 //
-// In a break both teams' shooting, threes and rebounds, each number by its
-// team's name. Pure, with no ESPHome includes, so the host tests build it.
+// While the game is being played the rows are the last play's, and it stays
+// until the next play replaces it. A run, a drought or a lead story takes
+// one turn of 5 seconds after the play when it is news, then the play is
+// back. The scorers, the win chance and both teams' shooting, threes and
+// rebounds (each number by its team's name) wait for a timeout or a break
+// between periods. With the Last play switch off, or before the first play
+// the panel can read, the stories and those lines take turns as they did
+// before there were plays.
+//
+// Pure, with no ESPHome includes, so the host tests build it.
 
 #include <algorithm>
 #include <cstdint>
@@ -153,17 +163,19 @@ inline void add_leader_pair(RowLines &r, const GameSnapshot &g, const Story *st,
     add_pair(r, g, side, who, more, 5);
 }
 
-// The team stats, the one numbered `first` of the three first.
-inline void add_stats(RowLines &r, const GameSnapshot &g, int first) {
+// The team stats, the one numbered `first` of the three first, `most` of
+// them at most.
+inline void add_stats(RowLines &r, const GameSnapshot &g, int first, int most = 3) {
   const Basketball::Box &a = g.nba.team_box, &b = g.nba.opp_box;
   if (!a.has || !b.has)
     return;
+  const int full = r.n + most;
   char x[12], y[12];
   auto pct = [](char *out, const Basketball::Box &v) {
     snprintf(out, 12, "%u%%", (v.fg_made * 200u + v.fg_tried) / (2u * v.fg_tried));
   };
   auto of = [](char *out, int made, int tried) { snprintf(out, 12, "%d/%d", made, tried); };
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < 3 && r.n < full; i++) {
     switch ((first + i) % 3) {
       case 0:
         if (a.fg_tried >= 8 && b.fg_tried >= 8) {
@@ -196,28 +208,60 @@ inline void add_stats(RowLines &r, const GameSnapshot &g, int first) {
 
 }  // namespace detail
 
-// Both rows' lines for a basketball game being played, into r, best first.
-// `st` is nullptr when the panel has no story of it.
+// Both rows' lines for a basketball game being played, into r, in the order
+// they take their turns. `st` is nullptr when the panel has no story of it.
 inline void fill_story_rows(RowLines &r, const GameSnapshot &g, const Story *st, const RowOptions &o, bool held = false) {
   using namespace detail;
   r.n = 0;
-  r.play_at = 0xFF;
+  r.play_at = r.story_at = 0xFF;
   if (!g.valid || g.sport != Sport::BASKETBALL || g.state != GameState::IN)
     return;
   const bool stopped = basketball_break(g, held);
   const bool decided = st != nullptr && st->decided(g);
   const int told = st != nullptr ? st->count(g) : 0;
-  int at = 0;
-  if (stopped)
-    add_stats(r, g, 0);
-  for (; at < told && st->line(at).score >= Story::kLead; at++)
-    add_story_pair(r, g, st->line(at));
+  auto story = [&](const StoryLine &s) {
+    const uint8_t was = r.n;
+    add_story_pair(r, g, s);
+    if (r.n > was && r.story_at == 0xFF)
+      r.story_at = was;
+  };
+  // The play, and after it the best story that is news: the next read is 10
+  // seconds away, which is the play's turn and one more. "Takes the lead"
+  // only when the play's own detail doesn't say it.
   const StoryLine *play = !stopped && o.last_play && st != nullptr ? st->play(g) : nullptr;
-  if (play != nullptr && add_pair(r, g, play->side, play->text, play->detail, 5))
-    r.play_at = r.n - 1;
-  for (; at < told; at++)
-    add_story_pair(r, g, st->line(at));
-  if (o.win_chance && g.team_win_pct >= 1 && g.team_win_pct <= 99) {
+  if (play != nullptr && add_pair(r, g, play->side, play->text, play->detail, 5)) {
+    r.play_at = 0;
+    for (int i = 0; i < told; i++) {
+      const StoryLine &s = st->line(i);
+      if (s.fresh && !(play->value != 0 && s.kind == StoryKind::TAKES_LEAD)) {
+        story(s);
+        break;
+      }
+    }
+    return;
+  }
+  const bool win = (stopped ? o.win_break : o.win_chance) && g.team_win_pct >= 1 && g.team_win_pct <= 99;
+  const bool series = g.nba.team_wins >= 0 && g.nba.opp_wins >= 0;
+  int lead = 0;
+  while (lead < told && st->line(lead).score >= Story::kLead)
+    lead++;
+  // A blowout's last minutes: how far ahead it has been.
+  const int lead_side = g.team_score >= g.opp_score ? 1 : 2;
+  const int by = decided ? st->led_by(lead_side) : 0;
+  const bool ahead = by > abs(g.team_score - g.opp_score);
+  // A break has room for the stats, the stories still going, the win chance
+  // and both leaders: a stat gives way to the others, a different one each
+  // period.
+  if (stopped) {
+    const int most = (int) RowLines::kMax - 2 - told - (win ? 1 : 0) - (series ? 1 : 0) - (ahead ? 1 : 0);
+    if (most > 0)
+      add_stats(r, g, most < 3 ? g.period : 0, most);
+  }
+  for (int at = 0; at < lead; at++)
+    story(st->line(at));
+  for (int at = lead; at < told; at++)
+    story(st->line(at));
+  if (win) {
     const int side = g.team_win_pct >= 50 ? 1 : 2;
     const int pct = side == 1 ? g.team_win_pct : 100 - g.team_win_pct;
     char text[16], more[56];
@@ -225,16 +269,13 @@ inline void fill_story_rows(RowLines &r, const GameSnapshot &g, const Story *st,
     row_leader(more, g, side);
     add_pair(r, g, side, text, more, 5);
   }
-  if (g.nba.team_wins >= 0 && g.nba.opp_wins >= 0) {
+  if (series) {
     char x[8], y[8];
     snprintf(x, sizeof(x), "%d", g.nba.team_wins);
     snprintf(y, sizeof(y), "%d", g.nba.opp_wins);
     add_both(r, g, x, y, "Playoff series");
   }
-  // A blowout's last minutes: how far ahead it has been.
-  const int lead_side = g.team_score >= g.opp_score ? 1 : 2;
-  const int by = decided ? st->led_by(lead_side) : 0;
-  if (by > abs(g.team_score - g.opp_score)) {
+  if (ahead) {
     char text[32], more[40];
     if (st->never_trailed(lead_side))
       snprintf(more, sizeof(more), "Has never trailed");

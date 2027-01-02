@@ -94,6 +94,13 @@ struct StoryLine {
   uint8_t side{0};    // whose it is: 1 ours, 2 theirs
   char text[40]{};    // row 3 after the team's name
   char detail[56]{};  // row 4; "" for none, and the team's leader goes there
+  // It came up, or what it counts changed, in the last kTurnMs: while a play
+  // is on the rows a line takes one turn there, when it is news.
+  bool fresh{false};
+  // What it is and what it counts, as one number: the same until it changes.
+  uint32_t id() const {
+    return ((uint32_t) this->side << 24) | ((uint32_t) this->kind << 16) | this->value;
+  }
 };
 
 // One side's shots so far, from the box score.
@@ -111,7 +118,10 @@ class Story {
   static constexpr uint8_t kFloor = 30;    // below this a line isn't shown
   static constexpr uint8_t kLead = 70;     // from here it goes before the last basket
   static constexpr uint32_t kFreshMs = 60 * 1000;
-  static constexpr uint32_t kPlayMs = 45 * 1000;  // how long a play stays up
+  static constexpr uint32_t kTurnMs = 8 * 1000;   // a line is news for one read (ESPN is read every 10 s)
+  static constexpr uint32_t kTurnKeepMs = 45 * 1000;  // pushed out for less than this, a line isn't news again
+  static constexpr int kTurns = 6;                    // lines remembered for that
+  static constexpr uint32_t kTripMs = 60 * 1000;  // free throws further apart aren't one trip
 
   // One read of the board game. A redraw of the same read changes nothing.
   void read(const GameSnapshot &g, uint32_t now_ms) {
@@ -188,9 +198,11 @@ class Story {
   bool whole_game() const { return this->whole_; }
   // Out of reach: 20 points or more with 8 minutes or less to play.
   bool decided(const GameSnapshot &g) const { return this->is_(g) && this->decided_(); }
-  // The last play worth showing (play_pair.h), "three" over "Baker Jr. from 25
-  // feet". nullptr for none, once it is kPlayMs old, or when a basket that
-  // had no play of its own came after it.
+  // The last play the panel could read (play_pair.h), "three" over "Baker Jr.
+  // from 25 feet". It stays until the next one replaces it. nullptr for none,
+  // after a timeout or a break, or when a basket that had no play of its own
+  // came after it. Its value is 1 when the detail says what the basket did
+  // to the lead.
   const StoryLine *play(const GameSnapshot &g) const {
     return this->is_(g) && this->play_.side != 0 ? &this->play_ : nullptr;
   }
@@ -339,7 +351,8 @@ class Story {
     return this->final_ && this->left_ >= 0 && this->left_ <= 480 && abs(this->t_ - this->o_) >= 20;
   }
 
-  // Keeps the last play worth showing through the plays that aren't.
+  // Keeps the last play the panel could read through the ones it can't (a
+  // substitution, a jump ball), until the next one it can.
   void hold_play_(const GameSnapshot &g, uint32_t now_ms) {
     const int64_t key = play_key_(g);
     const int total = g.team_score + g.opp_score, before = this->held_before_;
@@ -350,9 +363,18 @@ class Story {
         this->held_total_ = total;
         this->held_owed_ = 0;
       }
-      if (total != this->held_total_ || now_ms - this->held_ms_ > kPlayMs)
+      if (total != this->held_total_)
         this->play_ = StoryLine();
     }
+    // After a break the rows start over with the next play.
+    // ESPN's last play can still be the one from before the break when play
+    // starts again: that one is done.
+    if (timeout_play(g.last_play) || g.nba.phase == Phase::END_PERIOD || g.nba.phase == Phase::HALFTIME) {
+      this->play_ = StoryLine();
+      this->done_key_ = key;
+    }
+    if (key != 0 && key == this->done_key_)
+      return;
     // A basket ESPN has no player for yet waits: the words come a read later.
     // The one on the row before it is done.
     PlayPair p;
@@ -364,21 +386,85 @@ class Story {
         this->held_total_ = total;
       return;
     }
+    const bool shot = p.kind == PlayKind::FREE_THROW;
     if (key != this->held_key_) {
       this->held_key_ = key;
-      this->held_ms_ = now_ms;
       this->held_owed_ = p.basket && total == before ? g.play_value : 0;
       this->play_news_++;
-    } else if (now_ms - this->held_ms_ > kPlayMs) {
-      this->play_ = StoryLine();
-      return;
+      if (shot)
+        this->free_throw_(p, now_ms);
+      else
+        this->ft_side_ = 0;  // another play ends the trip
+    } else if (shot && p.who_id != 0) {
+      this->ft_who_ = p.who_id;  // ESPN had no name for him a read ago
     }
     if (total != before)
       this->held_owed_ = 0;
     this->held_total_ = total;
     this->play_.side = p.side;
-    snprintf(this->play_.text, sizeof(this->play_.text), "%s", p.what);
-    snprintf(this->play_.detail, sizeof(this->play_.detail), "%s", p.detail);
+    snprintf(this->play_.text, sizeof(this->play_.text), "%s", shot ? "at the line" : p.what);
+    // One line for the trip, "Blair 1 of 2": made, of those shot so far.
+    // Counted only when the panel read every one of them; else the shot alone
+    // ("Blair makes the 2nd"). Into buffers: this runs on every read.
+    char base[56], out[56]{};
+    snprintf(base, sizeof(base), "%s", p.detail);
+    if (shot && this->ft_known_ && this->ft_side_ == p.side) {
+      char count[64];
+      snprintf(count, sizeof(count), "%s%s%d of %d", p.who, p.who[0] == '\0' ? "" : " ", this->ft_made_, this->ft_shot_);
+      if (row_glyphs(count) <= kRowChars)
+        snprintf(base, sizeof(base), "%.55s", count);
+    }
+    // What the basket did to the lead, while the score is still the one it
+    // made: "Hallock, MSU leads by 1", "Hallock, tied at 24". The longest
+    // form that fits the row, down to the lead alone.
+    if (p.basket && key == this->note_key_ && this->note_ != 0 && this->t_ + this->o_ == this->note_total_) {
+      const char *abbr = (p.side == 1 ? g.team_abbr : g.opp_abbr).c_str(), *who = shot ? base : p.who;
+      const int by = abs(this->t_ - this->o_);
+      char lead[40], brief[40]{}, form[3][128]{};
+      if (this->note_ == 1) {
+        snprintf(lead, sizeof(lead), "tied at %d", this->t_);
+      } else {
+        snprintf(lead, sizeof(lead), "%.12s leads by %d", abbr, by);
+        snprintf(brief, sizeof(brief), "%.12s by %d", abbr, by);
+      }
+      if (who[0] != '\0') {
+        snprintf(form[0], sizeof(form[0]), "%s, %s", who, lead);
+        if (brief[0] != '\0')
+          snprintf(form[1], sizeof(form[1]), "%s, %s", who, brief);
+      }
+      if (!shot) {
+        snprintf(form[2], sizeof(form[2]), "%s", lead);
+        form[2][0] = (char) toupper((unsigned char) form[2][0]);
+      }
+      for (const auto &f : form) {
+        if (f[0] != '\0' && row_glyphs(f) <= kRowChars) {
+          snprintf(out, sizeof(out), "%.55s", f);
+          break;
+        }
+      }
+    }
+    this->play_.value = out[0] != '\0' ? 1 : 0;
+    snprintf(this->play_.detail, sizeof(this->play_.detail), "%s", out[0] != '\0' ? out : base);
+  }
+
+  // One more free throw of a trip to the line: how many went in, known only
+  // when the panel read each of them (ESPN numbers them, "2 of 3").
+  void free_throw_(const PlayPair &p, uint32_t now_ms) {
+    const bool same = this->ft_side_ == p.side && this->ft_of_ == p.of && p.shot == this->ft_shot_ + 1 &&
+                      (p.who_id == this->ft_who_ || p.who_id == 0 || this->ft_who_ == 0) &&
+                      now_ms - this->ft_ms_ < kTripMs;
+    if (!same) {
+      this->ft_known_ = p.shot == 1;
+      this->ft_made_ = 0;
+      this->ft_who_ = 0;
+    }
+    this->ft_side_ = p.side;
+    this->ft_of_ = p.of;
+    this->ft_shot_ = p.shot;
+    this->ft_made_ += p.basket ? 1 : 0;
+    this->ft_ms_ = now_ms;
+    if (p.who_id != 0)
+      this->ft_who_ = p.who_id;
   }
 
   // The box score of this read: whether it is in step, and the shots the
@@ -633,6 +719,13 @@ class Story {
     if (one)
       fit_row(this->last_what_[dt > 0 ? 0 : 1], "Last: " + play.who_what(),
               play.who[0] != '\0' ? std::string("Last: ") + play.who : "");
+    // What that one basket did to the lead, for the play's own line: it tied
+    // the game (1), or put its side in front (2). Nothing when two baskets
+    // came between the reads: either could have been the one.
+    const int was = dt > 0 ? margin : -margin, is = dt > 0 ? now_margin : -now_margin;
+    this->note_key_ = one ? key : 0;
+    this->note_ = is == 0 ? 1 : was <= 0 && is > 0 && this->t_ + this->o_ > 0 ? 2 : 0;  // not the game's first points
+    this->note_total_ = t + o;
     if (ended_run >= kRun) {
       this->over_at_ = at;
       this->over_side_ = dt > 0 ? 1 : 2;
@@ -1012,10 +1105,31 @@ class Story {
       if (this->period_line_(side, g, buf, more))
         this->put_(StoryKind::PERIOD, side, 36, 0, buf, more);
     }
-    const uint32_t key = this->n_lines_ == 0 || this->lines_[0].score < kLead
-                             ? 0
-                             : ((uint32_t) this->lines_[0].side << 24) | ((uint32_t) this->lines_[0].kind << 16) |
-                                   this->lines_[0].value;
+    // A line is news from the read it came up in, or changed in, for kTurnMs.
+    // One that a stronger line pushed out for a read or two is the same line
+    // when it is back, so it is remembered for kTurnKeepMs after it was last up.
+    const uint32_t now = now_ms == 0 ? 1 : now_ms;
+    for (int i = 0; i < this->n_lines_; i++) {
+      StoryLine &l = this->lines_[i];
+      Turn *at = nullptr, *free = &this->turn_[0];
+      for (Turn &t : this->turn_) {
+        if (t.since != 0 && now - t.last > kTurnKeepMs)
+          t = Turn();
+        if (t.since != 0 && t.id == l.id())
+          at = &t;
+        // The place to take: an empty one, else the one longest out of sight.
+        if (free->since != 0 && (t.since == 0 || t.last < free->last))
+          free = &t;
+      }
+      if (at == nullptr) {
+        at = free;
+        at->id = l.id();
+        at->since = now;
+      }
+      at->last = now;
+      l.fresh = now - at->since < kTurnMs;
+    }
+    const uint32_t key = this->n_lines_ == 0 || this->lines_[0].score < kLead ? 0 : this->lines_[0].id();
     if (key != this->news_key_) {
       this->news_key_ = key;
       if (key != 0)
@@ -1087,8 +1201,23 @@ class Story {
   StoryLine lines_[kShow];
   StoryLine play_;
   int64_t held_key_{0};
-  uint32_t held_ms_{0}, play_news_{0};
+  uint32_t play_news_{0};
+  int64_t done_key_{0};  // the play a break took off the rows
   int held_total_{-1}, held_before_{-1}, held_owed_{0};
+  // The trip to the line the last free throw was part of (free_throw_).
+  uint32_t ft_who_{0}, ft_ms_{0};
+  uint8_t ft_side_{0}, ft_of_{0}, ft_shot_{0}, ft_made_{0};
+  bool ft_known_{false};
+  // The basket that tied the game or took the lead (step_), and both scores
+  // added when it did.
+  int64_t note_key_{0};
+  int note_total_{0};
+  uint8_t note_{0};
+  // The lines of the last reads: when each came up and was last up.
+  struct Turn {
+    uint32_t id{0}, since{0}, last{0};
+  };
+  Turn turn_[kTurns];
   int n_lines_{0};
   uint32_t news_{0}, news_key_{0};
 };

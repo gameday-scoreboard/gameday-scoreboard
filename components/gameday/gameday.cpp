@@ -8310,6 +8310,7 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
     this->row_hold_.read(g);
     ::espn::RowOptions ro;
     ro.win_chance = this->win_chance_on() && win_due;
+    ro.win_break = this->win_chance_on();
     ro.last_play = this->ticker_last_play();
     // The read that filled the board may have come another way than the two
     // polls; a repeat of the same read changes nothing.
@@ -8323,15 +8324,19 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
     // Hockey's one line (shots and the last goal, sport_hockey.cpp) on the same row.
     if (g.sport == ::espn::Sport::HOCKEY && g.state == GameState::IN && f.row.n == 0)
       f.row.add(f.situation, 0xFFFFFF);
-    // A new down, a break, a story or a play: the row turns to it at once.
+    // A new down, a break, a play or a story: the row turns to it at once.
+    // A play goes before the story it made, which has the next turn.
     std::string news = ::espn::row_news(g, this->row_hold_.timeout);
     const uint32_t told = story != nullptr ? story->news() : 0;
     const uint32_t play = story != nullptr && f.row.play_at < f.row.n ? story->play_news() : this->row_play_n_;
-    if (news != this->row_news_ || told != this->row_story_n_) {
+    if (news != this->row_news_) {
       this->row_jump_ = 0;
       this->row_news_n_++;
     } else if (play != this->row_play_n_) {
       this->row_jump_ = f.row.play_at;
+      this->row_news_n_++;
+    } else if (told != this->row_story_n_) {
+      this->row_jump_ = f.row.story_at < f.row.n ? f.row.story_at : 0;
       this->row_news_n_++;
     }
     this->row_news_ = news;

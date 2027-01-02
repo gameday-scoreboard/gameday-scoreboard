@@ -1,0 +1,4 @@
+- try [live-game]: Watch a basketball game on a 128-wide board. The two rows under the clock show each play, misses, rebounds and fouls too, and keep it up until the next one.
+- try: At a timeout in a basketball game, the two rows take turns with team stats, the win chance and each team's top scorer.
+- try: During free throws the rows say "at the line" over the shooter and a count, like "Blair 1 of 2", and the count changes in place with each shot.
+- try: Turn **Last play** off during a basketball game. The rows stop showing plays and take turns with scorers and team stats.
