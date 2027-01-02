@@ -293,7 +293,6 @@ inline void f1_fly_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
     }
     order[k] = i;
   }
-  uint8_t tags = 0;
   for (uint8_t k = 0; k < n; k++) {
     const uint8_t i = order[k];
     const F1Car &car = r.car[i];
@@ -315,8 +314,27 @@ inline void f1_fly_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
       f1_rect(f, bx - hw, by - hh, bx + hw, by - hh, f1_dim(body, 150));  // the wing
       f1_px(f, bx, by - 1, kF1Red);                                       // the rain light
     }
-    // Its code over it: the nearest few that are big enough to tell apart
-    if (hw >= 2 && n - k <= 4 && tags < 4 && fly_tag(f, bx, by - hh - 9, car.code, i == me ? kF1White : kF1Grey, mapx))
+  }
+  // Their codes over them: the followed car's first, so a car beside it
+  // can't take its room, then the nearest few big enough to tell apart
+  uint8_t tags = 0;
+  for (int k = n; k >= 0 && k + 4 >= n && tags < 4; k--) {
+    uint8_t i = me;
+    if (k < n) {
+      i = order[k];
+      if (i == me)
+        continue;
+    }
+    bool shown = false;
+    for (uint8_t j = 0; j < n; j++)
+      shown = shown || order[j] == i;
+    if (!shown)
+      continue;
+    const float px = c.focal / dist[i];
+    const int hw = (int) std::lround(1.05f * px), hh = (int) std::lround(1.0f * px);
+    if (hw >= 2 &&
+        fly_tag(f, (int) std::lround(sx[i]), (int) std::lround(sy[i]) - hh - 9, r.car[i].code,
+                i == me ? kF1White : kF1Grey, mapx))
       tags++;
   }
   // The corner map: the circuit, every car a dim dot, the camera's car lit
