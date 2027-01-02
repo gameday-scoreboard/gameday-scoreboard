@@ -10717,6 +10717,61 @@ static void test_golf_stream() {
   CHECK_EQ(std::string(sb2.event), std::string(""));
 }
 
+// A round counts as played when the row keeps a score for it. Both go by the
+// cleaned text, where a control character is a space. A score with one in
+// front still reads as a score.
+static void test_golf_round_text() {
+  // A final after three rounds, twelve golfers a stroke apart. r3 is the
+  // sixth golfer's round 3.
+  auto doc = [](const std::string &r3) {
+    std::string json = R"({"events":[{"id":"7","name":"Test Classic","competitions":[{"competitors":[)";
+    for (int i = 1; i <= 12; i++) {
+      const std::string n = std::to_string(i);
+      json += std::string(i > 1 ? "," : "") + R"({"id":")" + n + R"(","order":)" + n + R"(,"score":"-)" +
+              std::to_string(21 - i) + R"(","athlete":{"displayName":"Pat Golfer)" + n + R"(","shortName":"P. Golfer)" +
+              n + R"("},"linescores":[{"displayValue":"-1","period":1},{"displayValue":"-1","period":2},)" +
+              R"({"displayValue":")" + (i == 6 ? r3 : std::string("-3")) + R"(","period":3}]})";
+    }
+    return json + R"(],"status":{"period":3,"type":{"state":"post","completed":true,"detail":"Final"}}}],)" +
+           R"("status":{"type":{"state":"post","completed":true}}}]})";
+  };
+  struct Case {
+    std::string r3;
+    const char *today;
+    GolfGone gone;
+  };
+  const Case cases[] = {
+      {"-2", "-2", GolfGone::NO},
+      // No score for a round the leader finished: a withdrawal.
+      {"-", "", GolfGone::LEFT},
+      // A backspace in front: the row keeps " -2", so the round was played.
+      {"\b-2", " -2", GolfGone::NO},
+      // 75 of them: the row keeps the first five characters, all spaces.
+      {std::string(75, '\b') + "-2", "     ", GolfGone::NO},
+  };
+  for (const Case &c : cases) {
+    const std::string json = doc(c.r3);
+    GolfBoard a, b;
+    GolfStream in{json};
+    CHECK(parse_golf(json, League::PGA, nullptr, 0, a));
+    CHECK(parse_golf(in, League::PGA, nullptr, 0, b));
+    CHECK_EQ(golf_text(b), golf_text(a));
+    CHECK_EQ(a.rows.size(), (size_t) 10);
+    if (a.rows.size() != 10 || b.rows.size() != 10)
+      continue;
+    CHECK(a.state == GolfState::POST);
+    CHECK_EQ((int) a.round, 3);
+    for (const GolfBoard *board : {&a, &b}) {
+      const GolfRow &r = board->rows[5];
+      CHECK_EQ(r.id, 6u);
+      CHECK_EQ(std::string(r.today), std::string(c.today));
+      CHECK(r.gone == c.gone);
+      // Nobody else's row moves.
+      CHECK(board->rows[4].gone == GolfGone::NO && board->rows[6].gone == GolfGone::NO);
+    }
+  }
+}
+
 static void test_rankings() {
   CHECK_EQ(rankings_url(League::NCAA),
            std::string("https://sports.core.api.espn.com/v2/sports/football/leagues/college-football/rankings/1"));
@@ -17246,6 +17301,7 @@ int main() {
   test_golf();
   test_golf_weeks();
   test_golf_stream();
+  test_golf_round_text();
   test_panel_text();
   test_prefs_sync();
   test_state_build_gate();
