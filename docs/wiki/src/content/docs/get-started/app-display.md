@@ -84,6 +84,10 @@ On iPhone, the **Pictures** tab's **+** takes a video too. A video opens **Video
 On iPhone, a picture's sheet on the **Pictures** tab has **When it plays**, with a switch for **Between games**, **Game day morning** and **On a date**. **When they play** on the **Display** tab lists each rule with its pictures; tap a row to open the picture and change it. Both show once the panel runs firmware with play rules. See [When each picture plays](/using/pictures/#when-each-picture-plays).
 
 :::note[Coming in the next app update]
+On iPhone, **When it plays** has a switch for **After your team wins**, **A time of day** and **Pin as the idle screen** too, once the panel runs firmware with them. **A time of day** starts a minute from now by the panel's clock, so you see it come up; pick another on **Time** under it. **When they play** lists them: the timed pictures by time, and an **Idle screen** row with the pinned ones. While a picture is pinned, the rows of the pictures that take turns say they wait for it. The demo panel has all three, so you can try them before your panel arrives.
+:::
+
+:::note[Coming in the next app update]
 On Android, a panel with a [picture library](/using/pictures/#the-picture-library) gets a fifth tab too, **Pictures**, between **Teams** and **Display**: the library's pictures in tiles, **Add** to pick one from your phone's photos, which opens a fit screen for a photo and sends a GIF as it is, and **Select** to delete several. Tap a picture for **Show now**, **Edit fit** (a photo only), **When it plays**, **Rename** and **Delete picture**. **Edit fit** starts from the whole photo while the phone you added it from still has it, else from the picture on the panel. Once the library has a picture, **Pictures** under **Between games** on the **Display** tab hides. A panel without the library keeps four tabs and that Pictures page.
 :::
 
