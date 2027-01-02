@@ -637,8 +637,10 @@ void hockey_from_event(JsonObjectConst ev, GameSnapshot &s);
 inline void set_json_allocator(ArduinoJson::Allocator *allocator) { detail::json_allocator_slot() = allocator; }
 
 // Parses the team endpoint. `input` is anything ArduinoJson can read from:
-// a std::string, or a reader object with read() and readBytes().
-template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
+// a std::string, or a reader object with read() and readBytes(). `league` is
+// the team's: college hockey's opponent takes its short name (college_abbr),
+// here and in parse_upcoming and parse_season.
+template<typename TInput> bool parse_team(TInput &input, League league, Schedule &out) {
   JsonDocument filter(detail::json_allocator());
   detail::fill_team_filter(filter);
   JsonDocument doc(detail::json_allocator());
@@ -677,6 +679,8 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
       detail::fill_letters(s.opp_abbr, c["team"]);
 #endif
       detail::short_code(s.opp_abbr);
+      if (college_hockey(league))
+        detail::college_abbr(s.opp_id, s.opp_abbr);
     }
   }
   s.valid = true;
@@ -1635,7 +1639,7 @@ bool parse_golf(TInput &input, League league, const uint32_t *fav_ids, size_t fa
 // False, with out left as it was, when the document does not parse or has no
 // list of games (an error in its place).
 template<typename TInput>
-bool parse_upcoming(TInput &input, uint32_t our_team_id, size_t max, std::vector<Upcoming> &out) {
+bool parse_upcoming(TInput &input, League league, uint32_t our_team_id, size_t max, std::vector<Upcoming> &out) {
   JsonDocument filter(detail::json_allocator());
   detail::fill_upcoming_filter(filter);
   JsonDocument doc(detail::json_allocator());
@@ -1664,6 +1668,8 @@ bool parse_upcoming(TInput &input, uint32_t our_team_id, size_t max, std::vector
         u.opp_id = id;
         u.opp_abbr = detail::str_or_empty(c["team"]["abbreviation"]);
         detail::short_code(u.opp_abbr);
+        if (college_hockey(league))
+          detail::college_abbr(u.opp_id, u.opp_abbr);
         u.opp_name = detail::str_or_empty(c["team"]["shortDisplayName"]);
       }
     }
@@ -1743,7 +1749,8 @@ inline bool season_tie_won(JsonObjectConst us, JsonObjectConst them, bool seed) 
 // game: days after a team's last match ESPN's schedule can still end at the
 // win before it (2026's second round), so its last result can't be trusted.
 // False when the document doesn't parse.
-template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id, SeasonRead &out) {
+template<typename TInput>
+bool parse_season(TInput &input, League league, uint32_t our_team_id, SeasonRead &out) {
   JsonDocument filter(detail::json_allocator());
   detail::fill_season_filter(filter);
   JsonDocument doc(detail::json_allocator());
@@ -1779,6 +1786,8 @@ template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id,
       g.neutral = comp["neutralSite"] | false;
       g.opp = detail::str_or_empty(them["team"]["abbreviation"]);
       detail::short_code(g.opp);
+      if (college_hockey(league))
+        detail::college_abbr((uint32_t) atol(detail::str_or_empty(them["team"]["id"]).c_str()), g.opp);
       g.tv = detail::str_or_empty(comp["broadcasts"][0]["media"]["shortName"]);
       // Short strings stay inline in the PSRAM entry; a network this long
       // never fits on the card's line anyway.

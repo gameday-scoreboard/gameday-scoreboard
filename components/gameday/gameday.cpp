@@ -6349,7 +6349,7 @@ bool GamedayComponent::fetch_schedule_(const ::espn::Team *team, Schedule &out, 
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
   this->bound_read_(reader.pace());
   Schedule s;
-  bool ok = ::espn::parse_team(reader.source(), s);
+  bool ok = ::espn::parse_team(reader.source(), team->league, s);
   container->end();
   if (!ok) {
     ESP_LOGW(TAG, "Schedule parse failed (%s)", reader.stats());
@@ -6440,7 +6440,7 @@ bool GamedayComponent::fetch_upcoming_(const ::espn::Team *team, std::vector<::e
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
   this->bound_read_(reader.pace());
   // Four: the game on the board plus the three after it.
-  bool ok = ::espn::parse_upcoming(reader.source(), team->espn_id, 4, out);
+  bool ok = ::espn::parse_upcoming(reader.source(), team->league, team->espn_id, 4, out);
   container->end();
   // Worker task: the job is this task's until it reports done.
   this->job_.upcoming_stopped = !ok && reader.timed_out();
@@ -14177,7 +14177,7 @@ void GamedayComponent::run_season_job_() {
     opened = true;
     ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
     this->bound_read_(reader.pace());
-    const bool ok = ::espn::parse_season_from(reader, j.season_id, out);
+    const bool ok = ::espn::parse_season_from(reader, j.season_league, j.season_id, out);
     container->end();
     j.season_bytes += (uint32_t) reader.total();
     j.season_cut = j.season_cut || reader.aborted();

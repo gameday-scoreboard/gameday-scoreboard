@@ -367,10 +367,11 @@ GameSnapshot pending_snapshot(const Pending &p) {
   return g;
 }
 
-bool parse_team_str(const std::string &json, Schedule &out) { return parse_team(json, out); }
+bool parse_team_str(const std::string &json, Schedule &out, League league) { return parse_team(json, league, out); }
 
-bool parse_upcoming_str(const std::string &json, uint32_t our_team_id, size_t max, std::vector<Upcoming> &out) {
-  return parse_upcoming(json, our_team_id, max, out);
+bool parse_upcoming_str(const std::string &json, uint32_t our_team_id, size_t max, std::vector<Upcoming> &out,
+                        League league) {
+  return parse_upcoming(json, league, our_team_id, max, out);
 }
 
 bool parse_scoreboard_str(const std::string &json, const std::string &event_id, uint32_t our_team_id,
@@ -392,8 +393,8 @@ bool parse_summary_str(const std::string &json, Sport sport, uint32_t our_team_i
   return parse_summary(json, sport, our_team_id, event_id, stage, out);
 }
 int parse_news_str(const std::string &json, std::string &list) { return parse_news(json, list); }
-bool parse_season_from(ByteSource &in, uint32_t our_team_id, SeasonRead &out) {
-  return parse_season(in, our_team_id, out);
+bool parse_season_from(ByteSource &in, League league, uint32_t our_team_id, SeasonRead &out) {
+  return parse_season(in, league, our_team_id, out);
 }
 bool parse_golf_from(ByteSource &in, League league, const uint32_t *fav_ids, size_t fav_count, GolfBoard &out,
                      bool keep_field) {
@@ -464,7 +465,7 @@ bool parse_champ_road(ByteSource &in, Champ &c) {
   c.road = c.n > 1;
   return true;
 }
-bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out) {
+bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out, League league) {
   struct StringSource : ByteSource {
     const std::string &s;
     size_t at{0};
@@ -475,7 +476,7 @@ bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead 
       return k;
     }
   } src(json);
-  return parse_season_from(src, our_team_id, out);
+  return parse_season_from(src, league, our_team_id, out);
 }
 
 bool parse_geocode_from(ByteSource &input, WxPlace &out) { return parse_geocode(input, out); }

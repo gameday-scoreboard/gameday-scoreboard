@@ -60,7 +60,7 @@ static std::string slurp(const std::string &path) {
 }
 
 constexpr uint32_t kFerrisSt = 2222, kNMich = 128, kLowell = 2349, kVermont = 261, kMichigan = 130, kDenver = 2172,
-                   kUConn = 41, kBC = 103, kStonehill = 284, kYale = 43;
+                   kUConn = 41, kBC = 103, kStonehill = 284, kYale = 43, kNotreDame = 87;
 
 static GameSnapshot event(const char *file, uint32_t team) {
   GameSnapshot s;
@@ -223,6 +223,44 @@ static void test_pre() {
   GameSnapshot q = event("event_mchk_pre.json", kStonehill);
   CHECK_EQ(q.team_abbr, std::string("STO"));
   CHECK_EQ(q.opp_abbr, std::string("YALE"));
+
+  // Notre Dame the morning of 1/2, hours before it hosts Stonehill: ESPN's
+  // team and schedule documents spell the opponent out too. Each read takes
+  // the team list's three letters, as the board does.
+  Schedule next;
+  CHECK(parse_team_str(slurp("team_mchk_nd.json"), next, League::MCHK));
+  CHECK_EQ(next.event_id, std::string("401904969"));
+  CHECK_EQ(next.opp_id, kStonehill);
+  CHECK_EQ(next.opp_abbr, std::string("STO"));
+  std::vector<Upcoming> ahead;
+  CHECK(parse_upcoming_str(slurp("schedule_mchk_nd.json"), kNotreDame, 4, ahead, League::MCHK));
+  CHECK_EQ((int) ahead.size(), 4);
+  if (ahead.size() == 4) {
+    CHECK_EQ(ahead[0].opp_id, kStonehill);
+    CHECK_EQ(ahead[0].opp_abbr, std::string("STO"));
+    CHECK_EQ(ahead[0].opp_name, std::string("Stonehill"));
+    CHECK_EQ(ahead[1].opp_abbr, std::string("MICH"));  // a short one stays ESPN's
+  }
+  SeasonRead season;
+  CHECK(parse_season_str(slurp("schedule_mchk_nd.json"), kNotreDame, season, League::MCHK));
+  CHECK_EQ((int) season.wins, 1);  // the 3-0 win over Stonehill the night before
+  CHECK_EQ((int) season.next.size(), 4);  // four are kept, of the five ahead
+  if (season.next.size() == 4) {
+    CHECK_EQ(season.next[0].opp, std::string("STO"));
+    CHECK_EQ(season.next[1].opp, std::string("MICH"));
+    struct tm kick {};
+    kick.tm_wday = 6, kick.tm_mon = 0, kick.tm_mday = 2, kick.tm_hour = 15;  // Saturday 1/2, 3 PM Central
+    CHECK_EQ(schedule_line(kick, season.next[0], true), std::string("Sat 1/2 vs STO 3P"));
+    CHECK_EQ(schedule_line(kick, season.next[0], false), std::string("Sat 1/2\nSTO 3P"));
+  }
+  // The short name is college hockey's: the same documents read as another
+  // league's keep ESPN's spelling, whatever team has that number there.
+  CHECK(parse_team_str(slurp("team_mchk_nd.json"), next));
+  CHECK_EQ(next.opp_abbr, std::string("STONEHILL"));
+  CHECK(parse_upcoming_str(slurp("schedule_mchk_nd.json"), kNotreDame, 4, ahead));
+  CHECK_EQ(ahead.empty() ? std::string() : ahead[0].opp_abbr, std::string("STONEHILL"));
+  CHECK(parse_season_str(slurp("schedule_mchk_nd.json"), kNotreDame, season));
+  CHECK_EQ(season.next.empty() ? std::string() : season.next[0].opp, std::string("STONEHILL"));
 
   // The NHL's events stay NHL.
   GameSnapshot nhl;

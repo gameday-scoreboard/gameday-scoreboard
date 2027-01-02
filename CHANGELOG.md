@@ -236,7 +236,7 @@ The device page is new, with a live picture of your panel. Add your own pictures
 - 📜 The scoring plays on the halftime and final ticker stay, with their names, when ESPN sends an old score for a while
 - 🏐 With two or four games on the panel, the first point of a new volleyball set blinks gold like every other point
 - 🗓️ On the **Pictures** tab, a tap no longer undoes a change you just made when the panel's answer got lost
-- 🏒 A college hockey team ESPN spells out, like Stonehill, shows its short name on the **Later today** and final cards and in the ticker, where the long one ran into the score
+- 🏒 A college hockey team ESPN spells out, like Stonehill, shows its short name on the **Later today** and final cards, in the ticker and on the **Schedule** page, where the long one ran into the score, was cut short or took two lines
 - ⛳ On a 64x64 or 128x64 panel, a new leader on the **Golf** page's leaderboard is shown once. Scores that came in while it was up showed at once, went back to the old ones and then played the change
 - 🏆 When a golfer you follow is in a playoff, the **Golf** page comes up for it, where the panel stayed on the board until the winner was in
 - 🎮 A numbered button on the **remote** pressed during a race, a golf round or a UFC bout goes to what it's set to and stays there, where the race kept the screen
