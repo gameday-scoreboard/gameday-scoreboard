@@ -556,7 +556,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   Schedule team;
   {
     ChunkReader r(data, size, chunk);
-    if (parse_team(r, team)) {
+    if (parse_team(r, League::MCHK, team)) {  // college hockey: the opponent's short name too
       std::vector<Schedule> comps{team, team};
       comps[1].kickoff_epoch = now + 3600;
       sink = sink + (size_t) (pick_schedule(comps, now, team.event_id) + 1);
@@ -666,13 +666,13 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
       // The team's season schedule (season.h), read the way the panel reads it.
       SeasonRead s;
       ChunkSource src(data, size, chunk);
-      if (parse_season_from(src, p.team_id, s))
+      if (parse_season_from(src, League::MCHK, p.team_id, s))
         sink = sink + season(s, now);
     }
 
     std::vector<Upcoming> up;
     ChunkReader r1(data, size, chunk);
-    if (parse_upcoming(r1, p.team_id, 5, up))
+    if (parse_upcoming(r1, League::MCHK, p.team_id, 5, up))
       for (const auto &u : up)
         sink = sink + u.opp_name.size() + u.tv.size();
 

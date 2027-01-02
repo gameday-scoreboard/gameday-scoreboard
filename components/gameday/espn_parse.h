@@ -682,20 +682,22 @@ std::string team_logo_url(League league, uint32_t espn_id, const char *abbr);  /
 // league's. 15 to 170 KB.
 std::string news_url(League league, uint32_t team_id);
 
-bool parse_team_str(const std::string &json, Schedule &out);
+// The league is the team's, as parse_team's; the tests of other leagues leave it out.
+bool parse_team_str(const std::string &json, Schedule &out, League league = League::NFL);
 // Up to `max` games not yet started, in date order, from the schedule endpoint.
-bool parse_upcoming_str(const std::string &json, uint32_t our_team_id, size_t max, std::vector<Upcoming> &out);
+bool parse_upcoming_str(const std::string &json, uint32_t our_team_id, size_t max, std::vector<Upcoming> &out,
+                        League league = League::NFL);
 // Compiled in espn_parse.cpp: a big parse template instantiated in gameday.cpp
 // can overflow that file's literal pool and fail the link ("l32r: literal
 // target out of range").
 // parse_season (season.h) from a stream, and from a string for the host tests.
-bool parse_season_from(ByteSource &in, uint32_t our_team_id, SeasonRead &out);
+bool parse_season_from(ByteSource &in, League league, uint32_t our_team_id, SeasonRead &out);
 struct Champ;  // champ_card.h
 // The road to a title: the winner's postseason schedule (season_post_url)
 // into c, a row for each playoff game won in the weeks before the title game.
 // False when the document doesn't parse.
 bool parse_champ_road(ByteSource &in, Champ &c);
-bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out);
+bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out, League league = League::NFL);
 // parse_golf (espn_parse_impl.h) from a stream, the same way. keep_field:
 // every golfer also goes into out.all, for the golf moments.
 bool parse_golf_from(ByteSource &in, League league, const uint32_t *fav_ids, size_t fav_count, GolfBoard &out,

@@ -277,7 +277,7 @@ int main() {
     std::string json = slurp("fixtures/team_nfl_dal.json");
     measure("team_nfl", [&] {
       Schedule s;
-      return parse_team(json, s);
+      return parse_team(json, League::NFL, s);
     });
   }
   {
@@ -575,7 +575,7 @@ int main() {
     std::string json = slurp("fixtures/schedule_nfl_dal.json");
     measure("schedule_nfl", [&] {
       std::vector<Upcoming> up;
-      return parse_upcoming(json, 6, 4, up);
+      return parse_upcoming(json, League::NFL, 6, 4, up);
     });
   }
   {

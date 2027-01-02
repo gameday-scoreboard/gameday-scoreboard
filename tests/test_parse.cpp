@@ -8517,7 +8517,7 @@ static void test_gzip() {
     ChunkSource src{espn, 1460};
     gz::Body<ChunkSource> body(src, &gz_work);
     Schedule d;
-    CHECK(parse_team(body, d));
+    CHECK(parse_team(body, League::NFL, d));
     CHECK(d.valid);
     CHECK_EQ(d.team_color, std::string("002a5c"));
     CHECK_EQ(body.wire_bytes(), espn.size());
