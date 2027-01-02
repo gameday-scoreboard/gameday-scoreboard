@@ -106,7 +106,6 @@ int main() {
   const std::string longer = ("http://" + widest + "a/wifisave").substr(0, kRefererMax - 1);
   check(!sent_by_own_page(widest.c_str(), longer.c_str()), "a longer name cut to fit is still another name");
 
-
   printf("site_guard: %d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }
