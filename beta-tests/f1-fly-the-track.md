@@ -1,0 +1,3 @@
+- try: During a race or sprint, with Fly the track on in F1 on the Teams tab, the panel flies round the circuit behind your driver, or the leader if you follow nobody, taking turns with the other scenes.
+- try: Turn every F1 scene off but Fly the track. It stays up for the whole race and moves smoothly.
+- bench: A 64x64 and a 192x64 screen draw Fly the track through a race with no slow loop warnings.
