@@ -1,0 +1,288 @@
+// Host tests for Fly the track (components/gameday/racing_fly.h): the F1
+// page's scene that follows a car round the circuit from a camera car. A
+// whole lap is drawn at each screen size the scenes run on and checked for
+// the road under the camera, the car it follows, its words and its reads.
+// Build with `make` in tests/.
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <sstream>
+#include <string>
+
+#include "f1_circuits.h"
+#include "racing_big.h"
+
+using namespace espn;
+
+static int failures = 0;
+static int checks = 0;
+
+#define CHECK(cond)                                                            \
+  do {                                                                         \
+    checks++;                                                                  \
+    if (!(cond)) {                                                             \
+      failures++;                                                              \
+      printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);                   \
+    }                                                                          \
+  } while (0)
+
+#define CHECK_EQ(a, b)                                                         \
+  do {                                                                         \
+    checks++;                                                                  \
+    auto va = (a);                                                             \
+    auto vb = (b);                                                             \
+    if (!(va == vb)) {                                                         \
+      failures++;                                                              \
+      std::ostringstream os;                                                   \
+      os << va << " != " << vb;                                                \
+      printf("FAIL %s:%d: %s: %s\n", __FILE__, __LINE__, #a, os.str().c_str()); \
+    }                                                                          \
+  } while (0)
+
+constexpr uint16_t kGuard = 0xA5C3;  // a colour the page never draws, either side of the picture
+
+// A race at lap 10 on a 90 second lap, the cars `gap_ms` apart, on Suzuka.
+struct Page {
+  F1Race r;
+  F1Weekend w;
+  F1Director d;
+  F1PageState ps;
+  F1PageIn in;
+  F1Frame f;
+  uint16_t mem[192 * 64 + 2 * 192]{};
+  uint16_t *px;
+
+  Page(int width, int height, uint8_t cars, int32_t gap_ms) {
+    for (uint16_t &m : mem)
+      m = kGuard;
+    px = mem + 192;
+    f.w = width;
+    f.h = height;
+    f.px = px;
+    f1_begin(r, 1, F1Kind::RACE);
+    r.state = F1State::IN;
+    r.flag = F1Flag::GREEN;
+    r.lap = 10;
+    r.lap_ms = 1000;
+    r.lap_len_ms = 90000;
+    r.n = cars;
+    for (uint8_t i = 0; i < cars; i++) {
+      F1Car &c = r.car[i];
+      c.id = 100 + i;
+      c.order = c.place = i + 1;
+      c.rgb = 0xFF0000u >> (8 * (i % 3));  // red, green, blue
+      c.gap_ms = i == 0 ? -1 : gap_ms * i;
+      c.laps = 9;
+      c.stat_ms = 1000;
+      snprintf(c.code, sizeof(c.code), "C%02u", (unsigned) i);
+    }
+    d.scene = F1Scene::FLY;
+    in.race = &r;
+    in.weekend = &w;
+    in.dir = &d;
+    in.outline = f1_circuit_outline(618);
+    in.live = true;
+    in.session = "RACE";
+    in.now_ms = 1000;
+  }
+  F1Screen draw() { return f1_page_draw(f, in, ps); }
+  uint16_t at(int x, int y) const { return px[y * f.w + x]; }
+  int count(uint32_t rgb) const {
+    int n = 0;
+    for (int i = 0; i < f.w * f.h; i++)
+      n += px[i] == f1_565(rgb);
+    return n;
+  }
+  bool guarded() const {
+    for (int i = 0; i < 192; i++)
+      if (mem[i] != kGuard || px[f.w * f.h + i] != kGuard)
+        return false;
+    return true;
+  }
+  bool has(const char *s) const {
+    for (uint8_t i = 0; i < f.nt; i++)
+      if (strcmp(f.t[i].s, s) == 0)
+        return true;
+    return false;
+  }
+  // Every text on the screen, none over another
+  bool tidy() const {
+    for (uint8_t i = 0; i < f.nt; i++) {
+      const F1Text &t = f.t[i];
+      const int tw = f1_text_w(t.s, t.font), th = f1_cell_h(t.font);
+      bool ok = t.x >= 0 && t.y >= 0 && t.x + tw <= f.w && t.y + th <= f.h;
+      for (uint8_t j = 0; j < i && ok; j++) {
+        const F1Text &u = f.t[j];
+        ok = t.x + tw <= u.x || u.x + f1_text_w(u.s, u.font) <= t.x || t.y + th <= u.y ||
+             u.y + f1_cell_h(u.font) <= t.y;
+      }
+      if (!ok) {
+        printf("  %dx%d at %u ms: \"%s\" at %d,%d is off the screen or over another text\n", f.w, f.h,
+               (unsigned) in.now_ms, t.s, t.x, t.y);
+        return false;
+      }
+    }
+    return true;
+  }
+};
+
+static const int kSizes[3][2] = {{128, 64}, {64, 64}, {192, 64}};
+
+// A lap, a frame every 66 ms of it: the camera stays on the road behind its
+// car, nothing is drawn outside the picture and no word lands on another.
+static void test_lap() {
+  for (const auto &size : kSizes) {
+    for (int follow : {-1, 3}) {
+      Page p(size[0], size[1], 8, 4000);  // four seconds apart: nobody close enough to take the camera
+      p.in.follow = follow;
+      const int me = follow < 0 ? 0 : follow;
+      const int w = size[0] > 128 ? 128 : size[0];  // three modules: the scene is the left two
+      int road = 0, car = 0, frames = 0, untidy = 0, spill = 0, scene = 0;
+      for (uint32_t t = 0; t < 90000; t += 66) {
+        p.in.now_ms = 1000 + t;
+        scene += p.draw() == F1Screen::SCENE;
+        frames++;
+        spill += !p.guarded();
+        untidy += !p.tidy();
+        // The camera car is on the racing line, so the road runs off the bottom of the picture
+        bool under = false;
+        for (int x = 0; x < w && !under; x++)
+          under = p.at(x, size[1] - 1) == f1_565(kFlyRoad) || p.at(x, size[1] - 1) == f1_565(kF1White);  // or the line across it
+        if (!under && getenv("FLY_DEBUG"))
+          printf("  %dx%d follow %d: no road at %u ms\n", size[0], size[1], follow, (unsigned) t);
+        road += under;
+        // Its car, a block of its colour ahead: red for the leader, green for the fourth car
+        const bool seen = p.count(f1_on_black(p.r.car[me].rgb)) >= 6;
+        if (!seen && getenv("FLY_DEBUG"))
+          printf("  %dx%d follow %d: car unseen at %u ms, frac %.4f\n", size[0], size[1], follow, (unsigned) t, p.ps.car[me].frac);
+        car += seen;
+      }
+      CHECK_EQ(scene, frames);
+      CHECK_EQ(spill, 0);
+      CHECK_EQ(untidy, 0);
+      CHECK_EQ(road, frames);
+      CHECK_EQ(car, frames);
+    }
+  }
+}
+
+// The words: the lap and whose car it is, its place on two modules.
+static void test_words() {
+  Page p(128, 64, 8, 4000);
+  p.draw();
+  CHECK(p.has("L10"));
+  CHECK(p.has("P1 C00"));
+  p.in.follow = 3;
+  p.draw();
+  CHECK(p.has("P4 C03"));
+  CHECK(p.has("+12.00"));  // three cars at four seconds each
+  Page one(64, 64, 8, 4000);
+  one.in.follow = 3;
+  one.draw();
+  CHECK(one.has("L10"));
+  CHECK(one.has("4 C03"));
+  CHECK(!one.has("+12.00"));
+  // A followed driver who is out of the race: the leader's car
+  p.r.car[3].out = true;
+  p.draw();
+  CHECK(p.has("P1 C00"));
+}
+
+// A car right behind takes the camera, so both cars of the fight are ahead
+// of it; four seconds back it doesn't.
+static void test_chase() {
+  Page apart(128, 64, 8, 4000);
+  Page close(128, 64, 8, 700);
+  for (uint32_t t = 0; t < 3000; t += 66) {
+    apart.in.now_ms = close.in.now_ms = 31000 + t;
+    apart.draw();
+    close.draw();
+  }
+  CHECK(apart.count(f1_on_black(0x00FF00)) < 6);   // the second car is behind the camera, out of sight
+  CHECK(close.count(f1_on_black(0x00FF00)) >= 6);  // the second car, green, is in the picture
+  CHECK(close.count(f1_on_black(0xFF0000)) >= 2);  // and so is the leader it is chasing
+  CHECK(close.has("C00") && close.has("C01"));
+}
+
+// A new read's gap moves a car over a few frames, not in one jump.
+static void test_glide() {
+  Page p(128, 64, 4, 4000);
+  for (uint32_t t = 0; t < 2000; t += 66) {
+    p.in.now_ms = 31000 + t;
+    p.draw();
+  }
+  const float was = p.ps.car[1].frac;
+  p.r.car[1].gap_ms = 1000;  // three seconds gained at once
+  p.in.now_ms += 66;
+  p.draw();
+  const float step = p.ps.car[1].frac - was;
+  CHECK(step > 0 && step < 0.01f);  // three seconds is 0.033 of this lap
+  for (uint32_t t = 0; t < 4000; t += 66) {
+    p.in.now_ms += 66;
+    p.draw();
+  }
+  float gap = p.ps.car[0].frac - p.ps.car[1].frac;
+  gap -= std::floor(gap);
+  CHECK(std::fabs(gap - 1000.0f / 90000.0f) < 0.001f);
+}
+
+// A safety car puts the yellow border round it, as on the other scenes.
+static void test_caution() {
+  Page p(128, 64, 8, 4000);
+  p.r.flag = F1Flag::SC;
+  p.draw();
+  CHECK_EQ(p.at(0, 30), f1_565(kF1Yellow));
+  CHECK_EQ(p.at(127, 30), f1_565(kF1Yellow));
+}
+
+// Its turn: in a race that runs, not in qualifying or on the grid, and its
+// reads are every car's.
+static void test_director() {
+  Page p(128, 64, 8, 4000);
+  CHECK(f1_scene_fits(p.r, F1Scene::FLY, -1));
+  p.r.lap = 0;
+  CHECK(!f1_scene_fits(p.r, F1Scene::FLY, -1));
+  p.r.lap = 10;
+  p.r.kind = F1Kind::QUALI;
+  CHECK(!f1_scene_fits(p.r, F1Scene::FLY, -1));
+  p.r.kind = F1Kind::RACE;
+  const uint8_t fly = 1 << (uint8_t) F1Scene::FLY;
+  p.d.scene = F1Scene::COUNT;
+  f1_direct(p.d, p.r, fly, false, -1, 5000);
+  CHECK(p.d.scene == F1Scene::FLY);
+  f1_direct(p.d, p.r, fly, false, -1, 5000 + 10 * kF1SceneMs);
+  CHECK(p.d.scene == F1Scene::FLY);  // the only scene picked stays
+  // With the track map too they take turns
+  const uint8_t two = fly | (1 << (uint8_t) F1Scene::TRACK);
+  f1_direct(p.d, p.r, two, false, -1, 5000 + 11 * kF1SceneMs);
+  CHECK(p.d.scene == F1Scene::TRACK);
+  f1_direct(p.d, p.r, two, false, -1, 5000 + 12 * kF1SceneMs);
+  CHECK(p.d.scene == F1Scene::FLY);
+  uint32_t ids[kF1Cars];
+  for (uint8_t i = 0; i < p.r.n; i++)
+    p.r.car[i].stat_ms = 0;
+  CHECK_EQ((int) f1_pick_reads(p.r, fly, -1, 50000, ids, kF1Cars), (int) p.r.n);
+}
+
+static void test_settings() {
+  CHECK_EQ((int) f1_scenes_from("fly"), 16);
+  CHECK_EQ((int) f1_scenes_from("fly,track"), 17);
+  CHECK_EQ((int) f1_scenes_from("track,ribbon,battle,driver,fly"), (int) kF1AllScenes);
+  char t[48];
+  f1_scenes_text(kF1AllScenes, t, sizeof(t));
+  CHECK(strcmp(t, "track,ribbon,battle,driver,fly") == 0);
+  CHECK(strcmp(f1_scene_key(F1Scene::FLY), "fly") == 0);
+  CHECK(strcmp(f1_scene_key(F1Scene::COUNT), "") == 0);
+}
+
+int main() {
+  test_lap();
+  test_words();
+  test_chase();
+  test_glide();
+  test_caution();
+  test_director();
+  test_settings();
+  printf("test_racing_fly: %d checks, %d failures\n", checks, failures);
+  return failures == 0 ? 0 : 1;
+}

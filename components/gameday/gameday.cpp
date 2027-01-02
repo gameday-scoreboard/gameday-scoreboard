@@ -10664,6 +10664,14 @@ void GamedayComponent::load_f1_() {
     this->f1_data_.prefs = PrefsF1{};
     this->f1_data_.prefs.scenes = ::espn::kF1AllScenes;
     this->f1_data_.prefs.moments = 1;
+    this->f1_data_.prefs.offered = 1;
+  }
+  // Saved before Fly the track with every scene on: it joins them, once.
+  // A panel whose owner turned a scene off keeps its pick.
+  if (this->f1_data_.prefs.offered != 1) {
+    if (this->f1_data_.prefs.scenes == ::espn::kF1FirstScenes)
+      this->f1_data_.prefs.scenes = ::espn::kF1AllScenes;
+    this->f1_data_.prefs.offered = 1;
   }
   // A later firmware's blob, or damage, goes back to the defaults field by field.
   this->f1_data_.prefs.scenes &= ::espn::kF1AllScenes;
@@ -12172,7 +12180,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // lap, 0 for none. cars: the cars in its running order. read_s: seconds
   // since the last round that read, -1 for none. over: the session is over
   // and its result read (racing.h f1_over); the page shows it however old
-  // read_s is. fails: failed reads in a row. scene: the scene on screen, "track", "ribbon", "battle", "driver",
+  // read_s is. fails: failed reads in a row. scene: the scene on screen, "track", "ribbon", "battle", "driver", "fly",
   // or "" for the running order or a moment. drivers: the codes to pick the
   // one to follow from (f1_follow_codes), there before any read.
   {

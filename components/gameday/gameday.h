@@ -851,14 +851,21 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // (pages/f1.yaml draws it only then).
 #if RACING_BOARDS()
   bool f1_up() const { return this->f1_data_.on || this->board_on_() != nullptr; }
-  // How long until the page's next frame: a racing board's scene moves, the rest holds still or glides
-  uint32_t f1_frame_ms() const {
-    const BoardData *d = this->board_on_();
-    return d != nullptr && d->moving ? ::espn::kBoardFrameMs : 200;
-  }
 #else
   bool f1_up() const { return this->f1_data_.on; }
 #endif
+  // How long until the page's next frame: Fly the track and a racing
+  // board's scene move, the rest holds still or glides
+  uint32_t f1_frame_ms() const {
+#if RACING_BOARDS()
+    const BoardData *d = this->board_on_();
+    if (d != nullptr)
+      return d->moving ? ::espn::kBoardFrameMs : 200;
+#endif
+    const F1Data &f = this->f1_data_;
+    const bool fly = f.on && f.dir.scene == ::espn::F1Scene::FLY && f.dir.playing.kind == ::espn::F1MomentKind::NONE;
+    return fly ? ::espn::kF1FlyFrameMs : 200;
+  }
   // pages/weather.yaml's gd_wxp_pinned, read for showing_now_().
   void set_wxp_pinned_ref(const bool *pinned) { this->wxp_pinned_ = pinned; }
   // After the game is Weather and it is between games: the Weather page goes
@@ -2172,7 +2179,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t moments;   // 1: lights out, overtakes and the flag cut in
     char driver[4];    // the followed driver's code, "NOR"; "" for none
     uint8_t look;      // f1look, the look on a bigger screen during races (racing_settings.h); 0 turns
-    uint8_t spare[9];
+    uint8_t offered;   // 1 once Fly the track has been added to a panel that had every scene on
+    uint8_t spare[8];
   } __attribute__((packed));
   static_assert(sizeof(PrefsF1) == 16,
                 "PrefsF1 is saved: a new size needs a new preference key or a migration, not a new number");

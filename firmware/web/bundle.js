@@ -926,6 +926,7 @@ document.body.innerHTML = `
 <div class="ctl"><label>Gap ribbon<small>The whole field on one line, spaced by the gap to the leader.</small></label><button class="sw" data-f1="ribbon" aria-label="Gap ribbon"></button></div>
 <div class="ctl"><label>Battle cam<small>The closest fight in the top 10, and whether the gap is closing.</small></label><button class="sw" data-f1="battle" aria-label="Battle cam"></button></div>
 <div class="ctl"><label>Your driver<small>Your driver's place and the cars either side, with the gap to each.</small></label><button class="sw" data-f1="driver" aria-label="Your driver"></button></div>
+<div class="ctl"><label>Fly the track<small>A camera car behind your driver, or the leader, as they drive the circuit.</small></label><button class="sw" data-f1="fly" aria-label="Fly the track"></button></div>
 <div class="ctl"><label>Moments<small>Lights out, overtakes at the front and the checkered flag with the podium cut in when they happen.</small></label><button class="sw" data-set="f1moments" aria-label="Moments"></button></div>
 <div class="ctl"><label for="f1Driver">Follow<small id="f1DriverHint">The driver Your driver shows and overtakes are told for.</small></label><select id="f1Driver"></select></div>
 <p class="hint" id="f1Status"></p>
@@ -4132,7 +4133,7 @@ $("#flEverySub").hidden = $("#flEveryChips").hidden = $("#flEveryHint").hidden =
 flEveryHome();
 $("#flStatus").textContent = flStatus(f);
 };
-const F1_SCENES = ["track", "ribbon", "battle", "driver"];
+const F1_SCENES = ["track", "ribbon", "battle", "driver", "fly"];
 const f1Picked = () => (S && S.f1scenes ? S.f1scenes.split(",").filter(Boolean) : []);
 document.querySelectorAll(".sw[data-f1]").forEach((sw) => {
 sw.setAttribute("role", "switch");

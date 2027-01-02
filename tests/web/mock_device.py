@@ -200,7 +200,7 @@ TZS = [name for name, _posix, _iana in TZ_ROWS]
 SET_H = without_off((REPO / "components/gameday/set_request.h").read_text(encoding="utf-8"))
 # The F1 page's scenes in the panel's order (racing_settings.h), and the
 # drivers of the recorded Qatar race (tests/fixtures/f1) its state lists.
-F1_SCENES = ("track", "ribbon", "battle", "driver")
+F1_SCENES = ("track", "ribbon", "battle", "driver", "fly")
 # golf_settings.h kGolfSceneKeys, in the panel's order
 FL_LOOKS = ("radar", "around", "board", "trip", "tilted", "ride", "night", "globe")
 GOLF_SCENES = ("board", "golfer", "course", "holecam")
@@ -411,7 +411,7 @@ INITIAL = {
     # The F1 page (racing.h): the scenes picked in the panel's order, moments,
     # the followed driver, and f1, what the page is doing: rebuilt by
     # state_doc() while it is up.
-    "f1scenes": "track,ribbon,battle,driver", "f1moments": True, "f1driver": "", "f1look": 0,
+    "f1scenes": "track,ribbon,battle,driver,fly", "f1moments": True, "f1driver": "", "f1look": 0,
     "f1": {"on": False, "gp": "", "session": "", "lap": 0, "cars": 0, "read_s": -1, "over": False, "fails": 0, "scene": "",
            "drivers": list(F1_GRID)},
     # The golf page (golf_page.h): the scenes picked in the panel's order, and

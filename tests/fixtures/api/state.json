@@ -291,7 +291,7 @@
   "flevery": 3,
   "flrx": "",
   "flkey_set": false,
-  "f1scenes": "track,ribbon,battle,driver",
+  "f1scenes": "track,ribbon,battle,driver,fly",
   "f1moments": true,
   "f1driver": "NOR",
   "f1look": 0,

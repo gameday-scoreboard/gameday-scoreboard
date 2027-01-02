@@ -246,7 +246,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `flevery` | `3` to `30` | **Read adsb.lol every**, in minutes. With a key the panel reads twice as often. |
 | `flrx` | An address, or empty | Your own ADS-B receiver. See [Flights](/using/flights/#faster-updates). |
 | `flkey` | A key, or empty | Your adsb.lol key. The panel never shows it back. |
-| `f1scenes` | Any of `track`, `ribbon`, `battle`, `driver` | The F1 page's scenes, at least one. |
+| `f1scenes` | Any of `track`, `ribbon`, `battle`, `driver`, `fly` | The F1 page's scenes, at least one. |
 | `f1moments` | `1` or `0` | **Moments** on the F1 page. |
 | `f1driver` | A driver's code, two or three letters, like `NOR`, or empty | **Follow** on the F1 page. |
 | `f1look` | `0` takes turns, `1` big track, `2` timing tower | **Look** on the F1 page on a 256x64 or 128x128 screen. |

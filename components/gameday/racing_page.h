@@ -548,6 +548,23 @@ inline float f1_target(const F1Race &r, uint8_t i, float lead, float &behind_s) 
   return lead - behind_s / lap_s;
 }
 
+// Puts the glides in running order before any is reset for a new car. A
+// newcomer can take the old spot of a car still needed further back.
+inline void f1_glides_sort(const F1Race &r, F1PageState &ps) {
+  for (uint8_t i = 0; i < r.n; i++) {
+    if (ps.car[i].id == r.car[i].id)
+      continue;
+    for (F1Glide &g : ps.car) {
+      if (g.id == r.car[i].id) {
+        std::swap(ps.car[i], g);
+        break;
+      }
+    }
+  }
+  for (uint8_t i = r.n; i < kF1Cars && ps.car[i].id != 0; i++)
+    ps.car[i] = F1Glide{};
+}
+
 // How far apart two spots are: the larger of across and down.
 inline int f1_apart(int x0, int y0, int x1, int y1) {
   const int dx = x0 > x1 ? x0 - x1 : x1 - x0, dy = y0 > y1 ? y0 - y1 : y1 - y0;
@@ -628,20 +645,7 @@ inline void f1_track_map(F1Frame &f, const F1PageIn &in, F1PageState &ps, bool t
     lead = (float) (in.now_ms - r.lap_ms) / (float) r.lap_len_ms;
     lead = lead < 0 ? 0 : (lead > 0.985f ? 0.985f : lead);
   }
-  // Put the glides in running order before resetting any for new cars.
-  // A newcomer can take the old spot of a car we still need further back.
-  for (uint8_t i = 0; i < r.n; i++) {
-    if (ps.car[i].id == r.car[i].id)
-      continue;
-    for (F1Glide &g : ps.car) {
-      if (g.id == r.car[i].id) {
-        std::swap(ps.car[i], g);
-        break;
-      }
-    }
-  }
-  for (uint8_t i = r.n; i < kF1Cars && ps.car[i].id != 0; i++)
-    ps.car[i] = F1Glide{};
+  f1_glides_sort(r, ps);
   float behind = 0;
   const bool step = ps.frame % 2 == 0;
   int lx[kF1Cars], ly[kF1Cars];  // each car's spot on the racing line
@@ -1293,6 +1297,9 @@ inline void f1_next_screen(F1Frame &f, const F1PageIn &in) {
   }
 }
 
+// Fly the track (racing_fly.h, included at the end of this file)
+inline void f1_fly_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps);
+
 }  // namespace detail
 
 // Draws one frame. The page calls this a few times a second; ps carries the
@@ -1331,6 +1338,9 @@ inline F1Screen f1_draw(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
     case F1Scene::DRIVER:
       detail::f1_driver_scene(f, in, ps);
       return F1Screen::SCENE;
+    case F1Scene::FLY:
+      detail::f1_fly_scene(f, in, ps);
+      return F1Screen::SCENE;
     default:
       detail::f1_order_screen(f, in);
       return F1Screen::ORDER;
@@ -1342,3 +1352,5 @@ inline F1Screen f1_draw(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC pop_options
 #endif
+
+#include "racing_fly.h"
