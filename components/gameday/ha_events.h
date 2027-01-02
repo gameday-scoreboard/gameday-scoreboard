@@ -156,6 +156,62 @@ inline uint32_t ha_rgb(const std::string &hex) {
   return v;
 }
 
+// "Send a test event": a made-up score for the owner's side of game, or with
+// no game (not valid, or no team in it) for favorite #1, first, whose color
+// is what its team read gave ("" before that read). The caller adds the league.
+inline HaEvent ha_test_event(const GameSnapshot &game, const Team *first, const std::string &first_color) {
+  HaEvent e;
+  e.kind = HaKind::TEST;
+  Sport sport = Sport::FOOTBALL;
+  if (game.valid && !game.team_abbr.empty()) {
+    e.event_id = game.event_id;
+    e.team = game.team_abbr;
+    e.opponent = game.opp_abbr;
+    e.team_rgb = ha_rgb(game.team_color);
+    e.opponent_rgb = ha_rgb(game.opp_color);
+    e.team_score = game.state == GameState::PRE ? 0 : game.team_score;
+    e.opponent_score = game.state == GameState::PRE ? 0 : game.opp_score;
+    sport = game.sport;
+  } else {
+    e.team = first != nullptr ? first->abbr : "HOME";
+    e.opponent = "AWAY";
+    if (first != nullptr)
+      sport = league_sport(first->league);
+  }
+  e.sport = ha_sport(sport);
+  if (!(game.valid && !game.team_abbr.empty()))
+    sport = Sport::FOOTBALL;
+  switch (sport) {
+    case Sport::BASEBALL:
+      e.play = "home_run";
+      e.points = 1;
+      break;
+    case Sport::HOCKEY:
+    case Sport::SOCCER:
+#if SPORT_LACROSSE()
+    case Sport::LACROSSE:
+#endif
+      e.play = "goal";
+      e.points = 1;
+      break;
+    case Sport::BASKETBALL:
+      e.play = "score";
+      e.points = 3;
+      break;
+    case Sport::VOLLEYBALL:
+      e.play = "set";
+      e.points = 1;
+      break;
+    default:
+      e.play = "touchdown";
+      e.points = 7;
+      break;
+  }
+  e.team_score += e.points;
+  e.my_team = true;
+  return e;
+}
+
 // "0,42,92", the form a Home Assistant template splits into rgb_color.
 inline std::string ha_rgb_text(uint32_t rgb) {
   char b[16];

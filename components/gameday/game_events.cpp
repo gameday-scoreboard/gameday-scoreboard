@@ -171,57 +171,21 @@ bool GamedayComponent::send_game_event_(const ::espn::HaEvent &e) {
 // Assistant follows, or for favorite #1 when there is none, so the owner
 // can watch their automation or webhook run.
 void GamedayComponent::send_test_event_() {
-  ::espn::HaEvent e;
-  e.kind = ::espn::HaKind::TEST;
-  e.league = this->ha_league_();
   const GameSnapshot *g = &this->ha_game_();
   if ((!g->valid || g->team_abbr.empty()) && !this->fav_.empty() && this->fav_[0].game.valid)
     g = &this->fav_[0].game;
-  if (g->valid && !g->team_abbr.empty()) {
-    e.event_id = g->event_id;
-    e.team = g->team_abbr;
-    e.opponent = g->opp_abbr;
-    e.team_rgb = ::espn::ha_rgb(g->team_color);
-    e.opponent_rgb = ::espn::ha_rgb(g->opp_color);
-    e.sport = ::espn::ha_sport(g->sport);
-    e.team_score = g->state == GameState::PRE ? 0 : g->team_score;
-    e.opponent_score = g->state == GameState::PRE ? 0 : g->opp_score;
-    switch (g->sport) {
-      case ::espn::Sport::BASEBALL:
-        e.play = "home_run";
-        e.points = 1;
-        break;
-      case ::espn::Sport::HOCKEY:
-      case ::espn::Sport::SOCCER:
-#if SPORT_LACROSSE()
-      case ::espn::Sport::LACROSSE:
-#endif
-        e.play = "goal";
-        e.points = 1;
-        break;
-      case ::espn::Sport::BASKETBALL:
-        e.play = "score";
-        e.points = 3;
-        break;
-      case ::espn::Sport::VOLLEYBALL:
-        e.play = "set";
-        e.points = 1;
-        break;
-      default:
-        e.play = "touchdown";
-        e.points = 7;
-        break;
-    }
-  } else {
-    const ::espn::Team *first = this->fallback_team_();
-    e.team = first != nullptr ? first->abbr : "HOME";
-    e.opponent = "AWAY";
-    e.sport = ::espn::ha_sport(first != nullptr ? ::espn::league_sport(first->league) : ::espn::Sport::FOOTBALL);
-    e.play = "touchdown";
-    e.points = 7;
+  // With no game, favorite #1 and the color its team read gave.
+  const ::espn::Team *first = nullptr;
+  const std::string *color = nullptr;
+  for (const auto &f : this->fav_) {
+    if (f.solo)
+      continue;
+    first = f.team;
+    color = &f.sched.team_color;
+    break;
   }
-  e.team_score += e.points;
-  e.my_team = true;
+  ::espn::HaEvent e = ::espn::ha_test_event(*g, first, color != nullptr ? *color : std::string());
+  e.league = this->ha_league_();
   this->event_test_ha_ = this->send_game_event_(e);
   this->event_tests_++;
   this->rebuild_state_(&this->last_fields_);  // the page shows whether Home Assistant got it
