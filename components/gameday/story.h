@@ -97,6 +97,10 @@ struct StoryLine {
   // It came up, or what it counts changed, in the last kTurnMs: while a play
   // is on the rows a line takes one turn there, when it is news.
   bool fresh{false};
+  // What it is and what it counts, as one number: the same until it changes.
+  uint32_t id() const {
+    return ((uint32_t) this->side << 24) | ((uint32_t) this->kind << 16) | this->value;
+  }
 };
 
 // One side's shots so far, from the box score.
@@ -115,6 +119,8 @@ class Story {
   static constexpr uint8_t kLead = 70;     // from here it goes before the last basket
   static constexpr uint32_t kFreshMs = 60 * 1000;
   static constexpr uint32_t kTurnMs = 8 * 1000;   // a line is news for one read (ESPN is read every 10 s)
+  static constexpr uint32_t kTurnKeepMs = 45 * 1000;  // pushed out for less than this, a line isn't news again
+  static constexpr int kTurns = 6;                    // lines remembered for that
   static constexpr uint32_t kTripMs = 60 * 1000;  // free throws further apart aren't one trip
 
   // One read of the board game. A redraw of the same read changes nothing.
@@ -361,8 +367,14 @@ class Story {
         this->play_ = StoryLine();
     }
     // After a break the rows start over with the next play.
-    if (timeout_play(g.last_play) || g.nba.phase == Phase::END_PERIOD)
+    // ESPN's last play can still be the one from before the break when play
+    // starts again: that one is done.
+    if (timeout_play(g.last_play) || g.nba.phase == Phase::END_PERIOD || g.nba.phase == Phase::HALFTIME) {
       this->play_ = StoryLine();
+      this->done_key_ = key;
+    }
+    if (key != 0 && key == this->done_key_)
+      return;
     // A basket ESPN has no player for yet waits: the words come a read later.
     // The one on the row before it is done.
     PlayPair p;
@@ -377,7 +389,6 @@ class Story {
     const bool shot = p.kind == PlayKind::FREE_THROW;
     if (key != this->held_key_) {
       this->held_key_ = key;
-      this->held_ms_ = now_ms;
       this->held_owed_ = p.basket && total == before ? g.play_value : 0;
       this->play_news_++;
       if (shot)
@@ -1095,26 +1106,30 @@ class Story {
         this->put_(StoryKind::PERIOD, side, 36, 0, buf, more);
     }
     // A line is news from the read it came up in, or changed in, for kTurnMs.
-    Seen turn[kShow];
+    // One that a stronger line pushed out for a read or two is the same line
+    // when it is back, so it is remembered for kTurnKeepMs after it was last up.
+    const uint32_t now = now_ms == 0 ? 1 : now_ms;
     for (int i = 0; i < this->n_lines_; i++) {
       StoryLine &l = this->lines_[i];
-      const uint32_t id = ((uint32_t) l.side << 24) | ((uint32_t) l.kind << 16) | l.value;
-      turn[i].ms = now_ms == 0 ? 1 : now_ms;
-      for (int k = 0; k < kShow; k++)
-        if (this->turn_[k].ms != 0 && this->turn_id_[k] == id)
-          turn[i].ms = this->turn_[k].ms;
-      l.fresh = now_ms - turn[i].ms < kTurnMs;
+      Turn *at = nullptr, *free = &this->turn_[0];
+      for (Turn &t : this->turn_) {
+        if (t.since != 0 && now - t.last > kTurnKeepMs)
+          t = Turn();
+        if (t.since != 0 && t.id == l.id())
+          at = &t;
+        // The place to take: an empty one, else the one longest out of sight.
+        if (free->since != 0 && (t.since == 0 || t.last < free->last))
+          free = &t;
+      }
+      if (at == nullptr) {
+        at = free;
+        at->id = l.id();
+        at->since = now;
+      }
+      at->last = now;
+      l.fresh = now - at->since < kTurnMs;
     }
-    for (int i = 0; i < kShow; i++) {
-      this->turn_[i].ms = i < this->n_lines_ ? turn[i].ms : 0;
-      this->turn_id_[i] = i < this->n_lines_ ? ((uint32_t) this->lines_[i].side << 24) |
-                                                   ((uint32_t) this->lines_[i].kind << 16) | this->lines_[i].value
-                                             : 0;
-    }
-    const uint32_t key = this->n_lines_ == 0 || this->lines_[0].score < kLead
-                             ? 0
-                             : ((uint32_t) this->lines_[0].side << 24) | ((uint32_t) this->lines_[0].kind << 16) |
-                                   this->lines_[0].value;
+    const uint32_t key = this->n_lines_ == 0 || this->lines_[0].score < kLead ? 0 : this->lines_[0].id();
     if (key != this->news_key_) {
       this->news_key_ = key;
       if (key != 0)
@@ -1186,7 +1201,8 @@ class Story {
   StoryLine lines_[kShow];
   StoryLine play_;
   int64_t held_key_{0};
-  uint32_t held_ms_{0}, play_news_{0};
+  uint32_t play_news_{0};
+  int64_t done_key_{0};  // the play a break took off the rows
   int held_total_{-1}, held_before_{-1}, held_owed_{0};
   // The trip to the line the last free throw was part of (free_throw_).
   uint32_t ft_who_{0}, ft_ms_{0};
@@ -1197,8 +1213,11 @@ class Story {
   int64_t note_key_{0};
   int note_total_{0};
   uint8_t note_{0};
-  Seen turn_[kShow];
-  uint32_t turn_id_[kShow]{};
+  // The lines of the last reads: when each came up and was last up.
+  struct Turn {
+    uint32_t id{0}, since{0}, last{0};
+  };
+  Turn turn_[kTurns];
   int n_lines_{0};
   uint32_t news_{0}, news_key_{0};
 };

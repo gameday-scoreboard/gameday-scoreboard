@@ -37,7 +37,7 @@ While the game is being played the rows are the last play, and it stays up until
 - **Fouls**: "MSU foul" over who fouled, like "Blair" or "Blair, shooting".
 - **Steals, blocks and turnovers**: "USA steal" over "Roman", "MSU block" over "Otto", "FAMU turnover" over "Law bad pass".
 
-Players checking in, jump balls and reviews aren't plays, so the last play stays up through them, and a play the panel can't read for certain shows nothing. The panel reads the game every 10 seconds and shows the latest play each time, so in a fast stretch the plays in between are skipped: a rebound usually follows its miss within a few seconds, and the rebound is the one you see. A basket the panel has no play for takes the old play off the rows. The plays follow **Last play** under **Line at the bottom** on the device page's Display tab.
+Players checking in and jump balls aren't plays, so the last play stays up through them, and a play the panel can't read for certain shows nothing. The panel reads the game every 10 seconds and shows the latest play each time, so in a fast stretch the plays in between are skipped: a rebound usually follows its miss within a few seconds, and the rebound is the one you see. A basket the panel has no play for takes the old play off the rows. The plays follow **Last play** under **Line at the bottom** on the device page's Display tab.
 
 When one of these is news, it takes one turn of about 5 seconds after the play, and then the play is back:
 

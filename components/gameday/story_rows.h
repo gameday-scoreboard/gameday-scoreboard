@@ -245,9 +245,14 @@ inline void fill_story_rows(RowLines &r, const GameSnapshot &g, const Story *st,
   // A break has room for the stats, the stories that lead, the win chance
   // and both leaders: a stat gives way to the others, a different one each
   // period.
+  // A blowout's last minutes: how far ahead it has been.
+  const int lead_side = g.team_score >= g.opp_score ? 1 : 2;
+  const int by = decided ? st->led_by(lead_side) : 0;
+  const bool ahead = by > abs(g.team_score - g.opp_score);
   if (stopped) {
-    const int most = std::max(1, (int) RowLines::kMax - 2 - lead - (win ? 1 : 0) - (series ? 1 : 0));
-    add_stats(r, g, most < 3 ? g.period : 0, most);
+    const int most = (int) RowLines::kMax - 2 - lead - (win ? 1 : 0) - (series ? 1 : 0) - (ahead ? 1 : 0);
+    if (most > 0)
+      add_stats(r, g, most < 3 ? g.period : 0, most);
   }
   for (int at = 0; at < lead; at++)
     story(st->line(at));
@@ -268,10 +273,7 @@ inline void fill_story_rows(RowLines &r, const GameSnapshot &g, const Story *st,
     snprintf(y, sizeof(y), "%d", g.nba.opp_wins);
     add_both(r, g, x, y, "Playoff series");
   }
-  // A blowout's last minutes: how far ahead it has been.
-  const int lead_side = g.team_score >= g.opp_score ? 1 : 2;
-  const int by = decided ? st->led_by(lead_side) : 0;
-  if (by > abs(g.team_score - g.opp_score)) {
+  if (ahead) {
     char text[32], more[40];
     if (st->never_trailed(lead_side))
       snprintf(more, sizeof(more), "Has never trailed");

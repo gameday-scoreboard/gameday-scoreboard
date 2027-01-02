@@ -14159,8 +14159,9 @@ static void test_play_pair() {
     const bool ok = play_pair(g, p);
     CHECK_EQ(std::string(ok ? p.what : ""), std::string(what));
     CHECK_EQ(std::string(ok ? p.detail : ""), std::string(detail));
-    if (ok && strcmp(what, "block") != 0)
-      CHECK_EQ((int) p.side, team == 6 ? 1 : 2);
+    // The NBA's "X blocks Y" comes with the shooter's team: the block is the other side's.
+    if (ok)
+      CHECK_EQ((int) p.side, (team == 6) != (strstr(text, " blocks ") != nullptr) ? 1 : 2);
     CHECK(strlen(p.detail) <= kRowChars);
   };
   says("Antonio Baker Jr. makes 25-foot three point jumper (Micah Octave assists)", 3, 50, "three",
@@ -14284,7 +14285,7 @@ static void test_story_rows() {
   r = story_rows(g, &st, plays_off);
   CHECK_EQ((int) r.play_at, 0xFF);
   CHECK(rows_say(r, g, "MIN 56% to win / Edwards 19 pts"));
-  CHECK(rows_say(r, g, "IND Nesmith 19 pts / Siakam 6 ast") || r.n >= 3);
+  CHECK(rows_say(r, g, "IND Nesmith 19 pts / Walker 7 ast"));  // the fixture's assist leader, J. Walker with 7
   // A low leader, never the whole game's shooting; nobody leaves it empty.
   GameSnapshot low = g;
   low.nba.opp_scorer = "Edwards 3";
@@ -14534,6 +14535,27 @@ static void test_play_rows() {
   // A name too long for the words beside it keeps the play.
   g = read("10:50", 23, 21, 6, 2, "Bartholomew Montgomery-Washington makes layup", "B. Montgomery-Washington", "LayUpShot");
   CHECK_EQ(rows(g), std::string("USA layup / USA leads by 2"));
+
+  // Halftime does too, when no read landed on the end of the half: ESPN's
+  // last play is still the half's last one when the next half opens.
+  g = read("0:40", 23, 21, 6, 0, "Diego Roman Steal.", "D. Roman", "Steal");
+  CHECK_EQ(rows(g), std::string("USA steal / Roman"));
+  g = story_read(1, "0:00", 23, 21);
+  g.play_id = id - 1;
+  g.play_team = 6;
+  g.play_athlete = "D. Roman";
+  g.play_type = "Steal";
+  g.last_play = "Diego Roman Steal.";
+  g.nba.phase = Phase::HALFTIME;
+  st.read(g, ms);
+  ms += 10000;
+  CHECK(st.play(g) == nullptr);
+  g.nba.phase = Phase::PLAY;
+  g.period = 2;
+  g.display_clock = "20:00";
+  st.read(g, ms);
+  ms += 10000;
+  CHECK(st.play(g) == nullptr);
 
   // A story takes one turn after the play that made it, then the play has
   // the rows again; a break shows it whether or not it is news.
