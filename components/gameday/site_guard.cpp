@@ -18,7 +18,7 @@ namespace gameday {
 
 // Not inlined, so the header's copy leaves the web server task's small stack
 // before the request goes on to its own handler.
-static bool __attribute__((noinline)) host_ok(AsyncWebServerRequest *request, const char *own) {
+bool __attribute__((noinline)) host_is_own(AsyncWebServerRequest *request, const char *own) {
   char host[::espn::kHostMax];
   const size_t n = request->get_header_to("Host", host);
   if (n == 0)
@@ -33,7 +33,7 @@ class SiteGuard : public AsyncWebHandler {
   bool canHandle(AsyncWebServerRequest *request) const override {
     char own[::espn::kAddrMax + 1];
     this->parent_->own_address(own);
-    if (host_ok(request, own))
+    if (host_is_own(request, own))
       return false;
 #ifdef USE_CAPTIVE_PORTAL
     // A phone on the hotspot asks for its maker's own address to see whether

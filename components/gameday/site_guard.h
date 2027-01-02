@@ -64,4 +64,23 @@ inline bool host_is_panel(const char *host, const char *name, const char *own = 
   return false;
 }
 
+// Room for the start of a Referer: "http://", the longest Host and the
+// character after it.
+static constexpr size_t kRefererMax = 7 + kHostMax + 1;
+
+// Whether a request was sent by a page the browser read at the address the
+// request went to: its Referer starts "http://<Host>/". A form or a script on
+// the panel's own page sends that. A link, an image or a redirect on another
+// website's page names that website, or sends no Referer. referer may be cut
+// short anywhere past kRefererMax - 1 characters.
+inline bool sent_by_own_page(const char *host, const char *referer) {
+  static const char kHttp[] = "http://";
+  if (host == nullptr || *host == '\0' || referer == nullptr ||
+      strncasecmp(referer, kHttp, sizeof(kHttp) - 1) != 0)
+    return false;
+  const char *from = referer + sizeof(kHttp) - 1;
+  const size_t n = strlen(host);
+  return strncasecmp(from, host, n) == 0 && (from[n] == '/' || from[n] == '\0');
+}
+
 }  // namespace espn

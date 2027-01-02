@@ -95,13 +95,15 @@ While it shows **Scan to set up**, the panel also starts its own Wi-Fi network, 
 
 If the setup page doesn't open by itself, which is common on laptops and on phones with a VPN on, stay on the **Game Day** network, open a browser and go to `http://192.168.4.1`. It's the same page: the networks the panel can see, then **SSID** and **Password** boxes and **Save**.
 
+The panel takes a network only from this setup page. A website open in your phone's browser can't save one: the panel refuses it.
+
 The page says **Joining**, names the network, and ends with a big **Open my scoreboard** button. Keep the panel plugged in until it shows **Connected**: a new panel keeps the network only once it has joined it. As the panel joins your Wi-Fi it turns its hotspot off, and your phone goes back to your own Wi-Fi. Once the panel shows **Connected**, tap **Open my scoreboard**: it opens the panel's device page, where you [pick your team](/get-started/pick-your-team/). Nothing to type.
 
 While it joins, the panel shows **Joining** and the network's name. If it can't join within 30 seconds, it says **Can't join**, the name and **Check the name and password** for another 30 seconds. Join the panel's **Game Day** network again and type them again.
 
 If the button doesn't open the page, your phone isn't back on your Wi-Fi yet. Wait a few seconds and tap it again. Or scan the QR code the panel shows next (below) with your phone's camera.
 
-If the page says **Not saved**, no network was picked, or the name or password was too long. Tap **Back to the list**, pick your network and save again. Nothing on the panel changed.
+If the page says **Not saved**, no network was picked, the name or password was too long, or the save didn't come from the setup page. Tap **Back to the list**, pick your network and save again. Nothing on the panel changed.
 
 ## Use 2.4 GHz Wi-Fi
 

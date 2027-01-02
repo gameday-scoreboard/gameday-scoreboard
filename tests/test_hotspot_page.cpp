@@ -50,6 +50,8 @@ int main() {
   for (const auto &f : {off, pw, no, unknown}) {
     check(has(f, "<h1>Password for Home</h1>"), "asks for the saved network's password");
     check(has(f, "name=ssid value=\"Home\""), "sends that network's name");
+    // The panel takes a Save only from a page at the address it was sent to.
+    check(has(f, "<form action=/wifisave>"), "Save goes to the page's own address");
     check(has(f, "href=\"http://192.168.4.1/wifi?list\">Use a different network</a>"), "links to the list");
     check(!has(f, "https://") && !has(f, "src="), "the form loads nothing from outside");
   }
