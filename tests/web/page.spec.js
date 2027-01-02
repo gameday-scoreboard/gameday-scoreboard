@@ -126,6 +126,14 @@ const deviceState = async (request) => (await request.get("/gameday/state")).jso
 const entityPosts = async (request) =>
   (await (await request.get("/_log")).json()).filter((p) => !p.path.startsWith("/gameday/")).map((p) => ({ path: p.path, q: p.q }));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// The panel's answer to the page's next save of a setting: its HTTP status.
+// Ask before the tap. A save only shows in the mock's log when it arrives, so
+// a reset right after expectSet can still catch it unanswered: it fails under
+// the new fail list, and the page's second try lands among the test's next steps.
+const saveAnswer = (page, key) => page.waitForResponse((r) => {
+  const u = new URL(r.url());
+  return u.pathname === "/gameday/set" && u.searchParams.has(key);
+}).then((r) => r.status());
 
 // A busy panel answers late. Each /gameday/state read is taken when it
 // arrives and handed to the page `ms` later, so a read that left before a tap
@@ -2805,6 +2813,35 @@ test("a favorite tapped as the panel restarts doesn't become the whole list", as
   await expect(page.locator("#toast")).toHaveText(NOT_READ);
   expect(await sets(request)).toEqual([]);
   expect(await favsNow(request)).toBe("nfl:6,nfl:34,ncaa:145");
+});
+
+// The same answer on a page left open through the restart, with the Golf card
+// on and its tours inside the Between games list. Once the panel answers whole
+// again the page is whole too, with no reload.
+test("a page left open while the panel restarts follows it again once it is back", async ({ page, request }) => {
+  await reset(request, { town: "75019", wxon: true });
+  await page.goto("/");
+  await settingsIn(page);
+  await open(page, "display/turns");
+  const golf = page.locator('#cardList .xrow[data-card="golf"]');
+  await expect(golf.locator("#golfChips .chip")).toHaveCount(3);
+  await open(page, "display/weather");
+  await expect(page.locator("#town")).toHaveValue("75019");
+  await expect(page.locator("#wxpUnitChips .chip.on")).toHaveText("Auto");
+  let starting = true;
+  await page.route("**/gameday/state*", (route) => (starting ? route.fulfill({ json: { health: {}, wifi: {}, ages: {} } }) : route.continue()));
+  await push(request);
+  await expect(page.locator("#town")).toBeHidden();
+  // What the panel came back with: another town and other degrees, saved from a phone before the restart.
+  expect((await request.post("/gameday/set?town=Frisco&wxunit=2")).ok()).toBe(true);
+  starting = false;
+  // The page asks a panel that is starting again every second, so no push here.
+  await expect(page.locator("#town")).toBeVisible();
+  await expect(page.locator("#town")).toHaveValue("Frisco");
+  await expect(page.locator("#wxpUnitChips .chip.on")).toHaveText("°C");
+  // The Golf card's tours are still in its row.
+  await open(page, "display/turns");
+  await expect(golf.locator("#golfChips .chip")).toHaveText(["PGA Tour", "LPGA", "DP World Tour"]);
 });
 
 test("a playlist change keeps the one another phone just made", async ({ page, request }) => {
@@ -9199,16 +9236,22 @@ test("a town typed and not looked up yet outlasts a setting changed beside it an
   await open(page, "display/weather");
   await expect(town).toHaveValue("Coppell");
   await town.fill("Dallas");
+  const unit = saveAnswer(page, "wxunit");
   await page.locator("#wxpUnitChips .chip", { hasText: "°C" }).click();
+  expect(await unit).toBe(200);
   await expectSet(request, { wxunit: "2" });
   await expect(town).toHaveValue("Dallas");
 
   await reset(request, { wxon: true, town: "Coppell" }, ["set"]);
+  const refused = saveAnswer(page, "town");
   await page.locator("#townGo").click();
+  expect(await refused).toBe(500);
   await expect(page.locator("#toast")).toHaveText(FAILED);
   await expect(town).toHaveValue("Dallas");
   await reset(request, { wxon: true, town: "Coppell" });
+  const saved = saveAnswer(page, "town");
   await page.locator("#townGo").click();
+  expect(await saved).toBe(200);
   await expectSet(request, { town: "Dallas" });
 
   // A town set somewhere else still shows
@@ -9225,16 +9268,22 @@ test("flights: a receiver address typed and not saved yet outlasts a setting cha
   await open(page, "display/flights");
   await rx.fill("192.168.1.50");
   await open(page, "display/flights");
+  const looks = saveAnswer(page, "fllooks");
   await page.locator("#flLookChips .looktile").nth(3).click();
+  expect(await looks).toBe(200);
   await expectSet(request, { fllooks: "radar,around,board,tilted,ride,night,globe" });
   await expect(rx).toHaveValue("192.168.1.50");
 
   await reset(request, flTown, ["set"]);
+  const refused = saveAnswer(page, "flrx");
   await page.locator("#flRxSave").click();
+  expect(await refused).toBe(500);
   await expect(page.locator("#toast")).toHaveText(FAILED);
   await expect(rx).toHaveValue("192.168.1.50");
   await reset(request, flTown);
+  const saved = saveAnswer(page, "flrx");
   await page.locator("#flRxSave").click();
+  expect(await saved).toBe(200);
   await expectSet(request, { flrx: "192.168.1.50" });
 
   await request.post("/gameday/set?flrx=192.168.1.60");

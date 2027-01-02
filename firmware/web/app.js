@@ -3400,6 +3400,9 @@ const homeColleges = (state) => {
   const renderCards = () => {
     const host = $("#cardList");
     if (!S.cards) {
+      // A panel that just started answers without its cards. Park their
+      // settings first, because the renders need them once the cards are back.
+      for (const box of Object.values(cardExtras())) $("#cardPark").appendChild(box);
       host.textContent = "";
       cardsKey = "";
       return renderOwnCards([]);
