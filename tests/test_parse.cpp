@@ -14324,6 +14324,32 @@ static void test_story_rows() {
   CHECK_EQ(q.line[5].form(0), std::string("Edwards 19 pts"));
   CHECK_EQ((int) q.play_at, 0xFF);
   CHECK(st.play(to) == nullptr);
+  // A run still going at the timeout has a place: a stat gives way to it,
+  // and the win chance and both scorers stay.
+  {
+    Story run;
+    GameSnapshot b = g;
+    run.read(b, 1000);
+    for (int i = 1; i <= 3; i++) {
+      b.team_score += 2;
+      b.play_id += 1;
+      b.play_team = (uint32_t) kPacers;
+      b.play_value = 2;
+      b.last_play = "Aaron Nesmith makes layup";
+      run.read(b, 1000 + 10000 * i);
+    }
+    b.last_play = "Official TV Timeout";
+    b.play_id += 1;
+    b.play_team = 0;
+    b.play_value = 0;
+    run.read(b, 41000);
+    q = story_rows(b, &run, settled);
+    CHECK_EQ((int) q.n, 6);
+    CHECK_EQ(two_rows(q, b, 2).substr(0, 17), std::string("IND on a 6-0 run "));
+    CHECK_EQ(two_rows(q, b, 3).substr(0, 14), std::string("MIN 56% to win"));
+    CHECK_EQ(q.line[4].form(0), std::string("Nesmith 19 pts"));
+    CHECK_EQ(q.line[5].form(0), std::string("Edwards 19 pts"));
+  }
   // The win chance switch takes it out of a break too.
   q = story_rows(to, &st, off);
   for (int i = 0; i < q.n; i++)
@@ -14635,6 +14661,10 @@ static void test_story_box() {
     CHECK_EQ(detail_of(st, g, StoryKind::DROUGHT, 2), std::string("0 of 5, 0 of 4 on 3s"));
     RowOptions o;
     CHECK(rows_say(story_rows(g, &st, o), g, "USA on a 9-0 run / 4 of 6 shooting"));
+    // One story a read after the play: the drought waits for its own news,
+    // or for the rows without a play.
+    CHECK(!rows_say(story_rows(g, &st, o), g, "FAMU scoreless 2:20 / 0 of 5, 0 of 4 on 3s"));
+    o.last_play = false;
     CHECK(rows_say(story_rows(g, &st, o), g, "FAMU scoreless 2:20 / 0 of 5, 0 of 4 on 3s"));
   }
   {

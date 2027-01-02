@@ -39,7 +39,7 @@ While the game is being played the rows are the last play, and it stays up until
 
 Players checking in and jump balls aren't plays, so the last play stays up through them, and a play the panel can't read for certain shows nothing. The panel reads the game every 10 seconds and shows the latest play each time, so in a fast stretch the plays in between are skipped: a rebound usually follows its miss within a few seconds, and the rebound is the one you see. A basket the panel has no play for takes the old play off the rows. The plays follow **Last play** under **Line at the bottom** on the device page's Display tab.
 
-When one of these is news, it takes one turn of about 5 seconds after the play, and then the play is back:
+When one of these is news, it takes one turn of about 5 seconds after the play, and then the play is back. When two are news at once, the bigger one takes the turn:
 
 - **A run**: "USA on a 16-2 run" over "7 of 13 shooting". The longest stretch that still counts as one, like 8-0, 12-2 or 16-4, while its team has the last basket, and who ended it: "FAMU Williford ends run". When the shooting isn't known for certain the lower row says who scored it, like "Langsy 8 of the 10", or what it did to the score, like "Was down 6, now up 4". It shows again each time the run grows.
 - **A drought**: "FAMU scoreless 4:24" over "0 of 6, 0 of 5 on 3s", from two minutes on the game clock and again each minute after. Otherwise over "Outscored 9-0" or the last basket, like "Last: Williford layup".

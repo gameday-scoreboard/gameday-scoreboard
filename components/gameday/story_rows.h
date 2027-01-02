@@ -225,15 +225,18 @@ inline void fill_story_rows(RowLines &r, const GameSnapshot &g, const Story *st,
     if (r.n > was && r.story_at == 0xFF)
       r.story_at = was;
   };
-  // The play, and after it the stories that are news. "Takes the lead" only
-  // when the play's own detail doesn't say it.
+  // The play, and after it the best story that is news: the next read is 10
+  // seconds away, which is the play's turn and one more. "Takes the lead"
+  // only when the play's own detail doesn't say it.
   const StoryLine *play = !stopped && o.last_play && st != nullptr ? st->play(g) : nullptr;
   if (play != nullptr && add_pair(r, g, play->side, play->text, play->detail, 5)) {
     r.play_at = 0;
     for (int i = 0; i < told; i++) {
       const StoryLine &s = st->line(i);
-      if (s.fresh && !(play->value != 0 && s.kind == StoryKind::TAKES_LEAD))
+      if (s.fresh && !(play->value != 0 && s.kind == StoryKind::TAKES_LEAD)) {
         story(s);
+        break;
+      }
     }
     return;
   }
@@ -242,23 +245,22 @@ inline void fill_story_rows(RowLines &r, const GameSnapshot &g, const Story *st,
   int lead = 0;
   while (lead < told && st->line(lead).score >= Story::kLead)
     lead++;
-  // A break has room for the stats, the stories that lead, the win chance
-  // and both leaders: a stat gives way to the others, a different one each
-  // period.
   // A blowout's last minutes: how far ahead it has been.
   const int lead_side = g.team_score >= g.opp_score ? 1 : 2;
   const int by = decided ? st->led_by(lead_side) : 0;
   const bool ahead = by > abs(g.team_score - g.opp_score);
+  // A break has room for the stats, the stories still going, the win chance
+  // and both leaders: a stat gives way to the others, a different one each
+  // period.
   if (stopped) {
-    const int most = (int) RowLines::kMax - 2 - lead - (win ? 1 : 0) - (series ? 1 : 0) - (ahead ? 1 : 0);
+    const int most = (int) RowLines::kMax - 2 - told - (win ? 1 : 0) - (series ? 1 : 0) - (ahead ? 1 : 0);
     if (most > 0)
       add_stats(r, g, most < 3 ? g.period : 0, most);
   }
   for (int at = 0; at < lead; at++)
     story(st->line(at));
-  if (!stopped)
-    for (int at = lead; at < told; at++)
-      story(st->line(at));
+  for (int at = lead; at < told; at++)
+    story(st->line(at));
   if (win) {
     const int side = g.team_win_pct >= 50 ? 1 : 2;
     const int pct = side == 1 ? g.team_win_pct : 100 - g.team_win_pct;
@@ -288,9 +290,6 @@ inline void fill_story_rows(RowLines &r, const GameSnapshot &g, const Story *st,
   }
   add_leader_pair(r, g, st, 1);
   add_leader_pair(r, g, st, 2);
-  if (stopped)
-    for (int at = lead; at < told; at++)
-      story(st->line(at));
   // A quiet stretch: the team stats, a different one first as time goes by.
   if (!stopped && (told == 0 || decided))
     add_stats(r, g, std::max(0, clock_left(g.display_clock)) / 60);
