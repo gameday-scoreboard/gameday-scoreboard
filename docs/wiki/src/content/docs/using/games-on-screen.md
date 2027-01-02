@@ -52,7 +52,7 @@ The big game, or the first one in the other looks, is read from ESPN every 10 se
 
 ## When scores stop coming in
 
-A live game the panel hasn't been able to read for about three minutes leaves the screen, so an old score never sits there looking live. With no internet they all leave, and the normal board comes back with [**no update for**](/using/ticker/) and the minutes in its ticker. The games come back by themselves once ESPN can be read again.
+A live game the panel hasn't been able to read for about three minutes leaves the screen, so an old score never sits there looking live. The next live game on your list takes its place, and gives it back as soon as the first one can be read again. This goes for your own team's game too. With no other live game to put there and only one game left, the normal board comes back. With no internet they all leave, and the normal board comes back with [**no update for**](/using/ticker/) and the minutes in its ticker. The games come back by themselves once ESPN can be read again.
 
 ## What each size shows
 

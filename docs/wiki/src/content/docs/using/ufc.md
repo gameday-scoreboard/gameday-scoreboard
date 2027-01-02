@@ -149,7 +149,7 @@ The panel reads ESPN's fight data every 20 seconds while a bout is on and counts
 - ESPN doesn't say which fighter was knocked down, or who went for the submission, so the board doesn't either.
 - On a card of more than 16 bouts, the panel keeps the last 16, so the earliest prelims are left off and the main event is always there.
 
-When the panel's reads have stopped working for about a minute past the next one due, it says **No fight data right now, trying again** in place of the bout and keeps trying, so an old round and clock never stay up looking live. On one 64x64 panel a message that needs four lines moves up to fit the whole of it.
+When the panel's reads have stopped working for about a minute past the next one due, it says **No fight data right now, trying again** in place of the bout and keeps trying, so an old round and clock never stay up looking live. After 40 minutes without a read that works, the Scoreboard goes back to your teams, and the bout comes back with the first one that does. On one 64x64 panel a message that needs four lines moves up to fit the whole of it.
 
 The title fight and the place on the card come from a second read for each bout. If ESPN turns that read away, the panel waits a few minutes before asking again, longer each time it's turned away, while the fighters, the round and the clock keep updating. Until then the board and the Up next screen leave out **CO-MAIN EVENT** or the part of the card, and a title fight shows its weight class without the gold. How a bout ended waits the same way: its board says **FINAL**, and the splash plays only if the result comes while the bout is still up.
 

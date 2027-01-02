@@ -203,6 +203,7 @@ SET_H = without_off((REPO / "components/gameday/set_request.h").read_text(encodi
 # drivers of the recorded Qatar race (tests/fixtures/f1) its state lists.
 F1_SCENES = ("track", "ribbon", "battle", "driver")
 # golf_settings.h kGolfSceneKeys, in the panel's order
+FL_LOOKS = ("radar", "around", "board", "trip", "tilted", "ride", "night", "globe")
 GOLF_SCENES = ("board", "golfer", "course", "holecam")
 BOARDS = tuple(s for s in ("nascar", "indycar") if switches()[s.upper()])  # racing_board.h kBoardSeries
 LIVE_SPORTS = ("f1", "golf", "ufc") + BOARDS
@@ -394,7 +395,7 @@ INITIAL = {
     "hook": "", "pregame": 15, "hooksaved": True,
     # The weather card (weather.h): the town, the switch and the degrees (0
     # auto, 1 F, 2 C); wx once a town is set.
-    "town": "", "wxon": False, "wxunit": 0, "wxline": 0, "wxlook": 1, "wxsrc": 0, "wxkey_set": False, "clklook": 0, "clkdate": True,
+    "town": "", "wxon": False, "wxunit": 0, "wxline": 0, "wxlook": 1, "wxsrc": 0, "wxkey_set": False, "clklook": 0, "clkdate": True, "clkwx": False,
     # The Weather page (weather_page.h) is up on a lit screen: rebuilt by
     # state_doc().
     "wxpage": False,
@@ -405,7 +406,7 @@ INITIAL = {
     # an adsb.lol key is set (the key itself is never sent), what an empty
     # sky shows, whether the Space Station does, and fl, what the page is
     # doing: rebuilt by state_doc() from these.
-    "flrad": FL_RADIUS_DEFAULT, "flface": 0, "fllook": 0, "flrare": 0, "flkind": 0, "flempty": 0, "fliss": True, "flrx": "", "flkey_set": False,
+    "flrad": FL_RADIUS_DEFAULT, "flface": 0, "fllook": 0, "fllooks": "radar,around,board,trip,tilted,ride,night,globe", "flside": 0, "flrare": 0, "flkind": 0, "flempty": 0, "fliss": True, "flevery": 3, "flrx": "", "flkey_set": False,
     "fl": {"on": False, "src": "adsblol", "n": 0, "heard": 0, "read_s": -1, "wait_s": 0, "err": "none",
            "place": "", "radius": "", "far": False, "watch": False, "hold": "none", "iss_up": -90},
     # The F1 page (racing.h): the scenes picked in the panel's order, moments,
@@ -417,18 +418,20 @@ INITIAL = {
     # The golf page (golf_page.h): the scenes picked in the panel's order, and
     # golfpage, what the page is doing: rebuilt by state_doc().
     "golfscenes": "board,golfer,course,holecam",
+    "golflook": 0,
     "golfmoments": True,
-    "golfpage": {"on": False, "scene": ""},
+    "golfpage": {"on": False, "scene": "", "look": 1},
     # The UFC page (ufc.h): what the owner follows (ufc_settings.h), and ufc,
     # what it is doing, rebuilt by state_doc() while it is up.
     "ufccards": "main", "ufcfighters": "",
+    **({"pflcards": "off"} if switches()["PFL"] else {}),
     "ufc": {"on": False, "card": "", "bouts": 0, "red": "", "blue": "", "state": "", "round": 0, "clock": 0,
             "title": False, "ahead": 0, "read_s": -1, "fails": 0},
     # night.h: the schedule, and what it is doing now ("", "dim", "off", "game", "skipped")
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",
     # wake.h: Game-day wake, After the game, and what it is doing now ("", "asleep", "clock")
     "wake": False, "wakelead": 15, "after": "scoreboard", "holidayfx": True, "takeover": True, "takeback": "", "wake_now": "",
-    "rots": "", "rot": False, "rotrow": 0, "rotgame": False, "rothold": False, "rotrows": LIMITS["kRotRows"],
+    "rots": "", "rot": False, "rotrow": 0, "rotgame": False, "rothold": False, "rotwait": "", "rotrows": LIMITS["kRotRows"],
     "misses": 0, "captive": False, "stale_s": 4, "fallback": False, "recap": False, "espn_kb": 412, "espn_reads": 23,
     # GamedayComponent::health_json_(), added at the end of each read.
     "health": {"up": 7260, "start": "restart", "boots": 2, "fault": "crash", "fault_ago": 90000,
@@ -754,7 +757,7 @@ def add_picture(raw):
 # The picture library (/gameday/library): None is firmware without it (404).
 LIB = {"doc": None, "files": {}, "next": 100}
 LIB_MAX = 1024 * 1024
-LIB_PLAYED = 1 | 4 | 16  # kLibRulesPlayed in media_lib.h: Between games, Game day morning, On a date
+LIB_PLAYED = 1 | 2 | 4 | 8 | 16 | 32  # kLibRulesPlayed in media_lib.h: all six rules
 LIB_DAYS = [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 PICS = REPO / "tests" / "fixtures" / "pictures"
 
@@ -770,7 +773,7 @@ def lib_reset(conf):
     LIB["showing"] = 0
     for it in conf.get("items", []) if doc["present"] else []:
         item = {"id": LIB["next"], "n": "Picture", "k": "gif", "w": 128, "h": 64, "f": 4, "b": 0, "ms": 400,
-                "r": 1, "m": 0, "d": 0}
+                "r": 1, "m": 0, "d": 0, "t": 0}
         item.update(it)
         raw = (PICS / ("box_d2.gif" if item["k"] == "gif" else "blue.png")).read_bytes()
         item["b"] = len(raw)
@@ -801,6 +804,12 @@ def lib_rules(item, q):
         if not (1 <= m <= 12 and 1 <= d <= LIB_DAYS[m]):
             return "That date isn't one. Pick a month and a day in it."
         item["m"], item["d"] = m, d
+    if "t" in q:
+        if not (q["t"].isascii() and q["t"].isdigit()) or len(q["t"]) > 4:
+            return "t is a time of day, in minutes from 0 to 1439"
+        if int(q["t"]) > 1439:
+            return "That time isn't one. Pick an hour and a minute."
+        item["t"] = int(q["t"])
     if item.get("r", 0) & 16 and not item.get("d"):
         return "Pick a date for On a date."
     if "name" in q:
@@ -829,7 +838,7 @@ def lib_add(raw, q):
     if doc["used"] + len(raw) > doc["total"]:
         return 400, {"error": "The library has no room for that file. Delete a picture or two first."}
     item = {"id": LIB["next"], "n": "Picture", "k": kind, "w": w, "h": h, "f": frames, "b": len(raw), "ms": ms,
-            "r": 1, "m": 0, "d": 0}
+            "r": 1, "m": 0, "d": 0, "t": 0}
     why = lib_rules(item, {"name": q["name"]} if "name" in q else {})
     if why:
         return 400, {"error": why}
@@ -1416,6 +1425,11 @@ def state_doc():
         light = next(e for e in ENTITIES if e["domain"] == "light")
         gp["on"] = board_has("golf", light)
         gp["scene"] = STATE["golfscenes"].split(",")[0] if gp["on"] else ""
+        # golf_settings.h golf_look_now: the pick, or the screen's
+        if "golflook" in STATE:
+            gp["look"] = STATE["golflook"] or (2 if STATE.get("panels", 1) >= 4 or STATE.get("rows", 1) > 1 else 1)
+        else:
+            gp.pop("look", None)
     ufc = STATE.get("ufc")
     if ufc is not None:
         light = next(e for e in ENTITIES if e["domain"] == "light")
@@ -1914,15 +1928,18 @@ def night_time(v):
     return f"{int(m[1]):02d}:{m[2]}"
 
 
-def wx_lookup(town):
+def wx_lookup(town, again=False):
     """The lookup and first forecast read, answered at once. A town starting
-    with "nowhere" is one Open-Meteo doesn't know."""
+    with "nowhere" is one Open-Meteo doesn't know. again: the same town sent
+    once more after a lookup that found nothing."""
     if not town:
         STATE.pop("wx", None)
         return
     if town.lower().startswith("nowhere"):
-        STATE["wx"] = {"place": "", "lat": 0, "lon": 0, "lookup": 200, "read": -1}
-        return
+        # "nowhere, twice" is found the second time it is looked up.
+        if not (again and town.lower().endswith("twice")):
+            STATE["wx"] = {"place": "", "lat": 0, "lon": 0, "lookup": 200, "read": -1}
+            return
     place = "Coppell, Texas" if town == "75019" else f"{town}, Texas"
     STATE["wx"] = {"place": place, "lat": 32.95, "lon": -97.02, "lookup": 200, "read": 200, "read_s": 60,
                    "unit": "F", "temp": 71, "hi": 81, "lo": 61, "code": 3, "cond": "Cloudy", "night": False,
@@ -1957,6 +1974,7 @@ def apply_set(kv):
     # A sport row or tournament row picked takes over list= in the same
     # request, even one refused below.
     sport_pick = any((k == "sport" and v in SPORT_KEYS) or (k == "tourney" and v in TOURNEY_KEYS) for k, v in kv)
+    no_src = False
     for k, v in kv:
         # fail "nosave": the panel layout's own saves fail (panel_layout.cpp
         # store_), so the panel keeps what it had and doesn't restart.
@@ -2215,12 +2233,15 @@ def apply_set(kv):
             STATE["msg"] = message_clean(v, LIMITS["kMsgTextMax"], True)
         elif k == "town":
             # set_town(): a new town turns the card on and is looked up; the
-            # same town again leaves the switch alone.
+            # same town again leaves the switch alone, and is looked up once
+            # more when the last lookup found nothing.
             town = message_clean(v.replace("\ufffd", ""), LIMITS["kTownMax"], False)
             STATE.pop("townguess", None)  # the owner's town now, the same one too
             if town != STATE.get("town", ""):
                 STATE["town"], STATE["wxon"] = town, bool(town)
                 wx_lookup(town)
+            elif town and not (STATE.get("wx") or {}).get("place"):
+                wx_lookup(town, again=True)
         elif k == "wxon":
             STATE["wxon"] = v == "1"
         elif k == "leaderboards":
@@ -2244,8 +2265,10 @@ def apply_set(kv):
             if whole_int(v) and 0 <= int(v) <= 2:
                 STATE["wxsrc"] = int(v)
                 STATE["wxkey_set"] = bool(WX_KEYS.get(int(v)))
+            else:
+                no_src = True  # its key is refused with it (SetRequest)
         elif k == "wxkey":
-            if fl_text_ok(v) and STATE["wxsrc"] != 0:
+            if fl_text_ok(v) and STATE["wxsrc"] != 0 and not no_src:
                 WX_KEYS[STATE["wxsrc"]] = v
                 STATE["wxkey_set"] = bool(v)
         elif k == "clklook":
@@ -2253,6 +2276,8 @@ def apply_set(kv):
                 STATE["clklook"] = int(v)
         elif k == "clkdate":
             STATE["clkdate"] = v == "1"
+        elif k == "clkwx":
+            STATE["clkwx"] = v == "1"
         elif k == "flrad":
             if whole_int(v) and 0 <= int(v) < len(FL_RADIUS_MI):
                 STATE["flrad"] = int(v)
@@ -2260,8 +2285,18 @@ def apply_set(kv):
             if whole_int(v) and 0 <= int(v) <= 8:
                 STATE["flface"] = int(v)
         elif k == "fllook":
-            if whole_int(v) and 0 <= int(v) <= 4:
+            # flights_settings.h fl_looks_of_pick: one look alone, 0 for all
+            if whole_int(v) and 0 <= int(v) <= len(FL_LOOKS):
                 STATE["fllook"] = int(v)
+                STATE["fllooks"] = FL_LOOKS[int(v) - 1] if int(v) else ",".join(FL_LOOKS)
+        elif k == "fllooks":
+            words = v.split(",")
+            if v and all(w in FL_LOOKS for w in words) and len(set(words)) == len(words):
+                STATE["fllooks"] = ",".join(w for w in FL_LOOKS if w in words)
+                STATE["fllook"] = FL_LOOKS.index(v) + 1 if len(words) == 1 else 0
+        elif k == "flside":
+            if v in ("0", "1"):
+                STATE["flside"] = int(v)
         elif k in ("flrare", "flkind"):
             if whole_int(v) and 0 <= int(v) <= (2 if k == "flrare" and "watch" in STATE.get("fl", {}) else 1):
                 STATE[k] = int(v)
@@ -2270,6 +2305,9 @@ def apply_set(kv):
                 STATE["flempty"] = int(v)
         elif k == "fliss":
             STATE["fliss"] = v == "1"
+        elif k == "flevery":
+            if whole_int(v) and 3 <= int(v) <= 30:
+                STATE["flevery"] = int(v)
         elif k == "flrx":
             if fl_text_ok(v):
                 STATE["flrx"] = v
@@ -2285,9 +2323,9 @@ def apply_set(kv):
                 STATE["f1scenes"] = ",".join(w for w in F1_SCENES if w in words)
         elif k == "golfmoments":
             STATE["golfmoments"] = v == "1"
-        elif k == "ufccards":
+        elif k in ("ufccards", "pflcards"):
             if v in UFC_CARDS:
-                STATE["ufccards"] = v
+                STATE[k] = v
         elif k == "ufcfighters":
             fighters = ufc_fighters(v)
             if fighters is not None:
@@ -2297,6 +2335,9 @@ def apply_set(kv):
             words = v.split(",")
             if v and all(w in GOLF_SCENES for w in words) and len(set(words)) == len(words):
                 STATE["golfscenes"] = ",".join(w for w in GOLF_SCENES if w in words)
+        elif k == "golflook":
+            if whole_int(v) and 0 <= int(v) <= 2:
+                STATE["golflook"] = int(v)
         elif k == "f1moments":
             STATE["f1moments"] = v == "1"
         elif k == "f1look":
@@ -2758,7 +2799,7 @@ def import_settings(doc):
             lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
                       "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5), "wxlook": (0, 4), "wxsrc": (0, 2), "clklook": (0, 6),
-                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 4), "flrare": (0, 2 if "watch" in STATE.get("fl", {}) else 1), "flkind": (0, 1), "flempty": (0, 2), "f1look": (0, 2), "gameslook": (0, 2),
+                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, len(FL_LOOKS)), "flside": (0, 1), "flrare": (0, 2 if "watch" in STATE.get("fl", {}) else 1), "flkind": (0, 1), "flevery": (3, 30), "flempty": (0, 2), "f1look": (0, 2), "golflook": (0, 2), "gameslook": (0, 2),
                       "list": (0, LIMITS["kListMax"]), "fxlist": (0, LIMITS["kFxListMax"])}.get(k, (None, None))
             if k in ranges:
                 lo, hi = LIMITS[ranges[k][0]], LIMITS[ranges[k][1]]
@@ -2795,7 +2836,7 @@ def import_settings(doc):
             elif (k == "tz" and timezone_index(v) < 0) or (k == "msgurl" and not msg_url_ok(v)) or (
                     k == "hook" and not hook_url_ok(v)) or (k == "sport" and v != "none" and v not in SPORT_KEYS) or (
                     k == "after" and v not in AFTER) or (k == "records" and v not in RECORDS) or (k == "teamup" and v not in TEAM_UP) or (k == "big" and v not in BIG) or (
-                    k == "ufccards" and v not in UFC_CARDS) or (
+                    k in ("ufccards", "pflcards") and v not in UFC_CARDS) or (
                     re.fullmatch(r"remote[1-4]", k) and remote_parse(v) is None):
                 skipped.append(f"{k}={v}")
             elif k == "rots":
@@ -3013,13 +3054,18 @@ def selftest():
     STATE["live"] = fixture_state["live"]
     LIVE_LIST[0] = []
     entity("Game Day Scoreboard 2f6a70")["brightness"], entity("Scroll Speed")["value"] = want["brightness"], str(want["speed"])
-    have = settings_doc()
+
+    def exported():
+        # Without a key only a build with PFL on has: the apps' fixture leaves it out
+        return {k: v for k, v in settings_doc().items() if k != "pflcards"}
+
+    have = exported()
     if have != want or list(have) != list(want):
         bad += 1
         print("FAIL the export of fixtures/api/state.json isn't fixtures/api/settings.json:\n  "
               + json.dumps(have) + "\n  " + json.dumps(want))
     code, reply = import_settings(want)
-    if code != 200 or reply["skipped"] or settings_doc() != want:
+    if code != 200 or reply["skipped"] or exported() != want:
         bad += 1
         print(f"FAIL the settings fixture didn't come back whole: {code} {json.dumps(reply)}")
     for doc in ({"schema": 1, "mode": "4"}, {"schema": 2}, {"schema": 1, "brightness": 40, "speed": "5"}):
@@ -3170,7 +3216,12 @@ def selftest():
           and lib_post(b"", {"play": "999"})[0] == 404
           and lib_post(b"", {"set": str(j["id"]), "r": "17"})[0] == 400 and item["r"] == 1
           and lib_post(b"", {"set": str(j["id"]), "r": "17", "m": "2", "d": "30"})[0] == 400
-          and lib_post(b"", {"set": str(j["id"]), "r": "2"})[0] == 400
+          and lib_post(b"", {"set": str(j["id"]), "r": "64"})[0] == 400 and item["r"] == 1
+          and lib_post(b"", {"set": str(j["id"]), "r": "33"})[0] == 200 and item["r"] == 33
+          and lib_post(b"", {"set": str(j["id"]), "r": "9", "t": "1020"})[0] == 200 and (item["r"], item["t"]) == (9, 1020)
+          and lib_post(b"", {"set": str(j["id"]), "t": "1440"})[0] == 400 and lib_post(b"", {"set": str(j["id"]), "t": "5pm"})[0] == 400
+          and item["t"] == 1020
+          and lib_post(b"", {"set": str(j["id"]), "r": "3"})[0] == 200 and item["r"] == 3
           and lib_post(b"", {"set": str(j["id"]), "r": "x", "name": "Other"})[0] == 400 and item["n"] != "Other"
           and lib_post(b"", {"set": str(j["id"]), "r": "0"})[0] == 200 and item["r"] == 0
           and lib_post(b"", {"set": str(j["id"]), "r": "1"})[0] == 200 and item["r"] == 1

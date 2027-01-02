@@ -43,7 +43,11 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   size_t n = ring.copy(log, sizeof(log));
   expect(n <= sizeof(log));
   const size_t before = n;
-  n = espn::scrub_name(log, n, name);
+  // The name, and its second half as another network's: names that overlap
+  n = espn::scrub_names(log, n, [&](auto scrub) {
+    scrub(name);
+    scrub(name + strlen(name) / 2);
+  });
   expect(n <= before);
   const size_t named = n;
   n = espn::scrub_patterns(log, n);

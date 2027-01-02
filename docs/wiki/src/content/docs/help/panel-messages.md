@@ -141,7 +141,7 @@ These show in place of the page, under its name, like **GOLF**, **UFC**, **Weath
 | **No tournament this week**, **No race on the calendar** or **No fight card listed right now** | There's nothing to show yet. | Nothing. |
 | **The bouts aren't listed yet** | The card is announced without its fights. | Wait. |
 | **No race data right now, trying again** | The F1 page can't read the race calendar. | Check the internet connection. |
-| **No scores right now, trying again** | The Golf page can't read the leaderboard, and the last one it has is over an hour old during a round. | Check the internet connection. The page catches up once a read works. See [Golf](/using/golf/#when-the-leaderboard-cant-be-read). |
+| **No scores right now, trying again** | The Golf page can't read the leaderboard, and the last one it has is over an hour old during a round. The Scoreboard goes back to your teams a few seconds later at most. | Check the internet connection. The page catches up once a read works. See [Golf](/using/golf/#when-the-leaderboard-cant-be-read). |
 | **Waiting for timing** | A session is on, and the F1 page has no timing for it yet. | Wait. |
 | **No timing right now, trying again** | A session is on, and the F1 page hasn't had a good read of the timing for two minutes. | Wait. The timing comes back by itself. See [F1](/using/f1/#what-it-cant-show). |
 | **No fight data right now, trying again** | The UFC page can't read the fight card, or its reads have stopped working. | Check the internet connection. The page catches up once a read works. |
@@ -152,10 +152,10 @@ These show in place of the page, under its name, like **GOLF**, **UFC**, **Weath
 | **Can't get online** | There's no internet, so the Weather page can't read the forecast. | Restart the router if your other devices can't get online either. |
 | **Looking for planes** | The Flights page's first read hasn't come back yet, or you just changed your town and the panel is reading the sky there. | Wait. |
 | **No planes within 10 mi**, or your own distance | Nothing is flying that close to home right now. | Nothing. To see the nearest plane farther out, or the weather or the clock instead, see [When the sky is empty](/using/flights/#when-the-sky-is-empty). |
-| **Quiet sky**, **Looking out 50 mi** | No plane is within your distance, so the next read, within a minute, looks out to 50 miles. | Nothing. |
+| **Quiet sky**, **Looking out 50 mi** | No plane is within your distance, so the next read looks out to 50 miles: within 3 minutes, unless you set **Read adsb.lol every** longer. | Nothing. |
 | **Quiet sky**, **No planes within 50 mi** | Looking farther out found no plane within 50 miles either. | Nothing. |
 | **Can't reach flight data** | The Flights page can't read the planes. | Check the internet connection. |
-| **Flight data paused**, with **Back in 20 min** or **Daily limit, back in 3h** | Your home's free daily reads from adsb.lol are used up. The line under it says when they come back. | Wait: they come back at midnight UTC. An ADS-B receiver on your own network has no limit. See [Faster updates](/using/flights/#faster-updates). |
+| **Flight data paused**, with **Back in 20 min** or **Daily limit, back in 3h** | Your home's free daily reads from adsb.lol are used up. The line under it says when they come back. | Wait: they come back at midnight UTC. With more than one panel on Flights, raise **Read adsb.lol every** on each, see [More than one panel](/using/flights/#more-than-one-panel). An ADS-B receiver on your own network has no limit. |
 
 ## When you hold the button
 

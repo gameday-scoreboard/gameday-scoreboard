@@ -22,6 +22,13 @@ inline uint32_t clk_draw(ClkFrame &f, ClkKeep &k, uint8_t look, const ClkNow &t)
     k.look = look;
     k.fresh = true;
   }
+  // The weather arriving, changing or going moves words on every look and
+  // the size of one's tubes: each draws itself again from nothing, as when it
+  // comes up, so none keeps a part of the old layout.
+  if (k.wx_key != t.wx_key()) {
+    k.wx_key = t.wx_key();
+    k.fresh = true;
+  }
   if (k.fresh)
     k.back_key = -1;
   uint32_t next = 1000;

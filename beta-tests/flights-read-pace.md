@@ -1,0 +1,3 @@
+- try: Leave Flights up all day. It never says Flight data paused.
+- try: On the device page, open Flights and set Read adsb.lol every to 6 minutes. The planes still move between reads and the list updates about every 6 minutes.
+- bench: Count the reads of adsb.lol over an hour on Flights with no key: about 20 at 3 minutes.

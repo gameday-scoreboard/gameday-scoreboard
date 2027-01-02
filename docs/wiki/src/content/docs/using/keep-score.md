@@ -13,7 +13,11 @@ Keep score turns the panel into the scoreboard for a game of your own: cornhole 
 <div><img src="/keep-score/win.png" alt="The panel showing Sam wins, 11 to 8, over confetti" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><small>The win</small></div>
 </div>
 
-You can run it two ways, and both at once: from the [device page](/using/device-page/#keep-score) on any phone, or with a [WiZmote](/using/remote/). Two phones and the remote all change the same score, and two people tapping **Round done** at the same moment end one round. It isn't in the Game Day app.
+You can run it two ways, and both at once: from the [device page](/using/device-page/#keep-score) on any phone, or with a [WiZmote](/using/remote/). Two phones and the remote all change the same score, and two people tapping **Round done** at the same moment end one round.
+
+:::note[Coming in the next app update]
+On iPhone and Android, the Game Day app runs Keep score too, with everything the device page's scorekeeper has. It shows on a panel whose firmware has Keep score.
+:::
 
 ## Start a game
 
@@ -23,6 +27,10 @@ On the device page's Home tab, under **Do something now**:
 2. Type a name for each side, up to 10 letters, and tap its color. The panel remembers them for next time.
 3. Pick what the game goes to under **First to**. A timed game asks **How long?** instead: 5, 10, 15 or 20 minutes. **Play it another way** has any other number (**First to, 0 for no end**), **Win by 2** and a clock (**Clock in minutes, 0 for none**).
 4. Tap **Start the game**.
+
+:::note[Coming in the next app update]
+In the app, **Keep score** is on **Home**, by the message box. The steps are the same.
+:::
 
 For a game that isn't in the list, tap **Anything else** and answer **What's the game called?**, like Darts, up to 12 letters. The panel shows the name when the game has no end, and the game is in the list under its own name next time. Next time you can also skip all of this: **Cornhole again**, at the top of the list, starts the last game with the same two sides.
 
@@ -60,7 +68,7 @@ The scorekeeper fills the phone, so there's nothing else to tap by accident. In 
 
 The arrow at the top left goes back to the device page and leaves the game on. **Keeping score** is then at the top of Home, with the score and **Back to the game**.
 
-After a win the panel plays its confetti, or whatever **Celebrations** is set to, then keeps the final score up. A small gold square marks each game a side has won. **Play again** clears the points and keeps the games, and the other side serves first. If the last point or round was wrong, **That's not right, go back** puts the game back on. **Done playing** goes back to what the panel was showing.
+After a win the panel plays its confetti for 8 seconds, then keeps the final score up. That is with **Celebrations** on **Full**. On **Subtle** the screen flashes the winner's color with the name and the score for a couple of seconds instead, and on **Off** the final score goes straight up. A small gold square marks each game a side has won. **Play again** clears the points and keeps the games, and the other side serves first. If the last point or round was wrong, **That's not right, go back** puts the game back on. **Done playing** goes back to what the panel was showing.
 
 When the clock ends the game, **Add points at the buzzer** is there too, for a shot that beat it. Pick the side and the points, and the panel works out who won. A tie plays on, and the next point wins.
 
@@ -69,6 +77,10 @@ Cornhole and horseshoes against a clock finish the round first. If the clock run
 ## From the WiZmote
 
 The remote's buttons already do other things, so Keep score gets one of the four numbered buttons, the one you pick: on the device page's Device tab, open **Remote** and set a button to **Keep score**. Press it to start a new game, of the kind you last played, with the same names.
+
+:::note[Coming in the next app update]
+On iPhone and Android, you can set the button in the app too: **Device > Remote**.
+:::
 
 For the first few seconds the screen shows what each button does. Until the game ends:
 

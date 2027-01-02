@@ -13,6 +13,8 @@ The panel can show more than one thing: the Scoreboard for a minute, the weather
 2. Tap **+ Add** and tap the [pictures](/using/pictures/) and screens you want. Each goes in at the end, and the list starts playing with the first one you add. Tap **Done**.
 3. Under each name, pick how long it stays up, from 5 seconds to an hour. **▲** and **▼** move it, and **✕** takes it out.
 
+[Setup](/get-started/setup-device-page/)'s **Between games** screen makes the same list: tick several things there and they take turns.
+
 The list has up to 16 in it, and the same one can be in it more than once. Above it is what's on the panel now, how long it has left and what comes next. Changes count right away: what's up stays up, wherever you move it. The last one can't be taken out: add another first.
 
 The list plays on after a restart or a power cut.
@@ -28,6 +30,7 @@ Tap a picture in the list, yours or a screen's, to put it on the panel and keep 
 - It stays through a restart or a power cut.
 - Your team's game still takes the panel, and it's back after the final. Tap it during the game to have it up over the game; play gives the game back.
 - While the screen is dark, the page tells you so instead.
+- A picture that can't be loaded, like one with a damaged file, isn't kept up. The page says so, and the list goes on. Tap it to try again, or delete it and upload it again.
 
 A list with one thing in it keeps that one up too.
 
@@ -43,11 +46,12 @@ With **Games take over** on (it's on to start), one of your favorites' games tak
 
 ## Good to know
 
-- Picking a page somewhere else stops the list and leaves the panel on that page: **Select Page** in [Home Assistant](/using/home-assistant/), **Showing** in the app, or a [remote](/using/remote/) button that picks a page or a team. The list is kept: press play to start it again. In the next app update **Showing** is called **Choose what to show** and is the list itself: a tap on a picture there keeps that one up, and the list goes on when you press play.
+- Picking a page somewhere else stops the list and leaves the panel on that page: **Select Page** in [Home Assistant](/using/home-assistant/), **Showing** in the app (**Choose what to show** on iPhone), or a [remote](/using/remote/) button that picks a page or a team. The list is kept: press play to start it again. In the next app update it is the list itself: a tap on a picture there keeps that one up, and the list goes on when you press play. On Android that update also calls **Showing** **Choose what to show**.
 - With more than the Scoreboard in it, the list takes the place of [**After the final**](/using/between-games/#a-page-that-takes-over-after-the-final), except **Turn off**, which still turns the panel off after the final.
 - With a picture in your list, or no Scoreboard in it, pictures don't also take turns on the Scoreboard between games. The other cards still do.
 - A big GIF takes a second or two to load. What was up stays until it's ready, so there's no black gap.
 - A picture you deleted is passed over, and so is Effects while the panel has something to tell you, like a message or a lost Wi-Fi.
+- When nothing in the list can show, like after you delete every picture in it, the Scoreboard is up and the page says **Nothing in your list can show. Add something else.**
 - A [message](/using/messages/) or the heat mark shows over a picture.
 - [Keep score](/using/keep-score/) covers the list while you play. The list waits, and goes on where it was once your game is over.
 - Time stands still while the panel is off or dark for the night. The list goes on where it was, and the page says **Goes on when the screen is back on**.

@@ -13,8 +13,10 @@ When the panel loses its Wi-Fi for more than about 10 seconds, it covers the sco
 
 The press keeps anyone nearby from moving your panel onto their own network while your Wi-Fi is down. A new panel, or one after Reset Wi-Fi, needs no press. On a DIY panel, press the board's **BOOT** button.
 
+On iPhone, the app's Home tab says the panel can't find or can't join its Wi-Fi, with **Fix**. **Fix** connects first, asks for the press, then asks for the new password or lists the networks the panel can see, and ends on **back on** your network. If your router was only off, there's nothing to do: the Home tab says when the panel is back on your Wi-Fi. Pointing the Camera at the panel's QR code opens **Fix** for that panel. See [A panel that lost its Wi-Fi](/get-started/app-panels/#a-panel-that-lost-its-wi-fi).
+
 :::note[Coming in the next app update]
-On iPhone and Android, the app's Home tab says the panel can't find or can't join its Wi-Fi, with **Fix**. **Fix** connects first, asks for the press, then asks for the new password or lists the networks the panel can see, and ends on **back on** your network. If your router was only off, there's nothing to do: the Home tab says when the panel is back on your Wi-Fi. On iPhone, pointing the Camera at the panel's QR code opens **Fix** for that panel. See [A panel that lost its Wi-Fi](/get-started/app-panels/#a-panel-that-lost-its-wi-fi).
+On Android, the app's Home tab gets the same notice and **Fix**.
 :::
 
 Moving the panel to a new network while the old one still works, or the app can't find the panel? Hold the top button past 10 seconds and let go when the screen says **Let go to reset Wi-Fi**. The panel goes back to **Scan to set up**, and your team and settings stay. See [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi).
@@ -34,7 +36,7 @@ A quick press turns the panel on or off, and a hold of about 1.5 seconds shows a
 While the panel is still on your Wi-Fi, you don't need the button to change networks: use **Join another network** on the device page before the old network goes away. See [Add a network from the device page](/using/wifi/#add-a-network-from-the-device-page).
 
 - **A Game Day Scoreboard you bought:** it's a hardware fault, covered by the 1-year warranty. Start a claim with the [return and warranty form](https://support.gameday-scoreboard.com/claim) or email [support@gameday-scoreboard.com](mailto:support@gameday-scoreboard.com). See [Returns, warranty and missing orders](/help/support/#returns-warranty-and-missing-orders).
-- **A panel you built:** connect the board to a computer over USB and install the firmware again from the [installer](https://install.gameday-scoreboard.com/). When it finishes, the same window asks for your Wi-Fi, no button needed. The install erases the team and settings too, so you set those up again. See [Install the firmware](/diy/install/). If only a button you wired is dead, the board's own **BOOT** button still does everything it did.
+- **A panel you built:** connect the board to a computer over USB and install the firmware again from the [installer](https://install.gameday-scoreboard.com/#install). When it finishes, the same window asks for your Wi-Fi, no button needed. The install erases the team and settings too, so you set those up again. See [Install the firmware](/diy/install/). If only a button you wired is dead, the board's own **BOOT** button still does everything it did.
 
 ## The panel remembers up to five networks
 

@@ -36,8 +36,6 @@ static mdns_ip_addr_t addr_of(uint32_t ip) {
   a.addr.u_addr.ip4.addr = __builtin_bswap32(ip);
   return a;
 }
-
-static bool stop_answering(const char *name) { return mdns_delegate_hostname_remove(name) == ESP_OK; }
 #endif
 
 void GamedayComponent::own_address(char (&to)[::espn::kAddrMax + 1]) {
@@ -96,15 +94,23 @@ bool GamedayComponent::save_addr_(const char *name) {
   return false;
 }
 
+#ifdef USE_MDNS
+// Stops the panel answering to name. With no memory for it now, addr_tick_
+// tries again.
+static void drop_name(::espn::OwnAddress &a, const char *name) {
+  if (mdns_delegate_hostname_remove(name) != ESP_OK)
+    ::espn::addr_copy(a.gone, name);
+}
+#endif
+
 // Puts name, which is in flash, in place of the one the panel answered to.
 void GamedayComponent::use_addr_(const char *name) {
   OwnAddr &own = this->own_addr_;
 #ifdef USE_MDNS
   if (own.a.answering)
-    ::espn::addr_drop(own.a, own.a.saved, stop_answering);
+    drop_name(own.a, own.a.saved);
 #endif
-  own.a.answering = false;
-  own.a.saved_taken = false;
+  ::espn::addr_left(own.a);
   ::espn::addr_copy(own.a.saved, name);
   this->addr_show_();
 }
@@ -141,7 +147,7 @@ void GamedayComponent::addr_tick_() {
     // Off the network, or on another one, where something else can have the
     // name: the panel stops answering to it and asks again.
     const bool answered = own.a.answering;
-    if (answered && !stop_answering(own.a.saved))
+    if (answered && mdns_delegate_hostname_remove(own.a.saved) != ESP_OK)
       return;  // no memory for it: tried again on the next loop
     ::espn::addr_left(own.a);
     own.ip = ip;
@@ -149,10 +155,14 @@ void GamedayComponent::addr_tick_() {
     if (answered)
       this->rebuild_state_(&this->last_fields_);
   }
-  // After the check above, so a search from before the network went is still void.
-  if (!::espn::addr_drop_again(own.a, stop_answering) || ip == 0)
+  if (ip == 0)
     return;
+  if (*::espn::addr_to_drop(own.a) != '\0' && mdns_delegate_hostname_remove(own.a.gone) == ESP_OK)
+    own.a.gone[0] = '\0';
   if (own.search == nullptr) {
+    // With no memory to stop answering, it is tried again on the next loop
+    if (::espn::addr_check_due(own.a, now) && mdns_delegate_hostname_remove(own.a.saved) == ESP_OK)
+      ::espn::addr_check(own.a);
     const char *ask = ::espn::addr_to_ask(own.a, now);
     if (*ask == '\0' || (own.asked_ms != 0 && now - own.asked_ms < ASK_MS))
       return;
@@ -182,16 +192,20 @@ void GamedayComponent::addr_tick_() {
   const ::espn::AddrStep step = ::espn::addr_heard(own.a, taken, now);
   bool answers = false;  // to the name this step was about
   if (step == ::espn::AddrStep::ANSWER) {
-    answers = own.a.answering = answer_to(own.a.saved, ip);
+    answers = answer_to(own.a.saved, ip);
+    if (answers)
+      ::espn::addr_answers(own.a, now, random_uint32());
   } else if (step == ::espn::AddrStep::SAVE && answer_to(own.a.wanted, ip)) {
     // The name before it goes only now that the panel answers to this one and
     // the flash has it.
     if (this->save_addr_(own.a.wanted)) {
       this->use_addr_(own.a.wanted);
       own.a.wanted[0] = '\0';
-      answers = own.a.answering = true;
+      ::espn::addr_answers(own.a, now, random_uint32());
+      own.a.checked = true;  // no other panel started with it, and the page is moving to it now
+      answers = true;
     } else {
-      ::espn::addr_drop(own.a, own.a.wanted, stop_answering);
+      drop_name(own.a, own.a.wanted);
       own.a.unsaved = true;
     }
   }

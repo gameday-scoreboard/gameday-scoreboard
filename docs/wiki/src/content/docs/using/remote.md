@@ -34,11 +34,7 @@ The panel listens only after you tap **Add a remote**, and only for those 30 sec
 
 The panel pairs with one remote at a time. **Pair a different remote** under **Remote** listens the same way, and the remote heard replaces the first; if none is heard, the first stays paired. **Unpair remote** forgets the paired remote, and **Remote** goes back to the **Add a remote** row. A pairing or an unpair is saved the moment it happens, so it stays through a power cut right after.
 
-In the Game Day app on Android, **Remote** (under **Device**) pairs the same way as the device page. With no remote paired it's one **Add a remote** row, with a **Get one** link to this page. Tap it and press any button on your WiZmote within 30 seconds. **Cancel** stops listening sooner, and if no remote is heard the app says **No remote heard** with **Try again**. When a remote pairs, the app says **Remote paired** and shows the full **Remote** section: the status, **Pair a different remote**, **Unpair remote** and buttons 1 to 4.
-
-:::note[Coming in the next app update]
-The iPhone app pairs the same way. Until then, **Remote** under **Settings > Device** has a **Discovery** switch: turn it on and press any button on the remote within 30 seconds.
-:::
+In the Game Day app on iPhone and Android, **Remote** (under **Device**) pairs the same way as the device page. With no remote paired it's one **Add a remote** row, with a **Get one** link to this page. Tap it and press any button on your WiZmote within 30 seconds. **Cancel** stops listening sooner, and if no remote is heard the app says **No remote heard** with **Try again**. When a remote pairs, the app says **Remote paired** and shows the full **Remote** section: the status, **Pair a different remote**, **Unpair remote** and buttons 1 to 4.
 
 ### Pair from Home Assistant
 
@@ -89,14 +85,18 @@ The rest of the choices:
 - **All favorites**: back to every favorite.
 - **Live games**: back to Live games, with your own leagues, and **Live games** shows on the board for a moment. In Live games it leaves the panel as it is. With one button on Live games, a favorite's button pressed during Live games is no longer a one-way trip into Favorite teams.
 - **Nothing**. The press changes nothing on the panel, and a dark panel stays dark.
-- A page: **Scoreboard**, **Clock**, **Smart board** or **Effects**, under **Choose what to show** on the device page and **Showing** in the app. The button puts the panel on that page, the same as picking it in the app, so it stops [your list](/using/rotation/). Pressing it while that page is already up leaves it there, except that **Scoreboard** takes down a [race, a golf round or a bout](#during-a-race-a-golf-round-or-a-bout).
+- A page: **Scoreboard**, **Clock**, **Smart board** or **Effects**, under **Choose what to show** on the device page and **Showing** in the app (**Choose what to show** on iPhone too). The button puts the panel on that page, the same as picking it in the app, so it stops [your list](/using/rotation/). Pressing it while that page is already up leaves it there, except that **Scoreboard** takes down a [race, a golf round or a bout](#during-a-race-a-golf-round-or-a-bout).
 - **Keep score**: starts a game of your own on the panel, and turns the remote into its scorekeeper until the game ends. See [Keep score](/using/keep-score/#from-the-wizmote).
 - One of your [effect playlists](/using/effects/#effect-playlists), listed after the pages by name, like **Effect playlist: Party**. See [A button that plays an effect playlist](#a-button-that-plays-an-effect-playlist).
 
 The Game Day app has all of these choices except **Keep score**, the sports with **All NFL live games** and **Another NFL team...** included.
 
 :::note[Coming in the next app update]
-In the app, **Showing** becomes [your list](/using/rotation/), once the panel runs firmware with the list. Tapping a picture there keeps it up and your list stays on. A remote button for a page still stops the list.
+On iPhone and Android, the app has **Keep score** too, once the panel runs firmware with it.
+:::
+
+:::note[Coming in the next app update]
+In the app, **Showing** (**Choose what to show** on iPhone) becomes [your list](/using/rotation/), once the panel runs firmware with the list. Tapping a picture there keeps it up and your list stays on. A remote button for a page still stops the list.
 :::
 
 A button set to a team, a playlist, a sport, a league, **All favorites** or **Live games** also brings the panel back to the scoreboard when another page is up, so the press always shows. If the [Clock](/using/brightness-and-clock/#choose-what-to-show-the-scoreboard-or-the-clock), the [Smart board](/using/smart-board/) or an [effect](/using/effects/) is up, the button switches back to **Scoreboard** and shows what you pressed. If **After the final** has the clock, the Smart board or an effect up between games, the press ends that too: the panel stays on what you pressed, and the clock, Smart board or effect comes back only after your next game's final. A button set to **Nothing** still does nothing.

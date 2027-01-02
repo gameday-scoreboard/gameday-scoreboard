@@ -68,6 +68,8 @@ inline void f1_gp_short(char *out, size_t n, const char *name, int most) {
   char place[kF1NameMax];
   snprintf(place, sizeof(place), "%s", name);
   char *gp = strstr(place, " GRAND");
+  if (gp == nullptr)
+    gp = strstr(place, " GP");
   if (gp != nullptr)
     *gp = '\0';
   int len = snprintf(out, n, gp != nullptr ? "%s GP" : "%s", place);
@@ -532,7 +534,9 @@ inline F1Screen f1_three_wide(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   const int w = f.w, stride = f.stride;
   f.stride = stride > 0 ? stride : w;
   f.w = 128;
+  f.defer_caution = true;
   const F1Screen s = f1_draw(f, in, ps);
+  f.defer_caution = false;
   f.w = w;
   f.stride = stride;
   const F1Race &r = *in.race;
@@ -543,6 +547,8 @@ inline F1Screen f1_three_wide(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   const uint8_t from = !order ? 0 : (in.follow >= 6 ? 5 : 6);
   for (uint8_t k = 0; k < 6 && from + k < r.n; k++)
     f1_big_tower_row(f, in, (uint8_t) (from + k), 133, order ? 9 + k * 9 : 2 + k * 10);
+  if (s == F1Screen::SCENE || order)
+    f1_caution(f, r);
   return s;
 }
 

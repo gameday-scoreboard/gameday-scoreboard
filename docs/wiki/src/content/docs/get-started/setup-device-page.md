@@ -28,11 +28,7 @@ While setup is open, the panel answers each choice on its own screen, so you can
 - **Nothing, dark until a game** (or **Game days only**) is the one that doesn't: the panel says **BETWEEN GAMES** (**BETWEEN** on 64x64), **Dark until your next game** (**Dark until next game** on 64x64), with your next game's logo and start, like **Sun 3:25 PM**. It stays lit until **You're all set**.
 - Each tap under **Celebrations** on **Big moments** plays a sample on the panel, for up to 4 seconds: exactly what a score of your first team plays, in its colors, like **TOUCHDOWN!** with fireworks for a football team or the quick flash. With no team picked yet, it's the panel's own **GAME DAY!**. **Nothing** shows **No celebrations** for 2 seconds.
 
-The Android app shows your home teams' logos and their count on the panel too.
-
-:::note[Coming in the next app update]
-The iPhone app shows them too. Until then, the panel shows your town and its weather.
-:::
+The Game Day app shows your home teams' logos and their count on the panel too.
 
 **You're all set** is the payoff: the panel shows **ALL SET** with every team's logo, with confetti when **Celebrations** is **Fireworks and confetti**, then your next game, like **YOU'RE ALL SET** and **Next: vs PHI, Sun 3:25 PM** (**vs** at home and at a neutral site like a bowl game, **at** on the road), then its own screen, about 7 seconds in all. With **Nothing, dark until a game** and no game coming up soon, it says **Dark until your next game** once more and fades out; it comes back on before your next game.
 
@@ -46,11 +42,7 @@ Nothing is picked when the screen opens, so **Next** waits until you tap a pictu
 
 The panel's own screen stays laid out for the size it started at until the restart. A [factory reset](/using/buttons-and-resets/#factory-reset) erases the size along with everything else, so setup asks it again. The bigger sizes and how to wire them are on [Panels](/diy/panels/#bigger-screens-256x64-and-128x128).
 
-The Android app asks the same question, with the same pictures and words, at the start of setup on a panel you built.
-
-:::note[Coming in the next app update]
-The iPhone app asks it too.
-:::
+The Game Day app asks the same question, with the same pictures and words, at the start of setup on a panel you built.
 
 ## Name the panel
 
@@ -61,7 +53,7 @@ A name can be up to 32 characters, fewer with accents, and the box stops there. 
 ## Quick start
 
 1. **Where is this scoreboard?**, as above.
-2. **Where's home?** Type your city or town and tap **Find**. The page says the place the panel found, like **Found Coppell, Texas.**, and it becomes the Weather card's town. If the panel can't find it, the page says **Couldn't find** the town and asks for the city and state, or a ZIP code. If the weather service isn't answering, it says **Waiting on the forecast** and when it tries again. The card itself stays as it was (off on a new panel). The page has no **Use my location** button: browsers share your location only with secure (https) pages, and the panel's page is plain http on your home network.
+2. **Where's home?** Type your city or town and tap **Find**. The page says the place the panel found, like **Found Coppell, Texas.**, and it becomes the Weather card's town. If the panel can't find it, the page says **Couldn't find** the town and asks for the city and state, or a ZIP code; tap **Find** again and the panel looks once more. **Find** with nothing typed puts the cursor in the box and says what to type, and **Next** with nothing typed goes on and leaves the panel's town as it was. If the weather service isn't answering, it says **Waiting on the forecast** and when it tries again. The card itself stays as it was (off on a new panel). The page has no **Use my location** button: browsers share your location only with secure (https) pages, and the panel's page is plain http on your home network.
 
    Under it, the teams near you:
    - **Home teams** shows the pro teams of the nearest metro area, like **Home teams, Dallas-Fort Worth**, all ticked. Tap a logo to untick it, then **Add all** adds the ticked ones to your teams, leagues in season first, since your teams' order is the order they take the panel. Around Hartford, New Haven, Springfield, MA and Albany, NY it lists the Connecticut Sun first, then the New York and Boston teams. That's more than the 16 teams a panel holds, so untick the ones you don't follow: **Add all** stops at 16 and says **That's the most favorites the panel holds**.
@@ -85,6 +77,6 @@ A name can be up to 32 characters, fewer with accents, and the box stops there. 
 2. **What you watch**: **Pro**, **College** or **Both** turns on every league of that kind. Under them is the same list of sports as in the team chooser, and each sport names its leagues that are on. **Live games** shows those; tap a sport to turn one of its leagues on or off.
 3. **Where's home?**, as above, following What you watch: **Pro** shows no college row, **College** shows it first, and a home team in a league you left out starts unticked.
 4. **Brightness**: the same slider, and **Dim the panel overnight?**, **No** on a new panel. **Yes** shows the night schedule: **Starts at** (11 PM on a new panel), **Ends at** (7 AM), **Overnight, the panel should** (**Dim** or **Go dark**) and, for Dim, **Night brightness**. On **Dim**, a game of yours that runs late, or a race, a golf round or a bout you follow, stays at full brightness until it ends. On **Go dark**, the panel is dark for those hours, during a game too. These are the same settings as **Night schedule** on the Display tab.
-5. **Between games**: when your teams aren't playing, **Other live games**, **A countdown to the next game**, **A clock** or **Nothing, dark until a game**. These are the four setups of What's this panel for under other names, and the one picked there is marked.
+5. **Between games**: what the panel shows when your teams aren't playing. Tick one, or tick several and the panel takes turns: **Other live games**, **A countdown to the next game**, **A clock**, **The weather**, **Planes overhead** and **A light show**. What the panel does now is ticked. With two or more ticked, **Each one stays up for** sets the time for all of them, a minute to start, and a game of your teams still takes the panel while **Games take over** is on. **Other live games** and the countdown are both the Scoreboard, so ticking one unticks the other, and one always stays ticked. **The weather** and **Planes overhead** need your town and the countdown needs a team: a card that can't be ticked yet says which, and a tap on it opens **Where's home?**. Under **Or**, **Nothing, dark until a game** clears the ticks and keeps the panel dark until one of your teams plays. Several ticked are the panel's own [list](/using/rotation/): while one is playing, its order, its pictures and its Smart board stay, the line under the cards counts them, and a list that is full says so. A list you stopped is replaced by what you tick. A tick also undoes an **After the final** setting that would get in its way: **Turn off**, or another page when only the Scoreboard is left. **Choose what to show** on the Home tab changes it later. On firmware from before the list, this screen has four choices and takes one.
 6. **Big moments**: **Celebrations**, as **Fireworks and confetti**, **A quick flash** or **Nothing**, and **When two of your teams play at once**, **My first team** or **Take turns**.
 7. **You're all set**, as above.

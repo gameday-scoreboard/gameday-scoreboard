@@ -1242,15 +1242,24 @@ inline void wxp_reading(WxpArt &a, WxpKind k, uint32_t ms, float in, bool corner
 
 // ---- The page ------------------------------------------------------------------------------
 
-// The part of `f` from column x on, w wide, as a frame of its own.
-inline F1Frame wxp_part(const F1Frame &f, int x, int w) {
-  F1Frame p;
-  p.w = w;
-  p.h = f.h;
-  p.stride = f.stride;
-  p.px = f.px + x;
-  return p;
-}
+// Makes `f` its own part from column x on, w wide, until this goes out of
+// scope. Not a second F1Frame: its texts are over a kilobyte of the loop
+// task's stack, and the posters write none.
+struct WxpPart {
+  F1Frame &f;
+  uint16_t *const px;
+  const int w;
+  WxpPart(F1Frame &f, int x, int w) : f(f), px(f.px), w(f.w) {
+    f.px += x;
+    f.w = w;
+  }
+  ~WxpPart() {
+    this->f.px = this->px;
+    this->f.w = this->w;
+  }
+  WxpPart(const WxpPart &) = delete;
+  WxpPart &operator=(const WxpPart &) = delete;
+};
 
 // Moves the turn on. `now`: the weather now is one of the round.
 inline void wxp_turn(WxpKeep &k, const F1Frame &f, const WxpData &d, uint32_t ms, bool now) {
@@ -1263,7 +1272,9 @@ inline void wxp_turn(WxpKeep &k, const F1Frame &f, const WxpData &d, uint32_t ms
     k.since = ms;
     k.showing = r.n > 0 ? r.at[0] : kWxpNow;
   } else if (ms - k.since >= kWxpTurnMs && r.n > 0) {
-    k.place = (uint8_t) ((k.place + 1) % r.n);
+    // The weather now, up only because the last round had none: the first
+    const bool none = !now && k.showing == kWxpNow;
+    k.place = none ? 0 : (uint8_t) ((k.place + 1) % r.n);
     k.since = ms;
     k.turns++;
     const uint8_t next = r.at[k.place];
@@ -1302,27 +1313,35 @@ inline void wx_posters(F1Frame &frame, WxpKeep &k, const WxpData &d, uint32_t ms
   if (frame.stride <= 0)
     frame.stride = frame.w;
   const int turn_w = wxp_turn_w(frame.w), left = frame.w - turn_w;
-  F1Frame turn = wxp_part(frame, left, turn_w);
-  wxp_turn(k, turn, d, ms, left == 0);
+  {
+    WxpPart turn(frame, left, turn_w);
+    wxp_turn(k, frame, d, ms, left == 0);
+  }
   // Counted from the turn's start, so it is as smooth after a month as at
   // first, and not the same every time a poster comes up
   const uint32_t up = ms - k.since, art = up + k.turns * 7919u;
   // On a wide screen the weather now has the right half only when no reading is
   // worth a turn: then it has it all
   const bool now_only = k.showing == kWxpNow;
-  WxpArt a(now_only ? frame : turn, k, d);
-  if (now_only)
+  if (now_only) {
+    WxpArt a(frame, k, d);
     wxp_now(a, ms);
-  else
-    wxp_reading(a, (WxpKind) k.showing, art, up / 1000.0f, left == 0);
-  if (k.slid && up < kWxpSlideMs)
-    wxp_slide(turn, k, up);
+  }
+  {
+    WxpPart turn(frame, left, turn_w);
+    if (!now_only) {
+      WxpArt a(frame, k, d);
+      wxp_reading(a, (WxpKind) k.showing, art, up / 1000.0f, left == 0);
+    }
+    if (k.slid && up < kWxpSlideMs)
+      wxp_slide(frame, k, up);
+  }
   if (left > 0 && !now_only) {
-    F1Frame now = wxp_part(frame, 0, left);
-    WxpArt n(now, k, d);
+    WxpPart now(frame, 0, left);
+    WxpArt n(frame, k, d);
     wxp_now(n, ms);
     for (int y = 0; y < frame.h; y++)
-      f1_px(now, left - 1, y, 0x05060C);  // a dark line between the two
+      f1_px(frame, left - 1, y, 0x05060C);  // a dark line between the two
   }
 }
 

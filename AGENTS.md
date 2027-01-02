@@ -99,9 +99,15 @@ people; this file is the short version.
   approval when one PR adds more than 32 KB. Once the release is past its
   flash allowance, a PR needs approval for the flash it adds itself, and
   that approval still holds after `dev` grows (the 32 KB rule takes the
-  exact figure). Static internal RAM and heap have tight caps: going over fails,
-  and raising a cap in budget.json (with the reason in `about`) needs the
-  owner's approval. JSON documents fail over `json_ceiling`, or over the
+  exact figure). Static internal RAM and heap are held against dev's own
+  last build, the way flash is: a PR that adds more than 1 KB of static
+  RAM to a build, or of heap to a read, needs the owner's approval, so RAM
+  a change saves stays saved with no number to lower. The `static_ram` and
+  `heap` numbers in budget.json are ceilings: going over fails, raising
+  one (with the reason in `about`) needs the owner's approval, and they
+  are lowered only when a release is cut. If `dev` itself is over one, a
+  PR that adds nothing to that figure still passes; the next PR that adds
+  to it fails, and so does the promotion. JSON documents fail over `json_ceiling`, or over the
   read's own `json` cap where budget.json gives one, and when one grows
   more than `max_growth.json` against dev's last build. The job summary has the
   tables, room left in the OTA slot and the section diff; the
@@ -116,9 +122,11 @@ people; this file is the short version.
   firmware/.esphome/build/gameday-waveshare a.json` with the ESPHome
   venv's python, the same on the other build, then
   `python3 scripts/memory_report.py diff a.json b.json`.
-  `python3 scripts/size_budget.py seed <sizes folder>` prints caps with
-  10% headroom (at least 1 KB); `release-baseline <sizes folder> <tag>`
-  resets the release block when a release is cut; CI checks that the new
+  `python3 scripts/size_budget.py seed <sizes folder>` prints ceilings with
+  10% headroom (at least 1 KB); `release-baseline <sizes folder> <tag>
+  --current <dev sizes folder>` resets the release block when a release is
+  cut and, from the figures of dev's newest complete Build run in the
+  second folder, lowers each RAM ceiling to dev's use plus 1 KB; CI checks that the new
   tag is a later release tag and that the baseline matches what its Build
   run measured.
 - Release rehearsal: `python3 scripts/rehearse_release.py` runs the steps of

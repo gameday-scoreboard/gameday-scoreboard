@@ -156,7 +156,7 @@ void set_lists(Flash &f, const std::string &text) {
   uint16_t to[kListMax]{};
   for (size_t n = 0; n < defs.size(); n++) {
     names.push_back(defs[n].name);
-    to[n] = (uint16_t) (list_leagues_after(defs, n, old_names, had) & kKnown);
+    to[n] = (uint16_t) (list_leagues_after(defs[n], old_names, lists_posted(defs), had) & kKnown);
   }
   f.set_playlists(defs);
   memcpy(f.lists13, to, sizeof(to));
@@ -255,7 +255,7 @@ Writes writes(Flash now, const Change &c) {
     const std::vector<ListDef> defs = parse_lists(c.lists, kFavMax);
     LeaguePrefs to = now.p;
     for (size_t n = 0; n < kListMax; n++)
-      to.lists[n] = n < defs.size() ? list_leagues_after(defs, n, now.name_list(), now.p.lists) : 0;
+      to.lists[n] = n < defs.size() ? list_leagues_after(defs[n], now.name_list(), lists_posted(defs), now.p.lists) : 0;
     now.set_playlists(defs);
     league_prefs_name(to, now.names, now.count);
     mark = mark || league_prefs_mark(now.p, to);

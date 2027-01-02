@@ -61,6 +61,9 @@ def selftest():
             assert in_api(key) and f'"{key}driver"' not in left_out, (
                 f"{key.upper()} is on: add its driver, its state block and its ages to tests/fixtures/api, and take "
                 "its driver out of tests/owner_keys.h")
+    # PFL's key isn't a driver
+    assert not switches()["PFL"] or ('"pflcards"' in api and '"pflcards"' not in left_out), (
+        "PFL is on: add pflcards to tests/fixtures/api, and take it out of tests/owner_keys.h")
     print("switch_leagues selftest: ok")
 
 

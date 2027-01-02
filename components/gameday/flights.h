@@ -57,14 +57,25 @@ constexpr float kEarthKm = 6371.0088f;
 constexpr float kKmPerNm = 1.852f;
 constexpr float kKmPerMi = 1.609344f;
 
-// Look on the device page's Flights card: 0 the looks take turns, 1 the
-// radar, 2 out the window, 3 the flight board, 4 the trip (flights_looks.h).
-constexpr uint8_t kFlLookPicks = 5;
 // The flrad setting's steps, the default second.
 constexpr uint8_t kFlRadiusSteps = 5;
 constexpr uint8_t kFlRadiusDefault = 1;
 constexpr uint8_t kFlRadiusMi[kFlRadiusSteps] = {5, 10, 15, 25, 50};
 constexpr uint8_t kFlRadiusKm[kFlRadiusSteps] = {10, 15, 25, 40, 80};
+// The flevery setting: adsb.lol is read every flevery minutes, 3 unless the owner picked more:
+// it allows 500 reads a day for a home's internet connection without a key,
+// and 480 at 3 minutes last the whole day. A home with more than one panel
+// on Flights shares the 500, so its owner sets each panel to 3 minutes times
+// the number of panels: 6 on each of two, 9 on each of three. A
+// free key allows 1,000, so with one the reads come twice as often.
+constexpr uint8_t kFlEveryMin = 3;
+constexpr uint8_t kFlEveryMax = 30;
+constexpr uint8_t kFlEveryDefault = 3;
+// The saved minutes: 0, what a blob from before the setting holds, and
+// anything else out of range are the default.
+inline uint8_t fl_every(uint8_t saved) {
+  return saved < kFlEveryMin || saved > kFlEveryMax ? kFlEveryDefault : saved;
+}
 // When the sky is empty (the flempty setting): 0 the page looks farther
 // out, 1 it shows the weather, 2 the clock.
 constexpr uint8_t kFlEmptyPicks = 3;

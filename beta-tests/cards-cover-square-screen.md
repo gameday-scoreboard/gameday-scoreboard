@@ -1,0 +1,1 @@
+- bench: On 128x128 with **One game, full screen** and a final or upcoming game up, the news, schedule and Top 25 cards sit on a black screen, and the game is whole again after each

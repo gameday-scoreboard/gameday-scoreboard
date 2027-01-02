@@ -1,0 +1,1 @@
+- fix: 👆 On the device page, the live picture no longer comes back tiny for a moment after **Back**, so your next tap opens the part you meant

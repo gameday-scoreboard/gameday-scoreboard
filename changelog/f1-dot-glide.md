@@ -1,0 +1,1 @@
+- fix: 🏎️ On the F1 **Track map**, cars keep gliding with their trails when they change places

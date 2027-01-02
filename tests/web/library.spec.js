@@ -665,6 +665,201 @@ test("Game day morning is a switch on the sheet, and its pictures get a row in W
   await expect(sheet.getByRole("switch", { name: "On a date" })).toBeVisible();
 });
 
+test("After your team wins is a switch on the sheet, and its pictures get a row in What plays when", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Trophy" }] });
+  await page.goto("/#pictures");
+  const tiles = page.locator(".libtile .libwhat");
+  await page.locator(".libtile").nth(1).click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  // The switches in the order of the rules the panel plays.
+  await expect(sheet.locator("[data-rules] .ctl > label")).toHaveText([/^Between games/, /^After your team wins/, /^Game day morning/, /^A time of day/, /^Time/, /^On a date/, /^Date/, /^Pin as the idle screen/]);
+  const won = sheet.getByRole("switch", { name: "After your team wins" });
+  await expect(won).toHaveAttribute("aria-checked", "false");
+  await won.click();
+  await expect(won).toHaveAttribute("aria-checked", "true");
+  await expect(tiles.nth(1)).toHaveText("Between games, After your team wins");
+  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "3" });
+  await sheet.getByRole("switch", { name: "Between games" }).click();
+  await expect(tiles.nth(1)).toHaveText("After your team wins");
+  await expect.poll(async () => (await libDoc(request)).items[1]).toMatchObject({ r: 2 });
+  await page.keyboard.press("Escape");
+  await tab(page, "display");
+  await tab(page, "pictures");
+  await expect(page.locator("#whenList label")).toHaveText([/^Between games\s*Fireworks$/, /^After your team wins\s*Trophy$/]);
+
+  // Firmware from before the rule: no switch for it, and a picture with only
+  // it on says Not playing.
+  await page.route("**/gameday/library?_=*", async (route) => {
+    const j = await (await route.fetch()).json();
+    j.rules = 21;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(j) });
+  });
+  await page.goto("/#pictures");
+  await page.reload();
+  await expect(tiles.nth(1)).toHaveText("Not playing");
+  await page.locator(".libtile").nth(1).click();
+  await expect(sheet.getByRole("switch", { name: "After your team wins" })).toHaveCount(0);
+  await expect(sheet.getByRole("switch", { name: "Game day morning" })).toBeVisible();
+});
+
+test("A time of day turned on late in a minute starts two minutes on, so the panel hasn't passed it", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }] });
+  await page.clock.setFixedTime(new Date("2026-12-24T23:58:55-06:00"));
+  await page.goto("/#pictures");
+  await page.locator(".libtile").nth(0).click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  await sheet.getByRole("switch", { name: "A time of day" }).click();
+  // 11:58:55 PM: not 11:59 but midnight, which is minute 0.
+  await expect.poll(async () => (await libPosts(request)).at(-1)?.q).toEqual({ set: "100", r: "9", t: "0" });
+});
+
+test("A time of day starts by the panel's clock when its time zone was picked by hand", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }] }, { tz: 0, tz_name: "US Eastern", tz_auto: false });
+  await page.clock.setFixedTime(new Date("2026-12-24T16:59:30-06:00"));
+  await page.goto("/#pictures");
+  await page.locator(".libtile").nth(0).click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  await sheet.getByRole("switch", { name: "A time of day" }).click();
+  // 4:59 PM here is 5:59 PM on the panel: a minute on is 6:00 PM, minute 1080.
+  await expect.poll(async () => (await libPosts(request)).at(-1)?.q).toEqual({ set: "100", r: "9", t: "1080" });
+  await expect(sheet.getByLabel("Time", { exact: true })).toHaveValue("18:00");
+});
+
+test("A time typed into the box is sent once, after the typing ends", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Lunch", r: 8, t: 720 }] });
+  await page.clock.install();
+  await page.goto("/#pictures");
+  await page.locator(".libtile").nth(0).click();
+  const time = page.getByRole("dialog", { name: "Picture" }).getByLabel("Time", { exact: true });
+  await expect(time).toHaveValue("12:00");
+  // The page's clock stands still, so the second the box waits passes only when the test says.
+  await stopClock(page);
+  const sets = async () => (await libPosts(request)).filter((p) => p.q.set).map((p) => p.q);
+  await time.fill("13:00");
+  await page.clock.runFor(900);
+  await time.fill("13:30");
+  await page.clock.runFor(900);
+  expect(await sets()).toEqual([]);
+  await page.clock.runFor(200);
+  await expect.poll(sets).toEqual([{ set: "100", t: "810" }]);
+  // Escape leaves the sheet and sends what is in the box, with no wait.
+  await time.fill("14:00");
+  await page.keyboard.press("Escape");
+  await expect.poll(sets).toEqual([{ set: "100", t: "810" }, { set: "100", t: "840" }]);
+});
+
+test("A time of day is a switch with a time on the sheet, and its pictures get a row in What plays when", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Happy hour" }, { n: "Lunch", r: 8, t: 720 }] });
+  await page.clock.setFixedTime(new Date("2026-12-24T16:59:30-06:00"));
+  await page.goto("/#pictures");
+  const tiles = page.locator(".libtile .libwhat");
+  await expect(tiles.nth(2)).toHaveText("12:00 PM");
+  await page.locator(".libtile").nth(1).click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  const timed = sheet.getByRole("switch", { name: "A time of day" });
+  const time = sheet.getByLabel("Time", { exact: true });
+  await expect(timed).toHaveAttribute("aria-checked", "false");
+  await expect(time).toBeHidden();
+  // Turned on, it starts a minute from now: 5:00 PM is minute 1020.
+  await timed.click();
+  await expect(timed).toHaveAttribute("aria-checked", "true");
+  await expect(time).toHaveValue("17:00");
+  await expect(tiles.nth(1)).toHaveText("Between games, 5:00 PM");
+  await expect.poll(async () => (await libPosts(request)).at(-1)?.q).toEqual({ set: "101", r: "9", t: "1020" });
+  // Another time goes alone, and midnight and noon read as on a clock.
+  await time.fill("00:05");
+  await time.blur();
+  await expect(tiles.nth(1)).toHaveText("Between games, 12:05 AM");
+  await expect.poll(async () => (await libPosts(request)).at(-1)?.q).toEqual({ set: "101", t: "5" });
+  await expect.poll(async () => (await libDoc(request)).items[1]).toMatchObject({ r: 9, t: 5 });
+  // Off and on again keeps the time it had.
+  await timed.click();
+  await expect(time).toBeHidden();
+  await expect(tiles.nth(1)).toHaveText("Between games");
+  await timed.click();
+  await expect(time).toHaveValue("00:05");
+  await expect.poll(async () => (await libPosts(request)).at(-1)?.q).toEqual({ set: "101", r: "9" });
+  await page.keyboard.press("Escape");
+  await tab(page, "display");
+  await tab(page, "pictures");
+  await expect(page.locator("#whenList label")).toHaveText([/^Between games\s*Fireworks, Happy hour$/, /^A time of day\s*12:05 AM: Happy hour, 12:00 PM: Lunch$/]);
+
+  // A time the panel refuses says so and the box goes back.
+  await page.locator(".libtile").nth(1).click();
+  await page.route("**/gameday/library?set=*", (route) => route.fulfill({ status: 400, json: { error: "That time isn't one. Pick an hour and a minute." } }));
+  await time.fill("09:30");
+  await time.blur();
+  await expect(page.locator("#toast")).toHaveText("That time isn't one. Pick an hour and a minute.");
+  await expect(time).toHaveValue("00:05");
+  await page.unroute("**/gameday/library?set=*");
+
+  // Firmware from before the rule: no switch and no time, and a picture with only it on says Not playing.
+  await page.route("**/gameday/library?_=*", async (route) => {
+    const j = await (await route.fetch()).json();
+    j.rules = 23;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(j) });
+  });
+  await page.goto("/#pictures");
+  await page.reload();
+  await expect(tiles.nth(2)).toHaveText("Not playing");
+  await page.locator(".libtile").nth(2).click();
+  await expect(sheet.getByRole("switch", { name: "A time of day" })).toHaveCount(0);
+  await expect(sheet.getByLabel("Time", { exact: true })).toHaveCount(0);
+});
+
+test("Pin as the idle screen is a switch on the sheet, and pinned pictures get an Idle screen row", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Logo" }, { n: "Crest", r: 32 }] });
+  await page.goto("/#pictures");
+  const tiles = page.locator(".libtile .libwhat");
+  await expect(tiles.nth(2)).toHaveText("Pin as the idle screen");
+  await page.locator(".libtile").nth(1).click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  const pin = sheet.getByRole("switch", { name: "Pin as the idle screen" });
+  await expect(pin).toHaveAttribute("aria-checked", "false");
+  await pin.click();
+  await expect(pin).toHaveAttribute("aria-checked", "true");
+  await expect(tiles.nth(1)).toHaveText("Between games, Pin as the idle screen");
+  await expect.poll(async () => (await libPosts(request)).at(-1)?.q).toEqual({ set: "101", r: "33" });
+  await expect.poll(async () => (await libDoc(request)).items[1]).toMatchObject({ r: 33 });
+  await page.keyboard.press("Escape");
+  await tab(page, "display");
+  await tab(page, "pictures");
+  // The pictures that take turns wait for the pinned ones, and their row says so.
+  await expect(page.locator("#whenList label")).toHaveText([/^Between games\s*Fireworks, Logo\. They wait while a picture is pinned as the idle screen\.$/, /^Idle screen\s*Logo, Crest\. They take turns\.$/]);
+  // Show between games off: each row says that and nothing after it.
+  const sw = page.locator('#pane-pictures .cardsw[data-card="picture"] .sw');
+  await sw.click();
+  await tab(page, "display");
+  await tab(page, "pictures");
+  await expect(page.locator("#whenList small")).toHaveText(["Off: Fireworks, Logo. Turn on Show between games above.", "Off: Logo, Crest. Turn on Show between games above."]);
+  await sw.click();
+  await tab(page, "display");
+  await tab(page, "pictures");
+  await expect(page.locator("#whenList small").nth(1)).toHaveText("Logo, Crest. They take turns.");
+  // One pinned alone has no turns to say.
+  await page.locator(".libtile").nth(1).click();
+  await pin.click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#whenList label").nth(1)).toHaveText(/^Idle screen\s*Crest$/);
+  // A picture added now waits for the pinned one, and the note says so.
+  await page.setInputFiles("#libFile", pic("box_d2.gif"));
+  await expect(page.locator("#toast")).toHaveText("Added box_d2. It waits while a picture is pinned as the idle screen. Tap it to show it now.");
+  await expect(tiles.nth(3)).toHaveText("Between games");
+
+  // Firmware from before the rule: no switch, and a picture with only it on says Not playing.
+  await page.route("**/gameday/library?_=*", async (route) => {
+    const j = await (await route.fetch()).json();
+    j.rules = 31;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(j) });
+  });
+  await page.goto("/#pictures");
+  await page.reload();
+  await expect(tiles.nth(2)).toHaveText("Not playing");
+  await page.locator(".libtile").nth(2).click();
+  await expect(sheet.getByRole("switch", { name: "Pin as the idle screen" })).toHaveCount(0);
+  await expect(sheet.getByRole("switch", { name: "On a date" })).toBeVisible();
+});
+
 test("a panel without play rules shows no switches, and a refused rule leaves the switch as it was", async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "Tree" }] });
   // Firmware before play rules sends no rules and no r: every picture takes turns.
@@ -725,6 +920,31 @@ const holdSets = async (page, answer = (route) => route.continue()) => {
   });
   return held;
 };
+
+test("A time of day turned on behind a save that is slow starts from when its own save goes out", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }] });
+  await page.clock.setFixedTime(new Date("2026-12-24T17:00:30-06:00"));
+  await page.goto("/#pictures");
+  await page.locator(".libtile").click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  const held = await holdSets(page);
+  await sheet.getByRole("switch", { name: "Game day morning" }).click();
+  await expect.poll(() => held.seen).toBe(1);
+  await sheet.getByRole("switch", { name: "A time of day" }).click();
+  // 5:00:30 PM at the tap: the sheet says 5:01 PM, and goes on saying it
+  // while the first save is out, through 5:00:50 PM and into the next minute.
+  const time = sheet.getByLabel("Time", { exact: true });
+  await expect(time).toHaveValue("17:01");
+  await page.clock.setFixedTime(new Date("2026-12-24T17:03:10-06:00"));
+  await sheet.getByRole("switch", { name: "Between games" }).click();  // the sheet is drawn again
+  await expect(time).toHaveValue("17:01");
+  // The first save answers at 5:03:10 PM. 5:01 PM is past on the panel by
+  // now: the time that goes out is 5:04 PM, minute 1024.
+  held.go();
+  await expect.poll(async () => (await libPosts(request)).map((p) => p.q)).toEqual([
+    { set: "100", r: "5" }, { set: "100", r: "13", t: "1024" }, { set: "100", r: "12" }]);
+  await expect(time).toHaveValue("17:04");
+});
 
 test("two switches tapped before the panel answers the first both stay", async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "Coffee" }] });
@@ -1113,6 +1333,106 @@ test("a video that never starts playing still becomes a GIF, and a frame that sh
   expect(tenths).toHaveLength(30);
   // A seek can hand over the new frame a tenth late.
   expect(tenths).toMatch(/^r{20,21}g+$/);
+});
+
+// Counts what the page does to its videos: each jump to a time, and each pause.
+const watchVideo = (page) => page.addInitScript(() => {
+  const media = HTMLMediaElement.prototype;
+  const time = Object.getOwnPropertyDescriptor(media, "currentTime");
+  const pause = media.pause;
+  window.seeks = 0;
+  window.pauses = 0;
+  Object.defineProperty(media, "currentTime", { ...time, set(t) { window.seeks++; time.set.call(this, t); } });
+  media.pause = function () { window.pauses++; pause.call(this); };
+  // With window.holdLate set, a frame later than still.webm's green one at 1 s never reaches the page.
+  const ask = HTMLVideoElement.prototype.requestVideoFrameCallback;
+  HTMLVideoElement.prototype.requestVideoFrameCallback = function (fn) {
+    return ask.call(this, (now, meta) => { if (!window.holdLate || meta.mediaTime < 1.1) fn(now, meta); });
+  };
+});
+
+test("a video that stands still for over 6 seconds plays through it, with no jump to each time in the pause", async ({ page, request }) => {
+  await watchVideo(page);
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await libShown(page);
+  // Red at 0 s, green at 1 s, then nothing new until blue at 7.5 s and 8.4 s.
+  await page.setInputFiles("#libFile", pic("still.webm", "video/webm"));
+  const sheet = page.getByRole("dialog", { name: "Video clip" });
+  const info = sheet.locator("[data-info]");
+  // 3 s ends inside the pause: the green one is the picture for the rest.
+  await expect(info).toHaveText(/ 3 s, 2 frames, \d+ KB$/);
+  expect(await gifTenths(sheet)).toBe("r".repeat(10) + "g".repeat(20));
+  // One jump, to where the GIF starts.
+  expect(await page.evaluate(() => window.seeks)).toBe(1);
+  // 8 s spans the pause, and ends after the blue one's last time with a frame.
+  await expect(sheet.locator("[data-len] option")).toHaveText(["1 s", "2 s", "3 s", "4 s", "5 s", "6 s", "8 s"]);
+  await sheet.locator("[data-len]").selectOption("8");
+  await expect(info).toHaveText(/ 8 s, 3 frames, \d+ KB$/);
+  expect(await gifTenths(sheet)).toBe("r".repeat(10) + "g".repeat(65) + "b".repeat(5));
+  expect(await page.evaluate(() => window.seeks)).toBe(2);
+});
+
+test("a change while the video stands still stops the GIF being made without waiting for the next frame", async ({ page, request }) => {
+  await watchVideo(page);
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await libShown(page);
+  await page.setInputFiles("#libFile", pic("still.webm", "video/webm"));
+  const sheet = page.getByRole("dialog", { name: "Video clip" });
+  const info = sheet.locator("[data-info]");
+  await expect(info).toHaveText(/ 3 s, 2 frames, \d+ KB$/);
+  // From here the page's timers run only when the test says; the video plays
+  // on, and a frame after the green one is kept from the page, so on a slow
+  // machine the blue one can't be what stops the GIF.
+  await page.clock.install();
+  await stopClock(page);
+  await page.evaluate(() => { window.holdLate = true; });
+  await sheet.locator("[data-len]").selectOption("8");
+  // The green one is in, and the line counts the 10 before it of 80: the video is in its pause.
+  await expect(info).toHaveText("Making the GIF... 13%");
+  const pauses = await page.evaluate(() => window.pauses);
+  await sheet.locator("[data-len]").selectOption("1");
+  expect(await page.evaluate(() => window.pauses)).toBe(pauses);
+  // Two tenths of a second later the 8 s one has stopped, and the 1 s one follows.
+  await page.clock.runFor(200);
+  // At least one more: on a slow machine the 1 s one may have paused too by now.
+  expect(await page.evaluate(() => window.pauses)).toBeGreaterThan(pauses);
+  await page.evaluate(() => { window.holdLate = false; });
+  await expect(info).toHaveText(/ 1 s, 1 frame, \d+ KB$/);
+  expect(await gifTenths(sheet)).toBe("r".repeat(10));
+});
+
+test("a tab put in the background while the GIF is made gets no frames, so the page jumps to each time left", async ({ page, request }) => {
+  // Once the page has asked for its first frame the tab is hidden, as far as
+  // the page can tell, and no frame ever comes, while the video plays on.
+  await page.addInitScript(() => {
+    let hidden = false;
+    HTMLVideoElement.prototype.requestVideoFrameCallback = function () {
+      if (hidden) return 0;
+      hidden = true;
+      setTimeout(() => {
+        Object.defineProperty(document, "hidden", { get: () => true, configurable: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, 0);
+      return 0;
+    };
+  });
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await libShown(page);
+  await page.setInputFiles("#libFile", pic("still.webm", "video/webm"));
+  const sheet = page.getByRole("dialog", { name: "Video clip" });
+  await expect(sheet.locator("[data-info]")).toHaveText(/ 3 s, 2 frames, \d+ KB$/);
+  const tenths = await gifTenths(sheet);
+  expect(tenths).toHaveLength(30);
+  // Green from 1 s, not the red one for all 3 s. A seek can hand over the new frame a tenth late.
+  expect(tenths).toMatch(/^r{10,11}g+$/);
+  // Asked for again with the tab still in the background: no play at all.
+  await sheet.locator("[data-len]").selectOption("2");
+  await expect(sheet.locator("[data-info]")).toHaveText(/ 2 s, \d frames, \d+ KB$/);
+  // The late tenth can be the first here: the picture the 3 s one ended on.
+  expect(await gifTenths(sheet)).toMatch(/^[rg]r{9,10}g{9,10}$/);
 });
 
 test("an upright clip on a wide panel says a sideways one fits better, and can still be added", async ({ page, request }) => {

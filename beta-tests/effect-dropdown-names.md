@@ -1,0 +1,1 @@
+- try: With an effect playlist saved, reload the device page on Effects and open an effect's list right away. Every effect is in it within a few seconds, and the one you had is still picked.

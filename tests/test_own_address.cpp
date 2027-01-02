@@ -181,32 +181,58 @@ static void trouble() {
   check(e.wanted[0] == '\0', "a kept name that is saved already, or no good, is dropped");
 }
 
-// mDNS has no memory to stop answering to a name.
-static void leaving() {
+// Two panels with the same saved name start together: each asks before the
+// other answers, so both find it free.
+static void together() {
+  OwnAddress a, b;
+  for (OwnAddress *p : {&a, &b}) {
+    addr_copy(p->saved, "den");
+    ask(*p, 0);
+    check(addr_heard(*p, false, 2000) == AddrStep::ANSWER, "both find it free");
+  }
+  // a draws the shortest wait there is, 5 s, and b the longest, just under 35
+  addr_answers(a, 2000, 30000);
+  addr_answers(b, 2000, 29999);
+  check(!addr_check_due(a, 6999) && addr_check_due(a, 7000), "one asks again after 5 s");
+  check(!addr_check_due(b, 36998) && addr_check_due(b, 36999), "the other just short of 35 s");
+  addr_check(a);
+  check(!a.answering && is(addr_to_ask(a, 7000), "den"), "it stops answering while it asks, or it hears nobody");
+  ask(a, 7000);
+  check(addr_heard(a, true, 9000) == AddrStep::NOTHING && is(a.saved, "den") && is(addr_note(a), "taken"),
+        "it hears the other, leaves the name to it and says so");
+  check(is(addr_to_ask(a, 9000 + FIVE_MIN - 1), "") && is(addr_to_ask(a, 9000 + FIVE_MIN), "den"),
+        "and asks again in five minutes, as for any taken name");
+  addr_check(b);
+  ask(b, 37000);
+  check(addr_heard(b, false, 39000) == AddrStep::ANSWER, "the other hears nobody and goes on answering");
+  addr_answers(b, 39000, 0);
+  check(is(addr_note(b), "") && !addr_check_due(b, 39000 + 10 * FIVE_MIN), "and doesn't ask a third time");
+  addr_left(b);
+  addr_answers(b, 0xFFFFFF00u, 0);
+  check(!addr_check_due(b, 0xFFFFFF00u + 4999) && addr_check_due(b, 0xFFFFFF00u + 5000),
+        "on another network it asks again, past the clock's turn too");
+  // A new name the owner is waiting on goes first.
+  addr_want(b, "scoreboard", NAME);
+  check(!addr_check_due(b, 0xFFFFFF00u + 5000), "not while a new name is checked");
+  ask(b, 6000);
+  addr_heard(b, true, 8000);
+  check(addr_check_due(b, 8000), "but once that is known to be taken");
+}
+
+// mDNS had no memory to take a name off.
+static void not_dropped() {
   OwnAddress a;
-  int asked = 0;
-  std::string gone;
-  bool memory = false;
-  const auto remove = [&](const char *name) {
-    asked++;
-    if (memory)
-      gone += std::string(name) + " ";
-    return memory;
-  };
-  check(addr_drop_again(a, remove) && asked == 0, "nothing to drop with nothing left over");
-  addr_copy(a.saved, "den");
-  addr_drop(a, a.saved, remove);
-  a.saved[0] = '\0';  // as use_addr_ does
-  check(asked == 1 && !addr_drop_again(a, remove) && asked == 2, "a name that couldn't be dropped is tried again");
-  addr_drop(a, "den", remove);
-  addr_drop(a, "garage", remove);
-  check(!addr_drop_again(a, remove) && gone.empty(), "and so is a second one");
-  memory = true;
-  check(addr_drop_again(a, remove) && gone == "den garage ", "both go once there is memory, each once");
-  asked = 0;
-  check(addr_drop_again(a, remove) && asked == 0, "and aren't tried after that");
-  addr_drop(a, "den", remove);
-  check(asked == 1 && addr_drop_again(a, remove) && asked == 1, "one dropped at the first try isn't kept");
+  check(is(addr_to_drop(a), ""), "nothing to take off");
+  addr_copy(a.gone, "den");  // renamed from den
+  addr_copy(a.saved, "scoreboard");
+  addr_answers(a, 0, 0);
+  check(is(addr_to_drop(a), "den"), "the name before is still to go");
+  addr_copy(a.saved, "den");  // and back again before it went
+  addr_answers(a, 0, 0);
+  check(is(addr_to_drop(a), "") && a.gone[0] == '\0', "the name it answers to again stays");
+  addr_copy(a.gone, "attic");  // checked, then the flash didn't take it
+  a.unsaved = true;
+  check(is(addr_to_drop(a), "attic"), "one that wasn't saved is to go too");
 }
 
 int main() {
@@ -215,7 +241,8 @@ int main() {
   removing();
   starting();
   trouble();
-  leaving();
+  together();
+  not_dropped();
   printf("own_address: %d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }

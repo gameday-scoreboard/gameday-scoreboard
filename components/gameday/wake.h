@@ -94,7 +94,10 @@ struct WakePrefs {
   // (clock_digital.h). An "off" byte, so a spare byte from before it reads as
   // on.
   uint8_t clock_nodate;
-  uint8_t spare[1];
+  // 1 = the Clock's Weather switch on: the temperature and the sky's icon
+  // beside the date on every look (clock_ink.h). The last spare byte, so one
+  // from before it reads as off.
+  uint8_t clock_wx;
 } __attribute__((packed));
 static_assert(sizeof(WakePrefs) == 8,
               "WakePrefs is saved: a new size needs a new preference key or a migration, not a new number");
@@ -118,6 +121,7 @@ inline void wake_sanitize(WakePrefs &p) {
   if (p.clock_look >= kClkLooks && p.clock_look != kClkDigitalSaved)
     p.clock_look = 0;
   p.clock_nodate = p.clock_nodate ? 1 : 0;
+  p.clock_wx = p.clock_wx ? 1 : 0;
 }
 
 // True from lead minutes before the kickoff until kWakeLateS after it.
@@ -187,7 +191,7 @@ struct SportsOn {
   uint8_t on{0};     // on now, so After the game waits for it
   uint8_t due{0};    // with a driver, golfer or fighter the owner follows, on or about to start: wakes the panel
   uint8_t mine{0};   // on, with one of them, by a recent read: a dimmed night goes to the normal brightness for it
-  uint8_t old{0};    // on, but the last read is too old to hold an automatic update for it
+  uint8_t old{0};    // on, but the last read is too old to hold an automatic update or the page for it
   uint8_t read{0};   // read lately enough to know that it is not on
   uint64_t event[kSportBits]{};  // for each bit of due, ESPN's id of that session or bout; 1 for golf
 };

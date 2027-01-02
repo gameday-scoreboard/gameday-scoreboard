@@ -1,0 +1,2 @@
+- bench: Replay the Spanish, Hungarian, Dutch and Barcelona-Catalunya weekends on all five sizes. The next session and next race should leave out sponsors and show BARCELONA-CATALUNYA GP in full.
+- bench: On 128x128 and 256x64 panels, check that the race name clears the lap and flag on the big track and running order. Check the timing tower on 128x128 too.

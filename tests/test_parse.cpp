@@ -911,16 +911,27 @@ static void test_best_game() {
 
   // Game leaders at halftime: the read and the card's 10 s turn must fit
   // before a switch on the plain timer, or the read waits for a longer visit.
-  CHECK(!leaders_fit(true, 0, 5000, false));          // 5 s: never
-  CHECK(!leaders_fit(true, 4000, 5000, false));       // the read used to start at the switch, holding it up
-  CHECK(!leaders_fit(true, 0, 10000, false));         // 10 s: never
-  CHECK(!leaders_fit(true, 10000, 15000, false));     // 15 s: the next read after the switch's is at 10 s
-  CHECK(leaders_fit(true, 10000, 30000, false));      // 30 s: 20 s left at that read
-  CHECK(leaders_fit(true, 1000, 60000, false));       // 1 minute just after a switch
-  CHECK(!leaders_fit(true, 50000, 60000, false));     // 10 s before it: on the next visit
-  CHECK(!leaders_fit(true, 70000, 60000, false));     // overdue
-  CHECK(leaders_fit(false, 4000, 5000, false));       // Pick the best game or Stick: at a break, as before
-  CHECK(leaders_fit(true, 4000, 5000, true));         // the only game on: the switch keeps it
+  CHECK(!leaders_fit(0, 5000));          // 5 s: never
+  CHECK(!leaders_fit(4000, 5000));       // the read used to start at the switch, holding it up
+  CHECK(!leaders_fit(0, 10000));         // 10 s: never
+  CHECK(!leaders_fit(10000, 15000));     // 15 s: the next read after the switch's is at 10 s
+  CHECK(leaders_fit(10000, 30000));      // 30 s: 20 s left at that read
+  CHECK(leaders_fit(1000, 60000));       // 1 minute just after a switch
+  CHECK(!leaders_fit(50000, 60000));     // 10 s before it: on the next visit
+  CHECK(!leaders_fit(70000, 60000));     // overdue
+  // held, on_fav, Pick the best game, a scan under a minute old, its games
+  CHECK(live_turn(false, false, false, true, 3) == LiveTurn::ENDS);   // somebody else's game, on the timer
+  CHECK(live_turn(false, true, true, true, 2) == LiveTurn::ENDS);     // two favorites on Alternate
+  CHECK(live_turn(false, false, true, true, 3) == LiveTurn::STAYS);   // Pick the best game: at a break
+  CHECK(live_turn(true, true, false, true, 2) == LiveTurn::STAYS);    // a favorite held by Stick
+  CHECK(live_turn(false, true, false, true, 1) == LiveTurn::STAYS);   // the only favorite on: the switch keeps it
+  CHECK(live_turn(false, false, false, true, 1) == LiveTurn::STAYS);  // the only game on
+  // Back from minutes away the list is too old to say, whatever it had
+  CHECK(live_turn(false, true, false, false, 1) == LiveTurn::UNKNOWN);
+  CHECK(live_turn(false, false, false, false, 0) == LiveTurn::UNKNOWN);
+  CHECK(live_turn(false, true, false, false, 2) == LiveTurn::UNKNOWN);
+  CHECK(live_turn(true, true, false, false, 0) == LiveTurn::STAYS);   // held: no scan needed
+  CHECK(live_turn(false, false, true, false, 0) == LiveTurn::STAYS);
 
   // A scan that picks the game already on the board keeps it, last read and
   // all, Pick the best game on or off. Seen from the away side (id 7).
@@ -11229,17 +11240,23 @@ static void test_wake() {
     bad.after = 7;
     bad.clock_look = 7;
     bad.clock_nodate = 4;
+    bad.clock_wx = 9;
     wake_sanitize(bad);
     CHECK_EQ((int) bad.on, 1);
     CHECK_EQ((int) bad.lead, 15);
     CHECK_EQ((int) bad.after, 0);
     CHECK_EQ((int) bad.clock_look, 0);
     CHECK_EQ((int) bad.clock_nodate, 1);
+    CHECK_EQ((int) bad.clock_wx, 1);
   }
   // Nobody has picked a look, on a new panel or with a blob from before there
   // were any: Ballpark sky. Every pick, Digital too, comes back as it was.
   CHECK_EQ((int) clk_look_from_saved(p.clock_look), (int) ClkLook::SKY);
   CHECK_EQ((int) clk_look_from_saved(WakePrefs{}.clock_look), (int) ClkLook::SKY);
+  // The Clock's Weather is off until somebody turns it on, on a new panel and
+  // with a blob from before the switch, whose byte was a spare 0
+  CHECK_EQ((int) p.clock_wx, 0);
+  CHECK_EQ((int) WakePrefs{}.clock_wx, 0);
   for (uint8_t look = 0; look < kClkLooks; look++) {
     WakePrefs picked = wake_defaults();
     picked.clock_look = clk_look_saved(look);
@@ -12616,11 +12633,12 @@ static void test_kickoff_weather() {
   CHECK(wx_read_may_start(true, true, true));  // a picked page reads no ESPN
 
   // A live game holds the forecast until it ends, but not the place's first
-  // one, nor the Weather page's (12/5: a town typed mid-game had its place
-  // and no weather until the final).
+  // one, nor a page's that shows the weather: the Weather page, or the Clock
+  // with its weather (12/5: a town typed mid-game had its place and no weather
+  // until the final).
   CHECK(wx_live_holds(true, false, false));   // a later forecast, mid-game
   CHECK(!wx_live_holds(true, false, true));   // the new town's first
-  CHECK(!wx_live_holds(true, true, false));   // the Weather page up
+  CHECK(!wx_live_holds(true, true, false));   // a page with the weather up
   CHECK(!wx_live_holds(false, false, false)); // no game live
 }
 
@@ -15131,6 +15149,45 @@ static void test_score_log_back() {
     r.read(log_read(23, 24, 4, "7:30"), 40000 + kHold);
     CHECK_EQ(r.all(), std::string("Q4 8:10 Aubrey 22 yd FG, DAL 23-17 | Q4 7:55 Turpin 98 yd kickoff return, PHI 24-23"));
   }
+  {  // An old copy of the touchdown that was taken off, once that has settled
+    const std::string fg = "Q4 8:10 Aubrey 22 yd FG, DAL 3-0", fg2 = fg + " | Q4 2:00 Aubrey 40 yd FG, DAL 6-0";
+    for (bool replaced : {false, true}) {
+      auto play = [](GameSnapshot g, int64_t id) {
+        g.play_id = id;
+        return g;
+      };
+      const GameSnapshot td = play(log_read(6, 0, 4, "8:50", "Rushing Touchdown", 6, 6, "J. Williams", 1), 4010);
+      const int us = replaced ? 3 : 0;
+      Reads r;
+      r.read(play(log_read(0, 0, 4, "9:54"), 4000), 0);
+      r.read(td, 10000);
+      r.read(play(log_read(0, 0, 4, "8:45"), 4011), 40000);
+      if (replaced)
+        r.read(play(log_read(3, 0, 4, "8:10", "Field Goal Good", 3, 6, "B. Aubrey", 22), 4020), 60000);
+      r.read(play(log_read(us, 0, 4, "7:30"), 4030), 40000 + kHold);
+      CHECK_EQ(r.all(), replaced ? fg : std::string(""));
+      r.read(td, 50000 + kHold);
+      CHECK_EQ(r.all(), replaced ? fg : std::string(""));
+      if (!replaced)
+        continue;
+      // A real score next, at the old copy's 6-0
+      r.read(play(log_read(6, 0, 4, "2:00", "Field Goal Good", 3, 6, "B. Aubrey", 40), 4090), 60000 + kHold);
+      CHECK_EQ(r.all(), fg2);
+    }
+  }
+  {  // Time put back past where it settled: a later play's score still counts
+    Reads r;
+    auto play = [](GameSnapshot g, int64_t id) {
+      g.play_id = id;
+      return g;
+    };
+    r.read(play(log_read(0, 0, 4, "9:54"), 4000), 0);
+    r.read(play(log_read(6, 0, 4, "8:50", "Rushing Touchdown", 6, 6, "J. Williams", 1), 4010), 10000);
+    r.read(play(log_read(0, 0, 4, "8:45"), 4011), 40000);
+    r.read(play(log_read(0, 0, 4, "7:30"), 4030), 40000 + kHold);
+    r.read(play(log_read(3, 0, 4, "7:36", "Field Goal Good", 3, 6, "B. Aubrey", 22), 4040), 50000 + kHold);
+    CHECK_EQ(r.all(), std::string("Q4 7:36 Aubrey 22 yd FG, DAL 3-0"));
+  }
   const std::string run = "Q1 7:12 Williams 1 yd run, DAL 7-0";
   for (bool settled : {false, true}) {  // A good extra point wiped out by a flag, then kicked again
     Reads r;
@@ -15199,6 +15256,33 @@ static void test_score_log_back() {
                   {3, "8:10", "Field Goal Good", 3, "B. Aubrey", 5}, first,
                   {6, "7:10", "Field Goal Good", 3, "B. Aubrey", 6}, {6, "7:00", "Rush", 0, "", 7}}),
            std::string("Q1 8:10 Aubrey 1 yd FG, DAL 3-0 | Q1 7:10 Aubrey 1 yd FG, DAL 6-0"));
+  {  // The other side's touchdown, already logged, is no second one for DAL when its own comes back
+    for (int k = 0; k < 4; k++) {
+      const bool swapped = k & 1;      // the same game read from PHI's side
+      const int64_t id = k & 2 ? 0 : 3;  // and ESPN naming PHI's play only at the second read of it
+      Reads r;
+      auto read = [&](int us, int them, const char *clock, const char *type, int value, uint32_t team, const char *who,
+                      int64_t id) {
+        GameSnapshot g = log_read(us, them, 1, clock, type, value, team, who, 1);
+        g.play_id = id;
+        if (swapped) {
+          std::swap(g.team_score, g.opp_score);
+          std::swap(g.team_abbr, g.opp_abbr);
+          std::swap(g.team_id, g.opp_id);
+        }
+        r.read(g, r.no * 20000);
+      };
+      read(0, 0, "9:00", "Rush", 0, 6, "", 1);
+      read(6, 0, "8:50", kTd, 6, 6, "J. Williams", 2);
+      read(0, 0, "8:50", "Rush", 0, 6, "", 2);
+      read(0, 6, "8:40", kTd, 6, 21, "J. Hurts", id);
+      read(6, 6, "8:40", kTd, 6, 21, "J. Hurts", 3);
+      CHECK_EQ(r.all(), std::string("Q1 8:50 Williams 1 yd run, DAL 6-0 | Q1 8:40 Hurts 1 yd run, PHI 6-6"));
+    }
+  }
+  // The second touchdown's extra point comes under its own play id
+  CHECK_EQ(plays({before, first, {7, "8:50", kXp, 1, "B. Aubrey", 3}, {0, "8:50", "Rush", 0, "", 4},
+                  {6, "8:45", kTd, 6, "D. Prescott", 5}, {7, "8:45", kTd, 7, "D. Prescott", 5}}), again);
   {  // An old copy of the touchdown that came off, after the field goal that replaced it
     Reads r;
     r.read(log_read(20, 17, 4, "9:54"), 0);
@@ -15684,6 +15768,13 @@ static void test_take_over() {
   CHECK_EQ(take_over_pick(live, favs, "nyg-dal", true, false), 1);
   // No favorite on: the rotation picks.
   LiveList others = {live[0], take_lg(League::NBA, 19, 7, "x")};
+  // One favorite's game among others: Alternate keeps it at every switch.
+  LiveList lone = {live[0], live[1], others[1]};
+  CHECK_EQ(live_fav_games(live, favs), 3);
+  CHECK_EQ(live_fav_games(lone, favs), 1);
+  CHECK_EQ(live_fav_games(others, favs), 0);
+  CHECK_EQ(live_fav_games(live, {}), 0);
+  CHECK_EQ(take_over_pick(lone, favs, "bos-dal", false, true), 1);
   CHECK_EQ(take_over_pick(others, favs, "", false, false), -1);
   CHECK_EQ(take_over_pick(others, {}, "", false, true), -1);
   CHECK_EQ(take_over_pick({}, favs, "", false, false), -1);

@@ -319,12 +319,21 @@ inline void ufc_state_text(char *out, size_t n, const UfcBout &b, const UfcCard 
     snprintf(out, n, "UP NEXT");
 }
 
-// The big line: the round clock (`clock_s`, counted down since the read),
+#if LEAGUE_PFL()
+// A clock that isn't known: the round shows without one
+constexpr uint16_t kUfcNoClock = 0xFFFF;
+#endif
+
+// The big line: the round clock (`clock_s`, counted down since ESPN moved it),
 // where the round stopped, when the bout ended (once ufc_finish_time_in says
 // ESPN has put it in, by the result read `r`), or VS before it
 inline void ufc_big_text(char *out, size_t n, const UfcBout &b, uint16_t clock_s, const UfcResult *r) {
   if (b.state == UfcState::FINAL && !ufc_finish_time_in(b, r))
     out[0] = '\0';
+#if LEAGUE_PFL()
+  else if (b.state == UfcState::LIVE && clock_s == kUfcNoClock)
+    out[0] = '\0';
+#endif
   else if (ufc_on(b.state) || b.state == UfcState::FINAL)
     ufc_clock_text(out, n, b.state == UfcState::LIVE ? clock_s : b.clock_s);
   else if (b.state == UfcState::CANCELED)

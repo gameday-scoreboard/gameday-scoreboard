@@ -6,12 +6,12 @@
   <title>Game Day Scoreboard: your team's live score on an LED panel</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <meta name="description" content="Install Game Day Scoreboard from your browser. It shows your team's live score, game clock and next game on a HUB75 LED panel over Wi-Fi.">
+  <meta name="description" content="Game Day Scoreboard shows your team's live score, game clock and next game on an LED panel. Set up yours, get help, or install it on a board you built.">
   <link rel="canonical" href="https://install.gameday-scoreboard.com/">
   <meta property="og:site_name" content="Game Day Scoreboard">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Game Day Scoreboard: your team's live score on an LED panel">
-  <meta property="og:description" content="Install Game Day Scoreboard from your browser. It shows your team's live score, game clock and next game on a HUB75 LED panel over Wi-Fi.">
+  <meta property="og:description" content="Game Day Scoreboard shows your team's live score, game clock and next game on an LED panel. Set up yours, get help, or install it on a board you built.">
   <meta property="og:url" content="https://install.gameday-scoreboard.com/">
   <meta property="og:image" content="https://install.gameday-scoreboard.com/media/og.jpg">
   <meta property="og:image:width" content="1200">
@@ -21,6 +21,7 @@
   <meta name="twitter:site" content="@GameDayScore">
   <meta name="twitter:image" content="https://install.gameday-scoreboard.com/media/og.jpg">
   <meta name="twitter:image:alt" content="An LED scoreboard showing a final score, HBR 24, IRN 10, and HBR WINS!">
+  <link rel="preload" href="/media/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -40,43 +41,85 @@
   }
   </script>
   <style>
-    :root { color-scheme: dark; }
-    body { margin: 0; font: 16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #0b0f14; color: #e6edf3; }
-    main { max-width: 720px; margin: 0 auto; padding: 40px 20px 80px; }
-    h1 { font-size: 2rem; margin: 0 0 4px; }
-    .sub { color: #9da7b3; margin: 0 0 32px; }
-    .card { background: #151b23; border: 1px solid #262e38; border-radius: 12px; padding: 20px 24px; margin: 0 0 20px; }
-    .card h2 { margin: 0 0 6px; font-size: 1.2rem; }
-    .card p { margin: 0 0 14px; color: #c3ccd6; }
+    /* The store's type and colors (gameday-scoreboard.com). The fonts are served from this site. */
+    @font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url(/media/fonts/barlow-condensed-700.woff2) format("woff2"); }
+    @font-face { font-family: Inter; font-weight: 400; font-display: swap; src: url(/media/fonts/inter-400.woff2) format("woff2"); }
+    @font-face { font-family: Inter; font-weight: 600; font-display: swap; src: url(/media/fonts/inter-600.woff2) format("woff2"); }
+    :root { color-scheme: dark; --bg: #0b0f14; --panel: #10161d; --line: #262e38; --text: #c3ccd6; --dim: #9da7b3; --gold: #f2a900; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.5 Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    a { color: inherit; }
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+    h1, h2 { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 700; text-transform: uppercase; color: #fff; line-height: 1.02; margin: 0; }
+    h1 { font-size: clamp(2.6rem, 6vw, 3.6rem); }
+    h2 { font-size: 1.9rem; }
+    p { margin: 0; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+    .top { border-bottom: 1px solid var(--line); }
+    .top .wrap { display: flex; align-items: center; gap: 14px; min-height: 68px; }
+    .top .name { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 700; font-size: 1.45rem; color: var(--gold); text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; }
+    .top nav { margin-left: auto; display: flex; gap: 26px; font-size: .95rem; }
+    .top nav a { text-decoration: none; }
+    .top nav a:hover { color: var(--gold); }
+    .top nav a.shop { color: var(--gold); font-weight: 600; }
+    .btn, esp-web-install-button button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border-radius: 8px; font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 700; font-size: 1.25rem; text-decoration: none; border: 1px solid #4a5563; color: #fff; background: transparent; cursor: pointer; white-space: nowrap; }
+    .btn:hover { border-color: #fff; }
+    .btn.gold, esp-web-install-button button { background: var(--gold); border-color: var(--gold); color: var(--bg); }
+    .btn.gold:hover, esp-web-install-button button:hover { background: #ffc233; border-color: #ffc233; }
+    .btn.sm { min-height: 40px; font-size: 1.1rem; padding: 0 16px; }
+    .btns { display: flex; flex-wrap: wrap; gap: 10px; }
+    .hero { display: grid; grid-template-columns: 1fr 1.15fr; gap: 24px; align-items: center; padding: 34px 0 26px; }
+    .hero figure { margin: 0; }
+    .hero img { display: block; width: 100%; height: auto; border-radius: 14px; background: #000; }
+    .hero figcaption, .note { font-size: .85rem; color: var(--dim); }
+    .hero figcaption { margin-top: 6px; }
+    .hero .sub { margin: 12px 0 20px; font-size: 1.1rem; }
+    .doors { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; }
+    .door { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 30px; display: flex; flex-direction: column; gap: 10px; }
+    .door.owner { border-color: var(--gold); }
+    .door.owner h2 { font-size: 2.3rem; }
+    .door h2 { font-size: 1.7rem; }
+    .door ul { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 8px; }
+    .door li { display: flex; gap: 10px; align-items: baseline; }
+    .door li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); transform: translateY(-1px); }
+    .door .btns { margin-top: auto; padding-top: 12px; }
+    .inst { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 30px; margin-top: 40px; scroll-margin-top: 16px; }
+    .inst .lead { margin: 8px 0 20px; }
+    .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+    .steps > li { display: grid; grid-template-columns: 34px 1fr; gap: 14px; align-items: start; }
+    .num { width: 34px; height: 34px; border-radius: 50%; background: #1b232d; color: var(--gold); font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 700; font-size: 1.2rem; display: grid; place-items: center; }
+    .steps strong { color: #fff; font-weight: 600; }
+    .steps .what { display: block; margin: 4px 0 8px; }
+    .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .boardpick { text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    .boardpick:hover { border-color: #3a4556; }
+    .boardpick span { overflow-wrap: anywhere; }
+    .boardpick small { display: block; font-weight: 400; color: var(--dim); font-size: .85rem; margin-top: 2px; }
+    .boardpick[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+    .note { margin-top: 8px; }
+    .note a, .inst .after a, .door p a { color: #fff; }
+    .warn { border-left: 3px solid var(--gold); padding: 4px 0 4px 14px; margin: 0 0 20px; display: grid; gap: 10px; justify-items: start; }
+    .warn strong { color: #fff; font-weight: 600; }
     /* Until its script has loaded, the element would show all its messages at once. */
     esp-web-install-button:not(:defined) { display: none; }
-    esp-web-install-button button { font: inherit; font-weight: 600; padding: 10px 18px; border: 0; border-radius: 8px; background: #f2b632; color: #0b0f14; cursor: pointer; }
-    esp-web-install-button button:hover { background: #ffc74d; }
-    .warn { border-left: 3px solid #f2b632; padding-left: 12px; }
-    ol li { margin: 6px 0; }
-    code { background: #1f2731; padding: 1px 6px; border-radius: 4px; }
-    .note { font-size: 0.9rem; color: #9da7b3; }
-    a { color: #7cc4ff; }
-    /* Same pictures as the panel picker on the device page. */
-    .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 16px; }
-    .panelpick { background: #0b0f14; border: 1px solid #262e38; border-radius: 12px; padding: 12px 8px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; color: #d6dde7; font: inherit; font-size: 0.95rem; }
-    .panelpick:hover { border-color: #3a4556; }
-    .panelpick[aria-pressed="true"] { border-color: #f2b632; box-shadow: 0 0 0 1px #f2b632 inset; }
-    .panelpick svg { width: 100%; max-width: 160px; height: auto; }
-    .panelpick svg rect { fill: #1d2532; stroke: #5a6678; stroke-width: 2; }
-    .panelpick[aria-pressed="true"] svg rect { fill: #3a3210; stroke: #f2b632; }
-    .panelpick small { color: #9da7b3; font-size: 0.8rem; margin-top: -4px; }
-    .boardpick { padding: 14px 10px; text-align: center; }
-    .boardpick span { font-weight: 600; overflow-wrap: anywhere; }
-    .boardpick small { margin-top: 0; }
-    @media (max-width: 480px) { #boards { grid-template-columns: 1fr; } }
-    footer { margin-top: 40px; font-size: 0.85rem; color: #9da7b3; }
-    .hero { display: block; width: 100%; height: auto; box-sizing: border-box; border-radius: 12px; border: 1px solid #262e38; background: #000; margin: 0 0 6px; }
-    .hero-note { margin: 0 0 28px; }
-    .brand { display: flex; align-items: center; gap: 14px; margin: 0 0 12px; }
-    .brand h1 { margin: 0; line-height: 1.2; }
-    .buy { display: inline-block; background: #f2b632; color: #0b0f14; font-weight: 600; text-decoration: none; padding: 11px 20px; border-radius: 8px; }
-    .buy:hover { background: #ffc74d; }
+    #install-button { margin-top: 10px; }
+    .inst .after { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+    footer { border-top: 1px solid var(--line); margin-top: 64px; padding: 28px 0 40px; font-size: .9rem; color: var(--dim); }
+    footer .links { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-bottom: 14px; }
+    footer .links a { text-decoration: none; }
+    footer a:hover { color: var(--gold); }
+    [hidden] { display: none !important; }
+    @media (max-width: 720px) {
+      .wrap { padding: 0 18px; }
+      .top nav a:not(.shop) { display: none; }
+      .top .name { font-size: 1.2rem; }
+      .hero { grid-template-columns: 1fr; padding: 22px 0; gap: 14px; }
+      .hero figure { order: -1; }
+      .doors, .panels { grid-template-columns: 1fr; }
+      .door, .inst { padding: 22px; }
+      .btn, esp-web-install-button, esp-web-install-button button { width: 100%; }
+      .btn.sm { width: auto; }
+    }
   </style>
   <script>
     // The installer's script may be blocked or fail to load, before or after
@@ -94,42 +137,97 @@
           crossorigin="anonymous" onerror="installerFailed()"></script>
 </head>
 <body>
-<main>
-  <div class="brand"><img src="/favicon.svg" alt="" width="56" height="56"><h1>Game Day Scoreboard</h1></div>
-  <p class="sub">Live scoreboard for HUB75 LED matrix panels: NFL, college football, MLB, NBA, WNBA, college basketball, women's college volleyball, NHL, men's college hockey, soccer, golf, F1 and UFC. Version __VERSION__.</p>
-
-  <img class="hero" src="media/scoreboard.jpg" width="1920" height="1080" alt="3D render of Game Day Scoreboard in its black case, showing a made-up basketball game, CPT 73, SUM 74">
-  <p class="note hero-note">A 3D render of the ready-made scoreboard in its case, showing a made-up game.</p>
-
-  <div class="card" id="buy">
-    <h2>Get one ready-made</h2>
-    <p>Don't want to build it? The Game Day Scoreboard comes assembled in its case, with its power supply and this firmware already on it. Free US shipping. See <a href="https://docs.gameday-scoreboard.com/get-started/what-is-game-day-scoreboard/">what it is and what it does</a>.</p>
-    <p><a class="buy" href="https://gameday-scoreboard.com/products/game-day-scoreboard">Buy one, $199.99</a></p>
+<header class="top"><div class="wrap">
+  <img src="/favicon.svg" alt="" width="38" height="38">
+  <span class="name">Game Day Scoreboard</span>
+  <nav aria-label="Site">
+    <a href="https://app.gameday-scoreboard.com/setup/">Set up</a>
+    <a href="/support/">Help</a>
+    <a href="/changelog/">What's new</a>
+    <a href="https://docs.gameday-scoreboard.com/">Docs</a>
+    <a class="shop" href="https://gameday-scoreboard.com/products/game-day-scoreboard">Shop</a>
+  </nav>
+</div></header>
+<main class="wrap">
+  <div class="hero" id="buy">
+    <div>
+      <h1>The LED scoreboard for your team's games</h1>
+      <p class="sub">It shows the live score, the game clock and the next game. Ships free in the US. <a href="https://docs.gameday-scoreboard.com/get-started/what-is-game-day-scoreboard/">See what it does</a>.</p>
+      <a class="btn gold buy" href="https://gameday-scoreboard.com/products/game-day-scoreboard">Buy one, $199.99</a>
+    </div>
+    <figure>
+      <img src="media/scoreboard.jpg" width="1920" height="1080" alt="3D render of Game Day Scoreboard in its black case, showing a made-up basketball game, CPT 73, SUM 74">
+      <figcaption>A 3D render of the scoreboard in its case, showing a made-up game.</figcaption>
+    </figure>
   </div>
 
-  <div class="card">
-    <h2>1. Install</h2>
-    <p class="warn" id="no-usb" hidden>Installing needs Chrome or Edge on a computer. Open this page there.</p>
-    <p>Which controller board is it? Click the one you have.</p>
-    <div class="panels" id="boards">
-      <button type="button" class="panelpick boardpick" data-board="waveshare" aria-pressed="false">
-        <span>Waveshare ESP32-S3-RGB-Matrix</span>
-        <small>The board in ready-made Game Day Scoreboards</small>
-      </button>
-      <button type="button" class="panelpick boardpick" data-board="moonhub75" aria-pressed="false">
-        <span>MoonHub75 pinout</span>
-        <small>Any ESP32-S3 HUB75 controller wired like the MoonHub75</small>
-      </button>
+  <div class="doors">
+    <section class="door owner">
+      <h2>I bought one</h2>
+      <p>It's already installed, and <a href="https://docs.gameday-scoreboard.com/using/updates/">updates come over Wi-Fi</a>.</p>
+      <ul>
+        <li>To set it up, plug it in and scan the code on its screen.</li>
+        <li><span>To start over, hold the button on top. Let go at 10 seconds to reset Wi-Fi, or at 20 to erase everything. <a href="https://docs.gameday-scoreboard.com/using/buttons-and-resets/">How the button works</a>.</span></li>
+        <li><span>If it won't start, check the plug and the outlet. Still dark? Don't open it, use the <a href="https://support.gameday-scoreboard.com/claim">warranty form</a>.</span></li>
+      </ul>
+      <div class="btns">
+        <a class="btn gold" href="https://app.gameday-scoreboard.com/setup/">Set it up</a>
+        <a class="btn" href="/support/">Get help</a>
+        <a class="btn" href="/changelog/">What's new</a>
+      </div>
+    </section>
+    <section class="door">
+      <h2>I'm building one</h2>
+      <p>Install the same firmware on a board and LED panels you bought yourself.</p>
+      <div class="btns">
+        <a class="btn" href="#install">Install it</a>
+        <a class="btn" href="/diy/">What you need</a>
+      </div>
+    </section>
+  </div>
+
+  <section class="inst" id="install">
+    <h2>Install on a board you built</h2>
+    <p class="lead">Installs over USB, from this browser. Version __VERSION__.</p>
+    <div class="warn" id="no-usb" hidden>
+      <strong>This needs Chrome or Edge on a computer.</strong>
+      <span>Open this page there, with the board plugged in over USB.</span>
+      <button type="button" class="btn sm" id="copy-link">Copy the link</button>
     </div>
-    <p class="note" id="layout-note" hidden>It starts laid out for <span id="layout-size">one 128x64 panel</span>. Once it's on WiFi, setup on its page asks which panels it drives, from one 64x64 panel up to 256x64 or 128x128.</p>
-    <p id="install-hint" role="status"></p>
-    <p id="install" hidden>
-      <esp-web-install-button manifest="firmware/moonhub75/manifest.json">
-        <button slot="activate">Install Game Day Scoreboard</button>
-        <span slot="unsupported">This browser cannot talk to the controller over USB. Use Chrome or Edge on a computer.</span>
-        <span slot="not-allowed">Open this page over HTTPS to install.</span>
-      </esp-web-install-button>
-    </p>
+    <ol class="steps">
+      <li><span class="num" aria-hidden="true">1</span><div>
+        <strong>Pick your board</strong>
+        <span class="what">Which controller board is it? Click the one you have.</span>
+        <div class="panels" id="boards">
+          <button type="button" class="boardpick" data-board="waveshare" aria-pressed="false">
+            <span>Waveshare ESP32-S3-RGB-Matrix</span>
+            <small>The board in ready-made Game Day Scoreboards</small>
+          </button>
+          <button type="button" class="boardpick" data-board="moonhub75" aria-pressed="false">
+            <span>MoonHub75 pinout</span>
+            <small>Any ESP32-S3 HUB75 controller wired like the MoonHub75</small>
+          </button>
+        </div>
+        <p class="note">Not sure, or using another board? See <a href="/diy/">Runs on your own panel</a>. The MoonHub75 build needs 16MB flash and octal PSRAM.</p>
+        <p class="note" id="layout-note" hidden>It starts laid out for <span id="layout-size">one 128x64 panel</span>. Once it's on Wi-Fi, setup asks which panels it drives.</p>
+      </div></li>
+      <li><span class="num" aria-hidden="true">2</span><div>
+        <strong>Plug it into this computer with a USB cable</strong>
+      </div></li>
+      <li><span class="num" aria-hidden="true">3</span><div>
+        <strong>Install</strong>
+        <p id="install-hint" role="status"></p>
+        <p id="install-button" hidden>
+          <esp-web-install-button manifest="firmware/moonhub75/manifest.json">
+            <button slot="activate">Install Game Day Scoreboard</button>
+            <span slot="unsupported">This browser cannot talk to the controller over USB. Use Chrome or Edge on a computer.</span>
+            <span slot="not-allowed">Open this page over HTTPS to install.</span>
+          </esp-web-install-button>
+        </p>
+        <p class="note">Installing erases what was on the board. Wi-Fi comes next, in the same window.</p>
+      </div></li>
+    </ol>
+    <p class="after">When it finishes, click <strong>Next</strong> and enter your Wi-Fi. The panel then shows a code to scan, and you pick your team. Every step is in <a href="https://docs.gameday-scoreboard.com/diy/install/">Install the firmware</a>.</p>
     <script>
       // The board picks the build. Each board has one build; setup on the
       // panel's page asks which panels it drives.
@@ -140,17 +238,27 @@
         // Android's Chrome can have serial too, but the controller plugs into a computer.
         const usb = "serial" in navigator && !/Android/.test(navigator.userAgent);
         document.getElementById("no-usb").hidden = usb;
+        const copy = document.getElementById("copy-link");
+        copy.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText("https://install.gameday-scoreboard.com/#install");
+            copy.textContent = "Copied";
+          } catch {
+            copy.textContent = "install.gameday-scoreboard.com";
+          }
+        });
         // What to do once a board is picked, or why Install isn't there.
         let picked = "";
         const tell = () => {
           if (!picked) return;
           const ready = !!customElements.get("esp-web-install-button");
-          document.getElementById("install").hidden = !usb || !ready;
+          document.getElementById("install-button").hidden = !usb || !ready;
           hint.textContent = !usb ? `${picked} picked. Installing it needs Chrome or Edge on a computer.`
             : installerMissing ? `${picked} picked, but the installer didn't load. Check your connection and any ad blocker, then reload this page.`
             : !ready ? `${picked} picked. Loading the installer...`
             : `${picked} picked. Plug the controller into this computer over USB, then click Install.`;
         };
+        hint.textContent = "Pick your board first.";
         document.addEventListener("installerfailed", tell);
         customElements.whenDefined("esp-web-install-button").then(tell);
         boards.forEach((b) => b.addEventListener("click", () => {
@@ -164,34 +272,21 @@
         }));
       })();
     </script>
-    <p class="note">The Waveshare build is for the <a href="https://www.waveshare.com/esp32-s3-rgb-matrix.htm">ESP32-S3-RGB-Matrix</a> board only. The MoonHub75 build fits any ESP32-S3 HUB75 controller on the <a href="https://github.com/MoonModules/Hardware/tree/main/MOONHUB75">MoonHub75</a> pinout with 16MB flash and octal PSRAM. Using another board? See <a href="/diy/">Runs on your own panel</a>.</p>
-    <p class="note">Installing replaces whatever firmware was on the controller. WiFi comes next, in the same window.</p>
-  </div>
-
-  <div class="card">
-    <h2>2. Join WiFi</h2>
-    <p>When the install finishes, click <strong>Next</strong>. The controller restarts, and within about half a minute the same window asks for your WiFi: pick your network and enter the password. If you skip it, the panel starts a hotspot named <code>Game Day</code> plus six letters and numbers, like <code>Game Day 2f6a70</code>, and shows the name on screen; join it and a setup page opens.</p>
-  </div>
-
-  <div class="card">
-    <h2>3. Pick your team</h2>
-    <p>Once it's online, the panel shows <strong>Scan to pick a team</strong> and a QR code. Scan it with your phone's camera to open the panel's own page. If the code is gone, or you want the page on a computer, hold the button on top of the scoreboard (on a board you built, its <strong>BOOT</strong> button) for about 1.5 seconds and let go: for 20 seconds the panel shows the code again and the page's address, like <code>gameday-2f6a70.local</code>, with a numeric one to type if that doesn't open.</p>
-    <p>The page opens setup by itself. Pick <strong>Quick start</strong> or <strong>Make it yours</strong>; on a board you built, it first asks <strong>Which panels does it drive?</strong>, so click the picture that matches your panels. Setup finds your home teams and picks what the panel is for. To do it by hand instead, tap <strong>Skip setup</strong> and use these steps:</p>
-    <ol>
-      <li>On the <strong>Teams</strong> tab, tap <strong>Add a team</strong>, then a sport, a league and your team, or type its name in the search box. The <strong>On now</strong> tab adds a team that's playing now. One favorite follows one team; add more and the panel takes turns.</li>
-      <li>Wrong panel size? On the <strong>Device</strong> tab, open <strong>Panel size</strong> and click the picture that matches. Go by the total size: it doesn't matter how many panels make it. The panel restarts with it.</li>
-      <li>The timezone follows the phone or computer you opened the page on, so kickoff times read right without setting anything.</li>
-      <li>Optional: the ticker parts, opponent celebrations, more favorites up to 16 (the first four on a <a href="https://docs.gameday-scoreboard.com/using/remote/">WiZmote remote</a>), or <strong>Live games</strong>, which follows a random game in progress in the leagues you pick.</li>
-    </ol>
-    <p class="note">The panel shows the next game with the line, TV network and start time, switches to the live board at the start, celebrates scores, and lingers on the final. The page mirrors it, lists each favorite's next game, and updates the firmware when a new version is out, by itself if you turn that on. The panel gets its scores from ESPN by itself. No Home Assistant needed, though the device does show up there if you want it.</p>
-  </div>
-
-  <footer>
-    Source, issues and the YAML for building it yourself: <a href="https://github.com/gameday-scoreboard/gameday-scoreboard">gameday-scoreboard/gameday-scoreboard</a>.
-    Built on <a href="https://github.com/pavlov-net/hub75-studio">hub75-studio</a> and ESPHome.
-    <br>
-    <a href="https://app.gameday-scoreboard.com/setup/">Setup</a> &middot; <a href="/changelog/">What's new</a> &middot; <a href="/privacy/">Privacy</a> &middot; <a href="/support/">Support</a> &middot; <a href="https://discord.gg/zvCpKDwKab">Discord</a> &middot; <a href="https://support.gameday-scoreboard.com/claim">Returns and warranty</a> &middot; <a href="https://docs.gameday-scoreboard.com/fcc/">Safety and FCC</a>
-  </footer>
+  </section>
 </main>
+<footer><div class="wrap">
+  <div class="links">
+    <a href="https://app.gameday-scoreboard.com/setup/">Setup</a>
+    <a href="/changelog/">What's new</a>
+    <a href="/privacy/">Privacy</a>
+    <a href="/support/">Support</a>
+    <a href="https://discord.gg/zvCpKDwKab">Discord</a>
+    <a href="https://support.gameday-scoreboard.com/claim">Returns and warranty</a>
+    <a href="https://docs.gameday-scoreboard.com/fcc/">Safety and FCC</a>
+  </div>
+  Live scores for the NFL, college football, MLB, NBA, WNBA, college basketball, women's college volleyball, NHL, men's college hockey, soccer, golf, F1 and UFC.
+  Source, issues and the YAML for building it yourself: <a href="https://github.com/gameday-scoreboard/gameday-scoreboard">gameday-scoreboard/gameday-scoreboard</a>.
+  Built on <a href="https://github.com/pavlov-net/hub75-studio">hub75-studio</a> and ESPHome.
+</div></footer>
 </body>
 </html>
