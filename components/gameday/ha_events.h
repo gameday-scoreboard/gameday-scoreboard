@@ -160,7 +160,7 @@ inline uint32_t ha_rgb(const std::string &hex) {
 // no game (not valid, or no team in it) for favorite #1, first, whose color
 // is what its team read gave ("" before that read). The play is the one the
 // sport's owners wait for, so a light set to Goal flashes for a hockey team
-// between seasons too. The caller adds the league.
+// between seasons too. With a game, or no favorite, the caller adds the league.
 inline HaEvent ha_test_event(const GameSnapshot &game, const Team *first, const std::string &first_color) {
   HaEvent e;
   e.kind = HaKind::TEST;
@@ -178,8 +178,10 @@ inline HaEvent ha_test_event(const GameSnapshot &game, const Team *first, const 
     e.team = first != nullptr ? first->abbr : "HOME";
     e.opponent = "AWAY";
     e.team_rgb = ha_rgb(first_color);
-    if (first != nullptr)
+    if (first != nullptr) {
       sport = league_sport(first->league);
+      e.league = league_key(first->league);  // the same team's, whatever a playlist plays
+    }
   }
   e.sport = ha_sport(sport);
   switch (sport) {

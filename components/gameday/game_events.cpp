@@ -174,7 +174,8 @@ void GamedayComponent::send_test_event_() {
   const GameSnapshot *g = &this->ha_game_();
   if ((!g->valid || g->team_abbr.empty()) && !this->fav_.empty() && this->fav_[0].game.valid)
     g = &this->fav_[0].game;
-  // With no game, favorite #1 and the color its team read gave.
+  // With no game, favorite #1 and the color its team read gave. Live games
+  // keeps its stand-in team's read in schedule_, not in the favorite.
   const ::espn::Team *first = nullptr;
   const std::string *color = nullptr;
   for (const auto &f : this->fav_) {
@@ -184,8 +185,11 @@ void GamedayComponent::send_test_event_() {
     color = &f.sched.team_color;
     break;
   }
+  if (color != nullptr && color->empty() && this->live_mode_() && this->schedule_.valid && this->live_team_() == first)
+    color = &this->schedule_.team_color;
   ::espn::HaEvent e = ::espn::ha_test_event(*g, first, color != nullptr ? *color : std::string());
-  e.league = this->ha_league_();
+  if (e.league.empty())
+    e.league = this->ha_league_();  // a game's league, or with no favorite what the panel can tell
   this->event_test_ha_ = this->send_game_event_(e);
   this->event_tests_++;
   this->rebuild_state_(&this->last_fields_);  // the page shows whether Home Assistant got it

@@ -1895,6 +1895,7 @@ static void test_ha_test_event() {
   CHECK_EQ(e.team, std::string("BOS"));
   CHECK_EQ(e.opponent, std::string("AWAY"));
   CHECK_EQ(e.sport, std::string("hockey"));
+  CHECK_EQ(e.league, std::string("nhl"));
   CHECK_EQ(e.play, std::string("goal"));
   CHECK_EQ(e.points, 1);
   CHECK_EQ(e.team_score, 1);
@@ -1938,6 +1939,7 @@ static void test_ha_test_event() {
   e = ha_test_event(GameSnapshot{}, nullptr, "");
   CHECK_EQ(e.team, std::string("HOME"));
   CHECK_EQ(e.opponent, std::string("AWAY"));
+  CHECK(e.league.empty());
   CHECK_EQ(e.sport, std::string("football"));
   CHECK_EQ(e.play, std::string("touchdown"));
   CHECK_EQ(e.team_score, 7);
@@ -1945,7 +1947,8 @@ static void test_ha_test_event() {
   // With a game: its sides, colors and score, and one more of its sport's play.
   GameSnapshot g = live(2, 1);
   g.sport = Sport::HOCKEY;
-  e = ha_test_event(g, &cowboys, "002a5c");
+  e = ha_test_event(g, &bruins, "fcb514");
+  CHECK(e.league.empty());  // the caller's: the league of the game it follows
   CHECK_EQ(e.team, std::string("DAL"));
   CHECK_EQ(e.opponent, std::string("PHI"));
   CHECK_EQ(e.event_id, std::string("1"));
