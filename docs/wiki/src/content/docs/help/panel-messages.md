@@ -93,6 +93,7 @@ When you join the panel's own hotspot on a phone or laptop, a page opens. On a p
 | **Wi-Fi password changed?** | The panel sees the network named below it but can't join it, most often because the password changed. | Type the new password. If it's the same as before, check the Wi-Fi security setting on your router. |
 | **Joining** and a network name | The panel is trying the network. It takes up to a minute. | Keep the page open. |
 | **Couldn't join** a network, **Check the password** | The network turned the password down, or the panel couldn't join it within a minute. | Type the password again. **Show password** shows what you type. |
+| **Not saved** | No network was picked, the name or password was too long, or the save didn't come from the panel's own page. Nothing on the panel changed. | Tap **Back to the list**, pick your network and save again. If it says it again, see [Without the app](/get-started/setup/#without-the-app-use-the-panels-hotspot). |
 | **Back on** and a network name | The panel is on your Wi-Fi again. | Tap **Open my scoreboard**, or close the page. |
 | **Look at your scoreboard** | Your phone left the panel's hotspot before the panel could answer. | Check the scoreboard: when your board is back, it's done. If it still says **Can't find** or **Can't join** your network, join the hotspot again. |
 

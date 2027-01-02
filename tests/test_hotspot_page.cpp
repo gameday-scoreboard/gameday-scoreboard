@@ -50,6 +50,8 @@ int main() {
   for (const auto &f : {off, pw, no, unknown}) {
     check(has(f, "<h1>Password for Home</h1>"), "asks for the saved network's password");
     check(has(f, "name=ssid value=\"Home\""), "sends that network's name");
+    // The panel takes a Save only from a page at the address it was sent to.
+    check(has(f, "<form action=/wifisave>"), "Save goes to the page's own address");
     check(has(f, "href=\"http://192.168.4.1/wifi?list\">Use a different network</a>"), "links to the list");
     check(!has(f, "https://") && !has(f, "src="), "the form loads nothing from outside");
   }
@@ -69,6 +71,21 @@ int main() {
   espn::hotspot_joining_page(longest, std::string(32, '"').c_str(), "gameday-2f6a70");
   check(longest.size() <= espn::HOTSPOT_PAGE_MAX, "the joining page fits its buffer");
   check(form(std::string(32, '"').c_str(), Why::DIDNT_JOIN).size() <= espn::HOTSPOT_PAGE_MAX, "so does the form");
+
+  // What the handler answers with: save, portal up, a page of a panel that
+  // lost its network. A Save goes to the Save's own check, or with the portal
+  // closed to the page of a panel that just joined, and never to the captive
+  // portal's page, whose handler saves unasked.
+  using espn::HotspotAnswer;
+  using espn::hotspot_answer;
+  check(hotspot_answer(true, true, false) == HotspotAnswer::SAVE, "a Save on a new panel's hotspot");
+  check(hotspot_answer(true, true, true) == HotspotAnswer::SAVE, "a Save in an outage");
+  check(hotspot_answer(true, false, true) == HotspotAnswer::FIX_PAGE, "a Save once the panel has joined");
+  check(hotspot_answer(true, false, false) == HotspotAnswer::SAVE, "a Save as the portal closes is refused there");
+  check(hotspot_answer(false, true, true) == HotspotAnswer::FIX_PAGE, "a page in an outage");
+  check(hotspot_answer(false, false, true) == HotspotAnswer::FIX_PAGE, "a page once the panel has joined");
+  check(hotspot_answer(false, true, false) == HotspotAnswer::PORTAL_PAGE, "a page on a new panel's hotspot");
+  check(hotspot_answer(false, false, false) == HotspotAnswer::PORTAL_PAGE, "a page as the portal closes");
 
   std::printf("%zu bytes at most\n%d checks, %d failed\n", longest.size(), checks, failures);
   return failures == 0 ? 0 : 1;

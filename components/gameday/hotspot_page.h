@@ -67,12 +67,26 @@ inline std::string hotspot_saved_page(const std::string &ssid, const std::string
 // comes back to the form with "Couldn't join <network>". The words are listed
 // in docs/wiki/src/content/docs/help/panel-messages.md.
 //
-// Links and requests name the hotspot's own address. A phone opens the page
-// under the address of its captive check, and the panel stops answering those
-// names the moment it joins.
+// Links and requests name the hotspot's own address. Save's is relative: the
+// panel takes a Save only from a page at the address it was sent to
+// (site_guard.h, sent_by_own_page).
 
 enum class FixReason : uint8_t { UNKNOWN, NOT_SEEN, JOIN_FAILS, DIDNT_JOIN };
 
+// What the hotspot's handler answers a request it took with. save: the
+// request is the page's Save. portal: the captive portal is up. fix: the
+// request is a page of a panel that lost its saved network. A Save never gets
+// PORTAL_PAGE: the captive portal's own handler would save it without asking
+// where it came from. With the portal closed a Save gets the page of a panel
+// that just joined, else SAVE, which refuses it.
+enum class HotspotAnswer : uint8_t { SAVE, FIX_PAGE, PORTAL_PAGE };
+inline HotspotAnswer hotspot_answer(bool save, bool portal, bool fix) {
+  if (save && (portal || !fix))
+    return HotspotAnswer::SAVE;
+  return fix ? HotspotAnswer::FIX_PAGE : HotspotAnswer::PORTAL_PAGE;
+}
+
+static constexpr char HOTSPOT_HOME_URL[] = "http://192.168.4.1/";
 static constexpr char HOTSPOT_FORM_URL[] = "http://192.168.4.1/wifi";
 static constexpr char HOTSPOT_LIST_URL[] = "http://192.168.4.1/wifi?list";
 static constexpr char HOTSPOT_TRY_URL[] = "http://192.168.4.1/wifitry";
@@ -108,7 +122,7 @@ template<typename Str> inline void hotspot_fix_form(Str &p, const char *ssid, Fi
   }
   p += "<h1>Password for ";
   hotspot_html_escape(p, ssid);
-  p += "</h1><form action=\"http://192.168.4.1/wifisave\"><input type=hidden name=ssid value=\"";
+  p += "</h1><form action=/wifisave><input type=hidden name=ssid value=\"";
   hotspot_html_escape(p, ssid);
   p += "\"><input type=password name=psk maxlength=64 aria-label=\"Wi-Fi password\" autocapitalize=none "
        "autocorrect=off autocomplete=off><label><input type=checkbox "

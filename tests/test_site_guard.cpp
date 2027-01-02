@@ -63,6 +63,49 @@ int main() {
   const std::string longest = std::string(63, 'a') + ":65535";
   check(host_is_panel(longest.c_str(), NAME) && longest.size() < kHostMax, "the longest one-word name fits");
 
+  // A Save is taken from a page at the address it was sent to. Host and Referer
+  // are written as Safari and Chrome send them from the hotspot page.
+  struct Sent {
+    const char *host, *referer;
+  };
+  for (const Sent &yes : {Sent{"192.168.4.1", "http://192.168.4.1/"},
+                          Sent{"192.168.4.1", "http://192.168.4.1/wifi?list"},
+                          Sent{"192.168.4.1", "http://192.168.4.1/wifisave?ssid=Home&psk=wrong"},
+                          Sent{"gameday-2f6a70.local", "http://gameday-2f6a70.local/"},
+                          Sent{"Gameday-2F6A70.local", "HTTP://gameday-2f6a70.LOCAL/wifi"},
+                          Sent{"192.168.4.1:8080", "http://192.168.4.1:8080/"},
+                          // The page's address alone, as a strict referrer policy sends it
+                          Sent{"192.168.4.1", "http://192.168.4.1"}})
+    check(sent_by_own_page(yes.host, yes.referer), std::string("the panel's own page: ") + yes.referer);
+  for (const Sent &no : {Sent{"192.168.4.1", "http://example.com/"},
+                         Sent{"192.168.4.1", "https://example.com/"},
+                         // A link marked noreferrer, an https page, an address typed in
+                         Sent{"192.168.4.1", ""},
+                         // The panel's address inside somebody else's
+                         Sent{"192.168.4.1", "http://192.168.4.1.example.com/"},
+                         Sent{"192.168.4.1", "http://192.168.4.1@example.com/"},
+                         Sent{"192.168.4.1", "http://192.168.4.10/"},
+                         Sent{"192.168.4.1", "http://192.168.4.1:8080/"},
+                         Sent{"192.168.4.1", "http://example.com/http://192.168.4.1/"},
+                         Sent{"192.168.4.1", "http://192.168.4.1?x"},
+                         Sent{"192.168.4.1", "https://192.168.4.1/"},
+                         Sent{"192.168.4.1", "192.168.4.1/"},
+                         // Another of the panel's addresses is still another page's
+                         Sent{"192.168.4.1", "http://gameday-2f6a70.local/"},
+                         // No Host: nothing to compare with
+                         Sent{"", "http://192.168.4.1/"},
+                         Sent{"", "http:///"}})
+    check(!sent_by_own_page(no.host, no.referer), std::string("not the panel's own page: ") + no.referer);
+  check(!sent_by_own_page("192.168.4.1", nullptr) && !sent_by_own_page(nullptr, "http://192.168.4.1/"),
+        "no Referer, or no Host");
+  // A Referer cut to the buffer it is read into still shows the character
+  // after the widest Host the panel reads.
+  const std::string widest(kHostMax - 1, 'a');
+  const std::string cut = ("http://" + widest + "/wifisave?ssid=Home&psk=12345678").substr(0, kRefererMax - 1);
+  check(cut.back() == '/' && sent_by_own_page(widest.c_str(), cut.c_str()), "a long Referer cut to fit");
+  const std::string longer = ("http://" + widest + "a/wifisave").substr(0, kRefererMax - 1);
+  check(!sent_by_own_page(widest.c_str(), longer.c_str()), "a longer name cut to fit is still another name");
+
   printf("site_guard: %d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }

@@ -1,0 +1,1 @@
+- fix: 🔒 The setup hotspot takes a Wi-Fi network only from its own setup page, so a website open on your phone can't save one
