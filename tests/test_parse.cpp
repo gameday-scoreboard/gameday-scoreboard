@@ -1885,6 +1885,87 @@ static void test_ha_events_after_correction() {
   CHECK_EQ(kinds(two.update(live(2, 0), ha_ctx(120))), std::string("score"));
 }
 
+// "Send a test event" (ha_test_event): the play an owner's automation waits
+// for in their sport, in their team's color, with a game or without one.
+static void test_ha_test_event() {
+  // A hockey favorite between games: a goal, in the color its team read gave.
+  const Team bruins{League::NHL, 1, "BOS", "Boston Bruins", 0};
+  HaEvent e = ha_test_event(GameSnapshot{}, &bruins, "fcb514");
+  CHECK_EQ(ha_kind_name(e.kind), std::string("test"));
+  CHECK_EQ(e.team, std::string("BOS"));
+  CHECK_EQ(e.opponent, std::string("AWAY"));
+  CHECK_EQ(e.sport, std::string("hockey"));
+  CHECK_EQ(e.league, std::string("nhl"));
+  CHECK_EQ(e.play, std::string("goal"));
+  CHECK_EQ(e.points, 1);
+  CHECK_EQ(e.team_score, 1);
+  CHECK_EQ(e.opponent_score, 0);
+  CHECK_EQ(e.team_rgb, (uint32_t) 0xFCB514);
+  CHECK_EQ(e.opponent_rgb, (uint32_t) 0xFFFFFF);  // nobody's color: there is no other side
+  CHECK(e.my_team);
+  CHECK(e.event_id.empty());
+  // The other sports' favorites, each with its own play.
+  const Team yankees{League::MLB, 10, "NYY", "New York Yankees", 0};
+  e = ha_test_event(GameSnapshot{}, &yankees, "132448");
+  CHECK_EQ(e.play, std::string("home_run"));
+  CHECK_EQ(e.team_score, 1);
+  CHECK_EQ(e.team_rgb, (uint32_t) 0x132448);
+  const Team celtics{League::NBA, 2, "BOS", "Boston Celtics", 0};
+  e = ha_test_event(GameSnapshot{}, &celtics, "008348");
+  CHECK_EQ(e.sport, std::string("basketball"));
+  CHECK_EQ(e.play, std::string("score"));
+  CHECK_EQ(e.team_score, 3);
+  const Team wildcats{League::WCVB, 2000, "ACU", "Abilene Christian Wildcats", 0};
+  e = ha_test_event(GameSnapshot{}, &wildcats, "4e2683");
+  CHECK_EQ(e.play, std::string("set"));
+  CHECK_EQ(e.team_score, 1);
+  const Team cowboys{League::NFL, 6, "DAL", "Dallas Cowboys", 0};
+  e = ha_test_event(GameSnapshot{}, &cowboys, "002a5c");
+  CHECK_EQ(e.play, std::string("touchdown"));
+  CHECK_EQ(e.team_score, 7);
+  CHECK_EQ(e.team_rgb, (uint32_t) 0x002A5C);
+  // Before the team's first read there is no color yet: white.
+  e = ha_test_event(GameSnapshot{}, &bruins, "");
+  CHECK_EQ(e.play, std::string("goal"));
+  CHECK_EQ(e.team_rgb, (uint32_t) 0xFFFFFF);
+  // A game that isn't valid, or has no team in it, is no game.
+  GameSnapshot blank = live(3, 1);
+  blank.team_abbr.clear();
+  e = ha_test_event(blank, &bruins, "fcb514");
+  CHECK_EQ(e.team, std::string("BOS"));
+  CHECK_EQ(e.play, std::string("goal"));
+  CHECK_EQ(e.team_score, 1);
+  // No favorite either: a made-up football side.
+  e = ha_test_event(GameSnapshot{}, nullptr, "");
+  CHECK_EQ(e.team, std::string("HOME"));
+  CHECK_EQ(e.opponent, std::string("AWAY"));
+  CHECK(e.league.empty());
+  CHECK_EQ(e.sport, std::string("football"));
+  CHECK_EQ(e.play, std::string("touchdown"));
+  CHECK_EQ(e.team_score, 7);
+  CHECK_EQ(e.team_rgb, (uint32_t) 0xFFFFFF);
+  // With a game: its sides, colors and score, and one more of its sport's play.
+  GameSnapshot g = live(2, 1);
+  g.sport = Sport::HOCKEY;
+  e = ha_test_event(g, &bruins, "fcb514");
+  CHECK(e.league.empty());  // the caller's: the league of the game it follows
+  CHECK_EQ(e.team, std::string("DAL"));
+  CHECK_EQ(e.opponent, std::string("PHI"));
+  CHECK_EQ(e.event_id, std::string("1"));
+  CHECK_EQ(e.sport, std::string("hockey"));
+  CHECK_EQ(e.play, std::string("goal"));
+  CHECK_EQ(e.team_score, 3);
+  CHECK_EQ(e.opponent_score, 1);
+  CHECK_EQ(e.team_rgb, (uint32_t) 0x002A5C);
+  CHECK_EQ(e.opponent_rgb, (uint32_t) 0x004C54);
+  // Before the start the scores on the card mean nothing: from 0-0.
+  g = live(9, 9, GameState::PRE);
+  e = ha_test_event(g, nullptr, "");
+  CHECK_EQ(e.play, std::string("touchdown"));
+  CHECK_EQ(e.team_score, 7);
+  CHECK_EQ(e.opponent_score, 0);
+}
+
 // The fields Home Assistant and the webhook get, and the sensors' words.
 static void test_ha_fields() {
   HaTracker t;
@@ -17266,6 +17347,7 @@ int main() {
   test_ha_events_stale();
   test_ha_events_after_correction();
   test_ha_fields();
+  test_ha_test_event();
   test_line_score();
   test_game_leaders();
   test_leaders_book();

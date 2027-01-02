@@ -1,0 +1,2 @@
+- try: Follow only a team whose season is over, with no next game listed yet, and press **Send a test event** with the score lights blueprint set up. The lights flash in that team's color.
+- bench: In Live games with nothing live and a first favorite with no next game, the test event's webhook post carries that team's play and color.
