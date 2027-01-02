@@ -1432,7 +1432,8 @@ void test_parse_set() {
   // The F1 page's settings
   SCHECK(parse_set("f1scenes", "battle,track", op, kFavMax) && op.kind == SetKind::F1_SCENES && op.mask == 0x05,
          "f1scenes in any order");
-  SCHECK(parse_set("f1scenes", "track,ribbon,battle,driver", op, kFavMax) && op.mask == 0x0F, "f1scenes all four");
+  SCHECK(parse_set("f1scenes", "track,ribbon,battle,driver", op, kFavMax) && op.mask == 0x0F, "f1scenes the first four");
+  SCHECK(parse_set("f1scenes", "fly,track,ribbon,battle,driver", op, kFavMax) && op.mask == 0x1F, "f1scenes all five");
   SCHECK(!parse_set("f1scenes", "", op, kFavMax), "f1scenes needs at least one scene");
   SCHECK(!parse_set("f1scenes", "track,track", op, kFavMax), "f1scenes refuses a repeat");
   SCHECK(!parse_set("f1scenes", "track,", op, kFavMax), "f1scenes refuses a missing word");

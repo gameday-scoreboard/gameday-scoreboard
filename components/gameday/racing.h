@@ -1051,7 +1051,8 @@ inline void f1_apply_stat(F1Race &r, uint32_t id, const F1Stat &s, uint32_t now_
 // it would be the longest unread every time, and a cut ends the round.
 inline uint8_t f1_pick_reads(const F1Race &r, uint8_t scenes, int follow, uint32_t now_ms, uint32_t *ids,
                              uint8_t max, uint32_t cut_id = 0) {
-  const bool all = (scenes & ((1 << (uint8_t) F1Scene::TRACK) | (1 << (uint8_t) F1Scene::RIBBON))) != 0;
+  const bool all = (scenes & ((1 << (uint8_t) F1Scene::TRACK) | (1 << (uint8_t) F1Scene::RIBBON) |
+                              (1 << (uint8_t) F1Scene::FLY))) != 0;
   const bool battle = (scenes & (1 << (uint8_t) F1Scene::BATTLE)) != 0 && f1_racing(r.kind);
   const bool driver = (scenes & (1 << (uint8_t) F1Scene::DRIVER)) != 0;
   uint32_t score[kF1Cars]{};
@@ -1123,6 +1124,10 @@ inline bool f1_scene_fits(const F1Race &r, F1Scene s, int follow) {
   switch (s) {
     case F1Scene::TRACK:
       return f1_racing(r.kind) && live && r.lap >= 1;
+    // Not past the flag: ESPN keeps the race "in" with no new lap, and a
+    // road that has stopped is no picture
+    case F1Scene::FLY:
+      return f1_racing(r.kind) && live && r.lap >= 1 && r.flag != F1Flag::CHECKER;
     case F1Scene::RIBBON:
       for (uint8_t i = 1; i < r.n; i++)
         if (f1_gap(r, i) >= 0)

@@ -502,7 +502,7 @@ static void draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms)
     in.now_ms = now_ms;
     in.live = true;
     in.session = "RACE";
-    static const char *const kNames[] = {"track", "ribbon", "battle", "driver", "order"};
+    static const char *const kNames[] = {"track", "ribbon", "battle", "driver", "fly", "order"};
     for (uint8_t s = 0; s <= (uint8_t) F1Scene::COUNT; s++) {
       d.scene = (F1Scene) s;
       f1_page_draw(f, in, ps[z]);
@@ -1538,6 +1538,8 @@ static void test_director() {
   f1_direct(d, r, all, true, 4, 1000 + 3 * kF1SceneMs);
   CHECK(d.scene == F1Scene::DRIVER);
   f1_direct(d, r, all, true, 4, 1000 + 4 * kF1SceneMs);
+  CHECK(d.scene == F1Scene::FLY);
+  f1_direct(d, r, all, true, 4, 1000 + 5 * kF1SceneMs);
   CHECK(d.scene == F1Scene::TRACK);
   // No followed driver: your driver is skipped
   F1Director d2;

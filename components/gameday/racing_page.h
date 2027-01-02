@@ -442,6 +442,12 @@ struct F1PageState {
   F1Glide car[kF1Cars]{};
   F1TrackFit fit{};
   uint32_t frame{0};
+  // Fly the track's camera: the car it is about, whether it has dropped
+  // behind the car chasing that one, and how far back along the lap it sits
+  uint32_t fly_id{0};
+  bool fly_chase{false};
+  float fly_off{0};
+  uint32_t fly_ms{0};  // when it last drew, 0 before it has
   // Your driver: the place last drawn, and a gain or loss to flash
   uint32_t drv_id{0};
   uint8_t drv_pos{0};
@@ -548,6 +554,54 @@ inline float f1_target(const F1Race &r, uint8_t i, float lead, float &behind_s) 
   return lead - behind_s / lap_s;
 }
 
+// Puts the glides in running order before any is reset for a new car. A
+// newcomer can take the old spot of a car still needed further back.
+inline void f1_glides_sort(const F1Race &r, F1PageState &ps) {
+  for (uint8_t i = 0; i < r.n; i++) {
+    if (ps.car[i].id == r.car[i].id)
+      continue;
+    for (F1Glide &g : ps.car) {
+      if (g.id == r.car[i].id) {
+        std::swap(ps.car[i], g);
+        break;
+      }
+    }
+  }
+  for (uint8_t i = r.n; i < kF1Cars && ps.car[i].id != 0; i++)
+    ps.car[i] = F1Glide{};
+}
+
+// How far round the lap the leader is, 0 to 1, from the lap's start and its
+// length. ESPN's lap number can be tens of seconds late; until it comes the
+// estimate holds just short of the line, or with `ease` runs at full speed
+// to 97% of the lap and then slows into the line without ever stopping, for
+// a scene where a car that stops is the whole picture.
+inline float f1_lead(const F1Race &r, uint32_t now_ms, bool ease = false) {
+  if (r.state != F1State::IN || r.lap_ms == 0 || r.lap_len_ms == 0)
+    return 0;
+  const float u = (float) (now_ms - r.lap_ms) / (float) r.lap_len_ms;
+  if (u < 0)
+    return 0;
+  if (!ease)
+    return u > 0.985f ? 0.985f : u;
+  // past 97%: the same speed where the two meet, then always slower, toward 99.9%
+  const float x = u - 0.97f, room = 0.029f;
+  return x <= 0 ? u : 0.97f + room * x / (x + room);
+}
+
+// Moves a car's glide toward a new read's spot, `rate` of the way a frame:
+// over a few frames, not in one jump, the short way round the lap. A car not
+// drawn yet, or more than a quarter lap off, goes straight there.
+inline void f1_glide_to(F1Glide &g, float target, float rate) {
+  float d = target - g.frac;
+  d -= std::floor(d + 0.5f);
+  if (g.frac < 0 || std::fabs(d) > 0.25f)
+    g.frac = target;
+  else
+    g.frac += d * rate;
+  g.frac -= std::floor(g.frac);  // back over the start line it would go under 0, which means not drawn yet
+}
+
 // How far apart two spots are: the larger of across and down.
 inline int f1_apart(int x0, int y0, int x1, int y1) {
   const int dx = x0 > x1 ? x0 - x1 : x1 - x0, dy = y0 > y1 ? y0 - y1 : y1 - y0;
@@ -623,25 +677,8 @@ inline void f1_track_map(F1Frame &f, const F1PageIn &in, F1PageState &ps, bool t
   else
     f1_px(f, sx, sy, kF1Grey);
   // The leader's place on its lap
-  float lead = 0;
-  if (r.state == F1State::IN && r.lap_ms != 0 && r.lap_len_ms > 0) {
-    lead = (float) (in.now_ms - r.lap_ms) / (float) r.lap_len_ms;
-    lead = lead < 0 ? 0 : (lead > 0.985f ? 0.985f : lead);
-  }
-  // Put the glides in running order before resetting any for new cars.
-  // A newcomer can take the old spot of a car we still need further back.
-  for (uint8_t i = 0; i < r.n; i++) {
-    if (ps.car[i].id == r.car[i].id)
-      continue;
-    for (F1Glide &g : ps.car) {
-      if (g.id == r.car[i].id) {
-        std::swap(ps.car[i], g);
-        break;
-      }
-    }
-  }
-  for (uint8_t i = r.n; i < kF1Cars && ps.car[i].id != 0; i++)
-    ps.car[i] = F1Glide{};
+  const float lead = f1_lead(r, in.now_ms);
+  f1_glides_sort(r, ps);
   float behind = 0;
   const bool step = ps.frame % 2 == 0;
   int lx[kF1Cars], ly[kF1Cars];  // each car's spot on the racing line
@@ -655,14 +692,7 @@ inline void f1_track_map(F1Frame &f, const F1PageIn &in, F1PageState &ps, bool t
     }
     if (c.out)
       continue;
-    // Glide: a new read moves the dot over a few frames, not in one jump
-    float d = target - g.frac;
-    d -= std::floor(d + 0.5f);
-    if (g.frac < 0 || std::fabs(d) > 0.25f)
-      g.frac = target;
-    else
-      g.frac += d * 0.35f;
-    g.frac -= std::floor(g.frac);  // back over the start line it would go under 0, which means not drawn yet
+    f1_glide_to(g, target, 0.35f);
     ps.fit.at(g.frac, lx[i], ly[i]);
   }
   // Side by side: from the front, a car on top of the car ahead steps off
@@ -1293,6 +1323,9 @@ inline void f1_next_screen(F1Frame &f, const F1PageIn &in) {
   }
 }
 
+// Fly the track (racing_fly.h, included at the end of this file)
+inline void f1_fly_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps);
+
 }  // namespace detail
 
 // Draws one frame. The page calls this a few times a second; ps carries the
@@ -1331,6 +1364,9 @@ inline F1Screen f1_draw(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
     case F1Scene::DRIVER:
       detail::f1_driver_scene(f, in, ps);
       return F1Screen::SCENE;
+    case F1Scene::FLY:
+      detail::f1_fly_scene(f, in, ps);
+      return F1Screen::SCENE;
     default:
       detail::f1_order_screen(f, in);
       return F1Screen::ORDER;
@@ -1342,3 +1378,5 @@ inline F1Screen f1_draw(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC pop_options
 #endif
+
+#include "racing_fly.h"

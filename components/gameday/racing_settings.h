@@ -16,11 +16,20 @@ namespace espn {
 
 // The scenes, in the order Director takes them and the device page lists
 // them. COUNT is none: the page shows the running order.
-enum class F1Scene : uint8_t { TRACK, RIBBON, BATTLE, DRIVER, COUNT };
-constexpr uint8_t kF1AllScenes = 0x0F;
-inline constexpr const char *kF1SceneKeys[] = {"track", "ribbon", "battle", "driver"};
+enum class F1Scene : uint8_t { TRACK, RIBBON, BATTLE, DRIVER, FLY, COUNT };
+constexpr uint8_t kF1AllScenes = 0x1F;
+// The scenes every panel had before Fly the track (load_f1_ adds it once to a panel that still has them all)
+constexpr uint8_t kF1FirstScenes = 0x0F;
+// The scenes a panel saved before Fly the track shows now: the scene joins
+// a panel that still had every older one, once (`offered` is the saved mark
+// that it has been), and a panel whose owner turned a scene off keeps its pick.
+inline uint8_t f1_offer_fly(uint8_t scenes, uint8_t offered) {
+  return offered != 1 && scenes == kF1FirstScenes ? kF1AllScenes : scenes;
+}
+constexpr uint32_t kF1FlyFrameMs = 66;  // Fly the track moves: 15 frames a second
+inline constexpr const char *kF1SceneKeys[] = {"track", "ribbon", "battle", "driver", "fly"};
 
-inline const char *f1_scene_key(F1Scene s) { return (uint8_t) s < 4 ? kF1SceneKeys[(uint8_t) s] : ""; }
+inline const char *f1_scene_key(F1Scene s) { return s < F1Scene::COUNT ? kF1SceneKeys[(uint8_t) s] : ""; }
 
 // ---- Settings --------------------------------------------------------------
 
@@ -30,7 +39,7 @@ inline uint8_t f1_scenes_from(const char *s) {
   return scene_bits_from(s, kF1SceneKeys, (uint8_t) F1Scene::COUNT);
 }
 
-// The scene bits as "track,ribbon,battle,driver", in that order.
+// The scene bits as "track,ribbon,battle,driver,fly", in that order.
 inline void f1_scenes_text(uint8_t bits, char *out, size_t n) {
   scene_bits_text(bits, kF1SceneKeys, (uint8_t) F1Scene::COUNT, out, n);
 }

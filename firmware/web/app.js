@@ -781,8 +781,9 @@ const homeColleges = (state) => {
           <div class="ctl"><label>Gap ribbon<small>The whole field on one line, spaced by the gap to the leader.</small></label><button class="sw" data-f1="ribbon" aria-label="Gap ribbon"></button></div>
           <div class="ctl"><label>Battle cam<small>The closest fight in the top 10, and whether the gap is closing.</small></label><button class="sw" data-f1="battle" aria-label="Battle cam"></button></div>
           <div class="ctl"><label>Your driver<small>Your driver's place and the cars either side, with the gap to each.</small></label><button class="sw" data-f1="driver" aria-label="Your driver"></button></div>
+          <div class="ctl"><label>Fly the track<small>A camera car behind your driver, or the leader, as they drive the circuit.</small></label><button class="sw" data-f1="fly" aria-label="Fly the track"></button></div>
           <div class="ctl"><label>Moments<small>Lights out, overtakes at the front and the checkered flag with the podium cut in when they happen.</small></label><button class="sw" data-set="f1moments" aria-label="Moments"></button></div>
-          <div class="ctl"><label for="f1Driver">Follow<small id="f1DriverHint">The driver Your driver shows and overtakes are told for.</small></label><select id="f1Driver"></select></div>
+          <div class="ctl"><label for="f1Driver">Follow<small id="f1DriverHint">The driver Your driver shows, Fly the track rides behind and overtakes are told for.</small></label><select id="f1Driver"></select></div>
           <p class="hint" id="f1Status"></p>
         </div>
       </div>
@@ -4464,7 +4465,7 @@ const homeColleges = (state) => {
   // ---- the F1 page (components/gameday/racing.h) ------------------------
   // The scenes in the panel's order (racing_settings.h f1_scenes_text), so
   // what is posted reads back the same.
-  const F1_SCENES = ["track", "ribbon", "battle", "driver"];
+  const F1_SCENES = ["track", "ribbon", "battle", "driver", "fly"];
   const f1Picked = () => (S && S.f1scenes ? S.f1scenes.split(",").filter(Boolean) : []);
   document.querySelectorAll(".sw[data-f1]").forEach((sw) => {
     sw.setAttribute("role", "switch");
@@ -4506,7 +4507,7 @@ const homeColleges = (state) => {
     $("#f1ScenesHint").textContent = big ? "Pick how the F1 page looks on this screen." : "Pick the scenes the F1 page shows. One stays on screen; two or more take turns.";
     if (big && document.activeElement !== f1Look) f1Look.value = String(S.f1look || 0);
     $("#f1DriverHint").textContent = big
-      ? "The driver the big track's line is about and overtakes are told for." : "The driver Your driver shows and overtakes are told for.";
+      ? "The driver the big track's line is about and overtakes are told for." : "The driver Your driver shows, Fly the track rides behind and overtakes are told for.";
     document.querySelectorAll(".sw[data-f1]").forEach((sw) => {
       setOn(sw, picked.includes(sw.dataset.f1), "aria-checked");
       sw.closest(".ctl").hidden = big;
