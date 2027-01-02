@@ -1,1 +1,0 @@
-- fix: 🔖 **Your own address**: the page opens an address that works when another page removed the one you just saved, and waits for the panel after a restored backup
