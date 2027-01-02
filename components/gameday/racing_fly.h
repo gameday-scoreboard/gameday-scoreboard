@@ -178,23 +178,36 @@ inline void f1_fly_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   }
   const int me = in.follow > 0 && in.follow < r.n && !r.car[in.follow].out ? in.follow : 0;
   // The camera car rides behind its driver, or behind the car chasing
-  // them when that one is close, so a fight for the place is in the picture
-  int seat = me;
-  if (me + 1 < r.n && !r.car[me + 1].out) {
-    float back = frac[me] - frac[me + 1];
+  // them when that one is close, so a fight for the place is in the picture.
+  // Only on gaps ESPN gave: a car with none is drawn a second back whatever
+  // the truth. It takes the seat inside kFlyChase and gives it up a third
+  // further out, and moves between the two over a second, not in a frame.
+  float back = 0;
+  bool near = false;
+  if (me + 1 < r.n && !r.car[me + 1].out && f1_gap(r, (uint8_t) (me + 1)) >= 0 &&
+      (me == 0 || f1_gap(r, (uint8_t) me) >= 0)) {
+    back = frac[me] - frac[me + 1];
     back = (back - std::floor(back + 0.5f)) * kFlyLap;  // the short way round, over the line too
-    if (back > 0 && back < kFlyChase)
-      seat = me + 1;
+    near = back > 0 && back < kFlyChase * (ps.fly_chase ? 1.3f : 1.0f);
   }
+  const float off = near ? back / kFlyLap : 0;
+  if (ps.fly_id != r.car[me].id) {
+    ps.fly_id = r.car[me].id;
+    ps.fly_off = off;
+  } else {
+    ps.fly_off += (off - ps.fly_off) * kFlyGlide;
+  }
+  ps.fly_chase = near;
+  const float seat = frac[me] - ps.fly_off;  // where on the lap the camera's car is
   FlyCam c;
-  lap.at(frac[seat] - kFlyBack / kFlyLap, c.x, c.y);
+  lap.at(seat - kFlyBack / kFlyLap, c.x, c.y);
   // It looks mostly at its car and a little up the road, so the car stays
   // in the picture round a hairpin and the corner still comes into view
   float hx = 0, hy = 0;
   const float look[2][2] = {{0, 0.7f}, {kFlyAhead / kFlyLap, 0.3f}};
   for (const auto &l : look) {
     float ax, ay;
-    lap.at(frac[seat] + l[0], ax, ay);
+    lap.at(seat + l[0], ax, ay);
     const float dx = ax - c.x, dy = ay - c.y, dl = std::sqrt(dx * dx + dy * dy);
     if (dl > 1e-4f) {
       hx += dx / dl * l[1];

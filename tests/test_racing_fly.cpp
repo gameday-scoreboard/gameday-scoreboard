@@ -234,7 +234,9 @@ static void test_late_lap() {
   }
   CHECK(frames > 2000);
   CHECK_EQ(stopped, 0);
-  CHECK(was > 0.9f && was < 1.0f);  // and it hasn't gone over the line by itself
+  CHECK(was > 0.97f && was < 1.0f);  // and it hasn't gone over the line by itself
+  // at full speed until the last stretch of the lap, every lap
+  CHECK(std::fabs(espn::detail::f1_lead(p.r, 1000 + 81000, true) - 0.9f) < 1e-5f);
   // the map's own estimate is as it was: held short of the line
   CHECK(std::fabs(espn::detail::f1_lead(p.r, p.in.now_ms) - 0.985f) < 1e-6f);
 }
@@ -253,6 +255,46 @@ static void test_chase() {
   CHECK(close.count(f1_on_black(0x00FF00)) >= 6);  // the second car, green, is in the picture
   CHECK(close.count(f1_on_black(0xFF0000)) >= 2);  // and so is the leader it is chasing
   CHECK(close.has("C00") && close.has("C01"));
+  // A car with no gap from ESPN (lapped, or just after a stop) is drawn a
+  // second back whatever the truth: it doesn't get the camera
+  Page lapped(128, 64, 2, 800);
+  lapped.in.now_ms = 31000;
+  lapped.r.car[1].gap_ms = -1;
+  lapped.r.car[1].down = 1;
+  lapped.draw();
+  CHECK(!lapped.ps.fly_chase);
+  CHECK(lapped.count(f1_on_black(0x00FF00)) < 6);
+  // The camera moves back over a few frames, and holds its seat while the
+  // gap wobbles round the edge
+  Page p(128, 64, 2, 4000);
+  for (uint32_t t = 0; t < 2000; t += 66) {
+    p.in.now_ms = 31000 + t;
+    p.draw();
+  }
+  CHECK(!p.ps.fly_chase && p.ps.fly_off == 0);
+  p.r.car[1].gap_ms = 800;
+  float was = 0, jump = 0;
+  for (uint32_t t = 0; t < 5000; t += 66) {
+    p.in.now_ms += 66;
+    p.draw();
+    jump = std::fmax(jump, p.ps.fly_off - was);
+    was = p.ps.fly_off;
+  }
+  CHECK(p.ps.fly_chase);
+  CHECK(std::fabs(p.ps.fly_off - 800.0f / 90000.0f) < 0.0005f);
+  CHECK(jump > 0 && jump < 0.006f);  // it takes the seat 0.033 of a lap back, and never gets there in one frame
+  p.r.car[1].gap_ms = 3500;   // 35 units: past where it takes the seat, inside where it gives it up
+  for (uint32_t t = 0; t < 5000; t += 66) {
+    p.in.now_ms += 66;
+    p.draw();
+  }
+  CHECK(p.ps.fly_chase);
+  p.r.car[1].gap_ms = 4500;
+  for (uint32_t t = 0; t < 5000; t += 66) {
+    p.in.now_ms += 66;
+    p.draw();
+  }
+  CHECK(!p.ps.fly_chase && p.ps.fly_off < 0.0005f);
 }
 
 // A new read's gap moves a car over a few frames, not in one jump.

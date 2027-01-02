@@ -442,6 +442,11 @@ struct F1PageState {
   F1Glide car[kF1Cars]{};
   F1TrackFit fit{};
   uint32_t frame{0};
+  // Fly the track's camera: the car it is about, whether it has dropped
+  // behind the car chasing that one, and how far back along the lap it sits
+  uint32_t fly_id{0};
+  bool fly_chase{false};
+  float fly_off{0};
   // Your driver: the place last drawn, and a gain or loss to flash
   uint32_t drv_id{0};
   uint8_t drv_pos{0};
@@ -567,8 +572,9 @@ inline void f1_glides_sort(const F1Race &r, F1PageState &ps) {
 
 // How far round the lap the leader is, 0 to 1, from the lap's start and its
 // length. ESPN's lap number can be tens of seconds late; until it comes the
-// estimate holds just short of the line, or with `ease` keeps creeping
-// toward it, for a scene where a car that stops is the whole picture.
+// estimate holds just short of the line, or with `ease` runs at full speed
+// to 97% of the lap and then slows into the line without ever stopping, for
+// a scene where a car that stops is the whole picture.
 inline float f1_lead(const F1Race &r, uint32_t now_ms, bool ease = false) {
   if (r.state != F1State::IN || r.lap_ms == 0 || r.lap_len_ms == 0)
     return 0;
@@ -577,7 +583,9 @@ inline float f1_lead(const F1Race &r, uint32_t now_ms, bool ease = false) {
     return 0;
   if (!ease)
     return u > 0.985f ? 0.985f : u;
-  return u <= 0.9f ? u : 0.9f + 0.099f * (1.0f - std::exp(-(u - 0.9f) / 0.3f));
+  // past 97%: the same speed where the two meet, then always slower, toward 99.9%
+  const float x = u - 0.97f, room = 0.029f;
+  return x <= 0 ? u : 0.97f + room * x / (x + room);
 }
 
 // Moves a car's glide toward a new read's spot, `rate` of the way a frame:
