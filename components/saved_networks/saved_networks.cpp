@@ -751,14 +751,22 @@ void SavedNetworks::note_password_refused() {
 
 // ESPHome 2026.12.2 waits 30 seconds between joins while the hotspot is up
 // (WIFI_COOLDOWN_WITH_AP_ACTIVE_MS), and set_sta() ends that wait.
+//
+// Not while a setup from the app runs on its own network, because set_sta()
+// would put the typed one in its place. A network saved during that setup is
+// the live list already (hotspot_during_app_). Its next join must not wait
+// for the app's 30 seconds: nothing asks again when they end.
 void SavedNetworks::hotspot_try_again_() {
   auto *w = wifi::global_wifi_component;
-  if (w == nullptr || w->is_connected() || this->switching_ || app_provisioning())
+  if (w == nullptr || w->is_connected() || this->switching_ || (app_provisioning() && !this->hotspot_during_app_))
     return;
   wifi::WiFiAP ap;
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
-    if (this->try_.state != wifi_list::TryState::JOINING)
+    // Two refusals are the password. A join held to one access point asks
+    // here after each (note_join_failed()), and during the app's setup the
+    // try is still JOINING then (hotspot_timeout_()).
+    if (this->try_.state != wifi_list::TryState::JOINING || this->try_.refused >= wifi_list::JOIN_FAILS_NEEDED)
       return;
     ap.set_ssid(this->try_.net.ssid);
     ap.set_password(this->try_.net.password);
