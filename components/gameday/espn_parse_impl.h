@@ -1455,7 +1455,9 @@ class GolfRead {
       if (k < 1 || k > kGolfLines)
         continue;
       int n = 0;
-      if (golf_score(gl["displayValue"] | "", n))
+      // Must read the cleaned text, as golfer() does for the row's line.
+      // A score the row keeps counts as a round played.
+      if (golf_score(str_or_empty(gl["displayValue"]).c_str(), n))
         g.scored |= (uint16_t) (1u << k);
       if (!(g.has & (1u << k)))
         ev.played[k]++;
