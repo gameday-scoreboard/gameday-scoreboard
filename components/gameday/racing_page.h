@@ -527,10 +527,15 @@ struct F1PageIn {
 
 namespace detail {
 
-// Your driver's place flash: green for a place gained, red for one lost,
-// 0 when it is over or in the dark half of a blink.
+// Your driver gained or lost a place in the last 3 s.
+inline bool f1_flash_active(const F1PageState &ps, uint32_t now_ms) {
+  return ps.drv_flash_ms != 0 && now_ms - ps.drv_flash_ms < 3000;
+}
+
+// The place flash: green for a place gained, red for one lost, 0 when it is
+// over or in the dark half of a blink.
 inline uint32_t f1_flash_rgb(const F1PageState &ps, uint32_t now_ms) {
-  if (ps.drv_flash_ms == 0 || now_ms - ps.drv_flash_ms >= 3000 || (now_ms - ps.drv_flash_ms) / 500 % 2 != 0)
+  if (!f1_flash_active(ps, now_ms) || (now_ms - ps.drv_flash_ms) / 500 % 2 != 0)
     return 0;
   return ps.drv_delta > 0 ? kF1Green : kF1Red;
 }
@@ -1036,7 +1041,7 @@ inline void f1_driver_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   }
   ps.drv_id = c.id;
   ps.drv_pos = pos;
-  const bool flash = ps.drv_flash_ms != 0 && in.now_ms - ps.drv_flash_ms < 3000;
+  const bool flash = f1_flash_active(ps, in.now_ms);
   if (!f.defer_caution)
     f1_flash_box(f, f1_flash_rgb(ps, in.now_ms));
   f1_lap_text(t, sizeof(t), r, in.session);
