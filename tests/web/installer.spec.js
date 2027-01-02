@@ -114,8 +114,8 @@ for (const works of [true, false]) {
       });
     }, works);
     await open(page, { usb: false });
-    const copy = page.getByRole("button", { name: "Copy the link" });
-    await copy.click();
+    await page.getByRole("button", { name: "Copy the link" }).click();
+    const copy = page.locator("#copy-link");
     if (works) {
       await expect(copy).toHaveText("Copied");
       expect(await page.evaluate(() => window.copied)).toBe("https://install.gameday-scoreboard.com/#install");
