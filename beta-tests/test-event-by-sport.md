@@ -1,0 +1,1 @@
+- try: With the score lights blueprint set up and your team not playing, press **Send a test event** on the device page. The lights flash in your team's color, and a blueprint set to only your sport's big play (Goal for hockey or soccer, Home run for baseball) runs too.
