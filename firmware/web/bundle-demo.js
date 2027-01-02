@@ -3210,6 +3210,7 @@ addSheet.querySelector(".lhead .btn").focus();
 const renderCards = () => {
 const host = $("#cardList");
 if (!S.cards) {
+for (const box of Object.values(cardExtras())) $("#cardPark").appendChild(box);
 host.textContent = "";
 cardsKey = "";
 return renderOwnCards([]);

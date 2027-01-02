@@ -2807,6 +2807,35 @@ test("a favorite tapped as the panel restarts doesn't become the whole list", as
   expect(await favsNow(request)).toBe("nfl:6,nfl:34,ncaa:145");
 });
 
+// The same answer on a page left open through the restart, with the Golf card
+// on and its tours inside the Between games list. Once the panel answers whole
+// again the page is whole too, with no reload.
+test("a page left open while the panel restarts follows it again once it is back", async ({ page, request }) => {
+  await reset(request, { town: "75019", wxon: true });
+  await page.goto("/");
+  await settingsIn(page);
+  await open(page, "display/turns");
+  const golf = page.locator('#cardList .xrow[data-card="golf"]');
+  await expect(golf.locator("#golfChips .chip")).toHaveCount(3);
+  await open(page, "display/weather");
+  await expect(page.locator("#town")).toHaveValue("75019");
+  await expect(page.locator("#wxpUnitChips .chip.on")).toHaveText("Auto");
+  let starting = true;
+  await page.route("**/gameday/state*", (route) => (starting ? route.fulfill({ json: { health: {}, wifi: {}, ages: {} } }) : route.continue()));
+  await push(request);
+  await expect(page.locator("#town")).toBeHidden();
+  // What the panel came back with: another town and other degrees, saved from a phone before the restart.
+  expect((await request.post("/gameday/set?town=Frisco&wxunit=2")).ok()).toBe(true);
+  starting = false;
+  // The page asks a panel that is starting again every second, so no push here.
+  await expect(page.locator("#town")).toBeVisible();
+  await expect(page.locator("#town")).toHaveValue("Frisco");
+  await expect(page.locator("#wxpUnitChips .chip.on")).toHaveText("°C");
+  // The Golf card's tours are still in its row.
+  await open(page, "display/turns");
+  await expect(golf.locator("#golfChips .chip")).toHaveText(["PGA Tour", "LPGA", "DP World Tour"]);
+});
+
 test("a playlist change keeps the one another phone just made", async ({ page, request }) => {
   const behind = await twoPhones(page);
   await openTeams(page, request, { ...THREE, lists: [{ n: "Football", f: [0] }, { n: "Rebels", f: [2] }] });
