@@ -3,7 +3,7 @@
 // layouts (firmware/pages/gameday-live.yaml), in LEDs.
 const base = require("@playwright/test");
 const { expect } = base;
-const { stopClock } = require("./clock");
+const { stopClock, pictureClock } = require("./clock");
 
 const test = base.test.extend({
   page: async ({ page, baseURL }, use) => {
@@ -253,26 +253,32 @@ test("the picture is only read while it can be seen, and says when it stops bein
   let reads = 0;
   let cut = false;
   await page.route("**/gameday/screen*", (route) => { reads++; return cut ? route.abort() : route.continue(); });
-  await page.clock.install();
+  // The clock moves one read's time at a time until the page has caught up,
+  // and stands still while a read is out.
+  const until = await pictureClock(page, 2000);
   await page.goto("/");
   const tag = page.locator("#mirrorTag");
+  // The first picture is up before the clock stops. The tag has its words
+  // before any picture does, so its text alone doesn't say one came, and a
+  // picture that never came leaves nothing on the page to go stale.
+  await expect(page.locator("#mirror")).toBeVisible();
+  await expect(tag).toBeVisible();
   await expect(tag).toHaveText("Live from your panel");
-  await stopClock(page);
-  // The clock moves one read's time at a time until the page has caught up.
-  const until = (what) => expect.poll(async () => { await page.clock.runFor(2000); return what(); }, { timeout: 15000 });
+  await until.stop();
+  const says = (words) => until(async () => (await tag.innerText()) === words, { timeout: 15000 });
   await page.locator('.tabbar [data-tab="display"]').click();
   await page.clock.runFor(2000);  // one already on its way
   const before = reads;
   await page.clock.runFor(20000);
   expect(reads).toBe(before);
   await page.locator('.tabbar [data-tab="board"]').click();
-  await until(() => reads).toBeGreaterThan(before);
+  await until(() => reads > before, { timeout: 15000 });
   // No answer twice in a row, then one again
   cut = true;
-  await until(() => tag.innerText()).toBe("Not live: waiting for your panel");
+  await says("Not live: waiting for your panel");
   await expect(page.locator("#mirror")).toBeVisible();
   cut = false;
-  await until(() => tag.innerText()).toBe("Live from your panel");
+  await says("Live from your panel");
 });
 
 test("a page opened from Home keeps Home lit on a phone, and its own tab on a computer", async ({ page, request }) => {

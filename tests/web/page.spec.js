@@ -4,7 +4,7 @@
 const fs = require("fs");
 const base = require("@playwright/test");
 const { expect } = base;
-const { stopClock } = require("./clock");
+const { stopClock, pictureClock } = require("./clock");
 
 // Answer every off-device request locally so the suite needs no network.
 // ESPN's scoreboard feeds the picker's "On now" tab and has no games unless a test routes one.
@@ -6592,27 +6592,6 @@ test("Clear row empties a Smart board row on the panel", async ({ page, request 
   await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/text/Smart%20board%20row%201/set", q: { value: "" } });
   await expect(lines.nth(0)).toHaveText("Empty");
 });
-
-// The page gives up on a read of the panel's picture after 4 seconds, and on a
-// busy computer every read can take longer. Here its clock stands still while
-// a read is out. Call it before the page loads, then the first call of what it
-// returns stops the clock, and each one moves it until check() is true.
-const pictureClock = async (page) => {
-  const out = new Set();
-  const isPicture = (r) => new URL(r.url()).pathname === "/gameday/screen";
-  page.on("request", (r) => { if (isPicture(r)) out.add(r); });
-  for (const ended of ["requestfinished", "requestfailed"]) page.on(ended, (r) => out.delete(r));
-  await page.clock.install();
-  let stopped = false;
-  return async (check, what) => {
-    if (!stopped) await stopClock(page);
-    stopped = true;
-    await expect.poll(async () => {
-      if (!out.size) await page.clock.runFor(100);
-      return check();
-    }, what).toBe(true);
-  };
-};
 
 test("the board shows the panel's own screen on a page other than the Scoreboard", async ({ page, request }) => {
   await reset(request, { mode: 5, game: { s: "NOT_FOUND", l: "nfl" }, next: [] });
