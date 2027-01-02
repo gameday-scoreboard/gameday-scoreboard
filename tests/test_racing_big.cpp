@@ -818,6 +818,103 @@ static void test_three_wide() {
     a.draw();
     CHECK_EQ(side_yellow(a), 0);
   }
+  // Your driver gains or loses a place: the two pixel flash goes around all
+  // three panels, not around the scene's two: the top two rows and the
+  // bottom two in full (2 x 192), two columns down each side (2 x 64), and
+  // none at the scene's own right edge. No flag, so no flag box in its colours.
+  for (int gain = 0; gain <= 1; gain++) {
+    Page a(192, 64, 14);
+    a.d.scene = F1Scene::DRIVER;
+    a.in.follow = 2;
+    a.r.flag = F1Flag::NONE;
+    CHECK(a.draw() == F1Screen::SCENE);
+    const uint16_t k = f1_565(gain ? kF1Green : kF1Red), yellow = f1_565(kF1Yellow);
+    struct Edges {
+      int top, bottom, left, right, inner, divider, outer_yellow;
+    };
+    auto edges = [&a, k, yellow]() {
+      Edges e{};
+      for (int x = 0; x < 192; x++) {
+        e.top += (a.px[x] == k) + (a.px[192 + x] == k);
+        e.bottom += (a.px[63 * 192 + x] == k) + (a.px[62 * 192 + x] == k);
+        e.outer_yellow += (a.px[x] == yellow) + (a.px[63 * 192 + x] == yellow);
+      }
+      for (int y = 0; y < 64; y++) {
+        e.left += (a.px[y * 192] == k) + (a.px[y * 192 + 1] == k);
+        e.right += (a.px[y * 192 + 191] == k) + (a.px[y * 192 + 190] == k);
+        if (y >= 2 && y < 62) {
+          e.inner += (a.px[y * 192 + 127] == k) + (a.px[y * 192 + 126] == k);
+          e.divider += a.px[y * 192 + 129] == f1_565(kF1Dim);
+        }
+      }
+      return e;
+    };
+    Edges e = edges();
+    CHECK_EQ(e.top + e.bottom + e.left + e.right, 0);
+    // The car followed swaps with the one ahead (a gain) or behind (a loss)
+    const int to = gain ? 1 : 3;
+    std::swap(a.r.car[2], a.r.car[to]);
+    a.in.follow = to;
+    a.draw();
+    e = edges();
+    CHECK_EQ(e.top, 384);
+    CHECK_EQ(e.bottom, 384);
+    CHECK_EQ(e.left, 128);
+    CHECK_EQ(e.right, 128);
+    CHECK_EQ(e.inner, 0);
+    CHECK_EQ(e.divider, 60);
+    CHECK(a.has(gain ? "+1" : "-1"));
+    CHECK(tower_text(a, "C00") && tower_text(a, "C05"));
+    // Dark for the second half second, back for the third, gone after 3 s
+    a.in.now_ms += 600;
+    a.draw();
+    e = edges();
+    CHECK_EQ(e.top + e.bottom + e.left + e.right, 0);
+    a.in.now_ms += 500;
+    a.draw();
+    e = edges();
+    CHECK_EQ(e.top, 384);
+    CHECK_EQ(e.right, 128);
+    // Under a safety car the yellow line is outermost and the flash inside
+    // it: 190 along the bottom, 62 down each side (the top has the SC box)
+    a.r.flag = F1Flag::SC;
+    a.draw();
+    e = edges();
+    CHECK_EQ(e.outer_yellow, 384);
+    CHECK_EQ(side_yellow(a), 64);
+    CHECK_EQ(e.bottom, 190);
+    CHECK_EQ(e.left, 62);
+    CHECK_EQ(e.right, 62);
+    CHECK_EQ(e.inner, 0);
+    a.r.flag = F1Flag::NONE;
+    // Another scene in those 3 s has no flash, as on two panels
+    a.d.scene = F1Scene::TRACK;
+    a.draw();
+    e = edges();
+    CHECK_EQ(e.top + e.bottom + e.left + e.right, 0);
+    a.d.scene = F1Scene::DRIVER;
+    a.in.now_ms += 2000;
+    a.draw();
+    e = edges();
+    CHECK_EQ(e.top + e.bottom + e.left + e.right, 0);
+    // Two panels keep theirs
+    Page b(128, 64, 14);
+    b.d.scene = F1Scene::DRIVER;
+    b.in.follow = 2;
+    b.r.flag = F1Flag::NONE;
+    b.draw();
+    std::swap(b.r.car[2], b.r.car[to]);
+    b.in.follow = to;
+    b.draw();
+    int top = 0, right = 0;
+    for (int x = 0; x < 128; x++)
+      top += (b.px[x] == k) + (b.px[128 + x] == k);
+    for (int y = 0; y < 64; y++)
+      right += (b.px[y * 128 + 127] == k) + (b.px[y * 128 + 126] == k);
+    CHECK_EQ(top, 256);
+    CHECK_EQ(right, 128);
+  }
+
   // A moment under a safety car has no border at any size, this one included
   Page mo(192, 64, 14);
   mo.r.flag = F1Flag::SC;

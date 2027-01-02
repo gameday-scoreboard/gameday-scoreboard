@@ -68,7 +68,9 @@ struct F1Frame {
   int stride{0};          // 0: w; more when the canvas pads its rows or is wider than the picture
   F1Text t[kF1Texts]{};
   uint8_t nt{0};
-  bool defer_caution{false};  // The border also goes around the tower beside the scene.
+  // The safety car border and the place flash also go around the tower
+  // beside the scene: whoever draws the tower draws them.
+  bool defer_caution{false};
 };
 
 // A bigger screen than one or two modules: two rows of two, or four in a row.
@@ -524,6 +526,22 @@ struct F1PageIn {
 // ---- Scenes ----------------------------------------------------------------
 
 namespace detail {
+
+// Your driver's place flash: green for a place gained, red for one lost,
+// 0 when it is over or in the dark half of a blink.
+inline uint32_t f1_flash_rgb(const F1PageState &ps, uint32_t now_ms) {
+  if (ps.drv_flash_ms == 0 || now_ms - ps.drv_flash_ms >= 3000 || (now_ms - ps.drv_flash_ms) / 500 % 2 != 0)
+    return 0;
+  return ps.drv_delta > 0 ? kF1Green : kF1Red;
+}
+
+// Two pixels of it around the whole frame.
+inline void f1_flash_box(F1Frame &f, uint32_t rgb) {
+  if (rgb == 0)
+    return;
+  f1_box(f, 0, 0, f.w - 1, f.h - 1, rgb);
+  f1_box(f, 1, 1, f.w - 2, f.h - 2, rgb);
+}
 
 inline void f1_caution(F1Frame &f, const F1Race &r) {
   if (!f.defer_caution && (r.flag == F1Flag::SC || r.flag == F1Flag::VSC))
@@ -1019,11 +1037,8 @@ inline void f1_driver_scene(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   ps.drv_id = c.id;
   ps.drv_pos = pos;
   const bool flash = ps.drv_flash_ms != 0 && in.now_ms - ps.drv_flash_ms < 3000;
-  if (flash && (in.now_ms - ps.drv_flash_ms) / 500 % 2 == 0) {
-    const uint32_t k = ps.drv_delta > 0 ? kF1Green : kF1Red;
-    f1_box(f, 0, 0, f.w - 1, f.h - 1, k);
-    f1_box(f, 1, 1, f.w - 2, f.h - 2, k);
-  }
+  if (!f.defer_caution)
+    f1_flash_box(f, f1_flash_rgb(ps, in.now_ms));
   f1_lap_text(t, sizeof(t), r, in.session);
   f1_text(f, 2, 0, t, kF1Grey);
   f1_flag_box(f, 2 + f1_text_w(t, F1Font::F8) + 2, 0, r.flag);

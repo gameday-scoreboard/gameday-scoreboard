@@ -547,6 +547,10 @@ inline F1Screen f1_three_wide(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   const uint8_t from = !order ? 0 : (in.follow >= 6 ? 5 : 6);
   for (uint8_t k = 0; k < 6 && from + k < r.n; k++)
     f1_big_tower_row(f, in, (uint8_t) (from + k), 133, order ? 9 + k * 9 : 2 + k * 10);
+  // The borders go around the tower too: the place flash, then the safety
+  // car's over its outer line, as on two panels
+  if (s == F1Screen::SCENE && in.dir->scene == F1Scene::DRIVER && in.follow >= 0)
+    f1_flash_box(f, f1_flash_rgb(ps, in.now_ms));
   if (s == F1Screen::SCENE || order)
     f1_caution(f, r);
   return s;
